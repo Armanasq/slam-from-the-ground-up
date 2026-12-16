@@ -53,3 +53,14 @@ def test_rotation_angle_is_accurate_at_small_and_large_angles():
         a /= np.linalg.norm(a)
         R = Rotation.from_rotvec(th * a).as_matrix()
         assert abs(pose.rotation_angle(R) - th) <= 1e-15 + 1e-13 * th, th
+
+
+def test_R_to_rotvec_is_accurate_just_below_pi():
+    """Regression: the arccos version erred by up to 1.4e-4 rad near pi (chapter 03, check P1).
+    Known answer: the generating rotation vector itself."""
+    rng = np.random.default_rng(3)
+    for d in [1e-10, 1e-8, 1e-6, 1e-4, 1e-2]:
+        for _ in range(20):
+            a = rng.normal(size=3); a /= np.linalg.norm(a)
+            v = (np.pi - d) * a
+            assert np.linalg.norm(pose.R_to_rotvec(pose.rotvec_to_R(v)) - v) < 1e-9

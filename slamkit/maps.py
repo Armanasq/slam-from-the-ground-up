@@ -1,0 +1,192 @@
+"""Voxel occupancy maps and map comparison (chapter 28).
+
+A voxel is addressed by its integer index ijk = floor(p / v) for a point p and voxel size v, the same rule as Open3D's
+VoxelGrid with a grid-aligned origin. Indices are packed into one int64 key (21 bits per axis), so a map is two sorted
+arrays: keys and log-odds values. Voxels never observed are not stored; they are unknown.
+
+The update follows OctoMap [@hornung2013octomap]: a beam endpoint adds L_OCC to its voxel, every voxel the beam
+crosses adds L_FREE, the result is clamped to [L_MIN, L_MAX], and within one scan a voxel hit by any beam is not
+also updated as free.
+"""
+import numpy as np
+from .pose import inv_T
+
+# OctoMap's values (Hornung et al. 2013, pdf p. 10): p = 0.7 for a hit, 0.4 for a miss, clamped to [0.12, 0.97]
+L_OCC, L_FREE = 0.85, -0.4
+L_MIN, L_MAX = -2.0, 3.5
+
+_OFF, _BITS = 1 << 20, 21
+
+
+def pack(ijk):
+    """(N, 3) integer voxel indices to int64 keys. Valid for |index| < 2^20."""
+    ijk = np.asarray(ijk, np.int64) + _OFF
+    return (ijk[:, 0] << 2 * _BITS) | (ijk[:, 1] << _BITS) | ijk[:, 2]
+
+
+def unpack(keys):
+    m = (1 << _BITS) - 1
+    keys = np.asarray(keys, np.int64)
+    return np.stack([(keys >> 2 * _BITS) & m, (keys >> _BITS) & m, keys & m], 1) - _OFF
+
+
+def voxel_keys(points, v):
+    return pack(np.floor(np.asarray(points) / v))
+
+
+def centres(keys, v):
+    return (unpack(keys) + 0.5) * v
+
+
+def traverse(origin, ends, v):
+    """Keys of every voxel that the segments from origin to each end pass through, the end voxel excluded
+    (eq-dda, Amanatides and Woo's traversal). Keys repeat across rays. All rays advance together: one numpy step
+    per voxel boundary crossed, so the loop runs as many times as the longest ray has crossings."""
+    o = np.asarray(origin, float) / v                          # work in voxel units
+    p = np.asarray(ends, float).reshape(-1, 3) / v
+    c0 = np.floor(o).astype(np.int64)
+    e = np.floor(p).astype(np.int64)
+    d = p - o
+    step = np.sign(d).astype(np.int64)
+    n = np.abs(e - c0).sum(1)                                  # each crossing changes one index by one
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t_max = np.where(d != 0, (c0 + (step > 0) - o) / d, np.inf)   # ray parameter of the first boundary per axis
+        t_delta = np.where(d != 0, 1.0 / np.abs(d), np.inf)           # parameter between boundaries per axis
+    live = n > 0
+    cur = np.broadcast_to(c0, e.shape)[live].copy()
+    e, step, t_max, t_delta, n = e[live], step[live], t_max[live], t_delta[live], n[live]
+    out, k = [], 0
+    while len(n):
+        out.append(pack(cur))
+        tm = np.where(cur == e, np.inf, t_max)  # never step past the end voxel
+        ax = np.argmin(tm, 1)
+        r = np.arange(len(ax))
+        cur[r, ax] += step[r, ax]
+        t_max[r, ax] += t_delta[r, ax]
+        k += 1
+        keep = n > k
+        if not keep.all():
+            cur, e, step, t_max, t_delta, n = cur[keep], e[keep], step[keep], t_max[keep], t_delta[keep], n[keep]
+    return np.concatenate(out) if out else np.empty(0, np.int64)
+
+
+def scan_update(origin, points, v):
+    """One scan's evidence: (hit keys, free keys), each unique, disjoint. One beam is cast per hit voxel, to the first
+    point that fell in it; a voxel hit in this scan is not also marked free (OctoMap, pdf p. 10)."""
+    keys, first = np.unique(voxel_keys(points, v), return_index=True)
+    free = np.unique(traverse(origin, np.asarray(points)[first], v))
+    return keys, np.setdiff1d(free, keys, assume_unique=True)
+
+
+class OccupancyMap:
+    """Sparse voxel map: sorted int64 keys and float32 log-odds. Unknown voxels are absent (log-odds 0, p = 0.5)."""
+
+    def __init__(self, v):
+        self.v = v
+        self.keys = np.empty(0, np.int64)
+        self.l = np.empty(0, np.float32)
+
+    def integrate(self, hit, free):
+        """eq-logodds: l <- clamp(l + L_OCC) for hit voxels, clamp(l + L_FREE) for crossed voxels."""
+        keys = np.concatenate([hit, free])
+        dl = np.concatenate([np.full(len(hit), L_OCC), np.full(len(free), L_FREE)]).astype(np.float32)
+        o = np.argsort(keys)
+        keys, dl = keys[o], dl[o]
+        i = np.searchsorted(self.keys, keys)
+        old = i < len(self.keys)
+        old[old] = self.keys[i[old]] == keys[old]
+        prev = np.zeros(len(keys), np.float32)
+        prev[old] = self.l[i[old]]
+        new_l = np.clip(prev + dl, L_MIN, L_MAX)
+        self.l[i[old]] = new_l[old]
+        self.keys = np.insert(self.keys, i[~old], keys[~old])
+        self.l = np.insert(self.l, i[~old], new_l[~old])
+
+    def occupied(self):
+        return self.keys[self.l > 0]
+
+    def free(self):
+        return self.keys[self.l < 0]
+
+    def state(self, keys):
+        """+1 occupied, -1 free, 0 unknown, for each key."""
+        i = np.clip(np.searchsorted(self.keys, keys), 0, max(len(self.keys) - 1, 0))
+        found = (len(self.keys) > 0) & (self.keys[i] == keys)
+        return np.where(found, np.sign(self.l[i]), 0).astype(int)
+
+
+def build(poses, scans, v, min_range=0.0, max_range=np.inf):
+    """Occupancy map from sensor poses T_MS (N, 4, 4) and scans in the sensor frame (list of (n, 3))."""
+    m = OccupancyMap(v)
+    for T, X in zip(poses, scans):
+        r = np.linalg.norm(X, axis=1)
+        X = X[(r > min_range) & (r < max_range)]
+        m.integrate(*scan_update(T[:3, 3], X @ T[:3, :3].T + T[:3, 3], v))
+    return m
+
+
+# ---------- comparing maps ----------
+
+def iou(a, b):
+    """Intersection over union of two key sets."""
+    a, b = np.unique(a), np.unique(b)
+    inter = len(np.intersect1d(a, b, assume_unique=True))
+    return inter / (len(a) + len(b) - inter)
+
+
+def chamfer(A, B):
+    """Mean of the two one-sided mean nearest-neighbour distances between point sets A and B, the average of
+    accuracy and completeness. Returns (chamfer, A->B mean, B->A mean)."""
+    from scipy.spatial import cKDTree
+    ab = cKDTree(B).query(A)[0].mean()
+    ba = cKDTree(A).query(B)[0].mean()
+    return 0.5 * (ab + ba), ab, ba
+
+
+# ---------- memory ----------
+
+def octree_nodes(keys, l, depth=16):
+    """Inner and leaf node counts of an OctoMap-style octree holding these voxels, after pruning every node whose
+    eight children are leaves with equal log-odds (a clamped free or occupied block). Unknown space has no nodes.
+    Memory is then n_inner * 80 B + n_leaf * 16 B on a 64-bit machine (Hornung et al. 2013, eq. 8 and pdf p. 8)."""
+    ijk = unpack(keys) + (1 << (depth - 1))                    # OctoMap's keys are offset to be non-negative
+    val = np.asarray(l, float)
+    n_inner = n_leaf = 0
+    for _ in range(depth):
+        par = pack(ijk >> 1)
+        order = np.argsort(par, kind="stable")
+        par, val, ijk = par[order], val[order], ijk[order]
+        u, start, cnt = np.unique(par, return_index=True, return_counts=True)
+        inner = np.add.reduceat(np.isnan(val).astype(int), start)
+        vmin = np.minimum.reduceat(np.nan_to_num(val, nan=np.inf), start)
+        vmax = np.maximum.reduceat(np.nan_to_num(val, nan=-np.inf), start)
+        prune = (cnt == 8) & (inner == 0) & (vmin == vmax)
+        n_leaf += int(cnt[~prune].sum() - np.isnan(val).sum())    # children of kept parents that are leaves
+        n_inner += int(np.isnan(val).sum())                        # inner nodes made at the previous level
+        ijk = unpack(u)
+        val = np.where(prune, vmin, np.nan)                        # pruned parent: a leaf; kept parent: inner (nan)
+    n_inner += int(np.isnan(val).sum())
+    n_leaf += int((~np.isnan(val)).sum())
+    return n_inner, n_leaf
+
+
+# ---------- trajectories for the lab ----------
+
+def sensor_poses(T_cam, T_cam_velo, T_ref=None):
+    """KITTI camera poses T_0i (N, 4, 4) to Velodyne poses in the map frame M, the Velodyne frame of T_ref
+    (default: the first pose): T_MV = (T_ref T_cv)^-1 T_0i T_cv. M has z up because the Velodyne does."""
+    T_ref = T_cam[0] if T_ref is None else T_ref
+    return inv_T(T_ref @ T_cam_velo) @ T_cam @ T_cam_velo
+
+
+def perturb_heading(T, sigma, rng):
+    """Dead reckoning as in chapter 00: chain the true relative motions, each with a heading error drawn from
+    N(0, sigma^2) radians about the KITTI camera y axis (vertical). Starts at T[0]."""
+    from .pose import rotvec_to_R
+    dT = inv_T(T[:-1]) @ T[1:]
+    out = T.copy()
+    for k in range(len(dT)):
+        step = dT[k].copy()
+        step[:3, :3] = rotvec_to_R([0.0, rng.normal(0, sigma), 0.0]) @ step[:3, :3]
+        out[k + 1] = out[k] @ step
+    return out

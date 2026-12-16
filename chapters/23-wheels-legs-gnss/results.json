@@ -1,0 +1,187 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "K1 frame count",
+   "pass": true,
+   "detail": "4541 poses, 4541 times"
+  },
+  {
+   "name": "W1 unequal slip turns the heading by eps sum(s_R) / b",
+   "pass": true,
+   "detail": "11.616263 rad against 11.616263 rad"
+  },
+  {
+   "name": "W2 equal slip turns the heading by -eps times the net turn",
+   "pass": true,
+   "detail": "0.031645 rad against 0.031645 rad"
+  },
+  {
+   "name": "G1 nullity of the information matrix",
+   "pass": true,
+   "detail": "none: 6 (expected 6), one fix: 3 (expected 3), two fixes: 1 (expected 1), three fixes: 0 (expected 0), prior on pose 0: 0 (expected 0)"
+  },
+  {
+   "name": "H0 odometry-only graph equals chained odometry",
+   "pass": true,
+   "detail": "largest difference 1.5e-10 m"
+  },
+  {
+   "name": "D1 (T) dead reckoning, last frame",
+   "pass": true,
+   "detail": "RMS 2.333 m against 2.334 m predicted, ratio 0.999"
+  },
+  {
+   "name": "D2 (H) dead reckoning, last frame",
+   "pass": true,
+   "detail": "RMS 15.234 m against 16.133 m predicted, ratio 0.944"
+  },
+  {
+   "name": "F1 (T) fused, steady state",
+   "pass": true,
+   "detail": "RMS 0.313 m against 0.308 m predicted, ratio 1.015"
+  },
+  {
+   "name": "F2 (H) fused, steady state",
+   "pass": true,
+   "detail": "RMS 0.356 m against 0.358 m predicted, ratio 0.996"
+  },
+  {
+   "name": "M1 (T) GTSAM marginals equal the closed form",
+   "pass": false,
+   "detail": "node 2920: 0.03348 vs 0.03161 m^2; node 2925: 0.03352 vs 0.03164 m^2"
+  },
+  {
+   "name": "PM1 (post hoc) with the orientation of pose 0 pinned, the marginals equal the closed form",
+   "pass": true,
+   "detail": "ratios 1.0182, 1.0182, 1.0187 at nodes 2920, 2925, 1045 (M1's 2 % bound); without the pin: 1.0593, 1.0593, 1.1489; orientation sigma of pose 0 without the pin 0.89, 0.71, 1.00 mrad"
+  },
+  {
+   "name": "PM2 (post hoc) pinned orientation and a 1e-7 rad relative rotation sigma: marginals equal the closed form",
+   "pass": true,
+   "detail": "ratios 1.00000, 1.00000, 1.00002 (M1's 2 % bound)"
+  },
+  {
+   "name": "O1 (T) outage, real time and smoother",
+   "pass": true,
+   "detail": "real time 0.960 vs 0.891 m; smoother at the gap middle 0.551 vs 0.495 m"
+  },
+  {
+   "name": "O2 (H) outage, real time",
+   "pass": true,
+   "detail": "RMS 3.19 m against 3.03 m predicted, ratio 1.05"
+  },
+  {
+   "name": "T1 (H) tight coupling beats loose in the canyon",
+   "pass": true,
+   "detail": "tight 0.79 m, loose 3.19 m at frame 1299"
+  }
+ ],
+ "values": {
+  "w_b_m": "1.6",
+  "w_eps_pct": "0.5",
+  "w_dist_m": "3722",
+  "w1_heading_deg": "666",
+  "w1_end_m": "1383",
+  "w1_max_m": "1443",
+  "w2_heading_deg": "1.8",
+  "w2_end_m": "6.0",
+  "w_net_turn_deg": "-363",
+  "w1_at100m_deg": "17.9",
+  "g_window": "2960 to 3059",
+  "g_turn_deg": "128",
+  "g_marg_none": "fails",
+  "g_marg_one": "fails",
+  "g_marg_two": "fails",
+  "g_marg_three": "computed",
+  "g_sv_min_three": "0.14",
+  "g_sv_max": "2e+05",
+  "g_straight_nullity": 0,
+  "g_sv_min_straight": "0.008",
+  "g_straight_offset_m": "0.13",
+  "h_graph_sigma_gapmid_m": "0.99",
+  "h_graph_sigma_steady_m": "0.36",
+  "mc_seconds": "189",
+  "pm2_ratio_max_pct": "0.00",
+  "pm1_ratio_fix": "1.018",
+  "pm1_ratio_gap": "1.019",
+  "m1_ratio_fix": "1.059",
+  "m1_ratio_gap": "1.149",
+  "m1_rot0_mrad": "1.0",
+  "m1_rot0_deg": "0.06",
+  "d1_meas_m": "2.33",
+  "d1_pred_m": "2.33",
+  "d1_ratio": "1.00",
+  "d2_meas_m": "15.23",
+  "d2_pred_m": "16.13",
+  "d2_ratio": "0.94",
+  "f1_meas_m": "0.313",
+  "f1_pred_m": "0.308",
+  "f1_ratio": "1.02",
+  "f2_meas_m": "0.356",
+  "f2_pred_m": "0.358",
+  "f2_ratio": "1.00",
+  "o1c_meas_m": "0.96",
+  "o1c_pred_m": "0.89",
+  "o1c_ratio": "1.08",
+  "o1s_meas_m": "0.55",
+  "o1s_pred_m": "0.49",
+  "o1s_ratio": "1.11",
+  "o2_meas_m": "3.19",
+  "o2_pred_m": "3.03",
+  "o2_ratio": "1.05",
+  "m1_fix_pred": "0.0316",
+  "m1_fix_meas": "0.0335",
+  "m1_mid_pred": "0.0316",
+  "m1_mid_meas": "0.0335",
+  "m1_ratio_max_pct": "5.93",
+  "sig_t_cm": "2",
+  "sig_r_mrad": "1",
+  "sig_g_m": "1",
+  "every": 10,
+  "fix_period_s": "1.04",
+  "fps": "9.65",
+  "runs": 200,
+  "frames": 4541,
+  "gap_first": 800,
+  "gap_last": 1299,
+  "f0": 790,
+  "f1": 1300,
+  "gap_s": "53",
+  "gap_m": "383",
+  "gap_turn_deg": "180",
+  "vbar_m": "0.86",
+  "tau_frames": "158",
+  "tau_lat_frames": "61",
+  "tau_m": "137",
+  "a1_m": "0.251",
+  "heading_sigma_deg": "0.54",
+  "lat_filter_m": "0.49",
+  "lat_smooth_m": "0.254",
+  "s1_m": "0.178",
+  "rw_pm": "0.0653",
+  "rw_pp": "0.0613",
+  "rw_fix": "0.0316",
+  "rw_mean": "0.0316",
+  "cont_vs_disc_pct": "0.01",
+  "steady_frames": 2241,
+  "bridge_frames": 19,
+  "bridge_t_m": "0.45",
+  "bridge_h_m": "0.73",
+  "h_filter_start_m": "0.61",
+  "h_gapmid_smoother_m": "1.01",
+  "dead_ratio_t_h": "6.5",
+  "fused_gain": "43",
+  "loose_along_m": "2.50",
+  "loose_across_m": "1.90",
+  "loose_vert_m": "0.58",
+  "loose_rms_m": "3.19",
+  "tight_along_m": "0.32",
+  "tight_across_m": "0.62",
+  "tight_vert_m": "0.38",
+  "tight_rms_m": "0.79",
+  "ex_steady_m": "0.3640",
+  "ex_gapmid_m": "1.2462"
+ }
+}

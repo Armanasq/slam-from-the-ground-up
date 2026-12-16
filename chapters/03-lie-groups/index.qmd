@@ -1,0 +1,505 @@
+
+# Lie groups and the Jacobians you will need {#sec-lie}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status of this chapter's lab: {{< var ch03.status >}}. Each failure was traced to its cause by a further test, and each
+is explained where its topic is taught: a reference library that is wrong near $\pi$ (@sec-gtsam-pi), a prediction of
+a numerical failure that did not happen (@sec-threshold), a prediction about the Cartesian Gaussian that was tested
+at the one kind of place where it looks right, and a post hoc check that generalised from the smoke run
+(@sec-banana). The checks stay as written; `ledger.md` has the tests.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write exp, log and the Jacobians of SO(3), SE(3) and Sim(3), including the cases near zero and near $\pi$
+- say which side a perturbation is on and in which order a pose tangent is written, and convert between libraries
+  that disagree
+- test any Jacobian with central differences, using the retraction your estimator uses
+- propagate a pose covariance along a trajectory and say when the Gaussian stops describing the samples
+:::
+
+## Why a rotation cannot be optimised as nine numbers
+
+A Gauss-Newton step adds a correction to the current estimate. For a rotation matrix that addition leaves the group:
+$R + \Delta$ is not orthonormal, and the nine entries have six constraints the solver does not know about. Three
+numbers will not do either, at least not globally. Barfoot notes that no three-parameter representation describes
+orientation both globally and without singularities [@barfoot2026state, pdf p. 304]; @sec-frames met the Euler-angle
+case at pitch $\pm 90°$.
+
+The way out used in every modern estimator keeps the estimate as a matrix and lets the correction be three numbers
+in the tangent space at that estimate. Solà et al. write a perturbed state as $\mathcal{X} = \bar{\mathcal{X}} \oplus
+\tau$ and define its covariance as that of $\tau$ [@sola2018micro, p. 9, eqs. 51 and 52]. They also note that a
+covariance of the matrix entries themselves is always ill-defined when the matrix has more entries than the group
+has degrees of freedom [@sola2018micro, p. 9, footnote 5]. The rest of this chapter is the machinery that makes
+$\oplus$ work: exp and log, which side $\tau$ sits on, and the Jacobians that move it through compositions.
+
+## Exp and log
+
+### SO(3)
+
+For a rotation vector $\omega = \theta a$ with $K = [\omega]_\times$,
+
+$$
+\operatorname{Exp}(\omega) = I + \frac{\sin\theta}{\theta} K + \frac{1-\cos\theta}{\theta^2} K^2,
+$$ {#eq-exp-so3}
+
+which is @eq-rodrigues of @sec-frames [@sola2018micro, p. 15, eq. 134]. Both coefficients are $0/0$ at $\theta = 0$;
+`slamkit.lie` switches every such coefficient to its Taylor series below $\theta = 0.2$ rad. @sec-threshold explains
+the number.
+
+The log is where implementations differ. The textbook form reads the angle from the trace and the axis from the
+antisymmetric part, $\theta = \arccos\frac{\operatorname{tr}R - 1}{2}$ and $\omega = \frac{\theta}{2\sin\theta}
+(R - R^\top)^\vee$ [@sola2018micro, p. 15, eq. 135]. Both halves lose accuracy at the ends of the range: arccos is
+ill-conditioned near $\pm 1$, and near $\pi$ the antisymmetric part, which is $\sin\theta\, a$, shrinks to rounding
+noise while the formula divides by it. The course's log takes the angle from atan2 of both parts and, past 90°, the
+axis from the symmetric part, $R + R^\top = 2\cos\theta\, I + 2(1-\cos\theta)\, a a^\top$:
+
+$$
+\theta = \operatorname{atan2}\!\Big(\tfrac12\big\|(R-R^\top)^\vee\big\|,\ \tfrac12(\operatorname{tr}R - 1)\Big),
+\qquad
+a a^\top = \frac{\tfrac12(R + R^\top) - \cos\theta\, I}{1 - \cos\theta}.
+$$ {#eq-log-so3}
+
+```{.python filename="slamkit/lie.py"}
+def log_so3(R):
+    """Rotation vector of R with angle in [0, pi]. # eq-log-so3
+    The angle comes from atan2 of the antisymmetric and symmetric
+    parts, accurate at every angle. Beyond 90 deg the axis is read
+    from the symmetric part, R + R^T = 2 cos(th) I + 2 (1 - cos th) a a^T,
+    because the antisymmetric part, sin(th) a, vanishes at pi."""
+    w = vee(R - R.T) / 2                    # sin(th) a
+    s, c = np.linalg.norm(w), (np.trace(R) - 1) / 2
+    th = np.arctan2(s, c)
+    if c >= 0:
+        return w / _A(th)                   # sin(th) a / (sin(th) / th)
+    B = (R + R.T) / 2 - c * np.eye(3)       # (1 - c) a a^T
+    i = int(np.argmax(np.diag(B)))
+    a = B[i] / np.sqrt(B[i, i] * (1 - c))   # a up to sign
+    # the sign comes from sin(th) a; at exactly pi either sign is right
+    return th * (a if a @ w >= 0 else -a)
+```
+
+@sec-log-pi measures what the difference costs.
+
+### SE(3) and Sim(3)
+
+A pose tangent is $\tau = (\rho, \theta)$ in this course, translation first. The exponential is
+
+$$
+\operatorname{Exp}(\rho, \theta) = \begin{bmatrix} \operatorname{Exp}(\theta) & J_l(\theta)\,\rho \\ 0 & 1 \end{bmatrix},
+\qquad
+\operatorname{Log}(T) = \big(J_l(\theta)^{-1} t,\ \operatorname{Log}(R)\big),
+$$ {#eq-exp-se3}
+
+where $J_l$ is the left Jacobian of SO(3) (@eq-jacobians-so3) [@sola2018micro, pp. 16–17, eqs. 172–174;
+@barfoot2026state, pdf p. 308, eqs. 8.33–8.35]. Note that $\rho$ is not the translation; it becomes the translation
+after $J_l(\theta)$ bends it along the rotation. A similarity adds a scale $s = e^\sigma$ and a seventh coordinate,
+$\tau = (\rho, \theta, \sigma)$ [@gao2021slam, pdf p. 93, eqs. 3.49–3.52]:
+
+$$
+\operatorname{Exp}(\rho, \theta, \sigma) = \begin{bmatrix} e^\sigma \operatorname{Exp}(\theta) & W\rho \\ 0 & 1 \end{bmatrix},
+\qquad W = \sum_{n \ge 0} \frac{(\sigma I + [\theta]_\times)^n}{(n+1)!}.
+$$ {#eq-exp-sim3}
+
+Gao and Zhang print a closed form for $W$ in terms of $\sigma$, $\theta$ and the unit axis; it has removable
+singularities at $\theta = 0$, at $\sigma = 0$ and at both. `exp_sim3` sums the series instead, which converges for
+any argument and has no case to get wrong, at the cost of a loop. A single camera cannot observe scale
+(@sec-scoring), so monocular SLAM estimates poses in Sim(3) and lets loop closures correct scale drift; the seventh
+coordinate is that scale.
+
+## Which side, which order, which J {#sec-conventions}
+
+Three choices sit under every formula in this chapter, and the standard sources make them differently. None of them
+is wrong. Mixing two of them is.
+
+| | Solà et al. | Barfoot | Gao and Zhang | GTSAM 4.2 | this course |
+|---|---|---|---|---|---|
+| SE(3) tangent order | $(\rho, \theta)$, p. 16, eq. 169 | $(\rho, \phi)$, pdf p. 303, eq. 8.14 | $(\rho, \phi)$, pdf p. 80, eq. 3.15 | $(\omega, v)$, measured | $(\rho, \theta)$ |
+| perturbation | right, $\mathcal{X}\operatorname{Exp}(\tau)$, p. 9, eq. 51 | left, $\exp(\epsilon^\wedge)\bar{C}$, pdf p. 360 | left, pdf p. 84 | right, measured | right |
+| unsubscripted "J" | not used; $J_r$ throughout, p. 10 | $J_\ell$, pdf p. 322 | $J_l$, pdf p. 84, eq. 3.31 | `ExpmapDerivative` is $J_r$, measured | always subscripted |
+
+Solà et al. state that all their Jacobians are right Jacobians [@sola2018micro, p. 10]. Barfoot chooses the left
+perturbation "by convention", adding that one could as easily pick the right [@barfoot2026state, pdf p. 360], and
+writes $J$ for $J_\ell$ from then on [@barfoot2026state, pdf p. 322]. Gao and Zhang take the left model as their
+example and set $J_l = J$ [@gao2021slam, pdf p. 84]; a footnote adds that some books put rotation first in the SE(3)
+tangent, "which has no significant difference" [@gao2021slam, pdf p. 80]. On paper that is true. In code it is a
+silent error: feeding a course tangent to GTSAM's `Pose3.Expmap` unswapped, for a test pose with a half-radian
+rotation, puts the translation off by up to {{< var ch03.g3_noswap_m >}} m, and nothing raises.
+
+The GTSAM column was not taken from documentation; the lab measured it [@gtsam42]. `Pose3.Expmap` reproduces
+`exp_se3` only after the tangent is permuted, and `ExpmapDerivative` equals $J_r$, not $J_l$, after the same
+permutation (check G3).
+
+The course follows Solà et al.: right perturbation, translation first. Right perturbations live in the body frame,
+which is where an IMU or odometry measures its noise, and they match GTSAM, which later chapters use as a second
+implementation. Translation first matches all three books, so their equations can be read without reordering. The
+code holds to this in three places. The module docstring states it. The permutation to GTSAM is one named constant,
+`GTSAM_PERM`, used by the tests and the lab, never written out by hand. And the Jacobian tester takes the retraction as
+an argument, so a right Jacobian can only pass when it is tested with the right retraction:
+
+$$
+\mathcal{X} \oplus \tau = \mathcal{X}\operatorname{Exp}(\tau), \qquad
+\mathcal{Y} \ominus \mathcal{X} = \operatorname{Log}(\mathcal{X}^{-1}\mathcal{Y}).
+$$ {#eq-plus}
+
+```{.python filename="slamkit/lie.py"}
+def numdiff(f, X, plus, minus, dim, h=1e-6):
+    """Central-difference Jacobian of f at X.
+    Column i is (f(X + h e_i) - f(X - h e_i)) / 2h, where '+' is the
+    retraction plus(X, d) and '-' is minus(Y, f(X)) on the output.
+    Passing the retraction makes the convention explicit: a right
+    Jacobian only matches a tester that perturbs on the right."""
+    Y0 = f(X)
+    cols = []
+    for i in range(dim):
+        e = np.zeros(dim)
+        e[i] = h
+        up, down = minus(f(plus(X, e)), Y0), minus(f(plus(X, -e)), Y0)
+        cols.append((up - down) / (2 * h))
+    return np.stack(cols, axis=-1)
+```
+
+## The adjoint: moving a perturbation across
+
+A perturbation on one side of an element can be moved to the other. From $\mathcal{X}\operatorname{Exp}(\tau) =
+\operatorname{Exp}(\operatorname{Ad}_{\mathcal{X}}\tau)\,\mathcal{X}$, the adjoint maps a local tangent to a global
+one [@sola2018micro, p. 10, eq. 57 and p. 8, eq. 46]. For SO(3) it is $R$ itself
+[@sola2018micro, p. 15, eq. 139]. For SE(3) in the course's order, and for Sim(3),
+
+$$
+\operatorname{Ad}_T = \begin{bmatrix} R & [t]_\times R \\ 0 & R \end{bmatrix},
+\qquad
+\operatorname{Ad}_S = \begin{bmatrix} sR & [t]_\times R & -t \\ 0 & R & 0 \\ 0 & 0 & 1 \end{bmatrix}.
+$$ {#eq-ad-se3}
+
+The SE(3) form is Solà's eq. 175 [@sola2018micro, p. 16]; GTSAM's `AdjointMap` has the blocks in the other order,
+$\begin{bmatrix} R & 0 \\ [t]_\times R & R\end{bmatrix}$, which is the same matrix after `GTSAM_PERM`. The Sim(3) form
+follows from $(S\tau^\wedge S^{-1})^\vee$ in four lines; the unit tests check both against that definition.
+
+The same relation converts a whole Jacobian between conventions. If $J$ is the right Jacobian of $f$ at
+$\mathcal{X}$, the left one is $\operatorname{Ad}_{f(\mathcal{X})}\, J\, \operatorname{Ad}_{\mathcal{X}}^{-1}$
+[@sola2018micro, p. 8, eq. 46]. A reader porting a formula from Barfoot or Gao into this course's code needs exactly
+this line.
+
+## The Jacobians
+
+Every Jacobian in `slamkit.lie` is one of a short list. The right and left Jacobians of Exp relate a change of the
+tangent argument to a change of the element, $\operatorname{Exp}(\tau + \delta) \approx \operatorname{Exp}(\tau)
+\operatorname{Exp}(J_r(\tau)\delta)$ [@sola2018micro, p. 10, eq. 68]. For SO(3), with $K = [\omega]_\times$,
+
+$$
+\begin{aligned}
+J_r &= I - \frac{1-\cos\theta}{\theta^2}K + \frac{\theta - \sin\theta}{\theta^3}K^2, \qquad J_l = J_r^\top, \\
+J_r^{-1} &= I + \tfrac12 K + \Big(\frac{1}{\theta^2} - \frac{1 + \cos\theta}{2\theta\sin\theta}\Big)K^2
+\end{aligned}
+$$ {#eq-jacobians-so3}
+
+[@sola2018micro, p. 15, eqs. 143–147; @barfoot2026state, pdf p. 318, eq. 8.82]. The coefficient of $K^2$ in
+$J_r^{-1}$ contains $1 + \cos\theta$, which cancels near $\pi$: a unit test of the SE(3) log at $\pi - 10^{-9}$ found
+the round trip off by $8\times10^{-10}$. `slamkit` evaluates it as $1/\theta^2 - 1/(2\theta\tan(\theta/2))$, the same
+number without the cancellation.
+
+For SE(3) the left Jacobian has a $3\times3$ block $Q(\rho, \theta)$ coupling rotation into translation,
+
+$$
+J_l(\rho, \theta) = \begin{bmatrix} J_l(\theta) & Q(\rho, \theta) \\ 0 & J_l(\theta)\end{bmatrix},
+\qquad J_r(\tau) = J_l(-\tau),
+$$ {#eq-jl-se3}
+
+with $Q$ a sum of products of $[\rho]_\times$ and $[\theta]_\times$ whose coefficients go up to $1/\theta^5$
+[@sola2018micro, p. 17, eqs. 179–180]. For Sim(3), `slamkit` uses the defining series
+$J_l(\tau) = \sum_{n\ge0}\operatorname{ad}_\tau^n/(n+1)!$ [@barfoot2026state, pdf p. 318, eq. 8.82] with the
+$7\times7$ $\operatorname{ad}$ of sim(3).
+
+The Jacobians of the group operations follow from the adjoint [@sola2018micro, pp. 10 and 17, eqs. 62–66
+and 182]:
+
+| function | Jacobian (right perturbation) |
+|---|---|
+| $\mathcal{X}^{-1}$ | $-\operatorname{Ad}_\mathcal{X}$ |
+| $\mathcal{X}\mathcal{Y}$, with respect to $\mathcal{X}$ | $\operatorname{Ad}_{\mathcal{Y}^{-1}}$ |
+| $\mathcal{X}\mathcal{Y}$, with respect to $\mathcal{Y}$ | $I$ |
+| $R p$, with respect to $R$ and to $p$ | $-R[p]_\times$, $R$ |
+| $Rp + t$, with respect to $T$ and to $p$ | $\begin{bmatrix} R & -R[p]_\times\end{bmatrix}$, $R$ |
+| $sRp + t$, with respect to $S$ and to $p$ | $\begin{bmatrix} sR & -sR[p]_\times & sRp\end{bmatrix}$, $sR$ |
+
+Gao and Zhang derive the SE(3) action under the left perturbation and get $\begin{bmatrix} I & -[Rp + t]_\times
+\end{bmatrix}$ [@gao2021slam, pdf p. 88]. That is not a different answer; it is the same derivative expressed in the
+world frame instead of the body frame, and the two are related by $\operatorname{Ad}_T$.
+
+The lab checks every one of these, {{< var ch03.g4_kinds >}} Jacobians in {{< var ch03.g4_n >}} comparisons, against
+central differences with the course's retraction. The largest relative difference is {{< var ch03.g4_max >}}, for
+{{< var ch03.g4_worst >}} (check G4). A tester is only useful if it can fail, so the lab also breaks things on purpose
+(check G5). Flipping the sign of the first-order term of $J_r$ for SO(3) leaves an error of at least
+{{< var ch03.g5_sign_err >}}; testing the correct right Jacobian of a composition with a left retraction leaves
+{{< var ch03.g5_side_err >}}. The same right Jacobian, converted with eq. 46 of Solà et al., passes the left tester.
+
+## Where the numbers go wrong
+
+Closed forms with $\sin\theta/\theta$ in them are exact on paper and not in floating point. The lab measured three
+places, each against an answer that shares no code with `slamkit`.
+
+![Three numerical traps, error against angle on log axes. Left: the rotation vector recovered near $\pi$, against
+the vector the rotation was built from. Middle: the SE(3) right Jacobian near zero, against its defining series
+evaluated by `scipy.linalg.expm`; the dashed line uses the series only below $10^{-8}$ rad. Right: the SE(3) log
+written with $1-\cos\theta$ in a denominator. Errors of exactly zero are drawn at
+$10^{-17}$.](figures/numerical-failures.png){#fig-numerical}
+
+### The log near $\pi$ {#sec-log-pi}
+
+The left panel of @fig-numerical builds rotations at $\pi - d$ with scipy, for $d$ from $10^{-10}$ to 1, and asks
+four implementations for the rotation vector back. The textbook formula with no special case reaches an error of
+{{< var ch03.p1_naive_max >}} rad: at $d = 10^{-10}$ the arccos returns exactly $\pi$ and the formula divides rounding
+noise by $\sin\pi$. `lie.log_so3` stays within {{< var ch03.p1_course_max >}} rad over the whole range, as does
+scipy (check P1).
+
+Chapter 01's `pose.R_to_rotvec` has a $\pi$ branch and still misses by up to {{< var ch03.p1_ch01_max >}} rad, at
+$d =$ {{< var ch03.p1_ch01_at >}}. A further test located the cause. Just outside its branch it computes
+$\theta$ by arccos, with an absolute error of about $\varepsilon/d$, and then divides by $\sin\theta$, whose relative
+error is that absolute error divided by $d$. At $d = 10^{-6}$ that is a relative error of $4\times10^{-5}$ in the
+scale of the vector. Inside the branch it reads the axis from a row of $(R + I)/2$, which still contains the
+antisymmetric part $\tfrac12\sin\theta\,[a]_\times$, so the axis is off by about $d$. Chapter 01's test of this
+function compared $\operatorname{Exp}(\operatorname{Log}(R))$ with $R$ at a tolerance of $10^{-7}$, which hides both. Since this chapter, `pose.R_to_rotvec` calls `lie.log_so3`, a regression test compares the
+rotation vector itself near $\pi$, and the old version stays in this chapter's `validate.py` as the failure shown.
+`slamkit.pose` is not edited here; the fix, which is to call `lie.log_so3`, is listed for the course owner.
+
+### A small-angle threshold {#sec-threshold}
+
+Every coefficient in this chapter needs a series near zero, and the question is where to switch. `pose.rotvec_to_R`
+switches at $10^{-8}$ rad, which is right for @eq-exp-so3. The lab's prediction, written before the first run, was
+that the same threshold would be badly wrong for the SE(3) Jacobian, whose $Q$ block has the coefficient
+$(1 - \theta^2/2 - \cos\theta)/\theta^4$. If the two terms of the numerator each carried an independent rounding error
+of about $\varepsilon$, the error in $J_r$ would be about $\varepsilon/\theta^2$, $10^{-2}$ at $\theta = 10^{-7}$.
+
+The prediction failed (check P2). With the threshold at $10^{-8}$ the largest error is
+{{< var ch03.p2_wrong_max >}}, at {{< var ch03.p2_wrong_at >}} rad (@fig-numerical, middle). Evaluating the numerator
+in float64 showed why: below $\theta = 10^{-4}$ it is exactly zero. $1 - \theta^2/2$ and $\cos\theta$ are both rounded
+correctly to the same double, so their errors cancel instead of adding, and what remains is the term that the zero
+drops, of order $\theta^2$. The course's threshold of 0.2 rad gives {{< var ch03.p2_course_max >}}. GTSAM's
+`ExpmapDerivative` reaches {{< var ch03.p2_gtsam_max >}} near {{< var ch03.p2_gtsam_at >}} rad, harmless for an
+optimiser.
+
+The cancellation that the prediction expected does happen when one side of the subtraction is exact. The right panel
+of @fig-numerical writes the SE(3) log the way it often appears in code, with $J_l^{-1}$ built from
+$A = \sin\theta/\theta$ and $B = (1 - \cos\theta)/\theta^2$ and the series used only below $10^{-8}$ rad. Here
+$1 - \cos\theta$ is the difference between an exact 1 and a rounded cosine, and its relative error is
+$\varepsilon/\theta^2$. The translation part of the log is off by {{< var ch03.p3_cos_1e4 >}} m at $10^{-4}$ rad,
+{{< var ch03.p3_cos_1e6 >}} m at $10^{-6}$ rad, and is infinite at $10^{-8}$ rad, where $B$ rounds to zero (post hoc
+check P3). Between consecutive KITTI 00 frames the rotation angle runs from {{< var ch03.kitti_rot_p5 >}} to
+{{< var ch03.kitti_rot_p95 >}} rad (5th to 95th percentile), where the damage is small. The small angles come from
+residuals: the log of the relative pose between an estimate and a measurement that nearly agree, which an optimiser
+evaluates at every step near convergence, has an angle as close to zero as the fit is good. A threshold is a property of a formula, not of a group, and the way to pick one is to plot this curve.
+
+### The reference that was wrong {#sec-gtsam-pi}
+
+Check G3 compared `slamkit` with GTSAM on 200 random poses with angles from $10^{-3}$ to $\pi - 10^{-3}$ and expected
+agreement to $10^{-9}$. Exp, its derivative and the adjoint agreed to {{< var ch03.g3_max >}} or better; the log and
+its derivative did not. Rebuilding a rotation from a known vector at $\pi - 0.03$ settled which side was wrong:
+GTSAM's `Rot3.Logmap` misses it by {{< var ch03.p4_gtsam_known >}} rad, while `slamkit` and scipy recover it to
+$10^{-15}$. Split by angle, GTSAM agrees to {{< var ch03.p4_far >}} below $\pi - 0.04$ and differs by up to
+{{< var ch03.p4_near >}} within 0.04 rad of $\pi$ (post hoc check P4), the range where its near-$\pi$ branch is active.
+An independent implementation is evidence, not truth; when two disagree, a third answer of known value decides.
+
+## Sim(3) in one paragraph
+
+The same machinery covers similarities. @eq-exp-sim3 gives exp, its inverse reads $\sigma = \ln\det(sR)/3$ and then
+solves for $\rho$, and the adjoint is in @eq-ad-se3. Its Jacobians come from the series in $\operatorname{ad}$ and
+pass the same central-difference tests (G4); its exp agrees with `scipy.linalg.expm` to
+{{< var ch03.g1_max >}} (G1). GTSAM's Python bindings expose no Sim(3) exp, so there is no second library for it here.
+
+## Uncertainty: a Gaussian in the tangent space {#sec-banana}
+
+A pose estimate is $\bar T \operatorname{Exp}(\delta)$ with $\delta \sim \mathcal{N}(0, \Sigma)$: a Gaussian in the
+tangent space at $\bar T$. Chaining noisy relative motions, $T_{k+1} = T_k\, \Delta T_k \operatorname{Exp}(n_k)$ with
+$n_k \sim \mathcal{N}(0, Q)$, and moving each new perturbation to the right end with the adjoint gives, to first
+order,
+
+$$
+\Sigma_{k+1} = \operatorname{Ad}_{\Delta T_k^{-1}}\, \Sigma_k\, \operatorname{Ad}_{\Delta T_k^{-1}}^\top + Q,
+$$ {#eq-cov-prop}
+
+because $\operatorname{Exp}(\delta_k)\,\Delta T_k = \Delta T_k \operatorname{Exp}(\operatorname{Ad}_{\Delta T_k^{-1}}
+\delta_k)$ and the two small exponentials combine by addition when both are small.
+
+```{.python filename="slamkit/lie.py"}
+def propagate_cov(dT, Q):
+    """First-order covariance of T_N = T_0 prod_k dT_k Exp(n_k),
+    n_k ~ N(0, Q), in the right tangent space at the noise-free end
+    pose: Sigma <- Ad(dT_k^-1) Sigma Ad(dT_k^-1)^T + Q. # eq-cov-prop"""
+    S = np.zeros((6, 6))
+    for D in dT:
+        A = Ad_se3(inv_T(D))
+        S = A @ S @ A.T + Q
+    return S
+```
+
+The same covariance can be written in Cartesian coordinates: to first order the position is $\bar t + \bar R \rho$,
+so its covariance is $\bar R\,\Sigma_{\rho\rho}\bar R^\top$. Both Gaussians have the same second moments. They differ
+in shape once mapped to the ground: the tangent one bends along the arc a heading error sweeps, the Cartesian one is
+an ellipse. Barfoot shows the bent, "banana"-like density on a simulated example [@barfoot2026state, pdf p. 370].
+
+The lab measures it on real motion. It takes KITTI 00's {{< var ch03.frames >}} ground-truth poses, applies noise to
+each relative motion as in the [introduction](../00-slam-problem/index.qmd) ({{< var ch03.sig_t_cm >}} cm per axis, and a heading error about the
+camera's vertical axis), and draws {{< var ch03.mc_n >}} Monte Carlo trajectories for each of nine heading-noise
+levels. The test of each Gaussian is the fraction of Monte Carlo poses inside its 95 % region: the Mahalanobis
+distance of $(\rho_x, \rho_z, \theta_y)$ against $\chi^2_3$ for the tangent Gaussian, of the $(x, z)$ position against
+$\chi^2_2$ for the Cartesian one. With {{< var ch03.mc_n >}} samples a fraction has a standard error of
+{{< var ch03.se_cov >}}, so a deviation below {{< var ch03.se3_cov >}} cannot be detected. That bound was computed
+before the run, along with the expectation that at chapter 00's noise the banana would be too small to see.
+
+The pre-registered checks scored the last pose of the sequence. The figures also show frame
+{{< var ch03.p6_c_worst_frame >}}, for a reason the results below explain.
+
+::: {.content-visible when-format="html"}
+
+```{ojs}
+//| echo: false
+banana = FileAttachment("data/banana.json").json()
+viewof sr = Inputs.select(banana.levels.map(d => d.s_r), {value: banana.levels[6].s_r, label: "heading noise (mrad per frame)"})
+k = banana.levels.findIndex(d => d.s_r === sr)
+viewof place = Inputs.radio([`frame ${banana.frame_w}`, `last frame (${banana.frames - 1})`], {value: `frame ${banana.frame_w}`, label: "pose"})
+lv = banana.levels[k][place.startsWith("last") ? "end" : "w"]
+md`Heading noise **${banana.levels[k].s_r} mrad per frame**; standard deviation of the heading at this pose ${lv.sth_deg}°.
+Inside the 95 % region: tangent Gaussian (solid blue) ${lv.cov_t}, Cartesian Gaussian (dashed orange) ${lv.cov_c}.`
+```
+
+```{ojs}
+//| echo: false
+{
+  const pts = lv.mc.concat(lv.ell, lv.tan.flat());
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const half = 0.6 * Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const tan = lv.tan.flatMap((s, i) => s.map(p => ({x: p[0], z: p[1], seg: i})));
+  return Plot.plot({
+    width: 640, height: 640, grid: true,
+    x: {domain: [cx - half, cx + half], label: "x (m)"},
+    y: {domain: [cz - half, cz + half], label: "z (m)"},
+    marks: [
+      Plot.line(banana.route, {x: d => d[0], y: d => d[1], stroke: "#bbbbbb"}),
+      Plot.dot(lv.mc, {x: d => d[0], y: d => d[1], r: 1.2, fill: "#191919", fillOpacity: 0.35}),
+      Plot.line(lv.ell, {x: d => d[0], y: d => d[1], stroke: "#f47230", strokeWidth: 2, strokeDasharray: "6,4"}),
+      Plot.line(tan, {x: "x", y: "z", z: "seg", stroke: "#257de0", strokeWidth: 2.2})
+    ]
+  });
+}
+```
+
+:::
+
+![Monte Carlo poses of KITTI 00 (dots, 1500 of {{< var ch03.mc_n >}} drawn) with the 95 % region of the Cartesian
+Gaussian (dashed ellipse) and of the tangent Gaussian mapped through Exp (solid curve, its 95 % highest-density
+region). Left and middle: frame {{< var ch03.p6_c_worst_frame >}} at 1 and {{< var ch03.hi_level >}} mrad per frame;
+at the higher noise the samples bend into the banana that the tangent region follows and the ellipse cuts through.
+Right: the last frame at {{< var ch03.hi_level >}} mrad, where the cloud is round and both regions fit. The grey line
+is the route.](figures/banana.png){#fig-banana}
+
+| heading noise (mrad/frame) | last frame: heading s.d. (°) | tangent | Cartesian | frame {{< var ch03.p6_c_worst_frame >}}: heading s.d. (°) | tangent | Cartesian |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | {{< var ch03.sth_deg_1 >}} | {{< var ch03.cov_t_1 >}} | {{< var ch03.cov_c_1 >}} | {{< var ch03.w_sth_deg_1 >}} | {{< var ch03.w_cov_t_1 >}} | {{< var ch03.w_cov_c_1 >}} |
+| 3 | {{< var ch03.sth_deg_3 >}} | {{< var ch03.cov_t_3 >}} | {{< var ch03.cov_c_3 >}} | {{< var ch03.w_sth_deg_3 >}} | {{< var ch03.w_cov_t_3 >}} | {{< var ch03.w_cov_c_3 >}} |
+| 5 | {{< var ch03.sth_deg_5 >}} | {{< var ch03.cov_t_5 >}} | {{< var ch03.cov_c_5 >}} | {{< var ch03.w_sth_deg_5 >}} | {{< var ch03.w_cov_t_5 >}} | {{< var ch03.w_cov_c_5 >}} |
+| 10 | {{< var ch03.sth_deg_10 >}} | {{< var ch03.cov_t_10 >}} | {{< var ch03.cov_c_10 >}} | {{< var ch03.w_sth_deg_10 >}} | {{< var ch03.w_cov_t_10 >}} | {{< var ch03.w_cov_c_10 >}} |
+| 20 | {{< var ch03.sth_deg_20 >}} | {{< var ch03.cov_t_20 >}} | {{< var ch03.cov_c_20 >}} | {{< var ch03.w_sth_deg_20 >}} | {{< var ch03.w_cov_t_20 >}} | {{< var ch03.w_cov_c_20 >}} |
+
+: Fraction of {{< var ch03.mc_n >}} Monte Carlo poses inside each Gaussian's 95 % region, at the last frame of
+KITTI 00 and at frame {{< var ch03.p6_c_worst_frame >}}. A correct Gaussian gives 0.95 within
+±{{< var ch03.se3_cov >}}. {#tbl-coverage}
+
+At chapter 00's 1 mrad per frame the last pose has a heading spread of {{< var ch03.one_sth_deg >}}°, and both
+Gaussians hold their 95 % (checks U1, U3): {{< var ch03.one_cov_t >}} for the tangent one and
+{{< var ch03.one_cov_c >}} for the Cartesian one. The first-order covariance matches the Monte Carlo covariance of the
+tangent vectors to {{< var ch03.one_rel_pct >}} % (U2). That is what the bound written beforehand said: at this noise
+no experiment of this size sees a banana at the end of the route.
+
+At {{< var ch03.hi_level >}} mrad, where the heading spread at the last pose is {{< var ch03.hi_sth_deg >}}°, the
+tangent Gaussian holds {{< var ch03.hi_cov_t >}}, inside the pre-registered ±0.02 (U4). The prediction for the
+Cartesian ellipse, that it would be off by at least 0.03, failed: it holds {{< var ch03.hi_cov_c >}} (U5), and even at
+20 mrad it holds {{< var ch03.cov_c_20 >}}. The test that followed scored both Gaussians every 100 frames along the
+route (@fig-along-route; post hoc check P6). The tangent Gaussian holds between {{< var ch03.p6_t_min >}} and
+{{< var ch03.p6_t_max >}} at all {{< var ch03.p6_n >}} places; the Cartesian ellipse swings between
+{{< var ch03.p6_c_min >}} and {{< var ch03.p6_c_max >}}. The last frame of KITTI 00, close to where the car started,
+is one of the places where it happens to look right. A prediction about a pose distribution tested at one pose was
+testing the route as much as the coordinates.
+
+![Both Gaussians scored every 100 frames along KITTI 00 at {{< var ch03.hi_level >}} mrad of heading noise per frame.
+Top: fraction of Monte Carlo poses inside each 95 % region; the grey band is 0.95 ± 3 standard errors. Bottom: the
+distance of the Monte Carlo mean from each Gaussian's centre, in that Gaussian's standard deviations.](figures/along-route.png){#fig-along-route}
+
+The bottom panel of @fig-along-route shows what goes wrong. The tangent Gaussian's centre stays within
+{{< var ch03.p6_bias_t_max >}} standard deviations of the samples' mean everywhere. The Cartesian ellipse is centred
+on the noise-free pose, but a heading error in either direction shortens the distance made good, so the samples'
+mean moves away from it, by up to {{< var ch03.p6_bias_c_max >}} standard deviations. At frame
+{{< var ch03.p6_c_worst_frame >}} that is {{< var ch03.w_bias_c_m >}} m, or {{< var ch03.w_bias_c >}} standard
+deviations, against {{< var ch03.w_bias_t >}} for the tangent Gaussian, and a Cartesian Gaussian fitted to the
+samples' own mean and covariance still holds only {{< var ch03.w_own_c >}}: the shape is bent as well as shifted
+(@fig-banana, middle). An estimator has only the first-order Gaussian centred on its estimate. In tangent coordinates
+that centre is right wherever the lab looked; in Cartesian coordinates it depends on the route.
+
+The tangent Gaussian is not exact either. At {{< var ch03.hi_level >}} mrad its coverage drops to {{< var ch03.p6_t_min >}} at some
+places, and at 20 mrad, frame {{< var ch03.p6_c_worst_frame >}}, it falls to {{< var ch03.w_cov_t_20 >}}. Two causes showed up
+in the tests, and which one dominates depends on the place. At the last frame the Monte Carlo variances are
+{{< var ch03.p5_ratio_min >}} to {{< var ch03.p5_ratio_max >}} times the first-order ones while a Gaussian with the
+samples' own moments holds {{< var ch03.p5_own_t >}}, so there the first-order covariance is a few percent small. The
+smoke run (1000 frames, 20 mrad) found the other: a combination of $\rho_x$, $\rho_z$ and $\theta_y$ in which the
+first-order effects of the heading errors cancel is far thinner to first order than in the samples (about a third
+as wide; `ledger.md` has the numbers), because their second-order effects do not cancel, and a Mahalanobis test is dominated by its thinnest direction. A
+post hoc check (P5) written from the smoke run's cause failed on the full run for exactly this reason. At the heading
+noise of a working odometry, a few degrees of heading spread, both effects are below what {{< var ch03.mc_n >}}
+samples can detect.
+
+## Lab
+
+```bash
+# expm, scipy Rotation, GTSAM, central differences
+python -m pytest tests/test_lie.py
+# KITTI cut to 1000 frames; same N and same checks
+python chapters/03-lie-groups/validate.py --smoke
+# the full run, about seven minutes
+python chapters/03-lie-groups/validate.py
+```
+
+Status: {{< var ch03.status >}}. The checks were written in `validate.py` before its first run; the ones marked post
+hoc were added after the smoke run failed, record what the tests of the failures found, and are not pre-registered.
+
+| check | compared | independent answer | bound | outcome |
+|---|---|---|---|---|
+| G1 | exp of SO(3), SE(3), Sim(3) | `scipy.linalg.expm` | $10^{-12}$ relative | {{< var ch03.g1_max >}}, pass |
+| G2 | SO(3) exp and log | scipy `Rotation` | $10^{-12}$ | {{< var ch03.g2_max >}}, pass |
+| G3 | exp, log, derivatives, adjoint | GTSAM 4.2 | $10^{-9}$ | fails near $\pi$, GTSAM wrong (@sec-gtsam-pi) |
+| G4 | {{< var ch03.g4_kinds >}} Jacobians | central differences | $10^{-6}$ relative | {{< var ch03.g4_max >}}, pass |
+| G5 | broken sign, wrong side | central differences | must fail by $10^{-3}$ | pass |
+| P1 | log near $\pi$ | the generating vector | $10^{-13}$ | {{< var ch03.p1_course_max >}}, pass |
+| P2 | $J_r$ near zero, two thresholds | expm of a block matrix | wrong threshold $\ge 10^{-4}$ | {{< var ch03.p2_wrong_max >}}, fail (@sec-threshold) |
+| U1, U3 | coverage at 1 mrad | $\chi^2$, 0.95 | ±3 s.e. | pass |
+| U2 | first-order against Monte Carlo covariance | Monte Carlo | 10 % | {{< var ch03.one_rel_pct >}} %, pass |
+| U4 | tangent coverage, high noise, last frame | $\chi^2$, 0.95 | ±0.02 | {{< var ch03.hi_cov_t >}}, pass |
+| U5 | Cartesian coverage, high noise, last frame | $\chi^2$, 0.95 | off by $\ge 0.03$ | {{< var ch03.hi_cov_c >}}, fail (@sec-banana) |
+| P3 (post hoc) | SE(3) log with $1-\cos\theta$ | the generating vector | $\ge 10^{-6}$ somewhere | infinite at $10^{-8}$ rad, pass |
+| P4 (post hoc) | GTSAM log near and far from $\pi$ | the slamkit log | $10^{-9}$ far, $>10^{-6}$ near | {{< var ch03.p4_far >}} and {{< var ch03.p4_near >}}, pass |
+| P5 (post hoc) | covariance against shape, last frame | own-moment Gaussian | shortfall $> 3$ s.e. | {{< var ch03.p5_own_t >}}, fail (@sec-banana) |
+| P6 (post hoc) | coverage every 100 frames | $\chi^2$, 0.95 | Cartesian spread $\ge 2\times$ tangent | pass in full run, fail in smoke |
+
+`chapters/03-lie-groups/exercise.py` holds `exp_so3`, `log_so3` and `jr_so3` with their bodies removed. Fill them in
+and run it. It tests your $J_r$ against central differences built from your own exp and log, runs your exp and log
+over every relative rotation of KITTI 00 (their total turn is {{< var ch03.ex_total_turn_deg >}}°), and uses your
+log to compute the tangent coverage at 10 mrad from the book's Monte Carlo samples. When all four rows say "yes", your
+functions reproduce the book's numbers. `--reference` runs the book's functions and must print "all agree".
+
+## Exercises
+
+1. Before running anything: 95 % of KITTI 00's frame-to-frame rotations are below {{< var ch03.kitti_rot_p95 >}} rad. Which branch of @eq-log-so3 do they
+   use, and which of the three traps in @fig-numerical could they hit?
+2. Write the SE(3) log with $1 - \cos\theta$ replaced by $2\sin^2(\theta/2)$ and predict its curve in the right panel
+   of @fig-numerical. Then plot it
+3. Take Gao and Zhang's left-perturbation Jacobian of $Tp$ [@gao2021slam, pdf p. 88] and convert it to the course's
+   convention with eq. 46 of Solà et al. Check your result with `numdiff`
+4. Predict the tangent and Cartesian coverage at 7 mrad per frame from @tbl-coverage, then read the value from
+   `results.json`
+5. Change the noise so that it enters on the left, $T_{k+1} = T_k \operatorname{Exp}(n_k) \Delta T_k$. Which line of
+   @eq-cov-prop changes, and does the coverage?
+6. GTSAM's log is off near $\pi$. Design a check that would have caught it with GTSAM as the only reference, without
+   a third implementation

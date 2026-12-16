@@ -1,0 +1,51 @@
+# Chapter 23 ledger
+
+## 2026-12-17 M1 GTSAM marginals against the closed form: smoke FAIL, full-run FAIL, open
+
+- Criterion (written before the run): scenario T (translation noise only), GTSAM Marginals at a fix node mid-way
+  through the steady region and 5 frames later, translation variance per axis within 2 % of the discrete closed forms
+  1/(2/P- + 1/r) and (P+ + 5 q)/2.
+- Result (smoke, frames 0..2999): 0.03399 against 0.03161 m^2 (ratio 1.075) and 0.03378 against 0.03164 m^2.
+- Test 1 (rotation sigma or path shape): the same graph with the odometry rotation sigma at 1e-5 and at 1e-7 rad, on
+  KITTI 00 and on a straight synthetic path of the same step length. The sigma changed the ratio by 0.001; the path
+  changed it (KITTI 1.075, straight 1.027). So neither the "known rotation" sigma nor a bug in the closed form explains
+  most of it.
+- Test 2 (orientation of the whole trajectory): the same graph with a prior that pins the orientation of pose 0
+  (1e-8 rad) and leaves its position free. Ratio 1.011 at the fix node and 1.020 at the gap middle, against 1.075 and
+  1.265 without the pin; the graph's orientation sigma of pose 0 without the pin is 0.85 to 1.35 mrad. Cause: the
+  closed form assumes the absolute orientation is known. A graph with only relative odometry and position fixes must
+  estimate the orientation of the whole trajectory from lever arms between noisy fixes, and that uncertainty times the
+  distance from where the orientation is best known adds variance. It is the weak end of the gauge freedom that
+  section "The end of gauge freedom" removes in rank only.
+- Test 3 (the remainder after the pin): pinned orientation with the relative rotation sigma at 1e-5 and 1e-7 rad, and
+  with LM tolerances of 1e-14. 1e-7 gives ratios 1.0000 at all three nodes; the LM tolerance changes nothing.
+  The rest is the 1e-5 rad per frame rotation sigma, which the closed form treats as zero.
+- Full run (all 4541 frames): 0.03348 against 0.03161 m^2 (ratio 1.059) at node 2920 and 1.059 at node 2925.
+- Not done: the criterion, the nodes and the 2 % bound were not changed. Post hoc checks PM1 and PM2 record tests 2
+  and 3.
+- Cost: about 25 minutes. Detectable before the run: yes, by asking what the closed form assumes known that the graph
+  does not, before writing a 2 % bound on a model comparison.
+
+## 2026-12-17 O1 outage in scenario T: smoke FAIL, full run PASS, open
+
+- Criterion (written before the run): real-time RMS at frame 1299 within 15 % of sqrt(3 (P+ + q t)), and smoother RMS
+  at the gap middle within 15 % of sqrt(3 x smoother_gap).
+- Result (smoke): real time 0.932 against 0.891 m (passes alone); smoother 0.573 against 0.495 m (ratio 1.16).
+- Cause: the same as M1. The graph's own variance at the gap middle is 1.265 times the closed form with the
+  orientation free and 1.020 with it pinned (M1, test 2). In a 510-frame gap the lever arm of an orientation error is
+  longest, so the gap middle shows it most.
+- Full run: real time 0.960 against 0.891 m, smoother 0.551 against 0.495 m (ratio 1.11), inside the bounds. On the
+  full sequence the orientation is better determined (more fixes, longer lever arms), so the excess is smaller; the
+  check passes for that reason, not because the closed form covers the orientation term.
+- Open: the owner decides whether to waive O1's smoke failure or ask for a closed form that includes the orientation uncertainty.
+
+## 2026-12-17 PM1 (post hoc) pinned orientation: smoke FAIL, full run PASS, open
+
+- Criterion (written after M1 failed, before PM1's first run, with M1's 2 % bound): with the orientation of pose 0
+  pinned, the marginals at M1's nodes and at the gap middle within 2 % of the closed forms.
+- Result (smoke): 1.0113, 1.0101 and 1.0202. The gap middle is 0.02 % over the bound. I set the bound knowing that
+  test 2 had given 1.020 on the smoke frames, which is the mistake: a post hoc check built on a number already seen.
+- Cause: test 3 under M1 (the 1e-5 rad relative rotation sigma). PM2 records it (ratios 1.00000 to 1.00002, smoke
+  and full run).
+- Full run: 1.0182, 1.0182 and 1.0187, inside the bound.
+- Cost: about 5 minutes.
