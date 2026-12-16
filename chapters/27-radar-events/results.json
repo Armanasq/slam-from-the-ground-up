@@ -1,0 +1,132 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "R1 no static return aliases",
+   "pass": true,
+   "detail": "largest static |vr| 12.88 m/s, vmax 24.33 m/s"
+  },
+  {
+   "name": "R2 Doppler velocity against KITTI ground truth",
+   "pass": false,
+   "detail": "median error RANSAC 0.0633 m/s, plain LS 3.733 m/s, 907 frames"
+  },
+  {
+   "name": "R3 covariance predicts the error",
+   "pass": false,
+   "detail": "mean NEES 6.89 over 18140 draws"
+  },
+  {
+   "name": "R4 movers rejected",
+   "pass": true,
+   "detail": "0.9998 of 38857 fast mover returns rejected"
+  },
+  {
+   "name": "P3 (post hoc) without injected movers and ghosts the covariance predicts the error",
+   "pass": true,
+   "detail": "mean NEES 3.17 over 4535 draws"
+  },
+  {
+   "name": "R5 yaw rate from one radar matches its prediction",
+   "pass": true,
+   "detail": "RMS 16.63 deg/s, predicted 16.50 deg/s, r_x 0.603 m, psi -0.02 deg"
+  },
+  {
+   "name": "E1 generator hand case",
+   "pass": true,
+   "detail": "polarities [1, 1, -1], times [0.3636, 0.7273, 1.7]"
+  },
+  {
+   "name": "E2 reference stays within C",
+   "pass": true,
+   "detail": "max |L_last - L_first - C sum p| 0.2000 for C = 0.2"
+  },
+  {
+   "name": "E3 fewer frames, fewer events",
+   "pass": true,
+   "detail": "events at 20, 10, 5 Hz: 12691905, 9698050, 7101051"
+  },
+  {
+   "name": "E4 (consistency) interactive formula equals the generator",
+   "pass": true,
+   "detail": "largest relative difference 0.0016"
+  }
+ ],
+ "values": {
+  "lambda_mm": "3.89",
+  "vmax_ms": "24.3",
+  "sig_vr_ms": "0.11",
+  "bin_ms": "0.38",
+  "sig_az_deg": "0.62",
+  "sig_el_deg": "0.85",
+  "n_returns": 400,
+  "velo_pts": 123768,
+  "nees_clean": "3.17",
+  "ez_clean_ms": "-0.0243",
+  "ez_ang_ms": "-0.0250",
+  "frames_radar": 907,
+  "step": 5,
+  "speed_med_ms": "8.2",
+  "speed_max_ms": "12.9",
+  "max_static_ms": "12.9",
+  "err_rs_med_ms": "0.0633",
+  "err_ls_med_ms": "3.733",
+  "err_rs_p95_ms": "0.2063",
+  "err_ls_p95_ms": "12.14",
+  "nees_mean": "6.89",
+  "nees_n": 18140,
+  "mover_reject": "99.98",
+  "mover_n": 38857,
+  "inlier_med": 341,
+  "sd_x_ms": "0.0103",
+  "sd_y_ms": "0.0170",
+  "sd_z_ms": "0.0742",
+  "err_x_ms": "0.0084",
+  "err_y_ms": "0.0129",
+  "err_z_ms": "0.0570",
+  "bias2d_pct": "-0.93",
+  "cos_el_pct": "-0.85",
+  "ex_frames": 90,
+  "ex_err_rs_med_ms": "0.069770",
+  "ex_err_ls_med_ms": "3.243921",
+  "r_x_m": "0.60",
+  "psi_deg": "-0.02",
+  "s_res_ms": "0.173",
+  "r_x_se_m": "0.03",
+  "yaw_pred_2m_degs": "5.0",
+  "yaw_rms_degs": "16.6",
+  "yaw_pred_degs": "16.5",
+  "yaw_pred_noslip_degs": "1.7",
+  "yaw_gt_p95_degs": "31.0",
+  "win_start_s": "71.6",
+  "win_len_s": "2.00",
+  "win_gyro_rads": "0.65",
+  "ev_n": 12691905,
+  "ev_rate_mps": "6.35",
+  "px_rate_mps": "7.2",
+  "ev_n10": 9698050,
+  "ev_n5": 7101051,
+  "ev_lost10_pct": "23.6",
+  "ev_lost5_pct": "44.1",
+  "ev_active_pct": "100.0",
+  "ev_pos_pct": "47.3",
+  "lat_med_ms": "48",
+  "lat_faster_pct": "25",
+  "lat_changing_pct": "68.1",
+  "frame_dt_ms": "50",
+  "ev_n_c01": 29766591,
+  "ev_n_c04": 4810345,
+  "ev_ratio_c01_c04": "6.2",
+  "chk_r1": "pass",
+  "chk_r2": "FAIL",
+  "chk_r3": "FAIL",
+  "chk_r4": "pass",
+  "chk_p3": "pass",
+  "chk_r5": "pass",
+  "chk_e1": "pass",
+  "chk_e2": "pass",
+  "chk_e3": "pass",
+  "chk_e4": "pass"
+ }
+}

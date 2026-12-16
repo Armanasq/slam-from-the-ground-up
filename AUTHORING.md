@@ -135,6 +135,7 @@ python tools/check_snippets.py chapters/NN-slug/index.qmd
 quarto render chapters/NN-slug/index.qmd --to html     # no warnings; then look at the page
 ```
 
-For the single-file render, add `bibliography: [../../references.bib, refs.bib]` to the chapter's front matter; it is
-removed when the chapter joins the book. Delete the stray `index.html` and `index_files/` the single-file render leaves
-in the chapter folder.
+A chapter not yet listed in `_quarto.yml` renders without the project's variables ("Unknown var"). To look at the
+page, copy the project to a scratch folder, add the chapter to the copy's chapter list, and render the copy. Add
+`bibliography: [../../references.bib, refs.bib]` to the chapter's front matter for that render; `tools/integrate.py`
+removes it when the chapter joins the book. Never edit the real `_quarto.yml`.

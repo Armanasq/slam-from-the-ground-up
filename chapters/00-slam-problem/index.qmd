@@ -59,7 +59,10 @@ $\sqrt{3k}\,\sigma_t$; heading noise grows faster and overtakes it at frame {{< 
 @fig-drift-growth shows both curves. Over frames 2 to 30, where the car drives straight, the fitted slopes are
 {{< var ch00.slope_t >}} for translation noise and {{< var ch00.slope_r >}} for heading noise. The second is a little
 above 3/2 because the car speeds up over those frames, from {{< var ch00.speed_f0 >}} to
-{{< var ch00.speed_f30 >}} m/s, and the derivation assumed constant speed. Later the heading curve stops rising
+{{< var ch00.speed_f30 >}} m/s, and the derivation assumed constant speed.^[Both speeds come from the ground-truth
+poses, which this simulation treats as the truth. Chapter 24 finds that the first 13 frames of that ground truth are a
+constant-velocity stretch the real car did not drive: LiDAR and camera odometry agree that it was still accelerating.
+The simulation is unaffected, because its truth is the file, whatever the car did.] Later the heading curve stops rising
 smoothly: once the car turns and comes back, the position error depends on the shape of the route, not only on time.
 
 ::: {.callout-tip appearance="simple"}

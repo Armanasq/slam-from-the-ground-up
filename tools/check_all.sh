@@ -13,6 +13,12 @@ for c in chapters/[0-9]*/validate.py; do
   $PY -W error "$c" | tail -1 | sed "s|^|$(dirname $c): |"; f=${PIPESTATUS[0]}
   [ $s -ne 0 ] || [ $f -ne 0 ] && status=1
 done
+for e in chapters/[0-9]*/exercise.py; do
+  [ -f "$e" ] || continue
+  $PY "$e" --reference | tail -1 | grep -q "all agree" || { echo "$e: reference run does not agree"; status=1; }
+done
 $PY tools/collect_results.py
+$PY tools/lint_prose.py > /dev/null || { $PY tools/lint_prose.py | tail -5; status=1; }
+$PY tools/check_snippets.py | tail -1; $PY tools/check_snippets.py > /dev/null || status=1
 quarto render --to html 2>&1 | grep -iE "warn|error" && status=1
 exit $status

@@ -1,0 +1,578 @@
+
+# Probability and recursive estimation {#sec-probability}
+
+::: {.callout-warning appearance="simple"}
+## Open check in this chapter
+
+Status of this chapter's lab: {{< var ch04.status >}}. The failed check is the bad-start test of the attitude filter
+in @sec-bad-start. A further test found that I had paired the bad start with a measurement too weak to show the
+failure; a post hoc check with a more precise measurement shows it. F1 stays open until the course owner decides on it.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- condition a joint Gaussian and read the Kalman filter off the result
+- write the same filter in information form, and say why a smoothing back end stores information and not covariance
+- check a filter against batch least squares, and a covariance formula against Monte Carlo
+- run an error-state EKF for attitude on real IMU data and judge it with NEES and NIS
+- recognise three ways a filter misreports its own uncertainty: a bad linearisation point, a wrong gain with the short
+  covariance update, and a particle set that has collapsed onto one particle
+:::
+
+Every filter in this chapter is judged by two things: whether its estimate is close to the truth, and whether its
+covariance says how close. The second is the harder one. A filter that reports 0.04° of tilt uncertainty while it is
+11° wrong is worse than one that reports 1° and is 1° wrong, because everything downstream (gating, data association,
+the weight a back end gives it) trusts the covariance.
+
+## One Gaussian, conditioned
+
+Take a state $x$ with prior $\mathcal N(\check x, \check P)$ and a measurement $z = Hx + n$ with independent noise
+$n \sim \mathcal N(0, R)$. The pair $(x, z)$ is jointly Gaussian:
+
+$$
+\begin{bmatrix} x \\ z \end{bmatrix} \sim \mathcal N\!\left(
+\begin{bmatrix} \check x \\ H\check x \end{bmatrix},
+\begin{bmatrix} \check P & \check P H^\top \\ H\check P & H\check P H^\top + R \end{bmatrix}\right).
+$$ {#eq-joint}
+
+For any joint Gaussian, the Schur complement splits $p(x, z)$ into $p(x \mid z)\,p(z)$, and the conditional is
+$\mathcal N\big(\mu_x + \Sigma_{xz}\Sigma_{zz}^{-1}(z - \mu_z),\ \Sigma_{xx} - \Sigma_{xz}\Sigma_{zz}^{-1}\Sigma_{zx}\big)$
+[@barfoot2026state, pdf p. 39, eq. 2.52b]. Substituting the blocks of @eq-joint and naming
+$S = H\check P H^\top + R$ gives the update, with nothing approximated:
+
+$$
+K = \check P H^\top S^{-1},
+$$ {#eq-kf-gain}
+
+$$
+\hat x = \check x + K(z - H\check x), \qquad \hat P = (I - KH)\check P.
+$$ {#eq-kf-update}
+
+Barfoot derives the filter this way as the shortest of three routes [@barfoot2026state, pdf p. 97, eqs. 3.137 to
+3.139]. The prediction is the same Gaussian pushed through the linear motion model $x_k = Fx_{k-1} + u_k + w_k$,
+$w_k \sim \mathcal N(0, Q)$ [@barfoot2026state, pdf p. 97, eq. 3.134]:
+
+$$
+\check x_k = F\hat x_{k-1} + u_k, \qquad \check P_k = F\hat P_{k-1}F^\top + Q.
+$$ {#eq-kf-predict}
+
+The letters for the two noise covariances are not standard. Barfoot writes $Q$ for the motion noise and $R$ for the
+measurement noise [@barfoot2026state, pdf p. 95, eq. 3.128]; Gao and Zhang write $w_k \sim \mathcal N(0, R)$ for
+the motion and $v_k \sim \mathcal N(0, Q)$ for the measurement [@gao2021slam, pdf p. 217, eq. 8.10], the reverse.
+This course follows Barfoot, as does Solà's error-state report, which calls the measurement noise $V$ but the
+perturbation covariance $Q$ [@sola2017quaternion, pdf pp. 61, 63]. When you port code from one book to another, check
+which matrix sits next to $H$ in $S$.
+
+`slamkit.filters.kf_update` implements @eq-kf-gain and @eq-kf-update. It solves for the gain instead of inverting $S$,
+and by default it uses the Joseph form of the covariance update, for the reason measured in @sec-joseph:
+
+```{.python filename="slamkit/filters.py"}
+def kf_update(x, P, z, H, R, form="joseph"):
+    """eq-kf-gain, eq-kf-update. form='joseph' (eq-joseph) or 'short' ((I - K H) P).
+    Computes in the dtype of P, so float32 inputs show float32 round-off."""
+    S = H @ P @ H.T + R
+    K = np.linalg.solve(S, H @ P).T                     # P H^T S^-1, using the symmetry of P and S
+    x = x + K @ (z - H @ x)
+    A = np.eye(len(x), dtype=P.dtype) - K @ H
+    P = A @ P @ A.T + K @ R @ K.T if form == "joseph" else A @ P
+    return x, P
+```
+
+## The filter is the batch solution, computed in order {#sec-batch}
+
+Stack every prior, motion and measurement residual of a trajectory into one weighted least-squares problem, and its
+solution is the MAP estimate of all states at once. For a linear-Gaussian system, the Kalman filter's estimate of the
+last state is exactly the last block of that solution: Barfoot shows the filter equations are identical to the
+forward pass of the Rauch-Tung-Striebel smoother [@barfoot2026state, pdf p. 96], and that a smoother implements the
+full batch solution with no approximation [@barfoot2026state, pdf p. 77]. Only the last state agrees. Earlier
+filtered states lack the measurements that came after them, and the smoother's backward pass is what adds those.
+
+The lab checks this on a constant-velocity chain of 100 steps with position measurements. `slamkit.filters.batch_chain`
+stacks the whitened residuals into a matrix $A$, and `numpy.linalg.lstsq`, which knows nothing of filters, solves it.
+The filter's last state differs from the batch answer by {{< var ch04.l1_dx >}} m and its covariance from the last
+block of $(A^\top A)^{-1}$ by {{< var ch04.l1_dP >}}: round-off. A filter that fails this test on a linear system has
+a bug, whatever it does on real data. `tests/test_filters.py` runs the same comparison on a second chain.
+
+## The information form, and why a back end keeps it
+
+Write the Gaussian with $Y = P^{-1}$ and $\eta = P^{-1}x$. The update in @eq-kf-update becomes a sum
+[@barfoot2026state, pdf p. 95, eqs. 3.128c, d]:
+
+$$
+\hat Y = \check Y + H^\top R^{-1} H, \qquad \hat\eta = \check\eta + H^\top R^{-1} z.
+$$ {#eq-info-update}
+
+Each measurement adds its own term and touches only the states it involves. Prediction is where the form pays: it
+needs $\check P = F Y^{-1} F^\top + Q$ and then its inverse. `info_predict` in `slamkit` does exactly those two
+inversions, and on the same 100-step chain the information filter agrees with the covariance filter to
+{{< var ch04.l2_d >}}.
+
+Back ends store information because of its structure. In a batch problem each motion residual
+links two consecutive states and each measurement one, so the information matrix of a chain of $K$ states has
+non-zero blocks only on the diagonal and next to it. Barfoot calls this block-tridiagonal and solves it with a sparse
+Cholesky factorisation in time linear in $K$ [@barfoot2026state, pdf p. 78, eqs. 3.55 to 3.59]. The covariance of the
+same chain is dense: every state is correlated with every other through the chain (@fig-sparsity). For
+$K =$ {{< var ch04.l3_K >}} the lab counts {{< var ch04.l3_nY >}} non-zero 2×2 blocks in the information matrix,
+the hand count $3K - 2$, and {{< var ch04.l3_nS >}} in the covariance, all $K^2$ of them.
+
+![Information matrix (left) and covariance (right) of a 20-state constant-velocity chain, as $\log_{10}|\cdot|$;
+white is zero. The information matrix is block tridiagonal; the covariance has no zero block, and the correlation
+between the first and the last state is still {{< var ch04.l3_cov_ratio >}} of the largest entry.](figures/chain-sparsity.png){#fig-sparsity}
+
+Marginalising a state is a Schur complement in information form [@barfoot2026state, pdf p. 41, eq. 2.61], and it
+links every pair of variables the removed state was linked to. A filter marginalises each past state as it predicts.
+On a chain that adds no new links, because the past state touched only its successor; in SLAM, where one pose sees
+many landmarks, it links all of those landmarks to each other. Chapter 5 builds on the sparse batch form, and chapter
+6 returns to the fill-in with EKF-SLAM.
+
+## The Joseph form {#sec-joseph}
+
+The short covariance update $(I - KH)\check P$ in @eq-kf-update is correct only when $K$ is the optimal gain. The
+general expression, valid for any gain, is the covariance of the error $\hat e = (I - KH)\check e + Kn$:
+
+$$
+\hat P = (I - KH)\check P (I - KH)^\top + K R K^\top
+$$ {#eq-joseph}
+
+[@barfoot2026state, pdf p. 98, eq. 3.142 and footnote 21]. Expanding it shows how the two forms relate:
+
+$$
+(I - KH)\check P(I - KH)^\top + KRK^\top = (I - KH)\check P - \big(\check P H^\top - K S\big) K^\top .
+$$
+
+The bracket is zero exactly when $K = \check P H^\top S^{-1}$, and only then do the two forms agree. Barfoot obtains
+the optimal gain by setting the derivative of the trace of @eq-joseph to zero [@barfoot2026state, pdf p. 98,
+eq. 3.145a]. That has a consequence the derivation does not spell out: because the Joseph form is stationary at the
+optimal gain, a gain error $\delta K$ changes it only to second order, while the short form changes to first order.
+A gain that is wrong because of round-off, a badly conditioned $S$ or a deliberate approximation corrupts the short
+form's covariance in proportion, and leaves the Joseph form honest.
+
+The lab measures both claims. With a gain 1.5 times the optimal one on a two-state problem, the short form reports a
+position variance of {{< var ch04.j1_p11_short >}}: it claims the position is known exactly. The Joseph form gives
+{{< var ch04.j1_p11_joseph >}}, and $2\times10^5$ Monte Carlo draws of the actual error give
+{{< var ch04.j1_p11_mc >}}; over the whole matrix the Monte Carlo covariance is within
+{{< var ch04.j1_mc_vs_joseph_pct >}} % of the Joseph form and {{< var ch04.j1_mc_vs_short_pct >}} % away from the
+short form. The optimal posterior variance is {{< var ch04.j1_p11_opt >}}, so the honest covariance of the bad gain
+is worse than optimal, as it must be, while the short form calls it better.
+
+Round-off is the other way to get a wrong gain. In float32, with prior $\begin{bmatrix}1 & 0.9\\0.9 & 1\end{bmatrix}$
+and a position measurement of variance $10^{-9}$, $S = 1 + 10^{-9}$ rounds to 1, the gain rounds to $[1, 0.9]$, and
+the short form returns a position variance of {{< var ch04.j2_short_p11 >}}: the matrix is singular, and its Cholesky
+factorisation fails. The Joseph form returns {{< var ch04.j2_joseph_p11 >}}, which is the float64 answer. @fig-joseph
+sweeps the measurement variance: the short form's error grows as the variance approaches float32's resolution and is
+total below it, while the Joseph form stays at round-off. Solà warns that the short form is not guaranteed symmetric or
+positive definite and names the Joseph form as the alternative [@sola2017quaternion, pdf p. 63, footnote 26]; the
+derivation above is why it works.
+
+![Relative error of the posterior position variance in float32, for the short update and the Joseph form, against
+the measurement variance (prior variance 1). The dotted line is float32's machine epsilon.](figures/joseph-float32.png){#fig-joseph}
+
+## Nonlinear models: where the EKF linearises
+
+The extended Kalman filter replaces $F$ and $H$ by Jacobians and pushes the mean through the nonlinear functions.
+Barfoot names its main problem: the linearisation point is the mean of the estimate, not the true state, and the
+filter can be biased, inconsistent, or diverge [@barfoot2026state, pdf p. 137]. Gao and Zhang make the same point
+from the other side: the EKF linearises once, at the prior mean, and assumes that linearisation still holds at the
+posterior [@gao2021slam, pdf p. 221].
+
+A one-dimensional example shows both effects with numbers. Barfoot passes $x \sim \mathcal N(5, 1.5^2)$ through
+$y = x^2$: the exact mean and variance are $\mu^2 + \sigma^2 = 27.25$ and $4\mu^2\sigma^2 + 2\sigma^4 = 235.125$,
+while linearisation gives $25$ and $225$, a biased mean and a variance that is too small [@barfoot2026state,
+pdf p. 147, eqs. 4.55 to 4.59]. Now use $y = x^2 + n$, $n \sim \mathcal N(0, 1)$, as a measurement of $x$ with that
+prior, and take the analysis one step further than the transform. Write $d = x - \mu$. The EKF gain is
+$K = 2\mu\sigma^2/(4\mu^2\sigma^2 + r)$ and its error is
+
+$$
+\hat x - x = d\,(2\mu K - 1) + K d^2 + K n ,
+$$ {#eq-ekf-square}
+
+so its mean is $K\sigma^2$, a bias of {{< var ch04.u2_bias_pred >}}, and its mean square follows from
+$E[d^4] = 3\sigma^4$. The EKF reports a posterior standard deviation of {{< var ch04.u2_sig_ekf >}}, which predicts a
+mean NEES of {{< var ch04.u2_nees_ekf_pred >}} instead of 1. Over $10^5$ Monte Carlo draws the lab measures a bias of
+{{< var ch04.u2_bias_ekf >}} and a mean NEES of {{< var ch04.u2_nees_ekf >}}: the filter's standard deviation is
+about a quarter of its actual error.
+
+## The unscented filter in one section
+
+The unscented Kalman filter avoids the Jacobian. It places $2n + 1$ sigma points at the mean and at
+$\mu \pm \sqrt{n + \kappa}\,L_i$, where $L$ is a Cholesky factor of $P$ and $L_i$ its columns, with weights
+$\kappa/(n+\kappa)$ and $1/(2(n+\kappa))$, passes each point through the nonlinear function, and takes the mean and
+covariance of the results. For a scalar Gaussian, $\kappa = 2$ makes the sigma points' fourth moment equal the
+Gaussian's $3\sigma^4$ [@barfoot2026state, pdf p. 149, eq. 4.64]. For $y = x^2$, whose moments involve nothing beyond
+the fourth moment of $x$, the transform is then exact: the lab gets {{< var ch04.u1_mean >}} and
+{{< var ch04.u1_var >}}, the closed forms to $10^{-9}$.
+
+The update uses the sigma points' cross-covariance $C_{xz}$ and innovation covariance $S$ in place of
+$\check P H^\top$ and $H\check P H^\top + R$, so $K = C_{xz}S^{-1}$. When those moments are exact, $K$ is the best
+linear estimator of $x$ from $z$, and for that estimator the reported variance $\check P - KSK^\top$ equals the mean
+square error exactly. The UKF should therefore be consistent on the $x^2$ measurement, with a mean NEES of 1. It is:
+
+| one update, $y = x^2 + n$, $10^5$ draws | EKF | UKF |
+|---|---|---|
+| reported standard deviation | {{< var ch04.u2_sig_ekf >}} | {{< var ch04.u2_sig_ukf >}} |
+| actual RMS error | {{< var ch04.u2_rmse_ekf >}} | {{< var ch04.u2_rmse_ukf >}} |
+| mean NEES (1 if consistent) | {{< var ch04.u2_nees_ekf >}} | {{< var ch04.u2_nees_ukf >}} |
+
+: The EKF and the UKF on one strongly nonlinear update. {#tbl-ukf}
+
+The UKF's error is also lower, but the larger difference is in what each filter claims. The cost is $2n + 1$
+evaluations of the model per step instead of one Jacobian, and the benefit depends on how nonlinear the model is over
+the width of the prior. On the attitude filter below the prior is a few degrees wide once the filter has converged,
+and I did not run a UKF there; the bad-start case of @sec-bad-start is where one would be worth measuring.
+
+## The particle filter
+
+When the posterior is not close to any Gaussian, the particle filter keeps a set of samples instead. The bootstrap
+version draws each particle through the motion model, weights it by the likelihood of the measurement, and resamples
+in proportion to the weights [@barfoot2026state, pdf pp. 150-151]. Weights multiply from step to step, and without
+resampling one particle soon holds almost all the weight. The effective sample size
+
+$$
+N_\text{eff} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
+$$ {#eq-ess}
+
+is $N$ for equal weights and 1 when one particle carries everything; the lab resamples when it falls below $N/2$. `slamkit` resamples with Madow's systematic method as Barfoot describes it: one uniform draw and $M$
+equally spaced pointers into the cumulative weights, so a particle of weight $w$ gets $\lfloor Mw \rfloor$ or
+$\lceil Mw \rceil$ copies [@barfoot2026state, pdf p. 152]. The test suite checks that property on random weights.
+
+```{.python filename="slamkit/filters.py"}
+def systematic_resample(w, rng):
+    """Madow's systematic resampling (Barfoot, section 4.2.8): one uniform draw, M equally spaced pointers.
+    Returns the indices of the chosen particles. A particle of weight w gets floor(M w) or ceil(M w) copies."""
+    M = len(w)
+    c = np.cumsum(w) / np.sum(w)
+    c[-1] = 1.0
+    return np.searchsorted(c, (rng.random() + np.arange(M)) / M, side="right")
+```
+
+A particle filter on a linear-Gaussian system can be checked against the Kalman filter, which is the exact posterior
+there. On a 1D random walk with 2,000 particles, the particle mean stays within {{< var ch04.p1_dm >}} standard
+deviations of the Kalman mean on average, and the ratio of the variances averages {{< var ch04.p1_vr >}}. Without
+resampling the same filter degenerates: the effective sample size falls below 1 % of $N$ at step
+{{< var ch04.p2_step >}} and is {{< var ch04.p2_ess30 >}} at step 30 (@fig-ess). Resampling has its own cost. It
+copies good particles and drops the rest, so diversity is lost, and the number of particles needed grows exponentially
+with the dimension of the state [@barfoot2026state, pdf p. 152]. For that reason chapter 6
+uses particles for the robot pose only.
+
+![Effective sample size of the 1D particle filter (2,000 particles) with systematic resampling when it falls below
+$N/2$, and without resampling. The dotted line is 1 % of $N$.](figures/pf-ess.png){#fig-ess}
+
+::: {.content-visible when-format="html"}
+The video shows the same failure in two dimensions. A robot moves with known velocity and measures its range to two
+beacons (triangles); the truth is the cross. The two ranges alone allow a mirror image across the line through the
+beacons, and the motion removes it within a few steps. On the left the filter resamples when the effective sample
+size falls below half; on the right it never does, and after a few steps a single large particle carries the whole
+estimate while the cloud around it carries none.
+
+{{< video media/particles.mp4 >}}
+:::
+
+## An error-state EKF for attitude
+
+The rest of the chapter runs a filter on real data: attitude from the gyroscope and accelerometer of EuRoC V2_01,
+scored against the ground-truth attitude in `state_groundtruth_estimate0`.
+
+### Why an error state
+
+A rotation has three degrees of freedom and no global three-number parameterisation without singularities. The
+error-state filter splits the state into a nominal part, here the rotation $R$ and the biases, integrated without
+noise at the IMU rate, and a small error $\delta\theta$ defined by $R_\text{true} = R\,\operatorname{Exp}(\delta\theta)$,
+which is what the Kalman filter estimates. Solà lists what that buys: the error is minimal (three numbers for three
+degrees of freedom), it always operates near zero, far from any singularity, and because it is small, its Jacobians
+are simple [@sola2017quaternion, pdf p. 52]. After each correction the estimated error is injected into the nominal
+state and reset to zero [@sola2017quaternion, pdf pp. 53, 64-65].
+
+```{mermaid}
+flowchart TB
+  G[gyro sample] --> N["nominal state<br/>R ← R Exp((ω − b_g)Δt)"]
+  G --> Pp["error covariance<br/>P ← F P Fᵀ + Q"]
+  N --> U["update with the accelerometer<br/>δx = K r, Joseph form for P"]
+  Pp --> U
+  A[accelerometer sample] --> U
+  U --> I["inject<br/>R ← R Exp(δθ), b ← b + δb"]
+  I --> Z["reset δx to 0"]
+  Z -. next sample .-> N
+```
+
+The error state here has nine components, $\delta x = (\delta\theta, \delta b_g, \delta b_a)$: attitude, gyroscope
+bias and accelerometer bias. Its transition over one IMU step is the attitude part of Solà's Jacobian
+[@sola2017quaternion, pdf p. 61, eq. 270]:
+
+$$
+\delta\theta_{k+1} = \operatorname{Exp}\!\big(-(\omega_k - b_g)\Delta t\big)\,\delta\theta_k - \Delta t\,\delta b_g + \text{noise}.
+$$ {#eq-esekf-F}
+
+Solà notes this is the simplest (Euler) form of the transition [@sola2017quaternion, pdf p. 62]. The unit test
+compares it with central differences and finds the rotation block exact and the bias block off by
+$\tfrac12|\phi|\Delta t$, where $\phi = (\omega - b_g)\Delta t$; the exact block is the right Jacobian of SO(3) times
+$-\Delta t$, which chapter 3 derives. At 200 Hz and 0.5 rad/s that is about $10^{-3}$ of the block.
+
+### The accelerometer as a gravity sensor
+
+An accelerometer measures $a = R^\top(a_w - g_w) + b_a + \eta_a$, with $a_w$ the acceleration in the world frame and
+$g_w$ the gravity vector [@carlone2026handbook, pdf p. 322, eq. 11.1]. With $g_w = (0, 0, -g)$ and the vehicle's own
+acceleration treated as noise, the measurement model is
+
+$$
+f = R^\top \begin{bmatrix} 0 \\ 0 \\ g \end{bmatrix} + b_a + n ,
+$$ {#eq-gravity-meas}
+
+and its Jacobian with respect to the error state follows from
+$\operatorname{Exp}(-\delta\theta)\,v \approx v + [v]_\times \delta\theta$:
+
+$$
+H = \begin{bmatrix} [R^\top g]_\times & 0 & I \end{bmatrix}.
+$$ {#eq-esekf-H}
+
+Gravity fixes roll and pitch but says nothing about rotation about the vertical; the Handbook's static alignment
+leaves yaw free for the same reason [@carlone2026handbook, pdf p. 323]. In this filter yaw comes from gyro integration,
+and its variance can only grow.
+
+```{.python filename="slamkit/filters.py"}
+def att_update(R, bg, ba, P, f_meas, sigma_f, g=9.81):
+    """Accelerometer as a gravity sensor: f = R^T (0, 0, g) + b_a + n (eq-gravity-meas). Returns the corrected nominal
+    state, the covariance, and the normalised innovation squared."""
+    gb = R.T @ np.array([0.0, 0.0, g])
+    H = np.zeros((3, 9))
+    H[:, :3] = hat(gb)                                  # eq-esekf-H: d(Exp(-dtheta) R^T g)/d dtheta = [R^T g]x
+    H[:, 6:9] = np.eye(3)
+    r = f_meas - (gb + ba)
+    S = H @ P @ H.T + sigma_f**2 * np.eye(3)
+    K = np.linalg.solve(S, H @ P).T
+    dx = K @ r
+    A = np.eye(9) - K @ H
+    P = A @ P @ A.T + sigma_f**2 * K @ K.T             # Joseph form
+    # inject and reset (Sola eqs. 282 to 286, with G = I)
+    return R @ rotvec_to_R(dx[:3]), bg + dx[3:6], ba + dx[6:9], P, float(r @ np.linalg.solve(S, r))
+```
+
+### Choosing the noise: the decision that matters on this data
+
+The filter starts from the ground-truth attitude at the first sample (yaw cannot be found from gravity), with the
+gyroscope bias set to the mean of the first 2 s, while the vehicle stands on the ground: ({{< var ch04.bg0 >}}) rad/s.
+The prior standard deviations are 2° per attitude axis, 0.005 rad/s for the gyroscope bias and 0.2 m/s² for the
+accelerometer bias. These three were my choices, not derived; the last one matters, because the ground truth's own
+accelerometer bias across gravity is {{< var ch04.ba_gt_horiz >}} m/s², which tilts the gravity direction by
+{{< var ch04.ba_gt_tilt_deg >}}° and cannot be told apart from a tilt error while the vehicle does not rotate.
+
+The noise levels decide everything else. `imu0/sensor.yaml` gives noise densities that convert to per-sample standard
+deviations of {{< var ch04.sg_yaml >}} rad/s for the gyroscope and {{< var ch04.sa_yaml >}} m/s² for the
+accelerometer. Those describe the sensor at rest on a bench. In flight the rotors shake it: the high-pass part of the
+signals (each sample minus its 0.1 s moving mean) has a spread of {{< var ch04.sg_B >}} rad/s and
+{{< var ch04.vib_B >}} m/s². The accelerometer has a second error, the vehicle's own acceleration, which the
+measurement model treats as noise. It is not white: the 0.1 s mean of $|f|$ varies by {{< var ch04.sdyn_B >}} m/s²
+with a correlation time $\tau$ of {{< var ch04.tau_B >}} s. A correlated error of size $s$ over $\tau$ carries about
+as much information as white noise of size $s\sqrt{2\tau f_s}$ per sample at rate $f_s$, so
+
+$$
+\sigma_f = \sqrt{\sigma_\text{vib}^2 + s^2\, 2\tau f_s} ,
+$$ {#eq-sigma-f}
+
+which is {{< var ch04.sf_B >}} m/s². All of these come from the IMU itself, with no ground truth, so the score below
+is not tuned to the answer. The lab runs both: tuning A with the `sensor.yaml` values, tuning B with the in-flight
+values.
+
+### Scored against the ground truth
+
+| over {{< var ch04.e_duration_s >}} s, {{< var ch04.e_samples >}} samples | tuning A (sensor.yaml) | tuning B (in flight) | gyro only |
+|---|---|---|---|
+| RMS tilt error (deg) | {{< var ch04.eA_tilt_rms_deg >}} | {{< var ch04.eB_tilt_rms_deg >}} | {{< var ch04.gyro_tilt_rms_deg >}} |
+| largest tilt error (deg) | {{< var ch04.eA_tilt_max_deg >}} | {{< var ch04.eB_tilt_max_deg >}} | |
+| yaw error at the end (deg) | {{< var ch04.eA_yaw_end_deg >}} | {{< var ch04.eB_yaw_end_deg >}} | {{< var ch04.gyro_yaw_end_deg >}} |
+| tilt σ at the end (deg) | {{< var ch04.eA_sig_tilt_end_deg >}} | {{< var ch04.eB_sig_tilt_end_deg >}} | |
+| largest σ at the end (deg) | {{< var ch04.eA_sig_yaw_end_deg >}} | {{< var ch04.eB_sig_yaw_end_deg >}} | |
+| mean NEES (3 if consistent) | {{< var ch04.eA_nees_mean >}} | {{< var ch04.eB_nees_mean >}} | |
+| samples inside the per-sample 95 % band (%) | {{< var ch04.eA_in_band_pct >}} | {{< var ch04.eB_in_band_pct >}} | |
+| mean NIS (3 if consistent) | {{< var ch04.eA_nis_mean >}} | {{< var ch04.eB_nis_mean >}} | |
+
+: The attitude filter on EuRoC V2_01 with two tunings, and gyro integration from the same start. {#tbl-esekf}
+
+Tuning A believes each accelerometer sample to within {{< var ch04.sa_yaml >}} m/s², so every rotor vibration moves
+the attitude, and its tilt error is worse than not using the accelerometer at all. Tuning B keeps the tilt error at
+{{< var ch04.eB_tilt_rms_deg >}}° RMS, against {{< var ch04.gyro_tilt_rms_deg >}}° for the gyroscope alone, whose
+error grows as the residual bias integrates (@fig-esekf). In yaw neither filter can do better than the gyroscope, and
+tuning B ends {{< var ch04.eB_yaw_end_deg >}}° off against {{< var ch04.gyro_yaw_end_deg >}}° for plain integration.
+Its corrections to tilt and bias also move yaw; I have not traced which of them accounts for the difference.
+
+![The attitude filter on EuRoC V2_01. Top: tilt error (angle between estimated and true gravity direction) for both
+tunings and for gyro integration, with tuning B's 2σ. Middle: yaw error of tuning B with its ±2σ band, which widens
+because yaw is unobservable. Bottom: NEES of both tunings with the per-sample 95 % band of $\chi^2_3$.](figures/esekf-euroc.png){#fig-esekf}
+
+## NEES and NIS: is the covariance honest?
+
+The normalised estimation error squared compares the actual error with the filter's covariance,
+$\epsilon_k = \hat e_k^\top \hat P_k^{-1} \hat e_k$, and its expectation is the dimension of the state; a larger mean
+means overconfidence, a smaller one underconfidence [@barfoot2026state, pdf p. 195, eqs. 5.11, 5.12]. Here $\hat e$
+is $\delta\theta$ with $R_\text{true} = \hat R\operatorname{Exp}(\delta\theta)$, the same local error the filter
+estimates, so $\hat P$ is the filter's own attitude block. Over $K$ independent samples, the sum of the NEES should lie
+between the quantiles of $\chi^2_{3K}$ [@barfoot2026state, pdf p. 195, eq. 5.13]. The normalised innovation squared
+does the same with the innovation and $S$, needs no ground truth, and for an EKF uses the prediction before each
+update [@barfoot2026state, pdf pp. 195-196, eqs. 5.14 to 5.19].
+
+Barfoot adds the warning that decides how to use these tests here: estimates at different times are usually
+correlated, and the bounds assume they are not [@barfoot2026state, pdf p. 195]. For {{< var ch04.e_samples >}}
+samples the run-average band is {{< var ch04.e_run_band >}}. That width assumes {{< var ch04.e_samples >}} independent
+errors; the attitude error of this filter changes over seconds, not over 5 ms, so the band is far narrower than the
+data can support, and I did not use it as a check. The pre-registered check uses the per-sample 95 % band,
+[{{< var ch04.band_lo >}}, {{< var ch04.band_hi >}}], and asks that at least 80 % of samples fall inside it.
+
+Tuning B passes with {{< var ch04.eB_in_band_pct >}} %, but its mean NEES of {{< var ch04.eB_nees_mean >}} is well
+below 3, and the per-sample band is too wide at the bottom to notice. Splitting the error into tilt (2 degrees of
+freedom) and yaw (1) in the world frame shows where: the tilt NEES averages {{< var ch04.eB_nees_tilt_mean >}}
+against 2, and the yaw NEES {{< var ch04.eB_nees_yaw_mean >}} against 1. The yaw underconfidence is the gyroscope bias
+prior: 0.005 rad/s along the vertical is unobservable, so it integrates to about 30° of standard deviation over the
+run, and the yaw σ reaches {{< var ch04.eB_sig_yaw_end_deg >}}° while the yaw error ends at
+{{< var ch04.eB_yaw_end_deg >}}°. The tilt underconfidence is about a factor of two in variance. Tuning A fails the
+other way: {{< var ch04.eA_above_pct >}} % of its samples are above the band, with a mean NEES of
+{{< var ch04.eA_nees_mean >}}.
+
+NIS tells the same story without the ground truth: tuning A's mean of {{< var ch04.eA_nis_mean >}} flags its
+overconfidence from the IMU alone. Tuning B's mean of {{< var ch04.eB_nis_mean >}} against 3 is the inflation of
+@eq-sigma-f at work: NIS judges each sample on its own, and the inflation was put there for correlations that a
+per-sample test cannot see.
+
+Two limits on these numbers belong next to them. The ground truth is itself an estimate, and its attitude error is not
+published with the dataset; chapter 1 measures a median disagreement of {{< var ch01.diag_median_deg >}}° between the ground-truth gravity
+direction and the accelerometer, so a tilt σ much below that could not be checked this way. And one run is one
+draw: a single flight cannot separate a mistuned filter from an unlucky one.
+
+## When linearisation makes a filter overconfident {#sec-bad-start}
+
+The check written before the first run (F1) started tuning B 120° away from the truth, about a horizontal axis, with
+a prior of 120° per axis so that the starting NEES is exactly 1. It predicted that the first update, made with a
+Jacobian evaluated at the wrong attitude, would shrink the covariance far more than it reduced the error. It failed:
+after one update the error was {{< var ch04.f1_err_after1 >}}° and the smallest σ {{< var ch04.f1_smin_after1 >}}°,
+a NEES of {{< var ch04.f1_nees0 >}}, and within 5 s the filter converged to {{< var ch04.f1_err_5s >}}°
+(@fig-badstart, top).
+
+A trace of error, σ and NEES over the first thousand updates at two values of $\sigma_f$ found the cause. With
+tuning B's $\sigma_f$ of {{< var ch04.sf_B >}} m/s², one update is a weak measurement: it moves the attitude part of
+the way and shrinks σ part of the way, the next update relinearises at the improved estimate, and error and σ fall
+together over about ten updates, each linearised at a better estimate than the last. With
+$\sigma_f$ = {{< var ch04.sf_precise >}} m/s² the first update collapses the smallest σ to
+{{< var ch04.pf1_smin_after1 >}}° while the error is still {{< var ch04.pf1_err_after1 >}}°. From then on the filter
+weights its prior so heavily that the measurements cannot pull it back: on the ground, in the first 3 s, its NEES after
+the first update never falls below {{< var ch04.pf_ground_nees120_min >}}, while the same filter started 5° off stays below
+{{< var ch04.pf_ground_nees5_max >}}. Over 20 s the error grows to {{< var ch04.pf1_err_20s >}}° while the smallest
+σ shrinks to {{< var ch04.pf1_smin_20s >}}° (@fig-badstart, bottom). The post hoc check PF1 records this with F1's
+thresholds.
+
+![The attitude filter started 120° and 5° from the truth. Top: tuning B. Bottom: the same with
+$\sigma_f$ = 0.5 m/s². Left: NEES with the per-sample 95 % band. Right: true attitude error (solid or dashed) and the
+smallest standard deviation of the attitude block (dotted).](figures/esekf-bad-start.png){#fig-badstart}
+
+After take-off, at {{< var ch04.takeoff_s >}} s, the 5° start with $\sigma_f$ = 0.5 m/s² also leaves the band, reaching a NEES of
+{{< var ch04.pf2_nees_20s >}} at 20 s: that value of $\sigma_f$ is too small for a flying vehicle whatever the start,
+which is the tuning-A failure again in a milder form. The clean comparison is the first 3 s, on the ground, where only
+the linearisation point differs.
+
+The lesson is narrower than "the EKF diverges from a bad start". It fails when a single update is very informative
+compared with the prior and is linearised far from the truth. Two standard remedies follow from that: initialise roll
+and pitch from gravity before the filter starts, as the Handbook's static alignment does [@carlone2026handbook,
+pdf p. 323, eq. 11.6], or relinearise the update at the new estimate and repeat. Neither is measured in this chapter.
+
+## A one-dimensional filter to tune by hand
+
+Move the two noise variances the filter assumes and watch the gain and the ±2σ band. The data are one simulated run,
+a random walk measured with noise, and do not change. In the plot the solid black line is the truth, the dashed blue
+line the estimate with its shaded ±2σ band, and the grey dots the measurements.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+data = FileAttachment("data/kf1d.json").json()
+viewof lq = Inputs.range([-4, 1], {value: -2, step: 0.1, label: "log10 q (process variance)"})
+viewof lr = Inputs.range([-3, 1], {value: -0.6, step: 0.1, label: "log10 r (measurement variance)"})
+kf = {
+  const q = 10 ** lq, r = 10 ** lr;
+  let m = 0, P = 1, K = 0;
+  const rows = [];
+  data.z.forEach((z, k) => {
+    if (k > 0) P += q;
+    K = P / (P + r); m += K * (z - m); P *= 1 - K;
+    const s = Math.sqrt(P);
+    rows.push({k, m, lo: m - 2 * s, hi: m + 2 * s, x: data.x[k], z});
+  });
+  const inside = rows.filter(d => d.x >= d.lo && d.x <= d.hi).length / rows.length;
+  const rms = Math.sqrt(d3.mean(rows, d => (d.m - d.x) ** 2));
+  return {rows, K, inside, rms};
+}
+md`Steady-state gain **${kf.K.toFixed(2)}**; truth inside the ±2σ band at **${(100 * kf.inside).toFixed(0)} %** of steps
+(95 % if the filter is consistent); RMS error **${kf.rms.toFixed(3)}**. The run was simulated with q = ${data.q_true}
+and r = ${data.r_true}.`
+Plot.plot({
+  height: 300, marginLeft: 40, x: {label: "step"}, y: {label: "x"},
+  marks: [
+    Plot.areaY(kf.rows, {x: "k", y1: "lo", y2: "hi", fill: "#257de0", fillOpacity: 0.22}),
+    Plot.dot(kf.rows, {x: "k", y: "z", r: 1.6, fill: "#999999"}),
+    Plot.line(kf.rows, {x: "k", y: "x", stroke: "#191919", strokeWidth: 1.6}),
+    Plot.line(kf.rows, {x: "k", y: "m", stroke: "#257de0", strokeWidth: 1.4, strokeDasharray: "5,3"})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![The same run with the process variance 100 times too small, as simulated, and 100 times too large. Too small a $q$
+gives a small gain, a smooth estimate that lags the truth and a band too narrow to contain it; too large a $q$ follows
+every measurement, and its band is wide enough to stay honest.](figures/kf1d-static.png){#fig-kf1d}
+:::
+
+Only the ratio $q/r$ sets the gain; scaling both by the same factor moves the band and leaves the estimate unchanged.
+The estimate tells you the ratio is wrong through lag or jitter; the band tells you the scale is wrong.
+
+## Lab
+
+```bash
+python -m pytest tests/test_filters.py
+python chapters/04-probability/validate.py --smoke
+python chapters/04-probability/validate.py
+python chapters/04-probability/exercise.py
+```
+
+Checks: {{< var ch04.status >}}. All thresholds were written in `validate.py` before its first run; PF1 and PF2 were
+added after F1 failed, and are labelled post hoc in `results.json`.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| L1 | Kalman filter, last state and covariance | `numpy.linalg.lstsq` on the stacked batch problem | $10^{-9}$ | pass |
+| L2 | information filter | covariance-form filter | $10^{-9}$ | pass |
+| L3 | non-zero blocks of the chain's information and covariance | hand count, $3K - 2$ and $K^2$ | exact | pass |
+| J1 | covariance after a gain 1.5 times optimal | Monte Carlo, $2\times10^5$ draws | Joseph within 2 %, short form off by more than 10 % | pass |
+| J2 | float32 update with $R = 10^{-9}$ | float64 value $R/(1+R)$, Cholesky | short form not PD, Joseph within 10 % | pass |
+| U1 | unscented transform of $x^2$ | Barfoot's closed forms, 27.25 and 235.125 | $10^{-9}$ | pass |
+| U2 | one update on $y = x^2 + n$ | Monte Carlo, $10^5$ draws | UKF mean NEES $1 \pm 0.03$, EKF above 5 | pass |
+| P1 | particle filter on a random walk | exact Kalman posterior | mean offset below 0.1σ, variance ratio 0.85 to 1.15 | pass |
+| P2 | the same without resampling | | ESS below 1 % of $N$ by step 30 | pass |
+| E1 | attitude filter, tuning B, tilt | EuRoC ground truth; gyro integration | RMS below 1° and below gyro only | pass |
+| E2 | tuning B, NEES | $\chi^2_3$ per-sample 95 % band | at least 80 % inside | pass |
+| E3 | tuning A, NEES | $\chi^2_3$ per-sample 95 % band | more than 50 % above | pass |
+| F1 | start 120° off, tuning B | NEES and σ | first NEES below 9.35; NEES above 100 with σ below 12° within 5 s | fail |
+| F2 | start 5° off, tuning B | | NEES below 100 for 5 s | pass |
+| PF1 (post hoc) | as F1 with $\sigma_f$ = 0.5 m/s² | | NEES above 100 with σ below 12° within 5 s | pass |
+| PF2 (post hoc) | as F2 with $\sigma_f$ = 0.5 m/s² | | NEES below 100 for 5 s | pass |
+
+: Checks of the chapter 4 lab. {#tbl-checks}
+
+`exercise.py` holds three functions with their bodies removed: the Kalman prediction, the Kalman update in Joseph
+form, and the attitude update of @eq-gravity-meas and @eq-esekf-H. Fill them in and run it. It runs the 100-step chain
+and the full EuRoC attitude filter with your functions and prints your last state, tilt RMS, mean NEES, band fraction
+and mean NIS beside the book's. With `--reference` it uses `slamkit` and prints "all agree"; if yours differ, the key
+in the left column names the quantity, and the batch comparison printed first tells you whether the linear part is
+already right.
+
+## Exercises
+
+1. Before running anything: in the J1 example, what does the short form report for the position variance if the gain
+   is 0.5 times the optimal one instead of 1.5 times? Is it then over- or underconfident? Check with the formulas
+2. Derive the mean square error of @eq-ekf-square and confirm the predicted NEES the lab prints
+3. Predict the effective sample size after one update of $N$ equally weighted particles drawn from
+   $\mathcal N(0, 1)$, measured with $z = 0$ and noise variance $r$, as a function of $r$. Then measure it
+4. The gyroscope bias prior of 0.005 rad/s makes tuning B underconfident in yaw. Predict the yaw σ at the end of the
+   run for a prior of 0.001 rad/s, then run it. What happens to the yaw NEES, and is the smaller prior justified by
+   the 2 s still window?
+5. Replace @eq-sigma-f with the vibration term alone and predict whether the mean NIS and the tilt NEES rise or
+   fall; then run it, and explain the result in terms of what each test can see
+6. Start the filter with roll and pitch from the static alignment of the Handbook (pdf p. 323, eq. 11.6) and yaw from
+   the ground truth, with $\sigma_f$ = 0.5 m/s², and compare the first 3 s with @fig-badstart
