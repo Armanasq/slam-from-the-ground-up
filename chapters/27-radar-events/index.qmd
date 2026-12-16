@@ -1,0 +1,558 @@
+
+# Radar and event cameras {#sec-radar-events}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status of this chapter's lab: {{< var ch27.status >}}. Both failures are in the radar part and both were traced by a
+further test (@sec-radar-lab). One bound was a guess that the geometry cannot meet; the other found returns from moving
+objects that the error model does not describe. They stay failed until the course owner decides on them.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say what a radar return contains, and why its Doppler value carries the sensor's velocity but not its rotation
+- estimate a radar's ego-velocity from one scan with RANSAC and least squares, and predict its error per axis
+- decide from the mounting position whether a single radar can give yaw rate, and how badly
+- write the event generation model, generate events from video frames, and list what such events lack
+- ask the questions that decide whether a published radar or event result means what it claims
+:::
+
+Radar and event cameras sit at the edge of most SLAM systems, used where cameras and LiDAR fail: smoke, dust and fog
+for radar, fast motion and harsh lighting for event cameras. They share one property that the rest of this course has
+not met. Each return carries a rate of change directly: a radar measures the radial velocity of what it sees, and an
+event camera reports that a pixel's brightness has changed. This chapter is a reading chapter built on the SLAM
+Handbook's two chapters on these sensors [@carlone2026handbook, pdf pp. 266-319], with a lab that checks the two
+models every method in those chapters starts from.
+
+## What a radar measures
+
+An automotive or robotics radar at 76 to 81 GHz has a wavelength of a few millimetres
+[@carlone2026handbook, pdf p. 269]; at 77 GHz it is $\lambda =$ {{< var ch27.lambda_mm >}} mm. Most such radars are
+frequency-modulated continuous-wave (FMCW): they transmit a chirp whose frequency rises linearly, and mixing the echo
+with the transmitted chirp gives an intermediate frequency proportional to range [@carlone2026handbook, pdf p. 271,
+eq. 9.2]. Three quantities come out of the same signal:
+
+- range, from the intermediate frequency of one chirp
+- radial velocity, from the phase change of that frequency between successive chirps
+- angle, from the phase difference between receiving antennas a known distance apart; a spinning radar instead
+  points its beam in one azimuth at a time [@carlone2026handbook, pdf p. 273, eq. 9.10]
+
+The velocity measurement is worth following to its limits, because the lab's noise model comes from them. A target
+moving at radial speed $v$ changes its range by $vT$ between chirps $T$ apart, and the phase of the intermediate
+frequency by $\Delta\phi = 4\pi vT/\lambda$ [@carlone2026handbook, pdf p. 272, eq. 9.4]. The phase is known only
+modulo $2\pi$, so the radar is unambiguous for $|\Delta\phi| < \pi$, which gives $v_{\max} = \lambda/(4T)$
+[@carlone2026handbook, pdf p. 272]. With chirps 40 µs apart, the spacing the Handbook quotes
+[@carlone2026handbook, pdf p. 271], $v_{\max} =$ {{< var ch27.vmax_ms >}} m/s. One step further: a radar estimates the
+phase rate with a Fourier transform over $N$ chirps, and two velocities fall in separate bins when their phase rates
+differ by $2\pi/N$ per chirp. The Doppler bin is therefore
+
+$$
+\Delta v = \frac{\lambda}{2NT} = \frac{2 v_{\max}}{N},
+$$ {#eq-doppler-bin}
+
+the $\pm v_{\max}$ interval cut into $N$ bins. For $N = 128$ chirps that is {{< var ch27.bin_ms >}} m/s. If the radar
+reports the bin centre, the error is uniform over one bin, with standard deviation $\Delta v/\sqrt{12} =$
+{{< var ch27.sig_vr_ms >}} m/s. That is the Doppler noise in the lab. A radar that interpolates between bins does
+better; one that loses signal in clutter does worse.
+
+### Why radar sees through fog and dust
+
+The Handbook shows the effect rather than deriving it: in a smoke-filled tunnel a LiDAR's range collapses while a
+spinning radar still sees the walls in every direction [@carlone2026handbook, pdf p. 267]. The usual explanation is
+the ratio of particle size to wavelength. A particle much smaller than the wavelength scatters weakly, with a
+cross-section that falls as the fourth power of the wavelength (Rayleigh scattering); a particle larger than the
+wavelength blocks light roughly in proportion to its area. Fog droplets and dust grains are micrometres across. For a
+near-infrared LiDAR, whose wavelength is below a micrometre, they are large obstacles. For a millimetre wave they are
+three orders of magnitude smaller than the wavelength, and nearly transparent. Heavy rain, with drops of millimetres,
+is the case where the argument weakens.
+
+### Why the returns are sparse and noisy
+
+The price of the long wavelength is angular resolution. Even a high-resolution imaging radar with 48 transmitting
+and 48 receiving antennas resolves 1.25° in azimuth and 1.7° in elevation [@kubelka2023radar, pdf p. 5], so a distant
+object appears as a broad patch [@carlone2026handbook, pdf p. 285]. The Handbook lists the noise that follows
+[@carlone2026handbook, pdf pp. 274-275]: speckle, from interference between echoes of everything inside the beam; multipath, where a ray
+bounces off the ground or a wall and produces a ghost behind it; receiver saturation; and motion distortion in a
+spinning radar that sweeps once every quarter second. A detector then has to decide which peaks are targets. The
+classical choice is CFAR, which compares each range cell with its neighbours to hold the false-alarm rate constant;
+odometry pipelines often keep only the $k$ strongest returns per azimuth, because a few reliable points serve
+registration better than many doubtful ones [@carlone2026handbook, pdf p. 276]. What reaches a SLAM system is
+about 400 points per scan from an automotive radar such as the Continental ARS548 and about 10,000 from that imaging
+radar [@kubelka2023radar, pdf pp. 2, 5]; the KITTI Velodyne scan in the lab has
+{{< var ch27.velo_pts >}}.
+
+## Ego-velocity from Doppler
+
+### The measurement model
+
+Take a static point $p$ in the radar frame, at range $r = \|p\|$ along the unit ray $u = p/r$. Its radial velocity is
+the rate of change of range, $v_r = \dot r = u^\top \dot p$. If the radar moves with velocity $v$ and turns with angular
+rate $\omega$, both in its own frame, a static point moves relative to it at $\dot p = -v - \omega \times p$. The
+rotation term is perpendicular to $p$, hence to $u$, and drops out:
+
+$$
+v_r = -u^\top v .
+$$ {#eq-doppler}
+
+Every static return gives one linear equation in the three components of $v$. The radar's rotation never appears,
+whatever its rate. That one line is the whole observability story of @sec-yaw.
+
+The sign deserves a check against your sensor's driver. This course defines $v_r$ as $\dot r$, positive for a receding
+target. The Handbook writes the Doppler measurement as the target's velocity relative to the sensor projected on the
+ray (eq. 9.13), then writes the residual with the sensor's own velocity in the same place and with the same sign
+(eq. 9.14) [@carlone2026handbook, pdf p. 280]. For a static target those two velocities are opposite, so one of the
+two equations needs a minus sign; the second is correct for a radar that reports closing speed as positive.
+
+### RANSAC and least squares
+
+Stacking @eq-doppler over $N$ returns gives $-U v = v_r$ with $U$ the $N \times 3$ matrix of rays, a linear least
+squares problem. Three returns on non-coplanar rays determine $v$ exactly, which makes RANSAC cheap: draw three, solve,
+count the returns whose residual is below a gate, keep the largest consensus set and refit on it. This is the
+three-point RANSAC with least squares of Doer and Trommer, which the Handbook describes and Kubelka et al. use
+unchanged [@carlone2026handbook, pdf p. 278; @kubelka2023radar, pdf p. 3]. Returns from moving objects fail the gate
+unless their own motion happens to be perpendicular to the ray.
+
+```{.python filename="slamkit/exotic.py"}
+def doppler_ls(u, vr):
+    """Sensor velocity from radial velocities of static targets: least squares of vr = -u @ v (eq-doppler).
+    u is (N, d) with d = 3, or d = 2 for a radar that measures no elevation."""
+    v, *_ = np.linalg.lstsq(-u, vr, rcond=None)
+    return v
+
+
+def doppler_ransac(u, vr, thresh=0.5, iters=100, rng=None):
+    """RANSAC over minimal sets of d returns, then least squares on the largest consensus set.
+    Returns the velocity and the boolean inlier mask. Moving targets and ghosts end up outside the mask unless their
+    radial velocity happens to match a static target's within thresh."""
+    rng = np.random.default_rng(0) if rng is None else rng
+    n, d = u.shape
+    best = np.zeros(n, bool)
+    for _ in range(iters):
+        idx = rng.choice(n, d, replace=False)
+        v = doppler_ls(u[idx], vr[idx])
+        inl = np.abs(vr + u @ v) < thresh
+        if inl.sum() > best.sum():
+            best = inl
+    return doppler_ls(u[best], vr[best]), best
+```
+
+### The error budget, per axis
+
+Two noise sources enter each row: the Doppler value itself, with standard deviation $\sigma_v$, and the measured angles,
+which tilt the ray. An azimuth error $\delta$ changes the predicted radial velocity by $(\partial u/\partial
+\theta)^\top v\,\delta$, which for a forward-moving radar is about $v_x \sin\theta\,\delta$: it grows with speed and
+with the angle off the boresight. To first order each row has variance
+
+$$
+s_i^2 = \sigma_v^2 + \left(\tfrac{\partial u_i}{\partial \theta}^{\!\top} v\right)^2 \sigma_\theta^2
+      + \left(\tfrac{\partial u_i}{\partial \varphi}^{\!\top} v\right)^2 \sigma_\varphi^2 ,
+\qquad
+\operatorname{cov}(\hat v) = (U^\top U)^{-1}\, U^\top S\, U\, (U^\top U)^{-1},
+$$ {#eq-doppler-cov}
+
+with $S = \operatorname{diag}(s_i^2)$, $\theta$ the azimuth and $\varphi$ the elevation. The geometry decides the
+rest. A forward-looking radar with a field of view of $\pm 40°$ sees the forward component through $\cos\theta \approx
+1$ for every return, the lateral component only through $\sin\theta$, which is at most 0.64, and the vertical through
+$\sin\varphi$, which for a car is small because most returns come from near the horizon. On the lab's KITTI scans the
+predicted standard deviations are {{< var ch27.sd_x_ms >}} m/s forward, {{< var ch27.sd_y_ms >}} m/s lateral and
+{{< var ch27.sd_z_ms >}} m/s vertical (medians over frames), and the measured median absolute errors per axis are
+{{< var ch27.err_x_ms >}}, {{< var ch27.err_y_ms >}} and {{< var ch27.err_z_ms >}} m/s. One scan pins the forward
+speed best and the vertical speed worst, and the order follows from the geometry alone.
+
+A radar that measures no elevation (2+1D) has a different problem. Its returns still come from points above and below
+the scan plane, within the vertical beam [@carlone2026handbook, pdf p. 268], and their radial velocity carries a factor
+$\cos\varphi$ that a planar model does not know about. The forward speed then reads low by roughly the mean of
+$1 - \cos\varphi$ over the returns. On the lab's scans the hand estimate is {{< var ch27.cos_el_pct >}} % and the
+planar estimator's measured median bias is {{< var ch27.bias2d_pct >}} %, a scale error in the odometry that no
+amount of averaging removes.
+
+## Yaw rate from one radar {#sec-yaw}
+
+@eq-doppler says a single radar observes its own velocity $v_s$ and nothing about its rotation. The vehicle's
+rotation reaches the radar only through the lever arm $r$ from the vehicle's reference point to the sensor:
+$v_s = v_b + \omega \times r$. In the plane, with $v_b = (v_x, v_y)$ and yaw rate $\omega$,
+
+$$
+v_s = \begin{bmatrix} v_x - \omega\, r_y \\ v_y + \omega\, r_x \end{bmatrix}.
+$$ {#eq-lever}
+
+One scan gives the two components of $v_s$; there are three unknowns. A kinematic assumption has to supply the
+third. The Handbook names it: the radar's position relative to the centre of rotation is known and the vehicle does
+not skid, as in Kellner et al.'s work on an Ackermann-steered car [@carlone2026handbook, pdf p. 279]. For a car, no
+skidding means the centre of the rear axle has no sideways velocity, $v_y = 0$ there. With the reference point on the
+rear axle, @eq-lever becomes two equations in $(v_x, \omega)$ with determinant $r_x$:
+
+$$
+\hat\omega = \frac{v_{s,y}}{r_x}, \qquad \sigma_\omega = \frac{\sigma_{v_{s,y}}}{|r_x|}.
+$$ {#eq-yaw}
+
+So the yaw rate is observable only if the radar sits ahead of or behind the axle. An offset to the side, $r_y$, does
+not help: it mixes $\omega$ into the forward component, where $v_x$ absorbs it. And the yaw-rate error is the lateral
+velocity error divided by the lever arm, so even a well-placed radar gives yaw rate poorly when its lateral velocity is
+poorly known, which @eq-doppler-cov says it is for a forward-looking sensor. This is why Doppler-only radar odometry
+takes its rotation from a gyroscope [@carlone2026handbook, pdf p. 279; @kubelka2023radar, pdf p. 3].
+
+On KITTI 00 the lab measures both terms of @eq-yaw. Ground truth fixes the lever arm first: regressing the
+Velodyne's lateral velocity on the yaw rate (@fig-radar-yaw, left) gives $r_x =$ {{< var ch27.r_x_m >}} m with a
+standard error of {{< var ch27.r_x_se_m >}} m, a mounting yaw of {{< var ch27.psi_deg >}}°, and a scatter of
+{{< var ch27.s_res_ms >}} m/s around the no-skid line. The Velodyne sits that far ahead of the point of the car that
+does not slide sideways, so a radar mounted there could in principle give yaw rate.
+
+In practice the radar-only yaw rate misses the ground truth by {{< var ch27.yaw_rms_degs >}}°/s RMS, on a drive whose
+yaw rates reach {{< var ch27.yaw_gt_p95_degs >}}°/s at the 95th percentile (@fig-radar-yaw, right). The prediction
+written before the run, @eq-yaw with both error sources, was {{< var ch27.yaw_pred_degs >}}°/s (check R5). The Doppler
+noise alone accounts for {{< var ch27.yaw_pred_noslip_degs >}}°/s of it; the rest is the scatter around the no-skid
+line, which is partly real side slip and partly noise in the ground truth's lateral velocity, and this chapter does
+not separate the two. Either way it is a property of the vehicle model, not of the radar, so a better radar does not
+remove it. A radar 2 m ahead of the axle would divide both terms by a larger lever arm, and the same prediction gives
+{{< var ch27.yaw_pred_2m_degs >}}°/s. The no-skid assumption, not the sensor, sets the floor.
+
+![Left: lateral velocity of the KITTI Velodyne against yaw rate, both from ground-truth poses, with the fitted no-skid
+line whose slope is the lever arm $r_x$. Right: yaw rate from the simulated radar's velocity and $r_x$ (@eq-yaw)
+against the ground truth.](figures/radar-yaw.png){#fig-radar-yaw}
+
+## Radar odometry and place recognition
+
+Doppler gives velocity without correspondences, which is its appeal in feature-poor places such as mine tunnels
+[@kubelka2023radar, pdf p. 1]. Everything else in radar odometry registers one scan against earlier ones, and the
+Handbook sorts the methods by what they register [@carlone2026handbook, pdf pp. 281-284]. Direct methods correlate raw
+radargrams, with phase correlation or Fourier-Mellin, and assume the returned power of a place stays the same between
+scans, which noise and moving objects break. Feature methods treat a spinning radar's radargram as an image and match
+keypoints. Registration methods extract points, often the $k$ strongest per azimuth, and run ICP or NDT against a
+submap of several key frames, because a single radar scan is too sparse and noisy to register against another
+[@carlone2026handbook, pdf p. 283]. For a 4 Hz spinning radar, compensating the motion during the sweep with a
+constant-velocity model cut the absolute trajectory error by 29 % in one study [@carlone2026handbook, pdf p. 284].
+Spinning-radar odometry drifts by about 1 to 2 % of distance travelled [@carlone2026handbook, pdf p. 277].
+
+Kubelka et al. compared these families on two 3+1D radars and found that the simplest one, Doppler velocity rotated by
+an IMU's attitude and integrated, gave 0.3 % drift over 4.5 km in a mine and 1.8 km on a forest road, better than any
+scan matcher they tried [@kubelka2023radar, pdf pp. 1, 6]. On a second radar, in a public car-park sequence, the
+order reversed: the scan matchers won and the Doppler methods drifted, which the authors attribute to the sensor's
+internal point enhancement and to a weaker IMU [@kubelka2023radar, pdf p. 6]. The result belongs to a radar and IMU
+pair, not to the method.
+
+Place recognition with radar inherits the methods of LiDAR and adapts them to wide beams and noise
+[@carlone2026handbook, pdf pp. 285-288]. The same place looks different from a few metres away, because saturation
+and speckle depend on the viewing angle, and a spinning radar has no height, so descriptors such as Scan Context
+replace height with intensity or point density. The TBV-SLAM pipeline adds candidates from laterally shifted copies
+of each descriptor, to recognise a street driven in another lane, and checks candidates against the odometry before
+accepting them [@carlone2026handbook, pdf pp. 291-292]. Its authors also found that a fixed small diagonal covariance
+for odometry edges worked better than one from the registration Hessian [@carlone2026handbook, pdf p. 291], a reminder
+that the uncertainty a front end reports is itself a tuned quantity.
+
+## What an event is
+
+A pixel of an event camera does not integrate light over an exposure. It holds the log intensity $L = \log I$ it had
+when it last fired and compares it continuously with the current value. When the difference reaches a contrast
+threshold $C$, the pixel emits an event $e_k = (x_k, t_k, p_k)$ and stores the new level
+[@carlone2026handbook, pdf p. 299, eq. 10.1; @gallego2020event, pdf p. 4, eqs. 1-2]:
+
+$$
+L(x_k, t_k) - L(x_k, t_k - \Delta t_k) = p_k\, C, \qquad p_k \in \{+1, -1\},
+$$ {#eq-event}
+
+where $\Delta t_k$ is the time since that pixel's previous event. The output is a stream of addresses and times with
+one bit of brightness information each.
+
+What drives the stream follows from one more step. If the scene's brightness is constant and only the image moves,
+brightness constancy says $\partial L/\partial t = -\nabla L \cdot \dot x$, and over a short interval the change at a
+pixel is $\Delta L \approx -\nabla L \cdot v\, \Delta t$ for image velocity $v$ [@gallego2020event, pdf pp. 4-5,
+eq. 4]. Setting $|\Delta L| = C$ gives the time between events at one pixel:
+
+$$
+\Delta t_k \approx \frac{C}{|\nabla L \cdot v|}.
+$$ {#eq-event-rate}
+
+A pixel fires fast where a strong edge moves quickly across it, and never where the motion runs along the edge
+[@gallego2020event, pdf p. 5]. An event camera is an edge detector whose output rate is proportional to edge contrast
+times speed, which is why the Handbook describes event-based maps as maps of scene contours
+[@carlone2026handbook, pdf p. 305].
+
+The sensor's advertised properties come from the same circuit [@carlone2026handbook, pdf p. 301;
+@gallego2020event, pdf p. 4]: microsecond timestamps; latency of about 10 µs on the bench and below a millisecond in
+practice; above 120 dB of dynamic range, because each pixel works in log intensity on its own; and die power of about
+10 mW. The threshold is set by bias currents, typically between 10 and 50 % of illumination change, and varies from
+pixel to pixel with a standard deviation of 2 to 4 % contrast [@gallego2020event, pdf pp. 4-5].
+
+### Events from video frames
+
+Without an event camera, events can be made from ordinary video by assuming the log intensity moves linearly in
+time between frames and firing a pixel each time its line crosses a level $C$ away from the stored one. This is how
+the simulators described in the Handbook start: ESIM renders frames adaptively, Vid2E interpolates video frames before
+simulating, and v2e adds a noise model of the pixel circuit [@carlone2026handbook, pdf pp. 311-313]. The lab's
+generator does the same for the EuRoC V2_01 left camera at its native 20 Hz [@burri2016euroc], using a log that turns
+linear below 20 grey levels so that sensor noise in dark pixels does not turn into a storm of events. v2e's pipeline
+has a lin-log step of this kind [@carlone2026handbook, pdf p. 312, Fig. 10.5]; the knee value is this course's
+choice.
+
+The core of the generator fires every crossing in one frame interval at once and places each at its time on the
+linear ramp:
+
+```{.python filename="slamkit/exotic.py"}
+        d = L1 - Lref
+        # a pixel back at an earlier value sits an exact multiple of C from Lref; without the 1e-9 the rounding of
+        # Lref +- m C decides whether that event fires now or one interval late (chapter 27 check E2, ledger.md)
+        n = np.floor(np.abs(d) / C + 1e-9).astype(int)
+```
+
+The comment records a bug the lab found (@sec-events-lab). A pixel that returns to an intensity it had before sits an
+exact multiple of $C$ from its stored level, because the level only ever moves in steps of $C$. Floating-point
+rounding then decided whether the last event fired in that interval or one interval later, when the intensity had
+stopped changing; the late event got a crossing time of $0/0$, and the stored level trailed the intensity by a full
+$C$. With 8-bit frames this is common, not a corner case: dark pixels in the linear segment change in steps of exactly
+0.05, so four grey levels is exactly $C = 0.2$.
+
+Events made this way approximate a real sensor and fall short of it in these ways:
+
+- no latency gain: the events between frames $k$ and $k+1$ can only be computed after frame $k+1$ arrives, so they
+  are later than the frames they come from
+- timestamps are interpolated, not measured; real events have continuous times, and the Handbook notes that synthetic
+  ones are distributed differently enough to matter for timing-sensitive methods [@carlone2026handbook, pdf p. 313]
+- brightness changes faster than the frame rate are lost: an edge that passes a pixel between two frames leaves the
+  two frames equal and produces no events, where a sensor would fire at least twice; the lab measures this below
+- no noise, no pixel-to-pixel threshold mismatch, no refractory period [@gallego2020event, pdf p. 5]
+- no light-dependent bandwidth: a real pixel's response falls from about 3 kHz in bright light to 300 Hz at a
+  thousandth of the light [@gallego2020event, pdf p. 3]
+- the frames' dynamic range: an 8-bit image cannot give the 120 dB a real pixel sees
+
+### Moving the threshold
+
+Before moving the slider, predict how the number of events from one frame pair scales with $C$. A pixel whose log
+intensity changed by $\Delta L$ gives $\lfloor |\Delta L| / C \rfloor$ events, so halving $C$ should roughly double the
+count where changes are large, and add whole regions of new events where they are small.
+
+::: {.content-visible when-format="html"}
+
+```{ojs}
+//| echo: false
+ev = FileAttachment("data/events.json").json()
+viewof C = Inputs.range([0.05, 0.6], {value: 0.2, step: 0.01, label: "contrast threshold C"})
+img = {
+  const out = new Float32Array(ev.dL.length);
+  let n = 0;
+  for (let i = 0; i < ev.dL.length; ++i) {
+    const d = ev.dL[i] / 1000, k = Math.floor(Math.abs(d) / C + 1e-9);
+    out[i] = Math.sign(d) * k;
+    n += k;
+  }
+  return {out, n};
+}
+md`${img.n.toLocaleString("en-GB")} events from one pair of frames ${Math.round(1000 * ev.pair_dt)} ms apart, central ${ev.w} × ${ev.h} pixels; red for brighter, blue for darker, darker shades for several events at one pixel`
+Plot.plot({
+  width: 600, height: 400, margin: 0,
+  x: {axis: null}, y: {axis: null, reverse: true},
+  color: {type: "diverging", scheme: "RdBu", reverse: true, domain: [-3, 3]},
+  marks: [Plot.raster(img.out, {width: ev.w, height: ev.h, imageRendering: "pixelated"})]
+})
+Plot.plot({
+  width: 600, height: 220, marginLeft: 60, grid: true,
+  x: {label: "contrast threshold C"}, y: {label: "events in the whole window (millions)", transform: (n) => n / 1e6},
+  marks: [
+    Plot.line(ev.Cs.map((c, i) => ({c, n: ev.counts[i]})), {x: "c", y: "n"}),
+    Plot.dot(ev.Cs.map((c, i) => ({c, n: ev.counts[i]})), {x: "c", y: "n", r: 2.5}),
+    Plot.ruleX([C], {strokeDasharray: "4,3"})
+  ]
+})
+```
+
+:::
+
+::: {.content-visible when-format="pdf"}
+![Events from one pair of EuRoC V2_01 cam0 frames {{< var ch27.frame_dt_ms >}} ms apart, during the fastest rotation in the sequence, at three
+thresholds. Low thresholds turn the weave of the curtain into events; at $C = 0.4$ mostly the high-contrast
+boundaries remain. Red is brighter, blue darker.](figures/event-images.png)
+:::
+
+From $C = 0.1$ to $C = 0.4$ the whole window's count falls from {{< var ch27.ev_n_c01 >}} to
+{{< var ch27.ev_n_c04 >}}, a factor of {{< var ch27.ev_ratio_c01_c04 >}} where $1/C$ alone would give four. The extra
+loss is the pixels whose change never reaches the higher threshold, the weak gradients of @eq-event-rate.
+
+### What the representation buys and what it costs {#sec-events-lab}
+
+The lab takes the two seconds of EuRoC V2_01 with the fastest mean rotation, starting
+{{< var ch27.win_start_s >}} s into the sequence (mean gyroscope rate {{< var ch27.win_gyro_rads >}} rad/s), and
+generates events at $C = 0.2$, a log change of about 22 % in illumination and inside the range real sensors use.
+
+The cost is visible first. In {{< var ch27.win_len_s >}} s the generator emits {{< var ch27.ev_n >}} events,
+{{< var ch27.ev_rate_mps >}} million per second, from a 752 × 480 camera whose frames carry
+{{< var ch27.px_rate_mps >}} million pixel values per second; {{< var ch27.ev_active_pct >}} % of the pixels fire at
+least once. When the camera moves fast over a textured scene, the event stream is about as large as the video, not a
+compressed version of it. Each
+one carries an address, a time and one bit of brightness, and an algorithm that processes them one at a time pays per
+event.
+
+What the representation buys depends on how fast each pixel changes. By @eq-event-rate a pixel needs $C/|\dot L|$
+seconds of change before it fires; a frame camera reports a change at the next frame, on average half a period later
+({{< var ch27.frame_dt_ms >}} ms period here). Taking $|\dot L|$ from the change between consecutive frames, over the
+pixel-intervals whose log intensity moved by at least 0.05 ({{< var ch27.lat_changing_pct >}} % of them), the median
+time to the first event is {{< var ch27.lat_med_ms >}} ms, and {{< var ch27.lat_faster_pct >}} % of them would fire
+sooner than the frame camera's average delay (@fig-event-rates, right). A real sensor answers within microseconds of
+crossing the threshold, but only after the brightness has moved by $C$: a strong edge moving fast is reported almost
+at once; a slow drift is reported late or not at all. The spikes in the histogram are the 8-bit quantisation of the
+frames: in the linear segment a change of one grey level is exactly 0.05, so the times $C\,\Delta t/\Delta L$ cluster at
+200, 100, 67 and 50 ms. The 0.05 cut also lets in sensor noise in dark pixels, so the median is a rough number.
+
+The frame rate is the generator's own limit. Feeding the same window at 10 Hz and 5 Hz instead of 20 Hz gives
+{{< var ch27.ev_lost10_pct >}} % and {{< var ch27.ev_lost5_pct >}} % fewer events (@fig-event-rates, middle), because
+a brightness change that reverses between two samples is invisible to both. The loss is still growing at the highest
+rate available, so the 20 Hz events also miss changes a real sensor would report; how many, these frames cannot say.
+
+![Left: events in the two-second window against the threshold. Middle: the same window fed to the generator at
+20, 10 and 5 Hz. Right: for pixel-intervals that changed by at least 0.05 in log intensity, the time the log intensity
+takes to move by $C = 0.2$ at the rate seen between the two frames; the dashed line is half the frame period.](figures/event-rates.png){#fig-event-rates}
+
+## Event-based front ends and back ends
+
+The Handbook classifies event-based SLAM methods along two axes [@carlone2026handbook, pdf pp. 303-305]. The first is
+how many events change the estimate at once: event by event, with the lowest latency, or in packets of fixed count or
+duration, which brings back some latency in exchange for enough data per update. The second is familiar from frame
+cameras: indirect methods first turn events into features such as corners or lines and then run geometric SLAM;
+direct methods fit motion and scene to the events themselves, through the generation model @eq-event or its
+linearisation @eq-event-rate.
+
+In practice most front ends convert events into something image-like first [@carlone2026handbook, pdf p. 306;
+@gallego2020event, pdf p. 7]. An event frame counts or sums polarities over a window; it is what the interactive
+figure above shows, and it quantises time and depends heavily on how many events go into it. A time surface stores the
+latest timestamp per pixel and keeps the timing. A voxel grid keeps a few time slices. The most accurate direct
+methods warp the events of a packet by a candidate motion and choose the motion that makes the warped event image
+sharpest, contrast maximisation [@carlone2026handbook, pdf p. 308]; it can prefer degenerate warps that collapse the
+events onto a few pixels.
+
+Back ends are where event-based SLAM is least developed. Most systems run tracking and mapping in parallel without a
+joint refinement step, and event-only bundle adjustment exists so far for rotational or planar motion
+[@carlone2026handbook, pdf pp. 309-310]. Many of the 6-DoF systems in the Handbook's table add an IMU, a frame camera or a
+second event camera [@carlone2026handbook, pdf p. 311, Table 10.1].
+
+## Questions to ask of a radar or event result
+
+Both fields are young enough that results are rarely comparable across papers. Before trusting a number, ask:
+
+- What is the ground truth, and could it resolve the error claimed? Radar datasets use RTK GNSS with an IMU, visual
+  odometry, LiDAR SLAM, or nothing [@carlone2026handbook, pdf p. 296, Table 9.1]; RadarScenes has no accurate ground
+  truth at all [@carlone2026handbook, pdf p. 296]. Kubelka et al. evaluate against LiDAR SLAM and say so, and do not
+  report errors over single frames because the reference is not accurate enough there [@kubelka2023radar, pdf pp. 5-6]
+- What does the result owe to another sensor? Doppler odometry takes its rotation from an IMU, and the 0.3 % result
+  above used an IMU whose magnetometer held heading drift to about 3° per hour [@kubelka2023radar, pdf p. 5]; with a
+  different IMU the same method drifted [@kubelka2023radar, pdf p. 6]
+- Which radar, and what does its firmware do? Point extraction in 3+1D radars happens on the sensor with
+  manufacturer thresholds [@carlone2026handbook, pdf pp. 283-284], and Kubelka et al. suspect one sensor's internal
+  enhancement degraded its Doppler values [@kubelka2023radar, pdf p. 6]
+- What was tuned, and on which sequences? CFAR has proved hard to tune for odometry [@carlone2026handbook, pdf p. 283];
+  BFAR adds a learned parameter [@carlone2026handbook, pdf p. 276]; TBV-SLAM's odometry covariance is a chosen constant
+  [@carlone2026handbook, pdf p. 291]; learned keypoints need training radargrams with poses from a similar environment
+  [@carlone2026handbook, pdf p. 282]
+- How were the clocks handled? A filter that expects a hardware trigger and gets none applies Doppler measurements
+  about 100 ms late [@kubelka2023radar, pdf p. 3]
+- For events: real or simulated? Simulators differ from sensors in noise and timestamps [@carlone2026handbook, pdf
+  pp. 312-313], and the lab below shows how much a frame rate removes
+- What threshold and bias settings, what resolution, what event rate? A megapixel event camera moving fast can produce
+  hundreds of millions of events per second, more than any current algorithm processes in real time
+  [@carlone2026handbook, pdf p. 302]
+- What motion and scene? Many event methods are demonstrated on rotation only or on high-contrast scenes
+  [@carlone2026handbook, pdf p. 311, Table 10.1]
+- Which metric, and normalised how? Event SLAM inherits ATE and RPE, sometimes divided by scene depth or distance
+  travelled [@carlone2026handbook, pdf p. 317]; [chapter 2](../02-scoring/index.qmd) says what each of these hides
+
+## Lab {#sec-radar-lab}
+
+Checks: {{< var ch27.status >}}.
+
+```bash
+python -m pytest tests/test_exotic.py     # hand cases, rotation invisible to Doppler, covariance against Monte Carlo
+python chapters/27-radar-events/validate.py --smoke
+python chapters/27-radar-events/validate.py
+python chapters/27-radar-events/exercise.py
+```
+
+The radar half reads every {{< var ch27.step >}}th frame of KITTI 00 ({{< var ch27.frames_radar >}} frames). For each
+frame it takes the Velodyne scan as the scene, places a virtual radar at the Velodyne origin looking forward, keeps
+points within ±40° azimuth, ±15° elevation and 1 to 42 m (the short-range geometry of the Sensrad Hugin
+[@kubelka2023radar, pdf p. 5]), and draws {{< var ch27.n_returns >}} returns. The velocity of the Velodyne origin
+comes from central differences of KITTI's poses and timestamps, written in the Velodyne frame. Two clusters of
+returns per scan are made into moving objects at 3 to 15 m/s in random directions, 5 % of Doppler values are replaced
+by ghosts uniform over $\pm v_{\max}$, and noise is added: {{< var ch27.sig_vr_ms >}} m/s in Doppler (@eq-doppler-bin),
+{{< var ch27.sig_az_deg >}}° in azimuth and {{< var ch27.sig_el_deg >}}° in elevation, half a resolution cell. Real
+radar returns are not a random subset of LiDAR points: strong reflectors dominate, and multipath ghosts sit at wrong
+positions as well as wrong velocities. The Doppler values are made from the ground-truth velocity, so agreement with it
+tests the estimator and its error budget, not radar physics. @fig-radar-scene shows one frame.
+
+![KITTI 00, one frame: LiDAR points in grey, the radar's field of view dashed, and the simulated returns. The RANSAC
+gate rejects the circled returns, which include nearly all the injected moving-object and ghost returns.](figures/radar-scene.png){#fig-radar-scene}
+
+The event half reads the EuRoC window described in @sec-events-lab.
+
+| Check | What is compared | Independent answer | Threshold, written before the run | Outcome |
+|---|---|---|---|---|
+| R1 | largest radial speed of a static return | $v_{\max} = \lambda/(4T)$ | below $v_{\max}$ | {{< var ch27.chk_r1 >}} |
+| R2 | Doppler velocity against the pose-derived velocity | KITTI poses and timestamps | median 3D error < 0.05 m/s, plain least squares ≥ 5× worse | {{< var ch27.chk_r2 >}} |
+| R3 | normalised squared error, 20 draws per frame | mean 3 for three components | mean in [2.6, 3.4] | {{< var ch27.chk_r3 >}} |
+| R4 | fast moving-object returns rejected by RANSAC | injected labels | at least 99 % | {{< var ch27.chk_r4 >}} |
+| R5 | radar yaw rate against ground-truth yaw rate | KITTI rotations, @eq-yaw | RMS within 1.5× of prediction | {{< var ch27.chk_r5 >}} |
+| E1 | generator on a three-frame pixel | hand calculation | polarities and times exact | {{< var ch27.chk_e1 >}} |
+| E2 | $\lvert L_{\text{last}} - L_{\text{first}} - C\sum p\rvert$ | @eq-event | below $C$ at every pixel | {{< var ch27.chk_e2 >}} |
+| E3 | events at 20, 10, 5 Hz input | total variation cannot grow when samples are dropped | strictly decreasing | {{< var ch27.chk_e3 >}} |
+| E4 | interactive formula against the generator | none, consistency only | within 1 % | {{< var ch27.chk_e4 >}} |
+| P3 (post hoc) | R3 without injected movers and ghosts | mean 3 | mean in [2.6, 3.4] | {{< var ch27.chk_p3 >}} |
+
+### The failures
+
+Doppler least squares on all returns misses the ground truth by a median of {{< var ch27.err_ls_med_ms >}} m/s;
+RANSAC and least squares on the consensus set by {{< var ch27.err_rs_med_ms >}} m/s, with a 95th percentile of
+{{< var ch27.err_rs_p95_ms >}} m/s (@fig-radar-velocity). RANSAC rejected {{< var ch27.mover_reject >}} % of the
+{{< var ch27.mover_n >}} returns from moving objects whose own radial speed exceeded 1 m/s.
+
+R2 failed on its first condition. The bound of 0.05 m/s was a guess, and the per-axis numbers above show why it was
+wrong: the vertical component alone has a predicted standard deviation of {{< var ch27.sd_z_ms >}} m/s, because the
+returns' elevations are bunched near the horizon, and the 3D error cannot be smaller than its worst axis. Had I
+evaluated @eq-doppler-cov on the scan geometry before writing the bound, I would have seen it.
+
+R3 failed with a mean normalised error of {{< var ch27.nees_mean >}} over {{< var ch27.nees_n >}} draws, more than twice
+what the covariance promises. The test that found the cause reran the same scans with parts of the simulation switched off.
+Without the injected moving objects and ghosts the mean is {{< var ch27.nees_clean >}} (post hoc check P3), so the
+covariance is right for the returns it describes. What it does not describe are moving-object returns whose own
+radial speed happens to fall inside the 0.5 m/s gate: they pass RANSAC as static, they come in clusters, so their
+errors do not average out, and the covariance has no term for them. The same test found a smaller effect that the
+first-order model also leaves out. With no Doppler noise at all, only angle noise, the vertical velocity is biased by
+{{< var ch27.ez_ang_ms >}} m/s on average: an elevation error on a ground return tilts the ray, the forward speed
+leaks into the vertical component, and because most returns are below the horizon the leak does not cancel. This is
+the errors-in-variables bias of least squares with noisy regressors, and it grows with speed.
+
+Both checks stay failed as written. In a real system the lesson of R3 is that the consensus set of a Doppler RANSAC is
+not a set of static points, only a set consistent with being static, and a filter that trusts its covariance will be
+overconfident whenever traffic moves across the radar's view.
+
+The event generator also failed in the smoke run, on E2 and E4, with a division by zero among the warnings. That was
+the tie described under events from video frames: the cause was found by printing the intensity
+history of the failing pixels, a unit test with a pixel going 81, 36, 81, 81 reproduced it, and the fix is in
+`slamkit.exotic`. E2 and E4 pass in the full run with the checks unchanged.
+
+![Top: forward velocity of the Velodyne from KITTI's poses and from Doppler. Bottom: 3D velocity error per frame for
+least squares on all returns, for RANSAC followed by least squares, and the RMS error @eq-doppler-cov predicts.](figures/radar-velocity.png){#fig-radar-velocity}
+
+### Your turn
+
+`exercise.py` holds `doppler_ls` with its body removed. Write it from @eq-doppler, then run the script: it rebuilds the
+same simulated returns for every 50th frame of KITTI 00 ({{< var ch27.ex_frames >}} frames, the chapter's seeds),
+solves with your function on all returns and on the returns RANSAC kept, and prints your two median errors beside the
+book's. A correct solver agrees to six digits; a sign error gives errors of about twice the vehicle's speed. Run
+it with `--reference` to see the harness agree with itself.
+
+## Exercises
+
+1. Before changing anything: widen the radar's azimuth field of view in `slamkit.exotic.RADAR` from ±40° to
+   ±60°. Using @eq-doppler-cov with only the Doppler term, predict by what factor the lateral standard deviation changes
+   (assume returns spread evenly in azimuth), then run the lab and compare with `sd_y_ms`
+2. Halve the chirp spacing $T$ and keep $N$. What happens to $v_{\max}$, to the Doppler bin of @eq-doppler-bin and to
+   the lab's $\sigma_v$? Which of the two does a car on a motorway need more?
+3. Move the virtual radar 2 m ahead of the Velodyne: shift the points by $-r$ and give the sensor the velocity
+   $v + \omega \times r$ from @eq-lever. Predict the RMS yaw-rate error from @eq-yaw first, then measure it
+4. A radar looks sideways, with its boresight along the vehicle's $y$ axis. Which vehicle velocity component does it
+   measure well, which poorly, and can it give yaw rate on the KITTI car? Answer from @eq-doppler-cov and @eq-yaw
+   before simulating anything
+5. A bar 4 pixels wide, 0.5 brighter in log intensity than the background, crosses a pixel at 400 pixels per
+   second. How many events does an ideal sensor with $C = 0.2$ report at that pixel, and how many does `events_from_frames`
+   give from 20 Hz frames? Check both answers with synthetic frames at 20 Hz and at 2 kHz
+6. Choose one radar or event odometry paper that reports a single drift number. Answer each question in the last
+   section of this chapter from the paper alone, and mark the ones it does not answer

@@ -1,0 +1,430 @@
+
+# The IMU {#sec-imu}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Checks: {{< var ch18.status >}}. See the lab section and `ledger.md`. B1 assumed that a quadrotor standing on the
+ground does not turn, and the ground truth shows that it does (@sec-imu-bias). S1 used a tolerance I guessed rather
+than derived (@sec-imu-strapdown). Both stay recorded as failed until the course owner decides on them.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write the measurement model of an accelerometer and a gyroscope, with gravity, bias and noise, and say in which
+  frame each term lives
+- convert a continuous noise density from a `sensor.yaml` into the standard deviation of one sample, and back
+- compute an Allan deviation, and say before computing it which noise parameters a given recording can resolve
+- estimate a gyroscope bias from a still IMU, and explain why the horizontal accelerometer bias cannot be estimated
+  that way
+- integrate IMU samples into position, and predict how fast that position drifts from a known bias
+:::
+
+## What the two sensors measure
+
+An accelerometer does not measure acceleration. Its proof mass is pulled by gravity exactly as the case is, so free
+fall reads zero and a sensor lying on a table reads $g$ upwards. What it measures is the specific force, the
+acceleration minus gravity, written in the sensor's own frame. A gyroscope measures the angular rate of its frame
+relative to an inertial frame, also in its own frame. The SLAM Handbook writes both with an additive bias and white
+noise [@carlone2026handbook, pdf p. 322]:
+
+$$
+\tilde a = R_{WB}^\top \left(a_W - g_W\right) + b_a + \eta_a, \qquad
+\tilde\omega = \omega_B + b_g + \eta_g, \qquad g_W = \begin{bmatrix} 0 \\ 0 \\ -g \end{bmatrix}.
+$$ {#eq-imu-model}
+
+$R_{WB}$ is the orientation of the body in a $z$-up world, $a_W$ the acceleration of the body in the world, and
+$\omega_B$ its angular rate in the body frame. The biases $b_a$ and $b_g$ change slowly and are modelled as random
+walks; $\eta_a$ and $\eta_g$ are white. The Handbook treats the world as inertial, which ignores the Earth's rotation of
+$7.3\times10^{-5}$ rad/s [@carlone2026handbook, pdf p. 321]; for the IMU in this chapter that is a thousandth of the
+gyroscope bias, and the lab carries it only as a bound. It also lists what @eq-imu-model leaves out: scale factors,
+misalignment between the axes, and the gyroscope's sensitivity to acceleration [@carlone2026handbook, pdf p. 322].
+
+EuRoC's V2 sequences use the VI-Sensor's ADIS16448, sampled at 200 Hz (the `comment` and `rate_hz` lines of
+`imu0/sensor.yaml`). Standing on the ground before take-off in V2_01, the mean accelerometer reading is
+({{< var ch18.acc_ground_v201 >}}) m/s², of norm {{< var ch18.acc_ground_norm_v201 >}} m/s². So the IMU's $x$ axis
+points roughly up, about {{< var ch18.acc_ground_tilt_deg >}}° off the vertical, and the reading is positive along it,
+as @eq-imu-model says it must be for a body at rest.
+
+## Noise densities, continuous and discrete
+
+A `sensor.yaml` in the Kalibr format, which EuRoC uses, gives four numbers:
+
+| parameter | value | unit |
+|---|---|---|
+| `gyroscope_noise_density` $\sigma_g$ | 1.6968e-04 | rad/s/√Hz |
+| `accelerometer_noise_density` $\sigma_a$ | 2.0e-3 | m/s²/√Hz |
+| `gyroscope_random_walk` $\sigma_{bg}$ | 1.9393e-05 | rad/s²/√Hz |
+| `accelerometer_random_walk` $\sigma_{ba}$ | 3.0e-3 | m/s³/√Hz |
+
+None of them is the standard deviation of a sample. They describe continuous processes. The units say how to
+convert: a √Hz is a 1/√s, so rad/s/√Hz times √Hz is rad/s.
+
+Take the white noise first. Model it as a continuous process $\eta(t)$ with autocorrelation
+$\mathrm E[\eta(t)\eta(t')] = \sigma^2\delta(t - t')$, and model the sensor's sample as the average of the true signal
+plus $\eta$ over one sampling interval $\Delta t$. The noise in that sample is
+$\eta_d = \frac{1}{\Delta t}\int_0^{\Delta t}\eta(t)\,dt$, and its variance is
+
+$$
+\mathrm{Var}(\eta_d) = \frac{1}{\Delta t^2}\int_0^{\Delta t}\!\!\int_0^{\Delta t}\sigma^2\delta(t - t')\,dt\,dt'
+= \frac{\sigma^2}{\Delta t}, \qquad \sigma_d = \frac{\sigma}{\sqrt{\Delta t}}.
+$$ {#eq-white-discrete}
+
+The bias is the integral of white noise, $\dot b = \eta_b(t)$ with density $\sigma_b$. Over one interval it changes by
+$\int_0^{\Delta t}\eta_b\,dt$, whose variance is $\sigma_b^2\Delta t$ by the same double integral without the
+$1/\Delta t^2$:
+
+$$
+\sigma_{bd} = \sigma_b\sqrt{\Delta t}.
+$$ {#eq-walk-discrete}
+
+The two conversions go in opposite directions, and mixing them up is the usual mistake. At 200 Hz the gyroscope's
+white noise is {{< var ch18.noise_sigma_d_gyro >}} rad/s per sample and the accelerometer's
+{{< var ch18.noise_sigma_d_acc >}} m/s². The bias steps are {{< var ch18.walk_sigma_d_gyro >}} rad/s and
+{{< var ch18.walk_sigma_d_acc >}} m/s² per sample. The Kalibr wiki gives the same two formulas [@kalibrimunoise],
+and the Handbook gives the first as $\mathrm{Cov}(\eta_d) = \mathrm{Cov}(\eta)/\Delta t$
+[@carlone2026handbook, pdf p. 325].
+
+```{.python filename="slamkit/imu.py"}
+def white_discrete(sigma_c, dt):
+    """Continuous white-noise density (unit/s^k per sqrt(Hz)) to the standard deviation of one sample: sigma_c / sqrt(dt)."""
+    return sigma_c / np.sqrt(dt)               # eq-white-discrete
+
+
+def walk_discrete(sigma_c, dt):
+    """Continuous random-walk density to the standard deviation of one step of the walk: sigma_c * sqrt(dt)."""
+    return sigma_c * np.sqrt(dt)               # eq-walk-discrete
+```
+
+::: {.callout-warning appearance="simple"}
+## A unit trap in a standard source
+
+Solà's error-state notes write the velocity impulse of one IMU step as $V_i = \sigma_{\tilde a_n}^2\Delta t^2 I$, with
+$\sigma_{\tilde a_n}$ in m/s², while the bias impulse $A_i = \sigma_{a_w}^2\Delta t I$ takes $\sigma_{a_w}$ in
+m/s²√s [@sola2017quaternion, pdf p. 60]. So his measurement noise is a per-sample standard deviation and his bias
+noise is a continuous density. The formulas are consistent with @eq-white-discrete: $\sigma_{\tilde a_n}^2\Delta t^2 =
+(\sigma_a/\sqrt{\Delta t})^2\Delta t^2 = \sigma_a^2\Delta t$. But a reader who copies the `sensor.yaml` density
+straight into $\sigma_{\tilde a_n}$ gets a velocity noise $\sqrt{200} \approx 14$ times too small at 200 Hz, and a
+filter that trusts the IMU fourteen times too much. This course stores densities, as the files do, and converts with
+@eq-white-discrete and @eq-walk-discrete where a step size is known.
+:::
+
+## Allan deviation
+
+The Allan deviation answers the question: if I average the signal for $\tau$ seconds, how much does that average differ
+from the next one? Split the record into clusters of $m$ samples, $\tau = m\Delta t$, average each cluster, and take
+half the mean squared difference of adjacent averages [@woodman2007inertial, pdf p. 18]:
+
+$$
+\sigma^2(\tau) = \frac{1}{2}\,\mathrm E\!\left[\left(\bar\Omega_{k+m}(\tau) - \bar\Omega_k(\tau)\right)^2\right].
+$$ {#eq-avar}
+
+The overlapping version uses every start sample $k$, not only multiples of $m$, which gives a smaller estimation error
+from the same data [@hou2004allan, pdf p. 96]. On a log-log plot each noise process has its own slope. White noise of
+density $N$ gives $\sigma = N/\sqrt\tau$, slope $-\tfrac12$, read at $\tau = 1$ s [@hou2004allan, pdf p. 105]. A bias
+random walk of density $K$ gives $\sigma = K\sqrt{\tau/3}$, slope $+\tfrac12$, read at $\tau = 3$ s
+[@hou2004allan, pdf p. 109]. Between them, bias instability gives a flat region.
+
+```{.python filename="slamkit/imu.py"}
+    S = np.concatenate([np.zeros((1,) + x.shape[1:]), np.cumsum(x, axis=0)])
+    ad = []
+    for mm in m:
+        avg = (S[mm:] - S[:-mm]) / mm               # mean of every cluster of mm samples, all start points
+        d = avg[mm:] - avg[:-mm]                    # adjacent clusters
+        ad.append(np.sqrt(0.5 * np.mean(d ** 2, axis=0)))   # eq-avar
+```
+
+Two sources read that flat region differently. Woodman takes the bias instability as the minimum of the curve
+[@woodman2007inertial, pdf p. 19]. IEEE Std 952, as Hou derives it, shows that flicker noise of coefficient $B$ levels
+off at $0.664B$, so the minimum must be divided by 0.664 [@hou2004allan, pdf p. 107]. The two differ by a factor of
+1.5. This course follows IEEE 952, because Hou's value comes from integrating the flicker spectrum and Woodman gives no
+derivation. Neither reading is used below, for a reason the next section gives.
+
+How far an Allan deviation can be trusted depends on how many clusters went into it. With $n$ samples and clusters of
+$m$, its relative standard error is $1/\sqrt{2(n/m - 1)}$ [@hou2004allan, pdf p. 116]. Woodman asks for at least nine
+clusters [@woodman2007inertial, pdf p. 18]. A V2 sequence is about two minutes long, so even if the whole of it were
+usable, $\tau$ would stop at {{< var ch18.a1_tau_max_s >}} s, with an error of {{< var ch18.a1_err_at_tmax_pct >}}%
+there.
+
+### What this data can resolve {#sec-imu-answerable}
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+Before reading the plot, work out which of the four `sensor.yaml` numbers the V2 recordings could confirm. You need
+the white-noise level per sample, the $\tau$ at which each random-walk line crosses the white-noise line, and the
+length of the stretches in which the vehicle is not flying.
+:::
+
+I did that arithmetic before writing any check, from the raw samples only. A gyroscope matching `sensor.yaml` would
+scatter by {{< var ch18.noise_sigma_d_gyro >}} rad/s per sample. Half-second blocks of the ground windows scatter by
+{{< var ch18.q_std_min_mrads >}} to {{< var ch18.q_std_max_mrads >}} mrad/s, because the rotors are spinning: there is no quiet stretch in any of the three files. The random-walk
+lines cross the white-noise lines at $\tau = 3N/K$, which is {{< var ch18.cross_gyro_s >}} s for the gyroscope and
+{{< var ch18.cross_acc_s >}} s for the accelerometer. The ground windows last {{< var ch18.win_len_min_s >}} to {{< var ch18.win_len_max_s >}} s, so with nine
+clusters they reach $\tau$ = {{< var ch18.win_tau_max_s >}} s at most. In flight the signal is the vehicle's motion. My prediction was therefore that this data can
+put an upper bound on the white-noise density and cannot resolve either random walk or the bias instability. The
+checks were written to test exactly that.
+
+@fig-allan shows the result for V2_01. On the ground, the curves lie above the `sensor.yaml` white-noise line
+everywhere. At $\tau$ = 25 ms the ratio is {{< var ch18.a2_gyro_min >}} to {{< var ch18.a2_gyro_max >}} for the
+gyroscope and {{< var ch18.a2_acc_min >}} to {{< var ch18.a2_acc_max >}} for the accelerometer, over
+{{< var ch18.a2_windows >}} ground windows and three axes (check A2). The gyroscope curve also rises between 5 and
+20 ms before it falls. Pure white noise cannot do that, so the shortest $\tau$ cannot be read as a white-noise level
+either. In flight the curves sit at least {{< var ch18.a3_gyro_min >}} times (gyroscope) and
+{{< var ch18.a3_acc_min >}} times (accelerometer) above the `sensor.yaml` model at $\tau$ = 1 s (check A3): an Allan
+deviation of a moving vehicle describes the motion, not the sensor.
+
+![Allan deviation of the V2_01 IMU. Solid and dotted blue: the windows before take-off and after landing (x axis
+bold); dashed orange: the flight. The black lines are the `sensor.yaml` models. Every measured curve lies above the
+white-noise line, so that line is consistent with the data but not measured by it. The grey band is beyond nine
+clusters of the whole sequence.](figures/allan.png){#fig-allan}
+
+The implementation is checked separately. On synthetic white noise at the `sensor.yaml` densities, as long as V2_01,
+every point with at least nine clusters lies within {{< var ch18.a1_worst_sigma >}} standard errors of $N/\sqrt\tau$
+(check A1). `tests/test_imu.py` also checks a hand-computed case and a random walk.
+
+Are the `sensor.yaml` values inflated? The Kalibr wiki says that a noise model identified from static data is
+optimistic, because it leaves out scale-factor errors and temperature effects, and that for the lowest-cost sensors
+"increasing the noise model parameters by a factor of 10x or more may be necessary" [@kalibrimunoise]. It says nothing
+about EuRoC, and I found no source that says the EuRoC values were inflated, or by how much. This data cannot settle
+it either. The white-noise densities are consistent with the measured upper bound, which only shows they are not too
+large. One indirect comparison exists: over each sequence, the ground-truth biases change by at most
+{{< var ch18.gtwander_gyro_max >}} (gyroscope) and {{< var ch18.gtwander_acc_max >}} (accelerometer) of
+$K\sqrt{T}$, the change the `sensor.yaml` random walk predicts. That suggests the random walks are at least as large
+as needed. It proves little, because the batch estimator that produced the ground truth had its own prior on the bias.
+The EuRoC configuration shipped with ORB-SLAM3 v1.0 copies all four values unchanged.
+
+## Biases from a still IMU {#sec-imu-bias}
+
+A gyroscope bias can be estimated by averaging the output while the sensor does not rotate
+[@woodman2007inertial, pdf p. 11]. EuRoC's `state_groundtruth_estimate0` carries a gyroscope bias estimated by a batch
+fit to the Vicon and IMU data, which makes it a second answer from a different method. In V2_01 it is
+({{< var ch18.b1_bias_v201 >}}) mrad/s, a norm of {{< var ch18.b1_bias_norm_mrads >}} mrad/s or
+{{< var ch18.b1_bias_norm_degs >}}°/s. The mean of the IMU before take-off is ({{< var ch18.b1_imu_v201 >}}) mrad/s.
+The file headers name the bias columns `b_w_RS_S` but do not give its sign; the match shows the bias enters as in
+@eq-imu-model, $\tilde\omega = \omega + b_g$, since the opposite sign would miss by twice the bias.
+
+Check B1 asked for agreement within $3u + 7.3\times10^{-5}$ rad/s per axis, where $u$ is the standard error of the
+window mean read off the window's own Allan deviation at $T_w/9$. It failed: {{< var ch18.b1_over >}} of
+{{< var ch18.b1_n >}} window-axes are outside, by up to {{< var ch18.b1_max_ratio >}} times the bound
+(@fig-gyro-bias). The check assumed that a vehicle standing on the ground does not turn. The ground truth says
+otherwise: inside the windows the body turns by {{< var ch18.b1_gt_rot_deg_min >}}° to
+{{< var ch18.b1_gt_rot_deg_max >}}°, at up to {{< var ch18.b1_gt_rate_max_mrads >}} mrad/s, as the rotors spin up
+and the vehicle settles on its legs. Subtracting that rate leaves at most {{< var ch18.b1_resid_max_mrads >}} mrad/s,
+{{< var ch18.b1_resid_pct >}}% of the bias. Still outside the bound are {{< var ch18.b1_resid_over >}} window-axes
+({{< var ch18.b1_resid_over_where >}}), and on the $y$ axis the residual has the same sign in all five windows
+({{< var ch18.b1_resid_y >}} mrad/s). A test ruled out the bound being too tight (`ledger.md`). I do not know the
+cause; a temperature-dependent bias, and a ground-truth bias that absorbs scale-factor terms during flight, are both
+possible and untested. This is the same lesson chapter 1 learned with its gravity check (@sec-gravity-check): on a
+quadrotor, "on the ground" does not mean "still".
+
+![IMU mean minus ground-truth gyroscope bias in each ground window of V2_01..03, with the pre-registered bound. The
+large negative $y$ values before take-off are rotation the ground truth also sees.](figures/gyro-bias.png){#fig-gyro-bias}
+
+The accelerometer bias is harder. At rest, $\tilde a = R_{WB}^\top g\,e_z + b_a$, and a small tilt error $\delta\theta$
+changes the first term by about $g\,\delta\theta$ in the horizontal plane. Woodman notes that the orientation must be
+known precisely to measure an accelerometer bias for this reason [@woodman2007inertial, pdf p. 15]. EuRoC's biases are
+{{< var ch18.ba_gt_norm_min >}} to {{< var ch18.ba_gt_norm_max >}} m/s², the same as a tilt of up to
+{{< var ch18.tilt_of_ba_deg >}}°, and chapter 1 measured a median disagreement of {{< var ch01.diag_median_deg >}}° between this IMU and the
+ground-truth attitude. So only the component along gravity can be checked. For that component a tilt error enters as
+$g(1 - \cos\delta\theta)$, which is under 2 mm/s² for 1°. Check B2 passes: along the ground-truth up axis, the mean
+reading minus the ground-truth bias equals 9.81 m/s² to within {{< var ch18.b2_err_max >}} m/s². The horizontal part
+of the same estimate is {{< var ch18.b2_horiz_min >}} to {{< var ch18.b2_horiz_max >}} m/s², a tilt of up to
+{{< var ch18.b2_horiz_deg_max >}}°, and from a still IMU nothing tells it apart from a tilt. The Handbook's static
+alignment makes the same choice in the other direction: it takes the whole reading as gravity and sets roll and pitch
+from it [@carlone2026handbook, pdf p. 323].
+
+## Strapdown integration {#sec-imu-strapdown}
+
+Solve @eq-imu-model for the motion and integrate it, holding the measurements constant over each sample, and you get
+the step the Handbook and Solà both use [@carlone2026handbook, pdf p. 325; @sola2017quaternion, pdf p. 60]:
+
+$$
+\begin{aligned}
+a_k &= R_k(\tilde a_k - b_a) + g_W,\\
+p_{k+1} &= p_k + v_k\Delta t + \tfrac12 a_k\Delta t^2, \qquad v_{k+1} = v_k + a_k\Delta t,\\
+R_{k+1} &= R_k \operatorname{Exp}\!\big((\tilde\omega_k - b_g)\Delta t\big).
+\end{aligned}
+$$ {#eq-strapdown}
+
+```{.python filename="slamkit/imu.py"}
+def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
+    """One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a.
+    R (..., 3, 3) is R_WB, v and p are in the world frame, w and a are body-frame measurements."""
+    acc_w = np.einsum("...ij,...j->...i", R, a) + np.array([0.0, 0.0, -g])   # eq-strapdown: R a + g_W
+    p_new = p + v * dt + 0.5 * acc_w * dt ** 2
+    v_new = v + acc_w * dt
+    R_new = R @ so3_exp(w * dt)
+    return R_new, v_new, p_new
+```
+
+The lab starts {{< var ch18.n_windows >}} windows, one every 5 s through the three flights, from the ground-truth
+position, velocity, orientation and biases, and integrates 4 s of IMU samples. The arrays carry a window dimension, so
+all windows run in one loop over time.
+
+GTSAM's `PreintegratedImuMeasurements` is an independent implementation of the same model. After 1 s the two agree to
+{{< var ch18.s1_pos_mm >}} mm in position and {{< var ch18.s1_rot_rad >}} rad in rotation. My pre-registered bound
+on rotation was $10^{-4}$ rad, so check S1 failed. The cause is the discretisation, not an error in either code:
+GTSAM's default tangent-space preintegration (`TangentPreintegration.cpp`) integrates the rotation in its tangent space, adding $J_r^{-1}(\theta)\,\omega\Delta t$ to a rotation vector
+$\theta$, while @eq-strapdown multiplies exponentials. Halving $\Delta t$ halves the gap (ratio {{< var ch18.ps1_ratio >}},
+post hoc check PS1), so the gap is first order in $\Delta t$, and slamkit's rotation equals scipy's product of the
+same constant-rate rotations to {{< var ch18.ps1_scipy_rad >}} rad. The bound was a guess; reading GTSAM's source
+before the run would have given the right one.
+
+## How fast it drifts {#sec-imu-drift}
+
+With both biases removed, the median position error after 1 s is {{< var ch18.s3_median_1s_cm >}} cm
+(90th percentile {{< var ch18.s3_p90_1s_cm >}} cm), and after 4 s {{< var ch18.s3_median_4s_m >}} m. That error was
+predicted. Chapter 1 found a median angle of {{< var ch01.diag_median_deg >}}° between the measured specific force and the one the ground truth
+implies. A tilt $\epsilon$ leaves $g\sin\epsilon$ of gravity in the horizontal acceleration
+[@woodman2007inertial, pdf p. 24], which after 1 s is $\tfrac12 g\sin\epsilon\,t^2$ = {{< var ch18.s3_pred_cm >}} cm
+(check S3). If the error came from tilt, it should lie in the horizontal plane, and it does: the vertical part is
+{{< var ch18.s3_vert_share_4s >}} of it after 4 s (median).
+
+Now leave a bias in. An accelerometer bias is integrated twice, $\delta p = \tfrac12 b_a t^2$
+[@woodman2007inertial, pdf p. 15]. A gyroscope bias is integrated once into an attitude error that grows linearly,
+$\delta\theta = b_g t$ [@woodman2007inertial, pdf p. 11]. Woodman stops there for attitude and treats tilt as a fixed
+angle. Taking the next step: a tilt that grows as $b_g t$ leaves a horizontal acceleration error $g\,b_g t$, and
+integrating that twice gives
+
+$$
+\delta p_\text{gyro}(t) = \int_0^t\!\!\int_0^s g\,b_g\,u\;du\,ds = \frac{g\,b_g\,t^3}{6}, \qquad
+\delta p_\text{acc}(t) = \frac{b_a\,t^2}{2}.
+$$ {#eq-drift}
+
+Three conditions sit behind the cube. Only the horizontal part of $R_{WB}b_g$ tilts gravity; the vertical part turns
+the heading, and its error grows as $v\,b_g t^2/2$, which is small at the speeds of these flights. The angle must stay small. And
+the body must not rotate much over $t$, or the bias, fixed in the body frame, swings round in the world and its effect
+partly cancels.
+
+On EuRoC the horizontal part of the gyroscope bias is {{< var ch18.bg_tilt_med_mrads >}} mrad/s (median over windows),
+so @eq-drift predicts {{< var ch18.d1_pred_2s_m >}} m after 2 s. The lab integrates each window three times: with both
+biases removed, without the gyroscope correction, and without the accelerometer correction. The differences isolate
+each bias. Leaving the gyroscope bias in adds {{< var ch18.d1_1s_m >}} m after 1 s, {{< var ch18.d1_2s_m >}} m after
+2 s and {{< var ch18.d1_4s_m >}} m after 4 s. The fitted log-log slope is {{< var ch18.d1_slope >}}, and the
+measured-to-predicted ratio at 2 s is {{< var ch18.d1_ratio >}}, from {{< var ch18.d1_ratio_p10 >}} to
+{{< var ch18.d1_ratio_p90 >}} between the 10th and 90th percentile of windows (check D1). The accelerometer bias of
+{{< var ch18.ba_med >}} m/s² adds {{< var ch18.d2_1s_cm >}} cm after 1 s, with slope {{< var ch18.d2_slope >}} and
+ratio {{< var ch18.d2_ratio >}} (check D2). The vehicle rotates too slowly over 2 s to break the third condition.
+
+![Position error against integration time, median over {{< var ch18.n_windows >}} windows. Dots: extra error from
+leaving the gyroscope bias in, with @eq-drift as the line. Squares: the same for the accelerometer bias. Triangles:
+error against the ground truth with both biases removed.](figures/drift.png){#fig-drift}
+
+The cube changes which bias matters at which horizon. From @eq-drift the two terms are equal at
+$t_\times = 3b_a/(g\,b_g)$: a gyroscope bias of 1 mrad/s catches up with an accelerometer bias of 0.05 m/s² after
+15 s. With EuRoC's uncorrected biases the crossing comes after {{< var ch18.t_cross_s >}} s, so beyond that an
+uncorrected gyroscope bias costs more than an uncorrected accelerometer bias. The sliders start at the EuRoC medians, where the
+curves pass through the measured points; move them and watch where the curves cross.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+drift = FileAttachment("data/drift.json").json()
+viewof bg = Inputs.range([0, 100], {value: Math.round(drift.bg_tilt * 1e3), step: 0.5, label: "gyro bias (mrad/s)"})
+viewof ba = Inputs.range([0, 0.3], {value: drift.ba, step: 0.005, label: "accel bias (m/s²)"})
+ts = d3.range(0.1, 20.01, 0.1)
+gyroPart = ts.map(t => ({t, e: drift.g * bg * 1e-3 * t ** 3 / 6}))
+accPart = ts.map(t => ({t, e: ba * t ** 2 / 2}))
+total = ts.map((t, i) => ({t, e: gyroPart[i].e + accPart[i].e}))
+measured = drift.t.flatMap((t, i) => [{t, e: drift.gyro_med[i], what: "EuRoC, gyro bias left in"},
+                                      {t, e: drift.acc_med[i], what: "EuRoC, accel bias left in"}])
+Plot.plot({
+  width: 700, height: 380, marginRight: 140, marginLeft: 60,
+  x: {type: "log", label: "integration time t (s)", domain: [0.1, 20], ticks: [0.1, 0.2, 0.5, 1, 2, 5, 10, 20], tickFormat: d3.format("~g")},
+  y: {type: "log", label: "position error (m)", domain: [1e-4, 1e4], grid: true, ticks: [1e-4, 1e-3, 0.01, 0.1, 1, 10, 100, 1000, 1e4], tickFormat: d3.format("~g")},
+  marks: [
+    Plot.line(total.filter(d => d.e > 0), {x: "t", y: "e", stroke: "#191919", strokeWidth: 2.2, clip: true}),
+    Plot.line(gyroPart.filter(d => d.e > 0), {x: "t", y: "e", stroke: "#257de0", strokeDasharray: "6,3", clip: true}),
+    Plot.line(accPart.filter(d => d.e > 0), {x: "t", y: "e", stroke: "#f47230", strokeDasharray: "2,3", clip: true}),
+    Plot.dot(measured, {x: "t", y: "e", symbol: "what", stroke: "#666666", r: 4}),
+    Plot.text(total.slice(-1), {x: "t", y: "e", text: d => "sum", dx: 8, textAnchor: "start"}),
+    Plot.text(gyroPart.slice(-1).filter(d => d.e > 0), {x: "t", y: "e", text: d => "g·b_g·t³/6", dx: 8, dy: 12, textAnchor: "start", fill: "#257de0"}),
+    Plot.text(accPart.slice(-1).filter(d => d.e > 0), {x: "t", y: "e", text: d => "b_a·t²/2", dx: 8, dy: -12, textAnchor: "start", fill: "#f47230"})
+  ],
+  symbol: {legend: true}
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Predicted position error from @eq-drift for three pairs of biases; the solid line uses the EuRoC medians.](figures/drift-static.png){#fig-drift-static}
+:::
+
+## The failure: gravity with the wrong sign
+
+The world frame of EuRoC's ground truth has $z$ up, so $g_W = (0, 0, -g)$. A frame with $z$ down, a $+g$ typed from
+memory, or an accelerometer reading taken for acceleration rather than specific force all flip that sign. The error is
+easy to predict exactly. The flip changes $a_k$ in @eq-strapdown by $2g$ along $z$ at every step, independently of the
+attitude, so after $n$ steps the velocity differs by $2gn\Delta t$, and the position by
+
+$$
+\Delta p_n = \sum_{k=0}^{n-1}\left(2gk\Delta t\cdot\Delta t + \tfrac12\,2g\Delta t^2\right)
+= 2g\Delta t^2\,\frac{n^2}{2} = g\,t^2.
+$$ {#eq-gravity-sign}
+
+After one second that is {{< var ch18.s2_flip_1s_m >}} m, upwards, for every window, to machine precision (check S2).
+A vehicle that hovers looks, to the integrator, as if it were thrown up at twice gravity (@fig-gravity-sign). Ten metres in one second is hard to miss
+in a plot, which is why the check that catches it costs one line.
+
+![The first V2_01 window integrated for 1 s with the correct gravity and with its sign flipped. The ground truth and the
+correct integration overlap at this scale.](figures/gravity-sign.png){#fig-gravity-sign}
+
+## Units and conventions in the files
+
+| item | in the EuRoC files | how the course reads it |
+|---|---|---|
+| timestamps | integer nanoseconds, 5 ms apart within 1 µs (check U1) | seconds, `datasets.euroc_imu` |
+| gyroscope | `w_RS_S` in rad/s, IMU frame | @eq-imu-model, $\tilde\omega$ |
+| accelerometer | `a_RS_S` in m/s², specific force, IMU frame | @eq-imu-model, $\tilde a$; $+g$ up at rest |
+| biases | `b_w_RS_S`, `b_a_RS_S` in the ground truth; sign not stated | added to the truth, shown by B1 and B2 |
+| noise | densities in `sensor.yaml`, per √Hz | @eq-white-discrete, @eq-walk-discrete |
+| IMU to body | `T_BS` identity | body frame = IMU frame |
+
+## Lab
+
+```bash
+python -m pytest -q tests/test_imu.py           # Allan deviation and strapdown against closed-form answers
+python chapters/18-imu/validate.py --smoke      # V2_01 only
+python chapters/18-imu/validate.py              # V2_01, V2_02, V2_03
+```
+
+Checks: {{< var ch18.status >}}. Every threshold below was written in `validate.py` before the first run, except PS1.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| U1 | sample spacing, mean $\lvert\tilde a\rvert$ and $\lvert\tilde\omega\rvert$ on the ground | `rate_hz`, $g$, ground-truth bias | 1 µs, 2 %, factor 2 | pass |
+| A1 | Allan deviation of synthetic white noise | $N/\sqrt\tau$ | 3 standard errors | pass |
+| A2 | Allan deviation at 25 ms on the ground | `sensor.yaml` white noise | measured ≥ yaml | pass |
+| A3 | Allan deviation at 1 s in flight | `sensor.yaml` model | measured ≥ 10 × model | pass |
+| B1 | static gyroscope mean | ground-truth gyroscope bias | $3u$ + Earth rate | fail, open |
+| B2 | static specific force along up, minus bias | $g$ = 9.81 m/s² | $3u$ + 0.01 + tilt term | pass |
+| S1 | strapdown after 1 s | GTSAM preintegration | 1 mm, 1 mm/s, $10^{-4}$ rad | fail, open |
+| PS1 (post hoc) | the S1 gap at $\Delta t$ and $\Delta t/2$; slamkit against scipy | first-order ratio 2; scipy | ±0.05; $10^{-12}$ rad | pass |
+| S2 | gravity sign flipped, 1 s | $g t^2$, @eq-gravity-sign | $10^{-9}$ relative | pass |
+| S3 | baseline error after 1 s | chapter 1's measured tilt | factor 3 | pass |
+| D1 | extra error, gyroscope bias left in | @eq-drift, slope 3 | slope 2.7 to 3.3, ratio 0.5 to 1.5 | pass |
+| D2 | extra error, accelerometer bias left in | @eq-drift, slope 2 | slope 1.8 to 2.2, ratio 0.5 to 1.5 | pass |
+
+The reader's lab is `exercise.py`. Write `allan_deviation` (@eq-avar) and `strapdown_step` (@eq-strapdown), then run
+`python chapters/18-imu/exercise.py`. It computes the Allan deviation of the V2_01 $x$ gyroscope on the ground at
+$m$ = 1, 5 and 20 samples and in flight at $m$ = 200, integrates the chapter's first window for 1 s, and repeats it
+with gravity flipped. Agreement means the Allan deviations within 1 %, the position within 1 mm of
+({{< var ch18.ex_p1s >}}) m (the ground truth is at ({{< var ch18.ex_gt1s >}}) m), and the gravity-sign difference of
+{{< var ch18.s2_flip_1s_m >}} m. `--reference` runs slamkit's functions through the same harness and must print
+"all agree".
+
+## Exercises
+
+1. Before computing it: a gyroscope with the EuRoC white-noise density is integrated for 60 s with no bias. What is
+   the standard deviation of the heading error, in degrees? Use Woodman's angle random walk
+   [@woodman2007inertial, pdf p. 11] and @eq-white-discrete
+2. Predict the $\tau$ at which a record of 12 hours at 100 Hz would let you read a random walk of
+   $K$ = 1.9393e-05 rad/s²/√Hz, and how many clusters you would have there. Then simulate it with `imu.allan_deviation`
+3. Repeat B1 with the ground-truth rotation rate subtracted. Which windows still fail, and what single test would
+   tell a temperature effect from a ground-truth bias that is wrong on the ground?
+4. Derive the position error from a constant vertical gyroscope bias $b_z$ on a vehicle moving at constant speed $v$,
+   and compare its size with @eq-drift for the EuRoC biases at $v$ = 1 m/s
+5. Put the gravity sign error into a filter that also estimates the accelerometer bias. Predict the bias it will
+   converge to, if any, before you run it

@@ -1,0 +1,193 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "L1 filter equals batch least squares",
+   "pass": true,
+   "detail": "state 3.6e-15, covariance 1.4e-15"
+  },
+  {
+   "name": "L2 information filter equals Kalman filter",
+   "pass": true,
+   "detail": "max difference 2.5e-14"
+  },
+  {
+   "name": "L3 information is block tridiagonal, covariance is dense",
+   "pass": true,
+   "detail": "information 58 blocks (expected 58), covariance 400 blocks (expected 400)"
+  },
+  {
+   "name": "J1 Joseph form is the true covariance for a wrong gain",
+   "pass": true,
+   "detail": "Monte Carlo vs Joseph 0.15 %, vs short form 31.5 %"
+  },
+  {
+   "name": "J2 float32: short form loses positive definiteness, Joseph keeps it",
+   "pass": true,
+   "detail": "short P11 0.00e+00 (PD False), Joseph P11 1.000e-09 (PD True), exact 1.000e-09"
+  },
+  {
+   "name": "U1 unscented transform of x^2 matches the closed form",
+   "pass": true,
+   "detail": "mean 27.250000000000, variance 235.125000000; linearised 25.00 and 225.00"
+  },
+  {
+   "name": "U2 UKF consistent, EKF overconfident on y = x^2",
+   "pass": true,
+   "detail": "mean NEES UKF 0.990, EKF 15.97"
+  },
+  {
+   "name": "P1 particle filter matches the exact posterior",
+   "pass": true,
+   "detail": "mean |dm|/sigma 0.018, mean variance ratio 1.004"
+  },
+  {
+   "name": "P2 without resampling the weights degenerate",
+   "pass": true,
+   "detail": "ESS < 20 first at step 10; ESS at step 30 1.25"
+  },
+  {
+   "name": "E1 tuning B tilt error",
+   "pass": true,
+   "detail": "RMS tilt 0.761 deg, gyro only 3.554 deg"
+  },
+  {
+   "name": "E2 tuning B NEES in the per-sample band",
+   "pass": true,
+   "detail": "94.3 % inside [0.216, 9.35]; mean 1.02"
+  },
+  {
+   "name": "E3 tuning A (sensor.yaml) is overconfident",
+   "pass": true,
+   "detail": "99.5 % above 9.35; mean 360855.0"
+  },
+  {
+   "name": "F1 linearised far from the truth: overconfident while P shrinks",
+   "pass": false,
+   "detail": "first NEES 10.46; max NEES in 5 s 10 at 0.00 s, smallest sigma then 21.80 deg"
+  },
+  {
+   "name": "F2 control: a good linearisation point does not blow up",
+   "pass": true,
+   "detail": "max NEES in 5 s 1.0"
+  },
+  {
+   "name": "PF1 (post hoc) precise measurement, 120 deg start: overconfident while P shrinks",
+   "pass": true,
+   "detail": "max NEES in 5 s 514; samples with NEES > 100 and sigma < 12 deg: 1001; error at 20 s 38.1 deg"
+  },
+  {
+   "name": "PF2 (post hoc) precise measurement, 5 deg start: no blow-up",
+   "pass": true,
+   "detail": "max NEES in 5 s 18.3"
+  }
+ ],
+ "values": {
+  "l1_dx": "4e-15",
+  "l1_dP": "1e-15",
+  "ex_kf_last_pos_m": "23.865158",
+  "ex_kf_last_sig_m": "0.122766",
+  "l2_d": "2e-14",
+  "l3_K": 20,
+  "l3_nY": 58,
+  "l3_nS": 400,
+  "l3_cov_ratio": "0.01",
+  "j1_mc_vs_joseph_pct": "0.15",
+  "j1_mc_vs_short_pct": "32",
+  "j1_p11_short": "0.000",
+  "j1_p11_joseph": "0.500",
+  "j1_p11_mc": "0.498",
+  "j1_p11_opt": "0.333",
+  "j2_short_p11": "0.0e+00",
+  "j2_joseph_p11": "1.00e-09",
+  "u1_mean": "27.25",
+  "u1_var": "235.125",
+  "u2_nees_ukf": "0.990",
+  "u2_nees_ekf": "16.0",
+  "u2_rmse_ukf": "0.324",
+  "u2_rmse_ekf": "0.399",
+  "u2_sig_ukf": "0.326",
+  "u2_sig_ekf": "0.100",
+  "u2_bias_ekf": "0.224",
+  "u2_bias_pred": "0.224",
+  "u2_nees_ekf_pred": "16.1",
+  "p1_dm": "0.018",
+  "p1_vr": "1.00",
+  "p2_step": 10,
+  "p2_ess30": "1.3",
+  "p2_ess_min_resampled": "117",
+  "eA_tilt_rms_deg": "11.49",
+  "eA_tilt_max_deg": "41.94",
+  "eA_yaw_end_deg": "-77.71",
+  "eA_nees_mean": "360,855",
+  "eA_nees_median": "297,164",
+  "eA_in_band_pct": "0",
+  "eA_above_pct": "100",
+  "eA_below_pct": "0",
+  "eA_sig_tilt_end_deg": "0.039",
+  "eA_sig_yaw_end_deg": "0.22",
+  "eA_nis_mean": "3,864",
+  "eA_nees_tilt_mean": "68,123",
+  "eA_nees_yaw_mean": "304488.655",
+  "eB_tilt_rms_deg": "0.76",
+  "eB_tilt_max_deg": "1.44",
+  "eB_yaw_end_deg": "-5.88",
+  "eB_nees_mean": "1.02",
+  "eB_nees_median": "0.79",
+  "eB_in_band_pct": "94",
+  "eB_above_pct": "0",
+  "eB_below_pct": "6",
+  "eB_sig_tilt_end_deg": "0.651",
+  "eB_sig_yaw_end_deg": "28.11",
+  "eB_nis_mean": "0.22",
+  "eB_nees_tilt_mean": "0.94",
+  "eB_nees_yaw_mean": "0.090",
+  "e_run_band": "2.968 to 3.032",
+  "e_samples": "22,401",
+  "e_duration_s": "112",
+  "gyro_tilt_rms_deg": "3.55",
+  "gyro_yaw_end_deg": "-4.01",
+  "sg_yaml": "0.0024",
+  "sa_yaml": "0.028",
+  "sg_B": "0.050",
+  "sf_B": "3.79",
+  "vib_B": "0.87",
+  "sdyn_B": "0.615",
+  "tau_B": "0.09",
+  "bg0": "-0.0023, 0.0231, 0.0834",
+  "ba_gt_horiz": "0.14",
+  "ba_gt_tilt_deg": "0.8",
+  "takeoff_s": "3.3",
+  "band_lo": "0.216",
+  "band_hi": "9.35",
+  "f1_nees0": "10.46",
+  "f1_nees_max": "10",
+  "f1_t_max": "0.00",
+  "f1_smin_at_max": "21.80",
+  "f1_err_at_max": "70",
+  "f1_err_5s": "1.6",
+  "f1_err_20s": "1.46",
+  "f1_nees_20s": "2.0",
+  "f2_nees_max": "1.0",
+  "f1_over100_s": "0.0",
+  "f1_err_after1": "70",
+  "f1_smin_after1": "22",
+  "pf1_nees_max": "514",
+  "pf1_t_max": "3.12",
+  "pf1_smin_after1": "3.1",
+  "pf1_err_after1": "69",
+  "pf1_err_5s": "20.5",
+  "pf1_err_20s": "38.1",
+  "pf1_smin_20s": "0.37",
+  "pf1_nees_20s": "953",
+  "pf2_nees_max": "18.3",
+  "sf_precise": "0.5",
+  "pf_ground_nees120_min": "332",
+  "pf_ground_nees5_max": "1.4",
+  "pf2_err_20s": "11.6",
+  "pf2_nees_20s": "60",
+  "video_mb": "0.34",
+  "video_ess_end_never": "1.0"
+ }
+}
