@@ -1,5 +1,37 @@
 # Preface {.unnumbered}
 
+::: {.content-visible when-format="html"}
+```{=html}
+<div class="landing">
+<h1 class="display">Build a SLAM system, and check every piece of it against something you did not write</h1>
+<p class="lede">A course in simultaneous localization and mapping, from frames and Lie groups to visual-inertial and LiDAR
+odometry. Every chapter adds code to one small library, runs it on real KITTI and EuRoC data, and prints a check you can
+compare with ours.</p>
+<div class="cta"><a class="btn-go" href="chapters/00-slam-problem/index.html">Start the course</a>
+<a href="https://github.com/Armanasq/slam-from-the-ground-up">Repository</a>
+<a href="SLAM-from-the-Ground-Up.pdf">PDF</a></div>
+<p class="meta">Python · NumPy · GTSAM · KITTI odometry · EuRoC MAV</p>
+</div>
+```
+:::
+
+![Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about.](chapters/00-slam-problem/figures/drift-topview.png){width=100%}
+
+::: {.content-visible when-format="html"}
+```{=html}
+<div class="landing">
+<div class="kpis">
+<div class="kpi"><div class="v">37</div><div class="k">chapters, each with a lab on real data</div></div>
+<div class="kpi"><div class="v">{{< var course.checks_total >}}</div><div class="k">checks written before the code first ran</div></div>
+<div class="kpi"><div class="v">{{< var course.checks_failed >}}</div><div class="k">of them failed, and stay on the page with the reason</div></div>
+<div class="kpi"><div class="v">{{< var ch00.length_m >}} m</div><div class="k">of KITTI 00 driving, the first dataset you load</div></div>
+</div>
+<h2>The course</h2>
+<ol class="path"><li><div class="part">Foundations<small>Frames, scoring, Lie groups, estimation</small></div><ol><li><a href="chapters/00-slam-problem/index.html"><span class="n">00</span>The SLAM problem</a></li><li><a href="chapters/01-frames/index.html"><span class="n">01</span>Frames, poses and conventions</a></li><li><a href="chapters/02-scoring/index.html"><span class="n">02</span>Scoring a trajectory</a></li><li><a href="chapters/03-lie-groups/index.html"><span class="n">03</span>Lie groups and Jacobians</a></li><li><a href="chapters/04-probability/index.html"><span class="n">04</span>Probability and recursive estimation</a></li><li><a href="chapters/05-batch-estimation/index.html"><span class="n">05</span>Least squares on manifolds</a></li><li><a href="chapters/06-slam-2d/index.html"><span class="n">06</span>SLAM in 2D</a></li></ol></li><li><div class="part">Visual front end<small>From pixels to relative motion</small></div><ol><li><a href="chapters/07-cameras/index.html"><span class="n">07</span>Camera models and calibration</a></li><li><a href="chapters/08-features/index.html"><span class="n">08</span>Features and matching</a></li><li><a href="chapters/09-two-view/index.html"><span class="n">09</span>Two-view geometry</a></li><li><a href="chapters/10-visual-odometry/index.html"><span class="n">10</span>Visual odometry</a></li><li><a href="chapters/11-direct-methods/index.html"><span class="n">11</span>Direct and semi-direct methods</a></li></ol></li><li><div class="part">Back end and full SLAM<small>Optimisation, loops, a working system</small></div><ol><li><a href="chapters/12-bundle-adjustment/index.html"><span class="n">12</span>Bundle adjustment</a></li><li><a href="chapters/13-factor-graphs/index.html"><span class="n">13</span>Factor graphs and pose graphs</a></li><li><a href="chapters/14-robust-backends/index.html"><span class="n">14</span>Outliers and robust back ends</a></li><li><a href="chapters/15-loop-closure/index.html"><span class="n">15</span>Place recognition and loop closure</a></li><li><a href="chapters/16-keyframe-slam/index.html"><span class="n">16</span>A keyframe SLAM system</a></li><li><a href="chapters/17-real-time/index.html"><span class="n">17</span>Running in real time</a></li></ol></li><li><div class="part">Inertial and proprioceptive<small>IMU, preintegration, time</small></div><ol><li><a href="chapters/18-imu/index.html"><span class="n">18</span>The IMU</a></li><li><a href="chapters/19-preintegration/index.html"><span class="n">19</span>Preintegration</a></li><li><a href="chapters/20-visual-inertial/index.html"><span class="n">20</span>Visual-inertial estimation</a></li><li><a href="chapters/21-calibration-time/index.html"><span class="n">21</span>Calibration and time offset</a></li><li><a href="chapters/22-continuous-time/index.html"><span class="n">22</span>Continuous-time trajectories</a></li><li><a href="chapters/23-wheels-legs-gnss/index.html"><span class="n">23</span>Wheels, legs and GNSS</a></li></ol></li><li><div class="part">Range sensors<small>Point clouds and grids</small></div><ol><li><a href="chapters/24-registration/index.html"><span class="n">24</span>Point cloud registration</a></li><li><a href="chapters/25-lidar-2d/index.html"><span class="n">25</span>2D LiDAR SLAM</a></li><li><a href="chapters/26-lidar-3d/index.html"><span class="n">26</span>3D LiDAR odometry</a></li><li><a href="chapters/27-radar-events/index.html"><span class="n">27</span>Radar and event cameras</a></li></ol></li><li><div class="part">Maps and the world in them<small>What a map is for</small></div><ol><li><a href="chapters/28-maps-for-purpose/index.html"><span class="n">28</span>Maps for a purpose</a></li><li><a href="chapters/29-dynamic-lifelong/index.html"><span class="n">29</span>Dynamic scenes and lifelong maps</a></li><li><a href="chapters/30-semantic-maps/index.html"><span class="n">30</span>Semantic maps and spatial AI</a></li><li><a href="chapters/31-learned-slam/index.html"><span class="n">31</span>Learned SLAM</a></li></ol></li><li><div class="part">Trust and independence<small>Knowing when to believe it</small></div><ol><li><a href="chapters/32-consistency/index.html"><span class="n">32</span>Consistency and uncertainty</a></li><li><a href="chapters/33-certificates/index.html"><span class="n">33</span>Initialisation and certificates</a></li><li><a href="chapters/34-failure-atlas/index.html"><span class="n">34</span>Failure atlas</a></li><li><a href="chapters/35-reproducing-a-paper/index.html"><span class="n">35</span>Reading and reproducing a paper</a></li><li><a href="chapters/36-exam/index.html"><span class="n">36</span>Exam</a></li></ol></li></ol>
+</div>
+```
+:::
+
 This course teaches simultaneous localization and mapping (SLAM) by building it. Each chapter adds one piece to a
 small Python library, `slamkit`, runs that piece on real data, and checks the result against an answer that does not
 come from `slamkit`: a second library, a hand calculation, a number printed in a paper, or a second sensor. When a
@@ -32,6 +64,14 @@ The course uses two public datasets, read where you keep them:
   IMU and ground truth [@burri2016euroc]
 
 Point the environment variables `SLAM_KITTI` and `SLAM_EUROC` at the folders that hold them, as the README describes.
+
+## Licences
+
+The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are
+adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun [@geiger2012kitti], which is published
+under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same
+licence and for non-commercial use only. Figures computed from EuRoC [@burri2016euroc] show numbers derived from it,
+not its images; its licence had not been confirmed when this book was published. No dataset is redistributed here.
 
 ## Conventions used throughout
 
