@@ -65,10 +65,14 @@ div.csl-indent {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-dc9d5a1a8dc668f747c4c367617457c0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -130,7 +134,187 @@ window.Quarto = {
 <link rel="stylesheet" href="assets/style.css">
 </head>
 
-<body class="nav-sidebar floating slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -151,10 +335,15 @@ window.Quarto = {
 <!-- content -->
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
 <!-- sidebar -->
-  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
     <div class="pt-lg-2 mt-2 text-left sidebar-header">
     <div class="sidebar-title mb-0 py-0">
       <a href="./">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="./SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
     </div>
       </div>
         <div class="mt-2 flex-shrink-0 align-items-center">
@@ -216,13 +405,15 @@ window.Quarto = {
   <ul class="collapse">
   <li><a href="#how-a-chapter-is-organised" id="toc-how-a-chapter-is-organised" class="nav-link" data-scroll-target="#how-a-chapter-is-organised">How a chapter is organised</a></li>
   <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data</a></li>
+  <li><a href="#licences" id="toc-licences" class="nav-link" data-scroll-target="#licences">Licences</a></li>
   <li><a href="#conventions-used-throughout" id="toc-conventions-used-throughout" class="nav-link" data-scroll-target="#conventions-used-throughout">Conventions used throughout</a></li>
   </ul></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
@@ -258,6 +449,32 @@ window.Quarto = {
 
 <section id="preface" class="level1 unnumbered page-columns page-full">
 <h1 class="unnumbered">Preface</h1>
+<div class="landing">
+<h1 class="display">Build a SLAM system, and check every piece of it against something you did not write</h1>
+<p class="lede">A course in simultaneous localization and mapping, from frames and Lie groups to visual-inertial and LiDAR
+odometry. Every chapter adds code to one small library, runs it on real KITTI and EuRoC data, and prints a check you can
+compare with ours.</p>
+<div class="cta"><a class="btn-go" href="chapters/00-slam-problem/index.html">Start the course</a>
+<a href="https://github.com/Armanasq/slam-from-the-ground-up">Repository</a>
+<a href="SLAM-from-the-Ground-Up.pdf">PDF</a></div>
+<p class="meta">Python · NumPy · GTSAM · KITTI odometry · EuRoC MAV</p>
+</div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="chapters/00-slam-problem/figures/drift-topview.png" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about.</figcaption>
+</figure>
+</div>
+<div class="landing">
+<div class="kpis">
+<div class="kpi"><div class="v">37</div><div class="k">chapters, each with a lab on real data</div></div>
+<div class="kpi"><div class="v">17</div><div class="k">checks written before the code first ran</div></div>
+<div class="kpi"><div class="v">4</div><div class="k">of them failed, and stay on the page with the reason</div></div>
+<div class="kpi"><div class="v">3724 m</div><div class="k">of KITTI 00 driving, the first dataset you load</div></div>
+</div>
+<h2 class="anchored" data-anchor-id="preface">The course</h2>
+<ol class="path"><li><div class="part">Foundations<small>Frames, scoring, Lie groups, estimation</small></div><ol><li><a href="chapters/00-slam-problem/index.html"><span class="n">00</span>The SLAM problem</a></li><li><a href="chapters/01-frames/index.html"><span class="n">01</span>Frames, poses and conventions</a></li><li><a href="chapters/02-scoring/index.html"><span class="n">02</span>Scoring a trajectory</a></li><li><a href="chapters/03-lie-groups/index.html"><span class="n">03</span>Lie groups and Jacobians</a></li><li><a href="chapters/04-probability/index.html"><span class="n">04</span>Probability and recursive estimation</a></li><li><a href="chapters/05-batch-estimation/index.html"><span class="n">05</span>Least squares on manifolds</a></li><li><a href="chapters/06-slam-2d/index.html"><span class="n">06</span>SLAM in 2D</a></li></ol></li><li><div class="part">Visual front end<small>From pixels to relative motion</small></div><ol><li><a href="chapters/07-cameras/index.html"><span class="n">07</span>Camera models and calibration</a></li><li><a href="chapters/08-features/index.html"><span class="n">08</span>Features and matching</a></li><li><a href="chapters/09-two-view/index.html"><span class="n">09</span>Two-view geometry</a></li><li><a href="chapters/10-visual-odometry/index.html"><span class="n">10</span>Visual odometry</a></li><li><a href="chapters/11-direct-methods/index.html"><span class="n">11</span>Direct and semi-direct methods</a></li></ol></li><li><div class="part">Back end and full SLAM<small>Optimisation, loops, a working system</small></div><ol><li><a href="chapters/12-bundle-adjustment/index.html"><span class="n">12</span>Bundle adjustment</a></li><li><a href="chapters/13-factor-graphs/index.html"><span class="n">13</span>Factor graphs and pose graphs</a></li><li><a href="chapters/14-robust-backends/index.html"><span class="n">14</span>Outliers and robust back ends</a></li><li><a href="chapters/15-loop-closure/index.html"><span class="n">15</span>Place recognition and loop closure</a></li><li><a href="chapters/16-keyframe-slam/index.html"><span class="n">16</span>A keyframe SLAM system</a></li><li><a href="chapters/17-real-time/index.html"><span class="n">17</span>Running in real time</a></li></ol></li><li><div class="part">Inertial and proprioceptive<small>IMU, preintegration, time</small></div><ol><li><a href="chapters/18-imu/index.html"><span class="n">18</span>The IMU</a></li><li><a href="chapters/19-preintegration/index.html"><span class="n">19</span>Preintegration</a></li><li><a href="chapters/20-visual-inertial/index.html"><span class="n">20</span>Visual-inertial estimation</a></li><li><a href="chapters/21-calibration-time/index.html"><span class="n">21</span>Calibration and time offset</a></li><li><a href="chapters/22-continuous-time/index.html"><span class="n">22</span>Continuous-time trajectories</a></li><li><a href="chapters/23-wheels-legs-gnss/index.html"><span class="n">23</span>Wheels, legs and GNSS</a></li></ol></li><li><div class="part">Range sensors<small>Point clouds and grids</small></div><ol><li><a href="chapters/24-registration/index.html"><span class="n">24</span>Point cloud registration</a></li><li><a href="chapters/25-lidar-2d/index.html"><span class="n">25</span>2D LiDAR SLAM</a></li><li><a href="chapters/26-lidar-3d/index.html"><span class="n">26</span>3D LiDAR odometry</a></li><li><a href="chapters/27-radar-events/index.html"><span class="n">27</span>Radar and event cameras</a></li></ol></li><li><div class="part">Maps and the world in them<small>What a map is for</small></div><ol><li><a href="chapters/28-maps-for-purpose/index.html"><span class="n">28</span>Maps for a purpose</a></li><li><a href="chapters/29-dynamic-lifelong/index.html"><span class="n">29</span>Dynamic scenes and lifelong maps</a></li><li><a href="chapters/30-semantic-maps/index.html"><span class="n">30</span>Semantic maps and spatial AI</a></li><li><a href="chapters/31-learned-slam/index.html"><span class="n">31</span>Learned SLAM</a></li></ol></li><li><div class="part">Trust and independence<small>Knowing when to believe it</small></div><ol><li><a href="chapters/32-consistency/index.html"><span class="n">32</span>Consistency and uncertainty</a></li><li><a href="chapters/33-certificates/index.html"><span class="n">33</span>Initialisation and certificates</a></li><li><a href="chapters/34-failure-atlas/index.html"><span class="n">34</span>Failure atlas</a></li><li><a href="chapters/35-reproducing-a-paper/index.html"><span class="n">35</span>Reading and reproducing a paper</a></li><li><a href="chapters/36-exam/index.html"><span class="n">36</span>Exam</a></li></ol></li></ol>
+</div>
 <p>This course teaches simultaneous localization and mapping (SLAM) by building it. Each chapter adds one piece to a small Python library, <code>slamkit</code>, runs that piece on real data, and checks the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. When a check fails, the chapter says so and shows what the failure taught.</p>
 <p>The reader I have in mind programs in Python and knows linear algebra and basic probability. No robotics is assumed. Rotations, Lie groups, filtering and least squares are taught where they are first needed.</p>
 <section id="how-a-chapter-is-organised" class="level2">
@@ -279,12 +496,16 @@ window.Quarto = {
 <li>KITTI odometry sequence 00: a car driving 3.7 km on public roads, with stereo images, Velodyne scans and ground-truth poses <span class="citation" data-cites="geiger2012kitti">(<a href="references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>)</span></li>
 <li>EuRoC V2_01 to V2_03: a micro aerial vehicle in a room with a Vicon motion-capture system, with stereo images, an IMU and ground truth <span class="citation" data-cites="burri2016euroc">(<a href="references.html#ref-burri2016euroc" role="doc-biblioref">Burri et al. 2016</a>)</span></li>
 </ul>
+<div class="no-row-height column-margin column-container"></div><p>Point the environment variables <code>SLAM_KITTI</code> and <code>SLAM_EUROC</code> at the folders that hold them, as the README describes.</p>
+</section>
+<section id="licences" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="licences">Licences</h2>
+<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti">(<a href="references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>)</span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. Figures computed from EuRoC <span class="citation" data-cites="burri2016euroc">(<a href="references.html#ref-burri2016euroc" role="doc-biblioref">Burri et al. 2016</a>)</span> show numbers derived from it, not its images; its licence had not been confirmed when this book was published. No dataset is redistributed here.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
 Geiger, Andreas, Philip Lenz, and Raquel Urtasun. 2012. <span>‘Are We Ready for Autonomous Driving? The <span>KITTI</span> Vision Benchmark Suite’</span>. <em>IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</em>, 3354–61. <a href="https://doi.org/10.1109/CVPR.2012.6248074">https://doi.org/10.1109/CVPR.2012.6248074</a>.
 </div><div id="ref-burri2016euroc" class="csl-entry" role="listitem">
 Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>EuRoC</span> Micro Aerial Vehicle Datasets’</span>. <em>The International Journal of Robotics Research</em> 35 (10): 1157–63. <a href="https://doi.org/10.1177/0278364915620033">https://doi.org/10.1177/0278364915620033</a>.
-</div></div><p>Point the environment variables <code>SLAM_KITTI</code> and <code>SLAM_EUROC</code> at the folders that hold them, as the README describes.</p>
-</section>
+</div></div></section>
 <section id="conventions-used-throughout" class="level2">
 <h2 class="anchored" data-anchor-id="conventions-used-throughout">Conventions used throughout</h2>
 <table class="caption-top table">
@@ -329,8 +550,68 @@ Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>Eu
 </section>
 
 </main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
     const icon = "";
     const anchorJS = new window.AnchorJS();
     anchorJS.options = {
@@ -402,7 +683,7 @@ Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>Eu
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -815,6 +1096,19 @@ Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>Eu
   </div>
 </nav>
 </div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
 
 
 
