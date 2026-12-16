@@ -30,6 +30,16 @@ plt.rcParams.update({
 SMOKE = "--smoke" in sys.argv
 
 
+def _plain(x):
+    """JSON fallback for numpy scalars and arrays, so a check can record np.int64 or np.float64 as they come."""
+    import numpy as np
+    if isinstance(x, np.generic):
+        return x.item()
+    if isinstance(x, np.ndarray):
+        return x.tolist()
+    raise TypeError(f"not JSON serialisable: {type(x).__name__}")
+
+
 class Results:
     """Collects numbers and pass/fail checks; writes results.json next to the calling script."""
 
@@ -58,7 +68,7 @@ class Results:
         ok = all(c["pass"] for c in self.checks)
         out = {"smoke": SMOKE, "pass": ok, "checks": self.checks, "values": self.values}
         name = "results.smoke.json" if SMOKE else "results.json"
-        (self.dir / name).write_text(json.dumps(out, indent=1) + "\n")
+        (self.dir / name).write_text(json.dumps(out, indent=1, default=_plain) + "\n")
         print(("SMOKE " if SMOKE else "") + ("PASS" if ok else "FAIL"))
         sys.exit(0 if ok else 1)
 

@@ -45,22 +45,10 @@ def rotvec_to_R(w):
 
 
 def R_to_rotvec(R):
-    """Inverse of rotvec_to_R for angles in [0, pi]. Near pi the axis is read from the symmetric part of R."""
-    c = np.clip((np.trace(R) - 1) / 2, -1.0, 1.0)
-    th = np.arccos(c)
-    if th < 1e-8:
-        return 0.5 * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
-    if np.pi - th < 1e-6:
-        # sin(th) ~ 0: the antisymmetric part vanishes, so use R = 2 a a^T - I (+ small terms)
-        B = (R + np.eye(3)) / 2
-        a = B[np.argmax(np.diag(B))]
-        a = a / np.linalg.norm(a)
-        # fix the sign with the remaining antisymmetric part when it is above noise
-        s = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
-        if a @ s < 0:
-            a = -a
-        return th * a
-    return th / (2 * np.sin(th)) * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+    """Inverse of rotvec_to_R for angles in [0, pi]. Delegates to lie.log_so3, which is accurate at every angle
+    (chapter 03 measured the arccos version this replaced: up to 1.4e-4 rad wrong just below pi)."""
+    from .lie import log_so3        # local import: lie imports this module
+    return log_so3(np.asarray(R, float))
 
 
 def quat_to_R(q):

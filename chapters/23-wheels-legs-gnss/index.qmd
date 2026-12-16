@@ -1,0 +1,784 @@
+
+# Wheels, legs and GNSS {#sec-wheels-legs-gnss}
+
+::: {.callout-warning appearance="simple"}
+## Open check in this chapter
+
+Checks: {{< var ch23.status >}}. See the lab section and `ledger.md`. M1 compared GTSAM's marginal covariances with a
+closed form that assumes the orientation of the whole trajectory is known. A graph with only odometry and position
+fixes has to estimate that orientation, and its marginals come out larger than the closed form (@sec-wlg-m1). The
+check stays recorded as failed until the course owner decides on it.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- integrate wheel encoder readings into a planar pose, and say which kind of slip makes the heading error grow with
+  distance and which keeps it bounded
+- compute the velocity of a legged robot's base from one stance foot, and list what breaks the no-slip assumption
+- say what a GNSS fix is, where its covariance comes from, and why it enters a pose graph as a factor on position only
+- count the directions a pose graph cannot see from the rank of its Jacobian, and say how many fixes remove them
+- predict, before running anything, the steady-state error of odometry fused with periodic fixes and how fast the
+  error grows during an outage along the real path
+- say when a tightly coupled graph with raw pseudoranges does better than a loosely coupled one with fixes, and why
+:::
+
+## Two kinds of information
+
+Wheels and legs measure how the robot moved since the last instant. Their errors add up, so the position they give
+drifts without bound, but over a few metres it is good. A GNSS receiver measures where the robot is, in a frame tied
+to the Earth. Its error is metres rather than centimetres and does not grow, and the fix disappears under a bridge or
+between tall buildings. Each sensor covers the other's weakness, and a pose graph is the natural place to combine
+them: odometry becomes a factor between consecutive poses and a fix becomes a factor on one pose.
+
+The solver in this chapter is GTSAM 4.2. Chapter 13 builds the same pose graph and its Gauss-Newton solver from
+scratch; here the library carries that part so the chapter can spend its time on the factors and on predicting what
+the graph will do with them. The lab uses KITTI 00 with synthetic noise, so that every error in it has a prediction
+derived on paper first.
+
+## Wheel odometry {#sec-wlg-wheels}
+
+A differential-drive robot has two driven wheels on one axle, $b$ apart. Encoders give the distance each wheel rolled
+in a step, $s_R$ and $s_L$. If neither wheel slips and both roll on a plane, the axle centre moves along an arc. Its
+length is the mean of the two wheel paths and its change of heading is their difference over the track width:
+
+$$
+\begin{aligned}
+s_k &= \frac{s_{R,k} + s_{L,k}}{2}, \qquad \Delta\theta_k = \frac{s_{R,k} - s_{L,k}}{b}, \qquad
+\theta_{k+1} = \theta_k + \Delta\theta_k, \\
+\begin{bmatrix} x \\ y \end{bmatrix}_{k+1} &= \begin{bmatrix} x \\ y \end{bmatrix}_k
++ s_k \frac{\sin(\Delta\theta_k/2)}{\Delta\theta_k/2}
+\begin{bmatrix} \cos(\theta_k + \Delta\theta_k/2) \\ \sin(\theta_k + \Delta\theta_k/2) \end{bmatrix} .
+\end{aligned}
+$$ {#eq-diff-drive}
+
+The position update is the chord of the arc, taken at the mean heading of the step. Using the arc length instead of
+the chord, the common shortcut, errs by a fraction $\Delta\theta^2/24$ of the step, which only matters at large turn
+rates and low sample rates. The model is the unicycle: the robot can move forwards and turn but not sideways, a
+nonholonomic constraint [@barfoot2026state, pdf p. 282].
+
+```{.python filename="slamkit/fusion.py"}
+def diff_drive(s_right, s_left, b, theta0=0.0):
+    """Planar poses (x, y, theta) from the travel of each wheel per step (m), track width b (m).
+    eq-diff-drive: s = (s_R + s_L) / 2, dtheta = (s_R - s_L) / b; each step is an arc, so the position moves by the
+    chord s sin(dtheta/2) / (dtheta/2) at the mean heading of the step."""
+    s_right, s_left = np.asarray(s_right, float), np.asarray(s_left, float)
+    s, dth = (s_right + s_left) / 2, (s_right - s_left) / b
+    th = theta0 + np.concatenate([[0.0], np.cumsum(dth)])
+    chord = s * np.sinc(dth / (2 * np.pi))                  # np.sinc(x) = sin(pi x) / (pi x)
+    mid = th[:-1] + dth / 2
+    x = np.concatenate([[0.0], np.cumsum(chord * np.cos(mid))])
+    y = np.concatenate([[0.0], np.cumsum(chord * np.sin(mid))])
+    return np.stack([x, y, th], 1)
+```
+
+Wheels slip, and slip makes odometry wrong in a way the encoders cannot see [@carlone2026handbook, pdf p. 113]. What
+matters is how the error enters @eq-diff-drive. Suppose the right wheel reads a fraction $\varepsilon$ long, because
+its radius is wrong, its tyre is softer, or it spins a little on every step. Each heading increment is then too large
+by $\varepsilon s_R / b$, and the heading error after $K$ steps is
+
+$$
+\delta\theta_K = \frac{\varepsilon}{b} \sum_{k<K} s_{R,k} .
+$$ {#eq-slip-unequal}
+
+It grows with distance driven, whatever the path. With $b$ = {{< var ch23.w_b_m >}} m and $\varepsilon$ =
+{{< var ch23.w_eps_pct >}} %, that is {{< var ch23.w1_at100m_deg >}}° of heading for every 100 m. A heading error turns
+every later step, so the position error grows faster than linearly until the heading error passes a few tens of
+degrees.
+
+If both wheels slip by the same fraction, as on a uniformly slippery surface, $s$ and $\Delta\theta$ both shrink by
+$(1 - \varepsilon)$, and the heading error is
+
+$$
+\delta\theta_K = -\varepsilon\,(\theta_K - \theta_0) ,
+$$ {#eq-slip-equal}
+
+a fraction of the net turn, which is bounded however far the robot drives. The position error is then mostly a scale
+error of $\varepsilon$ times the distance.
+
+The lab checks both formulas on the horizontal path of KITTI 00, read as if a robot with $b$ =
+{{< var ch23.w_b_m >}} m had driven it (wheel paths from the ground-truth step lengths and heading changes). The path is
+{{< var ch23.w_dist_m >}} m long and its net turn is {{< var ch23.w_net_turn_deg >}}°. One wheel
+{{< var ch23.w_eps_pct >}} % long turns the final heading by {{< var ch23.w1_heading_deg >}}° and leaves the robot
+{{< var ch23.w1_end_m >}} m from where it is; both wheels slipping by the same fraction give
+{{< var ch23.w2_heading_deg >}}° and {{< var ch23.w2_end_m >}} m. W1 and W2 compare the heading errors with
+@eq-slip-unequal and @eq-slip-equal and agree to rounding error.
+
+![Position error of wheel odometry on the horizontal path of KITTI 00 for two slips of the same size. One wheel
+reading long (solid) turns the heading by the same amount on every metre, and the error is soon hundreds of metres.
+Both wheels slipping alike (dashed) leave a scale error and a heading error bounded by the net turn, and stay far
+smaller. The dips are where the path crosses back near itself.](figures/wheel-slip.png){#fig-wheel-slip}
+
+Encoders therefore need a gyroscope beside them more than anything else: the gyroscope measures the heading increment
+directly and leaves the wheels to measure distance, where their errors are of the bounded kind. Random slip, the
+kind that varies from step to step, enters the graph as noise on each odometry factor; the lab below models it that
+way.
+
+## Leg odometry {#sec-wlg-legs}
+
+A walking robot has no wheels, but each foot that stands on the ground is an anchor for as long as it stays put. The
+SLAM Handbook splits the problem into two parts: deciding which feet are in contact, and computing the motion of the
+base from the joints of those feet [@carlone2026handbook, pdf pp. 349-350].
+
+The second part is kinematics. Forward kinematics gives the position of a foot in the base frame from the joint
+angles, $p_f(q)$, and its Jacobian $J = \partial p_f / \partial q$ [@carlone2026handbook, pdf p. 353, eqs. 12.2-12.3].
+In the world the foot is at $p + R\,p_f(q)$, with $(R, p)$ the pose of the base. If the foot does not slip, that point
+does not move. Differentiating, with $\dot R = R\,\omega^\wedge$ and $\omega$ the base angular rate in the base frame,
+
+$$
+0 = \dot p + R\left(\omega \times p_f + J\dot q\right)
+\quad\Longrightarrow\quad
+v_B = R^\top \dot p = -\,\omega \times p_f - J\dot q ,
+$$ {#eq-leg-velocity}
+
+the base velocity in the base frame from one stance foot, the gyroscope and the joint rates
+[@carlone2026handbook, pdf p. 361, eq. 12.21]. Every term is measured on the robot; no map and no camera are needed.
+
+```{.python filename="slamkit/fusion.py"}
+def leg_body_velocity(omega, p_foot, J, qdot):
+    """eq-leg-velocity (SLAM Handbook eq. 12.21): base velocity in the base frame from one stance foot that does not
+    slip. omega: base angular rate (gyro), p_foot: foot position in the base frame from forward kinematics,
+    J: d p_foot / d q of that leg, qdot: its joint rates."""
+    return -np.cross(omega, p_foot) - J @ qdot
+```
+
+`tests/test_fusion.py` checks it on a planar two-link leg whose base moves with a known velocity and rate: the joint
+angles come from inverse kinematics, the joint rates from finite differences, and @eq-leg-velocity returns the base
+motion it was given.
+
+Everything else in leg odometry is about when @eq-leg-velocity may be trusted:
+
+- contact: a foot can push but not pull, and it holds only while the contact force stays inside the friction cone
+  [@carlone2026handbook, pdf p. 362, eq. 12.22]; a common detector simply thresholds the normal force
+- the force itself: from a foot sensor, or estimated from the joint torques and the leg's dynamics, which assumes the
+  dynamics model is right [@carlone2026handbook, pdf pp. 363-364, eq. 12.25]; the friction coefficient and the slope
+  of the ground are usually unknown, so the cone is a guess [@carlone2026handbook, pdf p. 364]
+- the joint rates: encoders give angles, and $\dot q$ is often obtained by differentiating them, which amplifies
+  their noise [@carlone2026handbook, pdf p. 361; @carlone2026handbook, pdf pp. 364-365, eqs. 12.26-12.28]
+- slip and soft ground: a foot that slides, a leg that bends and a surface that gives all violate the "foot does not
+  move" premise; estimators usually model this as extra noise on the contact point
+  [@carlone2026handbook, pdf pp. 366-367], and the Handbook notes that the foot's velocity on the ground cannot be
+  observed from the legs alone [@carlone2026handbook, pdf pp. 369-371]
+
+With several feet on the ground, each gives its own estimate of $v_B$, and the estimates can be combined or used to
+reject a slipping foot. In a factor graph the leg velocities between two keyframes are preintegrated into one factor,
+the same idea as the IMU preintegration of chapter 19 [@carlone2026handbook, pdf p. 368, eqs. 12.35-12.38]. The
+Handbook calls the system loosely coupled when leg odometry is computed first and handed to the estimator as a
+relative pose, and tightly coupled when the leg measurements enter the estimator directly
+[@carlone2026handbook, pdf p. 369].
+
+### A case study in simulation: a Unitree Go2 in Gazebo
+
+The go2-nav-sim project ([github.com/Armanasq/go2-nav-sim](https://github.com/Armanasq/go2-nav-sim)) records a
+simulated Go2 quadruped walking in Gazebo and computes leg odometry from @eq-leg-velocity with the gyroscope for yaw
+[@asgharpoor2026go2navsim]. These are simulation results, not measurements on a real robot, and they are quoted here
+as the project reports them. Three of them show the failure modes above:
+
+- while walking, the stance legs read 12 % slow (0.206 against 0.233 m/s); a guessed contact timing and foot slip both
+  shorten the measured stride, and that recording cannot tell the two apart
+- integrated with the gyroscope's yaw, the path ends 1.60 m from the truth after 13.50 m, 11.9 % of the distance
+- with the robot standing still, $J\dot q$ from the simulator's joint velocity field averaged 0.279 m/s, against
+  0.020 m/s from differentiated joint angles, so the choice of where $\dot q$ comes from decides whether a standing
+  robot appears to walk
+
+The same project's CHAMP controller publishes a leg odometry topic that stays at the origin, because no foot contacts
+are published to it: without contact detection, @eq-leg-velocity has no feet to use. The second and third results
+are the Handbook's warnings about slip and about differentiated joint rates, met in practice.
+
+## What a GNSS fix is {#sec-wlg-gnss}
+
+A GNSS receiver measures, for each satellite it tracks, a pseudorange: the travel time of the signal times the speed
+of light. It is called pseudo because the receiver's clock is not synchronised with the satellites'. Written as a
+distance, with $p$ the antenna position and $p_s$ the satellite's,
+
+$$
+\rho_s = \lVert p_s - p \rVert + c\,\delta t_r - c\,\delta t_s + I_s + T_s + M_s + n_s ,
+$$ {#eq-pseudorange}
+
+with the receiver and satellite clock offsets $\delta t_r$, $\delta t_s$, the ionospheric and tropospheric delays
+$I_s$, $T_s$, a multipath delay $M_s$ and noise $n_s$ [@cao2022gvins, pdf p. 5, eq. 2]. The satellite clock and position
+come from the broadcast ephemeris, and models remove most of the atmospheric delays. What is left has four unknowns,
+the three coordinates of $p$ and the receiver clock, so a single-point fix needs at least four satellites, and one more
+for each extra constellation whose clock offset is unknown [@cao2022gvins, pdf p. 5]. Pseudorange fixes are good to metres
+[@cao2022gvins, pdf p. 1].
+
+The fix is a small least-squares problem. Linearised around a guess, a pseudorange changes by $-u_s^\top \delta p +
+c\,\delta t_r$, with $u_s$ the unit vector from the receiver to the satellite. Stacking the rows $h_s = [-u_s^\top,
+1]$ into $H$ and taking independent pseudorange noise of variance $\sigma_\rho^2$, the covariance of position and clock
+is
+
+$$
+\operatorname{Cov}\begin{bmatrix} p \\ c\,\delta t_r \end{bmatrix} = \sigma_\rho^2 \left(H^\top H\right)^{-1} .
+$$ {#eq-fix-cov}
+
+The noise of one range is scaled by the geometry of the satellites: spread across the sky they give a small
+$(H^\top H)^{-1}$, bunched together a large one [@cao2022gvins, pdf p. 6]. Satellites are above the horizon only, so the
+vertical is almost always worse determined than the horizontal. This matrix, scaled, is what a receiver reports as the
+fix covariance, and it is only as good as $\sigma_\rho$.
+
+Multipath is where that breaks. A signal reflected from a building arrives later than the direct one, so the range is
+too long [@barfoot2026state, pdf p. 207], and the error is the same from one second to the next because the geometry
+changes slowly. Receivers and estimators often drop satellites low above the horizon for this reason
+[@cao2022gvins, pdf p. 5]. A fix in a street with tall buildings is therefore biased and correlated in time, which a
+covariance computed from @eq-fix-cov does not say. Real-time kinematic (RTK) positioning uses carrier phase and a
+nearby reference station to reach centimetres [@cao2022gvins, pdf p. 3]. KITTI's ground truth comes from such a system, an
+OXTS RT3003 inertial and RTK GPS unit, with errors below 5 cm in open sky [@geiger2012kitti, pdf p. 2]. The "truth" this
+chapter scores against is itself fused GNSS and inertial data.
+
+Fixes come as latitude, longitude and height on an ellipsoid. Before they enter a graph they are converted to a local
+Cartesian frame, east, north and up around a chosen origin, and from there to the frame the graph uses. The lab skips
+this step by generating fixes directly in KITTI's camera frame.
+
+### A fix is a factor on position {#sec-wlg-factor}
+
+A fix says where the antenna is. It says nothing about which way the robot faces. With the antenna at the origin of
+the body frame, the factor on pose $T_k = (R_k, t_k)$ is
+
+$$
+e_k = t_k - z_k, \qquad \lVert e_k \rVert^2_{\Sigma} = e_k^\top \Sigma^{-1} e_k, \qquad
+\frac{\partial e_k}{\partial (\delta\theta, \delta t)} = \begin{bmatrix} 0 & R_k \end{bmatrix} ,
+$$ {#eq-gnss-factor}
+
+with the perturbation $T_k \exp(\delta)$ applied on the right, as GTSAM does for `Pose3`. The rotation block of the
+Jacobian is zero: no single fix can change the estimated orientation. Orientation comes from several fixes linked by
+odometry, as the next section shows. The Handbook lists GNSS among the unary factors that anchor a graph globally
+[@carlone2026handbook, pdf p. 203; @carlone2026handbook, pdf p. 237].
+
+```{.python filename="slamkit/fusion.py"}
+def gnss_factor(key, z, sigma):
+    """eq-gnss-factor: a unary factor on the translation of one Pose3, residual t - z, isotropic sigma (m).
+    It says nothing about orientation: its Jacobian with respect to the rotation part is zero."""
+    return gtsam.GPSFactor(key, gtsam.Point3(*z), gtsam.noiseModel.Isotropic.Sigma(3, sigma))
+```
+
+On a real vehicle the antenna sits at an offset $l$ from the body origin, and the residual becomes $t_k + R_k l - z_k$.
+Its rotation Jacobian is no longer zero, so a lever arm makes a single fix weakly informative about orientation; it
+also means that an unmodelled offset of 1 m shows up as a heading-dependent position error of 1 m. The lab uses no
+lever arm. `tests/test_fusion.py` checks the factor's error and its zero rotation Jacobian.
+
+## The end of gauge freedom {#sec-wlg-gauge}
+
+A graph of odometry factors alone constrains only relative poses. Move and rotate the whole trajectory together and
+every factor's error is unchanged. That is six free directions in 3D, the gauge freedom, and the usual cure is a prior
+that holds the first pose [@carlone2026handbook, pdf p. 193], or the convention of estimating everything relative to a
+privileged pose [@barfoot2026state, pdf p. 431]. An IMU removes two of the directions, roll and pitch, because it
+senses gravity [@carlone2026handbook, pdf p. 237]. GNSS fixes remove the rest, one at a time:
+
+- odometry only: three translations and three rotations are free, 6 directions
+- one fix: the trajectory may still rotate about the fixed point, 3 directions
+- two fixes: it may still rotate about the line through the two fixed points, 1 direction
+- three fixes not on one line: nothing is free, 0 directions
+
+A count like this is easy to get wrong, so the lab measures it. Linearise the graph, whiten each block of the Jacobian
+by its noise, and stack them into $A$. The information matrix is $A^\top A$; the free directions are its null space,
+with dimension
+
+$$
+\text{nullity} = 6K - \operatorname{rank}(A)
+$$ {#eq-nullity}
+
+for $K$ poses. The rank is decided by `numpy.linalg.matrix_rank`, with its default tolerance, the largest singular
+value times the matrix size times the machine epsilon.
+
+```{.python filename="slamkit/fusion.py"}
+def nullity(graph, values):
+    """Dimension of the null space of the whitened Jacobian at `values`: the directions no factor can see.
+    Rank by numpy.linalg.matrix_rank's default tolerance (largest singular value x max(M, N) x eps)."""
+    A, _ = graph.linearize(values).jacobian()
+    return A.shape[1] - np.linalg.matrix_rank(A), np.linalg.svd(A, compute_uv=False)
+```
+
+G1 runs it on the 100 frames of KITTI 00 with the largest change of heading, frames {{< var ch23.g_window >}}, which
+turn by {{< var ch23.g_turn_deg >}}°. The linearisation point is noisy dead reckoning, not the truth, so that no
+direction is unobservable by accident of a perfect guess. The counts are 6, 3, 1 and 0, and 0 again with a prior on
+the first pose instead of fixes (@fig-gauge). GTSAM agrees in its own way: asking it for marginal covariances
+{{< var ch23.g_marg_none >}} with no fix, {{< var ch23.g_marg_one >}} with one and {{< var ch23.g_marg_two >}} with two,
+because the information matrix it must factorise is singular, and is {{< var ch23.g_marg_three >}} with three.
+
+![The smallest singular values of the whitened Jacobian for the 100-frame window of KITTI 00 with the most turning,
+as fixes are added (blue) and with a prior on the first pose instead (orange). The values below the dotted rank
+tolerance are the directions no factor sees; their count is the nullity written above each column. With two fixes the
+one free direction, the rotation about the line through them, sits far below the tolerance, apart from the
+rest.](figures/gauge.png){#fig-gauge}
+
+Rank is a yes-or-no answer, and the smallest singular value says how well the last direction is held. With three
+fixes on the turning window it is {{< var ch23.g_sv_min_three >}}. The same three fixes on the straight start of the
+sequence, frames 0 to 99, also give nullity {{< var ch23.g_straight_nullity >}}, but the middle fix lies only
+{{< var ch23.g_straight_offset_m >}} m off the line through the other two, and the smallest singular value falls to
+{{< var ch23.g_sv_min_straight >}}. With 1 m fix noise, a lever arm of centimetres says almost nothing about the
+rotation about that line. The orientation of a trajectory fixed only by GNSS is determined, but weakly, and that
+weakness is the cause of the check this chapter fails (@sec-wlg-m1).
+
+## The lab: KITTI 00 with synthetic fixes {#sec-wlg-setup}
+
+The lab takes the ground-truth poses of KITTI 00, {{< var ch23.frames >}} frames at {{< var ch23.fps >}} Hz, and makes
+every measurement from them with known noise:
+
+- odometry: each ground-truth relative pose composed on the right with $\exp(\xi)$, translation noise of
+  {{< var ch23.sig_t_cm >}} cm per axis per frame, the sizes chapter 00 used
+- two scenarios: T has translation noise only; H also has heading noise of {{< var ch23.sig_r_mrad >}} mrad per frame
+  about the vertical, which in KITTI's camera frame is the $y$ axis
+- GNSS: the true position plus noise of {{< var ch23.sig_g_m >}} m per axis, at every {{< var ch23.every >}}th frame,
+  one fix per {{< var ch23.fix_period_s >}} s
+- an outage: no fixes for frames {{< var ch23.gap_first >}} to {{< var ch23.gap_last >}}, so the last fix before it is
+  at frame {{< var ch23.f0 >}} and the first after it at {{< var ch23.f1 >}}, {{< var ch23.gap_s >}} s and
+  {{< var ch23.gap_m >}} m of road apart, through a stretch that turns by {{< var ch23.gap_turn_deg >}}°
+- {{< var ch23.runs >}} Monte Carlo runs of each scenario, each with its own noise
+
+The odometry noise is applied in GTSAM's own `Pose3` tangent order, rotation first, so a `BetweenFactorPose3` with the
+same sigmas is the exact model of how the data were made. Roll, pitch and, in scenario T, yaw get a sigma of
+$10^{-5}$ rad rather than zero, so the factor's covariance can be inverted. The fixes need no prior: three or more of
+them anchor the graph, and its initial values are dead reckoning from the first fix with the identity rotation.
+
+```{.python filename="slamkit/fusion.py"}
+    cur = start
+    v.insert(0, cur)
+    for k in range(n - 1):
+        g.add(gtsam.BetweenFactorPose3(k, k + 1, odo[k], nm))
+        cur = cur.compose(odo[k])
+        v.insert(k + 1, cur)
+    for k, z in fixes.items():
+        if k < n:
+            g.add(gnss_factor(k, z, sigma_g))
+```
+
+Levenberg-Marquardt solves the full graph of {{< var ch23.frames >}} poses in well under a second. The smoother's
+answer, the solution of the whole graph, is what an offline map uses. A robot driving needs the real-time answer: at
+each frame, the best estimate from the measurements so far. In the outage the lab computes it the way a filter would,
+by solving the graph up to the last fix before the outage and chaining odometry from there.
+
+## Predict before you run {#sec-wlg-predict}
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+With {{< var ch23.sig_t_cm >}} cm of odometry noise per frame and a {{< var ch23.sig_g_m >}} m fix every
+{{< var ch23.fix_period_s >}} s, guess the 3D position error of the smoother away from the outage. Is it closer to the
+fix noise, $\sqrt 3$ m, or to the odometry noise of one frame? The derivation below gives it in two lines.
+:::
+
+### One axis, fixes every $N$ frames
+
+Take scenario T. The orientation is known, so the three axes are independent and each is the same problem: a position
+that random-walks with variance $q = \sigma_t^2$ per frame and is measured with variance $r = \sigma_g^2$ every $N$
+frames. Between fixes a Kalman filter's variance grows by $Nq$; a fix combines it with $r$. In steady state the variance
+just before a fix, $P^-$, must reproduce itself, $P^- = P^- r / (P^- + r) + Nq$, a quadratic with one positive root:
+
+$$
+P^- = \frac{Nq + \sqrt{N^2 q^2 + 4Nqr}}{2}, \qquad P^+ = \frac{P^- r}{P^- + r} .
+$$ {#eq-rw-fix}
+
+The smoother uses the measurements on both sides. A frame $j$ steps after a fix is reached by a forward filter of
+variance $P^+ + jq$ and a backward one of variance $P^+ + (N-j)q$, which are independent, so their information adds.
+At a fix node, both filters arrive with $P^-$ and the fix itself adds $1/r$:
+
+$$
+P^s_{\text{fix}} = \left(\frac{2}{P^-} + \frac{1}{r}\right)^{-1}, \qquad
+P^s_j = \left(\frac{1}{P^+ + jq} + \frac{1}{P^+ + (N-j)q}\right)^{-1} .
+$$ {#eq-rw-smooth}
+
+An outage is the same picture with a longer interval. Between the fixes at $f_0$ and $f_1 = f_0 + G$, the real-time
+variance $j$ frames in is $P^+ + jq$, and the smoother's is
+
+$$
+P^s_{\text{gap}}(j) = \left(\frac{1}{P^+ + jq} + \frac{1}{P^+ + (G-j)q}\right)^{-1} .
+$$ {#eq-gap-smooth}
+
+`tests/test_fusion.py` checks @eq-rw-fix and @eq-rw-smooth against a batch smoother solved as one banded linear system
+on a chain of 20001 frames. With the lab's numbers, $P^-$ = {{< var ch23.rw_pm >}} m², $P^+$ = {{< var ch23.rw_pp >}}
+m², and the smoother variance is {{< var ch23.rw_fix >}} m² at a fix node and {{< var ch23.rw_mean >}} m² on average
+over an interval: the same to four digits, so the fixes are dense enough that the smoother barely notices where they
+are.
+
+That suggests the continuous limit. Spread the fixes into a measurement of density $R = rN$ (m² frame), and the
+filter's Riccati equation $\dot P = q - P^2/R$ has the steady state $a_1 = \sqrt{qR}$; the smoother, two independent
+filters of $a_1$ each, has $a_1/2$. Per axis that is {{< var ch23.a1_m >}} m for the filter and {{< var ch23.s1_m >}} m
+for the smoother, within {{< var ch23.cont_vs_disc_pct >}} % of the discrete answer. The ratio $\sqrt{R/q}$ is the
+number of frames the smoother averages over, {{< var ch23.tau_frames >}} frames or {{< var ch23.tau_m >}} m of road.
+That number answers the question in the callout. The smoother averages about {{< var ch23.tau_frames >}} frames'
+worth of fixes, which divides the fix noise, while the odometry noise accumulated over that length is what it has to
+tolerate; the answer lies between the two, as $(q r N)^{1/4}$ says.
+
+### Heading noise: the lateral channel
+
+Scenario H adds a heading random walk of variance $\sigma_r^2$ per frame. A heading error $\psi$ moves each later step
+of length $v$ sideways by $\psi v$, so across the road the error has a velocity $u = v\psi$ that itself random-walks.
+Along the road and vertically nothing changes to first order. For the lateral error $y$, with the mean step length
+$\bar v$ = {{< var ch23.vbar_m >}} m,
+
+$$
+\dot y = u + w_y, \qquad \dot u = w_u, \qquad
+\operatorname{E} w_y^2 = q, \quad \operatorname{E} w_u^2 = Q_a = \bar v^2 \sigma_r^2 ,
+$$
+
+measured by the fixes with density $R$. The steady-state filter covariance solves the algebraic Riccati equation
+$AP + PA^\top + Q - P H^\top H P / R = 0$ with $A = \left[\begin{smallmatrix} 0 & 1 \\ 0 & 0 \end{smallmatrix}\right]$
+and $H = [1 \; 0]$. Written entry by entry it is three scalar equations, $Q_a = p_{12}^2/R$, $p_{22} = p_{11}p_{12}/R$
+and $2p_{12} + q = p_{11}^2/R$, which solve in order:
+
+$$
+p_{12} = \sqrt{Q_a R}, \qquad p_{11} = \sqrt{R\,(2p_{12} + q)}, \qquad p_{22} = \frac{p_{11}\,p_{12}}{R} .
+$$ {#eq-are}
+
+The backward filter has the same covariance with the sign of $p_{12}$ flipped, because time runs the other way. Adding
+the two informations, the off-diagonal terms cancel and the smoother's lateral variance is
+
+$$
+P^s_y = \frac{p_{11}}{2} - \frac{p_{12}^2}{2\,p_{22}} .
+$$ {#eq-lat-smooth}
+
+`tests/test_fusion.py` checks @eq-are against SciPy's `solve_continuous_are` and @eq-lat-smooth against a discrete
+batch solve. In the lab the lateral filter's sigma is {{< var ch23.lat_filter_m >}} m and the smoother's
+{{< var ch23.lat_smooth_m >}} m, and the heading is known to {{< var ch23.heading_sigma_deg >}}°; the heading channel's
+time constant $(R/Q_a)^{1/4}$ is {{< var ch23.tau_lat_frames >}} frames. The 3D smoother error in steady state is
+$\sqrt{a_1 + P^s_y}$: two axes at $a_1/2$ and the lateral one.
+
+### Growth in an outage, along the real path
+
+When the fixes stop, the real-time estimate is dead reckoning from the filter's last state. In scenario T the error
+grows as $3(P^+ + qj)$, slowly. Heading noise is what makes outages expensive, and its effect depends on the shape of
+the road. A heading error $\psi$ at the start rotates the whole path driven since; to first order it moves the position
+$j$ frames later by $\psi\, J c_j$, where $c_j = p_j - p_0$ is the chord from the last fix and $J v = e_{\text{up}}
+\times v$ turns a horizontal vector by 90°. The heading noise injected at each later frame $i$ rotates only the rest
+of the path, the chord $p_j - p_i$. Adding the independent parts,
+
+$$
+\begin{aligned}
+\operatorname{E}\lVert e_j \rVert^2 = {} & 2a_1 + p_{11} + \frac{p_{22}}{\bar v^2}\lVert J c_j\rVert^2
++ \frac{2p_{12}}{\bar v}\, n_0^\top J c_j \\
+& + \sigma_r^2 \sum_{i=1}^{j} \lVert J(p_j - p_i)\rVert^2 + 3qj ,
+\end{aligned}
+$$ {#eq-outage}
+
+with $n_0$ the unit lateral direction at the start of the outage. The along-track and vertical axes start at $a_1$
+each and the lateral one at $p_{11}$; the third and fourth terms carry the initial heading error and its correlation
+with the lateral error; the sum is the new heading noise. The same reasoning from an exact start gives plain dead
+reckoning:
+
+$$
+\operatorname{E}\lVert e_k \rVert^2 = 3qk + \sigma_r^2 \sum_{i=1}^{k-1} \lVert J(p_k - p_i)\rVert^2 .
+$$ {#eq-drift-chord}
+
+Both depend on chords, not on the distance driven. On a straight road the chord grows with $j$ and the sum with $j^3$,
+the familiar $t^{3/2}$ growth of position from a heading random walk. On a road that doubles back the chord shrinks
+again, and so does the error.
+
+```{.python filename="slamkit/fusion.py"}
+    for j in range(len(q)):
+        c = vertical_cross(q[j])
+        rw = np.sum(np.linalg.norm(vertical_cross(q[j] - q[1:j + 1]), axis=1) ** 2) if j > 1 else 0.0
+        out[j] = (2 * a1 + lat["p11"] + lat["p22"] / vbar ** 2 * c @ c + 2 * lat["p12"] / vbar * (n0 @ c)
+                  + sig_r ** 2 * rw + 3 * qc * j)
+```
+
+### What this data can resolve
+
+Before writing any threshold, the lab's docstring works out whether the comparisons can be decided. With
+{{< var ch23.runs >}} runs, a Monte Carlo RMS at one frame has a relative standard deviation of
+$1/\sqrt{2 \cdot 200 \cdot d}$ for $d$ error components that matter, 3 to 5 %. Over the {{< var ch23.steady_frames >}}
+steady-state frames, which are correlated over about {{< var ch23.tau_frames >}} frames, it is well under 1 %. The
+predicted differences, dead reckoning against fused, real time against smoother, T against H, are many times larger.
+The steady-state frames stay 500 frames, about three averaging lengths, from the ends of the sequence and from the
+outage, so the edges add less than 4 % to the variance there. The thresholds in the lab table were written from these
+numbers before the first run.
+
+## Results {#sec-wlg-results}
+
+@fig-topview shows one run of scenario H, and @fig-error-time the RMS error over all runs, frame by frame.
+
+![One run of scenario H on KITTI 00. Odometry alone (dashed) drifts by metres to tens of metres; with fixes every
+{{< var ch23.fix_period_s >}} s the smoother (solid blue) lies on the ground truth (thick black) at this scale, including
+the outage (shaded), where the fixes at both ends hold it.](figures/topview.png){#fig-topview}
+
+![RMS position error over {{< var ch23.runs >}} runs of scenario H. Dotted: @eq-drift-chord for odometry alone.
+Dash-dotted: the predicted steady state of the smoother. Dashed: @eq-outage for the real-time estimate in the outage
+(shaded). The smoother rises in the outage and at the two ends of the sequence, where it has fixes on one side
+only.](figures/error-time.png){#fig-error-time}
+
+| quantity | scenario | measured (m) | predicted (m) | ratio |
+|---|---|---|---|---|
+| dead reckoning, last frame | T | {{< var ch23.d1_meas_m >}} | {{< var ch23.d1_pred_m >}} | {{< var ch23.d1_ratio >}} |
+| dead reckoning, last frame | H | {{< var ch23.d2_meas_m >}} | {{< var ch23.d2_pred_m >}} | {{< var ch23.d2_ratio >}} |
+| fused, steady state | T | {{< var ch23.f1_meas_m >}} | {{< var ch23.f1_pred_m >}} | {{< var ch23.f1_ratio >}} |
+| fused, steady state | H | {{< var ch23.f2_meas_m >}} | {{< var ch23.f2_pred_m >}} | {{< var ch23.f2_ratio >}} |
+| real time, end of outage | T | {{< var ch23.o1c_meas_m >}} | {{< var ch23.o1c_pred_m >}} | {{< var ch23.o1c_ratio >}} |
+| smoother, middle of outage | T | {{< var ch23.o1s_meas_m >}} | {{< var ch23.o1s_pred_m >}} | {{< var ch23.o1s_ratio >}} |
+| real time, end of outage | H | {{< var ch23.o2_meas_m >}} | {{< var ch23.o2_pred_m >}} | {{< var ch23.o2_ratio >}} |
+
+: RMS 3D position error, measured over {{< var ch23.runs >}} runs and predicted on paper. {#tbl-results}
+
+Heading noise makes dead reckoning {{< var ch23.dead_ratio_t_h >}} times worse at the end of the sequence, and the
+fixes make the smoother {{< var ch23.fused_gain >}} times better than dead reckoning in scenario H. Heading noise
+barely changes the fused steady state, because the fixes see the lateral drift it causes long before it grows. The
+graph's own covariance agrees with the Monte Carlo spread: GTSAM's marginal sigma for one run of scenario H is
+{{< var ch23.h_graph_sigma_steady_m >}} m in the steady state and {{< var ch23.h_graph_sigma_gapmid_m >}} m at the middle
+of the outage, where the RMS over runs is {{< var ch23.h_gapmid_smoother_m >}} m.
+
+D2 has the largest departure from its prediction. It is a single frame, where the lateral error carries most of the
+variance and the Monte Carlo spread is about 5 %, so the ratio is about one standard deviation from 1. I did not look
+for a further cause.
+
+## The failure: a long outage {#sec-wlg-outage}
+
+The outage is where fusion fails in practice, and @eq-outage says by how much before it happens. Under a bridge, the
+fix might be missing for {{< var ch23.bridge_frames >}} frames, two seconds: the predicted real-time error then is
+{{< var ch23.bridge_t_m >}} m in scenario T and {{< var ch23.bridge_h_m >}} m in scenario H, little more than the
+filter's own {{< var ch23.h_filter_start_m >}} m at the start. The lab's outage is a street canyon of
+{{< var ch23.gap_s >}} s, and in scenario H the real-time error at its end is {{< var ch23.o2_meas_m >}} m against
+{{< var ch23.o2_pred_m >}} m predicted, against {{< var ch23.f2_meas_m >}} m for the smoother in the steady state.
+
+![The {{< var ch23.gap_s >}} s outage, in RMS error over {{< var ch23.runs >}} runs. Left, translation noise only: the
+real-time error (green) grows slowly and the smoother (blue) bridges the gap with a shallow arch; the dashed and
+dotted lines are @eq-rw-fix's filter and @eq-gap-smooth. The real-time error starts above its prediction, for the
+reason in @sec-wlg-m1. Right, with heading noise: the real-time error follows @eq-outage (dashed) up as the chord from
+the last fix grows, and down again when the road turns back.](figures/outage.png){#fig-outage}
+
+The shape of the right panel is the lesson. The error does not grow with time or with the distance driven: it follows
+the chord from the last fix. The road leaves the last fix, turns twice and comes back towards it, and the error falls
+while the robot is still driving blind. A prediction that used distance would put the end of the outage far higher;
+one that used the straight-road $t^{3/2}$ law would too. The smoother is far better than either, at {{< var ch23.h_gapmid_smoother_m >}} m in the
+middle, but it needs the fix at the far end, which a robot driving through the canyon does not have yet.
+
+In scenario T the real-time error is {{< var ch23.o1c_meas_m >}} m against {{< var ch23.o1c_pred_m >}} m predicted at
+the end, and the smoother {{< var ch23.o1s_meas_m >}} m against {{< var ch23.o1s_pred_m >}} m at the middle. Both pass
+their 15 % bounds on the full run, but the left panel shows the real-time curve above the prediction from the start and
+rising faster early on. The prediction assumes the orientation is known exactly; @sec-wlg-m1 shows that it is not.
+
+### Move the parameters
+
+The figure below evaluates @eq-outage along the real road for the noise of the fixes, their rate and the length of the
+outage that you choose. The road is the one after frame {{< var ch23.f0 >}} of KITTI 00, the same as the lab's outage;
+the dots are the lab's measured real-time error, which belongs to the book's settings only. The prediction uses the
+continuous-fix approximation, which weakens once the fix period approaches the heading channel's time constant of
+{{< var ch23.tau_lat_frames >}} frames, so the slider stops at 10 s.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+od = FileAttachment("data/outage.json").json()
+viewof sg = Inputs.range([0.3, 10], {value: 1, step: 0.1, label: "GNSS sigma per axis (m)"})
+viewof period = Inputs.range([0.5, 10], {value: 1, step: 0.5, label: "seconds between fixes"})
+viewof outage = Inputs.range([2, 124], {value: Math.round((od.gap_frames - 1) / od.fps * 10) / 10, step: 0.1,
+                                        label: "outage length (s)"})
+pred = {
+  const fps = od.fps, qc = od.qc, sr = od.sr, vbar = od.vbar, P = od.path;
+  const N = Math.max(1, Math.round(period * fps));
+  const R = sg * sg * N;                                  // continuous density of the fixes (m^2 frame)
+  const a1 = Math.sqrt(qc * R);
+  const Qa = vbar * vbar * sr * sr;
+  const p12 = Math.sqrt(Qa * R), p11 = Math.sqrt(R * (2 * p12 + qc)), p22 = p11 * p12 / R;   // eq-are
+  const smooth = p11 / 2 - p12 * p12 / (2 * p22);                                           // eq-lat-smooth
+  const L = Math.min(P.length - 1, Math.round(outage * fps));
+  const J = v => [v[1], -v[0]];                           // e_up x v in KITTI's (x, z) plane
+  const j1 = J(P[1]), n1 = Math.hypot(j1[0], j1[1]), n0 = [j1[0] / n1, j1[1] / n1];
+  let S1x = 0, S1z = 0, S2 = 0;
+  const rows = [];
+  for (let j = 0; j <= L; j++) {
+    const [x, z] = P[j];
+    if (j >= 1) { S1x += x; S1z += z; S2 += x * x + z * z; }
+    const c2 = x * x + z * z, Jc = J(P[j]);
+    const rw = j * c2 - 2 * (x * S1x + z * S1z) + S2;    // sum over i <= j of |p_j - p_i|^2, by prefix sums
+    const v = 2 * a1 + p11 + p22 / vbar ** 2 * c2 + 2 * p12 / vbar * (n0[0] * Jc[0] + n0[1] * Jc[1])
+              + sr * sr * rw + 3 * qc * j;                // eq-outage
+    rows.push({t: j / fps, rms: Math.sqrt(v), x, z});
+  }
+  return {rows, steady: Math.sqrt(a1 + smooth), start: rows[0].rms, end: rows[rows.length - 1].rms, N};
+}
+md`One fix every ${pred.N} frames. Predicted smoother error in the steady state **${pred.steady.toFixed(2)} m**;
+real-time error **${pred.start.toFixed(2)} m** when the fixes stop and **${pred.end.toFixed(2)} m** after
+${outage} s without them.`
+Plot.plot({
+  height: 300, marginLeft: 45, x: {label: "time since the last fix (s)"}, y: {label: "RMS 3D error (m)", zero: true},
+  marks: [
+    Plot.line(pred.rows, {x: "t", y: "rms", stroke: "#257de0", strokeWidth: 1.8}),
+    Plot.ruleY([pred.steady], {stroke: "#191919", strokeDasharray: "4,3"}),
+    Plot.dot(od.meas_t.map((t, i) => ({t, m: od.meas_causal[i]})), {x: "t", y: "m", r: 2, fill: "#191919"}),
+    Plot.text([{t: 0, y: pred.steady}], {x: "t", y: "y", text: () => "smoother, steady state", dy: -8,
+               textAnchor: "start"})
+  ]
+})
+Plot.plot({
+  height: 260, width: 320, marginLeft: 45, aspectRatio: 1, x: {label: "x (m)"}, y: {label: "z (m)"},
+  marks: [
+    Plot.line(od.path.map(([x, z]) => ({x, z})), {x: "x", y: "z", stroke: "#999999"}),
+    Plot.line(pred.rows, {x: "x", y: "z", stroke: "#257de0", strokeWidth: 3}),
+    Plot.dot([{x: 0, z: 0}], {x: "x", y: "z", r: 4, fill: "#191919"}),
+    Plot.text([{x: 0, z: 0}], {x: "x", y: "z", text: () => "last fix", dx: 8, textAnchor: "start"})
+  ]
+})
+```
+
+The upper plot is the predicted real-time error (solid) and the smoother's steady state (dashed); the dots are the
+lab's measurement at the book's settings. The lower plot is the road, with the part driven without fixes drawn thick.
+:::
+
+::: {.content-visible when-format="pdf"}
+![@eq-outage evaluated along the lab's road for three settings: the book's {{< var ch23.sig_g_m >}} m every
+{{< var ch23.fix_period_s >}} s (solid), three times noisier fixes (dashed) and fixes five times rarer (dotted). The
+dots are the measured real-time error at the book's settings. Noisier or rarer fixes raise the start of the outage;
+the growth after that comes from heading noise and the shape of the road, and is the same for all
+three.](figures/outage-static.png){#fig-outage-static}
+:::
+
+Two things show when the sliders move. Noisier or rarer fixes raise the starting point and the steady state, by the
+fourth root of $r N$, but they barely change how fast the error grows once the fixes stop; that growth is set by the
+odometry's heading noise and by the road. And a longer outage is not proportionally worse: drag the length past a
+minute and the road's next turns decide whether the error keeps growing.
+
+## Where the closed form and GTSAM disagree {#sec-wlg-m1}
+
+M1 asked GTSAM for the marginal covariance of a fix node in the middle of the steady region, and of the node five
+frames later, in scenario T, and compared each with @eq-rw-smooth within 2 %. The bound was set as if the comparison
+were between two exact computations of the same quantity. It failed: {{< var ch23.m1_fix_meas >}} m² against
+{{< var ch23.m1_fix_pred >}} m² per axis at the fix node, {{< var ch23.m1_ratio_fix >}} times the closed form, and
+{{< var ch23.m1_ratio_gap >}} times at the middle of the outage.
+
+Three tests, recorded in `ledger.md`, found the cause. Changing the small rotation sigma of the odometry did not move
+the ratio, but changing the path did: a straight synthetic path came out closer to 1 than KITTI 00. Pinning the
+orientation of the first pose with a tight prior, and leaving its position free, brought the ratio to
+{{< var ch23.pm1_ratio_fix >}} at the fix node and {{< var ch23.pm1_ratio_gap >}} at the middle of the outage. Pinning
+it and also lowering the relative rotation sigma from $10^{-5}$ to $10^{-7}$ rad brought every ratio to 1 at
+the precision printed, {{< var ch23.pm2_ratio_max_pct >}} % off.
+
+So @eq-rw-smooth is right for the model it assumes, and the graph is not that model. The closed form takes the
+orientation as known. The graph has odometry, which says nothing about absolute orientation, and fixes, which say
+nothing about orientation one at a time (@eq-gnss-factor), so it must infer the orientation of the whole trajectory
+from the lever arms between fixes 1 m noisy. It does that to about {{< var ch23.m1_rot0_mrad >}} mrad, or
+{{< var ch23.m1_rot0_deg >}}°, and that uncertainty, multiplied by the length of road over which a heading error acts,
+adds position variance. It is the weak end of the gauge freedom of @sec-wlg-gauge: the rank says the orientation is
+determined, and the marginals say how poorly.
+
+The Monte Carlo checks F1 and O1 pass despite the same effect because their bounds are on RMS errors at 10 % and 15 %,
+and an excess of {{< var ch23.m1_ratio_max_pct >}} % in variance is about half that in sigma. M1's 2 % bound on a variance was the tightest in the lab, and
+the only one that could see this. It was set without first asking what the closed form assumes that the graph does
+not know; that question would have found the problem before the run. PM1 and PM2 are post hoc checks, labelled so,
+and M1 stays failed.
+
+## Loose and tight coupling {#sec-wlg-tight}
+
+The fixes so far are loosely coupled: the receiver solves @eq-pseudorange for a position, and the graph sees only
+that position and its covariance. When fewer than four satellites are visible, there is no fix and the graph gets
+nothing, even though the satellites it can see carry information. A tightly coupled graph adds each pseudorange as
+its own factor, with the receiver clock as an extra state, so that one or two satellites still constrain the
+position in the directions they see [@cao2022gvins, pdf p. 1; @cao2022gvins, pdf p. 13]. The Handbook describes loosely coupled fusion as
+simpler but less precise than tight integration [@carlone2026handbook, pdf p. 235].
+
+```{mermaid}
+flowchart TB
+  A1["loose: pseudoranges,<br/>4 or more satellites"] --> B1["receiver solves<br/>for a fix z, Σ"]
+  B1 --> C1["one position factor<br/>on t_k"]
+  A2["tight: pseudoranges,<br/>any number"] --> C2["one factor per pseudorange<br/>on t_k and the clock"]
+  O["wheel or leg odometry"] --> G["pose graph"]
+  C1 --> G
+  C2 --> G
+```
+
+The lab measures the difference in the simplest canyon it can build. Through the outage stretch of scenario H, three
+satellites are visible, all in the street's vertical plane: one at the zenith and one 30° above the road ahead and
+behind, with 1 m pseudorange noise and an unknown clock. That is too few for a fix, so the loosely coupled graph has
+the same outage as before. For the tight one, subtracting the first satellite's pseudorange from the other two removes
+the clock, and with the satellites far away the two differences are linear in the position:
+
+$$
+\begin{aligned}
+d &= H p + n, & H &= -\begin{bmatrix} (u_1 - u_0)^\top \\ (u_2 - u_0)^\top \end{bmatrix}, \\
+\operatorname{Cov}(n) &= \sigma_\rho^2 \left(I + \mathbf 1 \mathbf 1^\top\right), &
+\Lambda &= H^\top \operatorname{Cov}(n)^{-1} H .
+\end{aligned}
+$$ {#eq-tight}
+
+The covariance has the $\mathbf 1\mathbf 1^\top$ term because both differences share the first satellite's noise.
+$\Lambda$ has rank 2: it constrains the position along the street and vertically, and says nothing across the street.
+The factor is a `GPSFactor` whose noise model is the information $\Lambda$ plus $10^{-6}$ on the diagonal, so that it
+can be factorised.
+
+```{.python filename="slamkit/fusion.py"}
+    u = np.asarray(los, float)
+    H = -(u[1:] - u[0])
+    C = sigma_rho ** 2 * (np.eye(len(H)) + np.ones((len(H), len(H))))
+    n = rng.multivariate_normal(np.zeros(len(H)), C)
+    Lam = H.T @ np.linalg.solve(C, H)
+```
+
+This is a linearised stand-in for real tight coupling: the satellites are at infinity, the factor is linearised at
+the true position, and there are no atmospheric or multipath errors. GVINS, for example, keeps the full
+@eq-pseudorange with clock and its drift as states [@cao2022gvins, pdf p. 5]. The stand-in isolates the one thing the
+comparison is about, the information that a fix throws away.
+
+![RMS error at the end of the canyon, split along the street, across it and vertically, for the loosely coupled graph
+(plain, no fixes in the canyon) and the tightly coupled one (hatched, three satellites). The tight graph wins along
+the street and vertically, which its satellites see, and also across the street, which they do not.](figures/tight.png){#fig-tight}
+
+At the end of the canyon the tightly coupled graph's RMS error is {{< var ch23.tight_rms_m >}} m against
+{{< var ch23.loose_rms_m >}} m for the loose one. Along the street it drops from {{< var ch23.loose_along_m >}} m to
+{{< var ch23.tight_along_m >}} m and vertically from {{< var ch23.loose_vert_m >}} m to {{< var ch23.tight_vert_m >}} m,
+as $\Lambda$ predicts. Across the street, the one direction $\Lambda$ does not see, it still drops, from
+{{< var ch23.loose_across_m >}} m to {{< var ch23.tight_across_m >}} m. The canyon turns by
+{{< var ch23.gap_turn_deg >}}°, so "along the street" points in different directions at different times, and the
+odometry links them: the cross-street error at the end is mostly heading error accumulated earlier, and an earlier
+stretch whose street ran the other way saw it as along-street error. On a single straight canyon the cross-street
+error would not improve. That is a result about this road as much as about tight coupling.
+
+## Lab
+
+```bash
+python -m pytest -q tests/test_fusion.py                 # closed forms
+python chapters/23-wheels-legs-gnss/validate.py --smoke  # frames 0..2999
+python chapters/23-wheels-legs-gnss/validate.py          # all frames
+```
+
+Checks: {{< var ch23.status >}}. Every threshold below was written in `validate.py` before the first run, except PM1
+and PM2. The smoke run failed M1, O1 and PM1; `ledger.md` records the tests that found the cause.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| K1 | poses and timestamps of KITTI 00 | KITTI devkit: 4541 | equal | pass |
+| H0 | odometry-only graph with a prior | chained odometry | $10^{-6}$ m | pass |
+| W1 | heading change, one wheel 0.5 % long | @eq-slip-unequal, by hand | $10^{-9}$ relative | pass |
+| W2 | heading change, both wheels slipping | @eq-slip-equal, by hand | $10^{-9}$ relative | pass |
+| G1 | nullity with 0, 1, 2, 3 fixes and a prior | hand count: 6, 3, 1, 0, 0 | exact | pass |
+| D1 | dead reckoning, last frame, T | $\sqrt{3k}\,\sigma_t$, chapter 00 | 10 % | pass |
+| D2 | dead reckoning, last frame, H | @eq-drift-chord | 15 % | pass |
+| F1 | fused, steady state, T | @eq-rw-smooth | 10 % | pass |
+| F2 | fused, steady state, H | @eq-lat-smooth | 15 % | pass |
+| M1 | GTSAM marginals, T | @eq-rw-smooth | 2 % | fail, open |
+| PM1 (post hoc) | M1 with the first orientation pinned | @eq-rw-smooth, @eq-gap-smooth | 2 % | pass (smoke: fail) |
+| PM2 (post hoc) | PM1 with a $10^{-7}$ rad rotation sigma | @eq-rw-smooth, @eq-gap-smooth | 2 % | pass |
+| O1 | outage, real time and smoother, T | @eq-rw-fix, @eq-gap-smooth | 15 % | pass (smoke: fail) |
+| O2 | outage, real time, H | @eq-outage | 25 % | pass |
+| T1 | canyon end, tight against loose | tight lower | sign | pass |
+
+The tests in `tests/test_fusion.py` carry the independent answers for the closed forms: @eq-rw-fix and @eq-rw-smooth
+against a banded batch solve, @eq-are against SciPy, @eq-lat-smooth against a discrete batch solve, @eq-outage and
+@eq-drift-chord against sums done by hand on a straight line, the gauge counts on a five-pose chain, and the rank of
+@eq-tight's information on a case worked by hand.
+
+The failure shown is M1 (@sec-wlg-m1): the closed form of @eq-rw-smooth against GTSAM's marginals, off by
+{{< var ch23.m1_ratio_max_pct >}} % because the graph does not know its absolute orientation.
+
+The reader's lab is `exercise.py`. Write `gnss_factor` (@eq-gnss-factor) and `build_graph`, the odometry chain with
+one GNSS factor per fix and no prior, then run `python chapters/23-wheels-legs-gnss/exercise.py`. It simulates the
+first three runs of scenario H with the lab's seeds, solves your graph, and prints the RMS error over the steady-state
+frames and at the middle of the outage beside the book's, {{< var ch23.ex_steady_m >}} m and
+{{< var ch23.ex_gapmid_m >}} m. Agreement means within 2 mm and 5 mm. `--reference` runs slamkit's functions through
+the same harness and must print "all agree".
+
+## Exercises
+
+1. Before running anything, use the continuous limit $a_1 = \sqrt{q\,r N}$ to predict the steady-state smoother error
+   of scenario T with fixes every 50 frames instead of 10, and with fixes of 3 m instead of 1 m. Then change `EVERY` or
+   `SIG_G` in `exercise.py` and measure
+2. A robot's track width is set 1 % too large in its odometry. Which of @eq-slip-unequal and @eq-slip-equal does that
+   error resemble? Predict the heading error at the end of KITTI 00 and check it with `diff_drive`
+3. A foot slides forwards at 5 cm/s during stance. What does @eq-leg-velocity report for the base velocity, and in
+   which direction is the error? If two other feet are in stance and do not slide, how would you detect the bad one?
+4. Add a lever arm $l$ to @eq-gnss-factor. Derive the rotation block of its Jacobian, then predict the nullity of the
+   graph in @fig-gauge with one fix and a lever arm. Check it with `nullity`
+5. Predict the nullity with three fixes on an exactly straight road, in exact arithmetic and with
+   `numpy.linalg.matrix_rank`'s tolerance. Build the case on a synthetic straight path and look at the smallest
+   singular value
+6. In the tight-coupling canyon, keep only the zenith satellite and one other. What is the rank of $\Lambda$ in
+   @eq-tight, and which direction does it constrain? Predict whether the tight graph still beats the loose one at the
+   end of the canyon, then run it
+7. Move the outage to a straight stretch of the same length. Using @eq-outage, predict how the real-time error at its
+   end compares with the lab's, then measure it

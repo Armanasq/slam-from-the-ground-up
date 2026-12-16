@@ -1,0 +1,50 @@
+# Chapter 28 ledger
+
+One entry per failed check. Status stays open until the course owner closes it.
+
+## M1: injected heading error, control above its bound
+
+- Found: first smoke run, 2026-12-17 (stride 20). Control (no injected error) 0.604 m RMS at 30 m against a bound of
+  0.10 m; with 1.0 deg injected, 0.637 m against 0.524 +- 0.10 m. Recovered yaw: control +0.434 deg, injected
+  -0.565 deg, so the injection itself was recovered to 0.001 deg
+- Test that found the cause: raw Velodyne scan pairs across the two passes (nearest frames, 9 pairs from 2347/3285 to
+  2453/3405), each placed with its ground-truth pose and registered with Open3D point-to-plane ICP (0.2 m downsampling,
+  0.5 m correspondence distance), using no chapter code. The ground truth needs corrections that grow along the pass:
+  across the street from -0.14 to +0.77 m, along it up to -1.26 m, vertically up to +0.34 m; yaw within 0.2 deg.
+  Consecutive scans inside one pass need under 0.02 deg. Speeds on the two passes match where the offset is largest
+  (9.4 and 9.4 m/s at 2386/3330, 0.63 m across), so a clock offset between scans and poses does not explain it
+- Cause: the check assumed the KITTI ground truth agrees with itself at the revisit to well under 0.1 m. It does not:
+  the two passes are up to about 1 m apart, and a rigid fit absorbs the growing offset as a 0.43 deg rotation. The
+  bound was set on a false premise about the reference, not on the apparatus
+- Effect on the chapter: the "ground-truth map" is a reference with about 1 m of internal inconsistency at the
+  revisit; double-wall offsets below that floor cannot be measured on this street
+- Hours: about 0.5 h. Detectable at: the first smoke run (no commits)
+- Status: open
+
+## M2: double-wall offset of the dead-reckoning map
+
+- Found: first smoke run, 2026-12-17. Dead reckoning: measured 1.197 m, predicted 7.115 m. LiDAR odometry in the same
+  check: measured 4.635 m, predicted 4.515 m, within its bound
+- Test that found the cause: the same pass maps registered with the correspondence distance staged from 12 m down
+  (12, 6, 3, 1, 0.4 m) instead of from 3 m: 6.912 m (stride 20) and 6.918 m (stride 5), against 7.115 m predicted
+- Cause: the measurement's ICP started at a 3 m correspondence distance, smaller than the 7 m offset it had to
+  measure, and converged to a local minimum. The check's procedure, not the prediction, was wrong
+- Status: open. A post hoc record with the wider capture range is in `validate.py` (P2), labelled as such
+
+## T0 (post hoc): the ORB-SLAM3 result file
+
+- Found: inspecting `v1/results/orb_slam3_kitti_00/result.json` before building anything from it (2026-12-17)
+- Test: 4480 poses whose rotations are all exactly the identity; translation steps of a constant 3.3 mm in x; a path
+  of 14.9 m against 3724 m for KITTI 00; `execution_time_seconds` 0.0. It is a placeholder written by a stub, not an
+  ORB-SLAM3 run
+- Effect: the chapter uses LiDAR odometry (Open3D ICP) as its estimated trajectory instead
+- Status: open
+
+## Self-correction (not a check): the cause of the low LiDAR-odometry IoU
+
+- Claim I drafted into the chapter before testing it: the odometry map scores far below dead reckoning at a similar
+  ATE because of tilt (1.71 deg RMS against 0.04 deg)
+- Test: rebuild the odometry map with the ground truth's roll and pitch. IoU 0.103 -> 0.107; the claim was wrong
+- Second test: also give it the true height (vertical RMS error 1.63 m against 0.05 m for dead reckoning). IoU 0.300,
+  Chamfer 0.333 m, in line with dead reckoning (0.295, 0.400 m). The chapter text states this result
+- Both are diagnostics in `validate.py`, not pass/fail checks

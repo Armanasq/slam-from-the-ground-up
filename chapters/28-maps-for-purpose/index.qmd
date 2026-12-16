@@ -1,0 +1,480 @@
+
+# Maps for a purpose {#sec-maps-for-purpose}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status: {{< var ch28.status >}}. M1 failed because the KITTI ground truth is not consistent with itself where the car
+revisits a street (@sec-gt-revisit); M2 because the ICP that measures a double wall could not reach one several metres
+wide. T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found by a further
+test and is in `ledger.md`.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- pick a map representation from the question the map has to answer, and estimate its memory before building it
+- build a 3D occupancy map from LiDAR scans and poses with the log-odds update and a voxel traversal
+- compare two maps by occupied-voxel IoU and Chamfer distance, and find where along a route they disagree
+- predict how far a heading error moves a wall at a given range, and find the double wall it leaves at a revisit
+:::
+
+## The question comes first
+
+A SLAM system's map serves the system's own localisation, but whoever uses the output usually wants something else.
+Gao and Zhang list five uses: localisation, navigation, obstacle avoidance, reconstruction and interaction, and note
+that the requirements on the pose are much the same for all of them while the requirements on the map differ
+[@gao2021slam, pdf pp. 278–279]. The SLAM Handbook makes the same point for dense maps: the choice of representation
+hinges on the sensors and on the downstream task [@carlone2026handbook, pdf p. 135], and the question of what the
+robot must do with the map should be settled before the representation [@carlone2026handbook, pdf p. 161].
+
+This chapter makes that concrete on one stretch of KITTI 00: frames {{< var ch28.first_frame >}} to
+{{< var ch28.last_frame >}}, {{< var ch28.length_m >}} m of driving that closes one loop, mapped with every
+{{< var ch28.stride >}}th Velodyne scan ({{< var ch28.n_used >}} scans, returns between {{< var ch28.rmin_m >}} and
+{{< var ch28.rmax_m >}} m). Three users ask three questions of it.
+
+| Use | Question | What answers it | What it cannot answer |
+|---|---|---|---|
+| localisation | where am I on this street? | landmarks with descriptors, or a point cloud for ICP | whether the space between the points is free |
+| planning | may the car drive through this cell? | occupancy: occupied, free or unknown | where a surface is to better than one voxel |
+| inspection | where exactly is this façade? | points, surfels, a TSDF or a mesh at fine resolution | free space far from the surface |
+
+The table's last column is the useful one. A point cloud and a mesh describe surfaces; they cannot tell space seen to
+be empty from space never seen, and every occupancy method can [@carlone2026handbook, pdf p. 161]. A planner that
+treats unknown space as free will drive into whatever the sensor never looked at. In the other direction, an occupancy
+voxel says nothing finer than its own size, and implicit surfaces such as a TSDF give smooth, sub-voxel surfaces but
+tend to lose thin obstacles [@carlone2026handbook, pdf p. 142].
+
+![The same stretch three ways. Left: the integrated LiDAR returns placed with ground-truth poses. Middle: a 2D planning
+grid cut from the 3D occupancy map between 0.3 and 2.0 m above the road, with occupied, free and never-observed cells
+told apart. Right: stereo ORB landmarks from keyframes every 10th frame, the kind of map a feature-based system
+relocalises in. The dashed line is the route.](figures/representations.png){#fig-representations}
+
+What each costs on this stretch, for the ground-truth map (@fig-representations):
+
+| Map, memory in MB | 0.2 m | 0.4 m | 0.8 m |
+|--------------------------|------:|------:|------:|
+| points, one per voxel (12 B) | {{< var ch28.mem_points_02_MB >}} | {{< var ch28.mem_points_04_MB >}} | {{< var ch28.mem_points_08_MB >}} |
+| occupancy, dense box (4 B per cell) | {{< var ch28.mem_dense_02_MB >}} | {{< var ch28.mem_dense_04_MB >}} | {{< var ch28.mem_dense_08_MB >}} |
+| occupancy, sparse list (12 B per observed voxel) | {{< var ch28.mem_sparse_02_MB >}} | {{< var ch28.mem_sparse_04_MB >}} | {{< var ch28.mem_sparse_08_MB >}} |
+| occupancy, pruned octree | {{< var ch28.mem_octree_02_MB >}} | {{< var ch28.mem_octree_04_MB >}} | {{< var ch28.mem_octree_08_MB >}} |
+| 2D planning grid (1 B per cell) | {{< var ch28.mem_grid2d_02_MB >}} | {{< var ch28.mem_grid2d_04_MB >}} | {{< var ch28.mem_grid2d_08_MB >}} |
+
+For scale: the raw scans of every frame of the stretch occupy {{< var ch28.mem_raw_MB >}} MB on disk and the
+{{< var ch28.n_used >}} integrated scans {{< var ch28.mem_used_MB >}} MB. The landmark map holds
+{{< var ch28.n_landmarks >}} stereo points within 50 m from {{< var ch28.n_keyframes >}} keyframes,
+{{< var ch28.mem_landmarks_MB >}} MB at 12 B of position and a 32-byte descriptor each, before any merging of repeated observations, so
+that size is an upper bound. It is no larger than the coarse occupancy map and answers a different question.
+
+The dense and octree rows use Hornung et al.'s formulas: 4 B per cell of the bounding box for the grid, and 80 B per
+inner node and 16 B per leaf for the tree on a 64-bit machine [@hornung2013octomap, eqs. 8 and 9, pdf pp. 8 and 11].
+The dense array grows with the box, not with what was seen. The pruned octree beats it at every voxel size here, which
+is the comparison Hornung et al. make [@hornung2013octomap, pdf p. 11], but it comes out larger than the sparse list.
+A block prunes only when all eight children hold the same clamped value, and a voxel crossed by four beams or fewer
+has not reached the clamp, so most of this map stays at leaf level, 16 B a node against the list's 12. What the tree
+buys is queries at coarser resolutions by stopping the descent early [@hornung2013octomap, pdf p. 8], which a flat list
+cannot answer.
+
+KinectFusion's finest volume, $512^3$ voxels over 3 m [@newcombe2011kinectfusion, pdf p. 9], has
+{{< var ch28.kf_voxel_mm >}} mm voxels. A dense TSDF at that resolution over this stretch's bounding box, with a 4-byte
+value and a 4-byte weight per voxel, would need about {{< var ch28.kf_dense_TB >}} TB. That is why large-scale
+volumetric systems store voxels sparsely, in hashed blocks or trees [@carlone2026handbook, pdf pp. 149–150, 155].
+
+The occupancy map also answers a question the point cloud cannot. Of the {{< var ch28.hit_voxels >}} voxels that some
+return hit at 0.4 m, {{< var ch28.cleared_voxels >}} ({{< var ch28.cleared_pct >}} %) end the run free because later
+beams passed through them. Some are cars and people that moved; others are thin structure and surfaces seen at a
+grazing angle that later beams cut through. The lab does not separate the two. The accumulated point cloud keeps all of
+them, and Gao and Zhang name moving objects as the reason a point cloud is a poor map for navigation
+[@gao2021slam, pdf p. 304].
+
+## Occupancy from beams
+
+### The update
+
+Each voxel $m$ holds the probability that it is occupied given every measurement so far, $p(m \mid z_{1:t})$. Two
+assumptions make that cheap to update: voxels are independent of each other, and given the state of $m$ each
+measurement is independent of the earlier ones [@carlone2026handbook, pdf p. 140]. Bayes' rule then gives, for the
+odds $o = p/(1-p)$,
+
+$$
+o(m \mid z_{1:t}) = o(m \mid z_{1:t-1})\;\frac{p(m \mid z_t)}{1 - p(m \mid z_t)}\;\frac{1 - p(m)}{p(m)} ,
+$$
+
+and in log-odds $l = \log o$ the product becomes a sum:
+
+$$
+l(m \mid z_{1:t}) = l(m \mid z_{1:t-1}) + l(m \mid z_t) - l(m) .
+$$ {#eq-logodds}
+
+The term $l(m \mid z_t)$ is the inverse sensor model: what one measurement alone says about one voxel. $l(m)$ is the
+prior. With a prior of 0.5 it is zero, which is why the Handbook's eq. (5.6) [@carlone2026handbook, pdf p. 140] and
+OctoMap's eq. (2) [@hornung2013octomap, pdf p. 5] show only two terms; with any other prior it has to stay. Gao and
+Zhang's eq. (11.18) writes the left side at time $t+1$ and the previous estimate at $t-1$ [@gao2021slam, pdf p. 305],
+which skips a step; the indices in @eq-logodds are the consistent ones.
+
+For a LiDAR beam the inverse sensor model has two values, one for the voxel where the beam ended and one for every
+voxel it crossed. OctoMap uses $p = 0.7$ and $p = 0.4$, which are $l_\text{occ} = 0.85$ and $l_\text{free} = -0.4$, and
+clamps every value to $[-2, 3.5]$, probabilities 0.12 and 0.97 [@hornung2013octomap, pdf p. 10]. The two numbers are
+likelihood ratios when the prior is 0.5: a hit is $0.7/0.3 = 2.33$ times more likely in an occupied voxel than in a
+free one, and a beam passing through is $0.4/0.6$ as likely in an occupied voxel. A hit outweighs a crossing about two
+to one, so a voxel hit once and crossed once still reads occupied ($0.85 - 0.4 > 0$).
+
+The clamp decides how fast the map can change its mind. From the upper bound, a voxel needs $\lceil 3.5/0.4 \rceil = 9$
+crossing beams before it reads free; from the lower bound, $\lceil 2/0.85 \rceil = 3$ hits before it reads occupied.
+Without the clamp, the time a voxel needs to change state grows with the number of times it was observed the other
+way [@hornung2013octomap, pdf p. 5]: with these values a voxel hit $k$ times needs about $0.85k/0.4 \approx 2.1k$
+crossing beams, so a car parked through a long recording would take more than twice as long to leave the map. `tests/test_maps.py` checks these counts by hand.
+
+```{.python filename="slamkit/maps.py"}
+    def integrate(self, hit, free):
+        """eq-logodds: l <- clamp(l + L_OCC) for hit voxels, clamp(l + L_FREE) for crossed voxels."""
+        keys = np.concatenate([hit, free])
+        dl = np.concatenate([np.full(len(hit), L_OCC), np.full(len(free), L_FREE)]).astype(np.float32)
+        o = np.argsort(keys)
+        keys, dl = keys[o], dl[o]
+        i = np.searchsorted(self.keys, keys)
+        old = i < len(self.keys)
+        old[old] = self.keys[i[old]] == keys[old]
+        prev = np.zeros(len(keys), np.float32)
+        prev[old] = self.l[i[old]]
+        new_l = np.clip(prev + dl, L_MIN, L_MAX)
+        self.l[i[old]] = new_l[old]
+        self.keys = np.insert(self.keys, i[~old], keys[~old])
+        self.l = np.insert(self.l, i[~old], new_l[~old])
+```
+
+The map is two sorted arrays, voxel keys and log-odds; a voxel never observed is absent, which is how "unknown" costs
+nothing. One more rule comes from OctoMap: within one scan, a voxel that any beam ends in is not also updated as free
+by another beam crossing it [@hornung2013octomap, pdf p. 10]. Without it, a LiDAR sweeping a road at a shallow angle
+punches holes in the road it has just measured.
+
+### Walking a beam through the grid
+
+The crossed voxels come from Amanatides and Woo's traversal, the method OctoMap uses [@hornung2013octomap, pdf p. 10].
+Write the beam as $o + t\,(p - o)$ for $t \in [0, 1]$, in units of voxels. Per axis $a$, keep the parameter
+$t_{\max,a}$ at which the beam crosses the next voxel boundary on that axis, and the parameter step between boundaries:
+
+$$
+t_{\max,a} = \frac{c_a + [d_a > 0] - o_a}{d_a}, \qquad t_{\Delta,a} = \frac{1}{|d_a|}, \qquad d = p - o ,
+$$ {#eq-dda}
+
+where $c$ is the current voxel index. Each step moves to the neighbour across the nearest boundary, the axis with the
+smallest $t_{\max}$, and adds $t_{\Delta}$ to that axis. Each step changes one index by one, so the number of steps is
+known before the loop: $\sum_a |e_a - c_a|$ for the start voxel $c$ and the end voxel $e$ (@fig-ray).
+
+![One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated
+as occupied. Each step crosses exactly one grid line.](figures/ray.png){#fig-ray width=60%}
+
+A Python loop over every beam and every voxel is slow, so `slamkit` advances all beams of a scan together, one array
+operation per boundary crossing. The guard `cur == e` stops a beam stepping past its end voxel on an axis it has
+finished, which floating-point ties could otherwise cause.
+
+```{.python filename="slamkit/maps.py"}
+    while len(n):
+        out.append(pack(cur))
+        tm = np.where(cur == e, np.inf, t_max)  # never step past the end voxel
+        ax = np.argmin(tm, 1)
+        r = np.arange(len(ax))
+        cur[r, ax] += step[r, ax]
+        t_max[r, ax] += t_delta[r, ax]
+```
+
+The lab checks the traversal three ways, none of which uses its own code: against brute-force sampling of 200 random
+segments at 50,001 points each, on a toy room whose walls lie on known voxel centres, and the occupied voxel set
+against Open3D's `VoxelGrid` on the same points (see the lab section). In the toy room, {{< var ch28.toy_free >}}
+voxels end free and {{< var ch28.toy_hit >}} hit, every hit on a wall plane and no free voxel outside the room.
+
+One simplification is mine, not OctoMap's: each scan casts one beam per hit voxel, to the first return in it, instead of
+one beam per return. Near the sensor, where dozens of returns share a voxel, it changes little and saves most of the work; far
+away, where returns are sparse, it changes nothing.
+
+## Building a map from a trajectory
+
+The Handbook frames dense mapping as the second step: solve for the trajectory, then build the map given it
+[@carlone2026handbook, pdf p. 135]. Whatever error the trajectory has, the map inherits. To see how, the lab builds the
+same map from three trajectories of the stretch (@fig-trajectories):
+
+- the KITTI ground truth, which this course takes as the truth (chapter 00)
+- LiDAR odometry: point-to-plane ICP of each scan onto the previous one with Open3D, chained; no loop closure
+- dead reckoning as in chapter 00: the true relative motions with a heading error of {{< var ch28.dr_sig_deg >}}° per
+  frame added
+
+Each estimate is aligned to the ground truth in SE(3) before mapping (chapter 02), so the maps can be compared in one
+frame and the trajectory scores below describe the same poses the maps were built from.
+
+The plan for this chapter named an ORB-SLAM3 result file from an earlier project as the estimated trajectory. It
+failed a screen before any map was built from it: {{< var ch28.orb_n >}} poses whose rotations are all exactly the identity, steps of a constant {{< var ch28.orb_step_mm >}} mm, and a path
+of {{< var ch28.orb_path_m >}} m for a sequence 3.7 km long. It is a placeholder written by a stub, not an ORB-SLAM3
+run. Check that a trajectory moves like the vehicle before building anything on it.
+
+![The stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through
+the street first driven at the start of the stretch.](figures/trajectories.png){#fig-trajectories width=70%}
+
+| Trajectory | ATE RMSE (m) | ATE max (m) | RPE, translation (m) | RPE, rotation (°) | KITTI (%) | largest heading error (°) |
+|---|---:|---:|---:|---:|---:|---:|
+| LiDAR odometry | {{< var ch28.icp_ate_m >}} | {{< var ch28.icp_ate_max_m >}} | {{< var ch28.icp_rpe_t_m >}} | {{< var ch28.icp_rpe_r_deg >}} | {{< var ch28.icp_kitti_t_pct >}} | {{< var ch28.icp_yaw_max_deg >}} |
+| dead reckoning | {{< var ch28.dr_ate_m >}} | {{< var ch28.dr_ate_max_m >}} | {{< var ch28.dr_rpe_t_m >}} | {{< var ch28.dr_rpe_r_deg >}} | {{< var ch28.dr_kitti_t_pct >}} | {{< var ch28.dr_yaw_max_deg >}} |
+
+: Trajectory scores after SE(3) alignment (chapter 02). RPE is over 10 frames; the KITTI metric is the mean
+translation drift over segments of 100 to 800 m.
+
+### Comparing maps
+
+Two numbers compare an estimated map with the ground-truth map. The IoU of the occupied voxel sets counts voxels in
+both over voxels in either. The Chamfer distance takes the occupied voxel centres of each map, finds for every centre
+the nearest centre in the other map, and averages the two one-sided means; it is the average of what the
+reconstruction literature calls accuracy and completeness, the definition used in the
+[evaluation chapter of 3D Map Reconstruction](https://armanasq.github.io/map-reconstruction/12-evaluating-a-3d-reconstruction/)
+[@asgharpoor2026maprecon].
+
+| Trajectory | IoU at 0.2 m | IoU at 0.4 m | IoU at 0.8 m | Chamfer at 0.4 m (m) |
+|---|---:|---:|---:|---:|
+| LiDAR odometry | {{< var ch28.icp_iou_02 >}} | {{< var ch28.icp_iou >}} | {{< var ch28.icp_iou_08 >}} | {{< var ch28.icp_chamfer_m >}} |
+| dead reckoning | {{< var ch28.dr_iou_02 >}} | {{< var ch28.dr_iou >}} | {{< var ch28.dr_iou_08 >}} | {{< var ch28.dr_chamfer_m >}} |
+
+The IoU depends on the voxel size as much as on the trajectory. A wall displaced by half a voxel loses about half its
+occupied voxels to the neighbouring layer, so the same trajectory scores higher on a coarser grid. Report the voxel
+size with every IoU, and the Chamfer distance beside it, which is in metres and does not saturate.
+
+![Occupied voxels in the 0.3 to 2.0 m band: grey in both maps, blue only in the ground-truth map, orange only in
+the estimated map. A displaced wall shows as a blue line beside an orange one.](figures/disagreement.png){#fig-disagreement}
+
+Where the maps disagree is more useful than how much. The lab assigns every occupied voxel of either map to the
+nearest integrated pose and computes the IoU per pose (@fig-route). For dead reckoning the local IoU follows the pose error:
+highest in the middle of the stretch, where the SE(3) alignment leaves the poses within a few decimetres, and lowest
+at both ends, where they are off by about 4 m. The LiDAR odometry stays low along the whole route, which is the
+first hint that its error is of a different kind (next section).
+
+![Top: IoU of the occupied voxels nearest each integrated pose. Bottom: the ATE of each pose after SE(3)
+alignment. The shaded span is the second pass.](figures/route.png){#fig-route}
+
+::: {.content-visible when-format="html"}
+The interactive figure shows the planning grid for a chosen trajectory and voxel size, with the numbers that go with
+it. Compare the memory row as the voxel size halves, and the IoU as the trajectory changes.
+
+```{ojs}
+//| echo: false
+rows = FileAttachment("data/maps.json").json()
+imgs = ({
+  "ground truth|0.2": FileAttachment("figures/topview-gt-02.png"),
+  "ground truth|0.4": FileAttachment("figures/topview-gt-04.png"),
+  "ground truth|0.8": FileAttachment("figures/topview-gt-08.png"),
+  "LiDAR odometry|0.2": FileAttachment("figures/topview-icp-02.png"),
+  "LiDAR odometry|0.4": FileAttachment("figures/topview-icp-04.png"),
+  "LiDAR odometry|0.8": FileAttachment("figures/topview-icp-08.png"),
+  "dead reckoning|0.2": FileAttachment("figures/topview-dr0001-02.png"),
+  "dead reckoning|0.4": FileAttachment("figures/topview-dr0001-04.png"),
+  "dead reckoning|0.8": FileAttachment("figures/topview-dr0001-08.png")
+})
+viewof src = Inputs.radio(["ground truth", "LiDAR odometry", "dead reckoning"], {label: "trajectory", value: "dead reckoning"})
+viewof vox = Inputs.radio([0.2, 0.4, 0.8], {label: "voxel size (m)", value: 0.4})
+row = rows.find(d => d.source === src && d.voxel === vox)
+html`<table>
+<tr><td>ATE RMSE</td><td style="text-align:right">${row.ate.toFixed(2)} m</td></tr>
+<tr><td>IoU with the ground-truth map</td><td style="text-align:right">${row.iou.toFixed(3)}</td></tr>
+<tr><td>Chamfer distance</td><td style="text-align:right">${row.chamfer.toFixed(3)} m</td></tr>
+<tr><td>observed voxels</td><td style="text-align:right">${row.known.toLocaleString()}</td></tr>
+<tr><td>memory: sparse / pruned octree / dense</td><td style="text-align:right">${row.sparse_MB} / ${row.octree_MB} / ${row.dense_MB} MB</td></tr>
+</table>`
+Plot.plot({
+  width: 640, height: 220, marginRight: 120, x: {label: "voxel size (m)", ticks: [0.2, 0.4, 0.8]}, y: {label: "IoU", domain: [0, 1]},
+  color: {legend: true},
+  marks: [
+    Plot.line(rows, {x: "voxel", y: "iou", stroke: "source", strokeDasharray: d => d.source === "LiDAR odometry" ? "4,3" : null}),
+    Plot.dot(rows, {x: "voxel", y: "iou", stroke: "source", r: 3}),
+    Plot.dot([row], {x: "voxel", y: "iou", r: 8, stroke: "black"}),
+    Plot.text(rows.filter(d => d.voxel === 0.8), {x: "voxel", y: "iou", text: "source", dx: 8, textAnchor: "start"})
+  ]
+})
+imgs[`${src}|${vox}`].image({style: "max-width: 100%"})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![IoU with the ground-truth map and octree memory against voxel size, for the three trajectories.](figures/iou-memory.png){#fig-iou-memory}
+:::
+
+### Map error against trajectory error
+
+To relate the two, the lab repeats dead reckoning with three heading-noise levels and adds the LiDAR odometry
+(@fig-map-vs-ate). At {{< var ch28.sweep1_sig_deg >}}°, {{< var ch28.sweep2_sig_deg >}}° and
+{{< var ch28.sweep3_sig_deg >}}° per frame the ATE is {{< var ch28.sweep1_ate_m >}}, {{< var ch28.sweep2_ate_m >}}
+and {{< var ch28.sweep3_ate_m >}} m and the IoU at 0.4 m is {{< var ch28.sweep1_iou >}}, {{< var ch28.sweep2_iou >}}
+and {{< var ch28.sweep3_iou >}}.
+
+![Occupied-voxel IoU (left) and Chamfer distance (right) of each map against the ATE of the trajectory that built it,
+at 0.4 m voxels.](figures/map-vs-ate.png){#fig-map-vs-ate}
+
+The LiDAR odometry breaks the pattern. Its ATE, {{< var ch28.icp_ate_m >}} m, is close to dead reckoning's
+{{< var ch28.dr_ate_m >}} m, yet its IoU is {{< var ch28.icp_iou >}} against {{< var ch28.dr_iou >}}. My first guess
+was tilt: the odometry's heading error is {{< var ch28.icp_yaw_rms_deg >}}° RMS, about dead reckoning's
+{{< var ch28.dr_yaw_rms_deg >}}°, but its tilt, the angle between the estimated and the true vertical, is
+{{< var ch28.icp_tilt_rms_deg >}}° RMS against {{< var ch28.dr_tilt_rms_deg >}}°, since this dead reckoning perturbs
+heading only. The test refuted it: rebuilt with the ground truth's roll and pitch, keeping its own position and
+heading, the odometry map scores {{< var ch28.icp_level_iou >}}. The second test found the cause. Scan-to-scan ICP
+drifts in height, {{< var ch28.icp_vert_rms_m >}} m RMS against dead reckoning's {{< var ch28.dr_vert_rms_m >}} m, and a
+map raised or lowered by several voxels no longer overlaps the reference anywhere on the road. Given the true height as
+well, the odometry map scores an IoU of {{< var ch28.icp_lh_iou >}} and a Chamfer distance of
+{{< var ch28.icp_lh_chamfer_m >}} m, in line with dead reckoning. ATE adds the vertical error to the horizontal one,
+but the map treats them differently: a vertical offset moves every road voxel, while a horizontal one leaves a flat road
+on itself and moves mainly the walls.
+
+ATE alone does not set the map error, because ATE scores positions and a map point is not where the vehicle was; it is
+a range away, along a direction the rotation error decides. The next section works this out.
+
+## What a heading error does to a wall
+
+Let the pose of the sensor at one scan be off by a small position error $\delta p$ and a small heading error
+$\delta\psi$ about the vertical. A return from a wall at $x$, seen from the sensor at $p$, is placed at
+
+$$
+\hat x = x + \delta p + \delta\psi\, \hat z \times (x - p) ,
+$$ {#eq-wall-shift}
+
+to first order. The heading term grows with the range $r = |x - p|$ and points across the line of sight. At 30 m, a
+heading error of 1° moves the wall by $30 \times 0.01745 = 0.52$ m: more than one voxel at 0.4 m, and two and a half
+at 0.2 m. A position error the size of the ATE moves it by the ATE. With LiDAR returns out to 50 m, a tenth of a degree
+of heading costs as much map accuracy as 5 to 9 cm of position.
+
+Two details of @eq-wall-shift matter in a real map. The heading term is perpendicular to the line of sight, so a wall
+seen head-on slides along itself and looks unchanged, while a façade seen at a grazing angle down the street moves by
+the full $r\,\delta\psi$. And for a rigid offset $(\Delta p, \Delta\psi)$ between two copies of a map, the displacement
+over a horizontal circle of radius $r$ around the sensor has RMS $\sqrt{|\Delta p|^2 + r^2\Delta\psi^2}$, because the
+cross term averages to zero around the circle. The lab measures that RMS at $r = 30$ m.
+
+The lab checks the derivation first on a known answer. It takes the ground-truth poses, turns every pose of the second
+pass through the revisited street by 1.0° about the vertical axis through the middle pose of that pass, maps each pass
+separately at 0.2 m, and registers the second pass's occupied voxels onto the first with ICP. The predicted RMS
+displacement at 30 m is {{< var ch28.m1_pred_m >}} m. The map gives {{< var ch28.m1_meas_m >}} m, outside the
+pre-registered ±0.10 m, and the control without any injected error gives {{< var ch28.m1_control_m >}} m where the
+check expected less than 0.10 m. Check M1 failed.
+
+### The reference disagrees with itself {#sec-gt-revisit}
+
+The failure was in the control, so the test went to the reference. I registered raw scans of the two passes onto each
+other, {{< var ch28.gtx_pairs >}} pairs of nearest frames, each placed with its ground-truth pose, with Open3D's ICP and
+no code from this chapter. If the KITTI poses were consistent the corrections would be near zero, as they are for two
+consecutive scans of one pass. They are not: along the second pass the correction grows to
+{{< var ch28.gtx_across_max_m >}} m across the street, {{< var ch28.gtx_along_max_m >}} m along it and
+{{< var ch28.gtx_up_max_m >}} m vertically, while the heading never differs by more than {{< var ch28.gtx_yaw_max_deg >}}°.
+The car's speed is the same on both passes where the offset is largest, so a clock offset between scans and poses does
+not explain it. A rigid fit of one pass onto the other absorbs an offset that grows along the street as a rotation,
+which is the control's rotation of a few tenths of a degree.
+
+So the ground-truth map of this street holds a double wall of its own, up to about a metre, and the pre-registered
+bound assumed the reference was consistent to 0.1 m. The injected degree itself was recovered: the difference between
+the injected and control rotations is {{< var ch28.p1_dyaw_deg >}}°, a post hoc record (P1), not a pre-registered
+check. Chapter 00 quoted the KITTI ground truth as accurate to better than 10 cm; at this revisit, its consistency is
+an order of magnitude worse. Any map error below that floor cannot be measured on this street.
+
+## The double wall
+
+The car drives the street of frames {{< var ch28.passA >}} again at frames {{< var ch28.passB >}}, after
+{{< var ch28.revisit_path_m >}} m of driving. With dead reckoning the second pass carries every heading error
+accumulated on the way round, and every wall of the street appears twice (@fig-double-wall). Gao and Zhang describe
+the same effect for a chair seen in two RGB-D frames and call it a ghost shadow [@gao2021slam, pdf pp. 307–308].
+
+![The revisited street at 0.2 m, occupied voxels in the 0.3 to 2.0 m band. Grey: in both passes; blue: first pass
+only; orange: second pass only. The cross marks the pivot used for the 30 m circle. Left: ground truth, whose two
+passes are themselves offset by up to about a metre (@sec-gt-revisit).
+Middle: ground truth with the second pass turned by 1°, which adds about half a metre at 30 m to that offset. Right: dead reckoning, a
+double wall several metres apart.](figures/double-wall.png){#fig-double-wall}
+
+@eq-wall-shift predicts the offset between the copies from the trajectory alone. If $E_k = T_{\text{est},k}
+T_{\text{gt},k}^{-1}$ is the error of the sensor pose at scan $k$, a point seen at scan $k$ lands at $E_k x$, and the
+transform that moves the second copy onto the first is $E_a E_b^{-1}$ for scans $a$ and $b$ of the two passes. For
+dead reckoning, between the middle of the second pass and the nearest scan of the first, the relative heading error is
+{{< var ch28.m2_dr_dyaw_deg >}}° and the position offset {{< var ch28.m2_dr_dp_m >}} m, a predicted RMS offset at 30 m
+of {{< var ch28.m2_dr_pred_m >}} m. For the LiDAR odometry the prediction is {{< var ch28.m2_icp_pred_m >}} m and ICP on
+the two maps measures {{< var ch28.m2_icp_meas_m >}} m, within the pre-registered bound.
+
+For dead reckoning the measurement gave {{< var ch28.m2_dr_meas_m >}} m, and check M2 failed. The test was to repeat the
+registration with the correspondence distance started at 12 m instead of 3 m: it then measures
+{{< var ch28.p2_dr_meas_m >}} m (post hoc record P2). The ICP in the check could not reach an offset more than twice its
+starting search radius and stopped in a local minimum. The prediction was right and the measuring instrument was too
+short-sighted, a failure worth remembering for any scan-matching loop closure: a double wall wider than the matcher's
+search radius is invisible to it. The rotations agree less well than the offsets (measured
+{{< var ch28.p2_dr_dyaw_deg >}}° against {{< var ch28.m2_dr_dyaw_deg >}}° predicted). The likely reason, not tested here, is that
+dead-reckoning heading also drifts within each pass, so neither copy is rigid and one rotation fits them only on average.
+
+A double wall is what a loop closure exists to remove. The trajectory can be corrected by a pose graph (chapters 15
+and 16), but a map built from the old poses still holds both copies. The Handbook notes that dense maps are deformed
+or rebuilt when a loop closes, and that explicit representations such as points and surfels deform more easily than
+voxel grids [@carlone2026handbook, pdf p. 163]. For an occupancy grid the usual answer is to keep the scans and their
+pose-graph nodes and reintegrate.
+
+## A short film of the map being built
+
+::: {.content-visible when-format="html"}
+{{< video media/map-building.mp4 >}}
+
+The ground-truth map at 0.4 m, integrated scan by scan. Unknown space stays white until a beam crosses it.
+:::
+
+## Where to go deeper
+
+This chapter stops at occupancy. Surfaces at centimetre resolution, the TSDF and its weighted average
+[@curless1996volumetric, pdf p. 3; @newcombe2011kinectfusion, pdf p. 5], meshing and the evaluation of a
+reconstruction against a survey are the subject of the companion course
+[3D Map Reconstruction from Real Sensor Data](https://armanasq.github.io/map-reconstruction/)
+[@asgharpoor2026maprecon]. Its
+[chapter on accumulating a point-cloud map](https://armanasq.github.io/map-reconstruction/15-accumulating-a-point-cloud-map/)
+treats the ghosts that moving objects leave, and its outline plans chapters on occupancy, TSDF fusion and VDBFusion.
+I did not build a TSDF here: at the 0.2 to 0.8 m voxels a 50 m LiDAR map needs, its sub-voxel surface is not what a
+planner asks for, and at the centimetre voxels where it pays, the memory row above says it needs the sparse storage
+that course builds.
+
+## Lab
+
+```bash
+python -m pytest tests/test_maps.py
+python chapters/28-maps-for-purpose/validate.py --smoke
+python chapters/28-maps-for-purpose/validate.py
+```
+
+The tests check hand-built rays, the log-odds counts, the Open3D comparison and the octree counts. The full run takes
+about {{< var ch28.runtime_s >}} s on 8 processes.
+
+`validate.py` reads the stretch, runs the LiDAR odometry, builds {{< var ch28.n_used >}}-scan maps from each trajectory at
+three voxel sizes, compares them, and writes the figures, `data/maps.json` and the video. The screen of the ORB-SLAM3
+file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the first run:
+
+| Check | What is compared | Independent answer | Threshold | Outcome |
+|---|---|---|---|---|
+| R1 | traversal of 200 random segments | brute-force sampling, 50,001 points per segment | ≥ 98 % identical, none missed | pass |
+| R2 | toy room, 20,000 beams | walls on known voxel centres | hits on walls, no free voxel outside | pass |
+| O1 | voxels hit at 0.4 m over the stretch | Open3D `VoxelGrid` of the same points | symmetric difference ≤ 10⁻⁴ | pass |
+| H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | pass |
+| M1 | 1° injected into the second pass | $r\,\delta\psi$ at 30 m = 0.524 m | within 0.10 m; control below 0.10 m | fail (@sec-gt-revisit) |
+| M2 | double-wall offset, real trajectories | prediction from the pose errors, @eq-wall-shift | within 0.15 m + 25 % | fail for dead reckoning |
+| N1 | every map and trajectory | | no NaN | pass |
+| P1 (post hoc) | injected minus control rotation | −1.000° | within 0.05° | pass |
+| P2 (post hoc) | M2 for dead reckoning, search from 12 m | the M2 prediction | the M2 bound | pass |
+| T0 (post hoc) | the ORB-SLAM3 file | the ground-truth path length | within 5 % | fail |
+
+The failure shown is the double wall at the revisit (@fig-double-wall), and the one nobody planted is in the reference
+itself (@sec-gt-revisit). H1 gave {{< var ch28.h1_agree_pct >}} % agreement, with {{< var ch28.h1_unknown_pct >}} % of the held-out voxels unknown
+to the map and left out, as I read Hornung et al.'s definition.
+
+### The reader's lab
+
+`exercise.py` holds `update`, the clamped form of @eq-logodds for one voxel, and `traverse_ray`, @eq-dda for one
+beam. Fill them in and run it. It builds the ground-truth and dead-reckoning maps from {{< var ch28.ex_scans >}} scans at
+0.8 m and prints your numbers beside the book's: {{< var ch28.ex_occ_gt >}} occupied and {{< var ch28.ex_free_gt >}}
+free voxels in the ground-truth map, and an IoU of {{< var ch28.ex_iou_dr >}} between the two. With `--reference` it
+uses `slamkit` and prints "all agree", which is how the harness itself is checked. If your counts differ, compare one
+beam with `maps.traverse` and look for a step past the end voxel on an axis the beam has already finished.
+
+## Exercises
+
+1. Before running anything: with $l_\text{occ} = 0.85$, $l_\text{free} = -0.4$ and no clamp, a voxel is hit in 20 scans
+   while a car is parked in it and crossed in every scan after it leaves. How many scans until it reads free? With the
+   clamp at 3.5?
+2. A LiDAR with returns out to 80 m instead of 50 m maps the same street. By what factor does the heading term of
+   @eq-wall-shift grow at the far end, and what does that mean for the voxel size worth using?
+3. Predict the IoU between two copies of a flat wall one voxel thick, offset perpendicular to the wall by $d < v$, in
+   terms of $d/v$. Then shift the ground-truth map by 0.1 m in `validate.py` and compare at 0.2 and 0.4 m.
+4. Change the inverse sensor model to $p = 0.9$ and $p = 0.2$. Predict which voxels change state, then rebuild the
+   ground-truth map and compare H1.
+5. The planning grid treats unknown cells as neither free nor occupied. Find the unknown cells on the road in
+   @fig-representations and explain why the sensor never saw them.

@@ -1,0 +1,515 @@
+
+# Semantic maps and spatial AI {#sec-semantic}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say what each kind of semantic map stores, what it assumes about its labels, and what it costs in memory and in
+  human labelling
+- carry a camera network's labels onto LiDAR points, fuse them per voxel, and derive the fusion rule from Bayes' rule
+- predict what fusion across views can fix and what it cannot, and measure both against labels nobody tuned
+- read a reported semantic-mapping result and find out what produced its reference labels and what was tuned
+:::
+
+## What a label adds to a map
+
+A geometric map answers "is this space free?". A task such as "drive to the parking space beside the white van" also
+needs to know which occupied cells are a van. The SLAM Handbook gives three uses for labels in a map: task
+specification ("navigate to the laptop in the office"), traversability costs that differ between road, pavement and
+vegetation, and data association, because a labelled object is easier to recognise again from a new viewpoint than
+an image-gradient keypoint [@carlone2026handbook, pdf p. 470].
+
+Its chapter 16 restricts itself to closed-set labels, a fixed dictionary of 100 to 1000 classes chosen when the
+network was trained, and leaves open-set semantics to chapter 17 [@carlone2026handbook, pdf p. 471]. This chapter
+follows the same split. It is a reading chapter: four ways of putting labels into a map, each with what it assumes and
+what it costs, and then a lab on one of them, built on real data and scored against labels that a different group
+produced by hand.
+
+## Objects as landmarks
+
+The sparse approach replaces the point landmark of a factor graph with an object. The Handbook defines an
+object landmark as a tuple of a semantic category, a pose in SE(3), a scale and a shape vector
+[@carlone2026handbook, pdf p. 472]. The residual compares a detection with the object's predicted appearance, and the
+representations differ in what they compare:
+
+| shape model | measurement | residual | source |
+|---|---|---|---|
+| semantic keypoints on a deformable category model (mean shape plus PCA modes) | keypoint heatmaps from a network | reprojection error of the keypoints | pdf pp. 473–474 |
+| ellipsoid (a quadric) | bounding box | difference between the projected dual conic and the box's conic | pdf pp. 474–477 |
+| triangle mesh | segmentation mask | inverse IoU of the rendered mesh and the mask, through a differentiable rasteriser | pdf pp. 477–478 |
+| signed distance function from a decoder with a per-object shape code | range points near the object | predicted against measured distance | pdf pp. 480–482 |
+
+All four assume a category-level prior learned offline: a mean shape and its modes, or a decoder trained on many
+instances of the category, with only the pose, scale and shape code estimated online [@carlone2026handbook,
+pdf p. 482]. An object outside the trained categories has no model to fit.
+
+The cost is in the discrete variables. Once the class of each landmark and the association of each detection are
+unknowns, the MAP problem is non-convex as before and also combinatorial: in the worst case one continuous problem per
+assignment of the discrete states [@carlone2026handbook, pdf pp. 483–484]. The practical answers trade optimality for
+time. DC-SAM alternates between the discrete and the continuous variables; Bowman et al. run expectation maximisation
+with soft associations; multi-hypothesis solvers prune a search tree [@carlone2026handbook, pdf p. 486]. Each can
+converge to a wrong association with confidence, and none comes with a certificate. What the sparse map buys is size,
+a pose, a scale and a shape vector per object, and an interface that suits manipulation, where dense maps suit
+free space and traversability
+[@carlone2026handbook, pdf p. 498].
+
+## Dense metric-semantic maps {#sec-semantic-dense}
+
+The dense approach keeps the occupancy or distance map of chapter 28 and gives every element a distribution over
+classes. For voxels the Handbook generalises log-odds occupancy to $K + 1$ classes, with free space as class 0 and
+each cell storing the vector of log-ratios against it. A range-category measurement adds an observation log-odds
+vector to every cell its ray touches [@carlone2026handbook, pdf pp. 489–491]:
+
+$$
+h_{t+1,i} = h_{t,i} + \sum_{z \in Z_{t+1}} l_i(z).
+$$ {#eq-multiclass-logodds}
+
+The observation model $l_i$ has to be chosen. The Handbook's example is piecewise constant along the ray, with
+parameter vectors set "through manual tuning" or learned from data [@carlone2026handbook, pdf p. 491]. Those vectors
+decide how fast a cell changes its mind, so a reported dense map always carries a tuning choice.
+
+The memory cost is linear in the number of classes per cell. An octree recovers some of it by merging children with
+equal log-odds, but the chance that eight cells agree on a whole vector of class log-odds falls as the number of
+classes grows, so implementations clamp the log-odds and keep only the few most likely classes per cell
+[@carlone2026handbook, pdf pp. 492–493]. A second cost appears at loop closure: a voxel grid cannot be bent to follow
+a corrected trajectory without removing and re-integrating the old measurements. Meshes can, which is why the PGMO
+approach attaches a deformation graph to the mesh and the trajectory and solves both as one pose graph [@carlone2026handbook,
+pdf pp. 495–498].
+
+Two systems show how the label update is done in practice. SemanticFusion keeps a class distribution per surfel and
+multiplies in each new network output, then renormalises [@mccormac2017semanticfusion, pdf p. 3, eq. 1]. Kimera
+builds, for each bundle of rays, a vector of label frequencies and applies a Bayesian update along the ray near the
+surface only [@rosinol2020kimera, pdf p. 4]. On LiDAR, SuMa++ lowers a surfel's confidence when its label conflicts
+with new observations, and Chen et al. found that removing every potentially moving class from the map was worse
+than removing only the surfels whose labels conflict, because parked cars help ICP [@carlone2026handbook,
+pdf pp. 487–488].
+
+## 3D scene graphs
+
+A scene graph stores symbols once instead of in every voxel. The Handbook makes the memory argument with two orders:
+$O(L\,V/\delta^3)$ for $L$ symbols stored in voxels of size $\delta$ over a volume $V$, against
+$O(V/\delta^3 + N_\text{objects} + N_\text{rooms} + \dots)$ when objects, rooms and buildings become nodes of a graph
+whose edges record containment [@carlone2026handbook, pdf p. 500]. A graph whose layers satisfy three conditions
+(one parent per node, edges only between adjacent layers, disjoint children) has a treewidth bounded by that of its
+largest set of siblings, which is what makes inference on it tractable [@carlone2026handbook, pdf p. 501].
+
+Armeni et al. introduced the layered form with four layers: building, rooms, objects and cameras
+[@armeni2019scenegraph, pdf p. 4]. Hydra builds one online: objects come from Euclidean clustering of the labelled
+mesh vertices of each class, and places are obstacle-free nodes sparsified from a generalised Voronoi diagram of the
+distance field, later grouped into rooms [@hughes2022hydra, pdf pp. 3–4].
+
+What a scene graph assumes is a layer structure written by a person. The Handbook says so: the layers are usually
+hard-coded, and outdoors they are hard to define at all [@carlone2026handbook, pdf p. 504]. A road has no rooms. The
+lab below builds the two lowest layers outdoors and says what is missing.
+
+## Open-vocabulary maps
+
+A closed-set map can only answer questions in its training vocabulary. Open-vocabulary maps store, instead of a
+class, a feature vector from a model trained to align images and text, such as CLIP, and answer a text query by
+cosine similarity between the query's text embedding and every map element [@carlone2026handbook, pdf pp. 517–519].
+ConceptFusion fuses per-pixel features into each map point with a running weighted average whose weight falls with the
+pixel's distance from the image centre [@carlone2026handbook, pdf p. 518], the dense counterpart of
+@eq-multiclass-logodds with averaging in place of a Bayesian update.
+
+Three assumptions sit under these maps. The Handbook's treatment assumes posed RGB-D frames of a static scene, so the
+geometry comes from an upstream SLAM system [@carlone2026handbook, pdf pp. 516–517]. An open-vocabulary detector
+queried while the map is built does not make the map open: the vocabulary is fixed at that moment
+[@carlone2026handbook, pdf p. 510]. And the right object granularity depends on the task, a piano being one object
+to move and ninety to play [@carlone2026handbook, pdf pp. 527–528].
+
+The costs are memory and evaluation. A CLIP ViT-L/14 embedding has 768 numbers, which is why LangSplat trains a
+per-scene autoencoder down to 3 and object maps keep one feature per object [@carlone2026handbook, pdf pp. 520,
+526–527]. Evaluation is the deeper problem: with no fixed label set there is no confusion matrix, and queries with
+negation ("something to drink other than a soda can") still score the soda can highest [@carlone2026handbook,
+pdf p. 522].
+
+| representation | per element | assumes | memory | the hard part |
+|---|---|---|---|---|
+| objects as landmarks | class, pose, scale, shape code | a trained category model; known association | tens of numbers per object | discrete variables make MAP combinatorial |
+| dense voxels, surfels, mesh | class log-odds or frequencies | a tuned observation model; independent views | linear in classes, per cell | loop closures need re-integration or a deformable mesh |
+| 3D scene graph | nodes with attributes, typed edges | layers chosen by a person | sum of the layer sizes | layers outdoors; consistency after loop closure |
+| open-vocabulary | a 512 to 768-dimensional feature | posed RGB-D, static scene | the feature size per element, unless compressed | no confusion matrix; negation and granularity |
+
+## Questions to ask of a reported result {#sec-semantic-questions}
+
+A semantic-mapping paper reports a number such as "accuracy 94 %". Before comparing it with anything, find out five
+things.
+
+What produced the reference labels, and what did they cost? SemanticKITTI's point labels took over 1,400 hours of
+annotation plus 10 to 60 minutes of verification per 100 m tile, 1,700 hours in total, at 4.5 hours per residential
+tile and 1.5 per highway tile [@behley2019semantickitti, pdf p. 4]. Armeni et al. timed their own pipeline: fully
+automatic labelling reached an AP of 0.389 at no human cost, and manual verification brought it to 0.97 for 3 h 18 min
+per building model, against 12 h 44 min for fully manual 2D annotation [@armeni2019scenegraph, pdf p. 7]. Labels
+that cheap usually come from a second network, and then the score measures agreement between two networks.
+
+Is the reference independent of the system? Kimera's semantic evaluation uses a simulator's ground-truth 2D
+segmentation as input, "to avoid biasing the results towards a particular 2D semantic segmentation method"
+[@rosinol2020kimera, pdf p. 6]. Its accuracy above 94 % therefore measures the 3D fusion alone and says nothing about
+what a real network would give. Hydra scores its objects and places against a scene graph built in batch by Kimera
+from ground-truth poses [@hughes2022hydra, pdf p. 7]: a comparison with another system, not with human labels. Both
+choices are reasonable and stated in the papers; a reader who quotes the number without them quotes a different
+claim.
+
+How is a label error counted? Per-point accuracy is dominated by the most common class. In this chapter's lab
+background is {{< var ch30.pts_background_pct >}} % of the scored points, so a map that called everything background
+would score {{< var ch30.pts_background_pct >}} % overall. Per-class accuracy, IoU and the number of independent
+objects behind each class are the numbers to ask for.
+
+What was tuned, and on which data? Observation models are hand-tuned or learned [@carlone2026handbook, pdf p. 491].
+Hydra's object-matching radius differs per scene and was set to roughly the mean trajectory error of each scene
+[@hughes2022hydra, pdf p. 7]. In this chapter the voxel size, the frame stretch and the class mapping were chosen by
+me; the stretch was chosen on the SemanticKITTI labels before the network was run, and the class mapping before
+any score was computed.
+
+Did the views differ? Fusion helps only when views give different errors. SemanticFusion's gain on NYUv2 was about
+half its gain on a dataset recorded to cover a room from many directions, which the authors put down to the mostly
+rotational camera paths of NYUv2 [@mccormac2017semanticfusion, pdf p. 5]. The lab below measures how far this holds
+on a car driving down a street.
+
+## A semantic voxel map of KITTI 00 {#sec-semantic-lab}
+
+The lab builds the dense kind of map of @sec-semantic-dense and checks it against labels that came from somewhere else.
+A camera network labels the images, the labels are carried onto the Velodyne points with chapter 1's calibration,
+the points go into a voxel map with the ground-truth poses, and the labels are fused per voxel. SemanticKITTI gives
+every Velodyne point of KITTI's odometry sequences a label drawn by hand in 3D [@behley2019semantickitti, pdf p. 1],
+so every point can be scored before and after fusion. Its labels are distributed separately from KITTI, under CC
+BY-NC-SA, without registration; `slamkit.semantic.fetch_semantickitti` pulls only sequence 00's files out of the
+179 MB archive with HTTP range requests, into `$SLAM_EXTRA`.
+
+### The network and what it can say
+
+The network is torchvision's DeepLabV3-ResNet101 with the `COCO_WITH_VOC_LABELS_V1` weights. Its metadata says what
+it was trained on: a subset of COCO, using only the 20 categories that Pascal VOC also has, plus background, and its
+reported scores are an mIoU of 67.4 and a pixel accuracy of 92.4 on COCO's validation images with the same labels
+[@torchvisionsegmentation]. None of that is street scenery from a car roof. VOC has no road, building or vegetation,
+so to this network almost everything in KITTI is background. The course therefore scores five classes that both
+label sets can express, with the mapping fixed before any score was computed:
+
+| course class | network output (VOC) | SemanticKITTI classes |
+|---|---|---|
+| background | background and the 14 VOC classes not listed below | road, parking, sidewalk, other-ground, building, fence, other-structure, lane-marking, vegetation, trunk, terrain, pole, traffic-sign, other-object |
+| car | car | car, moving car |
+| other-vehicle | bus, train | bus, on-rails, truck, other-vehicle, and their moving forms |
+| two-wheeler | bicycle, motorbike | bicycle, motorcycle, bicyclist, motorcyclist, and their moving forms |
+| person | person | person, moving person |
+
+SemanticKITTI's own unlabeled and outlier points ({{< var ch30.unscored_pct >}} % of the points in view) are not
+scored. Two definitions differ between the label sets and the mapping cannot reconcile them. SemanticKITTI labels a
+rider and the bicycle together as bicyclist [@behley2019semantickitti, pdf p. 3], while a VOC network calls the
+rider a person. And SemanticKITTI's car includes vans with a continuous body, its truck includes vans with a separate
+cabin, and other-vehicle includes caravans and trailers [@behley2019semantickitti, pdf p. 13]; VOC has no truck or
+trailer at all.
+
+The stretch is frames {{< var ch30.first >}} to {{< var ch30.last >}} of KITTI 00, {{< var ch30.path_m >}} m of
+residential streets. It was chosen on the SemanticKITTI labels alone, before the network had been run, as the
+1000-frame window with the most two-wheelers.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+The stretch holds {{< var ch30.car_instances >}} cars but only {{< var ch30.tw_instances >}} two-wheelers,
+{{< var ch30.person_instances >}} people and {{< var ch30.ov_instances >}} other vehicles, counted as SemanticKITTI
+instances. Thousands of points on one car are not thousands of independent trials. Which classes can show a change
+of 2 to 5 percentage points, the size SemanticFusion reports [@mccormac2017semanticfusion, pdf pp. 4–5]?
+:::
+
+I did that arithmetic before writing any check, on the instances with at least 20 points in view in some frame
+({{< var ch30.plan_counts >}}). With $n$ independent objects and a per-object standard deviation of
+the change of about 0.2, the smallest change a two-sided 5 % test detects with 80 % power is $2.8 \times 0.2/\sqrt n$:
+0.042 for the cars, about 0.11 for the two-wheelers, and 0.25 or more for people and other vehicles. Only the car
+result can resolve an effect of the reported size, so only car and the overall figure carry checks; the rare classes
+are reported and not tested.
+
+### Labels onto points
+
+A Velodyne point $X$ lands in the left colour image at
+
+$$
+\tilde x = P_2\, T_{C_0 V}\, X,
+$$ {#eq-project-cam2}
+
+with $P_2$ and $T_{C_0V}$ from `calib.txt`, as in @sec-frames, which used $P_0$ for the grey camera. Of
+the {{< var ch30.scan_points >}} points of a scan, on average {{< var ch30.obs_per_frame >}} fall in the image
+(@fig-frame-labels). Each takes the network's class probabilities at its pixel. The points are then moved into a map
+frame with the ground-truth poses and given a 0.2 m voxel. Over {{< var ch30.frames >}} frames this gives
+{{< var ch30.obs >}} million point observations in {{< var ch30.voxels >}} voxels; a voxel is seen in a median of
+{{< var ch30.views_median >}} frames, and 10 % of voxels in {{< var ch30.views_p90 >}} or more.
+
+![Frame {{< var ch30.fig_frame >}}. Top: the network's label at each projected Velodyne point. Bottom: SemanticKITTI's
+label of the same points. Look at the edges of the parked cars, where points on the hedge or wall behind a car take
+the car's label.](figures/frame-labels.png){#fig-frame-labels}
+
+### Fusing labels in a voxel
+
+Let $m$ be the class of a voxel and $y_1, \dots, y_n$ the labels its observations received. If the observations are
+independent given $m$, Bayes' rule gives
+
+$$
+p(m \mid y_{1:n}) \propto p(m) \prod_{t=1}^{n} p(y_t \mid m).
+$$ {#eq-bayes-voxel}
+
+Everything depends on the likelihood $p(y \mid m)$, the network's confusion matrix on this kind of data, which is
+unknown at run time. Two simple choices lead to the two rules the lab compares.
+
+Suppose first that an observation is right with probability $a$ and otherwise names one of the other $K - 1$ classes
+at random. With $n_m$ the number of observations that say $m$ and a flat prior,
+
+$$
+\begin{aligned}
+\log p(m \mid y_{1:n}) &= n_m \log a + (n - n_m)\log\frac{1-a}{K-1} + c \\
+&= n_m \log\frac{a\,(K-1)}{1-a} + c',
+\end{aligned}
+$$ {#eq-symmetric}
+
+where $c'$ does not depend on $m$. For any $a > 1/K$ the coefficient is positive, so the most probable class is the
+one with the most votes, whatever $a$ is. Counting labels per voxel is therefore exact Bayes under this model, and
+$a$ only sets how confident the answer is:
+
+$$
+\hat m = \arg\max_m n_m.
+$$ {#eq-fuse-count}
+
+The second rule uses the network's softmax output $s_t(m) = p(m \mid I_t)$ in place of a hard label. Bayes' rule
+turns it into a likelihood up to a factor that does not depend on $m$: $p(I_t \mid m) \propto s_t(m)/p(m)$, with $p(m)$
+the class frequency the network was trained on. Put into @eq-bayes-voxel,
+
+$$
+p(m \mid I_{1:n}) \propto p(m)^{1-n} \prod_t s_t(m), \qquad
+\hat m = \arg\max_m \sum_t \log s_t(m).
+$$ {#eq-fuse-logprob}
+
+The right-hand rule, which is SemanticFusion's recursive update [@mccormac2017semanticfusion, pdf p. 3, eq. 1],
+drops $p(m)^{1-n}$: it assumes the training classes were equally frequent. They were not (COCO's background
+dominates), so with every extra view the product leans a little further toward the classes the training set made
+common. The lab does not correct for it, because COCO's class frequencies under this labelling are not published
+with the weights.
+
+```{.python filename="slamkit/semantic.py"}
+def fuse_logprob(vox, logp, n_vox):
+    """Per-voxel sum of log-probabilities (eq-fuse-logprob): (n_vox, K).
+    Argmax: the label if views are independent, softmax = likelihood."""
+    L = np.zeros((n_vox, logp.shape[1]))
+    for k in range(logp.shape[1]):
+        L[:, k] = np.bincount(vox, weights=logp[:, k], minlength=n_vox)
+    return L
+
+
+def fuse_counts(vox, labels, n_vox, k=K):
+    """Label counts per voxel (eq-fuse-count): (n_vox, k). Argmax: the
+    posterior mode under symmetric confusion (ties: lower index)."""
+    c = np.bincount(vox * k + labels, minlength=n_vox * k)
+    return c.reshape(n_vox, k)
+```
+
+Check F1 confirms @eq-symmetric on the data: with $a$ set to the measured single-view accuracy,
+{{< var ch30.a_single >}}, the posterior's most probable class equals the majority label in all
+{{< var ch30.voxels >}} voxels.
+
+### What independence would buy
+
+@eq-bayes-voxel promises a lot if its assumption holds. With two classes, a per-view accuracy $a > 1/2$ and
+independent errors, the majority of $n$ views is wrong only when more than half of them are, a probability that falls
+exponentially in $n$. To see what that would mean here without trusting a two-class formula, the lab replaces every
+network label by a draw from the measured single-view confusion matrix, conditioned on the point's true class, and
+runs the same count fusion on those labels. Fused that way, overall accuracy would reach
+{{< var ch30.overall_indep >}} %, against a ceiling of {{< var ch30.overall_oracle >}} % set by the voxels themselves:
+a 0.2 m voxel on the edge of a car also holds road or kerb, and the voxel oracle, which gives each voxel the majority
+of its true labels, is the best any per-voxel rule can do (check F2).
+
+That simulation draws an independent label for every point, even for points of one voxel seen in the same image,
+which real pixels of one image never are. A second simulation (post hoc, added after the first full run) shares one
+draw per voxel and frame, so errors are independent across views only; it reaches {{< var ch30.overall_indepv >}} %.
+
+### What fusion did
+
+| class | points | single view (%) | count fusion (%) | log-prob fusion (%) | independent per view, simulated (%) | voxel oracle (%) |
+|---|--:|--:|--:|--:|--:|--:|
+| background | {{< var ch30.n_background >}} | {{< var ch30.acc_single_background >}} | {{< var ch30.acc_count_background >}} | {{< var ch30.acc_logp_background >}} | {{< var ch30.acc_indepv_background >}} | {{< var ch30.acc_oracle_background >}} |
+| car | {{< var ch30.n_car >}} | {{< var ch30.acc_single_car >}} | {{< var ch30.acc_count_car >}} | {{< var ch30.acc_logp_car >}} | {{< var ch30.acc_indepv_car >}} | {{< var ch30.acc_oracle_car >}} |
+| other-vehicle | {{< var ch30.n_other_vehicle >}} | {{< var ch30.acc_single_other_vehicle >}} | {{< var ch30.acc_count_other_vehicle >}} | {{< var ch30.acc_logp_other_vehicle >}} | {{< var ch30.acc_indepv_other_vehicle >}} | {{< var ch30.acc_oracle_other_vehicle >}} |
+| two-wheeler | {{< var ch30.n_two_wheeler >}} | {{< var ch30.acc_single_two_wheeler >}} | {{< var ch30.acc_count_two_wheeler >}} | {{< var ch30.acc_logp_two_wheeler >}} | {{< var ch30.acc_indepv_two_wheeler >}} | {{< var ch30.acc_oracle_two_wheeler >}} |
+| person | {{< var ch30.n_person >}} | {{< var ch30.acc_single_person >}} | {{< var ch30.acc_count_person >}} | {{< var ch30.acc_logp_person >}} | {{< var ch30.acc_indepv_person >}} | {{< var ch30.acc_oracle_person >}} |
+| all scored points | | {{< var ch30.overall_single >}} | {{< var ch30.overall_count >}} | {{< var ch30.overall_logp >}} | {{< var ch30.overall_indepv >}} | {{< var ch30.overall_oracle >}} |
+
+: Per-point accuracy (the share of a class's points given that class) on frames {{< var ch30.first >}} to
+{{< var ch30.last >}}, all views fused. "Points" counts point observations, one per point per frame. {#tbl-semantic}
+
+Fusion raised overall accuracy by {{< var ch30.gain_logp >}} points with log-probabilities (95 % interval over
+resampled 50-frame blocks {{< var ch30.all_ci >}}, check F3). For cars the change, resampled over the
+{{< var ch30.car_instances >}} car instances, has a 95 % interval of {{< var ch30.car_ci >}} points (check F4),
+small but resolved. Errors independent across views would have given {{< var ch30.gain_indepv >}} points with count fusion,
+and check F5, which compares the measured count-fusion gain of {{< var ch30.gain_meas >}} points with the
+{{< var ch30.gain_indep >}} that per-point independent errors would give, records that before the run it was
+predicted to be smaller. Fusion delivered roughly half of what its assumption promises. For the rare
+classes fusion did not help: two-wheeler and person accuracy fell with log-probability fusion.
+
+Move the slider to fuse each voxel's first $k$ views. The surprise is at $k = 1$: fusing a single view per voxel is
+worse than labelling each point from its own image. The first view of a voxel is the one from furthest away, because
+the car drives toward what it maps: the median depth of a voxel's first observation is
+{{< var ch30.depth_first_view_median >}} m against {{< var ch30.depth_all_median >}} m over all observations, and the
+network is worse at range (@tbl-range). One view per voxel gives every later, closer observation the far view's label.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+views = FileAttachment("data/views.json").json()
+viewof k = Inputs.range([1, views.k.length], {value: 1, step: 1, label: "views fused per voxel"})
+rules = ["single view (no fusion)", "count fusion", "log-probability fusion",
+         "counts, independent per view (simulated)", "voxel oracle (ceiling)"]
+rows = views.classes.flatMap((c, i) => [
+  {cls: c, rule: rules[0], acc: views.single[i]},
+  {cls: c, rule: rules[1], acc: views.count[k - 1][i]},
+  {cls: c, rule: rules[2], acc: views.logp[k - 1][i]},
+  {cls: c, rule: rules[3], acc: views.indepv[k - 1][i]},
+  {cls: c, rule: rules[4], acc: views.oracle[i]}
+]).filter(d => d.acc !== null)
+Plot.plot({
+  width: 720, height: 330, marginLeft: 100, marginRight: 20,
+  x: {domain: [0, 100], label: "per-point accuracy (%)", grid: true},
+  y: {domain: views.classes, label: null},
+  color: {domain: rules, range: ["#888888", "#f47230", "#257de0", "#191919", "#00b894"], legend: true},
+  symbol: {domain: rules, range: ["circle", "square", "diamond", "times", "triangle"]},
+  marks: [
+    Plot.ruleY(views.classes, {stroke: "#e5e5e5"}),
+    Plot.dot(rows, {x: "acc", y: "cls", stroke: "rule", symbol: "rule", r: 5, strokeWidth: 2,
+                    title: d => `${d.cls}, ${d.rule}: ${d.acc.toFixed(1)} %`})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Per-point accuracy against the number of views fused per voxel, for the three classes with the most points. The
+grey line is the single-view accuracy; the dotted and dash-dotted lines are the same count fusion applied to labels
+drawn with independent errors.](figures/views.png){#fig-views}
+:::
+
+| depth of the point (m) | share of car points (%) | car, single view (%) | car, fused (%) | background labelled car, single view (%) |
+|---|--:|--:|--:|--:|
+| 0 to 10 | {{< var ch30.rng0_car_pct_pts >}} | {{< var ch30.rng0_car_acc_single >}} | {{< var ch30.rng0_car_acc_logp >}} | {{< var ch30.rng0_bg_as_car >}} |
+| 10 to 20 | {{< var ch30.rng1_car_pct_pts >}} | {{< var ch30.rng1_car_acc_single >}} | {{< var ch30.rng1_car_acc_logp >}} | {{< var ch30.rng1_bg_as_car >}} |
+| 20 to 30 | {{< var ch30.rng2_car_pct_pts >}} | {{< var ch30.rng2_car_acc_single >}} | {{< var ch30.rng2_car_acc_logp >}} | {{< var ch30.rng2_bg_as_car >}} |
+| 30 to 50 | {{< var ch30.rng3_car_pct_pts >}} | {{< var ch30.rng3_car_acc_single >}} | {{< var ch30.rng3_car_acc_logp >}} | {{< var ch30.rng3_bg_as_car >}} |
+
+: Car accuracy by depth in camera 2 (post hoc diagnostic). "Fused" is log-probability fusion over all views. {#tbl-range}
+
+The table stops at 50 m because the reference does. Of the points in view, {{< var ch30.far_pts_pct >}} % lie
+beyond 50 m, and {{< var ch30.far_scored_pct >}} % of those carry a SemanticKITTI label. The network labels them
+anyway, and nothing in this lab measures how well. That is one answer to the question of how label errors are
+measured (@sec-semantic-questions): only where the reference exists.
+
+### The failure: what fusion cannot fix {#sec-semantic-failure}
+
+@fig-confusion shows the confusion matrices before and after fusion. Two kinds of error are in it, and fusion treats
+them differently.
+
+![Confusion matrices in percent of each SemanticKITTI class, single view (left) and after log-probability fusion of
+all views (right). Rows sum to 100. Fusion empties the background-to-car cell and leaves the two-wheeler row almost as
+it was.](figures/confusion.png){#fig-confusion}
+
+The first kind changes from view to view. {{< var ch30.conf1_01 >}} % of background points are labelled car in a
+single view. A test located most of the cause: {{< var ch30.hidden_bg_as_car_pct >}} % of those points are hidden
+from camera 2, meaning that another point of the same frame in the same 3 × 3 pixel cell is more than 1 m nearer,
+against {{< var ch30.hidden_bg_ok_pct >}} % of correctly labelled background points. Chapter 1 placed camera 0 at
+({{< var ch01.velo_in_cam_m >}}) m in the Velodyne frame (x forward, z up): the scanner sits behind the cameras and
+slightly above them, so it sees the hedge behind a parked car that the camera does not, and the point takes
+the car's pixel. From another position the same hedge is visible, so fusion corrects
+{{< var ch30.bg_as_car_fixed_pct >}} % of these points and the cell falls to {{< var ch30.confl_01 >}} %.
+
+The second kind repeats in every view, and no rule that combines views can remove it. Two-wheelers are the clearest
+case. Single-view accuracy is {{< var ch30.acc_single_two_wheeler >}} %: {{< var ch30.tw_as_person_pct >}} % of
+two-wheeler points are called person and {{< var ch30.tw_as_bg_pct >}} % background. Of the person labels,
+{{< var ch30.tw_person_on_rider_pct >}} % fall on points SemanticKITTI marks as bicyclist or motorcyclist, the rider
+whom the two label sets define differently. The network calls {{< var ch30.rider_as_person_pct >}} % of rider points
+person in a single view and {{< var ch30.rider_as_person_logp_pct >}} % after fusion: it is consistent, and the
+reference disagrees with it by definition. On parked bicycles the network is right {{< var ch30.tw_parked_ok_single >}} %
+of the time in a single view and {{< var ch30.tw_parked_ok_logp >}} % after fusion. A bicycle is thin, so its voxels
+also hold the wall or railing behind it, and in those voxels background outvotes it. The other vehicles fail
+completely. Every one of their points carries SemanticKITTI's own other-vehicle id (id and point count:
+{{< var ch30.ov_ids >}}), the class that holds trailers and caravans, which the VOC label set does not have, and
+{{< var ch30.confl_20 >}} % of them end as background after fusion.
+
+Cars show the same effect more mildly. {{< var ch30.conf1_10 >}} % of car points are called background in a single
+view and {{< var ch30.confl_10 >}} % after fusion; @tbl-range shows the misses concentrate at range, where every view
+of a far car is a far view. These are the errors @eq-bayes-voxel assumes away, and they are why the measured gain is
+a fraction of the simulated one.
+
+### A scene graph from the fused map
+
+The two lowest layers of a scene graph can be built from the fused map in a few lines. Object nodes are the connected
+clusters (26-neighbourhood) of voxels whose fused label is car, keeping clusters of at least 10 voxels; check G1
+confirms that `slamkit.semantic.components` partitions the voxels exactly as `scipy.ndimage.label` does. Place nodes
+are samples of the driven path every 10 m, joined in order, and each object is linked to its nearest place within
+15 m (@fig-scene-graph).
+
+![One street of the scene graph, seen from above. Blue dots are object nodes whose voxels lie mostly on
+SemanticKITTI cars, open orange circles the rest; black squares are places on the driven path, grey lines the
+object-place edges.](figures/scene-graph.png){#fig-scene-graph}
+
+Over the stretch the graph has {{< var ch30.sg_objects >}} object nodes and {{< var ch30.sg_places >}} places.
+SemanticKITTI has {{< var ch30.sg_gt_cars >}} car instances of at least 10 voxels. Of those,
+{{< var ch30.sg_matched >}} have a cluster that overlaps them with an IoU of 0.5 or more and {{< var ch30.sg_missed >}}
+have no cluster at all. Merging is one cause of a low IoU: {{< var ch30.sg_merged_instances >}} instances share
+{{< var ch30.sg_merged_clusters >}} clusters with a neighbour, because cars parked bumper to bumper touch at 0.2 m. Only {{< var ch30.sg_correct >}} object nodes lie mostly on
+real cars, and they cover {{< var ch30.sg_good_instances >}} distinct instances: some cars break into more than one
+cluster, wherever a band of the car's voxels was fused as something else or never observed. The other {{< var ch30.sg_spurious >}} are small (median {{< var ch30.sg_size_bad_med >}} voxels against
+{{< var ch30.sg_size_good_med >}}) and were first seen from further away (median {{< var ch30.sg_firstdepth_bad_med >}}
+m against {{< var ch30.sg_firstdepth_good_med >}} m) in fewer views (median {{< var ch30.sg_views_bad_med >}} against
+{{< var ch30.sg_views_good_med >}}).
+
+This is less than a scene graph in Hydra's sense, and the differences matter. The places here are points on the path,
+not a sparsified Voronoi graph of free space; there is no room layer, because a street has none; the object layer
+holds one class; and the graph is built once from a finished map with ground-truth poses, so nothing in it has been
+corrected after a loop closure. A cluster-size threshold would remove most spurious objects, but the value would be
+tuned on this stretch with these labels, which is the practice @sec-semantic-questions warns about.
+
+## Lab
+
+```bash
+python -m pytest -q tests/test_semantic.py
+python chapters/30-semantic-maps/validate.py --smoke  # 40 frames
+python chapters/30-semantic-maps/validate.py          # 1000 frames
+```
+
+The first run downloads the network weights (233 MiB) into torch's cache and SemanticKITTI's sequence 00 labels into
+`$SLAM_EXTRA`, and caches the network's output per frame there. Checks: {{< var ch30.status >}}. Every threshold was
+written in `validate.py` before the first run; the diagnostics marked post hoc in the text are values, not checks.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| D1 | label files of every scan | 4 bytes per Velodyne point; the 34 ids of `semantic-kitti.yaml` | exact | pass |
+| D2 | network checkpoint | the hash prefix in torchvision's published file name | exact | pass |
+| D3 | single-view labels on projected points | SemanticKITTI labels | car ≥ 50 %; background mislabelled ≤ 5 % | pass |
+| F1 | majority label per voxel | posterior of @eq-symmetric | every voxel | pass |
+| F2 | fused overall accuracy | voxel oracle from SemanticKITTI | ≤ oracle | pass |
+| F3 | overall change, log-prob fusion | SemanticKITTI | 2.5th percentile of block bootstrap > 0 | pass |
+| F4 | car change, log-prob fusion | SemanticKITTI, by instance | 95 % half-width ≤ 0.042 | pass |
+| F5 | count-fusion gain | same fusion on labels with independent errors | measured < simulated | pass |
+| G1 | car clusters | `scipy.ndimage.label`, 26-connectivity | same partition | pass |
+
+The unit tests compare the fusion with a hand calculation and with brute-force Bayes, the count fusion with
+`collections.Counter`, the confusion matrix with scikit-learn, the clustering with `scipy.ndimage`, and the
+projection with OpenCV's `projectPoints`.
+
+The reader's lab is `exercise.py`. Write `fuse_logprob` (@eq-fuse-logprob) and `fuse_counts` (@eq-fuse-count), then
+run `python chapters/30-semantic-maps/exercise.py`. It fuses the first 200 frames of the stretch, which
+`validate.py` saved to `$SLAM_EXTRA/ch30/exercise.npz`, and prints your overall and car accuracies beside the book's:
+{{< var ch30.ex_single_all >}} % overall from single views, {{< var ch30.ex_count_all >}} % with counts and
+{{< var ch30.ex_logp_all >}} % with log-probabilities. Agreement means within 0.002 percentage points. `--reference`
+runs slamkit's functions through the same harness and must print "all agree".
+
+## Exercises
+
+1. Before running it: fuse with count fusion but break ties toward car instead of background. Which classes move,
+   and in which direction? Then change the tie rule in your `fuse_counts` and measure
+2. Weight each observation's log-probabilities by $1/\text{depth}$ before summing. Predict from @tbl-range whether
+   car accuracy after fusion rises, and by roughly how much, then measure it
+3. Derive the posterior of @eq-bayes-voxel when $p(y \mid m)$ is the measured confusion matrix instead of the
+   symmetric model. Estimate the matrix on frames 600 to 1099 and score on 1100 to 1599. Why must the two halves not
+   overlap?
+4. Use the two-class argument of the section on independence instead of a simulation: with $a$ the single-view car
+   accuracy and independent views, how many views does a majority need to reach the voxel oracle's car accuracy?
+   Compare that with the median of {{< var ch30.views_median >}} views a voxel actually gets
+5. Rewrite the mapping so that SemanticKITTI's bicyclist and motorcyclist count as person. Predict the new
+   two-wheeler and person accuracies before you compute them, and say which mapping a paper should report
+
