@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>4&nbsp; The IMU – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/24-registration/index.html" rel="next">
+<link href="../../chapters/04-probability/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/18-imu/index.html">Inertial and proprioceptive sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/18-imu/index.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#what-the-two-sensors-measure" id="toc-what-the-two-sensors-measure" class="nav-link active" data-scroll-target="#what-the-two-sensors-measure"><span class="header-section-number">4.1</span> What the two sensors measure</a></li>
+  <li><a href="#noise-densities-continuous-and-discrete" id="toc-noise-densities-continuous-and-discrete" class="nav-link" data-scroll-target="#noise-densities-continuous-and-discrete"><span class="header-section-number">4.2</span> Noise densities, continuous and discrete</a></li>
+  <li><a href="#allan-deviation" id="toc-allan-deviation" class="nav-link" data-scroll-target="#allan-deviation"><span class="header-section-number">4.3</span> Allan deviation</a></li>
+  <li><a href="#sec-imu-bias" id="toc-sec-imu-bias" class="nav-link" data-scroll-target="#sec-imu-bias"><span class="header-section-number">4.4</span> Biases from a still IMU</a></li>
+  <li><a href="#sec-imu-strapdown" id="toc-sec-imu-strapdown" class="nav-link" data-scroll-target="#sec-imu-strapdown"><span class="header-section-number">4.5</span> Strapdown integration</a></li>
+  <li><a href="#sec-imu-drift" id="toc-sec-imu-drift" class="nav-link" data-scroll-target="#sec-imu-drift"><span class="header-section-number">4.6</span> How fast it drifts</a></li>
+  <li><a href="#the-failure-gravity-with-the-wrong-sign" id="toc-the-failure-gravity-with-the-wrong-sign" class="nav-link" data-scroll-target="#the-failure-gravity-with-the-wrong-sign"><span class="header-section-number">4.7</span> The failure: gravity with the wrong sign</a></li>
+  <li><a href="#units-and-conventions-in-the-files" id="toc-units-and-conventions-in-the-files" class="nav-link" data-scroll-target="#units-and-conventions-in-the-files"><span class="header-section-number">4.8</span> Units and conventions in the files</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">4.9</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">4.10</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/18-imu/index.html">Inertial and proprioceptive sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/18-imu/index.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-imu" class="quarto-section-identifier"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Checks: open failed checks: B1, S1. See the lab section and <code>ledger.md</code>. B1 assumed that a quadrotor standing on the ground does not turn, and the ground truth shows that it does (<a href="#sec-imu-bias" class="quarto-xref"><span>Section 4.4</span></a>). S1 used a tolerance I guessed rather than derived (<a href="#sec-imu-strapdown" class="quarto-xref"><span>Section 4.5</span></a>). Both stay recorded as failed until the course owner decides on them.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>write the measurement model of an accelerometer and a gyroscope, with gravity, bias and noise, and say in which frame each term lives</li>
+<li>convert a continuous noise density from a <code>sensor.yaml</code> into the standard deviation of one sample, and back</li>
+<li>compute an Allan deviation, and say before computing it which noise parameters a given recording can resolve</li>
+<li>estimate a gyroscope bias from a still IMU, and explain why the horizontal accelerometer bias cannot be estimated that way</li>
+<li>integrate IMU samples into position, and predict how fast that position drifts from a known bias</li>
+</ul>
+</div>
+</div>
+<section id="what-the-two-sensors-measure" class="level2 page-columns page-full" data-number="4.1">
+<h2 data-number="4.1" class="anchored" data-anchor-id="what-the-two-sensors-measure"><span class="header-section-number">4.1</span> What the two sensors measure</h2>
+<p>An accelerometer does not measure acceleration. Its proof mass is pulled by gravity exactly as the case is, so free fall reads zero and a sensor lying on a table reads <span class="math inline">\(g\)</span> upwards. What it measures is the specific force, the acceleration minus gravity, written in the sensor’s own frame. A gyroscope measures the angular rate of its frame relative to an inertial frame, also in its own frame. The SLAM Handbook writes both with an additive bias and white noise <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;322)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-imu-model"><span class="math display">\[
+\tilde a = R_{WB}^\top \left(a_W - g_W\right) + b_a + \eta_a, \qquad
+\tilde\omega = \omega_B + b_g + \eta_g, \qquad g_W = \begin{bmatrix} 0 \\ 0 \\ -g \end{bmatrix}.
+\tag{4.1}\]</span></span></p>
+<p><span class="math inline">\(R_{WB}\)</span> is the orientation of the body in a <span class="math inline">\(z\)</span>-up world, <span class="math inline">\(a_W\)</span> the acceleration of the body in the world, and <span class="math inline">\(\omega_B\)</span> its angular rate in the body frame. The biases <span class="math inline">\(b_a\)</span> and <span class="math inline">\(b_g\)</span> change slowly and are modelled as random walks; <span class="math inline">\(\eta_a\)</span> and <span class="math inline">\(\eta_g\)</span> are white. The Handbook treats the world as inertial, which ignores the Earth’s rotation of <span class="math inline">\(7.3\times10^{-5}\)</span> rad/s <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;321)</span>; for the IMU in this chapter that is a thousandth of the gyroscope bias, and the lab carries it only as a bound. It also lists what <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>4.1</span></a> leaves out: scale factors, misalignment between the axes, and the gyroscope’s sensitivity to acceleration <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;322)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>EuRoC’s V2 sequences use the VI-Sensor’s ADIS16448, sampled at 200 Hz (the <code>comment</code> and <code>rate_hz</code> lines of <code>imu0/sensor.yaml</code>). Standing on the ground before take-off in V2_01, the mean accelerometer reading is (9.40, -0.08, -2.70) m/s², of norm 9.78 m/s². So the IMU’s <span class="math inline">\(x\)</span> axis points roughly up, about 16° off the vertical, and the reading is positive along it, as <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>4.1</span></a> says it must be for a body at rest.</p>
+</section>
+<section id="noise-densities-continuous-and-discrete" class="level2 page-columns page-full" data-number="4.2">
+<h2 data-number="4.2" class="anchored" data-anchor-id="noise-densities-continuous-and-discrete"><span class="header-section-number">4.2</span> Noise densities, continuous and discrete</h2>
+<p>A <code>sensor.yaml</code> in the Kalibr format, which EuRoC uses, gives four numbers:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>parameter</th>
+<th>value</th>
+<th>unit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>gyroscope_noise_density</code> <span class="math inline">\(\sigma_g\)</span></td>
+<td>1.6968e-04</td>
+<td>rad/s/√Hz</td>
+</tr>
+<tr class="even">
+<td><code>accelerometer_noise_density</code> <span class="math inline">\(\sigma_a\)</span></td>
+<td>2.0e-3</td>
+<td>m/s²/√Hz</td>
+</tr>
+<tr class="odd">
+<td><code>gyroscope_random_walk</code> <span class="math inline">\(\sigma_{bg}\)</span></td>
+<td>1.9393e-05</td>
+<td>rad/s²/√Hz</td>
+</tr>
+<tr class="even">
+<td><code>accelerometer_random_walk</code> <span class="math inline">\(\sigma_{ba}\)</span></td>
+<td>3.0e-3</td>
+<td>m/s³/√Hz</td>
+</tr>
+</tbody>
+</table>
+<p>None of them is the standard deviation of a sample. They describe continuous processes. The units say how to convert: a √Hz is a 1/√s, so rad/s/√Hz times √Hz is rad/s.</p>
+<p>Take the white noise first. Model it as a continuous process <span class="math inline">\(\eta(t)\)</span> with autocorrelation <span class="math inline">\(\mathrm E[\eta(t)\eta(t')] = \sigma^2\delta(t - t')\)</span>, and model the sensor’s sample as the average of the true signal plus <span class="math inline">\(\eta\)</span> over one sampling interval <span class="math inline">\(\Delta t\)</span>. The noise in that sample is <span class="math inline">\(\eta_d = \frac{1}{\Delta t}\int_0^{\Delta t}\eta(t)\,dt\)</span>, and its variance is</p>
+<p><span id="eq-white-discrete"><span class="math display">\[
+\mathrm{Var}(\eta_d) = \frac{1}{\Delta t^2}\int_0^{\Delta t}\!\!\int_0^{\Delta t}\sigma^2\delta(t - t')\,dt\,dt'
+= \frac{\sigma^2}{\Delta t}, \qquad \sigma_d = \frac{\sigma}{\sqrt{\Delta t}}.
+\tag{4.2}\]</span></span></p>
+<p>The bias is the integral of white noise, <span class="math inline">\(\dot b = \eta_b(t)\)</span> with density <span class="math inline">\(\sigma_b\)</span>. Over one interval it changes by <span class="math inline">\(\int_0^{\Delta t}\eta_b\,dt\)</span>, whose variance is <span class="math inline">\(\sigma_b^2\Delta t\)</span> by the same double integral without the <span class="math inline">\(1/\Delta t^2\)</span>:</p>
+<p><span id="eq-walk-discrete"><span class="math display">\[
+\sigma_{bd} = \sigma_b\sqrt{\Delta t}.
+\tag{4.3}\]</span></span></p>
+<p>The two conversions go in opposite directions, and mixing them up is the usual mistake. At 200 Hz the gyroscope’s white noise is 2.40e-03 rad/s per sample and the accelerometer’s 0.028 m/s². The bias steps are 1.37e-06 rad/s and 2.1e-04 m/s² per sample. The Kalibr wiki gives the same two formulas <span class="citation" data-cites="kalibrimunoise">(<a href="../../references.html#ref-kalibrimunoise" role="doc-biblioref">ETH Zurich Autonomous Systems Lab 2026</a>)</span>, and the Handbook gives the first as <span class="math inline">\(\mathrm{Cov}(\eta_d) = \mathrm{Cov}(\eta)/\Delta t\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;325)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/imu.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/imu.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> white_discrete(sigma_c, dt):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Continuous white-noise density (unit/s^k per sqrt(Hz)) to the standard deviation of one sample: sigma_c / sqrt(dt)."""</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sigma_c <span class="op">/</span> np.sqrt(dt)               <span class="co"># eq-white-discrete</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> walk_discrete(sigma_c, dt):</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Continuous random-walk density to the standard deviation of one step of the walk: sigma_c * sqrt(dt)."""</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sigma_c <span class="op">*</span> np.sqrt(dt)               <span class="co"># eq-walk-discrete</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>A unit trap in a standard source
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Solà’s error-state notes write the velocity impulse of one IMU step as <span class="math inline">\(V_i = \sigma_{\tilde a_n}^2\Delta t^2 I\)</span>, with <span class="math inline">\(\sigma_{\tilde a_n}\)</span> in m/s², while the bias impulse <span class="math inline">\(A_i = \sigma_{a_w}^2\Delta t I\)</span> takes <span class="math inline">\(\sigma_{a_w}\)</span> in m/s²√s <span class="citation" data-cites="sola2017quaternion">(<a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf p.&nbsp;60)</span>. So his measurement noise is a per-sample standard deviation and his bias noise is a continuous density. The formulas are consistent with <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>4.2</span></a>: <span class="math inline">\(\sigma_{\tilde a_n}^2\Delta t^2 =
+(\sigma_a/\sqrt{\Delta t})^2\Delta t^2 = \sigma_a^2\Delta t\)</span>. But a reader who copies the <code>sensor.yaml</code> density straight into <span class="math inline">\(\sigma_{\tilde a_n}\)</span> gets a velocity noise <span class="math inline">\(\sqrt{200} \approx 14\)</span> times too small at 200 Hz, and a filter that trusts the IMU fourteen times too much. This course stores densities, as the files do, and converts with <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>4.2</span></a> and <a href="#eq-walk-discrete" class="quarto-xref">Equation&nbsp;<span>4.3</span></a> where a step size is known.</p>
+</div>
+</div>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="allan-deviation" class="level2 page-columns page-full" data-number="4.3">
+<h2 data-number="4.3" class="anchored" data-anchor-id="allan-deviation"><span class="header-section-number">4.3</span> Allan deviation</h2>
+<p>The Allan deviation answers the question: if I average the signal for <span class="math inline">\(\tau\)</span> seconds, how much does that average differ from the next one? Split the record into clusters of <span class="math inline">\(m\)</span> samples, <span class="math inline">\(\tau = m\Delta t\)</span>, average each cluster, and take half the mean squared difference of adjacent averages <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;18)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-avar"><span class="math display">\[
+\sigma^2(\tau) = \frac{1}{2}\,\mathrm E\!\left[\left(\bar\Omega_{k+m}(\tau) - \bar\Omega_k(\tau)\right)^2\right].
+\tag{4.4}\]</span></span></p>
+<p>The overlapping version uses every start sample <span class="math inline">\(k\)</span>, not only multiples of <span class="math inline">\(m\)</span>, which gives a smaller estimation error from the same data <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;96)</span>. On a log-log plot each noise process has its own slope. White noise of density <span class="math inline">\(N\)</span> gives <span class="math inline">\(\sigma = N/\sqrt\tau\)</span>, slope <span class="math inline">\(-\tfrac12\)</span>, read at <span class="math inline">\(\tau = 1\)</span> s <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;105)</span>. A bias random walk of density <span class="math inline">\(K\)</span> gives <span class="math inline">\(\sigma = K\sqrt{\tau/3}\)</span>, slope <span class="math inline">\(+\tfrac12\)</span>, read at <span class="math inline">\(\tau = 3\)</span> s <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;109)</span>. Between them, bias instability gives a flat region.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/imu.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/imu.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> np.concatenate([np.zeros((<span class="dv">1</span>,) <span class="op">+</span> x.shape[<span class="dv">1</span>:]), np.cumsum(x, axis<span class="op">=</span><span class="dv">0</span>)])</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    ad <span class="op">=</span> []</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> mm <span class="kw">in</span> m:</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        avg <span class="op">=</span> (S[mm:] <span class="op">-</span> S[:<span class="op">-</span>mm]) <span class="op">/</span> mm               <span class="co"># mean of every cluster of mm samples, all start points</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> avg[mm:] <span class="op">-</span> avg[:<span class="op">-</span>mm]                    <span class="co"># adjacent clusters</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        ad.append(np.sqrt(<span class="fl">0.5</span> <span class="op">*</span> np.mean(d <span class="op">**</span> <span class="dv">2</span>, axis<span class="op">=</span><span class="dv">0</span>)))   <span class="co"># eq-avar</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Two sources read that flat region differently. Woodman takes the bias instability as the minimum of the curve <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;19)</span>. IEEE Std 952, as Hou derives it, shows that flicker noise of coefficient <span class="math inline">\(B\)</span> levels off at <span class="math inline">\(0.664B\)</span>, so the minimum must be divided by 0.664 <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;107)</span>. The two differ by a factor of 1.5. This course follows IEEE 952, because Hou’s value comes from integrating the flicker spectrum and Woodman gives no derivation. Neither reading is used below, for a reason the next section gives.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-hou2004allan" class="csl-entry" role="listitem">
+Hou, Haiying. 2004. <span>‘Modeling Inertial Sensors Errors Using <span>Allan</span> Variance’</span>. Master’s thesis, University of Calgary. <a href="https://www.ucalgary.ca/engo_webdocs/NES/04.20201.HaiyingHou.pdf">https://www.ucalgary.ca/engo_webdocs/NES/04.20201.HaiyingHou.pdf</a>.
+</div></div><p>How far an Allan deviation can be trusted depends on how many clusters went into it. With <span class="math inline">\(n\)</span> samples and clusters of <span class="math inline">\(m\)</span>, its relative standard error is <span class="math inline">\(1/\sqrt{2(n/m - 1)}\)</span> <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;116)</span>. Woodman asks for at least nine clusters <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;18)</span>. A V2 sequence is about two minutes long, so even if the whole of it were usable, <span class="math inline">\(\tau\)</span> would stop at 13 s, with an error of 25% there.</p>
+<section id="sec-imu-answerable" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-imu-answerable">What this data can resolve</h3>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Before reading the plot, work out which of the four <code>sensor.yaml</code> numbers the V2 recordings could confirm. You need the white-noise level per sample, the <span class="math inline">\(\tau\)</span> at which each random-walk line crosses the white-noise line, and the length of the stretches in which the vehicle is not flying.</p>
+</div>
+</div>
+<p>I did that arithmetic before writing any check, from the raw samples only. A gyroscope matching <code>sensor.yaml</code> would scatter by 2.40e-03 rad/s per sample. Half-second blocks of the ground windows scatter by 2 to 37 mrad/s, because the rotors are spinning: there is no quiet stretch in any of the three files. The random-walk lines cross the white-noise lines at <span class="math inline">\(\tau = 3N/K\)</span>, which is 26 s for the gyroscope and 2 s for the accelerometer. The ground windows last 1.7 to 3.8 s, so with nine clusters they reach <span class="math inline">\(\tau\)</span> = 0.4 s at most. In flight the signal is the vehicle’s motion. My prediction was therefore that this data can put an upper bound on the white-noise density and cannot resolve either random walk or the bias instability. The checks were written to test exactly that.</p>
+<p><a href="#fig-allan" class="quarto-xref">Figure&nbsp;<span>4.1</span></a> shows the result for V2_01. On the ground, the curves lie above the <code>sensor.yaml</code> white-noise line everywhere. At <span class="math inline">\(\tau\)</span> = 25 ms the ratio is 5.6 to 16 for the gyroscope and 2.6 to 17 for the accelerometer, over 5 ground windows and three axes (check A2). The gyroscope curve also rises between 5 and 20 ms before it falls. Pure white noise cannot do that, so the shortest <span class="math inline">\(\tau\)</span> cannot be read as a white-noise level either. In flight the curves sit at least 277 times (gyroscope) and 18 times (accelerometer) above the <code>sensor.yaml</code> model at <span class="math inline">\(\tau\)</span> = 1 s (check A3): an Allan deviation of a moving vehicle describes the motion, not the sensor.</p>
+<div id="fig-allan" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-allan-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/allan.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-allan-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.1: Allan deviation of the V2_01 IMU. Solid and dotted blue: the windows before take-off and after landing (x axis bold); dashed orange: the flight. The black lines are the <code>sensor.yaml</code> models. Every measured curve lies above the white-noise line, so that line is consistent with the data but not measured by it. The grey band is beyond nine clusters of the whole sequence.
+</figcaption>
+</figure>
+</div>
+<p>The implementation is checked separately. On synthetic white noise at the <code>sensor.yaml</code> densities, as long as V2_01, every point with at least nine clusters lies within 2.8 standard errors of <span class="math inline">\(N/\sqrt\tau\)</span> (check A1). <code>tests/test_imu.py</code> also checks a hand-computed case and a random walk.</p>
+<p>Are the <code>sensor.yaml</code> values inflated? The Kalibr wiki says that a noise model identified from static data is optimistic, because it leaves out scale-factor errors and temperature effects, and that for the lowest-cost sensors “increasing the noise model parameters by a factor of 10x or more may be necessary” <span class="citation" data-cites="kalibrimunoise">(<a href="../../references.html#ref-kalibrimunoise" role="doc-biblioref">ETH Zurich Autonomous Systems Lab 2026</a>)</span>. It says nothing about EuRoC, and I found no source that says the EuRoC values were inflated, or by how much. This data cannot settle it either. The white-noise densities are consistent with the measured upper bound, which only shows they are not too large. One indirect comparison exists: over each sequence, the ground-truth biases change by at most 0.67 (gyroscope) and 0.39 (accelerometer) of <span class="math inline">\(K\sqrt{T}\)</span>, the change the <code>sensor.yaml</code> random walk predicts. That suggests the random walks are at least as large as needed. It proves little, because the batch estimator that produced the ground truth had its own prior on the bias. The EuRoC configuration shipped with ORB-SLAM3 v1.0 copies all four values unchanged.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-kalibrimunoise" class="csl-entry" role="listitem">
+ETH Zurich Autonomous Systems Lab. 2026. <em>Kalibr Wiki: <span>IMU</span> Noise Model</em>. <a href="https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model" class="uri">Https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model</a>.
+</div></div></section>
+</section>
+<section id="sec-imu-bias" class="level2 page-columns page-full" data-number="4.4">
+<h2 data-number="4.4" class="anchored" data-anchor-id="sec-imu-bias"><span class="header-section-number">4.4</span> Biases from a still IMU</h2>
+<p>A gyroscope bias can be estimated by averaging the output while the sensor does not rotate <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;11)</span>. EuRoC’s <code>state_groundtruth_estimate0</code> carries a gyroscope bias estimated by a batch fit to the Vicon and IMU data, which makes it a second answer from a different method. In V2_01 it is (-2.3, 24.9, 81.7) mrad/s, a norm of 85.4 mrad/s or 4.9°/s. The mean of the IMU before take-off is (-2.1, 19.4, 83.1) mrad/s. The file headers name the bias columns <code>b_w_RS_S</code> but do not give its sign; the match shows the bias enters as in <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>4.1</span></a>, <span class="math inline">\(\tilde\omega = \omega + b_g\)</span>, since the opposite sign would miss by twice the bias.</p>
+<div class="no-row-height column-margin column-container"></div><p>Check B1 asked for agreement within <span class="math inline">\(3u + 7.3\times10^{-5}\)</span> rad/s per axis, where <span class="math inline">\(u\)</span> is the standard error of the window mean read off the window’s own Allan deviation at <span class="math inline">\(T_w/9\)</span>. It failed: 10 of 15 window-axes are outside, by up to 1.74 times the bound (<a href="#fig-gyro-bias" class="quarto-xref">Figure&nbsp;<span>4.2</span></a>). The check assumed that a vehicle standing on the ground does not turn. The ground truth says otherwise: inside the windows the body turns by 0.09° to 0.83°, at up to 4.9 mrad/s, as the rotors spin up and the vehicle settles on its legs. Subtracting that rate leaves at most 1.40 mrad/s, 1.6% of the bias. Still outside the bound are 2 window-axes (V2_01 end y; V2_03 start z), and on the <span class="math inline">\(y\)</span> axis the residual has the same sign in all five windows (-0.60, -1.18, -1.40, -0.24, -0.84 mrad/s). A test ruled out the bound being too tight (<code>ledger.md</code>). I do not know the cause; a temperature-dependent bias, and a ground-truth bias that absorbs scale-factor terms during flight, are both possible and untested. This is the same lesson chapter 1 learned with its gravity check (<a href="../01-frames/index.html#sec-gravity-check" class="quarto-xref"><span>Section 1.4.1</span></a>): on a quadrotor, “on the ground” does not mean “still”.</p>
+<div id="fig-gyro-bias" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-gyro-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/gyro-bias.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gyro-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.2: IMU mean minus ground-truth gyroscope bias in each ground window of V2_01..03, with the pre-registered bound. The large negative <span class="math inline">\(y\)</span> values before take-off are rotation the ground truth also sees.
+</figcaption>
+</figure>
+</div>
+<p>The accelerometer bias is harder. At rest, <span class="math inline">\(\tilde a = R_{WB}^\top g\,e_z + b_a\)</span>, and a small tilt error <span class="math inline">\(\delta\theta\)</span> changes the first term by about <span class="math inline">\(g\,\delta\theta\)</span> in the horizontal plane. Woodman notes that the orientation must be known precisely to measure an accelerometer bias for this reason <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;15)</span>. EuRoC’s biases are 0.092 to 0.148 m/s², the same as a tilt of up to 0.86°, and chapter 1 measured a median disagreement of 0.54° between this IMU and the ground-truth attitude. So only the component along gravity can be checked. For that component a tilt error enters as <span class="math inline">\(g(1 - \cos\delta\theta)\)</span>, which is under 2 mm/s² for 1°. Check B2 passes: along the ground-truth up axis, the mean reading minus the ground-truth bias equals 9.81 m/s² to within 0.020 m/s². The horizontal part of the same estimate is 0.032 to 0.181 m/s², a tilt of up to 1.05°, and from a still IMU nothing tells it apart from a tilt. The Handbook’s static alignment makes the same choice in the other direction: it takes the whole reading as gravity and sets roll and pitch from it <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;323)</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-imu-strapdown" class="level2 page-columns page-full" data-number="4.5">
+<h2 data-number="4.5" class="anchored" data-anchor-id="sec-imu-strapdown"><span class="header-section-number">4.5</span> Strapdown integration</h2>
+<p>Solve <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>4.1</span></a> for the motion and integrate it, holding the measurements constant over each sample, and you get the step the Handbook and Solà both use <span class="citation" data-cites="carlone2026handbook sola2017quaternion">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;325; <a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf p.&nbsp;60)</span>:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div><div id="ref-sola2017quaternion" class="csl-entry" role="listitem">
+Solà, Joan. 2017. <em>Quaternion Kinematics for the Error-State <span>K</span>alman Filter</em>. <a href="https://arxiv.org/abs/1711.02508">https://arxiv.org/abs/1711.02508</a>.
+</div></div><p><span id="eq-strapdown"><span class="math display">\[
+\begin{aligned}
+a_k &amp;= R_k(\tilde a_k - b_a) + g_W,\\
+p_{k+1} &amp;= p_k + v_k\Delta t + \tfrac12 a_k\Delta t^2, \qquad v_{k+1} = v_k + a_k\Delta t,\\
+R_{k+1} &amp;= R_k \operatorname{Exp}\!\big((\tilde\omega_k - b_g)\Delta t\big).
+\end{aligned}
+\tag{4.5}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/imu.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/imu.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> strapdown_step(R, v, p, w, a, dt, g<span class="op">=</span>GRAVITY):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a.</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    R (..., 3, 3) is R_WB, v and p are in the world frame, w and a are body-frame measurements."""</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    acc_w <span class="op">=</span> np.einsum(<span class="st">"...ij,...j-&gt;...i"</span>, R, a) <span class="op">+</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="op">-</span>g])   <span class="co"># eq-strapdown: R a + g_W</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    p_new <span class="op">=</span> p <span class="op">+</span> v <span class="op">*</span> dt <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> acc_w <span class="op">*</span> dt <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    v_new <span class="op">=</span> v <span class="op">+</span> acc_w <span class="op">*</span> dt</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    R_new <span class="op">=</span> R <span class="op">@</span> so3_exp(w <span class="op">*</span> dt)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R_new, v_new, p_new</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The lab starts 63 windows, one every 5 s through the three flights, from the ground-truth position, velocity, orientation and biases, and integrates 4 s of IMU samples. The arrays carry a window dimension, so all windows run in one loop over time.</p>
+<p>GTSAM’s <code>PreintegratedImuMeasurements</code> is an independent implementation of the same model. After 1 s the two agree to 0.088 mm in position and 1.3e-04 rad in rotation. My pre-registered bound on rotation was <span class="math inline">\(10^{-4}\)</span> rad, so check S1 failed. The cause is the discretisation, not an error in either code: GTSAM’s default tangent-space preintegration (<code>TangentPreintegration.cpp</code>) integrates the rotation in its tangent space, adding <span class="math inline">\(J_r^{-1}(\theta)\,\omega\Delta t\)</span> to a rotation vector <span class="math inline">\(\theta\)</span>, while <a href="#eq-strapdown" class="quarto-xref">Equation&nbsp;<span>4.5</span></a> multiplies exponentials. Halving <span class="math inline">\(\Delta t\)</span> halves the gap (ratio 2.000, post hoc check PS1), so the gap is first order in <span class="math inline">\(\Delta t\)</span>, and slamkit’s rotation equals scipy’s product of the same constant-rate rotations to 4e-15 rad. The bound was a guess; reading GTSAM’s source before the run would have given the right one.</p>
+</section>
+<section id="sec-imu-drift" class="level2 page-columns page-full" data-number="4.6">
+<h2 data-number="4.6" class="anchored" data-anchor-id="sec-imu-drift"><span class="header-section-number">4.6</span> How fast it drifts</h2>
+<p>With both biases removed, the median position error after 1 s is 5.1 cm (90th percentile 9.5 cm), and after 4 s 0.77 m. That error was predicted. Chapter 1 found a median angle of 0.54° between the measured specific force and the one the ground truth implies. A tilt <span class="math inline">\(\epsilon\)</span> leaves <span class="math inline">\(g\sin\epsilon\)</span> of gravity in the horizontal acceleration <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;24)</span>, which after 1 s is <span class="math inline">\(\tfrac12 g\sin\epsilon\,t^2\)</span> = 4.6 cm (check S3). If the error came from tilt, it should lie in the horizontal plane, and it does: the vertical part is 0.15 of it after 4 s (median).</p>
+<div class="no-row-height column-margin column-container"></div><p>Now leave a bias in. An accelerometer bias is integrated twice, <span class="math inline">\(\delta p = \tfrac12 b_a t^2\)</span> <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;15)</span>. A gyroscope bias is integrated once into an attitude error that grows linearly, <span class="math inline">\(\delta\theta = b_g t\)</span> <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;11)</span>. Woodman stops there for attitude and treats tilt as a fixed angle. Taking the next step: a tilt that grows as <span class="math inline">\(b_g t\)</span> leaves a horizontal acceleration error <span class="math inline">\(g\,b_g t\)</span>, and integrating that twice gives</p>
+<p><span id="eq-drift"><span class="math display">\[
+\delta p_\text{gyro}(t) = \int_0^t\!\!\int_0^s g\,b_g\,u\;du\,ds = \frac{g\,b_g\,t^3}{6}, \qquad
+\delta p_\text{acc}(t) = \frac{b_a\,t^2}{2}.
+\tag{4.6}\]</span></span></p>
+<p>Three conditions sit behind the cube. Only the horizontal part of <span class="math inline">\(R_{WB}b_g\)</span> tilts gravity; the vertical part turns the heading, and its error grows as <span class="math inline">\(v\,b_g t^2/2\)</span>, which is small at the speeds of these flights. The angle must stay small. And the body must not rotate much over <span class="math inline">\(t\)</span>, or the bias, fixed in the body frame, swings round in the world and its effect partly cancels.</p>
+<p>On EuRoC the horizontal part of the gyroscope bias is 79.7 mrad/s (median over windows), so <a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>4.6</span></a> predicts 1.04 m after 2 s. The lab integrates each window three times: with both biases removed, without the gyroscope correction, and without the accelerometer correction. The differences isolate each bias. Leaving the gyroscope bias in adds 0.13 m after 1 s, 1.02 m after 2 s and 8.2 m after 4 s. The fitted log-log slope is 3.00, and the measured-to-predicted ratio at 2 s is 0.98, from 0.95 to 1.02 between the 10th and 90th percentile of windows (check D1). The accelerometer bias of 0.100 m/s² adds 5.0 cm after 1 s, with slope 1.99 and ratio 0.99 (check D2). The vehicle rotates too slowly over 2 s to break the third condition.</p>
+<div id="fig-drift" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-drift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/drift.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-drift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.3: Position error against integration time, median over 63 windows. Dots: extra error from leaving the gyroscope bias in, with <a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>4.6</span></a> as the line. Squares: the same for the accelerometer bias. Triangles: error against the ground truth with both biases removed.
+</figcaption>
+</figure>
+</div>
+<p>The cube changes which bias matters at which horizon. From <a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>4.6</span></a> the two terms are equal at <span class="math inline">\(t_\times = 3b_a/(g\,b_g)\)</span>: a gyroscope bias of 1 mrad/s catches up with an accelerometer bias of 0.05 m/s² after 15 s. With EuRoC’s uncorrected biases the crossing comes after 0.38 s, so beyond that an uncorrected gyroscope bias costs more than an uncorrected accelerometer bias. The sliders start at the EuRoC medians, where the curves pass through the measured points; move them and watch where the curves cross.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="324" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 323;"><span id="cb4-324"><a href="#cb4-324" aria-hidden="true" tabindex="-1"></a>drift <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/drift.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb4-325"><a href="#cb4-325" aria-hidden="true" tabindex="-1"></a>viewof bg <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> <span class="dv">100</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">round</span>(drift<span class="op">.</span><span class="at">bg_tilt</span> <span class="op">*</span> <span class="fl">1e3</span>)<span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"gyro bias (mrad/s)"</span>})</span>
+<span id="cb4-326"><a href="#cb4-326" aria-hidden="true" tabindex="-1"></a>viewof ba <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> <span class="fl">0.3</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> drift<span class="op">.</span><span class="at">ba</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.005</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"accel bias (m/s²)"</span>})</span>
+<span id="cb4-327"><a href="#cb4-327" aria-hidden="true" tabindex="-1"></a>ts <span class="op">=</span> d3<span class="op">.</span><span class="fu">range</span>(<span class="fl">0.1</span><span class="op">,</span> <span class="fl">20.01</span><span class="op">,</span> <span class="fl">0.1</span>)</span>
+<span id="cb4-328"><a href="#cb4-328" aria-hidden="true" tabindex="-1"></a>gyroPart <span class="op">=</span> ts<span class="op">.</span><span class="fu">map</span>(t <span class="kw">=&gt;</span> ({t<span class="op">,</span> <span class="dt">e</span><span class="op">:</span> drift<span class="op">.</span><span class="at">g</span> <span class="op">*</span> bg <span class="op">*</span> <span class="fl">1e-3</span> <span class="op">*</span> t <span class="op">**</span> <span class="dv">3</span> <span class="op">/</span> <span class="dv">6</span>}))</span>
+<span id="cb4-329"><a href="#cb4-329" aria-hidden="true" tabindex="-1"></a>accPart <span class="op">=</span> ts<span class="op">.</span><span class="fu">map</span>(t <span class="kw">=&gt;</span> ({t<span class="op">,</span> <span class="dt">e</span><span class="op">:</span> ba <span class="op">*</span> t <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span>}))</span>
+<span id="cb4-330"><a href="#cb4-330" aria-hidden="true" tabindex="-1"></a>total <span class="op">=</span> ts<span class="op">.</span><span class="fu">map</span>((t<span class="op">,</span> i) <span class="kw">=&gt;</span> ({t<span class="op">,</span> <span class="dt">e</span><span class="op">:</span> gyroPart[i]<span class="op">.</span><span class="at">e</span> <span class="op">+</span> accPart[i]<span class="op">.</span><span class="at">e</span>}))</span>
+<span id="cb4-331"><a href="#cb4-331" aria-hidden="true" tabindex="-1"></a>measured <span class="op">=</span> drift<span class="op">.</span><span class="at">t</span><span class="op">.</span><span class="fu">flatMap</span>((t<span class="op">,</span> i) <span class="kw">=&gt;</span> [{t<span class="op">,</span> <span class="dt">e</span><span class="op">:</span> drift<span class="op">.</span><span class="at">gyro_med</span>[i]<span class="op">,</span> <span class="dt">what</span><span class="op">:</span> <span class="st">"EuRoC, gyro bias left in"</span>}<span class="op">,</span></span>
+<span id="cb4-332"><a href="#cb4-332" aria-hidden="true" tabindex="-1"></a>                                      {t<span class="op">,</span> <span class="dt">e</span><span class="op">:</span> drift<span class="op">.</span><span class="at">acc_med</span>[i]<span class="op">,</span> <span class="dt">what</span><span class="op">:</span> <span class="st">"EuRoC, accel bias left in"</span>}])</span>
+<span id="cb4-333"><a href="#cb4-333" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb4-334"><a href="#cb4-334" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">700</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">380</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">140</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">60</span><span class="op">,</span></span>
+<span id="cb4-335"><a href="#cb4-335" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"integration time t (s)"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">0.1</span><span class="op">,</span> <span class="dv">20</span>]<span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="fl">0.1</span><span class="op">,</span> <span class="fl">0.2</span><span class="op">,</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">5</span><span class="op">,</span> <span class="dv">10</span><span class="op">,</span> <span class="dv">20</span>]<span class="op">,</span> <span class="dt">tickFormat</span><span class="op">:</span> d3<span class="op">.</span><span class="fu">format</span>(<span class="st">"~g"</span>)}<span class="op">,</span></span>
+<span id="cb4-336"><a href="#cb4-336" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"position error (m)"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">1e-4</span><span class="op">,</span> <span class="fl">1e4</span>]<span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="fl">1e-4</span><span class="op">,</span> <span class="fl">1e-3</span><span class="op">,</span> <span class="fl">0.01</span><span class="op">,</span> <span class="fl">0.1</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">10</span><span class="op">,</span> <span class="dv">100</span><span class="op">,</span> <span class="dv">1000</span><span class="op">,</span> <span class="fl">1e4</span>]<span class="op">,</span> <span class="dt">tickFormat</span><span class="op">:</span> d3<span class="op">.</span><span class="fu">format</span>(<span class="st">"~g"</span>)}<span class="op">,</span></span>
+<span id="cb4-337"><a href="#cb4-337" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb4-338"><a href="#cb4-338" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(total<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">e</span> <span class="op">&gt;</span> <span class="dv">0</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.2</span><span class="op">,</span> <span class="dt">clip</span><span class="op">:</span> <span class="kw">true</span>})<span class="op">,</span></span>
+<span id="cb4-339"><a href="#cb4-339" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(gyroPart<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">e</span> <span class="op">&gt;</span> <span class="dv">0</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"6,3"</span><span class="op">,</span> <span class="dt">clip</span><span class="op">:</span> <span class="kw">true</span>})<span class="op">,</span></span>
+<span id="cb4-340"><a href="#cb4-340" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(accPart<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">e</span> <span class="op">&gt;</span> <span class="dv">0</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"2,3"</span><span class="op">,</span> <span class="dt">clip</span><span class="op">:</span> <span class="kw">true</span>})<span class="op">,</span></span>
+<span id="cb4-341"><a href="#cb4-341" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(measured<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">symbol</span><span class="op">:</span> <span class="st">"what"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#666666"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span>})<span class="op">,</span></span>
+<span id="cb4-342"><a href="#cb4-342" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(total<span class="op">.</span><span class="fu">slice</span>(<span class="op">-</span><span class="dv">1</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="st">"sum"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">8</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span>})<span class="op">,</span></span>
+<span id="cb4-343"><a href="#cb4-343" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(gyroPart<span class="op">.</span><span class="fu">slice</span>(<span class="op">-</span><span class="dv">1</span>)<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">e</span> <span class="op">&gt;</span> <span class="dv">0</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="st">"g·b_g·t³/6"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">8</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="dv">12</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#257de0"</span>})<span class="op">,</span></span>
+<span id="cb4-344"><a href="#cb4-344" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(accPart<span class="op">.</span><span class="fu">slice</span>(<span class="op">-</span><span class="dv">1</span>)<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">e</span> <span class="op">&gt;</span> <span class="dv">0</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="st">"b_a·t²/2"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">8</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">12</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#f47230"</span>})</span>
+<span id="cb4-345"><a href="#cb4-345" aria-hidden="true" tabindex="-1"></a>  ]<span class="op">,</span></span>
+<span id="cb4-346"><a href="#cb4-346" aria-hidden="true" tabindex="-1"></a>  <span class="dt">symbol</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}</span>
+<span id="cb4-347"><a href="#cb4-347" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-7" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-8" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-9" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="the-failure-gravity-with-the-wrong-sign" class="level2" data-number="4.7">
+<h2 data-number="4.7" class="anchored" data-anchor-id="the-failure-gravity-with-the-wrong-sign"><span class="header-section-number">4.7</span> The failure: gravity with the wrong sign</h2>
+<p>The world frame of EuRoC’s ground truth has <span class="math inline">\(z\)</span> up, so <span class="math inline">\(g_W = (0, 0, -g)\)</span>. A frame with <span class="math inline">\(z\)</span> down, a <span class="math inline">\(+g\)</span> typed from memory, or an accelerometer reading taken for acceleration rather than specific force all flip that sign. The error is easy to predict exactly. The flip changes <span class="math inline">\(a_k\)</span> in <a href="#eq-strapdown" class="quarto-xref">Equation&nbsp;<span>4.5</span></a> by <span class="math inline">\(2g\)</span> along <span class="math inline">\(z\)</span> at every step, independently of the attitude, so after <span class="math inline">\(n\)</span> steps the velocity differs by <span class="math inline">\(2gn\Delta t\)</span>, and the position by</p>
+<p><span id="eq-gravity-sign"><span class="math display">\[
+\Delta p_n = \sum_{k=0}^{n-1}\left(2gk\Delta t\cdot\Delta t + \tfrac12\,2g\Delta t^2\right)
+= 2g\Delta t^2\,\frac{n^2}{2} = g\,t^2.
+\tag{4.7}\]</span></span></p>
+<p>After one second that is 9.81 m, upwards, for every window, to machine precision (check S2). A vehicle that hovers looks, to the integrator, as if it were thrown up at twice gravity (<a href="#fig-gravity-sign" class="quarto-xref">Figure&nbsp;<span>4.4</span></a>). Ten metres in one second is hard to miss in a plot, which is why the check that catches it costs one line.</p>
+<div id="fig-gravity-sign" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-gravity-sign-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/gravity-sign.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gravity-sign-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.4: The first V2_01 window integrated for 1 s with the correct gravity and with its sign flipped. The ground truth and the correct integration overlap at this scale.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="units-and-conventions-in-the-files" class="level2" data-number="4.8">
+<h2 data-number="4.8" class="anchored" data-anchor-id="units-and-conventions-in-the-files"><span class="header-section-number">4.8</span> Units and conventions in the files</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>item</th>
+<th>in the EuRoC files</th>
+<th>how the course reads it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>timestamps</td>
+<td>integer nanoseconds, 5 ms apart within 1 µs (check U1)</td>
+<td>seconds, <code>datasets.euroc_imu</code></td>
+</tr>
+<tr class="even">
+<td>gyroscope</td>
+<td><code>w_RS_S</code> in rad/s, IMU frame</td>
+<td><a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>4.1</span></a>, <span class="math inline">\(\tilde\omega\)</span></td>
+</tr>
+<tr class="odd">
+<td>accelerometer</td>
+<td><code>a_RS_S</code> in m/s², specific force, IMU frame</td>
+<td><a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>4.1</span></a>, <span class="math inline">\(\tilde a\)</span>; <span class="math inline">\(+g\)</span> up at rest</td>
+</tr>
+<tr class="even">
+<td>biases</td>
+<td><code>b_w_RS_S</code>, <code>b_a_RS_S</code> in the ground truth; sign not stated</td>
+<td>added to the truth, shown by B1 and B2</td>
+</tr>
+<tr class="odd">
+<td>noise</td>
+<td>densities in <code>sensor.yaml</code>, per √Hz</td>
+<td><a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>4.2</span></a>, <a href="#eq-walk-discrete" class="quarto-xref">Equation&nbsp;<span>4.3</span></a></td>
+</tr>
+<tr class="even">
+<td>IMU to body</td>
+<td><code>T_BS</code> identity</td>
+<td>body frame = IMU frame</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="lab" class="level2" data-number="4.9">
+<h2 data-number="4.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">4.9</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_imu.py           <span class="co"># Allan deviation and strapdown against closed-form answers</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/18-imu/validate.py <span class="at">--smoke</span>      <span class="co"># V2_01 only</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/18-imu/validate.py              <span class="co"># V2_01, V2_02, V2_03</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Checks: open failed checks: B1, S1. Every threshold below was written in <code>validate.py</code> before the first run, except PS1.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>compared</th>
+<th>independent answer</th>
+<th>threshold</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>U1</td>
+<td>sample spacing, mean <span class="math inline">\(\lvert\tilde a\rvert\)</span> and <span class="math inline">\(\lvert\tilde\omega\rvert\)</span> on the ground</td>
+<td><code>rate_hz</code>, <span class="math inline">\(g\)</span>, ground-truth bias</td>
+<td>1 µs, 2 %, factor 2</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>A1</td>
+<td>Allan deviation of synthetic white noise</td>
+<td><span class="math inline">\(N/\sqrt\tau\)</span></td>
+<td>3 standard errors</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>A2</td>
+<td>Allan deviation at 25 ms on the ground</td>
+<td><code>sensor.yaml</code> white noise</td>
+<td>measured ≥ yaml</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>A3</td>
+<td>Allan deviation at 1 s in flight</td>
+<td><code>sensor.yaml</code> model</td>
+<td>measured ≥ 10 × model</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>B1</td>
+<td>static gyroscope mean</td>
+<td>ground-truth gyroscope bias</td>
+<td><span class="math inline">\(3u\)</span> + Earth rate</td>
+<td>fail, open</td>
+</tr>
+<tr class="even">
+<td>B2</td>
+<td>static specific force along up, minus bias</td>
+<td><span class="math inline">\(g\)</span> = 9.81 m/s²</td>
+<td><span class="math inline">\(3u\)</span> + 0.01 + tilt term</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>S1</td>
+<td>strapdown after 1 s</td>
+<td>GTSAM preintegration</td>
+<td>1 mm, 1 mm/s, <span class="math inline">\(10^{-4}\)</span> rad</td>
+<td>fail, open</td>
+</tr>
+<tr class="even">
+<td>PS1 (post hoc)</td>
+<td>the S1 gap at <span class="math inline">\(\Delta t\)</span> and <span class="math inline">\(\Delta t/2\)</span>; slamkit against scipy</td>
+<td>first-order ratio 2; scipy</td>
+<td>±0.05; <span class="math inline">\(10^{-12}\)</span> rad</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>S2</td>
+<td>gravity sign flipped, 1 s</td>
+<td><span class="math inline">\(g t^2\)</span>, <a href="#eq-gravity-sign" class="quarto-xref">Equation&nbsp;<span>4.7</span></a></td>
+<td><span class="math inline">\(10^{-9}\)</span> relative</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>S3</td>
+<td>baseline error after 1 s</td>
+<td>chapter 1’s measured tilt</td>
+<td>factor 3</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>D1</td>
+<td>extra error, gyroscope bias left in</td>
+<td><a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>4.6</span></a>, slope 3</td>
+<td>slope 2.7 to 3.3, ratio 0.5 to 1.5</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>D2</td>
+<td>extra error, accelerometer bias left in</td>
+<td><a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>4.6</span></a>, slope 2</td>
+<td>slope 1.8 to 2.2, ratio 0.5 to 1.5</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<p>The reader’s lab is <code>exercise.py</code>. Write <code>allan_deviation</code> (<a href="#eq-avar" class="quarto-xref">Equation&nbsp;<span>4.4</span></a>) and <code>strapdown_step</code> (<a href="#eq-strapdown" class="quarto-xref">Equation&nbsp;<span>4.5</span></a>), then run <code>python chapters/18-imu/exercise.py</code>. It computes the Allan deviation of the V2_01 <span class="math inline">\(x\)</span> gyroscope on the ground at <span class="math inline">\(m\)</span> = 1, 5 and 20 samples and in flight at <span class="math inline">\(m\)</span> = 200, integrates the chapter’s first window for 1 s, and repeats it with gravity flipped. Agreement means the Allan deviations within 1 %, the position within 1 mm of (-0.59, 0.12, 1.57) m (the ground truth is at (-0.67, 0.09, 1.58) m), and the gravity-sign difference of 9.81 m. <code>--reference</code> runs slamkit’s functions through the same harness and must print “all agree”.</p>
+</section>
+<section id="exercises" class="level2 page-columns page-full" data-number="4.10">
+<h2 data-number="4.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">4.10</span> Exercises</h2>
+<ol type="1">
+<li>Before computing it: a gyroscope with the EuRoC white-noise density is integrated for 60 s with no bias. What is the standard deviation of the heading error, in degrees? Use Woodman’s angle random walk <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;11)</span> and <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>4.2</span></a></li>
+<li>Predict the <span class="math inline">\(\tau\)</span> at which a record of 12 hours at 100 Hz would let you read a random walk of <span class="math inline">\(K\)</span> = 1.9393e-05 rad/s²/√Hz, and how many clusters you would have there. Then simulate it with <code>imu.allan_deviation</code></li>
+<li>Repeat B1 with the ground-truth rotation rate subtracted. Which windows still fail, and what single test would tell a temperature effect from a ground-truth bias that is wrong on the ground?</li>
+<li>Derive the position error from a constant vertical gyroscope bias <span class="math inline">\(b_z\)</span> on a vehicle moving at constant speed <span class="math inline">\(v\)</span>, and compare its size with <a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>4.6</span></a> for the EuRoC biases at <span class="math inline">\(v\)</span> = 1 m/s</li>
+<li>Put the gravity sign error into a filter that also estimates the accelerometer bias. Predict the bias it will converge to, if any, before you run it</li>
+</ol>
+
+
+<div class="no-row-height column-margin column-container"><div id="ref-woodman2007inertial" class="csl-entry" role="listitem">
+Woodman, Oliver J. 2007. <em>An Introduction to Inertial Navigation</em>. UCAM-CL-TR-696. University of Cambridge, Computer Laboratory. <a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf">https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf</a>.
+</div></div>
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImRyaWZ0ID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL2RyaWZ0Lmpzb25cIikuanNvbigpXG52aWV3b2YgYmcgPSBJbnB1dHMucmFuZ2UoWzAsIDEwMF0sIHt2YWx1ZTogTWF0aC5yb3VuZChkcmlmdC5iZ190aWx0ICogMWUzKSwgc3RlcDogMC41LCBsYWJlbDogXCJneXJvIGJpYXMgKG1yYWQvcylcIn0pXG52aWV3b2YgYmEgPSBJbnB1dHMucmFuZ2UoWzAsIDAuM10sIHt2YWx1ZTogZHJpZnQuYmEsIHN0ZXA6IDAuMDA1LCBsYWJlbDogXCJhY2NlbCBiaWFzIChtL3PCsilcIn0pXG50cyA9IGQzLnJhbmdlKDAuMSwgMjAuMDEsIDAuMSlcbmd5cm9QYXJ0ID0gdHMubWFwKHQgPT4gKHt0LCBlOiBkcmlmdC5nICogYmcgKiAxZS0zICogdCAqKiAzIC8gNn0pKVxuYWNjUGFydCA9IHRzLm1hcCh0ID0+ICh7dCwgZTogYmEgKiB0ICoqIDIgLyAyfSkpXG50b3RhbCA9IHRzLm1hcCgodCwgaSkgPT4gKHt0LCBlOiBneXJvUGFydFtpXS5lICsgYWNjUGFydFtpXS5lfSkpXG5tZWFzdXJlZCA9IGRyaWZ0LnQuZmxhdE1hcCgodCwgaSkgPT4gW3t0LCBlOiBkcmlmdC5neXJvX21lZFtpXSwgd2hhdDogXCJFdVJvQywgZ3lybyBiaWFzIGxlZnQgaW5cIn0sXG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHt0LCBlOiBkcmlmdC5hY2NfbWVkW2ldLCB3aGF0OiBcIkV1Um9DLCBhY2NlbCBiaWFzIGxlZnQgaW5cIn1dKVxuUGxvdC5wbG90KHtcbiAgd2lkdGg6IDcwMCwgaGVpZ2h0OiAzODAsIG1hcmdpblJpZ2h0OiAxNDAsIG1hcmdpbkxlZnQ6IDYwLFxuICB4OiB7dHlwZTogXCJsb2dcIiwgbGFiZWw6IFwiaW50ZWdyYXRpb24gdGltZSB0IChzKVwiLCBkb21haW46IFswLjEsIDIwXSwgdGlja3M6IFswLjEsIDAuMiwgMC41LCAxLCAyLCA1LCAxMCwgMjBdLCB0aWNrRm9ybWF0OiBkMy5mb3JtYXQoXCJ+Z1wiKX0sXG4gIHk6IHt0eXBlOiBcImxvZ1wiLCBsYWJlbDogXCJwb3NpdGlvbiBlcnJvciAobSlcIiwgZG9tYWluOiBbMWUtNCwgMWU0XSwgZ3JpZDogdHJ1ZSwgdGlja3M6IFsxZS00LCAxZS0zLCAwLjAxLCAwLjEsIDEsIDEwLCAxMDAsIDEwMDAsIDFlNF0sIHRpY2tGb3JtYXQ6IGQzLmZvcm1hdChcIn5nXCIpfSxcbiAgbWFya3M6IFtcbiAgICBQbG90LmxpbmUodG90YWwuZmlsdGVyKGQgPT4gZC5lID4gMCksIHt4OiBcInRcIiwgeTogXCJlXCIsIHN0cm9rZTogXCIjMTkxOTE5XCIsIHN0cm9rZVdpZHRoOiAyLjIsIGNsaXA6IHRydWV9KSxcbiAgICBQbG90LmxpbmUoZ3lyb1BhcnQuZmlsdGVyKGQgPT4gZC5lID4gMCksIHt4OiBcInRcIiwgeTogXCJlXCIsIHN0cm9rZTogXCIjMjU3ZGUwXCIsIHN0cm9rZURhc2hhcnJheTogXCI2LDNcIiwgY2xpcDogdHJ1ZX0pLFxuICAgIFBsb3QubGluZShhY2NQYXJ0LmZpbHRlcihkID0+IGQuZSA+IDApLCB7eDogXCJ0XCIsIHk6IFwiZVwiLCBzdHJva2U6IFwiI2Y0NzIzMFwiLCBzdHJva2VEYXNoYXJyYXk6IFwiMiwzXCIsIGNsaXA6IHRydWV9KSxcbiAgICBQbG90LmRvdChtZWFzdXJlZCwge3g6IFwidFwiLCB5OiBcImVcIiwgc3ltYm9sOiBcIndoYXRcIiwgc3Ryb2tlOiBcIiM2NjY2NjZcIiwgcjogNH0pLFxuICAgIFBsb3QudGV4dCh0b3RhbC5zbGljZSgtMSksIHt4OiBcInRcIiwgeTogXCJlXCIsIHRleHQ6IGQgPT4gXCJzdW1cIiwgZHg6IDgsIHRleHRBbmNob3I6IFwic3RhcnRcIn0pLFxuICAgIFBsb3QudGV4dChneXJvUGFydC5zbGljZSgtMSkuZmlsdGVyKGQgPT4gZC5lID4gMCksIHt4OiBcInRcIiwgeTogXCJlXCIsIHRleHQ6IGQgPT4gXCJnwrdiX2fCt3TCsy82XCIsIGR4OiA4LCBkeTogMTIsIHRleHRBbmNob3I6IFwic3RhcnRcIiwgZmlsbDogXCIjMjU3ZGUwXCJ9KSxcbiAgICBQbG90LnRleHQoYWNjUGFydC5zbGljZSgtMSkuZmlsdGVyKGQgPT4gZC5lID4gMCksIHt4OiBcInRcIiwgeTogXCJlXCIsIHRleHQ6IGQgPT4gXCJiX2HCt3TCsi8yXCIsIGR4OiA4LCBkeTogLTEyLCB0ZXh0QW5jaG9yOiBcInN0YXJ0XCIsIGZpbGw6IFwiI2Y0NzIzMFwifSlcbiAgXSxcbiAgc3ltYm9sOiB7bGVnZW5kOiB0cnVlfVxufSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnYmcnKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnYmEnKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/18-imu";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/04-probability/index.html" class="pagination-link" aria-label="Probability and recursive estimation">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/24-registration/index.html" class="pagination-link" aria-label="Point cloud registration">
+        <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

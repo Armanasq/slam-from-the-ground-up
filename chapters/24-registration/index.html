@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>5&nbsp; Point cloud registration – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/27-radar-events/index.html" rel="next">
+<link href="../../chapters/18-imu/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+<meta name="mermaid-theme" content="neutral">
+<script src="../../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/24-registration/index.html">Range sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/24-registration/index.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#what-registration-answers" id="toc-what-registration-answers" class="nav-link active" data-scroll-target="#what-registration-answers"><span class="header-section-number">5.1</span> What registration answers</a></li>
+  <li><a href="#known-correspondences-the-closed-form-and-when-it-is-unique" id="toc-known-correspondences-the-closed-form-and-when-it-is-unique" class="nav-link" data-scroll-target="#known-correspondences-the-closed-form-and-when-it-is-unique"><span class="header-section-number">5.2</span> Known correspondences: the closed form and when it is unique</a></li>
+  <li><a href="#three-costs-for-the-alignment-step" id="toc-three-costs-for-the-alignment-step" class="nav-link" data-scroll-target="#three-costs-for-the-alignment-step"><span class="header-section-number">5.3</span> Three costs for the alignment step</a></li>
+  <li><a href="#checking-the-implementation" id="toc-checking-the-implementation" class="nav-link" data-scroll-target="#checking-the-implementation"><span class="header-section-number">5.4</span> Checking the implementation</a></li>
+  <li><a href="#kitti-pairs-at-growing-gaps" id="toc-kitti-pairs-at-growing-gaps" class="nav-link" data-scroll-target="#kitti-pairs-at-growing-gaps"><span class="header-section-number">5.5</span> KITTI pairs at growing gaps</a></li>
+  <li><a href="#sec-basin" id="toc-sec-basin" class="nav-link" data-scroll-target="#sec-basin"><span class="header-section-number">5.6</span> The basin of convergence, measured</a></li>
+  <li><a href="#sec-degeneracy" id="toc-sec-degeneracy" class="nav-link" data-scroll-target="#sec-degeneracy"><span class="header-section-number">5.7</span> Degeneracy: where the scene stops constraining the pose</a></li>
+  <li><a href="#sec-skew" id="toc-sec-skew" class="nav-link" data-scroll-target="#sec-skew"><span class="header-section-number">5.8</span> Scan skew and whether KITTI is motion-compensated</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">5.9</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">5.10</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/24-registration/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/24-registration/index.html">Range sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/24-registration/index.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-registration" class="quarto-section-identifier"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: R1, R6. R1 and R6 failed in the smoke run and were traced to their causes by further tests before the full run. R1 was a bound I guessed for NDT. R6 was an uncertainty prediction that holds for the Gauss-Newton step and not for ICP as a whole; P6, a post hoc check written while looking for the cause, failed in the smoke run and passed narrowly in the full run. Both are taught in <a href="#sec-degeneracy" class="quarto-xref"><span>Section 5.7</span></a> and in the section on checking the implementation.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>align two point sets with known correspondences in closed form, and say when the answer is unique</li>
+<li>write point-to-plane ICP as Gauss-Newton and check it against Open3D on the same clouds</li>
+<li>measure the basin of convergence of a registration method instead of assuming one</li>
+<li>read degeneracy from the point-to-plane Hessian and predict how far an estimate can slide</li>
+<li>test from the data whether a LiDAR dataset is already motion-compensated</li>
+</ul>
+</div>
+</div>
+<section id="what-registration-answers" class="level2 page-columns page-full" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="what-registration-answers"><span class="header-section-number">5.1</span> What registration answers</h2>
+<p>Two scans of the same place, taken from two poses, give two point sets in two sensor frames. Registration finds the rigid transform <span class="math inline">\(T_{AB}\)</span> that carries the points of scan <span class="math inline">\(B\)</span> (the source) onto the surfaces seen in scan <span class="math inline">\(A\)</span> (the target). With correspondences known, the answer is closed-form. They are never known for LiDAR, so ICP alternates two steps: pair each source point with its nearest target point under the current guess, then solve for the transform that best aligns the pairs <span class="citation" data-cites="besl1992method">(<a href="../../references.html#ref-besl1992method" role="doc-biblioref">Besl and McKay 1992</a>, pdf p.&nbsp;6)</span>. Besl and McKay prove that this iteration reduces the mean squared distance monotonically and so converges, but only to a local minimum <span class="citation" data-cites="besl1992method">(<a href="../../references.html#ref-besl1992method" role="doc-biblioref">Besl and McKay 1992</a>, pdf p.&nbsp;6)</span>. Which minimum depends on the start. They describe the set of starts that reach the correct minimum as a region of attraction, and note that its shape is hard to characterise and potentially different for every shape <span class="citation" data-cites="besl1992method">(<a href="../../references.html#ref-besl1992method" role="doc-biblioref">Besl and McKay 1992</a>, pdf p.&nbsp;8)</span>. This chapter measures it on KITTI.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-besl1992method" class="csl-entry" role="listitem">
+Besl, Paul J., and Neil D. McKay. 1992. <span>‘A Method for Registration of 3-<span>D</span> Shapes’</span>. <em>IEEE Transactions on Pattern Analysis and Machine Intelligence</em> 14 (2): 239–56.
+</div></div><div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  C["scans A, B: crop, voxel grid,&lt;br/&gt;normals or cell Gaussians"] --&gt; D[move B by the current guess T]
+  D --&gt; E[nearest target point within d_max]
+  E --&gt; F[solve for an update of T]
+  F --&gt;|update above tol| D
+  F --&gt;|update below tol| G[T_AB]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+</section>
+<section id="known-correspondences-the-closed-form-and-when-it-is-unique" class="level2 page-columns page-full" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="known-correspondences-the-closed-form-and-when-it-is-unique"><span class="header-section-number">5.2</span> Known correspondences: the closed form and when it is unique</h2>
+<p>With pairs <span class="math inline">\((p_i, y_i)\)</span> known, the rotation and translation that minimise <span class="math inline">\(\sum_i \|y_i - (Rp_i + t)\|^2\)</span> come from the SVD of the cross-covariance, exactly as in chapter 2’s alignment (<a href="../02-scoring/index.html#eq-umeyama" class="quarto-xref">Equation&nbsp;<span>2.1</span></a> with <span class="math inline">\(c = 1\)</span>). <code>slamkit</code> reuses <code>eval.umeyama</code> for point-to-point ICP rather than writing it twice.</p>
+<p>The sign matrix <span class="math inline">\(S\)</span> matters, and two standard sources treat it differently. Gao’s book takes <span class="math inline">\(R = UV^\top\)</span> and, if its determinant is negative, uses <span class="math inline">\(-R\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;185)</span>. Barfoot’s book derives <span class="math inline">\(R = USV^\top\)</span> with <span class="math inline">\(S = \operatorname{diag}(1, 1, \det U \det V)\)</span>, which flips only the direction of the smallest singular value, and lists when that answer is the unique global minimum: <span class="math inline">\(\det W &gt; 0\)</span>, or <span class="math inline">\(\det W &lt; 0\)</span> with a distinct smallest singular value, or <span class="math inline">\(\operatorname{rank} W = 2\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;410)</span>. In 3D both rules return a rotation, since <span class="math inline">\(\det(-R) = -\det R\)</span>. They do not return the same one. Barfoot’s Example 9.1 pairs the centres of the six faces of a box with the opposite faces; the printed minimum is <span class="math inline">\(C = \operatorname{diag}(-1, -1, 1)\)</span> with cost <span class="math inline">\(J = 4\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;411)</span>. The lab reproduces it exactly (<span class="math inline">\(J =\)</span> 4), and Gao’s rule gives <span class="math inline">\(J =\)</span> 56 on the same points. This course follows Barfoot and Umeyama. Gao’s rule is harmless when the points are many and well spread, because <span class="math inline">\(\det W &gt; 0\)</span> there, which is the case his example has <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;187)</span>; it fails on the few-point, near-symmetric sets that RANSAC feeds a solver.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
+Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
+</div></div><p>Gao also points out that with correspondences known the problem has a closed-form global answer, so the initial value can be chosen arbitrarily <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;186)</span>. Everything that follows exists because LiDAR scans do not come with correspondences.</p>
+</section>
+<section id="three-costs-for-the-alignment-step" class="level2 page-columns page-full" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="three-costs-for-the-alignment-step"><span class="header-section-number">5.3</span> Three costs for the alignment step</h2>
+<p>All three methods below share the association step: move the source point by the current guess and take the nearest target point, kept only if it is within <span class="math inline">\(d_{\max}\)</span>,</p>
+<p><span id="eq-nn"><span class="math display">\[
+j(i) = \arg\min_j \|T p_i - q_j\|, \qquad \text{pair kept if } \|T p_i - q_{j(i)}\| &lt; d_{\max}.
+\tag{5.1}\]</span></span></p>
+<p>Segal et al.&nbsp;describe <span class="math inline">\(d_{\max}\)</span> as a trade-off: too small and the algorithm is short-sighted and converges badly, too large and wrong pairs pull the answer away from the truth <span class="citation" data-cites="segal2009gicp">(<a href="../../references.html#ref-segal2009gicp" role="doc-biblioref">Segal et al. 2009</a>, pdf p.&nbsp;2)</span>. This chapter uses <span class="math inline">\(d_{\max} = 2\)</span> m everywhere, and the basin measured below is the basin for that choice.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/registration.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/registration.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> associate(P, tree, max_dist):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-nn: index pairs (i, j): target point j is the nearest to P[i], kept if closer than max_dist."""</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    d, j <span class="op">=</span> tree.query(P, distance_upper_bound<span class="op">=</span>max_dist)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> np.nonzero(np.isfinite(d))[<span class="dv">0</span>]</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> i, j[i]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="point-to-point" class="level3">
+<h3 class="anchored" data-anchor-id="point-to-point">Point-to-point</h3>
+<p>Point-to-point ICP minimises <span class="math inline">\(\sum_i \|Tp_i - q_{j(i)}\|^2\)</span> with the closed form above at every iteration. Its weakness is sampling. A LiDAR never hits the same spot twice, so even at the true pose a source point is some centimetres from its nearest target point along the surface, and those in-plane offsets pull the estimate.</p>
+</section>
+<section id="point-to-plane" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="point-to-plane">Point-to-plane</h3>
+<p>Chen and Medioni replaced the distance to a point by the distance to the tangent plane at that point. Their reason is the one above: the error then constrains only the direction along which the distance can be reduced, and leaves the point free to slide within the plane, where the sampling offsets live <span class="citation" data-cites="chen1991object">(<a href="../../references.html#ref-chen1991object" role="doc-biblioref">Chen and Medioni 1991</a>, pdf p.&nbsp;3)</span>. With <span class="math inline">\(n_i\)</span> the unit normal of the target at <span class="math inline">\(q_i\)</span>, each pair gives one scalar residual</p>
+<div class="no-row-height column-margin column-container"><div id="ref-chen1991object" class="csl-entry" role="listitem">
+Chen, Yang, and Gérard Medioni. 1991. <span>‘Object Modeling by Registration of Multiple Range Images’</span>. <em>Proceedings of the IEEE International Conference on Robotics and Automation</em>, 2724–29.
+</div></div><p><span id="eq-p2pl"><span class="math display">\[
+r_i(T) = n_i^\top (T p_i - q_i).
+\tag{5.2}\]</span></span></p>
+<p>There is no closed form, so the lab linearises. The update is <span class="math inline">\(\xi = (\rho, \phi)\)</span>, applied on the left as <span class="math inline">\(T \leftarrow (\operatorname{Exp}(\phi), \rho)\, T\)</span>. For a moved point <span class="math inline">\(p' = Tp\)</span> this gives <span class="math inline">\(p' \mapsto p' + \phi \times p' + \rho\)</span> to first order, the same first-order term as the SE(3) exponential, so Gauss-Newton converges to the same point. Substituting into <a href="#eq-p2pl" class="quarto-xref">Equation&nbsp;<span>5.2</span></a> and using <span class="math inline">\(n^\top(\phi \times p') = \phi^\top (p' \times n)\)</span>,</p>
+<p><span id="eq-p2pl-jac"><span class="math display">\[
+\frac{\partial r_i}{\partial \xi} = J_i = \begin{bmatrix} n_i^\top &amp; (p_i' \times n_i)^\top \end{bmatrix}.
+\tag{5.3}\]</span></span></p>
+<p>The Gauss-Newton step solves the normal equations of the linearised cost:</p>
+<p><span id="eq-p2pl-gn"><span class="math display">\[
+H = \sum_i J_i^\top J_i, \qquad \xi = -H^{-1} \sum_i J_i^\top r_i.
+\tag{5.4}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/registration.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/registration.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> point_to_plane_step(P, Q, N):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-p2pl-gn: one Gauss-Newton step for sum_i (n_i . (p_i - q_i))^2, where p_i is already moved by the current</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">    guess. Returns the update xi = (rho, phi) and the Hessian H = J^T J."""</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.einsum(<span class="st">"ij,ij-&gt;i"</span>, N, P <span class="op">-</span> Q)          <span class="co"># eq-p2pl</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.hstack([N, np.cross(P, N)])           <span class="co"># eq-p2pl-jac: d r / d(rho, phi) = (n, p x n)</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> J.T <span class="op">@</span> J</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">-</span>np.linalg.solve(H, J.T <span class="op">@</span> r), H</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The normals come from a principal component analysis of the 20 nearest target points, the eigenvector of the smallest eigenvalue, as Segal et al.&nbsp;computed theirs <span class="citation" data-cites="segal2009gicp">(<a href="../../references.html#ref-segal2009gicp" role="doc-biblioref">Segal et al. 2009</a>, pdf p.&nbsp;3)</span>. The unit test checks <a href="#eq-p2pl-jac" class="quarto-xref">Equation&nbsp;<span>5.3</span></a> against finite differences. <span class="math inline">\(H\)</span> is kept, because <a href="#sec-degeneracy" class="quarto-xref"><span>Section 5.7</span></a> reads the geometry of the scene from it.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="generalised-icp" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="generalised-icp">Generalised ICP</h3>
+<p>Segal et al.&nbsp;model both points as Gaussian and minimise <span class="math inline">\(\sum_i d_i^\top (C_i^B + R C_i^A R^\top)^{-1} d_i\)</span> with <span class="math inline">\(d_i = q_i - Tp_i\)</span>; with <span class="math inline">\(C^A = 0\)</span> and <span class="math inline">\(C^B\)</span> the projection onto the normal this becomes point-to-plane, and with <span class="math inline">\(C^B = I\)</span> it becomes point-to-point <span class="citation" data-cites="segal2009gicp">(<a href="../../references.html#ref-segal2009gicp" role="doc-biblioref">Segal et al. 2009</a>, pdf pp.&nbsp;2-3)</span>. Their plane-to-plane choice gives each point a covariance <span class="math inline">\(\operatorname{diag}(\epsilon, 1, 1)\)</span> in the frame of its local principal axes, small along the normal <span class="citation" data-cites="segal2009gicp">(<a href="../../references.html#ref-segal2009gicp" role="doc-biblioref">Segal et al. 2009</a>, pdf p.&nbsp;3)</span>. The lab uses <span class="math inline">\(\epsilon = 10^{-3}\)</span>. One Gauss-Newton step on a cost of the form <span class="math inline">\(\sum_i w_i (p'_i - \mu_i)^\top M_i (p'_i - \mu_i)\)</span> serves both GICP and NDT:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-segal2009gicp" class="csl-entry" role="listitem">
+Segal, Aleksandr V., Dirk Haehnel, and Sebastian Thrun. 2009. <span>‘Generalized-<span>ICP</span>’</span>. <em>Robotics: Science and Systems v</em>.
+</div></div><p><span id="eq-info-gn"><span class="math display">\[
+H = \sum_i w_i A_i^\top M_i A_i, \qquad \xi = -H^{-1} \sum_i w_i A_i^\top M_i (p'_i - \mu_i), \qquad
+A_i = \begin{bmatrix} I &amp; -[p_i']_\times \end{bmatrix}.
+\tag{5.5}\]</span></span></p>
+<p>Point-to-plane is the case <span class="math inline">\(M_i = n_i n_i^\top\)</span>, which the unit tests confirm gives the same step.</p>
+</section>
+<section id="ndt" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="ndt">NDT</h3>
+<p>The normal distributions transform replaces the target by a grid: the points in each voxel are summarised by a mean and a covariance, and the source is scored against these Gaussians instead of against nearest neighbours <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;246)</span>. The lab’s version uses 2 m cells with at least six points, floors each covariance’s eigenvalues at 1 % of its largest so flat cells stay invertible, scores each source point against the three nearest cell means within one cell edge, and minimises <span class="math inline">\(-\sum \exp(-m/2)\)</span> with <span class="math inline">\(m = (p' - \mu)^\top \Sigma^{-1} (p' - \mu)\)</span>. Its gradient equals that of the weighted quadratic <span class="math inline">\(\tfrac12 \sum_i w_i m_i\)</span> with weights <span class="math inline">\(w_i = \exp(-m_i/2)\)</span> held fixed, so one reweighted step of <a href="#eq-info-gn" class="quarto-xref">Equation&nbsp;<span>5.5</span></a> per iteration has the same stationary points as the score:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-ndt-irls"><span class="math display">\[
+w_i = \exp\!\left(-\tfrac12 (p_i' - \mu_i)^\top \Sigma_i^{-1} (p_i' - \mu_i)\right), \qquad M_i = \Sigma_i^{-1}.
+\tag{5.6}\]</span></span></p>
+<p>This is my own choice of optimiser. I did not find an open copy of Biber and Straßer’s paper <span class="citation" data-cites="biber2003ndt">(<a href="../../references.html#ref-biber2003ndt" role="doc-biblioref">Biber and Straßer 2003</a>)</span> and have not checked how the published method optimises the score. The NDT numbers below are for this implementation with 2 m cells.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-biber2003ndt" class="csl-entry" role="listitem">
+Biber, Peter, and Wolfgang Straßer. 2003. <span>‘The Normal Distributions Transform: A New Approach to Laser Scan Matching’</span>. <em>Proceedings of the IEEE/RSJ International Conference on Intelligent Robots and Systems</em>, 2743–48.
+</div></div></section>
+</section>
+<section id="checking-the-implementation" class="level2 page-columns page-full" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="checking-the-implementation"><span class="header-section-number">5.4</span> Checking the implementation</h2>
+<p>Before KITTI pairs, two checks with answers known independently of the code.</p>
+<p>The first moves scan 0 (4270 points after a 1 m voxel grid) by a transform we choose, so that exact correspondences exist. Point-to-point, point-to-plane and GICP recover the transform to <span class="math inline">\(10^{-14}\)</span> m. NDT stops 2.22 cm away, above the 2 cm bound I wrote before the run, so the check failed. A test found why: with ten times the iterations the answer does not move, and the NDT score is lower at the answer (-432.55) than at the true pose (-431.95). The minimum of the NDT cost itself is displaced from the truth, because each point is scored against cell Gaussians and not against the surface it was sampled from. The bound was a guess and was wrong; the failure stays on record.</p>
+<p>The second runs Open3D’s <code>registration_icp</code> and <code>registration_generalized_icp</code> <span class="citation" data-cites="open3d2018">(<a href="../../references.html#ref-open3d2018" role="doc-biblioref">Zhou et al. 2018</a>)</span> on the same clouds, from the same start, with the same <span class="math inline">\(d_{\max}\)</span>, on every KITTI pair below. Open3D shares no code with <code>slamkit</code> and estimates its own normals and covariances. Over the pairs where both converged, the median difference is 0.00 mm for point-to-plane (largest 0.0 mm over 39 pairs), 0.00 mm for point-to-point (largest 0.0 mm) and 0.00 mm for GICP (largest 0.0 mm). Two implementations of the same cost reach the same minimum, so any error against ground truth below belongs to the method and the data, not to this code.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-open3d2018" class="csl-entry" role="listitem">
+Zhou, Qian-Yi, Jaesik Park, and Vladlen Koltun. 2018. <em><span>Open3D</span>: A Modern Library for <span>3D</span> Data Processing</em>.
+</div></div></section>
+<section id="kitti-pairs-at-growing-gaps" class="level2" data-number="5.5">
+<h2 data-number="5.5" class="anchored" data-anchor-id="kitti-pairs-at-growing-gaps"><span class="header-section-number">5.5</span> KITTI pairs at growing gaps</h2>
+<p>The ground truth is a camera pose, so the relative pose of the Velodyne between frames <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span> needs the calibration <span class="math inline">\(T_{C_0 V}\)</span> from chapter 1:</p>
+<p><span id="eq-kitti-velo"><span class="math display">\[
+T_{V_i V_j} = T_{C_0 V}^{-1}\; T_{C_0 C_i}^{-1}\, T_{C_0 C_j}\; T_{C_0 V}.
+\tag{5.7}\]</span></span></p>
+<p>The lab takes 12 start frames spread over KITTI 00 and registers scan <span class="math inline">\(i + g\)</span> to scan <span class="math inline">\(i\)</span> for gaps <span class="math inline">\(g\)</span> of 1, 2, 5 and 10 frames, from the identity: no motion prior at all. The median distance travelled over those gaps is 0.8, 1.7, 4.3, 8.8 m, so the gap is the initial translation error. Source clouds use a 1 m voxel grid, targets 0.5 m. A pair counts as converged when its error is below 0.5 m and 2°.</p>
+<div id="tbl-gaps" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-gaps-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;5.1: Registration of KITTI 00 scan pairs from the identity, against ground truth.
+</figcaption>
+<div aria-describedby="tbl-gaps-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th style="text-align: right;">gap 1</th>
+<th style="text-align: right;">gap 2</th>
+<th style="text-align: right;">gap 5</th>
+<th style="text-align: right;">gap 10</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>point-to-point: converged (%)</td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>58</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="even">
+<td>median error when converged (cm)</td>
+<td style="text-align: right;"><p>5.8</p></td>
+<td style="text-align: right;"><p>8.4</p></td>
+<td style="text-align: right;"><p>10.0</p></td>
+<td style="text-align: right;"><p>none</p></td>
+</tr>
+<tr class="odd">
+<td>point-to-plane: converged (%)</td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>83</p></td>
+<td style="text-align: right;"><p>42</p></td>
+</tr>
+<tr class="even">
+<td>median error when converged (cm)</td>
+<td style="text-align: right;"><p>2.9</p></td>
+<td style="text-align: right;"><p>6.3</p></td>
+<td style="text-align: right;"><p>8.4</p></td>
+<td style="text-align: right;"><p>9.1</p></td>
+</tr>
+<tr class="odd">
+<td>GICP: converged (%)</td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>92</p></td>
+<td style="text-align: right;"><p>33</p></td>
+</tr>
+<tr class="even">
+<td>median error when converged (cm)</td>
+<td style="text-align: right;"><p>3.3</p></td>
+<td style="text-align: right;"><p>3.4</p></td>
+<td style="text-align: right;"><p>5.7</p></td>
+<td style="text-align: right;"><p>7.9</p></td>
+</tr>
+<tr class="odd">
+<td>NDT: converged (%)</td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>83</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="even">
+<td>median error when converged (cm)</td>
+<td style="text-align: right;"><p>1.7</p></td>
+<td style="text-align: right;"><p>2.3</p></td>
+<td style="text-align: right;"><p>none</p></td>
+<td style="text-align: right;"><p>none</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>At one frame, point-to-plane has a median error of 2.9 cm and 0.129°, inside the 10 cm and 0.2° written before the run. The failures at larger gaps are not inaccuracy; they are starts outside the basin (<a href="#fig-gaps" class="quarto-xref">Figure&nbsp;<span>5.1</span></a>).</p>
+<div id="fig-gaps" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-gaps-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/pairs-gap.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gaps-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5.1: Translation error of every pair against ground truth, by method and frame gap, from the identity. Points above the dashed line did not converge.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-basin" class="level2 page-columns page-full" data-number="5.6">
+<h2 data-number="5.6" class="anchored" data-anchor-id="sec-basin"><span class="header-section-number">5.6</span> The basin of convergence, measured</h2>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you look
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>In the table above, point-to-plane often converged from several metres of translation error. How much initial yaw error do you expect it to survive: 5°, 20° or 60°? And which method do you expect to have the widest basin?</p>
+</div>
+</div>
+<p>The lab takes one pair, scans 1000 and 1000 + 1, and starts each method from the ground-truth pose displaced by a horizontal translation of 0 to 10 m in a random direction and a yaw error of 0 to 90° of random sign, 4 starts per cell, the same starts for every method (1152 runs). A run succeeds when it ends within 0.2 m and 1° of the truth.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="241" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 240;"><span id="cb3-241"><a href="#cb3-241" aria-hidden="true" tabindex="-1"></a>basin <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/basin.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb3-242"><a href="#cb3-242" aria-hidden="true" tabindex="-1"></a>viewof method <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>([<span class="st">"point-to-point"</span><span class="op">,</span> <span class="st">"point-to-plane"</span><span class="op">,</span> <span class="st">"GICP"</span><span class="op">,</span> <span class="st">"NDT"</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"point-to-plane"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"method"</span>})</span>
+<span id="cb3-243"><a href="#cb3-243" aria-hidden="true" tabindex="-1"></a>viewof tmax <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="fl">0.02</span><span class="op">,</span> <span class="fl">1.0</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.2</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.01</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"success: translation error below (m)"</span>})</span>
+<span id="cb3-244"><a href="#cb3-244" aria-hidden="true" tabindex="-1"></a>viewof rmax <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="fl">0.05</span><span class="op">,</span> <span class="dv">5</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">1.0</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.05</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"and rotation error below (deg)"</span>})</span>
+<span id="cb3-245"><a href="#cb3-245" aria-hidden="true" tabindex="-1"></a>cells <span class="op">=</span> d3<span class="op">.</span><span class="fu">flatRollup</span>(basin<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">m</span> <span class="op">===</span> method)<span class="op">,</span></span>
+<span id="cb3-246"><a href="#cb3-246" aria-hidden="true" tabindex="-1"></a>  v <span class="kw">=&gt;</span> d3<span class="op">.</span><span class="fu">mean</span>(v<span class="op">,</span> d <span class="kw">=&gt;</span> (d<span class="op">.</span><span class="at">te</span> <span class="op">&lt;</span> tmax <span class="op">&amp;&amp;</span> d<span class="op">.</span><span class="at">re</span> <span class="op">&lt;</span> rmax) <span class="op">?</span> <span class="dv">1</span> <span class="op">:</span> <span class="dv">0</span>)<span class="op">,</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">dt</span><span class="op">,</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">yaw</span>)</span>
+<span id="cb3-247"><a href="#cb3-247" aria-hidden="true" tabindex="-1"></a>  <span class="op">.</span><span class="fu">map</span>(([dt<span class="op">,</span> yaw<span class="op">,</span> s]) <span class="kw">=&gt;</span> ({dt<span class="op">,</span> yaw<span class="op">,</span> s}))</span>
+<span id="cb3-248"><a href="#cb3-248" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb3-249"><a href="#cb3-249" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">360</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">60</span><span class="op">,</span></span>
+<span id="cb3-250"><a href="#cb3-250" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"band"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"initial translation error (m)"</span>}<span class="op">,</span></span>
+<span id="cb3-251"><a href="#cb3-251" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"band"</span><span class="op">,</span> <span class="dt">reverse</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"initial yaw error (deg)"</span>}<span class="op">,</span></span>
+<span id="cb3-252"><a href="#cb3-252" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="dv">0</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">,</span> <span class="dt">scheme</span><span class="op">:</span> <span class="st">"blues"</span><span class="op">,</span> <span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"fraction of starts that succeed"</span>}<span class="op">,</span></span>
+<span id="cb3-253"><a href="#cb3-253" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb3-254"><a href="#cb3-254" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">cell</span>(cells<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"dt"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"yaw"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"s"</span><span class="op">,</span> <span class="dt">inset</span><span class="op">:</span> <span class="fl">0.5</span>})<span class="op">,</span></span>
+<span id="cb3-255"><a href="#cb3-255" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(cells<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"dt"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"yaw"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">s</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">s</span> <span class="op">&gt;</span> <span class="fl">0.6</span> <span class="op">?</span> <span class="st">"white"</span> <span class="op">:</span> <span class="st">"black"</span>})</span>
+<span id="cb3-256"><a href="#cb3-256" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb3-257"><a href="#cb3-257" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>Read along the bottom row (no yaw error) and the left column (no translation error). On this pair, point-to-plane converges from every start up to 10.0 m of translation error, the largest the grid tries, with no yaw error, and up to 20° of yaw with no translation error. Point-to-point reaches 4.0 m and 10°, GICP 3.0 m and 20°, NDT 1.0 m and 5°. Over the whole grid the success rates are 49 %, 27 %, 40 % and 10 %. Of the failed runs, 81 % stopped at the 60-iteration cap rather than at a wrong minimum, so part of each basin’s edge is a budget, not a property of the cost.</p>
+<p>Three things in this plot are rarely stated. Yaw, not translation, sets the edge: a 20° yaw error moves a point 30 m away by about 10 m, far beyond <span class="math inline">\(d_{\max}\)</span>, while a 6 m translation moves every point by 6 m. The NDT basin is the smallest here, although the Handbook describes NDT’s cost surface as smoother <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;246)</span>; with a single 2 m grid, a point more than one cell from its cell’s mean sees nothing, and coarse-to-fine grids exist to fix that. And success depends on the threshold. Every successful point-to-plane run on this pair ends at a rotation error of 0.50° (all within 0.06° of each other): the runs share one minimum, and it is not at the ground truth. Move the rotation slider below that value and every run fails at once. That shared minimum is a bias of this ICP cost as preprocessed, not an error in the reference: on this pair a stereo visual odometry that shares no data with the scans agrees with the ground truth, the offset is almost all roll about the forward axis, and it changes when <span class="math inline">\(d_{\max}\)</span> or the voxel size changes (a separate test, recorded in the ledger; exercise 3 lets you see it move). A basin is measured against a reference, so the bias of the method itself sets the smallest threshold that means anything.</p>
+<div class="no-row-height column-margin column-container"></div><div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="media/icp-iterations.mp4"></video></div>
+<p>Point-to-plane ICP on scans 1000 and 1000 + 1, from 2 m and 15° off, top view, one frame per iteration (30 iterations, final translation error 0.022 m).</p>
+</section>
+<section id="sec-degeneracy" class="level2 page-columns page-full" data-number="5.7">
+<h2 data-number="5.7" class="anchored" data-anchor-id="sec-degeneracy"><span class="header-section-number">5.7</span> Degeneracy: where the scene stops constraining the pose</h2>
+<p>Barfoot shows that the point-to-point iteration needs at least three non-collinear points to have a unique step <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;416)</span>. Point-to-plane has a stronger requirement, and it can be read from <span class="math inline">\(H\)</span>. Write <a href="#eq-p2pl-gn" class="quarto-xref">Equation&nbsp;<span>5.4</span></a>’s Hessian in blocks for translation (t) and rotation (r). The translation block is <span class="math inline">\(H_{tt} = \sum_i n_i n_i^\top\)</span>: a road and two parallel walls give normals along up and across, and nothing along the road. Rotation can absorb some translation, so the information about translation with rotation left free is the Schur complement</p>
+<div class="no-row-height column-margin column-container"><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
+Barfoot, Timothy D. 2026. <em>State Estimation for Robotics</em>. 2nd edn. Cambridge University Press.
+</div></div><p><span id="eq-schur"><span class="math display">\[
+S = H_{tt} - H_{tr} H_{rr}^{-1} H_{rt}.
+\tag{5.8}\]</span></span></p>
+<p>Its eigenvalues have a direct meaning. If each residual carries independent noise of standard deviation <span class="math inline">\(\sigma\)</span>, the Gauss-Newton estimate has covariance <span class="math inline">\(\sigma^2 H^{-1}\)</span>, whose translation block is <span class="math inline">\(\sigma^2 S^{-1}\)</span> by the block-inverse formula. Along the eigenvector <span class="math inline">\(u\)</span> of the smallest eigenvalue,</p>
+<p><span id="eq-crlb"><span class="math display">\[
+\operatorname{std}(u^\top \hat t) = \frac{\sigma}{\sqrt{\lambda_{\min}(S)}}, \qquad
+\frac{\lambda_{\min}(S)}{N} \le \frac13 .
+\tag{5.9}\]</span></span></p>
+<p>The bound on the right holds because the eigenvalues of <span class="math inline">\(H_{tt}/N\)</span> sum to one for unit normals. So <span class="math inline">\(\lambda_{\min}/N\)</span> is the share of the normals’ weight that points along the weakest direction, a number between 0 (a perfect corridor) and 1/3 (normals spread evenly), independent of how many points there are.</p>
+<section id="along-kitti-00" class="level3">
+<h3 class="anchored" data-anchor-id="along-kitti-00">Along KITTI 00</h3>
+<p>The lab computes <span class="math inline">\(\lambda_{\min}(S)/N\)</span> at the ground-truth pose for every tenth frame (454 pairs, gap 1). Before the run I declared a frame clearly degenerate if this falls below 0.01. None does (0 frames). The median is 0.176, the weakest frame is 1490 with 0.090, and its weakest direction in the Velodyne frame is (+1.00, -0.01, +0.02), along the road, as the corridor argument predicts (<a href="#fig-degeneracy" class="quarto-xref">Figure&nbsp;<span>5.2</span></a>). KITTI 00 is a residential area with parked cars, kerbs, gaps between houses and trees; even its weakest frame keeps a tenth of the normal weight along the road.</p>
+<div id="fig-degeneracy" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-degeneracy-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/degeneracy.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-degeneracy-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5.2: <span class="math inline">\(\lambda_{\min}(S)/N\)</span> along KITTI 00. Left: on the ground-truth path, with the weakest frame circled. Right: the weakest and strongest directions by frame; the dotted line is the threshold declared before the run.
+</figcaption>
+</figure>
+</div>
+<p>The slide test confirms it. Starting 1 m off along the weakest direction at frame 1490, point-to-plane ends -0.00 m from the truth along that direction (point-to-point -0.08 m, GICP -0.02 m, NDT -0.00 m). At the best-conditioned frame, 1370, point-to-plane ends at -0.01 m. Nothing slides on KITTI 00.</p>
+</section>
+<section id="does-the-prediction-hold" class="level3">
+<h3 class="anchored" data-anchor-id="does-the-prediction-hold">Does the prediction hold?</h3>
+<p>At the weakest frame the lab added Gaussian noise with <span class="math inline">\(\sigma = 5\)</span> cm to the source points 30 times and measured the spread of the estimate along <span class="math inline">\(u\)</span>: 7.86 mm, against 3.57 mm from <a href="#eq-crlb" class="quarto-xref">Equation&nbsp;<span>5.9</span></a>. The check written before the run asked for a ratio between 0.67 and 1.5 and got 2.20, so it failed. Tests, not argument, found where the extra spread comes from. On a synthetic room of exact planes the same code gives ratios of 1.1 to 1.3. On the KITTI pair, the point-to-plane residual of a noisy, re-associated point changes by 77 mm (standard deviation), not by 50 mm; with that number in place of <span class="math inline">\(\sigma\)</span> the ratio is 1.43, inside the bound in the full run but outside it in the smoke run, so a larger effective noise alone does not settle the question. A robust spread gives the same ratio as the standard deviation, so a few outliers are not the cause, and unequal noise between points predicts less spread, not more. The decisive test holds the associations fixed at the converged pose and repeats the noisy runs with Gauss-Newton alone: the ratio is then 1.06.</p>
+<p>So <a href="#eq-crlb" class="quarto-xref">Equation&nbsp;<span>5.9</span></a> is exact for the Gauss-Newton step, and the association step adds the rest. When a point moves, its nearest target point changes, and on a 0.5 m voxel grid of surfaces that are not quite planes each change is a new error; ICP makes those changes at every iteration. Any covariance an ICP reports as <span class="math inline">\(\sigma^2 H^{-1}\)</span> is a lower bound for this reason, here by the factor R6 measured along the weakest direction.</p>
+</section>
+<section id="a-corridor-where-it-does-slide" class="level3">
+<h3 class="anchored" data-anchor-id="a-corridor-where-it-does-slide">A corridor, where it does slide</h3>
+<p>KITTI 00 has no stretch that shows the failure, so the lab builds one: walls 4 m apart, floor and ceiling, 80 m long, sampled twice independently with 1 cm noise. Started 1.0 m off along the axis and 0.3 m across, point-to-plane ICP removes the cross error to 0.2 mm and leaves 0.52 m along the axis. With exact normals the axial information is zero; the PCA normals give <span class="math inline">\(\lambda_{\min}/N =\)</span> 2.3e-03, from points near the wall-floor edges whose 20 neighbours span two planes and tilt their normals. That small, spurious information is what moved part of the axial error, in no particular direction: on a real road it would be pulled by whatever the edges happen to contain.</p>
+</section>
+</section>
+<section id="sec-skew" class="level2 page-columns page-full" data-number="5.8">
+<h2 data-number="5.8" class="anchored" data-anchor-id="sec-skew"><span class="header-section-number">5.8</span> Scan skew and whether KITTI is motion-compensated</h2>
+<p>A spinning LiDAR takes a tenth of a second for one sweep at 10 Hz <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;247)</span>, so each point is measured from a different sensor pose. At 10 m/s the sensor moves 1 m during one sweep. Unless the scan is corrected, points at the start and the end of the sweep are in frames 1 m apart, and the Handbook lists constant-velocity, continuous-time and IMU-based correction among the standard remedies <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;248)</span>. Whether the KITTI odometry scans were already corrected is often asserted in both directions. The data can decide.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div></div><p>For a point measured at a fraction <span class="math inline">\(s\)</span> of the sweep, with constant velocity <span class="math inline">\(v\)</span> and angular rate <span class="math inline">\(\omega\)</span> in the sensor frame (taken from the ground truth), moving it into the sensor frame at the reference fraction <span class="math inline">\(s_{\mathrm{ref}}\)</span> is</p>
+<p><span id="eq-deskew"><span class="math display">\[
+p_{\mathrm{ref}} = \operatorname{Exp}(\omega \tau)\, p + v \tau, \qquad \tau = \alpha\,(s - s_{\mathrm{ref}})\, T_{\mathrm{sweep}},
+\tag{5.10}\]</span></span></p>
+<p>where <span class="math inline">\(s\)</span> follows from the point’s azimuth and the azimuth at which the sweep starts. The factor <span class="math inline">\(\alpha\)</span> makes it a test: <span class="math inline">\(\alpha = 0\)</span> leaves the scan as given, <span class="math inline">\(\alpha = 1\)</span> removes one sweep of skew, <span class="math inline">\(\alpha = -1\)</span> adds one. If the scans are raw, the scan-to-scan residual after registration is smallest near <span class="math inline">\(|\alpha| = 1\)</span>; if they are already corrected, it is smallest at <span class="math inline">\(\alpha = 0\)</span> and grows both ways. The sign absorbs the direction of rotation, and the seam, where a sweep starts, is tried at 0° (forward) and 180°. In the files each ring starts at an azimuth of 0.0° and 99.7 % of steps between neighbours increase the azimuth, which is the storage order; it need not be the order of measurement.</p>
+<p>The lab registers 10 pairs five frames apart at a median speed of 8.8 m/s, with both scans de-skewed by the same <span class="math inline">\(\alpha\)</span>, and records the median point-to-plane residual (<a href="#fig-skew" class="quarto-xref">Figure&nbsp;<span>5.3</span></a>). The residual is smallest at <span class="math inline">\(\alpha^* =\)</span> +0.43 for a seam at 180° and -0.24 for a seam at 0°, with gains of 2.2 % and 1.1 % over the data as given. By the rule declared before the run, the verdict is “undecided”. The test has the power to see the alternative: after one sweep of skew is added to the same scans, <span class="math inline">\(\alpha^*\)</span> moves to +1.42.</p>
+<p>An undecided verdict still rules some things out. If the scans were raw and the model of the sweep were right, <span class="math inline">\(\alpha = 1\)</span> would lower the residual; instead it raises it, by +2.1 % with the seam at 180° and +4.7 % with the seam at 0°. So the scans are not raw sweeps that start at either of these azimuths. What the data cannot say is that they are compensated: the minimum of the mean curve is shallow, and the best <span class="math inline">\(\alpha\)</span> of single pairs (seam at 180°) ranges from -0.54 to +2.52. Two explanations remain open and this lab does not separate them: a correction already applied, or a sweep whose real start and direction differ from the storage order assumed here. A reader who needs the answer should look for per-point timestamps, which the KITTI odometry files do not carry.</p>
+<div id="fig-skew" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-skew-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/skew.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-skew-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5.3: Median point-to-plane residual after registration, relative to the scans as given, against the de-skew factor <span class="math inline">\(\alpha\)</span>, for two seam positions and for scans with one sweep of skew added.
+</figcaption>
+</figure>
+</div>
+<p>What skew does, at these speeds: with the reference at mid-sweep, one sweep of de-skewing moves points by up to 0.49 m. Applied to both scans of a gap-1 pair it changes the point-to-plane error only from 4.6 cm to 5.1 cm, because two scans distorted the same way still match each other. Applied to only one of them, which is what happens when a pipeline de-skews live scans and matches them against a map built from scans treated differently, the error becomes 13.1 cm. Consistency between the two scans matters more than the correction itself.</p>
+</section>
+<section id="lab" class="level2" data-number="5.9">
+<h2 data-number="5.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">5.9</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_registration.py      <span class="co"># Barfoot's example, finite differences, known transforms, corridor</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/24-registration/validate.py <span class="at">--smoke</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/24-registration/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The full run takes about ten minutes with eight processes. Checks: open failed checks: R1, R6.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>Compared</th>
+<th>Independent answer</th>
+<th>Bound (written before the run)</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>R1</td>
+<td>known transform of scan 0</td>
+<td>the transform we applied</td>
+<td>1e-6 m and rad; NDT 0.02 m, 0.1°</td>
+<td>fail: NDT 2.22 cm</td>
+</tr>
+<tr class="even">
+<td>R2</td>
+<td>closed form on Barfoot’s Example 9.1</td>
+<td>printed <span class="math inline">\(C\)</span> and <span class="math inline">\(J = 4\)</span></td>
+<td>1e-12</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>R3</td>
+<td>point-to-plane, gap 1</td>
+<td>KITTI ground truth</td>
+<td>median 0.10 m, 0.2°</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>R4</td>
+<td>point-to-point, point-to-plane, GICP</td>
+<td>Open3D 0.19, same clouds and start</td>
+<td>median 0.01 m, 0.05°</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>R5</td>
+<td>corridor</td>
+<td>hand answer: no axial information</td>
+<td>axial &gt; 0.5 m, across &lt; 0.02 m</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>R6</td>
+<td>Monte Carlo spread at the weakest frame</td>
+<td><a href="#eq-crlb" class="quarto-xref">Equation&nbsp;<span>5.9</span></a></td>
+<td>ratio 0.67 to 1.5</td>
+<td>fail: 2.20</td>
+</tr>
+<tr class="odd">
+<td>R7</td>
+<td>skew test after one injected sweep</td>
+<td>the injected sweep</td>
+<td><span class="math inline">\(\alpha^*\)</span> moves by 1 ± 0.3</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<p>The checks P1, P6 and P6b in <code>results.json</code> are labelled post hoc: they were written after R1 and R6 failed and record what the tests found. P6 failed in the smoke run and passed narrowly in the full run, so it does not explain R6 on its own; P6b located the cause. The failure shown in this chapter is the corridor slide of <a href="#sec-degeneracy" class="quarto-xref"><span>Section 5.7</span></a>; KITTI 00 does not produce one, and the numbers above say by how much.</p>
+<section id="your-turn" class="level3">
+<h3 class="anchored" data-anchor-id="your-turn">Your turn</h3>
+<p><code>exercise.py</code> holds <code>associate</code> and <code>point_to_plane_step</code> with their bodies removed. Fill them in from <a href="#eq-nn" class="quarto-xref">Equation&nbsp;<span>5.1</span></a>, <a href="#eq-p2pl" class="quarto-xref">Equation&nbsp;<span>5.2</span></a> and <a href="#eq-p2pl-jac" class="quarto-xref">Equation&nbsp;<span>5.3</span></a>, then run</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/24-registration/exercise.py              <span class="co"># your functions</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/24-registration/exercise.py <span class="at">--reference</span>  <span class="co"># slamkit's; must print "all agree"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>It registers scans 1 and 2 to scan 0 from the identity and compares your errors against ground truth with the book’s: 0.2134 m and 0.1822° for scan 1, 0.3244 m and 0.1767° for scan 2, to 1 mm and 0.001°. A sign error in the Jacobian usually diverges within a few iterations; a missing <span class="math inline">\(d_{\max}\)</span> usually converges to a worse answer. These two scans have larger errors than the median gap-1 pair (2.9 cm), and the error is in the reference, not in your ICP. Over the first frames of sequence 00 the ground-truth poses move at a constant speed and turn rate, steadier than almost anywhere else in the sequence, while ICP and a stereo visual odometry built only from the cameras agree with each other that the car is still accelerating. The test that showed it is in the ledger. A reference is a measurement too; chapter 02 checked the scorer, and this is a case where the ground truth needs checking as well.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="5.10">
+<h2 data-number="5.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">5.10</span> Exercises</h2>
+<ol type="1">
+<li>Before running anything: Gao’s <span class="math inline">\(-R\)</span> rule on Barfoot’s Example 9.1. Which rotation does it return, and what cost? Check against the lab’s 56</li>
+<li>Derive <a href="#eq-crlb" class="quarto-xref">Equation&nbsp;<span>5.9</span></a>’s bound <span class="math inline">\(\lambda_{\min}(S)/N \le 1/3\)</span>, and find a scene that reaches it</li>
+<li>Predict the basin of point-to-plane with <span class="math inline">\(d_{\max} = 0.5\)</span> m and with 5 m, then measure both. Which edge moves?</li>
+<li>Add a second, coarser NDT grid (4 m) and use it for the first ten iterations. How far does the NDT basin grow?</li>
+<li>Re-run the skew test with a constant-velocity guess between frames instead of ground-truth velocities. Does the verdict change, and what does that say about using the test on a dataset without ground truth?</li>
+<li>Make the corridor 20 m long and close one end with a wall. Predict <span class="math inline">\(\lambda_{\min}/N\)</span> before you measure it</li>
+<li>Scan 1 lands far from the ground truth in the exercise. Plot the speed implied by the ground-truth poses and by ICP over frames 0 to 30. Where do they start to agree, and what does that say about the first second of the reference? Before blaming the reference, list the tests that would have to fail on your side first</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImJhc2luID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL2Jhc2luLmpzb25cIikuanNvbigpXG52aWV3b2YgbWV0aG9kID0gSW5wdXRzLnJhZGlvKFtcInBvaW50LXRvLXBvaW50XCIsIFwicG9pbnQtdG8tcGxhbmVcIiwgXCJHSUNQXCIsIFwiTkRUXCJdLCB7dmFsdWU6IFwicG9pbnQtdG8tcGxhbmVcIiwgbGFiZWw6IFwibWV0aG9kXCJ9KVxudmlld29mIHRtYXggPSBJbnB1dHMucmFuZ2UoWzAuMDIsIDEuMF0sIHt2YWx1ZTogMC4yLCBzdGVwOiAwLjAxLCBsYWJlbDogXCJzdWNjZXNzOiB0cmFuc2xhdGlvbiBlcnJvciBiZWxvdyAobSlcIn0pXG52aWV3b2Ygcm1heCA9IElucHV0cy5yYW5nZShbMC4wNSwgNV0sIHt2YWx1ZTogMS4wLCBzdGVwOiAwLjA1LCBsYWJlbDogXCJhbmQgcm90YXRpb24gZXJyb3IgYmVsb3cgKGRlZylcIn0pXG5jZWxscyA9IGQzLmZsYXRSb2xsdXAoYmFzaW4uZmlsdGVyKGQgPT4gZC5tID09PSBtZXRob2QpLFxuICB2ID0+IGQzLm1lYW4odiwgZCA9PiAoZC50ZSA8IHRtYXggJiYgZC5yZSA8IHJtYXgpID8gMSA6IDApLCBkID0+IGQuZHQsIGQgPT4gZC55YXcpXG4gIC5tYXAoKFtkdCwgeWF3LCBzXSkgPT4gKHtkdCwgeWF3LCBzfSkpXG5QbG90LnBsb3Qoe1xuICB3aWR0aDogNjQwLCBoZWlnaHQ6IDM2MCwgbWFyZ2luTGVmdDogNjAsXG4gIHg6IHt0eXBlOiBcImJhbmRcIiwgbGFiZWw6IFwiaW5pdGlhbCB0cmFuc2xhdGlvbiBlcnJvciAobSlcIn0sXG4gIHk6IHt0eXBlOiBcImJhbmRcIiwgcmV2ZXJzZTogdHJ1ZSwgbGFiZWw6IFwiaW5pdGlhbCB5YXcgZXJyb3IgKGRlZylcIn0sXG4gIGNvbG9yOiB7ZG9tYWluOiBbMCwgMV0sIHNjaGVtZTogXCJibHVlc1wiLCBsZWdlbmQ6IHRydWUsIGxhYmVsOiBcImZyYWN0aW9uIG9mIHN0YXJ0cyB0aGF0IHN1Y2NlZWRcIn0sXG4gIG1hcmtzOiBbXG4gICAgUGxvdC5jZWxsKGNlbGxzLCB7eDogXCJkdFwiLCB5OiBcInlhd1wiLCBmaWxsOiBcInNcIiwgaW5zZXQ6IDAuNX0pLFxuICAgIFBsb3QudGV4dChjZWxscywge3g6IFwiZHRcIiwgeTogXCJ5YXdcIiwgdGV4dDogZCA9PiBkLnMudG9GaXhlZCgyKSwgZmlsbDogZCA9PiBkLnMgPiAwLjYgPyBcIndoaXRlXCIgOiBcImJsYWNrXCJ9KVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdtZXRob2QnKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgndG1heCcpIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdybWF4JykifV19
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/24-registration";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/18-imu/index.html" class="pagination-link" aria-label="The IMU">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/27-radar-events/index.html" class="pagination-link" aria-label="Radar and event cameras">
+        <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/24-registration/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+<script>videojs(video_shortcode_videojs_video1);</script>
+
+
+
+
+</body></html>

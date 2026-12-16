@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>6&nbsp; Radar and event cameras – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../references.html" rel="next">
+<link href="../../chapters/24-registration/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/24-registration/index.html">Range sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/27-radar-events/index.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#what-a-radar-measures" id="toc-what-a-radar-measures" class="nav-link active" data-scroll-target="#what-a-radar-measures"><span class="header-section-number">6.1</span> What a radar measures</a></li>
+  <li><a href="#ego-velocity-from-doppler" id="toc-ego-velocity-from-doppler" class="nav-link" data-scroll-target="#ego-velocity-from-doppler"><span class="header-section-number">6.2</span> Ego-velocity from Doppler</a></li>
+  <li><a href="#sec-yaw" id="toc-sec-yaw" class="nav-link" data-scroll-target="#sec-yaw"><span class="header-section-number">6.3</span> Yaw rate from one radar</a></li>
+  <li><a href="#radar-odometry-and-place-recognition" id="toc-radar-odometry-and-place-recognition" class="nav-link" data-scroll-target="#radar-odometry-and-place-recognition"><span class="header-section-number">6.4</span> Radar odometry and place recognition</a></li>
+  <li><a href="#what-an-event-is" id="toc-what-an-event-is" class="nav-link" data-scroll-target="#what-an-event-is"><span class="header-section-number">6.5</span> What an event is</a></li>
+  <li><a href="#event-based-front-ends-and-back-ends" id="toc-event-based-front-ends-and-back-ends" class="nav-link" data-scroll-target="#event-based-front-ends-and-back-ends"><span class="header-section-number">6.6</span> Event-based front ends and back ends</a></li>
+  <li><a href="#questions-to-ask-of-a-radar-or-event-result" id="toc-questions-to-ask-of-a-radar-or-event-result" class="nav-link" data-scroll-target="#questions-to-ask-of-a-radar-or-event-result"><span class="header-section-number">6.7</span> Questions to ask of a radar or event result</a></li>
+  <li><a href="#sec-radar-lab" id="toc-sec-radar-lab" class="nav-link" data-scroll-target="#sec-radar-lab"><span class="header-section-number">6.8</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">6.9</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/27-radar-events/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/24-registration/index.html">Range sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/27-radar-events/index.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-radar-events" class="quarto-section-identifier"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: R2, R3. Both failures are in the radar part and both were traced by a further test (<a href="#sec-radar-lab" class="quarto-xref"><span>Section 6.8</span></a>). One bound was a guess that the geometry cannot meet; the other found returns from moving objects that the error model does not describe. They stay failed until the course owner decides on them.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>say what a radar return contains, and why its Doppler value carries the sensor’s velocity but not its rotation</li>
+<li>estimate a radar’s ego-velocity from one scan with RANSAC and least squares, and predict its error per axis</li>
+<li>decide from the mounting position whether a single radar can give yaw rate, and how badly</li>
+<li>write the event generation model, generate events from video frames, and list what such events lack</li>
+<li>ask the questions that decide whether a published radar or event result means what it claims</li>
+</ul>
+</div>
+</div>
+<p>Radar and event cameras sit at the edge of most SLAM systems, used where cameras and LiDAR fail: smoke, dust and fog for radar, fast motion and harsh lighting for event cameras. They share one property that the rest of this course has not met. Each return carries a rate of change directly: a radar measures the radial velocity of what it sees, and an event camera reports that a pixel’s brightness has changed. This chapter is a reading chapter built on the SLAM Handbook’s two chapters on these sensors <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;266-319)</span>, with a lab that checks the two models every method in those chapters starts from.</p>
+<div class="no-row-height column-margin column-container"></div><section id="what-a-radar-measures" class="level2 page-columns page-full" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="what-a-radar-measures"><span class="header-section-number">6.1</span> What a radar measures</h2>
+<p>An automotive or robotics radar at 76 to 81 GHz has a wavelength of a few millimetres <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;269)</span>; at 77 GHz it is <span class="math inline">\(\lambda =\)</span> 3.89 mm. Most such radars are frequency-modulated continuous-wave (FMCW): they transmit a chirp whose frequency rises linearly, and mixing the echo with the transmitted chirp gives an intermediate frequency proportional to range <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;271, eq. 9.2)</span>. Three quantities come out of the same signal:</p>
+<div class="no-row-height column-margin column-container"></div><ul>
+<li>range, from the intermediate frequency of one chirp</li>
+<li>radial velocity, from the phase change of that frequency between successive chirps</li>
+<li>angle, from the phase difference between receiving antennas a known distance apart; a spinning radar instead points its beam in one azimuth at a time <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;273, eq. 9.10)</span></li>
+</ul>
+<div class="no-row-height column-margin column-container"></div><p>The velocity measurement is worth following to its limits, because the lab’s noise model comes from them. A target moving at radial speed <span class="math inline">\(v\)</span> changes its range by <span class="math inline">\(vT\)</span> between chirps <span class="math inline">\(T\)</span> apart, and the phase of the intermediate frequency by <span class="math inline">\(\Delta\phi = 4\pi vT/\lambda\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;272, eq. 9.4)</span>. The phase is known only modulo <span class="math inline">\(2\pi\)</span>, so the radar is unambiguous for <span class="math inline">\(|\Delta\phi| &lt; \pi\)</span>, which gives <span class="math inline">\(v_{\max} = \lambda/(4T)\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;272)</span>. With chirps 40 µs apart, the spacing the Handbook quotes <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;271)</span>, <span class="math inline">\(v_{\max} =\)</span> 24.3 m/s. One step further: a radar estimates the phase rate with a Fourier transform over <span class="math inline">\(N\)</span> chirps, and two velocities fall in separate bins when their phase rates differ by <span class="math inline">\(2\pi/N\)</span> per chirp. The Doppler bin is therefore</p>
+<p><span id="eq-doppler-bin"><span class="math display">\[
+\Delta v = \frac{\lambda}{2NT} = \frac{2 v_{\max}}{N},
+\tag{6.1}\]</span></span></p>
+<p>the <span class="math inline">\(\pm v_{\max}\)</span> interval cut into <span class="math inline">\(N\)</span> bins. For <span class="math inline">\(N = 128\)</span> chirps that is 0.38 m/s. If the radar reports the bin centre, the error is uniform over one bin, with standard deviation <span class="math inline">\(\Delta v/\sqrt{12} =\)</span> 0.11 m/s. That is the Doppler noise in the lab. A radar that interpolates between bins does better; one that loses signal in clutter does worse.</p>
+<section id="why-radar-sees-through-fog-and-dust" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="why-radar-sees-through-fog-and-dust">Why radar sees through fog and dust</h3>
+<p>The Handbook shows the effect rather than deriving it: in a smoke-filled tunnel a LiDAR’s range collapses while a spinning radar still sees the walls in every direction <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;267)</span>. The usual explanation is the ratio of particle size to wavelength. A particle much smaller than the wavelength scatters weakly, with a cross-section that falls as the fourth power of the wavelength (Rayleigh scattering); a particle larger than the wavelength blocks light roughly in proportion to its area. Fog droplets and dust grains are micrometres across. For a near-infrared LiDAR, whose wavelength is below a micrometre, they are large obstacles. For a millimetre wave they are three orders of magnitude smaller than the wavelength, and nearly transparent. Heavy rain, with drops of millimetres, is the case where the argument weakens.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="why-the-returns-are-sparse-and-noisy" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="why-the-returns-are-sparse-and-noisy">Why the returns are sparse and noisy</h3>
+<p>The price of the long wavelength is angular resolution. Even a high-resolution imaging radar with 48 transmitting and 48 receiving antennas resolves 1.25° in azimuth and 1.7° in elevation <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;5)</span>, so a distant object appears as a broad patch <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;285)</span>. The Handbook lists the noise that follows <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;274-275)</span>: speckle, from interference between echoes of everything inside the beam; multipath, where a ray bounces off the ground or a wall and produces a ghost behind it; receiver saturation; and motion distortion in a spinning radar that sweeps once every quarter second. A detector then has to decide which peaks are targets. The classical choice is CFAR, which compares each range cell with its neighbours to hold the false-alarm rate constant; odometry pipelines often keep only the <span class="math inline">\(k\)</span> strongest returns per azimuth, because a few reliable points serve registration better than many doubtful ones <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;276)</span>. What reaches a SLAM system is about 400 points per scan from an automotive radar such as the Continental ARS548 and about 10,000 from that imaging radar <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf pp.&nbsp;2, 5)</span>; the KITTI Velodyne scan in the lab has 123768.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+</section>
+<section id="ego-velocity-from-doppler" class="level2 page-columns page-full" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="ego-velocity-from-doppler"><span class="header-section-number">6.2</span> Ego-velocity from Doppler</h2>
+<section id="the-measurement-model" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="the-measurement-model">The measurement model</h3>
+<p>Take a static point <span class="math inline">\(p\)</span> in the radar frame, at range <span class="math inline">\(r = \|p\|\)</span> along the unit ray <span class="math inline">\(u = p/r\)</span>. Its radial velocity is the rate of change of range, <span class="math inline">\(v_r = \dot r = u^\top \dot p\)</span>. If the radar moves with velocity <span class="math inline">\(v\)</span> and turns with angular rate <span class="math inline">\(\omega\)</span>, both in its own frame, a static point moves relative to it at <span class="math inline">\(\dot p = -v - \omega \times p\)</span>. The rotation term is perpendicular to <span class="math inline">\(p\)</span>, hence to <span class="math inline">\(u\)</span>, and drops out:</p>
+<p><span id="eq-doppler"><span class="math display">\[
+v_r = -u^\top v .
+\tag{6.2}\]</span></span></p>
+<p>Every static return gives one linear equation in the three components of <span class="math inline">\(v\)</span>. The radar’s rotation never appears, whatever its rate. That one line is the whole observability story of <a href="#sec-yaw" class="quarto-xref"><span>Section 6.3</span></a>.</p>
+<p>The sign deserves a check against your sensor’s driver. This course defines <span class="math inline">\(v_r\)</span> as <span class="math inline">\(\dot r\)</span>, positive for a receding target. The Handbook writes the Doppler measurement as the target’s velocity relative to the sensor projected on the ray (eq. 9.13), then writes the residual with the sensor’s own velocity in the same place and with the same sign (eq. 9.14) <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;280)</span>. For a static target those two velocities are opposite, so one of the two equations needs a minus sign; the second is correct for a radar that reports closing speed as positive.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="ransac-and-least-squares" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="ransac-and-least-squares">RANSAC and least squares</h3>
+<p>Stacking <a href="#eq-doppler" class="quarto-xref">Equation&nbsp;<span>6.2</span></a> over <span class="math inline">\(N\)</span> returns gives <span class="math inline">\(-U v = v_r\)</span> with <span class="math inline">\(U\)</span> the <span class="math inline">\(N \times 3\)</span> matrix of rays, a linear least squares problem. Three returns on non-coplanar rays determine <span class="math inline">\(v\)</span> exactly, which makes RANSAC cheap: draw three, solve, count the returns whose residual is below a gate, keep the largest consensus set and refit on it. This is the three-point RANSAC with least squares of Doer and Trommer, which the Handbook describes and Kubelka et al.&nbsp;use unchanged <span class="citation" data-cites="carlone2026handbook kubelka2023radar">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;278; <a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;3)</span>. Returns from moving objects fail the gate unless their own motion happens to be perpendicular to the ray.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/exotic.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/exotic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> doppler_ls(u, vr):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Sensor velocity from radial velocities of static targets: least squares of vr = -u @ v (eq-doppler).</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    u is (N, d) with d = 3, or d = 2 for a radar that measures no elevation."""</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    v, <span class="op">*</span>_ <span class="op">=</span> np.linalg.lstsq(<span class="op">-</span>u, vr, rcond<span class="op">=</span><span class="va">None</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> v</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> doppler_ransac(u, vr, thresh<span class="op">=</span><span class="fl">0.5</span>, iters<span class="op">=</span><span class="dv">100</span>, rng<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""RANSAC over minimal sets of d returns, then least squares on the largest consensus set.</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the velocity and the boolean inlier mask. Moving targets and ghosts end up outside the mask unless their</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co">    radial velocity happens to match a static target's within thresh."""</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>) <span class="cf">if</span> rng <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> rng</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    n, d <span class="op">=</span> u.shape</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> np.zeros(n, <span class="bu">bool</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>        idx <span class="op">=</span> rng.choice(n, d, replace<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>        v <span class="op">=</span> doppler_ls(u[idx], vr[idx])</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        inl <span class="op">=</span> np.<span class="bu">abs</span>(vr <span class="op">+</span> u <span class="op">@</span> v) <span class="op">&lt;</span> thresh</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> inl.<span class="bu">sum</span>() <span class="op">&gt;</span> best.<span class="bu">sum</span>():</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>            best <span class="op">=</span> inl</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> doppler_ls(u[best], vr[best]), best</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="the-error-budget-per-axis" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="the-error-budget-per-axis">The error budget, per axis</h3>
+<p>Two noise sources enter each row: the Doppler value itself, with standard deviation <span class="math inline">\(\sigma_v\)</span>, and the measured angles, which tilt the ray. An azimuth error <span class="math inline">\(\delta\)</span> changes the predicted radial velocity by <span class="math inline">\((\partial u/\partial
+\theta)^\top v\,\delta\)</span>, which for a forward-moving radar is about <span class="math inline">\(v_x \sin\theta\,\delta\)</span>: it grows with speed and with the angle off the boresight. To first order each row has variance</p>
+<p><span id="eq-doppler-cov"><span class="math display">\[
+s_i^2 = \sigma_v^2 + \left(\tfrac{\partial u_i}{\partial \theta}^{\!\top} v\right)^2 \sigma_\theta^2
+      + \left(\tfrac{\partial u_i}{\partial \varphi}^{\!\top} v\right)^2 \sigma_\varphi^2 ,
+\qquad
+\operatorname{cov}(\hat v) = (U^\top U)^{-1}\, U^\top S\, U\, (U^\top U)^{-1},
+\tag{6.3}\]</span></span></p>
+<p>with <span class="math inline">\(S = \operatorname{diag}(s_i^2)\)</span>, <span class="math inline">\(\theta\)</span> the azimuth and <span class="math inline">\(\varphi\)</span> the elevation. The geometry decides the rest. A forward-looking radar with a field of view of <span class="math inline">\(\pm 40°\)</span> sees the forward component through <span class="math inline">\(\cos\theta \approx
+1\)</span> for every return, the lateral component only through <span class="math inline">\(\sin\theta\)</span>, which is at most 0.64, and the vertical through <span class="math inline">\(\sin\varphi\)</span>, which for a car is small because most returns come from near the horizon. On the lab’s KITTI scans the predicted standard deviations are 0.0103 m/s forward, 0.0170 m/s lateral and 0.0742 m/s vertical (medians over frames), and the measured median absolute errors per axis are 0.0084, 0.0129 and 0.0570 m/s. One scan pins the forward speed best and the vertical speed worst, and the order follows from the geometry alone.</p>
+<p>A radar that measures no elevation (2+1D) has a different problem. Its returns still come from points above and below the scan plane, within the vertical beam <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;268)</span>, and their radial velocity carries a factor <span class="math inline">\(\cos\varphi\)</span> that a planar model does not know about. The forward speed then reads low by roughly the mean of <span class="math inline">\(1 - \cos\varphi\)</span> over the returns. On the lab’s scans the hand estimate is -0.85 % and the planar estimator’s measured median bias is -0.93 %, a scale error in the odometry that no amount of averaging removes.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+</section>
+<section id="sec-yaw" class="level2 page-columns page-full" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="sec-yaw"><span class="header-section-number">6.3</span> Yaw rate from one radar</h2>
+<p><a href="#eq-doppler" class="quarto-xref">Equation&nbsp;<span>6.2</span></a> says a single radar observes its own velocity <span class="math inline">\(v_s\)</span> and nothing about its rotation. The vehicle’s rotation reaches the radar only through the lever arm <span class="math inline">\(r\)</span> from the vehicle’s reference point to the sensor: <span class="math inline">\(v_s = v_b + \omega \times r\)</span>. In the plane, with <span class="math inline">\(v_b = (v_x, v_y)\)</span> and yaw rate <span class="math inline">\(\omega\)</span>,</p>
+<p><span id="eq-lever"><span class="math display">\[
+v_s = \begin{bmatrix} v_x - \omega\, r_y \\ v_y + \omega\, r_x \end{bmatrix}.
+\tag{6.4}\]</span></span></p>
+<p>One scan gives the two components of <span class="math inline">\(v_s\)</span>; there are three unknowns. A kinematic assumption has to supply the third. The Handbook names it: the radar’s position relative to the centre of rotation is known and the vehicle does not skid, as in Kellner et al.’s work on an Ackermann-steered car <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;279)</span>. For a car, no skidding means the centre of the rear axle has no sideways velocity, <span class="math inline">\(v_y = 0\)</span> there. With the reference point on the rear axle, <a href="#eq-lever" class="quarto-xref">Equation&nbsp;<span>6.4</span></a> becomes two equations in <span class="math inline">\((v_x, \omega)\)</span> with determinant <span class="math inline">\(r_x\)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-yaw"><span class="math display">\[
+\hat\omega = \frac{v_{s,y}}{r_x}, \qquad \sigma_\omega = \frac{\sigma_{v_{s,y}}}{|r_x|}.
+\tag{6.5}\]</span></span></p>
+<p>So the yaw rate is observable only if the radar sits ahead of or behind the axle. An offset to the side, <span class="math inline">\(r_y\)</span>, does not help: it mixes <span class="math inline">\(\omega\)</span> into the forward component, where <span class="math inline">\(v_x\)</span> absorbs it. And the yaw-rate error is the lateral velocity error divided by the lever arm, so even a well-placed radar gives yaw rate poorly when its lateral velocity is poorly known, which <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>6.3</span></a> says it is for a forward-looking sensor. This is why Doppler-only radar odometry takes its rotation from a gyroscope <span class="citation" data-cites="carlone2026handbook kubelka2023radar">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;279; <a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;3)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>On KITTI 00 the lab measures both terms of <a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>6.5</span></a>. Ground truth fixes the lever arm first: regressing the Velodyne’s lateral velocity on the yaw rate (<a href="#fig-radar-yaw" class="quarto-xref">Figure&nbsp;<span>6.1</span></a>, left) gives <span class="math inline">\(r_x =\)</span> 0.60 m with a standard error of 0.03 m, a mounting yaw of -0.02°, and a scatter of 0.173 m/s around the no-skid line. The Velodyne sits that far ahead of the point of the car that does not slide sideways, so a radar mounted there could in principle give yaw rate.</p>
+<p>In practice the radar-only yaw rate misses the ground truth by 16.6°/s RMS, on a drive whose yaw rates reach 31.0°/s at the 95th percentile (<a href="#fig-radar-yaw" class="quarto-xref">Figure&nbsp;<span>6.1</span></a>, right). The prediction written before the run, <a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>6.5</span></a> with both error sources, was 16.5°/s (check R5). The Doppler noise alone accounts for 1.7°/s of it; the rest is the scatter around the no-skid line, which is partly real side slip and partly noise in the ground truth’s lateral velocity, and this chapter does not separate the two. Either way it is a property of the vehicle model, not of the radar, so a better radar does not remove it. A radar 2 m ahead of the axle would divide both terms by a larger lever arm, and the same prediction gives 5.0°/s. The no-skid assumption, not the sensor, sets the floor.</p>
+<div id="fig-radar-yaw" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-radar-yaw-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/radar-yaw.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-radar-yaw-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.1: Left: lateral velocity of the KITTI Velodyne against yaw rate, both from ground-truth poses, with the fitted no-skid line whose slope is the lever arm <span class="math inline">\(r_x\)</span>. Right: yaw rate from the simulated radar’s velocity and <span class="math inline">\(r_x\)</span> (<a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>6.5</span></a>) against the ground truth.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="radar-odometry-and-place-recognition" class="level2 page-columns page-full" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="radar-odometry-and-place-recognition"><span class="header-section-number">6.4</span> Radar odometry and place recognition</h2>
+<p>Doppler gives velocity without correspondences, which is its appeal in feature-poor places such as mine tunnels <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;1)</span>. Everything else in radar odometry registers one scan against earlier ones, and the Handbook sorts the methods by what they register <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;281-284)</span>. Direct methods correlate raw radargrams, with phase correlation or Fourier-Mellin, and assume the returned power of a place stays the same between scans, which noise and moving objects break. Feature methods treat a spinning radar’s radargram as an image and match keypoints. Registration methods extract points, often the <span class="math inline">\(k\)</span> strongest per azimuth, and run ICP or NDT against a submap of several key frames, because a single radar scan is too sparse and noisy to register against another <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;283)</span>. For a 4 Hz spinning radar, compensating the motion during the sweep with a constant-velocity model cut the absolute trajectory error by 29 % in one study <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;284)</span>. Spinning-radar odometry drifts by about 1 to 2 % of distance travelled <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;277)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Kubelka et al.&nbsp;compared these families on two 3+1D radars and found that the simplest one, Doppler velocity rotated by an IMU’s attitude and integrated, gave 0.3 % drift over 4.5 km in a mine and 1.8 km on a forest road, better than any scan matcher they tried <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf pp.&nbsp;1, 6)</span>. On a second radar, in a public car-park sequence, the order reversed: the scan matchers won and the Doppler methods drifted, which the authors attribute to the sensor’s internal point enhancement and to a weaker IMU <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;6)</span>. The result belongs to a radar and IMU pair, not to the method.</p>
+<p>Place recognition with radar inherits the methods of LiDAR and adapts them to wide beams and noise <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;285-288)</span>. The same place looks different from a few metres away, because saturation and speckle depend on the viewing angle, and a spinning radar has no height, so descriptors such as Scan Context replace height with intensity or point density. The TBV-SLAM pipeline adds candidates from laterally shifted copies of each descriptor, to recognise a street driven in another lane, and checks candidates against the odometry before accepting them <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;291-292)</span>. Its authors also found that a fixed small diagonal covariance for odometry edges worked better than one from the registration Hessian <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;291)</span>, a reminder that the uncertainty a front end reports is itself a tuned quantity.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="what-an-event-is" class="level2 page-columns page-full" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="what-an-event-is"><span class="header-section-number">6.5</span> What an event is</h2>
+<p>A pixel of an event camera does not integrate light over an exposure. It holds the log intensity <span class="math inline">\(L = \log I\)</span> it had when it last fired and compares it continuously with the current value. When the difference reaches a contrast threshold <span class="math inline">\(C\)</span>, the pixel emits an event <span class="math inline">\(e_k = (x_k, t_k, p_k)\)</span> and stores the new level <span class="citation" data-cites="carlone2026handbook gallego2020event">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;299, eq. 10.1; <a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf p.&nbsp;4, eqs. 1-2)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-event"><span class="math display">\[
+L(x_k, t_k) - L(x_k, t_k - \Delta t_k) = p_k\, C, \qquad p_k \in \{+1, -1\},
+\tag{6.6}\]</span></span></p>
+<p>where <span class="math inline">\(\Delta t_k\)</span> is the time since that pixel’s previous event. The output is a stream of addresses and times with one bit of brightness information each.</p>
+<p>What drives the stream follows from one more step. If the scene’s brightness is constant and only the image moves, brightness constancy says <span class="math inline">\(\partial L/\partial t = -\nabla L \cdot \dot x\)</span>, and over a short interval the change at a pixel is <span class="math inline">\(\Delta L \approx -\nabla L \cdot v\, \Delta t\)</span> for image velocity <span class="math inline">\(v\)</span> <span class="citation" data-cites="gallego2020event">(<a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf pp.&nbsp;4-5, eq. 4)</span>. Setting <span class="math inline">\(|\Delta L| = C\)</span> gives the time between events at one pixel:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-event-rate"><span class="math display">\[
+\Delta t_k \approx \frac{C}{|\nabla L \cdot v|}.
+\tag{6.7}\]</span></span></p>
+<p>A pixel fires fast where a strong edge moves quickly across it, and never where the motion runs along the edge <span class="citation" data-cites="gallego2020event">(<a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf p.&nbsp;5)</span>. An event camera is an edge detector whose output rate is proportional to edge contrast times speed, which is why the Handbook describes event-based maps as maps of scene contours <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;305)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The sensor’s advertised properties come from the same circuit <span class="citation" data-cites="carlone2026handbook gallego2020event">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;301; <a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf p.&nbsp;4)</span>: microsecond timestamps; latency of about 10 µs on the bench and below a millisecond in practice; above 120 dB of dynamic range, because each pixel works in log intensity on its own; and die power of about 10 mW. The threshold is set by bias currents, typically between 10 and 50 % of illumination change, and varies from pixel to pixel with a standard deviation of 2 to 4 % contrast <span class="citation" data-cites="gallego2020event">(<a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf pp.&nbsp;4-5)</span>.</p>
+<section id="events-from-video-frames" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="events-from-video-frames">Events from video frames</h3>
+<p>Without an event camera, events can be made from ordinary video by assuming the log intensity moves linearly in time between frames and firing a pixel each time its line crosses a level <span class="math inline">\(C\)</span> away from the stored one. This is how the simulators described in the Handbook start: ESIM renders frames adaptively, Vid2E interpolates video frames before simulating, and v2e adds a noise model of the pixel circuit <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;311-313)</span>. The lab’s generator does the same for the EuRoC V2_01 left camera at its native 20 Hz <span class="citation" data-cites="burri2016euroc">(<a href="../../references.html#ref-burri2016euroc" role="doc-biblioref">Burri et al. 2016</a>)</span>, using a log that turns linear below 20 grey levels so that sensor noise in dark pixels does not turn into a storm of events. v2e’s pipeline has a lin-log step of this kind <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;312, Fig. 10.5)</span>; the knee value is this course’s choice.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-burri2016euroc" class="csl-entry" role="listitem">
+Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>EuRoC</span> Micro Aerial Vehicle Datasets’</span>. <em>The International Journal of Robotics Research</em> 35 (10): 1157–63. <a href="https://doi.org/10.1177/0278364915620033">https://doi.org/10.1177/0278364915620033</a>.
+</div></div><p>The core of the generator fires every crossing in one frame interval at once and places each at its time on the linear ramp:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/exotic.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/exotic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> L1 <span class="op">-</span> Lref</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>        <span class="co"># a pixel back at an earlier value sits an exact multiple of C from Lref; without the 1e-9 the rounding of</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Lref +- m C decides whether that event fires now or one interval late (chapter 27 check E2, ledger.md)</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        n <span class="op">=</span> np.floor(np.<span class="bu">abs</span>(d) <span class="op">/</span> C <span class="op">+</span> <span class="fl">1e-9</span>).astype(<span class="bu">int</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The comment records a bug the lab found (<a href="#sec-events-lab" class="quarto-xref"><span>Section 6.5.3</span></a>). A pixel that returns to an intensity it had before sits an exact multiple of <span class="math inline">\(C\)</span> from its stored level, because the level only ever moves in steps of <span class="math inline">\(C\)</span>. Floating-point rounding then decided whether the last event fired in that interval or one interval later, when the intensity had stopped changing; the late event got a crossing time of <span class="math inline">\(0/0\)</span>, and the stored level trailed the intensity by a full <span class="math inline">\(C\)</span>. With 8-bit frames this is common, not a corner case: dark pixels in the linear segment change in steps of exactly 0.05, so four grey levels is exactly <span class="math inline">\(C = 0.2\)</span>.</p>
+<p>Events made this way approximate a real sensor and fall short of it in these ways:</p>
+<ul>
+<li>no latency gain: the events between frames <span class="math inline">\(k\)</span> and <span class="math inline">\(k+1\)</span> can only be computed after frame <span class="math inline">\(k+1\)</span> arrives, so they are later than the frames they come from</li>
+<li>timestamps are interpolated, not measured; real events have continuous times, and the Handbook notes that synthetic ones are distributed differently enough to matter for timing-sensitive methods <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;313)</span></li>
+<li>brightness changes faster than the frame rate are lost: an edge that passes a pixel between two frames leaves the two frames equal and produces no events, where a sensor would fire at least twice; the lab measures this below</li>
+<li>no noise, no pixel-to-pixel threshold mismatch, no refractory period <span class="citation" data-cites="gallego2020event">(<a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf p.&nbsp;5)</span></li>
+<li>no light-dependent bandwidth: a real pixel’s response falls from about 3 kHz in bright light to 300 Hz at a thousandth of the light <span class="citation" data-cites="gallego2020event">(<a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf p.&nbsp;3)</span></li>
+<li>the frames’ dynamic range: an 8-bit image cannot give the 120 dB a real pixel sees</li>
+</ul>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="moving-the-threshold" class="level3">
+<h3 class="anchored" data-anchor-id="moving-the-threshold">Moving the threshold</h3>
+<p>Before moving the slider, predict how the number of events from one frame pair scales with <span class="math inline">\(C\)</span>. A pixel whose log intensity changed by <span class="math inline">\(\Delta L\)</span> gives <span class="math inline">\(\lfloor |\Delta L| / C \rfloor\)</span> events, so halving <span class="math inline">\(C\)</span> should roughly double the count where changes are large, and add whole regions of new events where they are small.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="330" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 329;"><span id="cb3-330"><a href="#cb3-330" aria-hidden="true" tabindex="-1"></a>ev <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/events.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb3-331"><a href="#cb3-331" aria-hidden="true" tabindex="-1"></a>viewof C <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="fl">0.05</span><span class="op">,</span> <span class="fl">0.6</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.2</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.01</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"contrast threshold C"</span>})</span>
+<span id="cb3-332"><a href="#cb3-332" aria-hidden="true" tabindex="-1"></a>img <span class="op">=</span> {</span>
+<span id="cb3-333"><a href="#cb3-333" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> out <span class="op">=</span> <span class="kw">new</span> <span class="bu">Float32Array</span>(ev<span class="op">.</span><span class="at">dL</span><span class="op">.</span><span class="at">length</span>)<span class="op">;</span></span>
+<span id="cb3-334"><a href="#cb3-334" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> n <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb3-335"><a href="#cb3-335" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">let</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> ev<span class="op">.</span><span class="at">dL</span><span class="op">.</span><span class="at">length</span><span class="op">;</span> <span class="op">++</span>i) {</span>
+<span id="cb3-336"><a href="#cb3-336" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> d <span class="op">=</span> ev<span class="op">.</span><span class="at">dL</span>[i] <span class="op">/</span> <span class="dv">1000</span><span class="op">,</span> k <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">floor</span>(<span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(d) <span class="op">/</span> C <span class="op">+</span> <span class="fl">1e-9</span>)<span class="op">;</span></span>
+<span id="cb3-337"><a href="#cb3-337" aria-hidden="true" tabindex="-1"></a>    out[i] <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">sign</span>(d) <span class="op">*</span> k<span class="op">;</span></span>
+<span id="cb3-338"><a href="#cb3-338" aria-hidden="true" tabindex="-1"></a>    n <span class="op">+=</span> k<span class="op">;</span></span>
+<span id="cb3-339"><a href="#cb3-339" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-340"><a href="#cb3-340" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> {out<span class="op">,</span> n}<span class="op">;</span></span>
+<span id="cb3-341"><a href="#cb3-341" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-342"><a href="#cb3-342" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`</span><span class="sc">${</span>img<span class="op">.</span><span class="at">n</span><span class="op">.</span><span class="fu">toLocaleString</span>(<span class="st">"en-GB"</span>)<span class="sc">}</span><span class="vs"> events from one pair of frames </span><span class="sc">${</span><span class="bu">Math</span><span class="op">.</span><span class="fu">round</span>(<span class="dv">1000</span> <span class="op">*</span> ev<span class="op">.</span><span class="at">pair_dt</span>)<span class="sc">}</span><span class="vs"> ms apart, central </span><span class="sc">${</span>ev<span class="op">.</span><span class="at">w</span><span class="sc">}</span><span class="vs"> × </span><span class="sc">${</span>ev<span class="op">.</span><span class="at">h</span><span class="sc">}</span><span class="vs"> pixels; red for brighter, blue for darker, darker shades for several events at one pixel`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="343" data-source-offset="-616"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 342;"><span id="cb4-343"><a href="#cb4-343" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb4-344"><a href="#cb4-344" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">600</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">400</span><span class="op">,</span> <span class="dt">margin</span><span class="op">:</span> <span class="dv">0</span><span class="op">,</span></span>
+<span id="cb4-345"><a href="#cb4-345" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">axis</span><span class="op">:</span> <span class="kw">null</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">axis</span><span class="op">:</span> <span class="kw">null</span><span class="op">,</span> <span class="dt">reverse</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb4-346"><a href="#cb4-346" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"diverging"</span><span class="op">,</span> <span class="dt">scheme</span><span class="op">:</span> <span class="st">"RdBu"</span><span class="op">,</span> <span class="dt">reverse</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="op">-</span><span class="dv">3</span><span class="op">,</span> <span class="dv">3</span>]}<span class="op">,</span></span>
+<span id="cb4-347"><a href="#cb4-347" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [Plot<span class="op">.</span><span class="fu">raster</span>(img<span class="op">.</span><span class="at">out</span><span class="op">,</span> {<span class="dt">width</span><span class="op">:</span> ev<span class="op">.</span><span class="at">w</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> ev<span class="op">.</span><span class="at">h</span><span class="op">,</span> <span class="dt">imageRendering</span><span class="op">:</span> <span class="st">"pixelated"</span>})]</span>
+<span id="cb4-348"><a href="#cb4-348" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="349" data-source-offset="-888"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 348;"><span id="cb5-349"><a href="#cb5-349" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-350"><a href="#cb5-350" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">600</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">220</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">60</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb5-351"><a href="#cb5-351" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"contrast threshold C"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"events in the whole window (millions)"</span><span class="op">,</span> <span class="dt">transform</span><span class="op">:</span> (n) <span class="kw">=&gt;</span> n <span class="op">/</span> <span class="fl">1e6</span>}<span class="op">,</span></span>
+<span id="cb5-352"><a href="#cb5-352" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-353"><a href="#cb5-353" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(ev<span class="op">.</span><span class="at">Cs</span><span class="op">.</span><span class="fu">map</span>((c<span class="op">,</span> i) <span class="kw">=&gt;</span> ({c<span class="op">,</span> <span class="dt">n</span><span class="op">:</span> ev<span class="op">.</span><span class="at">counts</span>[i]}))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"c"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"n"</span>})<span class="op">,</span></span>
+<span id="cb5-354"><a href="#cb5-354" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(ev<span class="op">.</span><span class="at">Cs</span><span class="op">.</span><span class="fu">map</span>((c<span class="op">,</span> i) <span class="kw">=&gt;</span> ({c<span class="op">,</span> <span class="dt">n</span><span class="op">:</span> ev<span class="op">.</span><span class="at">counts</span>[i]}))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"c"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"n"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
+<span id="cb5-355"><a href="#cb5-355" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([C]<span class="op">,</span> {<span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"4,3"</span>})</span>
+<span id="cb5-356"><a href="#cb5-356" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb5-357"><a href="#cb5-357" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>From <span class="math inline">\(C = 0.1\)</span> to <span class="math inline">\(C = 0.4\)</span> the whole window’s count falls from 29766591 to 4810345, a factor of 6.2 where <span class="math inline">\(1/C\)</span> alone would give four. The extra loss is the pixels whose change never reaches the higher threshold, the weak gradients of <a href="#eq-event-rate" class="quarto-xref">Equation&nbsp;<span>6.7</span></a>.</p>
+</section>
+<section id="sec-events-lab" class="level3">
+<h3 class="anchored" data-anchor-id="sec-events-lab">What the representation buys and what it costs</h3>
+<p>The lab takes the two seconds of EuRoC V2_01 with the fastest mean rotation, starting 71.6 s into the sequence (mean gyroscope rate 0.65 rad/s), and generates events at <span class="math inline">\(C = 0.2\)</span>, a log change of about 22 % in illumination and inside the range real sensors use.</p>
+<p>The cost is visible first. In 2.00 s the generator emits 12691905 events, 6.35 million per second, from a 752 × 480 camera whose frames carry 7.2 million pixel values per second; 100.0 % of the pixels fire at least once. When the camera moves fast over a textured scene, the event stream is about as large as the video, not a compressed version of it. Each one carries an address, a time and one bit of brightness, and an algorithm that processes them one at a time pays per event.</p>
+<p>What the representation buys depends on how fast each pixel changes. By <a href="#eq-event-rate" class="quarto-xref">Equation&nbsp;<span>6.7</span></a> a pixel needs <span class="math inline">\(C/|\dot L|\)</span> seconds of change before it fires; a frame camera reports a change at the next frame, on average half a period later (50 ms period here). Taking <span class="math inline">\(|\dot L|\)</span> from the change between consecutive frames, over the pixel-intervals whose log intensity moved by at least 0.05 (68.1 % of them), the median time to the first event is 48 ms, and 25 % of them would fire sooner than the frame camera’s average delay (<a href="#fig-event-rates" class="quarto-xref">Figure&nbsp;<span>6.2</span></a>, right). A real sensor answers within microseconds of crossing the threshold, but only after the brightness has moved by <span class="math inline">\(C\)</span>: a strong edge moving fast is reported almost at once; a slow drift is reported late or not at all. The spikes in the histogram are the 8-bit quantisation of the frames: in the linear segment a change of one grey level is exactly 0.05, so the times <span class="math inline">\(C\,\Delta t/\Delta L\)</span> cluster at 200, 100, 67 and 50 ms. The 0.05 cut also lets in sensor noise in dark pixels, so the median is a rough number.</p>
+<p>The frame rate is the generator’s own limit. Feeding the same window at 10 Hz and 5 Hz instead of 20 Hz gives 23.6 % and 44.1 % fewer events (<a href="#fig-event-rates" class="quarto-xref">Figure&nbsp;<span>6.2</span></a>, middle), because a brightness change that reverses between two samples is invisible to both. The loss is still growing at the highest rate available, so the 20 Hz events also miss changes a real sensor would report; how many, these frames cannot say.</p>
+<div id="fig-event-rates" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-event-rates-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/event-rates.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-event-rates-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.2: Left: events in the two-second window against the threshold. Middle: the same window fed to the generator at 20, 10 and 5 Hz. Right: for pixel-intervals that changed by at least 0.05 in log intensity, the time the log intensity takes to move by <span class="math inline">\(C = 0.2\)</span> at the rate seen between the two frames; the dashed line is half the frame period.
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="event-based-front-ends-and-back-ends" class="level2 page-columns page-full" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="event-based-front-ends-and-back-ends"><span class="header-section-number">6.6</span> Event-based front ends and back ends</h2>
+<p>The Handbook classifies event-based SLAM methods along two axes <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;303-305)</span>. The first is how many events change the estimate at once: event by event, with the lowest latency, or in packets of fixed count or duration, which brings back some latency in exchange for enough data per update. The second is familiar from frame cameras: indirect methods first turn events into features such as corners or lines and then run geometric SLAM; direct methods fit motion and scene to the events themselves, through the generation model <a href="#eq-event" class="quarto-xref">Equation&nbsp;<span>6.6</span></a> or its linearisation <a href="#eq-event-rate" class="quarto-xref">Equation&nbsp;<span>6.7</span></a>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gallego2020event" class="csl-entry" role="listitem">
+Gallego, Guillermo, Tobi Delbrück, Garrick Orchard, et al. 2020. <span>‘Event-Based Vision: A Survey’</span>. <em>IEEE Transactions on Pattern Analysis and Machine Intelligence</em>.
+</div></div><p>In practice most front ends convert events into something image-like first <span class="citation" data-cites="carlone2026handbook gallego2020event">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;306; <a href="../../references.html#ref-gallego2020event" role="doc-biblioref">Gallego et al. 2020</a>, pdf p.&nbsp;7)</span>. An event frame counts or sums polarities over a window; it is what the interactive figure above shows, and it quantises time and depends heavily on how many events go into it. A time surface stores the latest timestamp per pixel and keeps the timing. A voxel grid keeps a few time slices. The most accurate direct methods warp the events of a packet by a candidate motion and choose the motion that makes the warped event image sharpest, contrast maximisation <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;308)</span>; it can prefer degenerate warps that collapse the events onto a few pixels.</p>
+<p>Back ends are where event-based SLAM is least developed. Most systems run tracking and mapping in parallel without a joint refinement step, and event-only bundle adjustment exists so far for rotational or planar motion <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;309-310)</span>. Many of the 6-DoF systems in the Handbook’s table add an IMU, a frame camera or a second event camera <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;311, Table 10.1)</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="questions-to-ask-of-a-radar-or-event-result" class="level2 page-columns page-full" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="questions-to-ask-of-a-radar-or-event-result"><span class="header-section-number">6.7</span> Questions to ask of a radar or event result</h2>
+<p>Both fields are young enough that results are rarely comparable across papers. Before trusting a number, ask:</p>
+<ul>
+<li>What is the ground truth, and could it resolve the error claimed? Radar datasets use RTK GNSS with an IMU, visual odometry, LiDAR SLAM, or nothing <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;296, Table 9.1)</span>; RadarScenes has no accurate ground truth at all <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;296)</span>. Kubelka et al.&nbsp;evaluate against LiDAR SLAM and say so, and do not report errors over single frames because the reference is not accurate enough there <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf pp.&nbsp;5-6)</span></li>
+<li>What does the result owe to another sensor? Doppler odometry takes its rotation from an IMU, and the 0.3 % result above used an IMU whose magnetometer held heading drift to about 3° per hour <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;5)</span>; with a different IMU the same method drifted <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;6)</span></li>
+<li>Which radar, and what does its firmware do? Point extraction in 3+1D radars happens on the sensor with manufacturer thresholds <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;283-284)</span>, and Kubelka et al.&nbsp;suspect one sensor’s internal enhancement degraded its Doppler values <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;6)</span></li>
+<li>What was tuned, and on which sequences? CFAR has proved hard to tune for odometry <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;283)</span>; BFAR adds a learned parameter <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;276)</span>; TBV-SLAM’s odometry covariance is a chosen constant <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;291)</span>; learned keypoints need training radargrams with poses from a similar environment <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;282)</span></li>
+<li>How were the clocks handled? A filter that expects a hardware trigger and gets none applies Doppler measurements about 100 ms late <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;3)</span></li>
+<li>For events: real or simulated? Simulators differ from sensors in noise and timestamps <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;312-313)</span>, and the lab below shows how much a frame rate removes</li>
+<li>What threshold and bias settings, what resolution, what event rate? A megapixel event camera moving fast can produce hundreds of millions of events per second, more than any current algorithm processes in real time <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;302)</span></li>
+<li>What motion and scene? Many event methods are demonstrated on rotation only or on high-contrast scenes <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;311, Table 10.1)</span></li>
+<li>Which metric, and normalised how? Event SLAM inherits ATE and RPE, sometimes divided by scene depth or distance travelled <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;317)</span>; <a href="../../chapters/02-scoring/index.html">chapter 2</a> says what each of these hides</li>
+</ul>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div></div></section>
+<section id="sec-radar-lab" class="level2 page-columns page-full" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="sec-radar-lab"><span class="header-section-number">6.8</span> Lab</h2>
+<p>Checks: open failed checks: R2, R3.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_exotic.py     <span class="co"># hand cases, rotation invisible to Doppler, covariance against Monte Carlo</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/validate.py <span class="at">--smoke</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/validate.py</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/exercise.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The radar half reads every 5th frame of KITTI 00 (907 frames). For each frame it takes the Velodyne scan as the scene, places a virtual radar at the Velodyne origin looking forward, keeps points within ±40° azimuth, ±15° elevation and 1 to 42 m (the short-range geometry of the Sensrad Hugin <span class="citation" data-cites="kubelka2023radar">(<a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">Kubelka et al. 2023</a>, pdf p.&nbsp;5)</span>), and draws 400 returns. The velocity of the Velodyne origin comes from central differences of KITTI’s poses and timestamps, written in the Velodyne frame. Two clusters of returns per scan are made into moving objects at 3 to 15 m/s in random directions, 5 % of Doppler values are replaced by ghosts uniform over <span class="math inline">\(\pm v_{\max}\)</span>, and noise is added: 0.11 m/s in Doppler (<a href="#eq-doppler-bin" class="quarto-xref">Equation&nbsp;<span>6.1</span></a>), 0.62° in azimuth and 0.85° in elevation, half a resolution cell. Real radar returns are not a random subset of LiDAR points: strong reflectors dominate, and multipath ghosts sit at wrong positions as well as wrong velocities. The Doppler values are made from the ground-truth velocity, so agreement with it tests the estimator and its error budget, not radar physics. <a href="#fig-radar-scene" class="quarto-xref">Figure&nbsp;<span>6.3</span></a> shows one frame.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-kubelka2023radar" class="csl-entry" role="listitem">
+Kubelka, Vladimı́r, Emil Fritz, and Martin Magnusson. 2023. <em>Do We Need Scan-Matching in Radar Odometry?</em>
+</div></div><div id="fig-radar-scene" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-radar-scene-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/radar-scene.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-radar-scene-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.3: KITTI 00, one frame: LiDAR points in grey, the radar’s field of view dashed, and the simulated returns. The RANSAC gate rejects the circled returns, which include nearly all the injected moving-object and ghost returns.
+</figcaption>
+</figure>
+</div>
+<p>The event half reads the EuRoC window described in <a href="#sec-events-lab" class="quarto-xref"><span>Section 6.5.3</span></a>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>What is compared</th>
+<th>Independent answer</th>
+<th>Threshold, written before the run</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>R1</td>
+<td>largest radial speed of a static return</td>
+<td><span class="math inline">\(v_{\max} = \lambda/(4T)\)</span></td>
+<td>below <span class="math inline">\(v_{\max}\)</span></td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>R2</td>
+<td>Doppler velocity against the pose-derived velocity</td>
+<td>KITTI poses and timestamps</td>
+<td>median 3D error &lt; 0.05 m/s, plain least squares ≥ 5× worse</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="odd">
+<td>R3</td>
+<td>normalised squared error, 20 draws per frame</td>
+<td>mean 3 for three components</td>
+<td>mean in [2.6, 3.4]</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="even">
+<td>R4</td>
+<td>fast moving-object returns rejected by RANSAC</td>
+<td>injected labels</td>
+<td>at least 99 %</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>R5</td>
+<td>radar yaw rate against ground-truth yaw rate</td>
+<td>KITTI rotations, <a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>6.5</span></a></td>
+<td>RMS within 1.5× of prediction</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>E1</td>
+<td>generator on a three-frame pixel</td>
+<td>hand calculation</td>
+<td>polarities and times exact</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>E2</td>
+<td><span class="math inline">\(\lvert L_{\text{last}} - L_{\text{first}} - C\sum p\rvert\)</span></td>
+<td><a href="#eq-event" class="quarto-xref">Equation&nbsp;<span>6.6</span></a></td>
+<td>below <span class="math inline">\(C\)</span> at every pixel</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>E3</td>
+<td>events at 20, 10, 5 Hz input</td>
+<td>total variation cannot grow when samples are dropped</td>
+<td>strictly decreasing</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>E4</td>
+<td>interactive formula against the generator</td>
+<td>none, consistency only</td>
+<td>within 1 %</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>P3 (post hoc)</td>
+<td>R3 without injected movers and ghosts</td>
+<td>mean 3</td>
+<td>mean in [2.6, 3.4]</td>
+<td><p>pass</p></td>
+</tr>
+</tbody>
+</table>
+<section id="the-failures" class="level3">
+<h3 class="anchored" data-anchor-id="the-failures">The failures</h3>
+<p>Doppler least squares on all returns misses the ground truth by a median of 3.733 m/s; RANSAC and least squares on the consensus set by 0.0633 m/s, with a 95th percentile of 0.2063 m/s (<a href="#fig-radar-velocity" class="quarto-xref">Figure&nbsp;<span>6.4</span></a>). RANSAC rejected 99.98 % of the 38857 returns from moving objects whose own radial speed exceeded 1 m/s.</p>
+<p>R2 failed on its first condition. The bound of 0.05 m/s was a guess, and the per-axis numbers above show why it was wrong: the vertical component alone has a predicted standard deviation of 0.0742 m/s, because the returns’ elevations are bunched near the horizon, and the 3D error cannot be smaller than its worst axis. Had I evaluated <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>6.3</span></a> on the scan geometry before writing the bound, I would have seen it.</p>
+<p>R3 failed with a mean normalised error of 6.89 over 18140 draws, more than twice what the covariance promises. The test that found the cause reran the same scans with parts of the simulation switched off. Without the injected moving objects and ghosts the mean is 3.17 (post hoc check P3), so the covariance is right for the returns it describes. What it does not describe are moving-object returns whose own radial speed happens to fall inside the 0.5 m/s gate: they pass RANSAC as static, they come in clusters, so their errors do not average out, and the covariance has no term for them. The same test found a smaller effect that the first-order model also leaves out. With no Doppler noise at all, only angle noise, the vertical velocity is biased by -0.0250 m/s on average: an elevation error on a ground return tilts the ray, the forward speed leaks into the vertical component, and because most returns are below the horizon the leak does not cancel. This is the errors-in-variables bias of least squares with noisy regressors, and it grows with speed.</p>
+<p>Both checks stay failed as written. In a real system the lesson of R3 is that the consensus set of a Doppler RANSAC is not a set of static points, only a set consistent with being static, and a filter that trusts its covariance will be overconfident whenever traffic moves across the radar’s view.</p>
+<p>The event generator also failed in the smoke run, on E2 and E4, with a division by zero among the warnings. That was the tie described under events from video frames: the cause was found by printing the intensity history of the failing pixels, a unit test with a pixel going 81, 36, 81, 81 reproduced it, and the fix is in <code>slamkit.exotic</code>. E2 and E4 pass in the full run with the checks unchanged.</p>
+<div id="fig-radar-velocity" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-radar-velocity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/radar-velocity.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-radar-velocity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.4: Top: forward velocity of the Velodyne from KITTI’s poses and from Doppler. Bottom: 3D velocity error per frame for least squares on all returns, for RANSAC followed by least squares, and the RMS error <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>6.3</span></a> predicts.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="your-turn" class="level3">
+<h3 class="anchored" data-anchor-id="your-turn">Your turn</h3>
+<p><code>exercise.py</code> holds <code>doppler_ls</code> with its body removed. Write it from <a href="#eq-doppler" class="quarto-xref">Equation&nbsp;<span>6.2</span></a>, then run the script: it rebuilds the same simulated returns for every 50th frame of KITTI 00 (90 frames, the chapter’s seeds), solves with your function on all returns and on the returns RANSAC kept, and prints your two median errors beside the book’s. A correct solver agrees to six digits; a sign error gives errors of about twice the vehicle’s speed. Run it with <code>--reference</code> to see the harness agree with itself.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">6.9</span> Exercises</h2>
+<ol type="1">
+<li>Before changing anything: widen the radar’s azimuth field of view in <code>slamkit.exotic.RADAR</code> from ±40° to ±60°. Using <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>6.3</span></a> with only the Doppler term, predict by what factor the lateral standard deviation changes (assume returns spread evenly in azimuth), then run the lab and compare with <code>sd_y_ms</code></li>
+<li>Halve the chirp spacing <span class="math inline">\(T\)</span> and keep <span class="math inline">\(N\)</span>. What happens to <span class="math inline">\(v_{\max}\)</span>, to the Doppler bin of <a href="#eq-doppler-bin" class="quarto-xref">Equation&nbsp;<span>6.1</span></a> and to the lab’s <span class="math inline">\(\sigma_v\)</span>? Which of the two does a car on a motorway need more?</li>
+<li>Move the virtual radar 2 m ahead of the Velodyne: shift the points by <span class="math inline">\(-r\)</span> and give the sensor the velocity <span class="math inline">\(v + \omega \times r\)</span> from <a href="#eq-lever" class="quarto-xref">Equation&nbsp;<span>6.4</span></a>. Predict the RMS yaw-rate error from <a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>6.5</span></a> first, then measure it</li>
+<li>A radar looks sideways, with its boresight along the vehicle’s <span class="math inline">\(y\)</span> axis. Which vehicle velocity component does it measure well, which poorly, and can it give yaw rate on the KITTI car? Answer from <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>6.3</span></a> and <a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>6.5</span></a> before simulating anything</li>
+<li>A bar 4 pixels wide, 0.5 brighter in log intensity than the background, crosses a pixel at 400 pixels per second. How many events does an ideal sensor with <span class="math inline">\(C = 0.2\)</span> report at that pixel, and how many does <code>events_from_frames</code> give from 20 Hz frames? Check both answers with synthetic frames at 20 Hz and at 2 kHz</li>
+<li>Choose one radar or event odometry paper that reports a single drift number. Answer each question in the last section of this chapter from the paper alone, and mark the ones it does not answer</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImV2ID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL2V2ZW50cy5qc29uXCIpLmpzb24oKVxudmlld29mIEMgPSBJbnB1dHMucmFuZ2UoWzAuMDUsIDAuNl0sIHt2YWx1ZTogMC4yLCBzdGVwOiAwLjAxLCBsYWJlbDogXCJjb250cmFzdCB0aHJlc2hvbGQgQ1wifSlcbmltZyA9IHtcbiAgY29uc3Qgb3V0ID0gbmV3IEZsb2F0MzJBcnJheShldi5kTC5sZW5ndGgpO1xuICBsZXQgbiA9IDA7XG4gIGZvciAobGV0IGkgPSAwOyBpIDwgZXYuZEwubGVuZ3RoOyArK2kpIHtcbiAgICBjb25zdCBkID0gZXYuZExbaV0gLyAxMDAwLCBrID0gTWF0aC5mbG9vcihNYXRoLmFicyhkKSAvIEMgKyAxZS05KTtcbiAgICBvdXRbaV0gPSBNYXRoLnNpZ24oZCkgKiBrO1xuICAgIG4gKz0gaztcbiAgfVxuICByZXR1cm4ge291dCwgbn07XG59XG5tZGAke2ltZy5uLnRvTG9jYWxlU3RyaW5nKFwiZW4tR0JcIil9IGV2ZW50cyBmcm9tIG9uZSBwYWlyIG9mIGZyYW1lcyAke01hdGgucm91bmQoMTAwMCAqIGV2LnBhaXJfZHQpfSBtcyBhcGFydCwgY2VudHJhbCAke2V2Lnd9IMOXICR7ZXYuaH0gcGl4ZWxzOyByZWQgZm9yIGJyaWdodGVyLCBibHVlIGZvciBkYXJrZXIsIGRhcmtlciBzaGFkZXMgZm9yIHNldmVyYWwgZXZlbnRzIGF0IG9uZSBwaXhlbGBcblBsb3QucGxvdCh7XG4gIHdpZHRoOiA2MDAsIGhlaWdodDogNDAwLCBtYXJnaW46IDAsXG4gIHg6IHtheGlzOiBudWxsfSwgeToge2F4aXM6IG51bGwsIHJldmVyc2U6IHRydWV9LFxuICBjb2xvcjoge3R5cGU6IFwiZGl2ZXJnaW5nXCIsIHNjaGVtZTogXCJSZEJ1XCIsIHJldmVyc2U6IHRydWUsIGRvbWFpbjogWy0zLCAzXX0sXG4gIG1hcmtzOiBbUGxvdC5yYXN0ZXIoaW1nLm91dCwge3dpZHRoOiBldi53LCBoZWlnaHQ6IGV2LmgsIGltYWdlUmVuZGVyaW5nOiBcInBpeGVsYXRlZFwifSldXG59KVxuUGxvdC5wbG90KHtcbiAgd2lkdGg6IDYwMCwgaGVpZ2h0OiAyMjAsIG1hcmdpbkxlZnQ6IDYwLCBncmlkOiB0cnVlLFxuICB4OiB7bGFiZWw6IFwiY29udHJhc3QgdGhyZXNob2xkIENcIn0sIHk6IHtsYWJlbDogXCJldmVudHMgaW4gdGhlIHdob2xlIHdpbmRvdyAobWlsbGlvbnMpXCIsIHRyYW5zZm9ybTogKG4pID0+IG4gLyAxZTZ9LFxuICBtYXJrczogW1xuICAgIFBsb3QubGluZShldi5Dcy5tYXAoKGMsIGkpID0+ICh7YywgbjogZXYuY291bnRzW2ldfSkpLCB7eDogXCJjXCIsIHk6IFwiblwifSksXG4gICAgUGxvdC5kb3QoZXYuQ3MubWFwKChjLCBpKSA9PiAoe2MsIG46IGV2LmNvdW50c1tpXX0pKSwge3g6IFwiY1wiLCB5OiBcIm5cIiwgcjogMi41fSksXG4gICAgUGxvdC5ydWxlWChbQ10sIHtzdHJva2VEYXNoYXJyYXk6IFwiNCwzXCJ9KVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdDJykifV19
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/27-radar-events";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/24-registration/index.html" class="pagination-link" aria-label="Point cloud registration">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../references.html" class="pagination-link" aria-label="References">
+        <span class="nav-page-text">References</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/27-radar-events/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

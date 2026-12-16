@@ -417,6 +417,46 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -524,8 +564,8 @@ Figure&nbsp;2: RMS position error against frame number, on log axes. Translation
 </figcaption>
 </figure>
 </div>
-<p><a href="#fig-drift-growth" class="quarto-xref">Figure&nbsp;<span>2</span></a> shows both curves. Over frames 2 to 30, where the car drives straight, the fitted slopes are 0.50 for translation noise and 1.62 for heading noise. The second is a little above 3/2 because the car speeds up over those frames, from 8.3 to 9.2 m/s, and the derivation assumed constant speed. Later the heading curve stops rising smoothly: once the car turns and comes back, the position error depends on the shape of the route, not only on time.</p>
-<div class="callout callout-style-simple callout-tip callout-titled">
+<p><a href="#fig-drift-growth" class="quarto-xref">Figure&nbsp;<span>2</span></a> shows both curves. Over frames 2 to 30, where the car drives straight, the fitted slopes are 0.50 for translation noise and 1.62 for heading noise. The second is a little above 3/2 because the car speeds up over those frames, from 8.3 to 9.2 m/s, and the derivation assumed constant speed.<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> Later the heading curve stops rising smoothly: once the car turns and comes back, the position error depends on the shape of the route, not only on time.</p>
+<div class="no-row-height column-margin column-container"><div id="fn1"><p><sup>1</sup>&nbsp;Both speeds come from the ground-truth poses, which this simulation treats as the truth. Chapter 24 finds that the first 13 frames of that ground truth are a constant-velocity stretch the real car did not drive: LiDAR and camera odometry agree that it was still accelerating. The simulation is unaffected, because its truth is the file, whatever the car did.</p></div></div><div class="callout callout-style-simple callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
@@ -613,6 +653,7 @@ Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, 
 
 
 </section>
+
 
 </main> <!-- /main -->
 <button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
