@@ -1,0 +1,81 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "S1 Sim(3) recovered",
+   "pass": false,
+   "detail": "c = 2.000000000000, ATE sim3 7.80e-13 m, ATE se3 96.8 m"
+  },
+  {
+   "name": "S2 RPE sees the injected drift",
+   "pass": true,
+   "detail": "max |rpe - delta| 1.7e-16 rad"
+  },
+  {
+   "name": "S3 KITTI metric equals the devkit",
+   "pass": true,
+   "detail": "3283 vs 3283 segments, relative difference t 2.8e-06, r 2.9e-05"
+  },
+  {
+   "name": "S4 time offset recovered",
+   "pass": false,
+   "detail": "best offset -0.27 s"
+  },
+  {
+   "name": "S5 one outlier",
+   "pass": true,
+   "detail": "max 4.999 m, median 0.0011 m, RMSE 0.074 m, RPE > 1 m: 2"
+  },
+  {
+   "name": "S6a lever arm seen without alignment",
+   "pass": true,
+   "detail": "median difference 0.1492 m, |t_BS| 0.1446 m, 11200 pairs"
+  },
+  {
+   "name": "S6b lever-arm correction",
+   "pass": false,
+   "detail": "ATE se3 uncorrected 0.0914 m, corrected 0.0720 m"
+  },
+  {
+   "name": "P1 (post hoc) S1 equals the hand value",
+   "pass": true,
+   "detail": "96.8085 m against 96.8085 m"
+  },
+  {
+   "name": "P4 (post hoc) the zero-ATE plateau contains -0.30 s and is 2 max_dt wide",
+   "pass": true,
+   "detail": "ATE is zero from -0.33 to -0.27 s"
+  }
+ ],
+ "values": {
+  "kitti_dt_median_s": "0.1036",
+  "kitti_dt_min_s": "0.1019",
+  "kitti_dt_max_s": "0.1056",
+  "s1_ate_se3_m": "97",
+  "s2_ate_se3_m": "46.9",
+  "s2_ate_none_m": "102.3",
+  "s2_heading_total_deg": "45.4",
+  "s3_segments": 3283,
+  "s3_terr_pct": "2.88",
+  "s3_rerr_deg100m": "1.24",
+  "s4_matched_no_offset": 4538,
+  "s4_frames": 4541,
+  "s4_ate_no_offset_m": "2.43",
+  "s5_rmse_m": "0.074",
+  "s5_median_m": "0.0011",
+  "s5_max_m": "5.00",
+  "s6_lever_m": "0.145",
+  "s6_raw_median_m": "0.149",
+  "s6_ate_raw_mm": "91.4",
+  "s6_ate_cor_mm": "72.0",
+  "s6_pairs": 11200,
+  "s4_plateau": "-0.33 to -0.27",
+  "s4_pairs_at_edge": 2304,
+  "p6_offset_s": "+0.215",
+  "p6_ate_mm": "3.2",
+  "p6_ate_unaligned_mm": "6.9",
+  "p6_rot_median_deg": "3.35",
+  "p6_ate_at_zero_mm": "72.0"
+ }
+}

@@ -1,0 +1,195 @@
+# Scoring a trajectory {#sec-scoring}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status of this chapter's lab: {{< var ch02.status >}}. Each failure is explained where its topic is taught, and each
+was traced to its cause by a further test. Two were bounds I wrote badly; the third was a false belief about the data,
+and it became the most useful section of the chapter (@sec-euroc-clock).
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- pair the samples of two trajectories by time and notice when the pairing is wrong
+- align an estimate to ground truth in SE(3), Sim(3) or yaw-only, and choose the right one
+- compute ATE, RPE and the KITTI segment metric, and say what each hides
+- check a scorer against an independent one before believing it
+:::
+
+## Why evaluation comes before any estimator
+
+The SLAM Handbook names trajectory accuracy, an estimate compared with ground truth, as the most common way to
+evaluate a SLAM system [@carlone2026handbook, pdf p. 207]. Every later chapter in this course reports a number of
+that kind, so the scorer has to be right before anything it scores is worth reading. A scorer can be wrong in ways
+that make a bad estimator look good: it can pair the wrong samples, align away an error, or average a failure into
+a small number. This chapter builds `slamkit.eval` and breaks it on purpose, on trajectories whose errors we know
+because we made them.
+
+## Pairing samples in time
+
+An estimate and its ground truth rarely share timestamps. Sturm et al. assume equal sampling for their definitions
+and note that in practice "an additional data association and interpolation step is required"
+[@sturm2012benchmark, pdf p. 6]. `slamkit.eval.associate` uses the simplest rule: pair each estimate with the
+nearest ground-truth time, accept the pair if the gap is below `max_dt`, and use each ground-truth sample once.
+
+KITTI's timestamps already show why the gap matters. The KITTI paper gives the camera rate as 10 Hz
+[@geiger2012kitti, pdf p. 2], but the median spacing in `times.txt` is {{< var ch02.kitti_dt_median_s >}} s, between
+{{< var ch02.kitti_dt_min_s >}} and {{< var ch02.kitti_dt_max_s >}} s. A scorer that assumes exactly 0.1 s per frame
+is off by a whole frame after about 28 frames.
+
+To see what a clock error does, the lab shifts every estimate timestamp by 0.30 s and leaves the poses untouched.
+With no correction the scorer still pairs {{< var ch02.s4_matched_no_offset >}} of {{< var ch02.s4_frames >}} frames,
+each with a ground-truth frame about three frames later, and reports an ATE of {{< var ch02.s4_ate_no_offset_m >}} m
+for a trajectory that is perfect. Nothing warns you: the pairs are within `max_dt`, just the wrong ones.
+
+![ATE against the offset used for pairing. Left: KITTI 00 with timestamps shifted by 0.30 s; the error is zero over
+a plateau around the injected offset and undefined where no samples pair. Right: EuRoC V2_01, raw Vicon poses against
+the ground-truth body poses (@sec-euroc-clock); note the log scale.](figures/time-offset.png){#fig-time-offset}
+
+Scanning the offset and keeping the one with the lowest ATE finds the shift, but not exactly (@fig-time-offset,
+left). The pre-registered check asked for $-0.30 \pm 0.01$ s and got an end of the plateau instead. ATE is zero for
+every offset from {{< var ch02.s4_plateau >}} s, because within $\pm$`max_dt` of the true shift every estimate pairs
+with its own frame, and the minimum search returns one end of that flat region. At that end only
+{{< var ch02.s4_pairs_at_edge >}} frames are paired. Two lessons follow: an offset scan has a resolution of about
+`max_dt`, and a score must always be reported with the number of pairs behind it.
+
+## Alignment
+
+An estimator's world frame is its own: visual odometry usually starts at the origin, and the ground truth is in
+whatever frame the dataset defined. Before positions can be compared, the estimate has to be moved into the ground
+truth's frame. Sturm et al. do this with Horn's closed-form method [@sturm2012benchmark, pdf p. 7]; this course uses
+Umeyama's, which also estimates a scale and never returns a reflection [@umeyama1991].
+
+Given paired positions $x_i$ (estimate) and $y_i$ (ground truth), Umeyama finds the rotation $R$, translation $t$ and
+scale $c$ minimising $\frac1n \sum_i \|y_i - (cRx_i + t)\|^2$. With means $\mu_x, \mu_y$, the variance $\sigma_x^2$
+of the $x_i$ around $\mu_x$, and the singular value decomposition
+$\Sigma_{xy} = \frac1n\sum_i (y_i - \mu_y)(x_i - \mu_x)^\top = UDV^\top$, the solution is
+
+$$
+R = USV^\top, \qquad c = \frac{\operatorname{tr}(DS)}{\sigma_x^2}, \qquad t = \mu_y - cR\mu_x,
+$$ {#eq-umeyama}
+
+where $S = \operatorname{diag}(1, 1, -1)$ if $\det U \det V = -1$ and the identity otherwise
+[@umeyama1991, eqs. 40–43]. The matrix $S$ is what keeps $R$ a rotation. Umeyama's own example has three 2D points
+for which the best orthogonal fit is a reflection with zero error; the constrained answer is a rotation with
+$R_{11} = 0.832$, $c = 0.721$ and error 0.533 [@umeyama1991, pdf p. 4]. `tests/test_eval.py` reproduces those printed
+numbers to three decimals, which is a check against the paper, not against our own code.
+
+Which alignment to use depends on what the sensor can observe. For a camera with an IMU, the Handbook shows that
+global position and yaw are unobservable while roll and pitch are fixed by gravity [@carlone2026handbook, pdf p. 341];
+the other two rows follow from the same reasoning:
+
+| Setup | Unobservable from the data | Alignment |
+|---|---|---|
+| stereo camera, LiDAR | position and orientation of the start | SE(3) |
+| single camera | the same, plus scale | Sim(3) |
+| camera with IMU | start position and heading; gravity fixes roll and pitch | yaw and translation (4 DoF) |
+
+Aligning with more freedom than the sensor allows hides real error. The lab shows the opposite case: an estimate at
+half scale, which a single camera could produce, scored with SE(3) alignment (@fig-scale). Sim(3) recovers the scale
+exactly and leaves no error; SE(3) cannot absorb the scale and leaves an ATE of {{< var ch02.s1_ate_se3_m >}} m. The
+pre-registered check demanded more than 100 m, a number I guessed rather than derived. It is derivable: when the
+scale is 0.5, the best SE(3) fit leaves exactly half the RMS distance of the ground-truth positions from their mean,
+which is the value the lab measures to six digits. The check failed on my guess and stays recorded as failed.
+
+![KITTI 00 and a copy at half scale with a rotation and offset, aligned with SE(3) (left) and Sim(3) (right).](figures/scale-alignment.png){#fig-scale}
+
+## Absolute and relative error
+
+After alignment by $S$, Sturm et al. define the absolute trajectory error at time $i$ as
+$F_i = Q_i^{-1} S P_i$ and report the RMSE of its translation [@sturm2012benchmark, pdf p. 7]. Here $Q_i$ is ground
+truth and $P_i$ the estimate. The relative pose error over an interval $\Delta$ compares motions, not positions:
+
+$$
+E_i = \left(Q_i^{-1} Q_{i+\Delta}\right)^{-1} \left(P_i^{-1} P_{i+\Delta}\right)
+$$ {#eq-rpe}
+
+[@sturm2012benchmark, eq. 1]. RPE needs no alignment, because a change of world frame cancels in $P_i^{-1}P_{i+\Delta}$.
+ATE measures global consistency; RPE measures drift over $\Delta$.
+
+The two answer different questions, and each hides something the other shows. The lab injects a heading drift of
+0.01° into every relative motion of KITTI 00. The one-frame RPE rotation error equals 0.01° at every frame, to
+$10^{-16}$ rad, while the ATE after SE(3) alignment is {{< var ch02.s2_ate_se3_m >}} m: a small constant error per step
+becomes a large global one after {{< var ch02.s2_heading_total_deg >}}° of accumulated heading.
+
+The first run of this check failed at $2 \times 10^{-9}$ rad against a $10^{-9}$ bound. The cause was in
+`slamkit`: `rotation_angle` computed $\arccos\!\big((\operatorname{tr} R - 1)/2\big)$, and near zero the arccos turns a
+$10^{-13}$ error in the trace into a $10^{-9}$ error in the angle. It now uses
+$\operatorname{atan2}(\|\text{vee}(R - R^\top)\|/2,\ (\operatorname{tr}R - 1)/2)$, which is accurate at every angle,
+and a test guards it.
+
+The other blind spot is the summary statistic. One pose displaced by 5 m in a sequence of 4,541 (@fig-outlier)
+produces an ATE RMSE of {{< var ch02.s5_rmse_m >}} m, a median of {{< var ch02.s5_median_m >}} m and a maximum of
+{{< var ch02.s5_max_m >}} m. Sturm et al. note that some authors prefer the mean or the median because they give
+outliers less influence [@sturm2012benchmark, pdf pp. 6–7]. A reader needs all three, and the plot.
+
+![One pose displaced by 5 m. ATE shows it once; the one-frame RPE shows it twice, entering and leaving.](figures/one-outlier.png){#fig-outlier}
+
+## The KITTI segment metric
+
+KITTI scores odometry on segments, not on the whole run. In the devkit's `evaluate_odometry.cpp`, for every tenth
+frame and for each length $L$ from 100 to 800 m, the segment ends at the first frame whose ground-truth path length
+exceeds $L$; the error of the relative pose over the segment is divided by $L$, and the benchmark reports the mean
+translation error as a fraction of distance and the mean rotation error per metre [@kittidevkit].
+`slamkit.eval.kitti_segment_errors` re-implements it.
+
+To check it, the lab compiles a driver that calls the devkit's own `calcSequenceErrors` and runs both on the drifting
+trajectory. They produce the same {{< var ch02.s3_segments >}} segments, and the means agree to the precision of the
+devkit's single-precision arithmetic. For the 0.01° per frame drift the metric gives {{< var ch02.s3_terr_pct >}}%
+translation error and {{< var ch02.s3_rerr_deg100m >}}° per 100 m. The devkit also computes a speed per segment
+assuming 0.1 s per frame, which the timestamps above contradict by about 3.6%.
+
+## A real frame and clock mistake {#sec-euroc-clock}
+
+The synthetic errors above have known answers. Real data has errors nobody planted, and EuRoC V2_01 has one in its
+own ground truth files. The raw Vicon poses (`vicon0`) track a marker body $S$; the ground truth
+(`state_groundtruth_estimate0`) gives the IMU body $B$. `vicon0/sensor.yaml` gives $T_{BS}$, with a lever arm of
+{{< var ch02.s6_lever_m >}} m. Without any alignment the median distance between the two records is
+{{< var ch02.s6_raw_median_m >}} m, which matches the lever arm, as the pre-registered check expected.
+
+The next check expected that converting the marker poses to the body frame, $T_{RB} = T_{RS}\,T_{BS}^{-1}$, would
+bring them within 10 mm of the ground truth. It did not: the SE(3)-aligned ATE fell only from
+{{< var ch02.s6_ate_raw_mm >}} mm to {{< var ch02.s6_ate_cor_mm >}} mm (@fig-lever).
+
+Three tests located the cause. Applying $T_{BS}$ in the other direction made no real difference. The marker-to-body
+transform implied by the data was not constant, so a wrong extrinsic alone could not explain it. A scan of time
+offsets from $-300$ to $+300$ ms found a sharp minimum at {{< var ch02.p6_offset_s >}} s, where the ATE is
+{{< var ch02.p6_ate_mm >}} mm after SE(3) alignment and {{< var ch02.p6_ate_unaligned_mm >}} mm with no alignment at
+all (@fig-time-offset, right). The ground-truth file describes itself as a batch solution over the Vicon and IMU
+measurements "including time offset estimation". That suggests its timestamps follow the IMU clock and that the raw Vicon
+timestamps sit about 0.2 s away from it; the dataset files do not state this directly. A median rotation difference of {{< var ch02.p6_rot_median_deg >}}° remains, which this chapter does
+not explain. The Handbook's warning that every sensor has its own clock and must be synchronised
+[@carlone2026handbook, pdf p. 207] is the general form of this result.
+
+![Position error of the Vicon record against the ground truth after SE(3) alignment: in the marker frame, converted
+to the body frame, and converted and shifted by the offset found by the scan.](figures/lever-arm.png){#fig-lever}
+
+## What to report with every score
+
+- the alignment used, and why the sensor allows it
+- how samples were paired: `max_dt`, any offset, and the number of pairs against the number of estimates
+- RMSE together with the median and the maximum, and a plot of error over time
+- the scorer, and the check that it agrees with an independent one
+
+## Lab
+
+```bash
+python -m pytest tests/test_eval.py      # Umeyama's printed example, brute-force yaw, and evo
+python chapters/02-scoring/validate.py --smoke
+python chapters/02-scoring/validate.py
+```
+
+The KITTI comparison needs the devkit source (`KITTI_DEVKIT` in `.env.local`); the script compiles the driver in
+`tools/kitti_devkit/` on first use. Status: {{< var ch02.status >}}. The checks marked "post hoc" in `results.json`
+were written after the failures above and are records of what the tests found, not pre-registered checks.
+
+## Exercises
+
+1. Before running anything: KITTI 00 shifted by 0.15 s with `max_dt = 0.03` s. How many frames will pair with no
+   offset correction, and with which frames?
+2. Derive why the SE(3) residual of a half-scale copy is half the RMS radius of the centred positions.
+3. A visual-inertial system reports a better ATE with Sim(3) alignment than with 4-DoF alignment. What has the
+   scale freedom absorbed, and which number would you publish?
+4. Compute the one-frame RPE translation error of the 5 m outlier by hand and compare it with @fig-outlier.
+5. Find the EuRoC clock offset with RPE instead of ATE. Does the minimum move, and why might it?

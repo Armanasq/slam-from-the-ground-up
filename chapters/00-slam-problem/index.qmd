@@ -1,0 +1,124 @@
+# The SLAM problem {#sec-slam-problem .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- explain why odometry drifts, and why heading errors hurt more than position errors
+- predict the drift of a dead-reckoned trajectory from the size of its per-step noise
+- say what a SLAM system adds to odometry, and name the parts of a system that later chapters build
+:::
+
+## A car that only counts its steps
+
+KITTI sequence 00 is {{< var ch00.frames >}} stereo frames recorded by a car over {{< var ch00.duration_s >}} s and
+{{< var ch00.length_m >}} m of streets [@geiger2012kitti]. Its ground-truth poses come from a GPS/IMU system with
+RTK corrections, accurate to better than 10 cm [@kittidevkit]; this chapter takes them as the truth.
+
+Suppose the car knew only how it moved between consecutive frames, as wheel encoders or a visual odometry front end
+would tell it. Each step is measured with some error, and the pose at frame $k$ is the product of all the steps
+before it. To see what that does, the lab takes the true relative motion between frames, adds noise of a known
+size, and chains the noisy steps. It does this {{< var ch00.runs >}} times for each of two kinds of noise: a
+translation error of {{< var ch00.sig_t_cm >}} cm per frame in each axis, and a heading error of
+{{< var ch00.sig_r_deg >}}° per frame about the vertical axis.
+
+![Dead reckoning on KITTI 00, three runs of each noise type. Left: translation noise of 2 cm per frame; the runs
+cover the ground truth at this scale. Right: heading noise of 0.057° per frame; the runs leave the road within the
+first few hundred metres.](figures/drift-topview.png){#fig-drift-topview}
+
+@fig-drift-topview shows the result. With translation noise the three runs cannot be told apart from the ground
+truth at this scale; with a heading error smaller than a tenth of a degree per frame, they are visibly off the road.
+At the last frame the RMS position error over all runs is {{< var ch00.rms_t_end_m >}} m for translation noise and
+{{< var ch00.rms_r_end_m >}} m for heading noise, which is {{< var ch00.rms_r_end_pct >}}% of the distance driven.
+
+## Why the two kinds of error grow differently
+
+Translation noise is easy to predict by hand. If step $i$ adds a noise vector $n_i$ with independent components of
+variance $\sigma_t^2$, expressed in the body frame at that step, the position error after $k$ steps is
+
+$$
+e_k = \sum_{i=0}^{k-1} R_{W B_i}\, n_i ,
+$$ {#eq-drift-sum}
+
+where $R_{WB_i}$ is the true rotation at step $i$. A rotation does not change the length of an isotropic Gaussian,
+and the $n_i$ are independent, so $\mathbb{E}\,\|e_k\|^2 = 3k\sigma_t^2$ and the RMS error grows as
+$\sqrt{3k}\,\sigma_t$. For the full sequence that is {{< var ch00.theory_t_end_m >}} m; the simulation gives
+{{< var ch00.rms_t_end_m >}} m. Had the errors added up in one direction, the drift would have been
+{{< var ch00.sum_noise_t_m >}} m. They mostly cancel.
+
+A heading error does not cancel in the same way, because it changes the direction of every step that follows. Gao
+and Zhang give the simplest case: a robot that turns left by 90° and right by 90° but estimates the first turn as
+89° will never return to its starting point, however well it measures the rest of the path
+[@gao2021slam, pdf p. 30]. With a random heading error the effect compounds. On a straight road at speed $v$ per
+frame, the heading error after $i$ frames is a random walk with variance $i\sigma_r^2$, and the sideways position
+error is the sum of $v$ times those headings. Its variance grows as $v^2\sigma_r^2 k^3/3$, so the RMS error grows as
+$k^{3/2}$ instead of $k^{1/2}$.
+
+![RMS position error against frame number, on log axes. Translation noise follows the hand-calculated
+$\sqrt{3k}\,\sigma_t$; heading noise grows faster and overtakes it at frame {{< var ch00.cross_frame >}}.](figures/drift-growth.png){#fig-drift-growth}
+
+@fig-drift-growth shows both curves. Over frames 2 to 30, where the car drives straight, the fitted slopes are
+{{< var ch00.slope_t >}} for translation noise and {{< var ch00.slope_r >}} for heading noise. The second is a little
+above 3/2 because the car speeds up over those frames, from {{< var ch00.speed_f0 >}} to
+{{< var ch00.speed_f30 >}} m/s, and the derivation assumed constant speed. Later the heading curve stops rising
+smoothly: once the car turns and comes back, the position error depends on the shape of the route, not only on time.
+
+::: {.callout-tip appearance="simple"}
+## Check
+
+The translation-noise drift is compared with the hand calculation $\sqrt{3k}\,\sigma_t$, which uses no code from
+`slamkit`. The criterion, written before the first run, was agreement within 10 % over 200 runs.
+:::
+
+## What SLAM adds
+
+Cadena et al. define SLAM as estimating the state of a robot from its on-board sensors while building a model of the
+environment those sensors perceive [@cadena2016past, pdf p. 2]. The state is at least the pose, and may include
+velocity, sensor biases and calibration. What separates SLAM from odometry, in their words, is the loop closure:
+"if we sacrifice loop closures, SLAM reduces to odometry" [@cadena2016past, pdf p. 3]. A loop closure is the
+recognition that the robot is back somewhere it has been, which turns the long chain of relative steps into a
+network with a constraint across it. The heading error that @fig-drift-topview accumulated over hundreds of metres
+can then be corrected, because the map says where the car must be.
+
+The same authors note that visual-inertial odometry is a reduced SLAM system with place recognition switched off,
+and that it already drifts by less than 0.5% of the distance travelled [@cadena2016past, pdf p. 3]. Odometry is
+therefore part of SLAM, not its rival: chapters 7 to 10 build odometry, and chapters 12 to 16 close the loop.
+
+## The parts of a system
+
+A SLAM system has two parts [@cadena2016past, pdf p. 4; @carlone2026handbook, pdf pp. 22–23]. The front end turns
+raw sensor data into quantities an estimator can use: feature tracks, relative poses, loop-closure candidates. The
+back end estimates the trajectory and the map from those quantities.
+
+| Part | What it does | Chapters |
+|---|---|---|
+| Frames and scoring | the conventions everything else uses, and how to judge any result | 1, 2 |
+| Estimation | probability, filtering, least squares on manifolds | 3 to 6 |
+| Front end | camera models, features, two-view geometry, odometry; point cloud registration | 7 to 11, 24 to 26 |
+| Back end | bundle adjustment, factor graphs, robust estimation, loop closure | 12 to 16 |
+| Other sensors | IMU, preintegration, visual-inertial estimation, calibration | 18 to 23 |
+
+## Lab
+
+```bash
+python chapters/00-slam-problem/validate.py --smoke   # 200 frames, a few seconds
+python chapters/00-slam-problem/validate.py           # the full sequence, about 30 s
+```
+
+The script makes three checks, written before its first run: the sequence has 4,541 poses and timestamps, as the
+KITTI documentation states; the translation-noise drift matches $\sqrt{3k}\,\sigma_t$ within 10 %; no simulated
+trajectory contains a NaN. Status: {{< var ch00.status >}}.
+
+The first smoke run of this script failed the second check, with a ratio of 1.155. The cause was not the model: with
+4,000 runs over the same frames the ratio was 1.009. The smoke run had used 20 runs, and the RMS of 20 runs varies by
+about 9 %, more than the 10 % bound allows. The smoke mode now cuts frames and keeps all 200 runs.
+
+## Exercises
+
+1. Derive $\mathbb{E}\,\|e_k\|^2 = 3k\sigma_t^2$ from @eq-drift-sum. Which step uses the fact that rotations preserve length?
+2. Before running the lab, predict the RMS error at the last frame for $\sigma_t = 5$ cm. Then change the value in
+   `validate.py` and compare.
+3. The lab adds the translation noise in the body frame. Would adding it in the world frame change the RMS error?
+   Answer first, then test it.
+4. Double the heading noise. By what factor should the RMS error grow, and does the simulation agree?
+5. Place each of these in the front end or the back end, and give the reason: feature matching, loop-closure
+   detection, pose-graph optimisation, rejecting a wrong loop closure.
