@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>11&nbsp; Semantic maps and spatial AI – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../references.html" rel="next">
+<link href="../../chapters/28-maps-for-purpose/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/30-semantic-maps/index.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#what-a-label-adds-to-a-map" id="toc-what-a-label-adds-to-a-map" class="nav-link active" data-scroll-target="#what-a-label-adds-to-a-map"><span class="header-section-number">11.1</span> What a label adds to a map</a></li>
+  <li><a href="#objects-as-landmarks" id="toc-objects-as-landmarks" class="nav-link" data-scroll-target="#objects-as-landmarks"><span class="header-section-number">11.2</span> Objects as landmarks</a></li>
+  <li><a href="#sec-semantic-dense" id="toc-sec-semantic-dense" class="nav-link" data-scroll-target="#sec-semantic-dense"><span class="header-section-number">11.3</span> Dense metric-semantic maps</a></li>
+  <li><a href="#d-scene-graphs" id="toc-d-scene-graphs" class="nav-link" data-scroll-target="#d-scene-graphs"><span class="header-section-number">11.4</span> 3D scene graphs</a></li>
+  <li><a href="#open-vocabulary-maps" id="toc-open-vocabulary-maps" class="nav-link" data-scroll-target="#open-vocabulary-maps"><span class="header-section-number">11.5</span> Open-vocabulary maps</a></li>
+  <li><a href="#sec-semantic-questions" id="toc-sec-semantic-questions" class="nav-link" data-scroll-target="#sec-semantic-questions"><span class="header-section-number">11.6</span> Questions to ask of a reported result</a></li>
+  <li><a href="#sec-semantic-lab" id="toc-sec-semantic-lab" class="nav-link" data-scroll-target="#sec-semantic-lab"><span class="header-section-number">11.7</span> A semantic voxel map of KITTI 00</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">11.8</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">11.9</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/30-semantic-maps/index.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-semantic" class="quarto-section-identifier"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>say what each kind of semantic map stores, what it assumes about its labels, and what it costs in memory and in human labelling</li>
+<li>carry a camera network’s labels onto LiDAR points, fuse them per voxel, and derive the fusion rule from Bayes’ rule</li>
+<li>predict what fusion across views can fix and what it cannot, and measure both against labels nobody tuned</li>
+<li>read a reported semantic-mapping result and find out what produced its reference labels and what was tuned</li>
+</ul>
+</div>
+</div>
+<section id="what-a-label-adds-to-a-map" class="level2 page-columns page-full" data-number="11.1">
+<h2 data-number="11.1" class="anchored" data-anchor-id="what-a-label-adds-to-a-map"><span class="header-section-number">11.1</span> What a label adds to a map</h2>
+<p>A geometric map answers “is this space free?”. A task such as “drive to the parking space beside the white van” also needs to know which occupied cells are a van. The SLAM Handbook gives three uses for labels in a map: task specification (“navigate to the laptop in the office”), traversability costs that differ between road, pavement and vegetation, and data association, because a labelled object is easier to recognise again from a new viewpoint than an image-gradient keypoint <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;470)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Its chapter 16 restricts itself to closed-set labels, a fixed dictionary of 100 to 1000 classes chosen when the network was trained, and leaves open-set semantics to chapter 17 <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;471)</span>. This chapter follows the same split. It is a reading chapter: four ways of putting labels into a map, each with what it assumes and what it costs, and then a lab on one of them, built on real data and scored against labels that a different group produced by hand.</p>
+</section>
+<section id="objects-as-landmarks" class="level2 page-columns page-full" data-number="11.2">
+<h2 data-number="11.2" class="anchored" data-anchor-id="objects-as-landmarks"><span class="header-section-number">11.2</span> Objects as landmarks</h2>
+<p>The sparse approach replaces the point landmark of a factor graph with an object. The Handbook defines an object landmark as a tuple of a semantic category, a pose in SE(3), a scale and a shape vector <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;472)</span>. The residual compares a detection with the object’s predicted appearance, and the representations differ in what they compare:</p>
+<div class="no-row-height column-margin column-container"></div><table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>shape model</th>
+<th>measurement</th>
+<th>residual</th>
+<th>source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>semantic keypoints on a deformable category model (mean shape plus PCA modes)</td>
+<td>keypoint heatmaps from a network</td>
+<td>reprojection error of the keypoints</td>
+<td>pdf pp.&nbsp;473–474</td>
+</tr>
+<tr class="even">
+<td>ellipsoid (a quadric)</td>
+<td>bounding box</td>
+<td>difference between the projected dual conic and the box’s conic</td>
+<td>pdf pp.&nbsp;474–477</td>
+</tr>
+<tr class="odd">
+<td>triangle mesh</td>
+<td>segmentation mask</td>
+<td>inverse IoU of the rendered mesh and the mask, through a differentiable rasteriser</td>
+<td>pdf pp.&nbsp;477–478</td>
+</tr>
+<tr class="even">
+<td>signed distance function from a decoder with a per-object shape code</td>
+<td>range points near the object</td>
+<td>predicted against measured distance</td>
+<td>pdf pp.&nbsp;480–482</td>
+</tr>
+</tbody>
+</table>
+<p>All four assume a category-level prior learned offline: a mean shape and its modes, or a decoder trained on many instances of the category, with only the pose, scale and shape code estimated online <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;482)</span>. An object outside the trained categories has no model to fit.</p>
+<div class="no-row-height column-margin column-container"></div><p>The cost is in the discrete variables. Once the class of each landmark and the association of each detection are unknowns, the MAP problem is non-convex as before and also combinatorial: in the worst case one continuous problem per assignment of the discrete states <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;483–484)</span>. The practical answers trade optimality for time. DC-SAM alternates between the discrete and the continuous variables; Bowman et al.&nbsp;run expectation maximisation with soft associations; multi-hypothesis solvers prune a search tree <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;486)</span>. Each can converge to a wrong association with confidence, and none comes with a certificate. What the sparse map buys is size, a pose, a scale and a shape vector per object, and an interface that suits manipulation, where dense maps suit free space and traversability <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;498)</span>.</p>
+</section>
+<section id="sec-semantic-dense" class="level2 page-columns page-full" data-number="11.3">
+<h2 data-number="11.3" class="anchored" data-anchor-id="sec-semantic-dense"><span class="header-section-number">11.3</span> Dense metric-semantic maps</h2>
+<p>The dense approach keeps the occupancy or distance map of chapter 28 and gives every element a distribution over classes. For voxels the Handbook generalises log-odds occupancy to <span class="math inline">\(K + 1\)</span> classes, with free space as class 0 and each cell storing the vector of log-ratios against it. A range-category measurement adds an observation log-odds vector to every cell its ray touches <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;489–491)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-multiclass-logodds"><span class="math display">\[
+h_{t+1,i} = h_{t,i} + \sum_{z \in Z_{t+1}} l_i(z).
+\tag{11.1}\]</span></span></p>
+<p>The observation model <span class="math inline">\(l_i\)</span> has to be chosen. The Handbook’s example is piecewise constant along the ray, with parameter vectors set “through manual tuning” or learned from data <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;491)</span>. Those vectors decide how fast a cell changes its mind, so a reported dense map always carries a tuning choice.</p>
+<div class="no-row-height column-margin column-container"></div><p>The memory cost is linear in the number of classes per cell. An octree recovers some of it by merging children with equal log-odds, but the chance that eight cells agree on a whole vector of class log-odds falls as the number of classes grows, so implementations clamp the log-odds and keep only the few most likely classes per cell <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;492–493)</span>. A second cost appears at loop closure: a voxel grid cannot be bent to follow a corrected trajectory without removing and re-integrating the old measurements. Meshes can, which is why the PGMO approach attaches a deformation graph to the mesh and the trajectory and solves both as one pose graph <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;495–498)</span>.</p>
+<p>Two systems show how the label update is done in practice. SemanticFusion keeps a class distribution per surfel and multiplies in each new network output, then renormalises <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf p.&nbsp;3, eq. 1)</span>. Kimera builds, for each bundle of rays, a vector of label frequencies and applies a Bayesian update along the ray near the surface only <span class="citation" data-cites="rosinol2020kimera">(<a href="../../references.html#ref-rosinol2020kimera" role="doc-biblioref">Rosinol et al. 2020</a>, pdf p.&nbsp;4)</span>. On LiDAR, SuMa++ lowers a surfel’s confidence when its label conflicts with new observations, and Chen et al.&nbsp;found that removing every potentially moving class from the map was worse than removing only the surfels whose labels conflict, because parked cars help ICP <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;487–488)</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="d-scene-graphs" class="level2 page-columns page-full" data-number="11.4">
+<h2 data-number="11.4" class="anchored" data-anchor-id="d-scene-graphs"><span class="header-section-number">11.4</span> 3D scene graphs</h2>
+<p>A scene graph stores symbols once instead of in every voxel. The Handbook makes the memory argument with two orders: <span class="math inline">\(O(L\,V/\delta^3)\)</span> for <span class="math inline">\(L\)</span> symbols stored in voxels of size <span class="math inline">\(\delta\)</span> over a volume <span class="math inline">\(V\)</span>, against <span class="math inline">\(O(V/\delta^3 + N_\text{objects} + N_\text{rooms} + \dots)\)</span> when objects, rooms and buildings become nodes of a graph whose edges record containment <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;500)</span>. A graph whose layers satisfy three conditions (one parent per node, edges only between adjacent layers, disjoint children) has a treewidth bounded by that of its largest set of siblings, which is what makes inference on it tractable <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;501)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Armeni et al.&nbsp;introduced the layered form with four layers: building, rooms, objects and cameras <span class="citation" data-cites="armeni2019scenegraph">(<a href="../../references.html#ref-armeni2019scenegraph" role="doc-biblioref">Armeni et al. 2019</a>, pdf p.&nbsp;4)</span>. Hydra builds one online: objects come from Euclidean clustering of the labelled mesh vertices of each class, and places are obstacle-free nodes sparsified from a generalised Voronoi diagram of the distance field, later grouped into rooms <span class="citation" data-cites="hughes2022hydra">(<a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">Hughes et al. 2022</a>, pdf pp.&nbsp;3–4)</span>.</p>
+<p>What a scene graph assumes is a layer structure written by a person. The Handbook says so: the layers are usually hard-coded, and outdoors they are hard to define at all <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;504)</span>. A road has no rooms. The lab below builds the two lowest layers outdoors and says what is missing.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="open-vocabulary-maps" class="level2 page-columns page-full" data-number="11.5">
+<h2 data-number="11.5" class="anchored" data-anchor-id="open-vocabulary-maps"><span class="header-section-number">11.5</span> Open-vocabulary maps</h2>
+<p>A closed-set map can only answer questions in its training vocabulary. Open-vocabulary maps store, instead of a class, a feature vector from a model trained to align images and text, such as CLIP, and answer a text query by cosine similarity between the query’s text embedding and every map element <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;517–519)</span>. ConceptFusion fuses per-pixel features into each map point with a running weighted average whose weight falls with the pixel’s distance from the image centre <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;518)</span>, the dense counterpart of <a href="#eq-multiclass-logodds" class="quarto-xref">Equation&nbsp;<span>11.1</span></a> with averaging in place of a Bayesian update.</p>
+<div class="no-row-height column-margin column-container"></div><p>Three assumptions sit under these maps. The Handbook’s treatment assumes posed RGB-D frames of a static scene, so the geometry comes from an upstream SLAM system <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;516–517)</span>. An open-vocabulary detector queried while the map is built does not make the map open: the vocabulary is fixed at that moment <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;510)</span>. And the right object granularity depends on the task, a piano being one object to move and ninety to play <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;527–528)</span>.</p>
+<p>The costs are memory and evaluation. A CLIP ViT-L/14 embedding has 768 numbers, which is why LangSplat trains a per-scene autoencoder down to 3 and object maps keep one feature per object <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;520, 526–527)</span>. Evaluation is the deeper problem: with no fixed label set there is no confusion matrix, and queries with negation (“something to drink other than a soda can”) still score the soda can highest <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;522)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>representation</th>
+<th>per element</th>
+<th>assumes</th>
+<th>memory</th>
+<th>the hard part</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>objects as landmarks</td>
+<td>class, pose, scale, shape code</td>
+<td>a trained category model; known association</td>
+<td>tens of numbers per object</td>
+<td>discrete variables make MAP combinatorial</td>
+</tr>
+<tr class="even">
+<td>dense voxels, surfels, mesh</td>
+<td>class log-odds or frequencies</td>
+<td>a tuned observation model; independent views</td>
+<td>linear in classes, per cell</td>
+<td>loop closures need re-integration or a deformable mesh</td>
+</tr>
+<tr class="odd">
+<td>3D scene graph</td>
+<td>nodes with attributes, typed edges</td>
+<td>layers chosen by a person</td>
+<td>sum of the layer sizes</td>
+<td>layers outdoors; consistency after loop closure</td>
+</tr>
+<tr class="even">
+<td>open-vocabulary</td>
+<td>a 512 to 768-dimensional feature</td>
+<td>posed RGB-D, static scene</td>
+<td>the feature size per element, unless compressed</td>
+<td>no confusion matrix; negation and granularity</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-semantic-questions" class="level2 page-columns page-full" data-number="11.6">
+<h2 data-number="11.6" class="anchored" data-anchor-id="sec-semantic-questions"><span class="header-section-number">11.6</span> Questions to ask of a reported result</h2>
+<p>A semantic-mapping paper reports a number such as “accuracy 94 %”. Before comparing it with anything, find out five things.</p>
+<p>What produced the reference labels, and what did they cost? SemanticKITTI’s point labels took over 1,400 hours of annotation plus 10 to 60 minutes of verification per 100 m tile, 1,700 hours in total, at 4.5 hours per residential tile and 1.5 per highway tile <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf p.&nbsp;4)</span>. Armeni et al.&nbsp;timed their own pipeline: fully automatic labelling reached an AP of 0.389 at no human cost, and manual verification brought it to 0.97 for 3 h 18 min per building model, against 12 h 44 min for fully manual 2D annotation <span class="citation" data-cites="armeni2019scenegraph">(<a href="../../references.html#ref-armeni2019scenegraph" role="doc-biblioref">Armeni et al. 2019</a>, pdf p.&nbsp;7)</span>. Labels that cheap usually come from a second network, and then the score measures agreement between two networks.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-armeni2019scenegraph" class="csl-entry" role="listitem">
+Armeni, Iro, Zhi-Yang He, JunYoung Gwak, et al. 2019. <span>‘<span>3D</span> Scene Graph: A Structure for Unified Semantics, <span>3D</span> Space, and Camera’</span>. <em>IEEE/CVF International Conference on Computer Vision (ICCV)</em>.
+</div><div id="ref-rosinol2020kimera" class="csl-entry" role="listitem">
+Rosinol, Antoni, Marcus Abate, Yun Chang, and Luca Carlone. 2020. <span>‘Kimera: An Open-Source Library for Real-Time Metric-Semantic Localization and Mapping’</span>. <em>IEEE International Conference on Robotics and Automation (ICRA)</em>.
+</div></div><p>Is the reference independent of the system? Kimera’s semantic evaluation uses a simulator’s ground-truth 2D segmentation as input, “to avoid biasing the results towards a particular 2D semantic segmentation method” <span class="citation" data-cites="rosinol2020kimera">(<a href="../../references.html#ref-rosinol2020kimera" role="doc-biblioref">Rosinol et al. 2020</a>, pdf p.&nbsp;6)</span>. Its accuracy above 94 % therefore measures the 3D fusion alone and says nothing about what a real network would give. Hydra scores its objects and places against a scene graph built in batch by Kimera from ground-truth poses <span class="citation" data-cites="hughes2022hydra">(<a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">Hughes et al. 2022</a>, pdf p.&nbsp;7)</span>: a comparison with another system, not with human labels. Both choices are reasonable and stated in the papers; a reader who quotes the number without them quotes a different claim.</p>
+<p>How is a label error counted? Per-point accuracy is dominated by the most common class. In this chapter’s lab background is 86.77 % of the scored points, so a map that called everything background would score 86.77 % overall. Per-class accuracy, IoU and the number of independent objects behind each class are the numbers to ask for.</p>
+<p>What was tuned, and on which data? Observation models are hand-tuned or learned <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;491)</span>. Hydra’s object-matching radius differs per scene and was set to roughly the mean trajectory error of each scene <span class="citation" data-cites="hughes2022hydra">(<a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">Hughes et al. 2022</a>, pdf p.&nbsp;7)</span>. In this chapter the voxel size, the frame stretch and the class mapping were chosen by me; the stretch was chosen on the SemanticKITTI labels before the network was run, and the class mapping before any score was computed.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div><div id="ref-hughes2022hydra" class="csl-entry" role="listitem">
+Hughes, Nathan, Yun Chang, and Luca Carlone. 2022. <span>‘Hydra: A Real-Time Spatial Perception System for <span>3D</span> Scene Graph Construction and Optimization’</span>. <em>Robotics: Science and Systems (RSS)</em>.
+</div></div><p>Did the views differ? Fusion helps only when views give different errors. SemanticFusion’s gain on NYUv2 was about half its gain on a dataset recorded to cover a room from many directions, which the authors put down to the mostly rotational camera paths of NYUv2 <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf p.&nbsp;5)</span>. The lab below measures how far this holds on a car driving down a street.</p>
+</section>
+<section id="sec-semantic-lab" class="level2 page-columns page-full" data-number="11.7">
+<h2 data-number="11.7" class="anchored" data-anchor-id="sec-semantic-lab"><span class="header-section-number">11.7</span> A semantic voxel map of KITTI 00</h2>
+<p>The lab builds the dense kind of map of <a href="#sec-semantic-dense" class="quarto-xref"><span>Section 11.3</span></a> and checks it against labels that came from somewhere else. A camera network labels the images, the labels are carried onto the Velodyne points with chapter 1’s calibration, the points go into a voxel map with the ground-truth poses, and the labels are fused per voxel. SemanticKITTI gives every Velodyne point of KITTI’s odometry sequences a label drawn by hand in 3D <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf p.&nbsp;1)</span>, so every point can be scored before and after fusion. Its labels are distributed separately from KITTI, under CC BY-NC-SA, without registration; <code>slamkit.semantic.fetch_semantickitti</code> pulls only sequence 00’s files out of the 179 MB archive with HTTP range requests, into <code>$SLAM_EXTRA</code>.</p>
+<div class="no-row-height column-margin column-container"></div><section id="the-network-and-what-it-can-say" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="the-network-and-what-it-can-say">The network and what it can say</h3>
+<p>The network is torchvision’s DeepLabV3-ResNet101 with the <code>COCO_WITH_VOC_LABELS_V1</code> weights. Its metadata says what it was trained on: a subset of COCO, using only the 20 categories that Pascal VOC also has, plus background, and its reported scores are an mIoU of 67.4 and a pixel accuracy of 92.4 on COCO’s validation images with the same labels <span class="citation" data-cites="torchvisionsegmentation">(<a href="../../references.html#ref-torchvisionsegmentation" role="doc-biblioref">TorchVision maintainers 2025</a>)</span>. None of that is street scenery from a car roof. VOC has no road, building or vegetation, so to this network almost everything in KITTI is background. The course therefore scores five classes that both label sets can express, with the mapping fixed before any score was computed:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-torchvisionsegmentation" class="csl-entry" role="listitem">
+TorchVision maintainers. 2025. <em>Torchvision 0.23 Semantic Segmentation Models: <span>DeepLabV3</span> <span>ResNet101</span> Weights Trained on <span>COCO</span> with <span>VOC</span> Labels</em>.
+</div></div><table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>course class</th>
+<th>network output (VOC)</th>
+<th>SemanticKITTI classes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>background</td>
+<td>background and the 14 VOC classes not listed below</td>
+<td>road, parking, sidewalk, other-ground, building, fence, other-structure, lane-marking, vegetation, trunk, terrain, pole, traffic-sign, other-object</td>
+</tr>
+<tr class="even">
+<td>car</td>
+<td>car</td>
+<td>car, moving car</td>
+</tr>
+<tr class="odd">
+<td>other-vehicle</td>
+<td>bus, train</td>
+<td>bus, on-rails, truck, other-vehicle, and their moving forms</td>
+</tr>
+<tr class="even">
+<td>two-wheeler</td>
+<td>bicycle, motorbike</td>
+<td>bicycle, motorcycle, bicyclist, motorcyclist, and their moving forms</td>
+</tr>
+<tr class="odd">
+<td>person</td>
+<td>person</td>
+<td>person, moving person</td>
+</tr>
+</tbody>
+</table>
+<p>SemanticKITTI’s own unlabeled and outlier points (2.3 % of the points in view) are not scored. Two definitions differ between the label sets and the mapping cannot reconcile them. SemanticKITTI labels a rider and the bicycle together as bicyclist <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf p.&nbsp;3)</span>, while a VOC network calls the rider a person. And SemanticKITTI’s car includes vans with a continuous body, its truck includes vans with a separate cabin, and other-vehicle includes caravans and trailers <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf p.&nbsp;13)</span>; VOC has no truck or trailer at all.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-behley2019semantickitti" class="csl-entry" role="listitem">
+Behley, Jens, Martin Garbade, Andres Milioto, et al. 2019. <span>‘<span>SemanticKITTI</span>: A Dataset for Semantic Scene Understanding of <span>LiDAR</span> Sequences’</span>. <em>IEEE/CVF International Conference on Computer Vision (ICCV)</em>.
+</div></div><p>The stretch is frames 600 to 1599 of KITTI 00, 782 m of residential streets. It was chosen on the SemanticKITTI labels alone, before the network had been run, as the 1000-frame window with the most two-wheelers.</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The stretch holds 196 cars but only 51 two-wheelers, 9 people and 5 other vehicles, counted as SemanticKITTI instances. Thousands of points on one car are not thousands of independent trials. Which classes can show a change of 2 to 5 percentage points, the size SemanticFusion reports <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf pp.&nbsp;4–5)</span>?</p>
+</div>
+</div>
+<div class="no-row-height column-margin column-container"></div><p>I did that arithmetic before writing any check, on the instances with at least 20 points in view in some frame (181 cars, 28 two-wheelers, 5 people and 3 other vehicles). With <span class="math inline">\(n\)</span> independent objects and a per-object standard deviation of the change of about 0.2, the smallest change a two-sided 5 % test detects with 80 % power is <span class="math inline">\(2.8 \times 0.2/\sqrt n\)</span>: 0.042 for the cars, about 0.11 for the two-wheelers, and 0.25 or more for people and other vehicles. Only the car result can resolve an effect of the reported size, so only car and the overall figure carry checks; the rare classes are reported and not tested.</p>
+</section>
+<section id="labels-onto-points" class="level3">
+<h3 class="anchored" data-anchor-id="labels-onto-points">Labels onto points</h3>
+<p>A Velodyne point <span class="math inline">\(X\)</span> lands in the left colour image at</p>
+<p><span id="eq-project-cam2"><span class="math display">\[
+\tilde x = P_2\, T_{C_0 V}\, X,
+\tag{11.2}\]</span></span></p>
+<p>with <span class="math inline">\(P_2\)</span> and <span class="math inline">\(T_{C_0V}\)</span> from <code>calib.txt</code>, as in <a href="../01-frames/index.html" class="quarto-xref"><span>Chapter 1</span></a>, which used <span class="math inline">\(P_0\)</span> for the grey camera. Of the 120074 points of a scan, on average 19345 fall in the image (<a href="#fig-frame-labels" class="quarto-xref">Figure&nbsp;<span>11.1</span></a>). Each takes the network’s class probabilities at its pixel. The points are then moved into a map frame with the ground-truth poses and given a 0.2 m voxel. Over 1000 frames this gives 19.3 million point observations in 1068342 voxels; a voxel is seen in a median of 4 frames, and 10 % of voxels in 14 or more.</p>
+<div id="fig-frame-labels" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-frame-labels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/frame-labels.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-frame-labels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;11.1: Frame 1000. Top: the network’s label at each projected Velodyne point. Bottom: SemanticKITTI’s label of the same points. Look at the edges of the parked cars, where points on the hedge or wall behind a car take the car’s label.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="fusing-labels-in-a-voxel" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="fusing-labels-in-a-voxel">Fusing labels in a voxel</h3>
+<p>Let <span class="math inline">\(m\)</span> be the class of a voxel and <span class="math inline">\(y_1, \dots, y_n\)</span> the labels its observations received. If the observations are independent given <span class="math inline">\(m\)</span>, Bayes’ rule gives</p>
+<p><span id="eq-bayes-voxel"><span class="math display">\[
+p(m \mid y_{1:n}) \propto p(m) \prod_{t=1}^{n} p(y_t \mid m).
+\tag{11.3}\]</span></span></p>
+<p>Everything depends on the likelihood <span class="math inline">\(p(y \mid m)\)</span>, the network’s confusion matrix on this kind of data, which is unknown at run time. Two simple choices lead to the two rules the lab compares.</p>
+<p>Suppose first that an observation is right with probability <span class="math inline">\(a\)</span> and otherwise names one of the other <span class="math inline">\(K - 1\)</span> classes at random. With <span class="math inline">\(n_m\)</span> the number of observations that say <span class="math inline">\(m\)</span> and a flat prior,</p>
+<p><span id="eq-symmetric"><span class="math display">\[
+\begin{aligned}
+\log p(m \mid y_{1:n}) &amp;= n_m \log a + (n - n_m)\log\frac{1-a}{K-1} + c \\
+&amp;= n_m \log\frac{a\,(K-1)}{1-a} + c',
+\end{aligned}
+\tag{11.4}\]</span></span></p>
+<p>where <span class="math inline">\(c'\)</span> does not depend on <span class="math inline">\(m\)</span>. For any <span class="math inline">\(a &gt; 1/K\)</span> the coefficient is positive, so the most probable class is the one with the most votes, whatever <span class="math inline">\(a\)</span> is. Counting labels per voxel is therefore exact Bayes under this model, and <span class="math inline">\(a\)</span> only sets how confident the answer is:</p>
+<p><span id="eq-fuse-count"><span class="math display">\[
+\hat m = \arg\max_m n_m.
+\tag{11.5}\]</span></span></p>
+<p>The second rule uses the network’s softmax output <span class="math inline">\(s_t(m) = p(m \mid I_t)\)</span> in place of a hard label. Bayes’ rule turns it into a likelihood up to a factor that does not depend on <span class="math inline">\(m\)</span>: <span class="math inline">\(p(I_t \mid m) \propto s_t(m)/p(m)\)</span>, with <span class="math inline">\(p(m)\)</span> the class frequency the network was trained on. Put into <a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>11.3</span></a>,</p>
+<p><span id="eq-fuse-logprob"><span class="math display">\[
+p(m \mid I_{1:n}) \propto p(m)^{1-n} \prod_t s_t(m), \qquad
+\hat m = \arg\max_m \sum_t \log s_t(m).
+\tag{11.6}\]</span></span></p>
+<p>The right-hand rule, which is SemanticFusion’s recursive update <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf p.&nbsp;3, eq. 1)</span>, drops <span class="math inline">\(p(m)^{1-n}\)</span>: it assumes the training classes were equally frequent. They were not (COCO’s background dominates), so with every extra view the product leans a little further toward the classes the training set made common. The lab does not correct for it, because COCO’s class frequencies under this labelling are not published with the weights.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-mccormac2017semanticfusion" class="csl-entry" role="listitem">
+McCormac, John, Ankur Handa, Andrew Davison, and Stefan Leutenegger. 2017. <span>‘<span>SemanticFusion</span>: Dense <span>3D</span> Semantic Mapping with Convolutional Neural Networks’</span>. <em>IEEE International Conference on Robotics and Automation (ICRA)</em>.
+</div></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/semantic.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/semantic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fuse_logprob(vox, logp, n_vox):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Per-voxel sum of log-probabilities (eq-fuse-logprob): (n_vox, K).</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Argmax: the label if views are independent, softmax = likelihood."""</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> np.zeros((n_vox, logp.shape[<span class="dv">1</span>]))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(logp.shape[<span class="dv">1</span>]):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        L[:, k] <span class="op">=</span> np.bincount(vox, weights<span class="op">=</span>logp[:, k], minlength<span class="op">=</span>n_vox)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> L</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fuse_counts(vox, labels, n_vox, k<span class="op">=</span>K):</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Label counts per voxel (eq-fuse-count): (n_vox, k). Argmax: the</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co">    posterior mode under symmetric confusion (ties: lower index)."""</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.bincount(vox <span class="op">*</span> k <span class="op">+</span> labels, minlength<span class="op">=</span>n_vox <span class="op">*</span> k)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> c.reshape(n_vox, k)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Check F1 confirms <a href="#eq-symmetric" class="quarto-xref">Equation&nbsp;<span>11.4</span></a> on the data: with <span class="math inline">\(a\)</span> set to the measured single-view accuracy, 0.9640, the posterior’s most probable class equals the majority label in all 1068342 voxels.</p>
+</section>
+<section id="what-independence-would-buy" class="level3">
+<h3 class="anchored" data-anchor-id="what-independence-would-buy">What independence would buy</h3>
+<p><a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>11.3</span></a> promises a lot if its assumption holds. With two classes, a per-view accuracy <span class="math inline">\(a &gt; 1/2\)</span> and independent errors, the majority of <span class="math inline">\(n\)</span> views is wrong only when more than half of them are, a probability that falls exponentially in <span class="math inline">\(n\)</span>. To see what that would mean here without trusting a two-class formula, the lab replaces every network label by a draw from the measured single-view confusion matrix, conditioned on the point’s true class, and runs the same count fusion on those labels. Fused that way, overall accuracy would reach 99.59 %, against a ceiling of 99.76 % set by the voxels themselves: a 0.2 m voxel on the edge of a car also holds road or kerb, and the voxel oracle, which gives each voxel the majority of its true labels, is the best any per-voxel rule can do (check F2).</p>
+<p>That simulation draws an independent label for every point, even for points of one voxel seen in the same image, which real pixels of one image never are. A second simulation (post hoc, added after the first full run) shares one draw per voxel and frame, so errors are independent across views only; it reaches 99.34 %.</p>
+</section>
+<section id="what-fusion-did" class="level3">
+<h3 class="anchored" data-anchor-id="what-fusion-did">What fusion did</h3>
+<div id="tbl-semantic" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-semantic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;11.1: Per-point accuracy (the share of a class’s points given that class) on frames 600 to 1599, all views fused. “Points” counts point observations, one per point per frame.
+</figcaption>
+<div aria-describedby="tbl-semantic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>class</th>
+<th style="text-align: right;">points</th>
+<th style="text-align: right;">single view (%)</th>
+<th style="text-align: right;">count fusion (%)</th>
+<th style="text-align: right;">log-prob fusion (%)</th>
+<th style="text-align: right;">independent per view, simulated (%)</th>
+<th style="text-align: right;">voxel oracle (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>background</td>
+<td style="text-align: right;"><p>16405770</p></td>
+<td style="text-align: right;"><p>97.4</p></td>
+<td style="text-align: right;"><p>98.7</p></td>
+<td style="text-align: right;"><p>99.1</p></td>
+<td style="text-align: right;"><p>99.7</p></td>
+<td style="text-align: right;"><p>99.9</p></td>
+</tr>
+<tr class="even">
+<td>car</td>
+<td style="text-align: right;"><p>2432591</p></td>
+<td style="text-align: right;"><p>91.5</p></td>
+<td style="text-align: right;"><p>92.8</p></td>
+<td style="text-align: right;"><p>92.7</p></td>
+<td style="text-align: right;"><p>98.4</p></td>
+<td style="text-align: right;"><p>99.2</p></td>
+</tr>
+<tr class="odd">
+<td>other-vehicle</td>
+<td style="text-align: right;"><p>9273</p></td>
+<td style="text-align: right;"><p>0.0</p></td>
+<td style="text-align: right;"><p>0.0</p></td>
+<td style="text-align: right;"><p>0.0</p></td>
+<td style="text-align: right;"><p>0.0</p></td>
+<td style="text-align: right;"><p>99.5</p></td>
+</tr>
+<tr class="even">
+<td>two-wheeler</td>
+<td style="text-align: right;"><p>47949</p></td>
+<td style="text-align: right;"><p>46.7</p></td>
+<td style="text-align: right;"><p>49.7</p></td>
+<td style="text-align: right;"><p>44.4</p></td>
+<td style="text-align: right;"><p>57.8</p></td>
+<td style="text-align: right;"><p>96.4</p></td>
+</tr>
+<tr class="odd">
+<td>person</td>
+<td style="text-align: right;"><p>12168</p></td>
+<td style="text-align: right;"><p>52.0</p></td>
+<td style="text-align: right;"><p>51.7</p></td>
+<td style="text-align: right;"><p>49.4</p></td>
+<td style="text-align: right;"><p>49.6</p></td>
+<td style="text-align: right;"><p>97.7</p></td>
+</tr>
+<tr class="even">
+<td>all scored points</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"><p>96.40</p></td>
+<td style="text-align: right;"><p>97.77</p></td>
+<td style="text-align: right;"><p>98.03</p></td>
+<td style="text-align: right;"><p>99.34</p></td>
+<td style="text-align: right;"><p>99.76</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Fusion raised overall accuracy by +1.63 points with log-probabilities (95 % interval over resampled 50-frame blocks +1.30 to +1.97, check F3). For cars the change, resampled over the 196 car instances, has a 95 % interval of +0.9 to +1.5 points (check F4), small but resolved. Errors independent across views would have given +2.93 points with count fusion, and check F5, which compares the measured count-fusion gain of +1.37 points with the +3.20 that per-point independent errors would give, records that before the run it was predicted to be smaller. Fusion delivered roughly half of what its assumption promises. For the rare classes fusion did not help: two-wheeler and person accuracy fell with log-probability fusion.</p>
+<p>Move the slider to fuse each voxel’s first <span class="math inline">\(k\)</span> views. The surprise is at <span class="math inline">\(k = 1\)</span>: fusing a single view per voxel is worse than labelling each point from its own image. The first view of a voxel is the one from furthest away, because the car drives toward what it maps: the median depth of a voxel’s first observation is 23.2 m against 11.7 m over all observations, and the network is worse at range (<a href="#tbl-range" class="quarto-xref">Table&nbsp;<span>11.2</span></a>). One view per voxel gives every later, closer observation the far view’s label.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb2" data-startfrom="355" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 354;"><span id="cb2-355"><a href="#cb2-355" aria-hidden="true" tabindex="-1"></a>views <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/views.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb2-356"><a href="#cb2-356" aria-hidden="true" tabindex="-1"></a>viewof k <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">1</span><span class="op">,</span> views<span class="op">.</span><span class="at">k</span><span class="op">.</span><span class="at">length</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"views fused per voxel"</span>})</span>
+<span id="cb2-357"><a href="#cb2-357" aria-hidden="true" tabindex="-1"></a>rules <span class="op">=</span> [<span class="st">"single view (no fusion)"</span><span class="op">,</span> <span class="st">"count fusion"</span><span class="op">,</span> <span class="st">"log-probability fusion"</span><span class="op">,</span></span>
+<span id="cb2-358"><a href="#cb2-358" aria-hidden="true" tabindex="-1"></a>         <span class="st">"counts, independent per view (simulated)"</span><span class="op">,</span> <span class="st">"voxel oracle (ceiling)"</span>]</span>
+<span id="cb2-359"><a href="#cb2-359" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> views<span class="op">.</span><span class="at">classes</span><span class="op">.</span><span class="fu">flatMap</span>((c<span class="op">,</span> i) <span class="kw">=&gt;</span> [</span>
+<span id="cb2-360"><a href="#cb2-360" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">cls</span><span class="op">:</span> c<span class="op">,</span> <span class="dt">rule</span><span class="op">:</span> rules[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">acc</span><span class="op">:</span> views<span class="op">.</span><span class="at">single</span>[i]}<span class="op">,</span></span>
+<span id="cb2-361"><a href="#cb2-361" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">cls</span><span class="op">:</span> c<span class="op">,</span> <span class="dt">rule</span><span class="op">:</span> rules[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">acc</span><span class="op">:</span> views<span class="op">.</span><span class="at">count</span>[k <span class="op">-</span> <span class="dv">1</span>][i]}<span class="op">,</span></span>
+<span id="cb2-362"><a href="#cb2-362" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">cls</span><span class="op">:</span> c<span class="op">,</span> <span class="dt">rule</span><span class="op">:</span> rules[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">acc</span><span class="op">:</span> views<span class="op">.</span><span class="at">logp</span>[k <span class="op">-</span> <span class="dv">1</span>][i]}<span class="op">,</span></span>
+<span id="cb2-363"><a href="#cb2-363" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">cls</span><span class="op">:</span> c<span class="op">,</span> <span class="dt">rule</span><span class="op">:</span> rules[<span class="dv">3</span>]<span class="op">,</span> <span class="dt">acc</span><span class="op">:</span> views<span class="op">.</span><span class="at">indepv</span>[k <span class="op">-</span> <span class="dv">1</span>][i]}<span class="op">,</span></span>
+<span id="cb2-364"><a href="#cb2-364" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">cls</span><span class="op">:</span> c<span class="op">,</span> <span class="dt">rule</span><span class="op">:</span> rules[<span class="dv">4</span>]<span class="op">,</span> <span class="dt">acc</span><span class="op">:</span> views<span class="op">.</span><span class="at">oracle</span>[i]}</span>
+<span id="cb2-365"><a href="#cb2-365" aria-hidden="true" tabindex="-1"></a>])<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">acc</span> <span class="op">!==</span> <span class="kw">null</span>)</span>
+<span id="cb2-366"><a href="#cb2-366" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb2-367"><a href="#cb2-367" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">720</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">330</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">100</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">20</span><span class="op">,</span></span>
+<span id="cb2-368"><a href="#cb2-368" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="dv">0</span><span class="op">,</span> <span class="dv">100</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"per-point accuracy (%)"</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb2-369"><a href="#cb2-369" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> views<span class="op">.</span><span class="at">classes</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="kw">null</span>}<span class="op">,</span></span>
+<span id="cb2-370"><a href="#cb2-370" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> rules<span class="op">,</span> <span class="dt">range</span><span class="op">:</span> [<span class="st">"#888888"</span><span class="op">,</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="st">"#00b894"</span>]<span class="op">,</span> <span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb2-371"><a href="#cb2-371" aria-hidden="true" tabindex="-1"></a>  <span class="dt">symbol</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> rules<span class="op">,</span> <span class="dt">range</span><span class="op">:</span> [<span class="st">"circle"</span><span class="op">,</span> <span class="st">"square"</span><span class="op">,</span> <span class="st">"diamond"</span><span class="op">,</span> <span class="st">"times"</span><span class="op">,</span> <span class="st">"triangle"</span>]}<span class="op">,</span></span>
+<span id="cb2-372"><a href="#cb2-372" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb2-373"><a href="#cb2-373" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleY</span>(views<span class="op">.</span><span class="at">classes</span><span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#e5e5e5"</span>})<span class="op">,</span></span>
+<span id="cb2-374"><a href="#cb2-374" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(rows<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"acc"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"cls"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"rule"</span><span class="op">,</span> <span class="dt">symbol</span><span class="op">:</span> <span class="st">"rule"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">5</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span><span class="op">,</span></span>
+<span id="cb2-375"><a href="#cb2-375" aria-hidden="true" tabindex="-1"></a>                    <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="op">.</span><span class="at">cls</span><span class="sc">}</span><span class="vs">, </span><span class="sc">${</span>d<span class="op">.</span><span class="at">rule</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>d<span class="op">.</span><span class="at">acc</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> %`</span>})</span>
+<span id="cb2-376"><a href="#cb2-376" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb2-377"><a href="#cb2-377" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div id="tbl-range" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-range-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;11.2: Car accuracy by depth in camera 2 (post hoc diagnostic). “Fused” is log-probability fusion over all views.
+</figcaption>
+<div aria-describedby="tbl-range-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>depth of the point (m)</th>
+<th style="text-align: right;">share of car points (%)</th>
+<th style="text-align: right;">car, single view (%)</th>
+<th style="text-align: right;">car, fused (%)</th>
+<th style="text-align: right;">background labelled car, single view (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0 to 10</td>
+<td style="text-align: right;"><p>55.1</p></td>
+<td style="text-align: right;"><p>93.1</p></td>
+<td style="text-align: right;"><p>93.9</p></td>
+<td style="text-align: right;"><p>1.4</p></td>
+</tr>
+<tr class="even">
+<td>10 to 20</td>
+<td style="text-align: right;"><p>34.0</p></td>
+<td style="text-align: right;"><p>91.3</p></td>
+<td style="text-align: right;"><p>92.5</p></td>
+<td style="text-align: right;"><p>2.9</p></td>
+</tr>
+<tr class="odd">
+<td>20 to 30</td>
+<td style="text-align: right;"><p>7.8</p></td>
+<td style="text-align: right;"><p>85.7</p></td>
+<td style="text-align: right;"><p>88.2</p></td>
+<td style="text-align: right;"><p>3.6</p></td>
+</tr>
+<tr class="even">
+<td>30 to 50</td>
+<td style="text-align: right;"><p>3.1</p></td>
+<td style="text-align: right;"><p>81.5</p></td>
+<td style="text-align: right;"><p>85.1</p></td>
+<td style="text-align: right;"><p>3.7</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The table stops at 50 m because the reference does. Of the points in view, 1.8 % lie beyond 50 m, and 0.00 % of those carry a SemanticKITTI label. The network labels them anyway, and nothing in this lab measures how well. That is one answer to the question of how label errors are measured (<a href="#sec-semantic-questions" class="quarto-xref"><span>Section 11.6</span></a>): only where the reference exists.</p>
+</section>
+<section id="sec-semantic-failure" class="level3">
+<h3 class="anchored" data-anchor-id="sec-semantic-failure">The failure: what fusion cannot fix</h3>
+<p><a href="#fig-confusion" class="quarto-xref">Figure&nbsp;<span>11.2</span></a> shows the confusion matrices before and after fusion. Two kinds of error are in it, and fusion treats them differently.</p>
+<div id="fig-confusion" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-confusion-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/confusion.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-confusion-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;11.2: Confusion matrices in percent of each SemanticKITTI class, single view (left) and after log-probability fusion of all views (right). Rows sum to 100. Fusion empties the background-to-car cell and leaves the two-wheeler row almost as it was.
+</figcaption>
+</figure>
+</div>
+<p>The first kind changes from view to view. 2.5 % of background points are labelled car in a single view. A test located most of the cause: 26.8 % of those points are hidden from camera 2, meaning that another point of the same frame in the same 3 × 3 pixel cell is more than 1 m nearer, against 1.3 % of correctly labelled background points. Chapter 1 placed camera 0 at (0.29, -0.01, -0.06) m in the Velodyne frame (x forward, z up): the scanner sits behind the cameras and slightly above them, so it sees the hedge behind a parked car that the camera does not, and the point takes the car’s pixel. From another position the same hedge is visible, so fusion corrects 71.6 % of these points and the cell falls to 0.9 %.</p>
+<p>The second kind repeats in every view, and no rule that combines views can remove it. Two-wheelers are the clearest case. Single-view accuracy is 46.7 %: 17.7 % of two-wheeler points are called person and 28.5 % background. Of the person labels, 97.1 % fall on points SemanticKITTI marks as bicyclist or motorcyclist, the rider whom the two label sets define differently. The network calls 53.7 % of rider points person in a single view and 56.5 % after fusion: it is consistent, and the reference disagrees with it by definition. On parked bicycles the network is right 56.3 % of the time in a single view and 52.8 % after fusion. A bicycle is thin, so its voxels also hold the wall or railing behind it, and in those voxels background outvotes it. The other vehicles fail completely. Every one of their points carries SemanticKITTI’s own other-vehicle id (id and point count: 20 (9273)), the class that holds trailers and caravans, which the VOC label set does not have, and 96.4 % of them end as background after fusion.</p>
+<p>Cars show the same effect more mildly. 7.3 % of car points are called background in a single view and 6.5 % after fusion; <a href="#tbl-range" class="quarto-xref">Table&nbsp;<span>11.2</span></a> shows the misses concentrate at range, where every view of a far car is a far view. These are the errors <a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>11.3</span></a> assumes away, and they are why the measured gain is a fraction of the simulated one.</p>
+</section>
+<section id="a-scene-graph-from-the-fused-map" class="level3">
+<h3 class="anchored" data-anchor-id="a-scene-graph-from-the-fused-map">A scene graph from the fused map</h3>
+<p>The two lowest layers of a scene graph can be built from the fused map in a few lines. Object nodes are the connected clusters (26-neighbourhood) of voxels whose fused label is car, keeping clusters of at least 10 voxels; check G1 confirms that <code>slamkit.semantic.components</code> partitions the voxels exactly as <code>scipy.ndimage.label</code> does. Place nodes are samples of the driven path every 10 m, joined in order, and each object is linked to its nearest place within 15 m (<a href="#fig-scene-graph" class="quarto-xref">Figure&nbsp;<span>11.3</span></a>).</p>
+<div id="fig-scene-graph" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-scene-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/scene-graph.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-scene-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;11.3: One street of the scene graph, seen from above. Blue dots are object nodes whose voxels lie mostly on SemanticKITTI cars, open orange circles the rest; black squares are places on the driven path, grey lines the object-place edges.
+</figcaption>
+</figure>
+</div>
+<p>Over the stretch the graph has 646 object nodes and 79 places. SemanticKITTI has 192 car instances of at least 10 voxels. Of those, 166 have a cluster that overlaps them with an IoU of 0.5 or more and 6 have no cluster at all. Merging is one cause of a low IoU: 15 instances share 7 clusters with a neighbour, because cars parked bumper to bumper touch at 0.2 m. Only 203 object nodes lie mostly on real cars, and they cover 177 distinct instances: some cars break into more than one cluster, wherever a band of the car’s voxels was fused as something else or never observed. The other 443 are small (median 21 voxels against 363) and were first seen from further away (median 22 m against 19 m) in fewer views (median 2 against 5).</p>
+<p>This is less than a scene graph in Hydra’s sense, and the differences matter. The places here are points on the path, not a sparsified Voronoi graph of free space; there is no room layer, because a street has none; the object layer holds one class; and the graph is built once from a finished map with ground-truth poses, so nothing in it has been corrected after a loop closure. A cluster-size threshold would remove most spurious objects, but the value would be tuned on this stretch with these labels, which is the practice <a href="#sec-semantic-questions" class="quarto-xref"><span>Section 11.6</span></a> warns about.</p>
+</section>
+</section>
+<section id="lab" class="level2" data-number="11.8">
+<h2 data-number="11.8" class="anchored" data-anchor-id="lab"><span class="header-section-number">11.8</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_semantic.py</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/30-semantic-maps/validate.py <span class="at">--smoke</span>  <span class="co"># 40 frames</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/30-semantic-maps/validate.py          <span class="co"># 1000 frames</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The first run downloads the network weights (233 MiB) into torch’s cache and SemanticKITTI’s sequence 00 labels into <code>$SLAM_EXTRA</code>, and caches the network’s output per frame there. Checks: all checks pass. Every threshold was written in <code>validate.py</code> before the first run; the diagnostics marked post hoc in the text are values, not checks.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>compared</th>
+<th>independent answer</th>
+<th>threshold</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>D1</td>
+<td>label files of every scan</td>
+<td>4 bytes per Velodyne point; the 34 ids of <code>semantic-kitti.yaml</code></td>
+<td>exact</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>D2</td>
+<td>network checkpoint</td>
+<td>the hash prefix in torchvision’s published file name</td>
+<td>exact</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>D3</td>
+<td>single-view labels on projected points</td>
+<td>SemanticKITTI labels</td>
+<td>car ≥ 50 %; background mislabelled ≤ 5 %</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>F1</td>
+<td>majority label per voxel</td>
+<td>posterior of <a href="#eq-symmetric" class="quarto-xref">Equation&nbsp;<span>11.4</span></a></td>
+<td>every voxel</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>F2</td>
+<td>fused overall accuracy</td>
+<td>voxel oracle from SemanticKITTI</td>
+<td>≤ oracle</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>F3</td>
+<td>overall change, log-prob fusion</td>
+<td>SemanticKITTI</td>
+<td>2.5th percentile of block bootstrap &gt; 0</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>F4</td>
+<td>car change, log-prob fusion</td>
+<td>SemanticKITTI, by instance</td>
+<td>95 % half-width ≤ 0.042</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>F5</td>
+<td>count-fusion gain</td>
+<td>same fusion on labels with independent errors</td>
+<td>measured &lt; simulated</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>G1</td>
+<td>car clusters</td>
+<td><code>scipy.ndimage.label</code>, 26-connectivity</td>
+<td>same partition</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<p>The unit tests compare the fusion with a hand calculation and with brute-force Bayes, the count fusion with <code>collections.Counter</code>, the confusion matrix with scikit-learn, the clustering with <code>scipy.ndimage</code>, and the projection with OpenCV’s <code>projectPoints</code>.</p>
+<p>The reader’s lab is <code>exercise.py</code>. Write <code>fuse_logprob</code> (<a href="#eq-fuse-logprob" class="quarto-xref">Equation&nbsp;<span>11.6</span></a>) and <code>fuse_counts</code> (<a href="#eq-fuse-count" class="quarto-xref">Equation&nbsp;<span>11.5</span></a>), then run <code>python chapters/30-semantic-maps/exercise.py</code>. It fuses the first 200 frames of the stretch, which <code>validate.py</code> saved to <code>$SLAM_EXTRA/ch30/exercise.npz</code>, and prints your overall and car accuracies beside the book’s: 96.230 % overall from single views, 97.780 % with counts and 98.165 % with log-probabilities. Agreement means within 0.002 percentage points. <code>--reference</code> runs slamkit’s functions through the same harness and must print “all agree”.</p>
+</section>
+<section id="exercises" class="level2" data-number="11.9">
+<h2 data-number="11.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">11.9</span> Exercises</h2>
+<ol type="1">
+<li>Before running it: fuse with count fusion but break ties toward car instead of background. Which classes move, and in which direction? Then change the tie rule in your <code>fuse_counts</code> and measure</li>
+<li>Weight each observation’s log-probabilities by <span class="math inline">\(1/\text{depth}\)</span> before summing. Predict from <a href="#tbl-range" class="quarto-xref">Table&nbsp;<span>11.2</span></a> whether car accuracy after fusion rises, and by roughly how much, then measure it</li>
+<li>Derive the posterior of <a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>11.3</span></a> when <span class="math inline">\(p(y \mid m)\)</span> is the measured confusion matrix instead of the symmetric model. Estimate the matrix on frames 600 to 1099 and score on 1100 to 1599. Why must the two halves not overlap?</li>
+<li>Use the two-class argument of the section on independence instead of a simulation: with <span class="math inline">\(a\)</span> the single-view car accuracy and independent views, how many views does a majority need to reach the voxel oracle’s car accuracy? Compare that with the median of 4 views a voxel actually gets</li>
+<li>Rewrite the mapping so that SemanticKITTI’s bicyclist and motorcyclist count as person. Predict the new two-wheeler and person accuracies before you compute them, and say which mapping a paper should report</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InZpZXdzID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL3ZpZXdzLmpzb25cIikuanNvbigpXG52aWV3b2YgayA9IElucHV0cy5yYW5nZShbMSwgdmlld3Muay5sZW5ndGhdLCB7dmFsdWU6IDEsIHN0ZXA6IDEsIGxhYmVsOiBcInZpZXdzIGZ1c2VkIHBlciB2b3hlbFwifSlcbnJ1bGVzID0gW1wic2luZ2xlIHZpZXcgKG5vIGZ1c2lvbilcIiwgXCJjb3VudCBmdXNpb25cIiwgXCJsb2ctcHJvYmFiaWxpdHkgZnVzaW9uXCIsXG4gICAgICAgICBcImNvdW50cywgaW5kZXBlbmRlbnQgcGVyIHZpZXcgKHNpbXVsYXRlZClcIiwgXCJ2b3hlbCBvcmFjbGUgKGNlaWxpbmcpXCJdXG5yb3dzID0gdmlld3MuY2xhc3Nlcy5mbGF0TWFwKChjLCBpKSA9PiBbXG4gIHtjbHM6IGMsIHJ1bGU6IHJ1bGVzWzBdLCBhY2M6IHZpZXdzLnNpbmdsZVtpXX0sXG4gIHtjbHM6IGMsIHJ1bGU6IHJ1bGVzWzFdLCBhY2M6IHZpZXdzLmNvdW50W2sgLSAxXVtpXX0sXG4gIHtjbHM6IGMsIHJ1bGU6IHJ1bGVzWzJdLCBhY2M6IHZpZXdzLmxvZ3BbayAtIDFdW2ldfSxcbiAge2NsczogYywgcnVsZTogcnVsZXNbM10sIGFjYzogdmlld3MuaW5kZXB2W2sgLSAxXVtpXX0sXG4gIHtjbHM6IGMsIHJ1bGU6IHJ1bGVzWzRdLCBhY2M6IHZpZXdzLm9yYWNsZVtpXX1cbl0pLmZpbHRlcihkID0+IGQuYWNjICE9PSBudWxsKVxuUGxvdC5wbG90KHtcbiAgd2lkdGg6IDcyMCwgaGVpZ2h0OiAzMzAsIG1hcmdpbkxlZnQ6IDEwMCwgbWFyZ2luUmlnaHQ6IDIwLFxuICB4OiB7ZG9tYWluOiBbMCwgMTAwXSwgbGFiZWw6IFwicGVyLXBvaW50IGFjY3VyYWN5ICglKVwiLCBncmlkOiB0cnVlfSxcbiAgeToge2RvbWFpbjogdmlld3MuY2xhc3NlcywgbGFiZWw6IG51bGx9LFxuICBjb2xvcjoge2RvbWFpbjogcnVsZXMsIHJhbmdlOiBbXCIjODg4ODg4XCIsIFwiI2Y0NzIzMFwiLCBcIiMyNTdkZTBcIiwgXCIjMTkxOTE5XCIsIFwiIzAwYjg5NFwiXSwgbGVnZW5kOiB0cnVlfSxcbiAgc3ltYm9sOiB7ZG9tYWluOiBydWxlcywgcmFuZ2U6IFtcImNpcmNsZVwiLCBcInNxdWFyZVwiLCBcImRpYW1vbmRcIiwgXCJ0aW1lc1wiLCBcInRyaWFuZ2xlXCJdfSxcbiAgbWFya3M6IFtcbiAgICBQbG90LnJ1bGVZKHZpZXdzLmNsYXNzZXMsIHtzdHJva2U6IFwiI2U1ZTVlNVwifSksXG4gICAgUGxvdC5kb3Qocm93cywge3g6IFwiYWNjXCIsIHk6IFwiY2xzXCIsIHN0cm9rZTogXCJydWxlXCIsIHN5bWJvbDogXCJydWxlXCIsIHI6IDUsIHN0cm9rZVdpZHRoOiAyLFxuICAgICAgICAgICAgICAgICAgICB0aXRsZTogZCA9PiBgJHtkLmNsc30sICR7ZC5ydWxlfTogJHtkLmFjYy50b0ZpeGVkKDEpfSAlYH0pXG4gIF1cbn0pXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXRRdWlldCIsInNvdXJjZSI6InNoaW55SW5wdXQoJ2snKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/30-semantic-maps";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/28-maps-for-purpose/index.html" class="pagination-link" aria-label="Maps for a purpose">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../references.html" class="pagination-link" aria-label="References">
+        <span class="nav-page-text">References</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

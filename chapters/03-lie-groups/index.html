@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>3&nbsp; Lie groups and the Jacobians you will need – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/04-probability/index.html" rel="next">
+<link href="../../chapters/02-scoring/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/00-slam-problem/index.html">Foundations</a></li><li class="breadcrumb-item"><a href="../../chapters/03-lie-groups/index.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#why-a-rotation-cannot-be-optimised-as-nine-numbers" id="toc-why-a-rotation-cannot-be-optimised-as-nine-numbers" class="nav-link active" data-scroll-target="#why-a-rotation-cannot-be-optimised-as-nine-numbers"><span class="header-section-number">3.1</span> Why a rotation cannot be optimised as nine numbers</a></li>
+  <li><a href="#exp-and-log" id="toc-exp-and-log" class="nav-link" data-scroll-target="#exp-and-log"><span class="header-section-number">3.2</span> Exp and log</a></li>
+  <li><a href="#sec-conventions" id="toc-sec-conventions" class="nav-link" data-scroll-target="#sec-conventions"><span class="header-section-number">3.3</span> Which side, which order, which J</a></li>
+  <li><a href="#the-adjoint-moving-a-perturbation-across" id="toc-the-adjoint-moving-a-perturbation-across" class="nav-link" data-scroll-target="#the-adjoint-moving-a-perturbation-across"><span class="header-section-number">3.4</span> The adjoint: moving a perturbation across</a></li>
+  <li><a href="#the-jacobians" id="toc-the-jacobians" class="nav-link" data-scroll-target="#the-jacobians"><span class="header-section-number">3.5</span> The Jacobians</a></li>
+  <li><a href="#where-the-numbers-go-wrong" id="toc-where-the-numbers-go-wrong" class="nav-link" data-scroll-target="#where-the-numbers-go-wrong"><span class="header-section-number">3.6</span> Where the numbers go wrong</a></li>
+  <li><a href="#sim3-in-one-paragraph" id="toc-sim3-in-one-paragraph" class="nav-link" data-scroll-target="#sim3-in-one-paragraph"><span class="header-section-number">3.7</span> Sim(3) in one paragraph</a></li>
+  <li><a href="#sec-banana" id="toc-sec-banana" class="nav-link" data-scroll-target="#sec-banana"><span class="header-section-number">3.8</span> Uncertainty: a Gaussian in the tangent space</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">3.9</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">3.10</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/03-lie-groups/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/00-slam-problem/index.html">Foundations</a></li><li class="breadcrumb-item"><a href="../../chapters/03-lie-groups/index.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-lie" class="quarto-section-identifier"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: G3, P2, U5, P5. Each failure was traced to its cause by a further test, and each is explained where its topic is taught: a reference library that is wrong near <span class="math inline">\(\pi\)</span> (<a href="#sec-gtsam-pi" class="quarto-xref"><span>Section 3.6.3</span></a>), a prediction of a numerical failure that did not happen (<a href="#sec-threshold" class="quarto-xref"><span>Section 3.6.2</span></a>), a prediction about the Cartesian Gaussian that was tested at the one kind of place where it looks right, and a post hoc check that generalised from the smoke run (<a href="#sec-banana" class="quarto-xref"><span>Section 3.8</span></a>). The checks stay as written; <code>ledger.md</code> has the tests.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>write exp, log and the Jacobians of SO(3), SE(3) and Sim(3), including the cases near zero and near <span class="math inline">\(\pi\)</span></li>
+<li>say which side a perturbation is on and in which order a pose tangent is written, and convert between libraries that disagree</li>
+<li>test any Jacobian with central differences, using the retraction your estimator uses</li>
+<li>propagate a pose covariance along a trajectory and say when the Gaussian stops describing the samples</li>
+</ul>
+</div>
+</div>
+<section id="why-a-rotation-cannot-be-optimised-as-nine-numbers" class="level2 page-columns page-full" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="why-a-rotation-cannot-be-optimised-as-nine-numbers"><span class="header-section-number">3.1</span> Why a rotation cannot be optimised as nine numbers</h2>
+<p>A Gauss-Newton step adds a correction to the current estimate. For a rotation matrix that addition leaves the group: <span class="math inline">\(R + \Delta\)</span> is not orthonormal, and the nine entries have six constraints the solver does not know about. Three numbers will not do either, at least not globally. Barfoot notes that no three-parameter representation describes orientation both globally and without singularities <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;304)</span>; <a href="../01-frames/index.html" class="quarto-xref"><span>Chapter 1</span></a> met the Euler-angle case at pitch <span class="math inline">\(\pm 90°\)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The way out used in every modern estimator keeps the estimate as a matrix and lets the correction be three numbers in the tangent space at that estimate. Solà et al.&nbsp;write a perturbed state as <span class="math inline">\(\mathcal{X} = \bar{\mathcal{X}} \oplus
+\tau\)</span> and define its covariance as that of <span class="math inline">\(\tau\)</span> <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 9</a>, eqs. 51 and 52)</span>. They also note that a covariance of the matrix entries themselves is always ill-defined when the matrix has more entries than the group has degrees of freedom <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 9</a>, footnote 5)</span>. The rest of this chapter is the machinery that makes <span class="math inline">\(\oplus\)</span> work: exp and log, which side <span class="math inline">\(\tau\)</span> sits on, and the Jacobians that move it through compositions.</p>
+</section>
+<section id="exp-and-log" class="level2 page-columns page-full" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="exp-and-log"><span class="header-section-number">3.2</span> Exp and log</h2>
+<section id="so3" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="so3">SO(3)</h3>
+<p>For a rotation vector <span class="math inline">\(\omega = \theta a\)</span> with <span class="math inline">\(K = [\omega]_\times\)</span>,</p>
+<p><span id="eq-exp-so3"><span class="math display">\[
+\operatorname{Exp}(\omega) = I + \frac{\sin\theta}{\theta} K + \frac{1-\cos\theta}{\theta^2} K^2,
+\tag{3.1}\]</span></span></p>
+<p>which is <a href="../01-frames/index.html#eq-rodrigues" class="quarto-xref">Equation&nbsp;<span>1.3</span></a> of <a href="../01-frames/index.html" class="quarto-xref"><span>Chapter 1</span></a>. Both coefficients are <span class="math inline">\(0/0\)</span> at <span class="math inline">\(\theta = 0\)</span>; <code>slamkit.lie</code> switches every such coefficient to its Taylor series below <span class="math inline">\(\theta = 0.2\)</span> rad. <a href="#sec-threshold" class="quarto-xref"><span>Section 3.6.2</span></a> explains the number.</p>
+<p>The log is where implementations differ. The textbook form reads the angle from the trace and the axis from the antisymmetric part, <span class="math inline">\(\theta = \arccos\frac{\operatorname{tr}R - 1}{2}\)</span> and <span class="math inline">\(\omega = \frac{\theta}{2\sin\theta}
+(R - R^\top)^\vee\)</span> <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 15</a>, eq. 135)</span>. Both halves lose accuracy at the ends of the range: arccos is ill-conditioned near <span class="math inline">\(\pm 1\)</span>, and near <span class="math inline">\(\pi\)</span> the antisymmetric part, which is <span class="math inline">\(\sin\theta\, a\)</span>, shrinks to rounding noise while the formula divides by it. The course’s log takes the angle from atan2 of both parts and, past 90°, the axis from the symmetric part, <span class="math inline">\(R + R^\top = 2\cos\theta\, I + 2(1-\cos\theta)\, a a^\top\)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-log-so3"><span class="math display">\[
+\theta = \operatorname{atan2}\!\Big(\tfrac12\big\|(R-R^\top)^\vee\big\|,\ \tfrac12(\operatorname{tr}R - 1)\Big),
+\qquad
+a a^\top = \frac{\tfrac12(R + R^\top) - \cos\theta\, I}{1 - \cos\theta}.
+\tag{3.2}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/lie.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/lie.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> log_so3(R):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rotation vector of R with angle in [0, pi]. # eq-log-so3</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    The angle comes from atan2 of the antisymmetric and symmetric</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">    parts, accurate at every angle. Beyond 90 deg the axis is read</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">    from the symmetric part, R + R^T = 2 cos(th) I + 2 (1 - cos th) a a^T,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co">    because the antisymmetric part, sin(th) a, vanishes at pi."""</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> vee(R <span class="op">-</span> R.T) <span class="op">/</span> <span class="dv">2</span>                    <span class="co"># sin(th) a</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    s, c <span class="op">=</span> np.linalg.norm(w), (np.trace(R) <span class="op">-</span> <span class="dv">1</span>) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    th <span class="op">=</span> np.arctan2(s, c)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> c <span class="op">&gt;=</span> <span class="dv">0</span>:</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> w <span class="op">/</span> _A(th)                   <span class="co"># sin(th) a / (sin(th) / th)</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> (R <span class="op">+</span> R.T) <span class="op">/</span> <span class="dv">2</span> <span class="op">-</span> c <span class="op">*</span> np.eye(<span class="dv">3</span>)       <span class="co"># (1 - c) a a^T</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> <span class="bu">int</span>(np.argmax(np.diag(B)))</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> B[i] <span class="op">/</span> np.sqrt(B[i, i] <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> c))   <span class="co"># a up to sign</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the sign comes from sin(th) a; at exactly pi either sign is right</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> th <span class="op">*</span> (a <span class="cf">if</span> a <span class="op">@</span> w <span class="op">&gt;=</span> <span class="dv">0</span> <span class="cf">else</span> <span class="op">-</span>a)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><a href="#sec-log-pi" class="quarto-xref"><span>Section 3.6.1</span></a> measures what the difference costs.</p>
+</section>
+<section id="se3-and-sim3" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="se3-and-sim3">SE(3) and Sim(3)</h3>
+<p>A pose tangent is <span class="math inline">\(\tau = (\rho, \theta)\)</span> in this course, translation first. The exponential is</p>
+<p><span id="eq-exp-se3"><span class="math display">\[
+\operatorname{Exp}(\rho, \theta) = \begin{bmatrix} \operatorname{Exp}(\theta) &amp; J_l(\theta)\,\rho \\ 0 &amp; 1 \end{bmatrix},
+\qquad
+\operatorname{Log}(T) = \big(J_l(\theta)^{-1} t,\ \operatorname{Log}(R)\big),
+\tag{3.3}\]</span></span></p>
+<p>where <span class="math inline">\(J_l\)</span> is the left Jacobian of SO(3) (<a href="#eq-jacobians-so3" class="quarto-xref">Equation&nbsp;<span>3.7</span></a>) <span class="citation" data-cites="sola2018micro barfoot2026state">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 16–17</a>, eqs. 172–174; <a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;308, eqs. 8.33–8.35)</span>. Note that <span class="math inline">\(\rho\)</span> is not the translation; it becomes the translation after <span class="math inline">\(J_l(\theta)\)</span> bends it along the rotation. A similarity adds a scale <span class="math inline">\(s = e^\sigma\)</span> and a seventh coordinate, <span class="math inline">\(\tau = (\rho, \theta, \sigma)\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;93, eqs. 3.49–3.52)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-exp-sim3"><span class="math display">\[
+\operatorname{Exp}(\rho, \theta, \sigma) = \begin{bmatrix} e^\sigma \operatorname{Exp}(\theta) &amp; W\rho \\ 0 &amp; 1 \end{bmatrix},
+\qquad W = \sum_{n \ge 0} \frac{(\sigma I + [\theta]_\times)^n}{(n+1)!}.
+\tag{3.4}\]</span></span></p>
+<p>Gao and Zhang print a closed form for <span class="math inline">\(W\)</span> in terms of <span class="math inline">\(\sigma\)</span>, <span class="math inline">\(\theta\)</span> and the unit axis; it has removable singularities at <span class="math inline">\(\theta = 0\)</span>, at <span class="math inline">\(\sigma = 0\)</span> and at both. <code>exp_sim3</code> sums the series instead, which converges for any argument and has no case to get wrong, at the cost of a loop. A single camera cannot observe scale (<a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a>), so monocular SLAM estimates poses in Sim(3) and lets loop closures correct scale drift; the seventh coordinate is that scale.</p>
+</section>
+</section>
+<section id="sec-conventions" class="level2 page-columns page-full" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="sec-conventions"><span class="header-section-number">3.3</span> Which side, which order, which J</h2>
+<p>Three choices sit under every formula in this chapter, and the standard sources make them differently. None of them is wrong. Mixing two of them is.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Solà et al.</th>
+<th>Barfoot</th>
+<th>Gao and Zhang</th>
+<th>GTSAM 4.2</th>
+<th>this course</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SE(3) tangent order</td>
+<td><span class="math inline">\((\rho, \theta)\)</span>, p.&nbsp;16, eq. 169</td>
+<td><span class="math inline">\((\rho, \phi)\)</span>, pdf p.&nbsp;303, eq. 8.14</td>
+<td><span class="math inline">\((\rho, \phi)\)</span>, pdf p.&nbsp;80, eq. 3.15</td>
+<td><span class="math inline">\((\omega, v)\)</span>, measured</td>
+<td><span class="math inline">\((\rho, \theta)\)</span></td>
+</tr>
+<tr class="even">
+<td>perturbation</td>
+<td>right, <span class="math inline">\(\mathcal{X}\operatorname{Exp}(\tau)\)</span>, p.&nbsp;9, eq. 51</td>
+<td>left, <span class="math inline">\(\exp(\epsilon^\wedge)\bar{C}\)</span>, pdf p.&nbsp;360</td>
+<td>left, pdf p.&nbsp;84</td>
+<td>right, measured</td>
+<td>right</td>
+</tr>
+<tr class="odd">
+<td>unsubscripted “J”</td>
+<td>not used; <span class="math inline">\(J_r\)</span> throughout, p.&nbsp;10</td>
+<td><span class="math inline">\(J_\ell\)</span>, pdf p.&nbsp;322</td>
+<td><span class="math inline">\(J_l\)</span>, pdf p.&nbsp;84, eq. 3.31</td>
+<td><code>ExpmapDerivative</code> is <span class="math inline">\(J_r\)</span>, measured</td>
+<td>always subscripted</td>
+</tr>
+</tbody>
+</table>
+<p>Solà et al.&nbsp;state that all their Jacobians are right Jacobians <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 10</a>)</span>. Barfoot chooses the left perturbation “by convention”, adding that one could as easily pick the right <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;360)</span>, and writes <span class="math inline">\(J\)</span> for <span class="math inline">\(J_\ell\)</span> from then on <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;322)</span>. Gao and Zhang take the left model as their example and set <span class="math inline">\(J_l = J\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;84)</span>; a footnote adds that some books put rotation first in the SE(3) tangent, “which has no significant difference” <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;80)</span>. On paper that is true. In code it is a silent error: feeding a course tangent to GTSAM’s <code>Pose3.Expmap</code> unswapped, for a test pose with a half-radian rotation, puts the translation off by up to 3.33 m, and nothing raises.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gtsam42" class="csl-entry" role="listitem">
+Dellaert, Frank, and GTSAM contributors. 2023. <em><span>GTSAM</span> 4.2: Georgia Tech Smoothing and Mapping Library</em>. <a href="https://github.com/borglab/gtsam">https://github.com/borglab/gtsam</a>.
+</div></div><p>The GTSAM column was not taken from documentation; the lab measured it <span class="citation" data-cites="gtsam42">(<a href="../../references.html#ref-gtsam42" role="doc-biblioref">Dellaert and GTSAM contributors 2023</a>)</span>. <code>Pose3.Expmap</code> reproduces <code>exp_se3</code> only after the tangent is permuted, and <code>ExpmapDerivative</code> equals <span class="math inline">\(J_r\)</span>, not <span class="math inline">\(J_l\)</span>, after the same permutation (check G3).</p>
+<p>The course follows Solà et al.: right perturbation, translation first. Right perturbations live in the body frame, which is where an IMU or odometry measures its noise, and they match GTSAM, which later chapters use as a second implementation. Translation first matches all three books, so their equations can be read without reordering. The code holds to this in three places. The module docstring states it. The permutation to GTSAM is one named constant, <code>GTSAM_PERM</code>, used by the tests and the lab, never written out by hand. And the Jacobian tester takes the retraction as an argument, so a right Jacobian can only pass when it is tested with the right retraction:</p>
+<p><span id="eq-plus"><span class="math display">\[
+\mathcal{X} \oplus \tau = \mathcal{X}\operatorname{Exp}(\tau), \qquad
+\mathcal{Y} \ominus \mathcal{X} = \operatorname{Log}(\mathcal{X}^{-1}\mathcal{Y}).
+\tag{3.5}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/lie.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/lie.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> numdiff(f, X, plus, minus, dim, h<span class="op">=</span><span class="fl">1e-6</span>):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Central-difference Jacobian of f at X.</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Column i is (f(X + h e_i) - f(X - h e_i)) / 2h, where '+' is the</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">    retraction plus(X, d) and '-' is minus(Y, f(X)) on the output.</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co">    Passing the retraction makes the convention explicit: a right</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co">    Jacobian only matches a tester that perturbs on the right."""</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    Y0 <span class="op">=</span> f(X)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    cols <span class="op">=</span> []</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(dim):</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.zeros(dim)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        e[i] <span class="op">=</span> h</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        up, down <span class="op">=</span> minus(f(plus(X, e)), Y0), minus(f(plus(X, <span class="op">-</span>e)), Y0)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        cols.append((up <span class="op">-</span> down) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h))</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack(cols, axis<span class="op">=-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="the-adjoint-moving-a-perturbation-across" class="level2 page-columns page-full" data-number="3.4">
+<h2 data-number="3.4" class="anchored" data-anchor-id="the-adjoint-moving-a-perturbation-across"><span class="header-section-number">3.4</span> The adjoint: moving a perturbation across</h2>
+<p>A perturbation on one side of an element can be moved to the other. From <span class="math inline">\(\mathcal{X}\operatorname{Exp}(\tau) =
+\operatorname{Exp}(\operatorname{Ad}_{\mathcal{X}}\tau)\,\mathcal{X}\)</span>, the adjoint maps a local tangent to a global one <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 10</a>, eq. 57 and p.&nbsp;8, eq. 46)</span>. For SO(3) it is <span class="math inline">\(R\)</span> itself <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 15</a>, eq. 139)</span>. For SE(3) in the course’s order, and for Sim(3),</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-ad-se3"><span class="math display">\[
+\operatorname{Ad}_T = \begin{bmatrix} R &amp; [t]_\times R \\ 0 &amp; R \end{bmatrix},
+\qquad
+\operatorname{Ad}_S = \begin{bmatrix} sR &amp; [t]_\times R &amp; -t \\ 0 &amp; R &amp; 0 \\ 0 &amp; 0 &amp; 1 \end{bmatrix}.
+\tag{3.6}\]</span></span></p>
+<p>The SE(3) form is Solà’s eq. 175 <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 16</a>)</span>; GTSAM’s <code>AdjointMap</code> has the blocks in the other order, <span class="math inline">\(\begin{bmatrix} R &amp; 0 \\ [t]_\times R &amp; R\end{bmatrix}\)</span>, which is the same matrix after <code>GTSAM_PERM</code>. The Sim(3) form follows from <span class="math inline">\((S\tau^\wedge S^{-1})^\vee\)</span> in four lines; the unit tests check both against that definition.</p>
+<div class="no-row-height column-margin column-container"></div><p>The same relation converts a whole Jacobian between conventions. If <span class="math inline">\(J\)</span> is the right Jacobian of <span class="math inline">\(f\)</span> at <span class="math inline">\(\mathcal{X}\)</span>, the left one is <span class="math inline">\(\operatorname{Ad}_{f(\mathcal{X})}\, J\, \operatorname{Ad}_{\mathcal{X}}^{-1}\)</span> <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 8</a>, eq. 46)</span>. A reader porting a formula from Barfoot or Gao into this course’s code needs exactly this line.</p>
+</section>
+<section id="the-jacobians" class="level2 page-columns page-full" data-number="3.5">
+<h2 data-number="3.5" class="anchored" data-anchor-id="the-jacobians"><span class="header-section-number">3.5</span> The Jacobians</h2>
+<p>Every Jacobian in <code>slamkit.lie</code> is one of a short list. The right and left Jacobians of Exp relate a change of the tangent argument to a change of the element, <span class="math inline">\(\operatorname{Exp}(\tau + \delta) \approx \operatorname{Exp}(\tau)
+\operatorname{Exp}(J_r(\tau)\delta)\)</span> <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 10</a>, eq. 68)</span>. For SO(3), with <span class="math inline">\(K = [\omega]_\times\)</span>,</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-jacobians-so3"><span class="math display">\[
+\begin{aligned}
+J_r &amp;= I - \frac{1-\cos\theta}{\theta^2}K + \frac{\theta - \sin\theta}{\theta^3}K^2, \qquad J_l = J_r^\top, \\
+J_r^{-1} &amp;= I + \tfrac12 K + \Big(\frac{1}{\theta^2} - \frac{1 + \cos\theta}{2\theta\sin\theta}\Big)K^2
+\end{aligned}
+\tag{3.7}\]</span></span></p>
+<p><span class="citation" data-cites="sola2018micro barfoot2026state">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 15</a>, eqs. 143–147; <a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;318, eq. 8.82)</span>. The coefficient of <span class="math inline">\(K^2\)</span> in <span class="math inline">\(J_r^{-1}\)</span> contains <span class="math inline">\(1 + \cos\theta\)</span>, which cancels near <span class="math inline">\(\pi\)</span>: a unit test of the SE(3) log at <span class="math inline">\(\pi - 10^{-9}\)</span> found the round trip off by <span class="math inline">\(8\times10^{-10}\)</span>. <code>slamkit</code> evaluates it as <span class="math inline">\(1/\theta^2 - 1/(2\theta\tan(\theta/2))\)</span>, the same number without the cancellation.</p>
+<div class="no-row-height column-margin column-container"></div><p>For SE(3) the left Jacobian has a <span class="math inline">\(3\times3\)</span> block <span class="math inline">\(Q(\rho, \theta)\)</span> coupling rotation into translation,</p>
+<p><span id="eq-jl-se3"><span class="math display">\[
+J_l(\rho, \theta) = \begin{bmatrix} J_l(\theta) &amp; Q(\rho, \theta) \\ 0 &amp; J_l(\theta)\end{bmatrix},
+\qquad J_r(\tau) = J_l(-\tau),
+\tag{3.8}\]</span></span></p>
+<p>with <span class="math inline">\(Q\)</span> a sum of products of <span class="math inline">\([\rho]_\times\)</span> and <span class="math inline">\([\theta]_\times\)</span> whose coefficients go up to <span class="math inline">\(1/\theta^5\)</span> <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 17</a>, eqs. 179–180)</span>. For Sim(3), <code>slamkit</code> uses the defining series <span class="math inline">\(J_l(\tau) = \sum_{n\ge0}\operatorname{ad}_\tau^n/(n+1)!\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;318, eq. 8.82)</span> with the <span class="math inline">\(7\times7\)</span> <span class="math inline">\(\operatorname{ad}\)</span> of sim(3).</p>
+<div class="no-row-height column-margin column-container"><div id="ref-sola2018micro" class="csl-entry" role="listitem">
+Solà, Joan, Jeremie Deray, and Dinesh Atchuthan. 2018. <em>A Micro <span>L</span>ie Theory for State Estimation in Robotics</em>. <a href="https://arxiv.org/abs/1812.01537">https://arxiv.org/abs/1812.01537</a>.
+</div></div><p>The Jacobians of the group operations follow from the adjoint <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 10</a> and 17, eqs. 62–66 and 182)</span>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>function</th>
+<th>Jacobian (right perturbation)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(\mathcal{X}^{-1}\)</span></td>
+<td><span class="math inline">\(-\operatorname{Ad}_\mathcal{X}\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\mathcal{X}\mathcal{Y}\)</span>, with respect to <span class="math inline">\(\mathcal{X}\)</span></td>
+<td><span class="math inline">\(\operatorname{Ad}_{\mathcal{Y}^{-1}}\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\mathcal{X}\mathcal{Y}\)</span>, with respect to <span class="math inline">\(\mathcal{Y}\)</span></td>
+<td><span class="math inline">\(I\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(R p\)</span>, with respect to <span class="math inline">\(R\)</span> and to <span class="math inline">\(p\)</span></td>
+<td><span class="math inline">\(-R[p]_\times\)</span>, <span class="math inline">\(R\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(Rp + t\)</span>, with respect to <span class="math inline">\(T\)</span> and to <span class="math inline">\(p\)</span></td>
+<td><span class="math inline">\(\begin{bmatrix} R &amp; -R[p]_\times\end{bmatrix}\)</span>, <span class="math inline">\(R\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(sRp + t\)</span>, with respect to <span class="math inline">\(S\)</span> and to <span class="math inline">\(p\)</span></td>
+<td><span class="math inline">\(\begin{bmatrix} sR &amp; -sR[p]_\times &amp; sRp\end{bmatrix}\)</span>, <span class="math inline">\(sR\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>Gao and Zhang derive the SE(3) action under the left perturbation and get <span class="math inline">\(\begin{bmatrix} I &amp; -[Rp + t]_\times
+\end{bmatrix}\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;88)</span>. That is not a different answer; it is the same derivative expressed in the world frame instead of the body frame, and the two are related by <span class="math inline">\(\operatorname{Ad}_T\)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The lab checks every one of these, 27 Jacobians in 1512 comparisons, against central differences with the course’s retraction. The largest relative difference is 1e-09, for SE(3) compose_Y (check G4). A tester is only useful if it can fail, so the lab also breaks things on purpose (check G5). Flipping the sign of the first-order term of <span class="math inline">\(J_r\)</span> for SO(3) leaves an error of at least 0.10; testing the correct right Jacobian of a composition with a left retraction leaves 1.00. The same right Jacobian, converted with eq. 46 of Solà et al., passes the left tester.</p>
+</section>
+<section id="where-the-numbers-go-wrong" class="level2" data-number="3.6">
+<h2 data-number="3.6" class="anchored" data-anchor-id="where-the-numbers-go-wrong"><span class="header-section-number">3.6</span> Where the numbers go wrong</h2>
+<p>Closed forms with <span class="math inline">\(\sin\theta/\theta\)</span> in them are exact on paper and not in floating point. The lab measured three places, each against an answer that shares no code with <code>slamkit</code>.</p>
+<div id="fig-numerical" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-numerical-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/numerical-failures.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-numerical-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3.1: Three numerical traps, error against angle on log axes. Left: the rotation vector recovered near <span class="math inline">\(\pi\)</span>, against the vector the rotation was built from. Middle: the SE(3) right Jacobian near zero, against its defining series evaluated by <code>scipy.linalg.expm</code>; the dashed line uses the series only below <span class="math inline">\(10^{-8}\)</span> rad. Right: the SE(3) log written with <span class="math inline">\(1-\cos\theta\)</span> in a denominator. Errors of exactly zero are drawn at <span class="math inline">\(10^{-17}\)</span>.
+</figcaption>
+</figure>
+</div>
+<section id="sec-log-pi" class="level3">
+<h3 class="anchored" data-anchor-id="sec-log-pi">The log near <span class="math inline">\(\pi\)</span></h3>
+<p>The left panel of <a href="#fig-numerical" class="quarto-xref">Figure&nbsp;<span>3.1</span></a> builds rotations at <span class="math inline">\(\pi - d\)</span> with scipy, for <span class="math inline">\(d\)</span> from <span class="math inline">\(10^{-10}\)</span> to 1, and asks four implementations for the rotation vector back. The textbook formula with no special case reaches an error of 2e+08 rad: at <span class="math inline">\(d = 10^{-10}\)</span> the arccos returns exactly <span class="math inline">\(\pi\)</span> and the formula divides rounding noise by <span class="math inline">\(\sin\pi\)</span>. <code>lie.log_so3</code> stays within 7e-16 rad over the whole range, as does scipy (check P1).</p>
+<p>Chapter 01’s <code>pose.R_to_rotvec</code> has a <span class="math inline">\(\pi\)</span> branch and still misses by up to 1e-04 rad, at <span class="math inline">\(d =\)</span> 1e-06. A further test located the cause. Just outside its branch it computes <span class="math inline">\(\theta\)</span> by arccos, with an absolute error of about <span class="math inline">\(\varepsilon/d\)</span>, and then divides by <span class="math inline">\(\sin\theta\)</span>, whose relative error is that absolute error divided by <span class="math inline">\(d\)</span>. At <span class="math inline">\(d = 10^{-6}\)</span> that is a relative error of <span class="math inline">\(4\times10^{-5}\)</span> in the scale of the vector. Inside the branch it reads the axis from a row of <span class="math inline">\((R + I)/2\)</span>, which still contains the antisymmetric part <span class="math inline">\(\tfrac12\sin\theta\,[a]_\times\)</span>, so the axis is off by about <span class="math inline">\(d\)</span>. Chapter 01’s test of this function compared <span class="math inline">\(\operatorname{Exp}(\operatorname{Log}(R))\)</span> with <span class="math inline">\(R\)</span> at a tolerance of <span class="math inline">\(10^{-7}\)</span>, which hides both. Since this chapter, <code>pose.R_to_rotvec</code> calls <code>lie.log_so3</code>, a regression test compares the rotation vector itself near <span class="math inline">\(\pi\)</span>, and the old version stays in this chapter’s <code>validate.py</code> as the failure shown. <code>slamkit.pose</code> is not edited here; the fix, which is to call <code>lie.log_so3</code>, is listed for the course owner.</p>
+</section>
+<section id="sec-threshold" class="level3">
+<h3 class="anchored" data-anchor-id="sec-threshold">A small-angle threshold</h3>
+<p>Every coefficient in this chapter needs a series near zero, and the question is where to switch. <code>pose.rotvec_to_R</code> switches at <span class="math inline">\(10^{-8}\)</span> rad, which is right for <a href="#eq-exp-so3" class="quarto-xref">Equation&nbsp;<span>3.1</span></a>. The lab’s prediction, written before the first run, was that the same threshold would be badly wrong for the SE(3) Jacobian, whose <span class="math inline">\(Q\)</span> block has the coefficient <span class="math inline">\((1 - \theta^2/2 - \cos\theta)/\theta^4\)</span>. If the two terms of the numerator each carried an independent rounding error of about <span class="math inline">\(\varepsilon\)</span>, the error in <span class="math inline">\(J_r\)</span> would be about <span class="math inline">\(\varepsilon/\theta^2\)</span>, <span class="math inline">\(10^{-2}\)</span> at <span class="math inline">\(\theta = 10^{-7}\)</span>.</p>
+<p>The prediction failed (check P2). With the threshold at <span class="math inline">\(10^{-8}\)</span> the largest error is 3e-09, at 1e-08 rad (<a href="#fig-numerical" class="quarto-xref">Figure&nbsp;<span>3.1</span></a>, middle). Evaluating the numerator in float64 showed why: below <span class="math inline">\(\theta = 10^{-4}\)</span> it is exactly zero. <span class="math inline">\(1 - \theta^2/2\)</span> and <span class="math inline">\(\cos\theta\)</span> are both rounded correctly to the same double, so their errors cancel instead of adding, and what remains is the term that the zero drops, of order <span class="math inline">\(\theta^2\)</span>. The course’s threshold of 0.2 rad gives 6e-16. GTSAM’s <code>ExpmapDerivative</code> reaches 1e-09 near 2e-04 rad, harmless for an optimiser.</p>
+<p>The cancellation that the prediction expected does happen when one side of the subtraction is exact. The right panel of <a href="#fig-numerical" class="quarto-xref">Figure&nbsp;<span>3.1</span></a> writes the SE(3) log the way it often appears in code, with <span class="math inline">\(J_l^{-1}\)</span> built from <span class="math inline">\(A = \sin\theta/\theta\)</span> and <span class="math inline">\(B = (1 - \cos\theta)/\theta^2\)</span> and the series used only below <span class="math inline">\(10^{-8}\)</span> rad. Here <span class="math inline">\(1 - \cos\theta\)</span> is the difference between an exact 1 and a rounded cosine, and its relative error is <span class="math inline">\(\varepsilon/\theta^2\)</span>. The translation part of the log is off by 3e-09 m at <span class="math inline">\(10^{-4}\)</span> rad, 5e-05 m at <span class="math inline">\(10^{-6}\)</span> rad, and is infinite at <span class="math inline">\(10^{-8}\)</span> rad, where <span class="math inline">\(B\)</span> rounds to zero (post hoc check P3). Between consecutive KITTI 00 frames the rotation angle runs from 2e-03 to 6e-02 rad (5th to 95th percentile), where the damage is small. The small angles come from residuals: the log of the relative pose between an estimate and a measurement that nearly agree, which an optimiser evaluates at every step near convergence, has an angle as close to zero as the fit is good. A threshold is a property of a formula, not of a group, and the way to pick one is to plot this curve.</p>
+</section>
+<section id="sec-gtsam-pi" class="level3">
+<h3 class="anchored" data-anchor-id="sec-gtsam-pi">The reference that was wrong</h3>
+<p>Check G3 compared <code>slamkit</code> with GTSAM on 200 random poses with angles from <span class="math inline">\(10^{-3}\)</span> to <span class="math inline">\(\pi - 10^{-3}\)</span> and expected agreement to <span class="math inline">\(10^{-9}\)</span>. Exp, its derivative and the adjoint agreed to 2e-04 or better; the log and its derivative did not. Rebuilding a rotation from a known vector at <span class="math inline">\(\pi - 0.03\)</span> settled which side was wrong: GTSAM’s <code>Rot3.Logmap</code> misses it by 5e-04 rad, while <code>slamkit</code> and scipy recover it to <span class="math inline">\(10^{-15}\)</span>. Split by angle, GTSAM agrees to 1e-12 below <span class="math inline">\(\pi - 0.04\)</span> and differs by up to 2e-03 within 0.04 rad of <span class="math inline">\(\pi\)</span> (post hoc check P4), the range where its near-<span class="math inline">\(\pi\)</span> branch is active. An independent implementation is evidence, not truth; when two disagree, a third answer of known value decides.</p>
+</section>
+</section>
+<section id="sim3-in-one-paragraph" class="level2" data-number="3.7">
+<h2 data-number="3.7" class="anchored" data-anchor-id="sim3-in-one-paragraph"><span class="header-section-number">3.7</span> Sim(3) in one paragraph</h2>
+<p>The same machinery covers similarities. <a href="#eq-exp-sim3" class="quarto-xref">Equation&nbsp;<span>3.4</span></a> gives exp, its inverse reads <span class="math inline">\(\sigma = \ln\det(sR)/3\)</span> and then solves for <span class="math inline">\(\rho\)</span>, and the adjoint is in <a href="#eq-ad-se3" class="quarto-xref">Equation&nbsp;<span>3.6</span></a>. Its Jacobians come from the series in <span class="math inline">\(\operatorname{ad}\)</span> and pass the same central-difference tests (G4); its exp agrees with <code>scipy.linalg.expm</code> to 3e-15 (G1). GTSAM’s Python bindings expose no Sim(3) exp, so there is no second library for it here.</p>
+</section>
+<section id="sec-banana" class="level2 page-columns page-full" data-number="3.8">
+<h2 data-number="3.8" class="anchored" data-anchor-id="sec-banana"><span class="header-section-number">3.8</span> Uncertainty: a Gaussian in the tangent space</h2>
+<p>A pose estimate is <span class="math inline">\(\bar T \operatorname{Exp}(\delta)\)</span> with <span class="math inline">\(\delta \sim \mathcal{N}(0, \Sigma)\)</span>: a Gaussian in the tangent space at <span class="math inline">\(\bar T\)</span>. Chaining noisy relative motions, <span class="math inline">\(T_{k+1} = T_k\, \Delta T_k \operatorname{Exp}(n_k)\)</span> with <span class="math inline">\(n_k \sim \mathcal{N}(0, Q)\)</span>, and moving each new perturbation to the right end with the adjoint gives, to first order,</p>
+<p><span id="eq-cov-prop"><span class="math display">\[
+\Sigma_{k+1} = \operatorname{Ad}_{\Delta T_k^{-1}}\, \Sigma_k\, \operatorname{Ad}_{\Delta T_k^{-1}}^\top + Q,
+\tag{3.9}\]</span></span></p>
+<p>because <span class="math inline">\(\operatorname{Exp}(\delta_k)\,\Delta T_k = \Delta T_k \operatorname{Exp}(\operatorname{Ad}_{\Delta T_k^{-1}}
+\delta_k)\)</span> and the two small exponentials combine by addition when both are small.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/lie.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/lie.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> propagate_cov(dT, Q):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""First-order covariance of T_N = T_0 prod_k dT_k Exp(n_k),</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    n_k ~ N(0, Q), in the right tangent space at the noise-free end</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">    pose: Sigma &lt;- Ad(dT_k^-1) Sigma Ad(dT_k^-1)^T + Q. # eq-cov-prop"""</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> np.zeros((<span class="dv">6</span>, <span class="dv">6</span>))</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> D <span class="kw">in</span> dT:</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> Ad_se3(inv_T(D))</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>        S <span class="op">=</span> A <span class="op">@</span> S <span class="op">@</span> A.T <span class="op">+</span> Q</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> S</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The same covariance can be written in Cartesian coordinates: to first order the position is <span class="math inline">\(\bar t + \bar R \rho\)</span>, so its covariance is <span class="math inline">\(\bar R\,\Sigma_{\rho\rho}\bar R^\top\)</span>. Both Gaussians have the same second moments. They differ in shape once mapped to the ground: the tangent one bends along the arc a heading error sweeps, the Cartesian one is an ellipse. Barfoot shows the bent, “banana”-like density on a simulated example <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;370)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
+Barfoot, Timothy D. 2026. <em>State Estimation for Robotics</em>. 2nd edn. Cambridge University Press.
+</div></div><p>The lab measures it on real motion. It takes KITTI 00’s 4541 ground-truth poses, applies noise to each relative motion as in the <a href="../../chapters/00-slam-problem/index.html">introduction</a> (2 cm per axis, and a heading error about the camera’s vertical axis), and draws 4000 Monte Carlo trajectories for each of nine heading-noise levels. The test of each Gaussian is the fraction of Monte Carlo poses inside its 95 % region: the Mahalanobis distance of <span class="math inline">\((\rho_x, \rho_z, \theta_y)\)</span> against <span class="math inline">\(\chi^2_3\)</span> for the tangent Gaussian, of the <span class="math inline">\((x, z)\)</span> position against <span class="math inline">\(\chi^2_2\)</span> for the Cartesian one. With 4000 samples a fraction has a standard error of 0.0034, so a deviation below 0.010 cannot be detected. That bound was computed before the run, along with the expectation that at chapter 00’s noise the banana would be too small to see.</p>
+<p>The pre-registered checks scored the last pose of the sequence. The figures also show frame 1900, for a reason the results below explain.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="360" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 359;"><span id="cb4-360"><a href="#cb4-360" aria-hidden="true" tabindex="-1"></a>banana <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/banana.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb4-361"><a href="#cb4-361" aria-hidden="true" tabindex="-1"></a>viewof sr <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(banana<span class="op">.</span><span class="at">levels</span><span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">s_r</span>)<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> banana<span class="op">.</span><span class="at">levels</span>[<span class="dv">6</span>]<span class="op">.</span><span class="at">s_r</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"heading noise (mrad per frame)"</span>})</span>
+<span id="cb4-362"><a href="#cb4-362" aria-hidden="true" tabindex="-1"></a>k <span class="op">=</span> banana<span class="op">.</span><span class="at">levels</span><span class="op">.</span><span class="fu">findIndex</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">s_r</span> <span class="op">===</span> sr)</span>
+<span id="cb4-363"><a href="#cb4-363" aria-hidden="true" tabindex="-1"></a>viewof place <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>([<span class="vs">`frame </span><span class="sc">${</span>banana<span class="op">.</span><span class="at">frame_w</span><span class="sc">}</span><span class="vs">`</span><span class="op">,</span> <span class="vs">`last frame (</span><span class="sc">${</span>banana<span class="op">.</span><span class="at">frames</span> <span class="op">-</span> <span class="dv">1</span><span class="sc">}</span><span class="vs">)`</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="vs">`frame </span><span class="sc">${</span>banana<span class="op">.</span><span class="at">frame_w</span><span class="sc">}</span><span class="vs">`</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"pose"</span>})</span>
+<span id="cb4-364"><a href="#cb4-364" aria-hidden="true" tabindex="-1"></a>lv <span class="op">=</span> banana<span class="op">.</span><span class="at">levels</span>[k][place<span class="op">.</span><span class="fu">startsWith</span>(<span class="st">"last"</span>) <span class="op">?</span> <span class="st">"end"</span> <span class="op">:</span> <span class="st">"w"</span>]</span>
+<span id="cb4-365"><a href="#cb4-365" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`Heading noise **</span><span class="sc">${</span>banana<span class="op">.</span><span class="at">levels</span>[k]<span class="op">.</span><span class="at">s_r</span><span class="sc">}</span><span class="vs"> mrad per frame**; standard deviation of the heading at this pose </span><span class="sc">${</span>lv<span class="op">.</span><span class="at">sth_deg</span><span class="sc">}</span><span class="vs">°.</span></span>
+<span id="cb4-366"><a href="#cb4-366" aria-hidden="true" tabindex="-1"></a><span class="vs">Inside the 95 % region: tangent Gaussian (solid blue) </span><span class="sc">${</span>lv<span class="op">.</span><span class="at">cov_t</span><span class="sc">}</span><span class="vs">, Cartesian Gaussian (dashed orange) </span><span class="sc">${</span>lv<span class="op">.</span><span class="at">cov_c</span><span class="sc">}</span><span class="vs">.`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="370" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 369;"><span id="cb5-370"><a href="#cb5-370" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb5-371"><a href="#cb5-371" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> pts <span class="op">=</span> lv<span class="op">.</span><span class="at">mc</span><span class="op">.</span><span class="fu">concat</span>(lv<span class="op">.</span><span class="at">ell</span><span class="op">,</span> lv<span class="op">.</span><span class="at">tan</span><span class="op">.</span><span class="fu">flat</span>())<span class="op">;</span></span>
+<span id="cb5-372"><a href="#cb5-372" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> xs <span class="op">=</span> pts<span class="op">.</span><span class="fu">map</span>(p <span class="kw">=&gt;</span> p[<span class="dv">0</span>])<span class="op">,</span> zs <span class="op">=</span> pts<span class="op">.</span><span class="fu">map</span>(p <span class="kw">=&gt;</span> p[<span class="dv">1</span>])<span class="op">;</span></span>
+<span id="cb5-373"><a href="#cb5-373" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> x0 <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">min</span>(<span class="op">...</span>xs)<span class="op">,</span> x1 <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(<span class="op">...</span>xs)<span class="op">,</span> z0 <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">min</span>(<span class="op">...</span>zs)<span class="op">,</span> z1 <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(<span class="op">...</span>zs)<span class="op">;</span></span>
+<span id="cb5-374"><a href="#cb5-374" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> half <span class="op">=</span> <span class="fl">0.6</span> <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(x1 <span class="op">-</span> x0<span class="op">,</span> z1 <span class="op">-</span> z0)<span class="op">,</span> cx <span class="op">=</span> (x0 <span class="op">+</span> x1) <span class="op">/</span> <span class="dv">2</span><span class="op">,</span> cz <span class="op">=</span> (z0 <span class="op">+</span> z1) <span class="op">/</span> <span class="dv">2</span><span class="op">;</span></span>
+<span id="cb5-375"><a href="#cb5-375" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> tan <span class="op">=</span> lv<span class="op">.</span><span class="at">tan</span><span class="op">.</span><span class="fu">flatMap</span>((s<span class="op">,</span> i) <span class="kw">=&gt;</span> s<span class="op">.</span><span class="fu">map</span>(p <span class="kw">=&gt;</span> ({<span class="dt">x</span><span class="op">:</span> p[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> p[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">seg</span><span class="op">:</span> i})))<span class="op">;</span></span>
+<span id="cb5-376"><a href="#cb5-376" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-377"><a href="#cb5-377" aria-hidden="true" tabindex="-1"></a>    <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb5-378"><a href="#cb5-378" aria-hidden="true" tabindex="-1"></a>    <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [cx <span class="op">-</span> half<span class="op">,</span> cx <span class="op">+</span> half]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span></span>
+<span id="cb5-379"><a href="#cb5-379" aria-hidden="true" tabindex="-1"></a>    <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [cz <span class="op">-</span> half<span class="op">,</span> cz <span class="op">+</span> half]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
+<span id="cb5-380"><a href="#cb5-380" aria-hidden="true" tabindex="-1"></a>    <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-381"><a href="#cb5-381" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">line</span>(banana<span class="op">.</span><span class="at">route</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#bbbbbb"</span>})<span class="op">,</span></span>
+<span id="cb5-382"><a href="#cb5-382" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>(lv<span class="op">.</span><span class="at">mc</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="fl">1.2</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">fillOpacity</span><span class="op">:</span> <span class="fl">0.35</span>})<span class="op">,</span></span>
+<span id="cb5-383"><a href="#cb5-383" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">line</span>(lv<span class="op">.</span><span class="at">ell</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"6,4"</span>})<span class="op">,</span></span>
+<span id="cb5-384"><a href="#cb5-384" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">line</span>(tan<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"seg"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.2</span>})</span>
+<span id="cb5-385"><a href="#cb5-385" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb5-386"><a href="#cb5-386" aria-hidden="true" tabindex="-1"></a>  })<span class="op">;</span></span>
+<span id="cb5-387"><a href="#cb5-387" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div id="fig-banana" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-banana-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/banana.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-banana-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3.2: Monte Carlo poses of KITTI 00 (dots, 1500 of 4000 drawn) with the 95 % region of the Cartesian Gaussian (dashed ellipse) and of the tangent Gaussian mapped through Exp (solid curve, its 95 % highest-density region). Left and middle: frame 1900 at 1 and 10 mrad per frame; at the higher noise the samples bend into the banana that the tangent region follows and the ellipse cuts through. Right: the last frame at 10 mrad, where the cloud is round and both regions fit. The grey line is the route.
+</figcaption>
+</figure>
+</div>
+<div id="tbl-coverage" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-coverage-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3.1: Fraction of 4000 Monte Carlo poses inside each Gaussian’s 95 % region, at the last frame of KITTI 00 and at frame 1900. A correct Gaussian gives 0.95 within ±0.010.
+</figcaption>
+<div aria-describedby="tbl-coverage-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">heading noise (mrad/frame)</th>
+<th style="text-align: right;">last frame: heading s.d. (°)</th>
+<th style="text-align: right;">tangent</th>
+<th style="text-align: right;">Cartesian</th>
+<th style="text-align: right;">frame 1900: heading s.d. (°)</th>
+<th style="text-align: right;">tangent</th>
+<th style="text-align: right;">Cartesian</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;"><p>3.9</p></td>
+<td style="text-align: right;"><p>0.948</p></td>
+<td style="text-align: right;"><p>0.950</p></td>
+<td style="text-align: right;"><p>2.5</p></td>
+<td style="text-align: right;"><p>0.944</p></td>
+<td style="text-align: right;"><p>0.936</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;"><p>11.6</p></td>
+<td style="text-align: right;"><p>0.949</p></td>
+<td style="text-align: right;"><p>0.947</p></td>
+<td style="text-align: right;"><p>7.5</p></td>
+<td style="text-align: right;"><p>0.946</p></td>
+<td style="text-align: right;"><p>0.914</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;"><p>19.3</p></td>
+<td style="text-align: right;"><p>0.947</p></td>
+<td style="text-align: right;"><p>0.944</p></td>
+<td style="text-align: right;"><p>12.5</p></td>
+<td style="text-align: right;"><p>0.942</p></td>
+<td style="text-align: right;"><p>0.888</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">10</td>
+<td style="text-align: right;"><p>38.5</p></td>
+<td style="text-align: right;"><p>0.936</p></td>
+<td style="text-align: right;"><p>0.943</p></td>
+<td style="text-align: right;"><p>24.9</p></td>
+<td style="text-align: right;"><p>0.935</p></td>
+<td style="text-align: right;"><p>0.799</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">20</td>
+<td style="text-align: right;"><p>77.1</p></td>
+<td style="text-align: right;"><p>0.920</p></td>
+<td style="text-align: right;"><p>0.951</p></td>
+<td style="text-align: right;"><p>49.9</p></td>
+<td style="text-align: right;"><p>0.889</p></td>
+<td style="text-align: right;"><p>0.682</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>At chapter 00’s 1 mrad per frame the last pose has a heading spread of 3.9°, and both Gaussians hold their 95 % (checks U1, U3): 0.948 for the tangent one and 0.950 for the Cartesian one. The first-order covariance matches the Monte Carlo covariance of the tangent vectors to 2.8 % (U2). That is what the bound written beforehand said: at this noise no experiment of this size sees a banana at the end of the route.</p>
+<p>At 10 mrad, where the heading spread at the last pose is 39°, the tangent Gaussian holds 0.936, inside the pre-registered ±0.02 (U4). The prediction for the Cartesian ellipse, that it would be off by at least 0.03, failed: it holds 0.943 (U5), and even at 20 mrad it holds 0.951. The test that followed scored both Gaussians every 100 frames along the route (<a href="#fig-along-route" class="quarto-xref">Figure&nbsp;<span>3.3</span></a>; post hoc check P6). The tangent Gaussian holds between 0.917 and 0.955 at all 46 places; the Cartesian ellipse swings between 0.792 and 0.957. The last frame of KITTI 00, close to where the car started, is one of the places where it happens to look right. A prediction about a pose distribution tested at one pose was testing the route as much as the coordinates.</p>
+<div id="fig-along-route" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-along-route-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/along-route.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-along-route-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3.3: Both Gaussians scored every 100 frames along KITTI 00 at 10 mrad of heading noise per frame. Top: fraction of Monte Carlo poses inside each 95 % region; the grey band is 0.95 ± 3 standard errors. Bottom: the distance of the Monte Carlo mean from each Gaussian’s centre, in that Gaussian’s standard deviations.
+</figcaption>
+</figure>
+</div>
+<p>The bottom panel of <a href="#fig-along-route" class="quarto-xref">Figure&nbsp;<span>3.3</span></a> shows what goes wrong. The tangent Gaussian’s centre stays within 0.03 standard deviations of the samples’ mean everywhere. The Cartesian ellipse is centred on the noise-free pose, but a heading error in either direction shortens the distance made good, so the samples’ mean moves away from it, by up to 1.04 standard deviations. At frame 1900 that is 29 m, or 1.03 standard deviations, against 0.05 for the tangent Gaussian, and a Cartesian Gaussian fitted to the samples’ own mean and covariance still holds only 0.934: the shape is bent as well as shifted (<a href="#fig-banana" class="quarto-xref">Figure&nbsp;<span>3.2</span></a>, middle). An estimator has only the first-order Gaussian centred on its estimate. In tangent coordinates that centre is right wherever the lab looked; in Cartesian coordinates it depends on the route.</p>
+<p>The tangent Gaussian is not exact either. At 10 mrad its coverage drops to 0.917 at some places, and at 20 mrad, frame 1900, it falls to 0.889. Two causes showed up in the tests, and which one dominates depends on the place. At the last frame the Monte Carlo variances are 1.05 to 1.07 times the first-order ones while a Gaussian with the samples’ own moments holds 0.950, so there the first-order covariance is a few percent small. The smoke run (1000 frames, 20 mrad) found the other: a combination of <span class="math inline">\(\rho_x\)</span>, <span class="math inline">\(\rho_z\)</span> and <span class="math inline">\(\theta_y\)</span> in which the first-order effects of the heading errors cancel is far thinner to first order than in the samples (about a third as wide; <code>ledger.md</code> has the numbers), because their second-order effects do not cancel, and a Mahalanobis test is dominated by its thinnest direction. A post hoc check (P5) written from the smoke run’s cause failed on the full run for exactly this reason. At the heading noise of a working odometry, a few degrees of heading spread, both effects are below what 4000 samples can detect.</p>
+</section>
+<section id="lab" class="level2" data-number="3.9">
+<h2 data-number="3.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">3.9</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># expm, scipy Rotation, GTSAM, central differences</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_lie.py</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># KITTI cut to 1000 frames; same N and same checks</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/03-lie-groups/validate.py <span class="at">--smoke</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># the full run, about seven minutes</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/03-lie-groups/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Status: open failed checks: G3, P2, U5, P5. The checks were written in <code>validate.py</code> before its first run; the ones marked post hoc were added after the smoke run failed, record what the tests of the failures found, and are not pre-registered.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>compared</th>
+<th>independent answer</th>
+<th>bound</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>G1</td>
+<td>exp of SO(3), SE(3), Sim(3)</td>
+<td><code>scipy.linalg.expm</code></td>
+<td><span class="math inline">\(10^{-12}\)</span> relative</td>
+<td>3e-15, pass</td>
+</tr>
+<tr class="even">
+<td>G2</td>
+<td>SO(3) exp and log</td>
+<td>scipy <code>Rotation</code></td>
+<td><span class="math inline">\(10^{-12}\)</span></td>
+<td>9e-16, pass</td>
+</tr>
+<tr class="odd">
+<td>G3</td>
+<td>exp, log, derivatives, adjoint</td>
+<td>GTSAM 4.2</td>
+<td><span class="math inline">\(10^{-9}\)</span></td>
+<td>fails near <span class="math inline">\(\pi\)</span>, GTSAM wrong (<a href="#sec-gtsam-pi" class="quarto-xref"><span>Section 3.6.3</span></a>)</td>
+</tr>
+<tr class="even">
+<td>G4</td>
+<td>27 Jacobians</td>
+<td>central differences</td>
+<td><span class="math inline">\(10^{-6}\)</span> relative</td>
+<td>1e-09, pass</td>
+</tr>
+<tr class="odd">
+<td>G5</td>
+<td>broken sign, wrong side</td>
+<td>central differences</td>
+<td>must fail by <span class="math inline">\(10^{-3}\)</span></td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>P1</td>
+<td>log near <span class="math inline">\(\pi\)</span></td>
+<td>the generating vector</td>
+<td><span class="math inline">\(10^{-13}\)</span></td>
+<td>7e-16, pass</td>
+</tr>
+<tr class="odd">
+<td>P2</td>
+<td><span class="math inline">\(J_r\)</span> near zero, two thresholds</td>
+<td>expm of a block matrix</td>
+<td>wrong threshold <span class="math inline">\(\ge 10^{-4}\)</span></td>
+<td>3e-09, fail (<a href="#sec-threshold" class="quarto-xref"><span>Section 3.6.2</span></a>)</td>
+</tr>
+<tr class="even">
+<td>U1, U3</td>
+<td>coverage at 1 mrad</td>
+<td><span class="math inline">\(\chi^2\)</span>, 0.95</td>
+<td>±3 s.e.</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>U2</td>
+<td>first-order against Monte Carlo covariance</td>
+<td>Monte Carlo</td>
+<td>10 %</td>
+<td>2.8 %, pass</td>
+</tr>
+<tr class="even">
+<td>U4</td>
+<td>tangent coverage, high noise, last frame</td>
+<td><span class="math inline">\(\chi^2\)</span>, 0.95</td>
+<td>±0.02</td>
+<td>0.936, pass</td>
+</tr>
+<tr class="odd">
+<td>U5</td>
+<td>Cartesian coverage, high noise, last frame</td>
+<td><span class="math inline">\(\chi^2\)</span>, 0.95</td>
+<td>off by <span class="math inline">\(\ge 0.03\)</span></td>
+<td>0.943, fail (<a href="#sec-banana" class="quarto-xref"><span>Section 3.8</span></a>)</td>
+</tr>
+<tr class="even">
+<td>P3 (post hoc)</td>
+<td>SE(3) log with <span class="math inline">\(1-\cos\theta\)</span></td>
+<td>the generating vector</td>
+<td><span class="math inline">\(\ge 10^{-6}\)</span> somewhere</td>
+<td>infinite at <span class="math inline">\(10^{-8}\)</span> rad, pass</td>
+</tr>
+<tr class="odd">
+<td>P4 (post hoc)</td>
+<td>GTSAM log near and far from <span class="math inline">\(\pi\)</span></td>
+<td>the slamkit log</td>
+<td><span class="math inline">\(10^{-9}\)</span> far, <span class="math inline">\(&gt;10^{-6}\)</span> near</td>
+<td>1e-12 and 2e-03, pass</td>
+</tr>
+<tr class="even">
+<td>P5 (post hoc)</td>
+<td>covariance against shape, last frame</td>
+<td>own-moment Gaussian</td>
+<td>shortfall <span class="math inline">\(&gt; 3\)</span> s.e.</td>
+<td>0.950, fail (<a href="#sec-banana" class="quarto-xref"><span>Section 3.8</span></a>)</td>
+</tr>
+<tr class="odd">
+<td>P6 (post hoc)</td>
+<td>coverage every 100 frames</td>
+<td><span class="math inline">\(\chi^2\)</span>, 0.95</td>
+<td>Cartesian spread <span class="math inline">\(\ge 2\times\)</span> tangent</td>
+<td>pass in full run, fail in smoke</td>
+</tr>
+</tbody>
+</table>
+<p><code>chapters/03-lie-groups/exercise.py</code> holds <code>exp_so3</code>, <code>log_so3</code> and <code>jr_so3</code> with their bodies removed. Fill them in and run it. It tests your <span class="math inline">\(J_r\)</span> against central differences built from your own exp and log, runs your exp and log over every relative rotation of KITTI 00 (their total turn is 3457.023°), and uses your log to compute the tangent coverage at 10 mrad from the book’s Monte Carlo samples. When all four rows say “yes”, your functions reproduce the book’s numbers. <code>--reference</code> runs the book’s functions and must print “all agree”.</p>
+</section>
+<section id="exercises" class="level2 page-columns page-full" data-number="3.10">
+<h2 data-number="3.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">3.10</span> Exercises</h2>
+<ol type="1">
+<li>Before running anything: 95 % of KITTI 00’s frame-to-frame rotations are below 6e-02 rad. Which branch of <a href="#eq-log-so3" class="quarto-xref">Equation&nbsp;<span>3.2</span></a> do they use, and which of the three traps in <a href="#fig-numerical" class="quarto-xref">Figure&nbsp;<span>3.1</span></a> could they hit?</li>
+<li>Write the SE(3) log with <span class="math inline">\(1 - \cos\theta\)</span> replaced by <span class="math inline">\(2\sin^2(\theta/2)\)</span> and predict its curve in the right panel of <a href="#fig-numerical" class="quarto-xref">Figure&nbsp;<span>3.1</span></a>. Then plot it</li>
+<li>Take Gao and Zhang’s left-perturbation Jacobian of <span class="math inline">\(Tp\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;88)</span> and convert it to the course’s convention with eq. 46 of Solà et al.&nbsp;Check your result with <code>numdiff</code></li>
+<li>Predict the tangent and Cartesian coverage at 7 mrad per frame from <a href="#tbl-coverage" class="quarto-xref">Table&nbsp;<span>3.1</span></a>, then read the value from <code>results.json</code></li>
+<li>Change the noise so that it enters on the left, <span class="math inline">\(T_{k+1} = T_k \operatorname{Exp}(n_k) \Delta T_k\)</span>. Which line of <a href="#eq-cov-prop" class="quarto-xref">Equation&nbsp;<span>3.9</span></a> changes, and does the coverage?</li>
+<li>GTSAM’s log is off near <span class="math inline">\(\pi\)</span>. Design a check that would have caught it with GTSAM as the only reference, without a third implementation</li>
+</ol>
+
+
+<div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
+Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
+</div></div>
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImJhbmFuYSA9IEZpbGVBdHRhY2htZW50KFwiZGF0YS9iYW5hbmEuanNvblwiKS5qc29uKClcbnZpZXdvZiBzciA9IElucHV0cy5zZWxlY3QoYmFuYW5hLmxldmVscy5tYXAoZCA9PiBkLnNfciksIHt2YWx1ZTogYmFuYW5hLmxldmVsc1s2XS5zX3IsIGxhYmVsOiBcImhlYWRpbmcgbm9pc2UgKG1yYWQgcGVyIGZyYW1lKVwifSlcbmsgPSBiYW5hbmEubGV2ZWxzLmZpbmRJbmRleChkID0+IGQuc19yID09PSBzcilcbnZpZXdvZiBwbGFjZSA9IElucHV0cy5yYWRpbyhbYGZyYW1lICR7YmFuYW5hLmZyYW1lX3d9YCwgYGxhc3QgZnJhbWUgKCR7YmFuYW5hLmZyYW1lcyAtIDF9KWBdLCB7dmFsdWU6IGBmcmFtZSAke2JhbmFuYS5mcmFtZV93fWAsIGxhYmVsOiBcInBvc2VcIn0pXG5sdiA9IGJhbmFuYS5sZXZlbHNba11bcGxhY2Uuc3RhcnRzV2l0aChcImxhc3RcIikgPyBcImVuZFwiIDogXCJ3XCJdXG5tZGBIZWFkaW5nIG5vaXNlICoqJHtiYW5hbmEubGV2ZWxzW2tdLnNfcn0gbXJhZCBwZXIgZnJhbWUqKjsgc3RhbmRhcmQgZGV2aWF0aW9uIG9mIHRoZSBoZWFkaW5nIGF0IHRoaXMgcG9zZSAke2x2LnN0aF9kZWd9wrAuXG5JbnNpZGUgdGhlIDk1ICUgcmVnaW9uOiB0YW5nZW50IEdhdXNzaWFuIChzb2xpZCBibHVlKSAke2x2LmNvdl90fSwgQ2FydGVzaWFuIEdhdXNzaWFuIChkYXNoZWQgb3JhbmdlKSAke2x2LmNvdl9jfS5gXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTIiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJ7XG4gIGNvbnN0IHB0cyA9IGx2Lm1jLmNvbmNhdChsdi5lbGwsIGx2LnRhbi5mbGF0KCkpO1xuICBjb25zdCB4cyA9IHB0cy5tYXAocCA9PiBwWzBdKSwgenMgPSBwdHMubWFwKHAgPT4gcFsxXSk7XG4gIGNvbnN0IHgwID0gTWF0aC5taW4oLi4ueHMpLCB4MSA9IE1hdGgubWF4KC4uLnhzKSwgejAgPSBNYXRoLm1pbiguLi56cyksIHoxID0gTWF0aC5tYXgoLi4uenMpO1xuICBjb25zdCBoYWxmID0gMC42ICogTWF0aC5tYXgoeDEgLSB4MCwgejEgLSB6MCksIGN4ID0gKHgwICsgeDEpIC8gMiwgY3ogPSAoejAgKyB6MSkgLyAyO1xuICBjb25zdCB0YW4gPSBsdi50YW4uZmxhdE1hcCgocywgaSkgPT4gcy5tYXAocCA9PiAoe3g6IHBbMF0sIHo6IHBbMV0sIHNlZzogaX0pKSk7XG4gIHJldHVybiBQbG90LnBsb3Qoe1xuICAgIHdpZHRoOiA2NDAsIGhlaWdodDogNjQwLCBncmlkOiB0cnVlLFxuICAgIHg6IHtkb21haW46IFtjeCAtIGhhbGYsIGN4ICsgaGFsZl0sIGxhYmVsOiBcInggKG0pXCJ9LFxuICAgIHk6IHtkb21haW46IFtjeiAtIGhhbGYsIGN6ICsgaGFsZl0sIGxhYmVsOiBcInogKG0pXCJ9LFxuICAgIG1hcmtzOiBbXG4gICAgICBQbG90LmxpbmUoYmFuYW5hLnJvdXRlLCB7eDogZCA9PiBkWzBdLCB5OiBkID0+IGRbMV0sIHN0cm9rZTogXCIjYmJiYmJiXCJ9KSxcbiAgICAgIFBsb3QuZG90KGx2Lm1jLCB7eDogZCA9PiBkWzBdLCB5OiBkID0+IGRbMV0sIHI6IDEuMiwgZmlsbDogXCIjMTkxOTE5XCIsIGZpbGxPcGFjaXR5OiAwLjM1fSksXG4gICAgICBQbG90LmxpbmUobHYuZWxsLCB7eDogZCA9PiBkWzBdLCB5OiBkID0+IGRbMV0sIHN0cm9rZTogXCIjZjQ3MjMwXCIsIHN0cm9rZVdpZHRoOiAyLCBzdHJva2VEYXNoYXJyYXk6IFwiNiw0XCJ9KSxcbiAgICAgIFBsb3QubGluZSh0YW4sIHt4OiBcInhcIiwgeTogXCJ6XCIsIHo6IFwic2VnXCIsIHN0cm9rZTogXCIjMjU3ZGUwXCIsIHN0cm9rZVdpZHRoOiAyLjJ9KVxuICAgIF1cbiAgfSk7XG59XG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXRRdWlldCIsInNvdXJjZSI6InNoaW55SW5wdXQoJ3NyJykifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXRRdWlldCIsInNvdXJjZSI6InNoaW55SW5wdXQoJ3BsYWNlJykifV19
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/03-lie-groups";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/02-scoring/index.html" class="pagination-link" aria-label="Scoring a trajectory">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/04-probability/index.html" class="pagination-link" aria-label="Probability and recursive estimation">
+        <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/03-lie-groups/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
