@@ -1,0 +1,46 @@
+# Preface {.unnumbered}
+
+This course teaches simultaneous localization and mapping (SLAM) by building it. Each chapter adds one piece to a
+small Python library, `slamkit`, runs that piece on real data, and checks the result against an answer that does not
+come from `slamkit`: a second library, a hand calculation, a number printed in a paper, or a second sensor. When a
+check fails, the chapter says so and shows what the failure taught.
+
+The reader I have in mind programs in Python and knows linear algebra and basic probability. No robotics is assumed.
+Rotations, Lie groups, filtering and least squares are taught where they are first needed.
+
+## How a chapter is organised
+
+Every chapter has the same few parts, in this order:
+
+- what you can do after the chapter, stated as tasks
+- the text, with the equations you will implement and the sources they come from, cited beside the paragraph
+- a lab: a script, `validate.py`, that runs the chapter's code on real data and writes `results.json`
+- the checks that script makes, each written down before its first run, and their outcome
+- exercises; most ask you to predict a number before you run the code that measures it
+
+The numbers quoted in the text are read from `results.json` when the book is built, so the text cannot quote a
+number the code did not produce. A chapter with a failed check shows a notice at its top naming the check, and the
+file `LEDGER.md` in the repository explains each one.
+
+## Data
+
+The course uses two public datasets, read where you keep them:
+
+- KITTI odometry sequence 00: a car driving 3.7 km on public roads, with stereo images, Velodyne scans and
+  ground-truth poses [@geiger2012kitti]
+- EuRoC V2_01 to V2_03: a micro aerial vehicle in a room with a Vicon motion-capture system, with stereo images, an
+  IMU and ground truth [@burri2016euroc]
+
+Point the environment variables `SLAM_KITTI` and `SLAM_EUROC` at the folders that hold them, as the README describes.
+
+## Conventions used throughout
+
+| Symbol | Meaning |
+|---|---|
+| $T_{AB}$ | 4×4 transform that maps coordinates in frame B to frame A: $p_A = T_{AB}\, p_B$ |
+| $R_{AB}$, $t_{AB}$ | its rotation and translation; $t_{AB}$ is the origin of B written in A |
+| $q = (w, x, y, z)$ | Hamilton quaternion, scalar first |
+| $W$, $B$, $C$ | world, body and camera frames |
+| $\hat{x}$ | an estimate of $x$ |
+
+Page numbers in citations refer to the PDF page of the edition listed in the references.

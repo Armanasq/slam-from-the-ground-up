@@ -1,0 +1,54 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "SLAM from the Ground Up"
+  subtitle: "Localization and mapping, built and checked one piece at a time"
+  author: "Arman Asgharpoor"
+  date: last-modified
+  date-format: "D MMMM YYYY"
+  search: true
+  page-navigation: true
+  chapters:
+    - index.qmd
+    - part: "Foundations"
+      chapters:
+        - chapters/00-slam-problem/index.qmd
+        - chapters/01-frames/index.qmd
+        - chapters/02-scoring/index.qmd
+    - references.qmd
+
+bibliography: references.bib
+link-citations: true
+lang: en-GB
+
+format:
+  html:
+    theme: cosmo
+    css: assets/style.css
+    toc: true
+    toc-depth: 2
+    toc-title: "In this chapter"
+    toc-expand: true
+    number-sections: true
+    number-depth: 2
+    citations-hover: true
+    footnotes-hover: true
+    crossrefs-hover: true
+    reference-location: margin
+    citation-location: margin
+    code-copy: true
+    code-overflow: wrap
+    fig-cap-location: bottom
+    html-math-method: mathjax
+    grid:
+      body-width: 760px
+  pdf:
+    documentclass: scrbook
+    papersize: a4
+    classoption: [oneside]
+    toc: true
+    number-sections: true
+    colorlinks: true
+    fig-pos: "htbp"

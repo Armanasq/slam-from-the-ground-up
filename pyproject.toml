@@ -1,0 +1,20 @@
+[project]
+name = "slamkit"
+version = "0.1.0"
+description = "The library a reader builds while working through the SLAM course"
+requires-python = ">=3.10"
+dependencies = ["numpy<2", "scipy", "matplotlib"]
+
+[project.optional-dependencies]
+check = ["gtsam==4.2", "evo==1.38.0", "pytest"]   # second implementations used only to check slamkit
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["slamkit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]

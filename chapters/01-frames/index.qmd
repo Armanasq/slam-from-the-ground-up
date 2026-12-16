@@ -1,0 +1,204 @@
+# Frames, poses and conventions {#sec-frames}
+
+::: {.callout-warning appearance="simple"}
+## Open check in this chapter
+
+Status of this chapter's lab: {{< var ch01.status >}}. The failed check is described in @sec-gravity-check; it was
+caused by how the check chose its data, not by the frames it tests, and it stays open until the course owner
+decides on it.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- name transforms so that a wrong composition is visible on the page
+- convert between rotation matrices, rotation vectors, Euler angles and quaternions, and know where each breaks
+- read the pose and calibration files of KITTI and EuRoC into named transforms
+- prove a frame convention with a second, independent measurement
+:::
+
+## Naming transforms
+
+Most frame bugs are not mathematical; they come from losing track of which frame a quantity is in. This course
+writes every rigid transform with two subscripts. $T_{AB}$ is the 4×4 matrix that takes coordinates of a point in
+frame $B$ and returns its coordinates in frame $A$:
+
+$$
+p_A = T_{AB}\, p_B, \qquad
+T_{AB} = \begin{bmatrix} R_{AB} & t_{AB} \\ 0 & 1 \end{bmatrix}.
+$$ {#eq-transform}
+
+The translation $t_{AB}$ is the origin of $B$ written in $A$, and the columns of $R_{AB}$ are the axes of $B$
+written in $A$. Two rules follow, and they are the whole point of the notation:
+
+$$
+T_{AC} = T_{AB}\, T_{BC}, \qquad T_{BA} = T_{AB}^{-1} = \begin{bmatrix} R_{AB}^\top & -R_{AB}^\top t_{AB} \\ 0 & 1 \end{bmatrix}.
+$$ {#eq-compose}
+
+In a product the inner subscripts must match and cancel. `T_WB @ T_BC` is a camera pose in the world; `T_WB @ T_CB`
+is a bug you can see without running anything. The pose of a robot is $T_{WB}$: body to world. A relative motion
+between two times is $T_{B_i B_j} = T_{WB_i}^{-1} T_{WB_j}$, expressed in the earlier body frame; the [introduction](../00-slam-problem/index.qmd) built its
+odometry from exactly these.
+
+`slamkit.pose.inv_T` uses the closed form in @eq-compose rather than a general matrix inverse. It is exact when the
+rotation part is orthonormal, which is one more reason to keep it so.
+
+## Four ways to write a rotation
+
+### Rotation matrices
+
+Rotation matrices are the reference: nine numbers, orthonormal, determinant one. They compose by multiplication
+and never have a singular case, but nine numbers for three degrees of freedom means stored matrices drift away from
+orthonormality. KITTI stores its poses with seven significant digits, so `slamkit.datasets.kitti_poses` projects each
+rotation back to the nearest rotation matrix with an SVD.
+
+### Rotation vectors
+
+Rotation vectors write a rotation as an axis $a$ times an angle $\theta$. Rodrigues' formula turns one into a
+matrix:
+
+$$
+R = I + \frac{\sin\theta}{\theta}\,[\omega]_\times + \frac{1-\cos\theta}{\theta^2}\,[\omega]_\times^2, \qquad \omega = \theta a,
+$$ {#eq-rodrigues}
+
+where $[\omega]_\times$ is the skew-symmetric matrix of $\omega$ [@gao2021slam, pdf p. 60]. Two cases need
+care in code. Near $\theta = 0$ the coefficients are $0/0$, and `slamkit` switches to the series
+$I + [\omega]_\times + \tfrac12[\omega]_\times^2$. Near $\theta = \pi$ the inverse map loses the axis, because the
+antisymmetric part of $R$ that carries it goes to zero; `R_to_rotvec` then reads the axis from the symmetric part.
+Chapter 3 returns to both cases.
+
+### Euler angles
+
+Euler angles describe a rotation as three turns about fixed axes. This course uses the yaw-pitch-roll order
+$R = R_z(\psi)R_y(\theta)R_x(\phi)$. They are easy to read and bad to compute with: at pitch $\pm 90°$ yaw and roll
+turn about the same axis and only their sum or difference is defined. `R_to_euler_zyx` returns roll $= 0$ there,
+and the test suite checks that the returned angles still rebuild the same matrix.
+
+### Quaternions
+
+Quaternions use four numbers with unit norm. They compose cheaply and interpolate well, and they are where
+conventions go wrong most often. Solà lists four independent binary choices behind any quaternion formula: the order
+of the components, the sign in the algebra ($ij = k$ or $ij = -k$), the handedness, and whether the quaternion maps
+local to global or the reverse [@sola2017quaternion, pdf p. 34]. The two common sets are:
+
+| | Hamilton | JPL |
+|---|---|---|
+| component order | $(q_w, q_v)$ | $(q_v, q_w)$ |
+| algebra | $ij = k$ | $ij = -k$ |
+| maps | local to global | global to local |
+
+He adds that many works do not describe their quaternion well enough to tell [@sola2017quaternion, pdf p. 34]. This course uses Hamilton,
+scalar first, because EuRoC does; a column header such as `q_RS_w, q_RS_x, q_RS_y, q_RS_z` is the evidence for the
+order, but not for the other three choices. @sec-gravity-check tests them with a second sensor.
+
+## Reading KITTI
+
+The KITTI devkit defines the files precisely, and the definitions are worth reading line by line [@kittidevkit]:
+
+- `poses/00.txt` row $i$ is a 3×4 matrix that "takes a point in the i'th coordinate system and projects it into the
+  first (=0th) coordinate system". In this course's notation it is $T_{C_0 C_i}$, the left camera at frame $i$ in the
+  left camera at frame 0, with $z$ pointing forward
+- `calib.txt` gives `P0` to `P3`, the 3×4 projection matrices after rectification, and `Tr`, which "transforms a
+  point from velodyne coordinates into the left rectified camera coordinate system": $T_{C_0 V}$
+- a Velodyne point $X$ lands in image $i$ at $x = P_i\, T_{C_0 V}\, X$
+
+Each of these statements can be checked against the data without trusting the reader that loaded it.
+
+### The forward axis
+
+If $z$ points forward, the motion between consecutive frames, written in the earlier camera
+frame, should point along $z$. Over the frames that move more than 0.5 m, the median $z$ component of the unit
+displacement is {{< var ch01.fwd_median >}}. Because the camera's $y$ axis points down, the ground plane is $(x, z)$:
+over the sequence $y$ spans {{< var ch01.y_range_m >}} m while $x$ and $z$ span up to {{< var ch01.xz_range_m >}} m.
+
+### The stereo baseline
+
+For rectified cameras, `P1` differs from `P0` only in its last column, which holds
+$-f_x b$, where $b$ is the baseline. From the file, $f_x =$ {{< var ch01.fx_px >}} px and
+$b =$ {{< var ch01.baseline_m >}} m. Geiger et al. describe a baseline of "roughly 54 cm"
+[@geiger2012kitti, pdf p. 2], and the images are {{< var ch01.img_w >}} × {{< var ch01.img_h >}} pixels against the
+1240 × 376 they report after rectification [@geiger2012kitti, pdf p. 1].
+
+### The LiDAR-to-camera transform
+
+@fig-velodyne projects the first Velodyne scan into the first left image with
+$P_0\, T_{C_0 V}$. Points land on the outlines of the parked cars and on the kerb; a transposed rotation or a
+swapped axis would scatter them across the image. This check is visual only, which is weaker than a number.
+
+![The first Velodyne scan of KITTI 00 projected into the left camera, coloured by depth. {{< var ch01.proj_points >}}
+points fall inside the image.](figures/velodyne-on-image.png){#fig-velodyne}
+
+## Reading EuRoC
+
+EuRoC writes each sensor to its own folder with a `data.csv` and a `sensor.yaml` [@burri2016euroc]. In
+`state_groundtruth_estimate0` each row holds a timestamp in nanoseconds, the position $p_{RS}$ and quaternion
+$q_{RS}$ of the body in the Vicon world frame $R$, then velocity, gyroscope bias and accelerometer bias. The IMU
+defines the body frame: its `T_BS` is the identity. The Vicon system tracks a marker body $S$ whose pose relative to
+the IMU is given in `vicon0/sensor.yaml` as $T_{BS}$, "the transformation of the vicon body origin to the body
+frame". @sec-scoring uses that transform and finds that it is not the only thing separating the two records.
+
+### Testing the quaternion convention with gravity {#sec-gravity-check}
+
+An accelerometer at rest measures the reaction to gravity: a specific force of $+g$ along the world's up axis,
+written in the sensor frame. If the ground-truth quaternion is read correctly,
+
+$$
+f_B \approx R_{RB}^\top \begin{bmatrix} 0 \\ 0 \\ g \end{bmatrix}, \qquad g \approx 9.81~\text{m/s}^2,
+$$ {#eq-gravity}
+
+after subtracting the accelerometer bias. The IMU never sees the Vicon system, so agreement here is evidence from a
+second sensor, not from the same data read twice. The lab also reads the quaternion in two wrong ways, as its
+conjugate and as $(x, y, z, w)$, to make sure the test can tell conventions apart.
+
+The check written before the first run was: over the first second in which the vehicle is still (ground-truth speed
+below 0.02 m/s and gyroscope norm below 0.05 rad/s), the measured direction must be within 1.0° of @eq-gravity and
+its norm within 0.1 m/s² of 9.81. It failed: {{< var ch01.g_angle_deg >}}° and {{< var ch01.g_norm >}} m/s², from
+only {{< var ch01.still_n >}} samples.
+
+The cause was found by a further test, not by argument. The vehicle is not moving at the start, but it vibrates:
+the gyroscope norm in the first second ranges from {{< var ch01.start_gyro_range >}} rad/s, so the 0.05 rad/s
+threshold kept only the few samples that happened to dip below it, and single samples are too noisy for a 1° bound.
+Comparing the predicted specific force $R_{RB}^\top(a_R + g\,e_z)$, with the acceleration $a_R$ taken from the
+ground-truth velocity, against the accelerometer in 0.5 s blocks over the whole flight gives a median angle of
+{{< var ch01.diag_median_deg >}}° (95th percentile {{< var ch01.diag_p95_deg >}}°, {{< var ch01.diag_blocks >}}
+blocks), and shifting the timestamps by ±20 ms changes the median by little ({{< var ch01.diag_shift_range_deg >}}°).
+The wrong conventions miss by {{< var ch01.g_conj_deg >}}° and {{< var ch01.g_xyzw_deg >}}° (@fig-gravity).
+
+![Angle between measured and predicted gravity in the first still samples, for the documented quaternion order and
+two wrong readings. The documented order misses by {{< var ch01.g_angle_deg >}}°, above the 1.0° bound written before the run; the wrong
+readings miss by {{< var ch01.g_conj_deg >}}°.](figures/gravity-convention.png){#fig-gravity}
+
+So the convention is right and the check was badly specified. The check has not been rewritten to pass; a check
+changed after it fails is no longer a test. The lesson for your own work is the one this check taught its author: a
+"still" window on a vehicle with spinning rotors needs more than a threshold on single samples.
+
+## Mistakes that cost days
+
+- composing $T_{WB}\,T_{CB}$ instead of $T_{WB}\,T_{BC}$; the subscripts show it
+- using a world-frame increment where a body-frame increment belongs, which looks right on a straight road and fails
+  at the first turn
+- reading a quaternion in the wrong component order; in this chapter's lab that is a {{< var ch01.g_xyzw_deg >}}° error
+- forgetting that a camera's optical frame ($z$ forward, $y$ down) is not a typical vehicle body frame ($x$ forward, $z$ up)
+- trusting a pose file stored with few digits to be exactly orthonormal
+
+## Lab
+
+```bash
+python -m pytest tests/test_pose.py            # every conversion against scipy.spatial.transform
+python chapters/01-frames/validate.py --smoke
+python chapters/01-frames/validate.py
+```
+
+The unit tests compare `slamkit.pose` with `scipy.spatial.transform.Rotation`, written independently, on random
+rotations and on the edge cases: angles of $10^{-12}$, $\pi - 10^{-9}$ and exactly $\pi$, and pitch at 90°.
+
+## Exercises
+
+1. Write $T_{C_0 V}$ for KITTI from `calib.txt` and use it to find the position of camera 0 in the Velodyne frame.
+   The lab's answer is ({{< var ch01.velo_in_cam_m >}}) m. Compare it with the sensor layout published on the KITTI
+   website, and say which of the Velodyne's axes you had to assume.
+2. Show that $R_{AB}^\top$ is the inverse of $R_{AB}$, and that @eq-compose gives $T_{AB}T_{BA} = I$.
+3. Take $R = R_z(30°)R_y(90°)R_x(10°)$. What does `R_to_euler_zyx` return, and why is that still correct?
+4. Rewrite the KITTI forward-axis check so that it would also catch a camera mounted upside down.
+5. Propose a new pre-registered version of the gravity check that would have passed or failed for the right reason.
+   State the window, the statistic and the bound before you run anything.

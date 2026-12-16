@@ -1,0 +1,79 @@
+"""Chapter 02 checks. Known answers: the worked example in Umeyama (1991, section III), brute-force search,
+and evo, a scorer written independently of slamkit."""
+import copy
+import numpy as np
+from scipy.spatial.transform import Rotation
+from slamkit import eval as ev, pose
+
+rng = np.random.default_rng(4)
+
+
+def test_umeyama_paper_example():
+    # Umeyama 1991, Fig. 1 and eq. (64): X = a, b, c; Y = A, B, C
+    X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 2.0]])
+    Y = np.array([[0.0, 0.0], [-1.0, 0.0], [0.0, 2.0]])
+    c, R, t = ev.umeyama(X, Y)
+    assert np.allclose(R, [[0.832, 0.555], [-0.555, 0.832]], atol=1e-3)
+    assert np.allclose(t, [-0.800, 0.400], atol=1e-3) and abs(c - 0.721) < 1e-3
+    e2 = ((Y - (c * X @ R.T + t)) ** 2).sum(1).mean()
+    assert abs(e2 - 0.533) < 1e-3
+    assert np.linalg.det(R) > 0          # a reflection fits exactly here; the paper's point is to refuse it
+
+
+def test_umeyama_recovers_sim3():
+    X = rng.normal(size=(100, 3)) * 10
+    R0 = Rotation.random(random_state=5).as_matrix()
+    c, R, t = ev.umeyama(X, 0.3 * X @ R0.T + [1, 2, 3])
+    assert np.isclose(c, 0.3) and np.allclose(R, R0) and np.allclose(t, [1, 2, 3])
+
+
+def test_yaw_align_matches_brute_force():
+    X = rng.normal(size=(200, 3)) * 5
+    th0 = 1.1
+    Rz = pose.euler_zyx_to_R(th0, 0, 0)
+    Y = X @ Rz.T + [3, -1, 0.5] + rng.normal(scale=0.1, size=X.shape)
+    _, R, t = ev.yaw_align(X, Y)
+    grid = np.linspace(-np.pi, np.pi, 20001)
+    cost = [(((Y - Y.mean(0)) - (X - X.mean(0)) @ pose.euler_zyx_to_R(g, 0, 0).T) ** 2).sum() for g in grid]
+    assert abs(np.arctan2(R[1, 0], R[0, 0]) - grid[int(np.argmin(cost))]) < 2 * (grid[1] - grid[0])
+
+
+def test_associate_with_offset():
+    t_ref = np.arange(0, 10, 0.01)
+    t_est = np.arange(0, 10, 0.05) + 0.2 + 1e-4
+    i, j = ev.associate(t_ref, t_est, max_dt=0.003, offset=-0.2)
+    assert len(i) == len(t_est) == 200                       # every estimate lands 0.1 ms from a reference sample
+    assert np.allclose(t_ref[i], np.arange(0, 10, 0.05), atol=1e-9)
+    assert len(ev.associate(t_ref, t_est, max_dt=0.003)[0]) < 200   # without the offset, matches are wrong ones
+
+
+def _noisy_traj(n=500):
+    T = np.tile(np.eye(4), (n, 1, 1))
+    for k in range(1, n):
+        step = pose.make_T(pose.rotvec_to_R(rng.normal(scale=0.02, size=3)), [1.0, 0, 0] + rng.normal(scale=0.05, size=3))
+        T[k] = T[k - 1] @ step
+    E = T.copy()
+    for k in range(1, n):
+        E[k] = E[k - 1] @ (pose.inv_T(T[k - 1]) @ T[k]) @ pose.make_T(pose.rotvec_to_R(rng.normal(scale=0.003, size=3)),
+                                                                       rng.normal(scale=0.02, size=3))
+    return T, E
+
+
+def test_ate_and_rpe_against_evo():
+    from evo.core.trajectory import PoseTrajectory3D
+    from evo.core import metrics
+    T, E = _noisy_traj()
+    t = np.arange(len(T), dtype=float)
+    ref, est = PoseTrajectory3D(poses_se3=list(T), timestamps=t), PoseTrajectory3D(poses_se3=list(E), timestamps=t)
+    est_al = copy.deepcopy(est)
+    est_al.align(ref)
+    ape = metrics.APE(metrics.PoseRelation.translation_part)
+    ape.process_data((ref, est_al))
+    _, rmse = ev.ate(T, ev.align(T, E, "se3")[0])
+    assert np.isclose(rmse, ape.get_statistic(metrics.StatisticsType.rmse), rtol=1e-9)
+
+    et, er = ev.rpe(T, E, delta=5)
+    for rel, mine in [(metrics.PoseRelation.translation_part, et), (metrics.PoseRelation.rotation_angle_rad, er)]:
+        m = metrics.RPE(rel, delta=5, delta_unit=metrics.Unit.frames, all_pairs=True)
+        m.process_data((ref, est))
+        assert np.allclose(np.sort(m.error), np.sort(mine), atol=1e-9)
