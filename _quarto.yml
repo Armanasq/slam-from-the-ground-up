@@ -1,6 +1,9 @@
 project:
   type: book
   output-dir: _book
+  resources:
+    - "chapters/*/data/*.json"
+    - "chapters/*/media/*"
 
 book:
   title: "SLAM from the Ground Up"
@@ -10,6 +13,15 @@ book:
   date-format: "D MMMM YYYY"
   search: true
   page-navigation: true
+  repo-url: https://github.com/Armanasq/slam-from-the-ground-up
+  repo-actions: [source, issue]
+  site-url: https://armanasq.github.io/slam-from-the-ground-up/
+  downloads: [pdf]
+  sidebar:
+    style: docked
+  page-footer:
+    left: "SLAM from the Ground Up, by Arman Asgharpoor"
+    right: "KITTI-derived figures: CC BY-NC-SA 3.0"
   chapters:
     - index.qmd
     - part: "Foundations"
@@ -25,8 +37,14 @@ lang: en-GB
 
 format:
   html:
-    theme: cosmo
+    theme:
+      light: [cosmo, assets/light.scss]
+      dark: [cosmo, assets/dark.scss]
     css: assets/style.css
+    include-after-body: assets/to-top.html
+    respect-user-color-scheme: true
+    mermaid:
+      theme: neutral
     toc: true
     toc-depth: 2
     toc-title: "In this chapter"

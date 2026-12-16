@@ -45,6 +45,11 @@ class Results:
         self.checks.append({"name": name, "pass": bool(ok), "detail": detail})
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
 
+    def data(self, name, obj):
+        """Small JSON for an interactive (OJS) figure: chapters/NN-*/data/<name>.json, loaded with FileAttachment."""
+        d = self.dir / "data"; d.mkdir(exist_ok=True)
+        (d / f"{name}.json").write_text(json.dumps(obj, separators=(",", ":")))
+
     def fig(self, f, name):
         f.savefig(self.dir / "figures" / f"{name}.png")
         plt.close(f)
@@ -56,3 +61,22 @@ class Results:
         (self.dir / name).write_text(json.dumps(out, indent=1) + "\n")
         print(("SMOKE " if SMOKE else "") + ("PASS" if ok else "FAIL"))
         sys.exit(0 if ok else 1)
+
+
+def compare(rows, script):
+    """For a chapter's exercise.py: print the reader's numbers beside the book's and say which agree.
+    rows: list of (key in results.json values, the reader's value, relative tolerance, absolute tolerance).
+    Returns True when every row agrees. The book's numbers come from the chapter's results.json."""
+    book = json.loads((Path(script).resolve().parent / "results.json").read_text())["values"]
+    ok_all = True
+    print(f"{'quantity':<34}{'yours':>16}{'book':>16}  agree")
+    for key, yours, rtol, atol in rows:
+        ref = book[key]
+        try:
+            ok = abs(float(yours) - float(ref)) <= atol + rtol * abs(float(ref))
+        except (TypeError, ValueError):
+            ok = str(yours) == str(ref)
+        ok_all &= ok
+        print(f"{key:<34}{str(yours):>16}{str(ref):>16}  {'yes' if ok else 'NO'}")
+    print("all agree" if ok_all else "some differ: read the chapter section named by the key, then your code")
+    return ok_all

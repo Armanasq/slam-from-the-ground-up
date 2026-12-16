@@ -1,7 +1,55 @@
-/* Only what improves reading; everything else is Quarto's default theme. */
-body { font-size: 1.0625rem; line-height: 1.65; }
+/* Shared rules for both themes. Colours come from the --vars set in light.scss and dark.scss. */
 main p, main li { max-width: 72ch; }
-figcaption, .figure-caption { font-size: 0.9rem; color: #444; }
-.callout { font-size: 0.97rem; }
-table { font-size: 0.95rem; }
-.margin-aside, .csl-entry { font-size: 0.85rem; }
+h1, h2, h3, h4, .navbar, .sidebar, .sidebar-title, #TOC, .quarto-title-meta, figcaption, .figure-caption, table, .callout-title-container,
+.btn, .kpi, .path, .landing .lede { font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1.title, .quarto-title h1 { letter-spacing: -0.015em; }
+h2 { margin-top: 2.6rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+figcaption, .figure-caption { font-size: .88rem; color: var(--muted); }
+.callout { font-size: .97rem; }
+table { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.margin-aside, .csl-entry, .column-margin { font-size: .82rem; }
+main img { border: 1px solid var(--line); border-radius: 6px; }
+.sidebar nav[role="doc-toc"] ul > li > a.active { border-left-color: var(--accent); }
+.navbar { border-bottom: 1px solid var(--line); box-shadow: none !important; }
+pre.sourceCode, div.sourceCode { border-radius: 6px; }
+
+/* Landing page: the hero replaces the book title block and the "Preface" heading on the first page (HTML only) */
+main:has(.landing) #title-block-header, main:has(.landing) h1.unnumbered:first-of-type { display: none; }
+.landing { max-width: none; margin: 0; }
+.landing .cta a, .landing h2 { font-family: "IBM Plex Sans", system-ui, sans-serif; }
+.landing h1.display { font-size: 2.3rem; line-height: 1.15; margin: 1.5rem 0 .8rem; max-width: 20ch; border: 0; }
+.landing .lede { font-size: 1.1rem; color: var(--muted); max-width: 56ch; margin-bottom: 1.4rem; }
+.landing .cta { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: .5rem; }
+.landing .cta .btn-go { background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: .55rem 1rem;
+  text-decoration: none; font-weight: 500; }
+.landing .cta .btn-go:hover { filter: brightness(.92); }
+.landing .meta { font-size: .85rem; color: var(--muted); font-family: "IBM Plex Sans", sans-serif; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem 1.5rem; margin: 2rem 0 1rem; }
+.kpi { border-top: 1px solid var(--line-strong); padding-top: .5rem; }
+.kpi .v { font-size: 1.35rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi .k { font-size: .82rem; color: var(--muted); line-height: 1.45; }
+.path { list-style: none; padding: 0; margin: 1rem 0 2rem; border-top: 1px solid var(--line); max-width: none !important; }
+.path > li { display: grid; grid-template-columns: 13em minmax(0, 1fr); gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--line);
+  max-width: none !important; }
+.path .part { font-weight: 600; color: var(--ink); }
+.path .part small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
+.path ol { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 1.5rem; }
+.path ol li { break-inside: avoid; max-width: none; }
+.path ol a { display: flex; gap: .6rem; padding: 2px 0; text-decoration: none; font-size: .95rem; }
+.path ol a:hover { text-decoration: underline; }
+.path .n { color: var(--muted); font-variant-numeric: tabular-nums; width: 1.6em; flex: none; }
+@media (max-width: 700px) {
+  .landing h1.display { font-size: 1.7rem; }
+  .path > li { grid-template-columns: 1fr; gap: .25rem; }
+  .path ol { columns: 1; }
+}
+
+/* Back to top: appears after one screen of scrolling */
+#to-top { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1050; width: 42px; height: 42px; border-radius: 50%;
+  border: 1px solid var(--line-strong); background: var(--accent); color: var(--accent-ink); font: 600 18px/1 "IBM Plex Sans", sans-serif;
+  cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+#to-top.show { opacity: .92; pointer-events: auto; }
+#to-top:hover { opacity: 1; }
+#to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { #to-top { transition: none; } }
+@media print { #to-top { display: none; } }
