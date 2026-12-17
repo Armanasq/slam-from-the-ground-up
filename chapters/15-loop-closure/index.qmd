@@ -1,0 +1,617 @@
+
+# Place recognition, loop closure, relocalisation and multi-session maps {#sec-place}
+
+::: {.callout-warning appearance="simple"}
+Checks: {{< var ch15.status >}}. See the lab section (@sec-place-lab) and `ledger.md`; each failure has a test that
+found its cause. H2 was a hand value rounded twice. P1, P2 and V1 fail because two numbers taken from papers, DBoW2's
+score threshold of 0.3 and its rule of 12 inliers, mean something else with a different vocabulary and a different
+minimal solver. R1 fails because after a few metres of forward motion only distant points still match the keyframe
+behind the camera. The failed checks stay failed until the course owner decides on them.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- label revisits of a sequence from ground-truth positions, count them, and say what difference in precision or recall
+  that count can resolve
+- build a vocabulary of binary words by k-medians on ORB descriptors, turn an image into a tf-idf vector, and score two
+  images by hand and with the inverted index
+- run DBoW2's detector (normalised score, islands, temporal consistency) and verify its candidates with chapter 09's
+  RANSAC, and explain why a threshold copied from a paper does not transfer
+- build a Scan Context from a Velodyne scan, compute its column-shift distance and turn the shift into a yaw
+- show a false loop from a repeated street and follow it through verification and chapter 14's back ends
+- relocalise a frame after a tracking loss, and anchor and merge two sessions through the places they share
+:::
+
+Prerequisites: ORB descriptors, the Hamming distance and the ratio test (@sec-features), RANSAC on the essential
+matrix and PnP (@sec-ransac, @sec-pnp), point-to-plane ICP on KITTI scans (@sec-registration), the pose graph
+(@sec-graph-pose), and GNC and PCM (@sec-robust-gnc, @sec-robust-pcm). If precision and recall are new, the first
+section defines them; if the robust back ends are shaky, reread @sec-robust-fold, because the failure section here
+ends in it.
+
+A pose graph built from odometry alone drifts, and chapter 14 showed what one wrong loop closure does to it. This
+chapter builds the front end that proposes loop closures. It is a retrieval problem: for the current image or scan,
+find an earlier one taken at the same place, then decide whether to believe it. Every method below is measured on
+KITTI 00 against labels from ground-truth positions that the detectors never see. The code is `slamkit/place.py`.
+
+## Loop closure as retrieval, and what KITTI 00 can resolve {#sec-place-retrieval}
+
+For each query frame $i$ the detector returns its best earlier frame $j$ and a score. A threshold on the score turns
+that into a decision. Gao writes the four outcomes as a confusion table and measures the detector by precision, the
+share of accepted loops that are real, and recall, the share of real loops that are found [@gao2021slam, pdf p. 261]:
+
+$$
+\text{precision} = \frac{TP}{TP + FP}, \qquad \text{recall} = \frac{TP}{TP + FN} .
+$$ {#eq-place-pr}
+
+Sweeping the threshold traces a precision-recall curve. A SLAM system cares most about the left end of it: one false
+loop can fold the map (@sec-robust-fold), while a missed loop leaves drift that a later loop may remove, so the number
+reported here is the recall at 100 % precision, the recall reached before the first false acceptance
+[@gao2021slam, pdf p. 261].
+
+The labels come from the ground truth. A query $i$ searches frames $j \le i - 100$, so the last 10 s of driving
+cannot count as a revisit, and a pair is a true revisit when the two ground-truth camera positions are within 4 m,
+Kim and Kim's rule [@kim2018scancontext, pdf p. 5]. A retrieval is correct when the returned frame is within 4 m. The
+rule was fixed before any detector ran. As a check on it, Kim and Kim's own variant (the 50 previous frames excluded)
+counts {{< var ch15.kim_count >}} queries with a revisit on KITTI 00, against the 790 their Table I reports
+[@kim2018scancontext, pdf p. 5]. With the 100-frame gap the count is {{< var ch15.n_pos >}} of
+{{< var ch15.n_frames >}} frames ({{< var ch15.pos_pct >}} %), in {{< var ch15.n_seg >}} runs of consecutive frames:
+{{< var ch15.segments >}}.
+
+Two defects of the reference matter at a 4 m radius. The ground truth is up to 1 to 2 m inconsistent with itself
+where the route revisits a street (@sec-loop-truth, @sec-gt-revisit), so a query whose nearest earlier frame lies
+between 2 and 6 m away can flip label; {{< var ch15.fragile_q >}} queries are in that band. Frames 346 to 360 are an
+interpolation in the ground truth; {{< var ch15.touch_346 >}} labelled revisits touch them.
+
+Before building anything, the count says what the lab can decide. With {{< var ch15.n_pos >}} positive queries, two
+recalls near 0.5 measured on independent queries would need to differ by about {{< var ch15.mde_q >}} to be told
+apart (80 % power at the 5 % level, $2.8\sqrt{2 \cdot 0.25 / n}$). The queries are not independent: consecutive
+frames of one revisit see nearly the same street, and the {{< var ch15.n_pos >}} queries cover only {{< var ch15.n_seg >}} stretches of
+road. If outcomes were shared over blocks of 20 frames, the resolvable difference would grow to
+{{< var ch15.mde_seg20 >}}, more than the whole scale. At 2 Hz, the rate of DBoW2's detector below, there are
+{{< var ch15.n_pos5 >}} positive queries. So the curves below describe KITTI 00's frames well, and a difference
+between two methods is a statement about this sequence, not about places in general.
+
+## A bag of binary words {#sec-place-bow}
+
+Matching every pair of images is quadratic in their number [@gao2021slam, pdf p. 259]. A bag of words replaces an image
+by a vector over a fixed vocabulary of descriptor clusters, so that two images are compared by comparing two sparse
+vectors, and an inverted index lists, for every word, the images that contain it [@galvezlopez2012dbow, pdf pp. 2 to
+3]. The order of the words is thrown away, which buys invariance to where in the image a feature appears and costs the
+ability to tell two images apart whose features are the same but arranged differently [@gao2021slam, pdf p. 263].
+
+The vocabulary is a tree. Gálvez-López and Tardós cluster binary descriptors into $k_w$ groups by k-medians with
+k-means++ seeding, a median bit being 1 when more than half the descriptors have it, then cluster each group again, to
+$L_w$ levels; the leaves are the words [@galvezlopez2012dbow, pdf p. 2]. A descriptor finds its word by descending
+the tree, comparing it with $k_w$ centres per level. Gao builds the same tree with k-means [@gao2021slam, pdf p. 265].
+`place.Vocabulary` follows DBoW2 with $k_w = 10$ and $L_w = 4$, at most $10^4$ words; DBoW2's own vocabulary has
+$10^6$ words from 9 million descriptors [@galvezlopez2012dbow, pdf p. 4]. Two vocabularies are trained: one on
+{{< var ch15.voc_eu_imgs >}} EuRoC images ({{< var ch15.voc_eu_desc >}} ORB descriptors, {{< var ch15.voc_eu_W >}}
+words), an indoor dataset that shares no frame with KITTI, as DBoW2 trained on an independent dataset; and one on
+every 10th frame of KITTI 00 itself ({{< var ch15.voc_ki_desc >}} descriptors, {{< var ch15.voc_ki_W >}} words), which
+lets the test data into the training set and is there to measure how much that helps.
+
+Each word gets a weight. Gao defines the inverse document frequency from the training descriptors and the term
+frequency from the image [@gao2021slam, pdf p. 268, eqs. 10.5 to 10.7]:
+
+$$
+\mathrm{idf}_i = \log \frac{n}{n_i}, \qquad \mathrm{tf}_{i,A} = \frac{n_{i,A}}{n_A}, \qquad v_{A,i} = \mathrm{tf}_{i,A}\,\mathrm{idf}_i ,
+$$ {#eq-bow-tfidf}
+
+with $n$ training descriptors in all, $n_i$ of them in word $i$, and $n_{i,A}$ of image $A$'s $n_A$ descriptors in word
+$i$. DBoW2 scores two vectors with an L1 distance [@galvezlopez2012dbow, pdf p. 3, eq. 2]:
+
+$$
+s(v_1, v_2) = 1 - \frac12 \left\lVert \frac{v_1}{\lVert v_1 \rVert_1} - \frac{v_2}{\lVert v_2 \rVert_1} \right\rVert_1 .
+$$ {#eq-bow-l1}
+
+The two sources disagree on the scale of this score. Gao writes the L1 score as
+$2 \sum_i \left( |v_{A,i}| + |v_{B,i}| - |v_{A,i} - v_{B,i}| \right)$ [@gao2021slam, pdf p. 268, eq. 10.9]. For
+L1-normalised vectors the sum is $2 - \lVert v_A - v_B \rVert_1$, so Gao's score is exactly 4 times DBoW2's and runs
+from 0 to 4. The ranking is the same; a threshold is not. The course follows @eq-bow-l1, whose range is $[0, 1]$.
+
+One step further gives the form the inverted index needs. For non-negative vectors with unit L1 norm,
+$|a - b| = a + b - 2\min(a, b)$ term by term, so
+
+$$
+s(v_A, v_B) = \sum_i \min(v_{A,i}, v_{B,i}) ,
+$$ {#eq-bow-min}
+
+a histogram intersection. Only words the two images share contribute, which is why scoring through the inverted index
+is exact and not an approximation. `place.similarity_matrix` scores all pairs this way, word by word; check B1 compares
+it with @eq-bow-l1 written directly on 200 KITTI pairs.
+
+```{.python filename="slamkit/place.py"}
+    tf = np.bincount(words, minlength=len(idf)) / max(len(words), 1)
+    v = tf * idf
+    s = v.sum()
+    return v / s if s > 0 else v
+```
+
+### Two documents by hand {#sec-bow-by-hand}
+
+Take a five-word vocabulary trained on 100 descriptors, of which 40, 20, 20, 10 and 10 fell into words 1 to 5. Then
+$\mathrm{idf} = (\ln 2.5, \ln 5, \ln 5, \ln 10, \ln 10) = (0.9163, 1.6094, 1.6094, 2.3026, 2.3026)$. Image $A$ has four
+descriptors, in words 1, 1, 2 and 4, so $\mathrm{tf}_A = (0.5, 0.25, 0, 0.25, 0)$ and
+
+$$
+\mathrm{tf}_A\,\mathrm{idf} = (0.4581, 0.4024, 0, 0.5756, 0), \quad \text{sum } 1.4361, \quad
+v_A = (0.3190, 0.2802, 0, 0.4008, 0) .
+$$
+
+Image $B$ has words 1, 2, 3 and 5: $\mathrm{tf}_B = (0.25, 0.25, 0.25, 0, 0.25)$, weighted
+$(0.2291, 0.4024, 0.4024, 0, 0.5756)$ with sum 1.6094, so $v_B = (0.1423, 0.2500, 0.2500, 0, 0.3577)$. By
+@eq-bow-min the score is $\min(0.3190, 0.1423) + \min(0.2802, 0.2500) = 0.3923$. By @eq-bow-l1,
+$\lVert v_A - v_B \rVert_1 = 0.1767 + 0.0302 + 0.25 + 0.4008 + 0.3577 = 1.2154$ and $s = 1 - 0.6077 = 0.3923$, the same.
+Word 2 is shared, but image $A$ has two descriptors of the common word 1 for its one rare word 4, which is why the
+score is well below 0.5 though half of each image's words match. Gao's form gives $4 \times 0.3923 = 1.5693$. The
+library reproduces the example (check H1):
+
+```python
+import numpy as np
+from slamkit import place
+
+idf = np.log(100 / np.array([40, 20, 20, 10, 10]))        # 100 training descriptors over five words
+vA = place.bow(np.array([0, 0, 1, 3]), idf)               # word ids of image A's descriptors
+vB = place.bow(np.array([0, 1, 2, 4]), idf)
+print(np.round(vA, 4), np.round(vB, 4))
+print(f"s = {place.l1_score(vA, vB):.5f}")
+```
+
+```
+[0.319  0.2802 0.     0.4008 0.    ] [0.1423 0.25   0.25   0.     0.3577]
+s = 0.39233
+```
+
+On real data the call chain is `place.Vocabulary(D_train, 10, 4)`, then `place.bow(voc.transform(D_image), voc.idf)` for
+each image, then `place.similarity_matrix(V)` on the stacked vectors; `validate.py` runs exactly that.
+
+## Normalised scores, islands and temporal consistency {#sec-place-temporal}
+
+The raw score depends on the image: a frame full of common words scores high against everything. DBoW2 divides by the
+score the query reaches against its own previous keyframe [@galvezlopez2012dbow, pdf p. 3, eq. 3],
+
+$$
+\eta(v_t, v_j) = \frac{s(v_t, v_j)}{s(v_t, v_{t - \Delta t})} ,
+$$ {#eq-bow-eta}
+
+skips queries whose previous score is too small (the robot turning), and keeps candidates with $\eta \ge \alpha$. The
+candidates are grouped into islands of nearby frames, scored by the sum of $\eta$, and the best island must agree with
+the best islands of the $k$ previous queries before it becomes a loop candidate [@galvezlopez2012dbow, pdf p. 3]. The
+paper settles on $k = 3$ and $\alpha = 0.3$ and runs at about 2 Hz [@galvezlopez2012dbow, pdf pp. 5 and 7].
+`place.temporal_detector` implements these steps on keyframes every 5th frame (2 Hz).
+
+Gao states the same normalisation with a different number: a loop is suspected when the score exceeds 3 times the
+score against the previous keyframe [@gao2021slam, pdf p. 273], that is $\eta > 3$, ten times DBoW2's $\alpha$. The lab
+measures where true loops sit. At 2 Hz with the EuRoC vocabulary, the median $\eta$ of a correct best match on KITTI 00
+is {{< var ch15.eta_true_med >}}, and {{< var ch15.eta_true_gt3 >}} of {{< var ch15.eta_true_n >}} correct matches
+exceed 3. Gao's threshold would accept almost nothing on this data, and DBoW2's accepts almost everything: on the
+smoke stretch, the $\eta$ of pairs more than 50 m apart has median 0.68, and every one of them passes 0.3
+(`ledger.md`, P1). A vocabulary of $10^5$ words lowers that median to 0.47. $\alpha$ is a number on a scale set by the
+vocabulary, and it does not travel with the paper.
+
+::: {.callout-tip}
+## Predict before you run
+
+KITTI 00 at 2 Hz has {{< var ch15.n_pos5 >}} queries with a revisit. At $\alpha = 0.3$, $k = 3$ and no verification,
+how many loops will the detector accept, and how many of them are real? Write down a guess from the median $\eta$ of
+unrelated pairs above, then read the left column of @tbl-place-dp.
+:::
+
+| step at $\alpha = 0.3$, $k = 3$ | accepted | true | precision | recall |
+|---|---:|---:|---:|---:|
+| islands and temporal consistency | {{< var ch15.dp_temporal_acc >}} | {{< var ch15.dp_temporal_tp >}} | {{< var ch15.dp_temporal_prec >}} | {{< var ch15.dp_temporal_rec >}} |
+| then geometric verification | {{< var ch15.dp_temporal_gv_acc >}} | {{< var ch15.dp_temporal_gv_tp >}} | {{< var ch15.dp_temporal_gv_prec >}} | {{< var ch15.dp_temporal_gv_rec >}} |
+
+: DBoW2's default working point on KITTI 00 at 2 Hz with the EuRoC vocabulary. {#tbl-place-dp}
+
+## Geometric verification {#sec-place-gv}
+
+A bag of words ignores where features are, so two images of different streets with the same kinds of corners can
+score high. Gao names the two remedies, a temporal check and a spatial one that estimates the motion between the two
+images [@gao2021slam, pdf p. 273]. DBoW2 accepts a candidate when RANSAC finds a fundamental matrix supported by at
+least 12 correspondences [@galvezlopez2012dbow, pdf p. 3]. Here the correspondences are ORB matches that pass the
+ratio test (@sec-ratio), and the model is chapter 09's essential matrix by the eight-point algorithm inside RANSAC with
+a 1 px epipolar threshold (@sec-ransac), accepted with at least 12 inliers.
+
+Check V1 asks OpenCV's `findEssentialMat` the same question on the same matches. They decide alike on
+{{< var ch15.v1_agree >}} % of {{< var ch15.v1_n >}} verified candidates, short of the 95 % asked. Every disagreement
+in the smoke run went one way: OpenCV, with the five-point solver, finds 12 inliers on pairs that are not revisits and
+the eight-point RANSAC does not (`ledger.md`, V1). Real images of unrelated streets still share structure without
+parallax (road, horizon, far buildings), and a five-point sample fits it more easily than an eight-point one. The rule
+"12 inliers" belongs to the solver it was written for.
+
+The verified detector at $\alpha = 0.3$ still accepts {{< var ch15.dp_temporal_gv_acc >}} loops of which
+{{< var ch15.dp_temporal_gv_tp >}} are true (@tbl-place-dp). Some of the "false" ones are not wrong views: on the
+smoke stretch, two of four were the same street seen from 8.8 m and 9.3 m with 107 and 21 inliers, beyond the 4 m
+label radius. A label rule and a geometric check answer different questions, "same position" and "overlapping view",
+and a detector built on images answers the second.
+
+![Left: precision against recall when each query accepts its best match above a threshold, every frame of KITTI 00,
+for the bag of words with each vocabulary and for Scan Context with 50 ring-key candidates. Right: DBoW2's detector at
+2 Hz, the normalised score alone (solid), with islands and temporal consistency (dashed, one marker per $\alpha$), and
+then verified (dotted); the markers at $\alpha = 0.3$ are labelled.](figures/pr.png){#fig-place-pr}
+
+## LiDAR place recognition with Scan Context {#sec-place-sc}
+
+A Velodyne scan gives metric structure that does not depend on light, and structural aliasing (two places with the
+same layout of walls and road) becomes the main failure [@carlone2026handbook, pdf p. 253]. Scan Context describes a
+scan by a polar grid around the sensor: $N_r$ rings of $L_{\max}/N_r$ m by $N_s$ sectors of $2\pi/N_s$, each bin
+holding the largest height of its points, 0 when empty [@kim2018scancontext, pdf p. 3, eqs. 1 to 4]. The paper uses
+$N_r = 20$, $N_s = 60$ and $L_{\max} = 80$ m [@kim2018scancontext, pdf p. 5]. KITTI's Velodyne sits 1.73 m above the
+road, so `place.scan_context` adds 1.73 m to $z$ and the road lands near 0.
+
+Two scans of one place taken with different headings have the same rings and rotated sectors. The distance therefore
+compares columns, the $N_r$-vectors of one sector, by cosine, and takes the best of all column shifts
+[@kim2018scancontext, pdf p. 4, eqs. 5 to 7]:
+
+$$
+d(I^q, I^c) = \frac{1}{N_s} \sum_{j=1}^{N_s} \left(1 - \frac{c^q_j \cdot c^c_j}{\lVert c^q_j \rVert\, \lVert c^c_j \rVert}\right),
+\qquad D = \min_n d(I^q, I^c_n), \quad n^\star = \arg\min_n d(I^q, I^c_n) .
+$$ {#eq-sc-dist}
+
+The paper does not say what the cosine of an empty column is; `place.sc_distance` sets it to 0, so an empty column
+costs 1. Its library computes all 60 shifts at once by FFT along the sectors, and check S1 compares it with the sums of
+@eq-sc-dist written as loops. The shift is the yaw between the scans at 6° resolution, which the paper offers as a
+start for ICP [@kim2018scancontext, pdf p. 4]; the Handbook calls a descriptor that recovers it pose-aware
+[@carlone2026handbook, pdf p. 254]. The sign is easy to get backwards: if the query's sector $j$ matches the
+candidate's sector $j + n^\star$, a direction $\theta$ in the query is $\theta + n^\star \cdot 6°$ in the candidate,
+so the rotation that maps candidate points into the query frame is $-n^\star \cdot 6°$. A scan rotated by +36° is found
+at $n^\star = 54$, which `place.shift_to_yaw` turns into +36° (check S1). That test fixed the sign before the
+first run; without it, every ICP below would have started 2 $n^\star$ sectors from the answer.
+
+Comparing every pair with 60 shifts is slow, so the search runs in two phases. The ring key, the share of occupied
+bins in each ring, does not depend on heading; the 50 nearest ring keys are the candidates, and only they get the full
+distance [@kim2018scancontext, pdf p. 4, eqs. 8 to 10; p. 5]. On the {{< var ch15.n_pos >}} queries with a revisit,
+an exhaustive search finds a closer frame than the shortlist does {{< var ch15.sc_shortlist_miss >}} times.
+
+### A 3 × 4 Scan Context by hand {#sec-sc-by-hand}
+
+Take three rings and four sectors. The query has columns $q_1 = (2, 1, 3)$, $q_2 = (0, 1, 0)$, $q_3 = (1, 0, 0)$,
+$q_4 = (0, 0, 2)$. The candidate is the same place turned by one sector, with one bin changed by a parked car: its
+columns are $c_1 = (0, 0, 2)$, $c_2 = (2, 1, 3)$, $c_3 = (0, 1, 0)$, $c_4 = (1, 0, 1)$. At shift $n = 1$, column $j$ of
+the query meets column $j + 1$ of the candidate. Three pairs are identical, with cosine 1; the fourth,
+$q_3 = (1, 0, 0)$ against $c_4 = (1, 0, 1)$, has cosine $1/\sqrt 2 = 0.7071$. So
+$d_1 = 1 - (3 + 0.7071)/4 = 0.0732$. At $n = 0$ the cosines are $6/(2\sqrt{14}) = 0.8018$, $1/\sqrt{14} = 0.2673$, 0 and
+$2/(2\sqrt 2) = 0.7071$, and $d_0 = 0.5560$. Shifts 2 and 3 give 0.7327 and 0.6301, so $n^\star = 1$ and $D = 0.0732$.
+The ring keys are $(0.5, 0.5, 0.5)$ and $(0.5, 0.5, 0.75)$: the car shows in the key as well. With four sectors of
+90°, the yaw that maps the candidate into the query is $-90°$.
+
+```python
+q = np.array([[2, 0, 1, 0], [1, 1, 0, 0], [3, 0, 0, 2]], float)     # rows are rings, columns sectors
+c = np.array([[0, 2, 0, 1], [0, 1, 1, 0], [2, 3, 0, 1]], float)
+d, n = place.sc_distance(q, c)
+print(f"D = {float(d):.4f} at shift {n}, yaw {np.degrees(place.shift_to_yaw(n, ns=4)):.0f} deg")
+```
+
+```
+D = 0.0732 at shift 1, yaw -90 deg
+```
+
+The shift-3 value is where the lab's check H2 failed: it was written as 0.6302 before the first run, from cosines
+rounded to four places and then a mean rounded again. Computed exactly, $1 - (5/\sqrt{28} + 2/\sqrt{14})/4 = 0.63014$,
+and the code agrees to $10^{-12}$ (H2b, post hoc). H2 stays failed as written.
+
+## Images against the Velodyne on KITTI 00 {#sec-place-curves}
+
+::: {.callout-tip}
+## Predict before you run
+
+Scan Context sees 360° and does not care about light; the camera sees about 80° ahead. KITTI 00 revisits its streets
+in the same direction [@kim2018scancontext, pdf p. 5]. Before reading @tbl-place-r100, guess which has the higher
+recall at 100 % precision, and whether training the vocabulary on KITTI 00 itself helps the images by more or less
+than 0.05.
+:::
+
+| detector, best match per query, every frame | recall at 100 % precision |
+|---|---:|
+| bag of words, EuRoC vocabulary | {{< var ch15.r100_img_euroc >}} |
+| bag of words, KITTI 00 vocabulary | {{< var ch15.r100_img_kitti >}} |
+| Scan Context, 50 ring-key candidates | {{< var ch15.r100_sc >}} |
+| normalised score $\eta$ at 2 Hz, EuRoC vocabulary | {{< var ch15.r100_eta5 >}} |
+
+: Recall at 100 % precision on KITTI 00, {{< var ch15.n_pos >}} queries with a revisit at 10 Hz,
+{{< var ch15.n_pos5 >}} at 2 Hz. {#tbl-place-r100}
+
+Scan Context finds {{< var ch15.r100_sc >}} of the revisits before its first false acceptance, the bag of
+words {{< var ch15.r100_img_euroc >}} with the EuRoC vocabulary (@fig-place-pr). The strictest false acceptance sets
+that recall, and its distance says what kind of error it is: {{< var ch15.first_fp_euroc >}} m between query and
+retrieved frame for the images and {{< var ch15.first_fp_sc >}} m for Scan Context. The image's first false
+acceptance is a view of the same street a little beyond the 4 m radius, which a reference 1 to 2 m inconsistent at
+revisits cannot settle, and after it the image curves stay near precision 1 until most revisits are found
+(@fig-place-pr). Scan Context's is a different street, query frame {{< var ch15.first_fp_sc_q >}} on a straight road
+that @sec-place-false comes back to. Recall at 100 % precision is decided by one case, so read it beside the curve.
+
+Training the vocabulary on KITTI 00 itself gives {{< var ch15.r100_img_kitti >}}, a difference below the
+{{< var ch15.mde_q >}} that {{< var ch15.n_pos >}} independent queries could resolve, and the queries are far from
+independent. On this sequence the vocabulary's source does not show, which matches Gálvez-López and Tardós's remark
+that one vocabulary sufficed for all their datasets [@galvezlopez2012dbow, pdf p. 7]. The normalised score at 2 Hz
+does worse at the strict end ({{< var ch15.r100_eta5 >}}): dividing by the previous keyframe's score raises queries
+whose previous score happens to be low, and the strictest of those are wrong.
+
+The interactive figure shows both similarity matrices on every 15th frame and moves one threshold. Cells above the
+threshold are dark; the point on the right is the precision and recall the threshold gives over all queries.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+sim = FileAttachment("data/simmat.json").json()
+viewof modality = Inputs.radio(["image", "lidar"], {value: "lidar", label: "sensor"})
+viewof thr = Inputs.range([0, 1], {value: 0.75, step: 0.005, label: "threshold on similarity"})
+```
+
+```{ojs}
+//| echo: false
+pick = sim[modality]
+k = pick.m.length
+cells = pick.m.flatMap((row, i) => row.map((v, j) => ({i: i * sim.sub, j: j * sim.sub, v, on: v >= thr && j * sim.sub <= i * sim.sub - sim.gap})))
+acc = pick.score.map((s, q) => [s >= thr, pick.correct[q]]).filter(d => d[0])
+tp = acc.filter(d => d[1] === 1).length
+prec = acc.length ? tp / acc.length : 1
+rec = tp / sim.n_pos
+Plot.plot({
+  width: 680, height: 380, marginLeft: 55,
+  x: {label: "database frame"}, y: {label: "query frame"},
+  color: {type: "linear", range: ["white", "#191919"]},
+  caption: `${modality}: ${acc.length} queries accepted, ${tp} correct; precision ${prec.toFixed(3)}, recall ${rec.toFixed(3)}`,
+  marks: [
+    Plot.cell(cells.filter(d => d.j <= d.i - sim.gap), {x: "j", y: "i", fill: d => d.on ? 1 : 0.15 * Math.max(0, d.v), inset: 0}),
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Similarity of every 15th frame of KITTI 00 to the earlier frames it may match, images (L1 score, EuRoC vocabulary)
+and Scan Context (1 - distance). Revisits are the dark streaks below the diagonal; the HTML book lets a threshold be
+moved and shows the precision and recall it gives.](figures/simmat.png){#fig-place-simmat}
+:::
+
+## A false loop in a repeated street {#sec-place-false}
+
+The most confident image retrieval that is plainly wrong, more than 30 m from its query, is frame
+{{< var ch15.fail_i >}} returning frame {{< var ch15.fail_j >}}, {{< var ch15.fail_d >}} m away
+(@fig-place-failure). Both images are residential streets with trees on the left, parked cars and house fronts: the
+same kinds of corners in different places, which is what a bag of words cannot tell apart [@gao2021slam, pdf p. 273].
+Its score is {{< var ch15.fail_s >}} ($\eta$ = {{< var ch15.fail_eta >}}). It ranks {{< var ch15.fail_rank >}} among
+the best matches of all queries, below {{< var ch15.fail_tp_above >}} correct ones, so a threshold loose enough to
+accept it accepts most revisits too; that is where precision starts to fall in @fig-place-pr.
+
+![The most confident far false retrieval of the bag of words. Left: query frame {{< var ch15.fail_i >}}. Middle: the
+frame it retrieved. Right: where the two lie on KITTI 00 (ground truth).](figures/failure.png){#fig-place-failure}
+
+Verification stops it. The two images share {{< var ch15.fail_gv_m >}} ratio-test matches, the eight-point RANSAC
+finds no consensus of eight, and OpenCV finds {{< var ch15.fail_gv_cv >}} inliers, under 12. Scan Context puts the two
+scans {{< var ch15.fail_sc_d >}} apart, far above any threshold used here. In a pipeline with verification this loop
+never reaches the back end.
+
+Suppose it did. ICP between the two Velodyne scans, started at the Scan Context yaw, converges with
+{{< var ch15.fail_icp_fit >}} % of the source points within 1 m of a target point, and returns a confident relative
+pose between keyframes {{< var ch15.fail_ka >}} and {{< var ch15.fail_kb >}} of chapter 14's KITTI 00 pose graph
+({{< var ch15.be_nloops >}} true loop closures). Least squares folds the map: it ends {{< var ch15.be_ate_l2 >}} m RMS
+from the ground truth, against {{< var ch15.be_xs_ate >}} m for the outlier-free optimum $X^\star$, with the false
+closure left at $\chi^2$ = {{< var ch15.be_chi2_l2 >}}. GNC with
+truncated least squares gives the closure weight {{< var ch15.be_w_gnc >}}, PCM leaves it out of its clique, and both
+end {{< var ch15.be_dev_gnc >}} m from $X^\star$, dropping {{< var ch15.be_gnc_trej >}} and
+{{< var ch15.be_pcm_trej >}} true closures, the same as for chapter 14's synthetic false closure (@tbl-robust-fold).
+
+The LiDAR has its own repeated street, and it is the one that sets Scan Context's recall at 100 % precision. In the
+merge of @sec-place-sessions, Scan
+Context accepted keyframes at frames {{< var ch15.alias_a >}} and {{< var ch15.alias_b >}}, {{< var ch15.alias_d >}} m
+apart, at distance {{< var ch15.alias_sc >}}, inside the threshold tuned on the first session. They lie on one long
+straight road, and the neighbouring keyframes matched the same way, a group of false loops that agree with each other:
+{{< var ch15.m_false >}}. ICP between the two scans converges with {{< var ch15.alias_fit >}} % of points matched,
+because the road has the same cross-section along its length, house fronts on one side and a hedge on the other
+(@fig-place-alias), the structural aliasing the Handbook describes [@carlone2026handbook, pdf p. 253]. The four loops
+are consistent with each other, the grouped case of @sec-robust-sources, and GNC-TLS still rejects all of them: against the
+odometry along the road, each asks for a jump of more than 100 m; the one false loop it keeps is the 4.0 m pair, which is
+a correct place by any standard but the label's.
+
+![LiDAR aliasing on a straight road: frames {{< var ch15.alias_a >}} (left) and {{< var ch15.alias_b >}} (right),
+{{< var ch15.alias_d >}} m apart, camera images on top and their Scan Contexts below (rings up, sectors across, darker
+is taller).](figures/lidar-alias.png){#fig-place-alias}
+
+## Learned descriptors such as NetVLAD [P] {#sec-place-netvlad}
+
+The descriptors so far were designed by hand. NetVLAD learns one. It starts from VLAD, which, unlike a bag of words
+that counts how many descriptors fall into each word, sums for each cluster $k$ the residuals of the descriptors
+assigned to it [@arandjelovic2016netvlad, pdf p. 3, eq. 1]:
+
+$$
+V(j, k) = \sum_{i=1}^{N} a_k(x_i)\,\big(x_i(j) - c_k(j)\big) ,
+$$ {#eq-netvlad}
+
+with $a_k(x_i) = 1$ for the nearest centre and 0 otherwise, then normalises each column and the whole. The hard
+assignment is not differentiable, so NetVLAD replaces it by a softmax over $w_k^\top x_i + b_k$ and learns $w_k$, $b_k$
+and $c_k$ separately [@arandjelovic2016netvlad, pdf p. 4, eqs. 3 and 4], on top of convolutional features. The
+training data are street-view panoramas whose GPS positions are known only roughly, so the loss is weakly supervised:
+images within 10 m are potential positives and images beyond 25 m are negatives [@arandjelovic2016netvlad, pdf p. 11].
+This chapter does not run NetVLAD: the trained weights are a download of hundreds of megabytes under a licence that was
+not checked here, and the section is marked [P] for that reason. What carries over from the lab is the measurement: a
+learned global descriptor is a different $s(v_A, v_B)$, and it is judged by the same labels, the same precision-recall
+curve and the same threshold-transfer question as the bag of words.
+
+## Relocalisation after a tracking loss {#sec-place-reloc}
+
+When tracking fails, the system has a map and no pose. Relocalisation is place recognition followed by an
+absolute pose: ORB-SLAM3 tries it in every map of its Atlas before starting a new map [@campos2021orbslam3, pdf p. 5].
+The lab induces a loss at frame 1000 and drops 30 frames. The map is every 5th frame before 1000, each keyframe with
+its ground-truth pose (so that the measurement is the relocalisation alone) and with 3D points from its stereo pair:
+ORB matched along the rectified row, depth $f b / \text{disparity}$. Each lost frame queries the map's bags of words,
+takes the three best keyframes, matches its ORB descriptors to their points, and solves PnP by RANSAC with a 2 px
+threshold (OpenCV), accepting at least 30 inliers, then refines with chapter 09's Gauss-Newton (@sec-pnp). The two
+refinements agree to {{< var ch15.r2_dt_mm >}} mm (check R2).
+
+::: {.callout-tip}
+## Predict before you run
+
+The car drives forward about a metre per frame, and every map keyframe is behind it. Before reading on, guess how far
+from the last keyframe relocalisation still lands within 0.5 m.
+:::
+
+{{< var ch15.rl_ok_all >}} of {{< var ch15.rl_n >}} lost frames are relocalised at all, with a median position error
+of {{< var ch15.rl_et_med >}} m; of the {{< var ch15.rl_near >}} within 10 m of the last keyframe,
+{{< var ch15.rl_good_near >}} lands within 0.5 m and 1°, and the furthest frame within 0.5 m is
+{{< var ch15.rl_dmax_ok >}} m from it (@fig-place-reloc). Check R1 asked for 90 %. Two tests in the ledger found why.
+The stereo depths agree with the Velodyne (median ratio 1.001), so the map is right. Against the last keyframe
+directly, the error is a few centimetres for the first three frames and over a metre from the fourth; by then the
+PnP inliers lie 74 to 97 m away, where half a pixel of disparity is several metres of depth. Near structure has grown
+in the image and no longer matches, distant points fix the rotation and leave the translation along the road free.
+The bag of words adds the second failure: after five frames the nearest keyframe drops out of the top three.
+
+![Relocalisation of the 30 frames after an induced loss at frame 1000: position error against distance from the last
+map keyframe; crosses were not relocalised (at least 30 PnP inliers). Dotted: the 0.5 m and 10 m of check
+R1.](figures/reloc.png){#fig-place-reloc}
+
+A map keyframe that faces the current view from in front, as on a revisit, avoids the first failure. The lab placed
+the loss on a single pass because at a revisit the ground truth's own 1 to 2 m inconsistency would hide errors of the
+size R1 tests.
+
+## Multi-session maps {#sec-place-sessions}
+
+ORB-SLAM3's Atlas keeps several disconnected maps; when place recognition matches the active map to a stored
+one, the two are merged into one [@campos2021orbslam3, pdf pp. 5 to 6], after the relative transformation has been
+estimated and verified in a local window [@campos2021orbslam3, pdf p. 9] and refined with bundle adjustment and a pose
+graph [@campos2021orbslam3, pdf p. 10]. The lab does the same on poses. KITTI 00 is cut in half by frame: session A
+is frames 0 to 2269, session B the rest, keyframes every 10th frame ({{< var ch15.n_kf_A >}} and
+{{< var ch15.n_kf_B >}}). Each session has odometry with chapter 14's noise (5 cm and 0.002 rad per keyframe), and
+session B is dead-reckoned in its own frame, starting at the identity: nothing says where B is relative to A.
+
+Loops come from Scan Context between keyframes, any earlier keyframe of either session, accepted at a distance
+threshold tuned on session A alone: {{< var ch15.tau_merge >}}, the loosest value with no false acceptance among A's
+queries (recall {{< var ch15.tau_recall_A >}} on A). Each accepted loop is measured by ICP between the two scans,
+started at the Scan Context yaw. {{< var ch15.m_loops >}} loops are accepted, {{< var ch15.m_inter >}} of them between
+the sessions, of which {{< var ch15.m_inter_true >}} are true revisits by the 4 m rule. The first inter-session loop
+anchors B: with $X_{A,i}$ and $X_{B,j}$ the two poses in their own session frames and $Z_{ij}$ the ICP measurement,
+
+$$
+T_{AB} = X_{A,i}\, Z_{ij}\, X_{B,j}^{-1}
+$$ {#eq-place-anchor}
+
+puts all of B into A's frame. The anchor is {{< var ch15.anchor_et >}} m and {{< var ch15.anchor_er >}}° off at B's
+first keyframe, because B's drift up to the shared place is carried back to its start. With every loop in one graph
+and GNC-TLS on the loops (@sec-robust-gnc), the merged trajectory is {{< var ch15.m_ate >}} m RMS from ground truth
+with no alignment, against {{< var ch15.m_ate_init >}} m for the anchored dead reckoning (check M1, 3 m). GNC rejects
+{{< var ch15.m_rej >}} loops, {{< var ch15.m_rej_true >}} of them true. The same graph with every detected loop
+replaced by its ground-truth relative pose reaches {{< var ch15.m_ate_oracle >}} m, so the ICP measurements cost
+nothing measurable here; chapter 14's single-session graph with ground-truth loops at every revisit is
+{{< var ch15.be_xs_ate >}} m. The ICP loops differ from the ground truth's relative poses by {{< var ch15.m_icp_vs_gt_med >}} m
+in the median, about the reference's own inconsistency at revisits.
+
+![Two sessions of KITTI 00 before and after merging. Left: session A dead-reckoned from the true start, session B in its
+own frame. Right: both after anchoring and GNC-TLS over the Scan Context loops, inter-session loops drawn between
+them, ground truth in grey.](figures/merge.png){#fig-place-merge}
+
+Check M2 asked that every inter-session loop be a true revisit; one is not, and it lies exactly at the label's edge
+({{< var ch15.m_false >}} lists all false loops; the inter-session one is the pair at 4.0 m). A test listing every
+accepted loop with its ground-truth distance found it (`ledger.md`, M2). It is a correct match by any standard but the
+label's, and inside the band where the reference itself is uncertain.
+
+## Lab {#sec-place-lab}
+
+`validate.py` runs everything above on all {{< var ch15.n_frames >}} frames of KITTI 00 (images, Velodyne,
+ground truth) and EuRoC V2_01 to V2_03 for the independent vocabulary. The smoke run uses frames 0 to 1699, which hold
+one revisit, and the same code. The full run took {{< var ch15.run_min >}} min on 24 worker processes and raised
+{{< var ch15.warnings >}} warnings. Checks: {{< var ch15.status >}}. The checks were written in `validate.py` before the
+first run; after the smoke run two things changed, neither a check nor a threshold: H2b was added, and the
+verification of DBoW2's candidates was made parallel (it had taken 500 s).
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| L1 | revisit count, Kim's rule | Kim and Kim's Table I, 790 [@kim2018scancontext, pdf p. 5] | 10 % | pass |
+| H1 | tf-idf example | hand calculation | $5 \cdot 10^{-5}$ | pass |
+| H2 | 3 × 4 Scan Context example | hand calculation | $5 \cdot 10^{-5}$ | fail |
+| H2b (post hoc) | the same | exact expressions | $10^{-12}$ | pass |
+| B1 | inverted-index score | @eq-bow-l1 written directly | $10^{-6}$ | pass |
+| S1 | FFT distance and shift | the paper's sums as loops; a scan rotated by 36° | $10^{-9}$ | pass |
+| V1 | verification decisions | OpenCV `findEssentialMat` | 95 % alike | fail |
+| P1 | DBoW2's working point | 100 % precision [@galvezlopez2012dbow, pdf p. 7] | no false loop | fail |
+| P2 | its recall | 30 to 40 % [@campos2021orbslam3, pdf p. 9] | 0.25 to 0.45 | fail |
+| F1 | a false retrieval more than 30 m away | ground-truth labels | exists | pass |
+| BE1 | GNC-TLS and PCM on that loop | ground-truth labels | rejected by both | pass |
+| R1 | relocalisation within 10 m | ground-truth poses | 90 % within 0.5 m, 1° | fail |
+| R2 | Gauss-Newton PnP | OpenCV `solvePnP` | 1 cm, 0.01° | pass |
+| M1 | merged map | ground truth | 3.0 m RMS | pass |
+| M2 | inter-session loops | ground-truth labels | all true | fail |
+
+: Checks of the chapter 15 lab, outcomes of the full run. {#tbl-place-checks}
+
+The P checks failed with numbers far from their bands: at $\alpha = 0.3$ the verified detector accepts
+{{< var ch15.dp_temporal_gv_acc >}} loops, {{< var ch15.dp_temporal_gv_tp >}} true, recall
+{{< var ch15.dp_temporal_gv_rec >}}. The recall is high and the precision is not because the threshold accepts
+nearly every query (@sec-place-temporal); the papers' numbers hold for their vocabulary, not for this one.
+
+`exercise.py` holds three functions with their bodies removed: `bow` (@eq-bow-tfidf), `l1_score` (@eq-bow-l1) and
+`sc_distance` (@eq-sc-dist). It prints your score for the hand example ({{< var ch15.ex_s_hand >}}), your score for the
+false image loop from the word ids the lab saved ({{< var ch15.fail_s >}}), and Scan Context's recall at 100 %
+precision on frames 0 to 1699 with your distance inside the two-phase search ({{< var ch15.ex_sc_r100 >}}), beside the
+book's. With `--reference` it prints "all agree". If the hand score is right and the real one is not, look at the
+normalisation: the vector must sum to 1 before the score. If the Scan Context recall is close but lower, look at empty
+columns, whose cosine is 0 here, and at the direction of the roll.
+
+## When your numbers disagree {#sec-place-disagree}
+
+Most failures in this lab looked like broken code and were a number used out of its context. The test that
+separated the causes was the same each time: list the cases the check counted against, with the quantity the label
+rests on (the ground-truth distance, the inlier depth, the score of unrelated pairs) next to each, and read the list
+before changing anything. The entries are from `ledger.md`.
+
+A detector's precision falls far below the paper's at the paper's threshold. Measure the score on pairs that are
+certainly unrelated, say more than 50 m apart, and compare its distribution with the threshold. Here the normalised
+score of such pairs had median 0.68 against $\alpha = 0.3$, so the threshold rejected nothing. A threshold is a point on
+a scale that the vocabulary, the feature count and the frame rate set; move it by measuring that scale on held-out
+data, never by copying it.
+
+Two implementations of one check disagree on a share of cases. List the disagreements and look at which way each goes.
+All of V1's went one way, OpenCV accepting pairs that are not revisits; then run both on matches known to be
+unrelated. A minimal solver of five points finds a consensus of 12 by chance more often than one of eight, so "12
+inliers" is a property of the solver as much as of the images.
+
+A label calls a detection false. Print the ground-truth distance of each false detection before blaming the detector.
+M2's one false loop lay at 4.0 m, and two of the smoke run's false verified loops were 9 m apart with a hundred
+inliers. When the reference is 1 to 2 m inconsistent at revisits, a detection within a few metres of the label radius
+is not evidence about the detector.
+
+A pose estimate is wrong although the solver agrees with a second solver. Check the inputs it was given: here the
+stereo depths against the Velodyne (they agreed), then the depth of the points that survived as inliers. All of them
+were 74 m and more away, which fixes rotation and leaves translation along the view free. Agreement between two
+solvers says the minimisation is right, not that the problem was well posed.
+
+A hand value disagrees in the fourth decimal. Recompute it without intermediate rounding before suspecting the code;
+H2's value had been rounded twice.
+
+A direction comes out with the wrong sign. Rotate real data by a known angle and see what comes back. The Scan Context
+shift is the column offset at which the candidate matches the query, and the yaw that maps the candidate into the query
+is its negative; the 36° test fixed the sign before the first run, and the merge, which queries with the newer scan,
+needed it negated once more.
+
+## Where this stops {#sec-place-stops}
+
+The first assumption to break is that one similarity threshold holds everywhere: on KITTI 00 the score of
+unrelated images and the score of true revisits overlap at every threshold the papers give, and a single straight road
+fooled Scan Context with a group of mutually consistent loops. Each time, the map was saved by a second test after the
+detector, geometric verification for images and chapter 14's GNC and PCM for poses; @sec-robust-backends measured
+how far those go when the false loops agree with each other. The second assumption is a fixed scene: every map here was
+built and queried within one day's drive, and the seasonal and lighting changes that learned descriptors are trained
+for are not on this data. The closest source read for this chapter is Gálvez-López and Tardós's DBoW2 paper
+[@galvezlopez2012dbow, pdf pp. 2 to 7], which builds the vocabulary, the normalised score, islands and temporal
+consistency, and tunes them on separate data. This chapter rebuilds the same pipeline with a small vocabulary and
+measures on KITTI 00, against labels from ground-truth positions, that its threshold and its 12-inlier rule do not
+transfer, and then runs Scan Context, relocalisation and a two-session merge against the same labels.
+
+## Exercises
+
+1. Before running anything: with $N_s = 120$ sectors instead of 60, will Scan Context's recall at 100 % precision
+   on frames 0 to 1699 go up or down? Work out what changes in the shift resolution and in the noise of each column,
+   then change `ns` and measure
+2. Replace the 4 m label radius by 8 m. Predict how many of the false acceptances in @fig-place-pr become true and how
+   the recall at 100 % precision of the images moves, then rerun the labels and the curves
+3. Measure the median normalised score $\eta$ of pairs more than 50 m apart at 2 Hz, and set $\alpha$ to its 99.9th
+   percentile. Predict DBoW2's precision and recall at that $\alpha$ before running the detector
+4. In the verification, require 12 inliers for the eight-point RANSAC and 20 for OpenCV's five-point solver. Predict
+   whether V1's agreement passes 95 %
+5. Induce the tracking loss at frame 3500, on the second pass of a street, and relocalise against keyframes of the first
+   pass. Predict whether R1 passes, and say what part of the error the ground truth's inconsistency at revisits can
+   account for
+6. Anchor session B with the inter-session loop that has the most ICP inliers instead of the first one. Predict the
+   anchor error and whether the merged ATE changes
