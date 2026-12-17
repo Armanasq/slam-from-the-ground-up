@@ -1,0 +1,60 @@
+## Chapter 13: factor graphs, pose graphs and incremental smoothing
+
+### R1 fails on manhattan (first smoke run, 2026-12-17)
+
+- What failed: R1 required `gtsam.readG2o` to return no vertices for a file that has none (manhattan, M3500). It
+  returned 3500. Measurements, keys and information matrices agreed (3.5e-18, 2.2e-16 relative)
+- Test that found the cause: `scratch/ch13-fail/t_r1.py` printed the counts (factors 5453 = 5453, key mismatches
+  0, values 3500). GTSAM 4.2's `dataset.cpp` (lines 536 to 541, read) inserts a vertex for every edge endpoint of a
+  pure-odometry file, composing the measurements from the identity. The check's expectation was wrong, not the reader
+- Post hoc: R1b compares those vertices with `graph.odometry_chain`
+- Status: open (R1 stays failed until the course owner decides)
+
+### B3 fails on all four benchmarks (first smoke run, 2026-12-17)
+
+- What failed: slamkit's `exact=False` Gauss-Newton and GTSAM's `GaussNewtonOptimizer`, both from slamkit's exact
+  optimum, differed by 6e-4 m (intel), 5e-3 m (manhattan), 4e-4 (sphere2500) and 1e-5 m (parking-garage), against a
+  threshold of 1e-6; KITTI A passed at 1.0e-6 m
+- Tests that found two causes:
+  - `ch13-fail/t_b3_iters.py`: GTSAM's optimizer ran one iteration and stopped with "error increased". From the
+    exact optimum the approximate step raises the cost, and GTSAM's convergence test treats a rise as convergence.
+    `ch13-fail/t_b3.py` ran GTSAM one iteration per optimizer call: on sphere2500 the two fixed points then agree to
+    2.7e-13
+  - `ch13-fail/t_b3_chart.py`: GTSAM 4.2's Pose2 `BetweenFactor` residual is (x, y, theta) of Z^-1 Ti^-1 Tj, equal to
+    it to 1e-16 on random poses and different from Log by up to 0.5; Pose3's is Log. Source: `Pose2.cpp`,
+    `ChartAtOrigin::Local`, lines 111 to 121 (read at tag 4.2.0). On SE(2) GTSAM minimises a different cost, so B3's
+    expectation was wrong there too
+- Post hoc: B3b runs GTSAM without the early stop and gives slamkit GTSAM's Pose2 residual
+- Status: open
+
+### A measurement that looked wrong: online iSAM2 worse than dead reckoning (smoke, seed 0)
+
+- Not a check. In the smoke run the online iSAM2 error (9.12 m RMS) exceeded dead reckoning (7.47 m), and the
+  smoothed error (7.48 m) did not improve on it
+- Test: `ch13-fail/t_online.py`. At each loop closure the dead-reckoned pose of the revisited frame was further from
+  the truth than the dead-reckoned current pose (6.60 m against 4.66 m at 382 to 2432); the closure ties the present
+  to the worse estimate. Over 20 other seeds the smoothed error is below dead reckoning in 20 of 20 (mean 4.03 m
+  against 11.37 m), the online error in 20 of 20 (6.72 m). Seed 0 is an unlucky draw, not a bug
+- Action: validate.py reports the 20-seed means beside seed 0
+
+### Design error found before the full run: the 1000-frame lag
+
+- Not a check. The text said a lag of 1000 frames reaches most loop closures. `ch13-fail/t_spans.py`: on the full
+  graph B only 8 of 42 loop closures span less than 1000 frames (spans 932 to 4449), and none in the smoke cut. The
+  text was corrected to the measured count
+
+### I2 fails in the full run (2026-12-17)
+
+- What failed: the log-log slope of a batch Levenberg-Marquardt solve per step, warm-started from iSAM2's estimate,
+  was 0.60 against a bound of at least 0.7 (iSAM2's slope, -0.00, passed). The smoke run had passed at 0.73
+- Tests that found the cause: `ch13-fail/t_i2.py` timed one linearise + eliminate of the graph so far at the same 25
+  steps: slope 1.00. `ch13-fail/t_i2b.py` repeated validate.py's measurement with the LM iteration count: from step
+  87 to step 1470 LM made 0 iterations, because iSAM2's estimate of a chain without loop closures is already the
+  optimum, and LM spent its time on rejected trial solves while raising its damping (about thirteen solves by the time ratio) (77 ms at step 1470
+  against 5.8 ms for one solve); after the first loop closure it makes one or two iterations (14 ms at step 1774). The
+  measured quantity was LM's rejection loop, not the cost of a batch solve, and its count changes by about ten times
+  across the range
+- Three full runs gave batch LM slopes of 0.60, 0.54 and 0.69, all below the bound; the slope of one linearise +
+  eliminate was 1.00 (test), 0.96 and 1.13
+- Post hoc: I2b checks the slope of one linearise + eliminate against I2's bound
+- Status: open
