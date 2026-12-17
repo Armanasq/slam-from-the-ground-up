@@ -1,0 +1,615 @@
+
+# Features and matching {#sec-features}
+
+::: {.callout-warning appearance="simple"}
+## Open check in this chapter
+
+Status of this chapter's lab: {{< var ch08.status >}}. See the lab section and `ledger.md`. The failed check asked the tracker to recover a
+known subpixel shift to 0.02 px; it reaches {{< var ch08.k2_median >}} px, and a test traced the remainder to the
+bilinear image model that OpenCV's tracker shares (@sec-klt-checks). Every check of the detectors, the matcher, the
+labels and the tracker's precision passes.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- compute Harris and Shi-Tomasi responses from the structure tensor and say what the smaller eigenvalue buys a tracker
+- explain FAST, ORB's orientation and rBRIEF, and spread keypoints over an image
+- match descriptors with brute force, the ratio test and a cross-check, and track corners with Lucas-Kanade
+- label every match right or wrong from ground-truth geometry, and say for which image pairs that label holds
+- measure a matcher by precision and recall, and find where it fails on your own data
+:::
+
+## What a good feature is, and who decides
+
+Every visual front end from chapter 09 on starts from pairs of pixels that are claimed to show the same point. Gao
+asks four things of a feature: repeatability (the same feature is found in different images), distinctiveness
+(different features look different), efficiency and locality [@gao2021slam, pdf p. 147]. The first two can be
+measured, and this chapter measures them on the course data. Repeatability is a property of the detector: Mikolajczyk
+et al. score it as the number of detections that correspond, over the smaller of the two detection counts, counting
+only the part of the scene both images see [@mikolajczyk2005comparison, pdf p. 16]. Distinctiveness is a property of
+the descriptor and the matcher: whether the nearest descriptor is the right one, and whether the matcher can tell when
+it is not.
+
+Both need an answer that does not come from the matcher itself. Tutorials usually judge matches by drawing them, or by
+the inliers RANSAC keeps, which is the matcher's own geometry grading itself. Here every match is labelled right or
+wrong by known geometry: the rectified KITTI calibration, KITTI's ground-truth poses, and EuRoC's ground-truth poses
+with the camera extrinsics from `sensor.yaml`. @sec-labels builds the labels and, before using them, tests the ground
+truth they rest on. That test turned out to matter more than expected: on KITTI it limits which image pairs can be
+scored at all.
+
+## Corners from the structure tensor
+
+### The derivation
+
+Slide a window $W$ over the image by a small offset $\Delta$ and sum the squared change of brightness. With the image
+gradient $g = (I_u, I_v)$ and a first-order Taylor expansion,
+
+$$
+E(\Delta) = \sum_{x \in W} \big[I(x + \Delta) - I(x)\big]^2 \approx \Delta^\top M \Delta, \qquad
+M = \sum_{x \in W} g\,g^\top = \begin{bmatrix} A & B \\ B & C \end{bmatrix}
+  = \sum_{x \in W} \begin{bmatrix} I_u^2 & I_u I_v \\ I_u I_v & I_v^2 \end{bmatrix} .
+$$ {#eq-structure-tensor}
+
+$M$ is the structure tensor. Its eigenvalues $\lambda_1 \ge \lambda_2$ are the largest and smallest change of $E$ per
+unit offset: both small on a flat patch, one large on an edge (sliding along the edge changes nothing), both large on a
+corner. Harris and Stephens draw exactly these three regions and, to avoid an eigenvalue decomposition, score a
+pixel by
+
+$$
+R = \det M - k \operatorname{tr}^2 M = AC - B^2 - k (A + C)^2 ,
+$$ {#eq-harris}
+
+which is positive at corners and negative along edges [@harris1988corner, pdf pp. 3--4]. Shi and Tomasi keep the smaller
+eigenvalue itself,
+
+$$
+\lambda_{\min} = \frac{A + C}{2} - \sqrt{\Big(\frac{A - C}{2}\Big)^2 + B^2} ,
+$$ {#eq-min-eig}
+
+and accept a window if $\lambda_{\min}$ exceeds a threshold [@shi1993good, pdf p. 10].
+
+```{.python filename="slamkit/features.py"}
+def min_eig(A, B, C):
+    """eq-min-eig: the smaller eigenvalue of [[A, B], [B, C]] (Shi and Tomasi's criterion)."""
+    return (A + C) / 2 - np.sqrt(((A - C) / 2) ** 2 + B * B)
+
+
+def harris(A, B, C, k=0.04):
+    """eq-harris: det - k trace^2 of [[A, B], [B, C]]."""
+    return A * C - B * B - k * (A + C) ** 2
+```
+
+@fig-responses shows both on a KITTI street. Harris' blue bands along the kerb and the car's outline are edges it
+scores negative. The smaller eigenvalue does not single those edges out; it is highest where the gradient changes
+direction within the window, in the foliage and around the car's details.
+
+![Part of KITTI 00 frame 1000 (top), the smaller eigenvalue of the structure tensor (middle, log scale) and the Harris response
+(bottom, red positive, blue negative). Both use a 3 × 3 window of Sobel gradients.](figures/responses.png){#fig-responses}
+
+### Why the smaller eigenvalue
+
+Shi and Tomasi's argument is that a good feature is one the tracker can track, so the criterion should come from the
+tracker's own equations [@shi1993good, pdf p. 10]. They stop at "both eigenvalues must be large"; the step to a number
+is one line further. @sec-klt derives Lucas-Kanade tracking as Gauss-Newton, and its normal matrix is $H = M$, the
+structure tensor of the window in the first image. If the residual brightness has independent noise of variance
+$\sigma_r^2$ per pixel, the least-squares displacement has covariance
+
+$$
+\operatorname{Cov}(\hat d) = \sigma_r^2 H^{-1}, \qquad
+\sigma_{\text{weakest}} = \frac{\sigma_r}{\sqrt{\lambda_{\min}}}, \qquad \sigma_r^2 = 2\sigma_n^2 ,
+$$ {#eq-klt-cov}
+
+with $\sigma_n$ the image noise (it enters through both images). The smaller eigenvalue is therefore the precision of
+the track in its worst direction, in pixels, once the noise is known. Harris' $R$ has no such reading: it mixes both
+eigenvalues through an arbitrary $k$, and a window with one huge and one modest eigenvalue can outscore a better
+conditioned one.
+
+The lab tests @eq-klt-cov by Monte Carlo (check K3). For {{< var ch08.k3_n >}} corners of a KITTI and a EuRoC image,
+it adds Gaussian noise of 2 grey levels to two copies of the image 100 times, tracks each corner, and measures the
+spread of the result along the weakest eigenvector. The measured spread over the prediction has medians of
+{{< var ch08.k3_ratio >}} on the KITTI and the EuRoC image, and the measured spreads run from {{< var ch08.k3_meas_range >}} px.
+The ranking agrees too: the rank correlation between measured spread and the prediction is
+{{< var ch08.k3_rho_lam >}}, while between measured spread and the Harris response it is {{< var ch08.k3_rho_harris >}}
+(sign turned so that a larger response predicting a smaller spread counts as positive). @fig-klt-precision shows the
+two side by side.
+
+![Left: spread of a Lucas-Kanade track over 100 noisy copies against @eq-klt-cov, for corners of KITTI 00 frame 1000
+(circles) and EuRoC frame 700 (triangles); the dashed line is equality. Right: the same spreads against the Harris
+response of the corner (symmetric log axis; corners left of the dotted zero line are ones Harris scores as edges).](figures/klt-precision.png){#fig-klt-precision}
+
+### Checked against OpenCV
+
+OpenCV's `cornerMinEigenVal` and `cornerHarris` compute the same quantities with scaled gradients. For a 3 × 3 Sobel
+kernel OpenCV divides by $4 \times$ block size, and an 8-bit image by 255, so its gradient is
+$2g/(\text{block} \cdot 255)$ and its eigenvalues are those of @eq-structure-tensor divided by
+{{< var ch08.opencv_scale_3 >}} for a block of 3. With that factor slamkit's responses equal OpenCV's to
+{{< var ch08.h1_err >}} of the largest response on both test images (check H1), and slamkit's Shi-Tomasi selection
+returns the same corners as `goodFeaturesToTrack`, {{< var ch08.h2_same_pct >}}% at the same pixel (H2). The factor
+is worth knowing: a threshold copied from an OpenCV example is in OpenCV's units, not in grey levels.
+
+## FAST and ORB
+
+### The segment test
+
+FAST looks at the 16 pixels of a circle of radius 3 around a candidate $p$ and calls $p$ a corner if $n$ contiguous
+pixels on the circle are all brighter than $I_p + t$ or all darker than $I_p - t$
+[@rosten2006fast, pdf pp. 4--5; @gao2021slam, pdf pp. 148--149]:
+
+$$
+\exists\, i:\; \forall j \in \{i, \ldots, i + n - 1\} \bmod 16:\; I_{c_j} > I_p + t \quad\text{or}\quad
+\forall j:\; I_{c_j} < I_p - t .
+$$ {#eq-fast}
+
+Rosten and Drummond chose $n = 12$ originally because it admits a quick rejection on the four compass pixels, and then
+found that $n = 9$ is the most reliable of the FAST detectors [@rosten2006fast, pdf pp. 5, 7]. Here the sources
+disagree on the geometry. Rublee et al. write that ORB uses "FAST-9 (circular radius of 9)"
+[@rublee2011orb, pdf p. 2]; Rosten and Drummond's circle has sixteen pixels at radius 3, and FAST-9 means nine of them
+in a row; Gao gives the same reading [@gao2021slam, pdf p. 149]. The course follows Rosten and Drummond, because that
+is what OpenCV's ORB runs: slamkit's segment test with $t = 20$ and $n = 9$ on the 16-pixel circle flags exactly the
+pixels OpenCV's FAST returns ({{< var ch08.fast_n_kitti >}} pixels on the KITTI image, none different; check F1).
+FAST gives no response to rank by, so ORB orders its FAST points by the Harris measure and keeps the best
+[@rublee2011orb, pdf p. 2].
+
+### Orientation by the intensity centroid
+
+BRIEF compares pixel pairs at fixed offsets, so it changes when the image rotates. ORB gives each keypoint an angle
+from the centroid of brightness in a disc around it, with moments $m_{pq} = \sum u^p v^q I(u, v)$:
+
+$$
+\theta = \operatorname{atan2}(m_{01}, m_{10})
+$$ {#eq-ic-angle}
+
+[@rublee2011orb, pdf p. 2; @gao2021slam, pdf p. 150]. In image coordinates ($v$ down) the angle grows clockwise on the
+screen, as OpenCV's `KeyPoint.angle` does. slamkit's version agrees with OpenCV's angle for {{< var ch08.o1_pct >}}%
+of level-0 ORB keypoints to within 0.5° (check O1; OpenCV uses an approximate arctangent).
+
+Gao and Zhang's from-scratch ORB listing computes the two moments under each other's names: it accumulates
+$\sum u\,I$ into `m01` and $\sum v\,I$ into `m10` [@gao2021slam, pdf p. 155], while the text two pages earlier defines
+them the usual way [@gao2021slam, pdf p. 150]. The book's errata file records the swap and the repository's code is
+fixed [@slambook2errata]. The consequence is easy to miss because the descriptor still matches between two unrotated
+images: the swapped angle is $90° - \theta$, which turns the wrong way. Rotating the test images by 30°
+counter-clockwise changes the angle of the same keypoints by {{< var ch08.o2_rublee >}}° with @eq-ic-angle and by
+{{< var ch08.o2_gao >}}° with the printed listing (check O2), so a pattern steered by the printed angle is off by twice
+the rotation.
+
+### rBRIEF
+
+BRIEF itself is a string of binary tests $I(x_i) < I(y_i)$ on a smoothed patch [@rublee2011orb, pdf p. 3]. ORB
+steers the test pattern by $\theta$, and then has to repair what steering does: steered tests become correlated and
+lose variance, so Rublee et al. search, over about 300,000 training keypoints, for 256 tests between 5 × 5
+sub-windows of a 31 × 31 patch that have means near 0.5 and low correlation [@rublee2011orb, pdf pp. 3--4]. That learned pattern is rBRIEF.
+The distance between two such descriptors is the number of differing bits,
+
+$$
+d_H(a, b) = \operatorname{popcount}(a \oplus b)
+$$ {#eq-hamming}
+
+[@gao2021slam, pdf p. 152], which slamkit computes with a byte lookup table; on 2000 ORB descriptors of two KITTI
+frames its two nearest distances equal OpenCV's `BFMatcher` for every query (check M1).
+
+### Spreading keypoints over the image
+
+ORB keeps the strongest responses, and on this street the strongest are in the trees and on the parked car
+(@fig-grid, top). A pose estimated from points bunched in one corner is poorly conditioned, so SLAM front ends spread
+their keypoints. `grid_select` takes many more detections than needed and keeps the best of every 40 px cell, then the
+second best of every cell, and so on. On trusted KITTI gap-1 pairs the share of cells holding a keypoint rises from
+{{< var ch08.cov_p_kitti >}}% to {{< var ch08.cov_g_kitti >}}%, and on EuRoC from {{< var ch08.cov_p_euroc >}}% to
+{{< var ch08.cov_g_euroc >}}%. The cost is in match quality: the inlier rate of the accepted matches goes from
+{{< var ch08.grate_p_kitti >}}% to {{< var ch08.grate_g_kitti >}}% on KITTI and from {{< var ch08.grate_p_euroc >}}% to
+{{< var ch08.grate_g_euroc >}}% on EuRoC, with {{< var ch08.ginl_p_kitti >}} and {{< var ch08.ginl_g_kitti >}} correct
+matches per KITTI pair. The weak keypoints the grid admits are weaker for a reason.
+
+![ORB keypoints on KITTI 00 frame 1000: the 2000 strongest (top), and 2000 chosen cell by cell from 10,000 detections
+(bottom).](figures/grid.png){#fig-grid}
+
+## Matching
+
+The simplest matcher compares every descriptor of image 1 with every descriptor of image 2 and keeps the nearest
+[@gao2021slam, pdf p. 152]. The nearest is always something, so the question is which nearest neighbours to believe.
+Three rules are in common use:
+
+- Lowe's ratio test keeps a match when the nearest distance is clearly below the second nearest,
+  $d_1 < r\, d_2$ (@eq-ratio); the second neighbour estimates how dense wrong candidates are near the query
+  [@lowe2004sift, pdf p. 20]
+- the cross-check keeps a match only if it is also the nearest neighbour in the reverse direction
+- Gao and Zhang's practice code keeps matches whose Hamming distance is at most twice the smallest distance in the
+  image pair, or 30, whichever is larger; the text calls it an engineering trick that may have no theoretical
+  explanation
+  [@gao2021slam, pdf pp. 154--155]
+
+$$
+\text{keep } (i, j) \iff d_1(i) < r\, d_2(i)
+$$ {#eq-ratio}
+
+```{.python filename="slamkit/features.py"}
+def ratio_test(dist, r=0.8):
+    """eq-ratio: keep a match when its nearest distance is below r times the second nearest (Lowe 2004)."""
+    return dist[:, 0] < r * dist[:, 1]
+```
+
+Lowe reports that rejecting ratios above 0.8 "eliminates 90% of the false matches while discarding less than 5% of
+the correct matches" [@lowe2004sift, pdf p. 20]. That figure came from matching against a database of 40,000
+keypoints. @sec-ratio measures what the same threshold does between two frames of the course data.
+
+## Lucas-Kanade tracking {#sec-klt}
+
+Tracking replaces the search through descriptors with a local optimisation. Assume a window keeps its brightness
+between frames and moves by $d$ [@gao2021slam, pdf pp. 193--194]. Then $d$ minimises the photometric error
+
+$$
+\hat d = \arg\min_d \sum_{x \in W} r_x(d)^2, \qquad r_x(d) = I_2(x + d) - I_1(x) .
+$$
+
+This is a nonlinear least-squares problem of the kind the batch-estimation chapter solves by Gauss-Newton. Linearise the residual,
+$r_x(d + \delta) \approx r_x(d) + g_x^\top \delta$ with $g_x$ the image gradient, and set the derivative of the
+summed squares to zero:
+
+$$
+\Big(\sum_{x \in W} g_x g_x^\top\Big)\, \delta = -\sum_{x \in W} g_x\, r_x(d), \qquad d \leftarrow d + \delta .
+$$ {#eq-klt-gn}
+
+The matrix on the left is the structure tensor of @eq-structure-tensor, which is why Shi and Tomasi's criterion and
+this tracker belong together [@shi1993good, pdf pp. 7--10]. Gao derives the one-step version from the optical-flow
+constraint and implements the iterated one, noting that the gradient may be taken from the first image so that the
+matrix is computed once (the inverse formulation) [@gao2021slam, pdf pp. 194--195, 198]. slamkit and OpenCV both do that.
+A step is only valid while the linearisation holds, roughly within a pixel or two, so the tracker runs coarse to fine
+on an image pyramid, each level starting from twice the previous level's answer [@gao2021slam, pdf pp. 198--199].
+
+```{.python filename="slamkit/features.py"}
+            r = _bilinear(P2[L], X[a] + d[a, :1], Y[a] + d[a, 1:]) - T[a]       # residual I2(x + d) - I1(x)
+            b = np.stack([(r * Gx[a]).sum(1), (r * Gy[a]).sum(1)], -1)
+            step = -np.einsum("nij,nj->ni", Hinv[a], b)                        # Gauss-Newton: H step = -J^T r
+```
+
+### Checks of the tracker {#sec-klt-checks}
+
+On Shi-Tomasi corners of a KITTI and a EuRoC frame pair, slamkit's tracker and OpenCV's `calcOpticalFlowPyrLK` with
+the same window, pyramid and stopping rule agree to a median of {{< var ch08.k1_median >}} px and a 95th percentile of
+{{< var ch08.k1_p95 >}} px (check K1). Agreement with OpenCV shows the same algorithm, not the right answer, so check
+K2 moves a KITTI image by a known subpixel shift of (2.3, −1.6) px with a Fourier shift (exact for a band-limited
+image) and asks for the shift back to 0.02 px. The tracker returns it to a median of {{< var ch08.k2_median >}} px and
+fails the check. Tightening the stopping rule a thousandfold changes the median to {{< var ch08.k2_tight_median >}} px,
+and an integer shift comes back to {{< var ch08.k2_int_max >}} px, so the tracker converges and its arithmetic is
+right. What remains is the image model: bilinear interpolation of the second image is not the band-limited image, and
+the minimum of the tracker's cost sits a few hundredths of a pixel off the true shift at fractional offsets. OpenCV's
+tracker shows the same error on this shift ({{< var ch08.k2_cv_median >}} px). For SLAM the size matters more than the
+cause: the bias is as large as the spread that 2 grey levels of noise alone give a track in check K3
+({{< var ch08.k3_meas_range >}} px). The 0.02 px bound was a guess, and it stays failed.
+
+## Labels from ground-truth geometry {#sec-labels}
+
+### The test
+
+Two pixels show the same 3D point only if they satisfy the epipolar constraint of the two camera poses. With the
+motion $X_1 = R X_2 + t$ between the cameras (chapter 01's $T_{12}$) and undistorted pixels $u_1, u_2$,
+
+$$
+\tilde u_1^\top F\, \tilde u_2 = 0, \qquad F = K_1^{-\top} [t]_\times R\, K_2^{-1} ,
+$$ {#eq-essential}
+
+where $\tilde u$ is $u$ with a 1 appended. A match is labelled correct when each pixel lies within $\tau$ of the
+epipolar line of the other,
+
+$$
+e = \max\Big(\frac{|\tilde u_1^\top F \tilde u_2|}{\|(F \tilde u_2)_{1:2}\|},\;
+\frac{|\tilde u_1^\top F \tilde u_2|}{\|(F^\top \tilde u_1)_{1:2}\|}\Big) \le \tau .
+$$ {#eq-epi-dist}
+
+```{.python filename="slamkit/features.py"}
+def epipolar_distance(F, u1, u2):
+    """eq-epi-dist: the larger of the two point-to-epipolar-line distances, in pixels, for (N, 2) pixel pairs."""
+    h1, h2 = np.c_[u1, np.ones(len(u1))], np.c_[u2, np.ones(len(u2))]
+    l1, l2 = h2 @ F.T, h1 @ F                                            # line in image 1, line in image 2
+    s = np.abs((h1 * l1).sum(1))
+    return np.maximum(s / np.hypot(l1[:, 0], l1[:, 1]), s / np.hypot(l2[:, 0], l2[:, 1]))
+```
+
+Three kinds of pair are labelled. KITTI's stereo pair is rectified, so $F$ reduces to "the same row", and a correct
+match also has a positive disparity; this label depends on the calibration only. KITTI temporal pairs use the
+ground-truth poses: $T_{12} = T_{0,i}^{-1} T_{0,j}$. EuRoC temporal pairs interpolate the ground-truth body poses to
+each image's timestamp and compose them with $T_{BC}$ from `cam0/sensor.yaml`; keypoints found in the raw image are
+undistorted with chapter 07's model before the test. KITTI frames 0 to 13 are never used: chapter 24 found their
+ground truth to be a constant-velocity stretch that the car did not drive. Check E1 runs the labeller on points
+projected exactly through both geometries, distortion included; they land within $10^{-6}$ px of their lines.
+
+The label is one-sided. A wrong match that happens to fall on the epipolar line passes, and nothing in two views can
+catch it. The lab measures how often that happens by chance: shuffled matches pass the test on
+{{< var ch08.chance_med >}}% of draws (median over trusted pairs, at most {{< var ch08.chance_max >}}%; check E2). On
+KITTI's stereo pair the line is the image row, so a wrong match on a horizontally repeating facade passes. That is why
+@sec-repeated looks for repeated texture in temporal pairs.
+
+### The threshold
+
+The threshold is a budget of three errors, each of which can be stated before looking at a match:
+
+- localisation: a FAST or ORB keypoint lies on the integer grid of its pyramid level, an error of $1/\sqrt{12}$ of
+  that level's pixel per axis; the distance to a line collects it from both images, about 0.4 px at level 0
+- calibration: the intrinsics, the rectification of KITTI's pair and EuRoC's camera extrinsics
+- the ground truth: whatever error the poses carry, projected into pixels
+
+$\tau = 2$ px times the scale of the coarser keypoint (ORB $1.2^{\text{level}}$, SIFT $2^{\text{octave}}$, KLT 1)
+leaves 1 px for localisation, about 2.5 standard deviations at level 0, and 1 px for calibration and ground truth
+together. The tolerance grows with the scale because a keypoint found at pyramid level 5 is localised on a grid 2.5
+times coarser. The rule fixes the last two terms at 1 px, and that has to be checked, pair by pair.
+
+### Testing the ground truth before trusting it
+
+KITTI's poses come from a GPS/IMU unit with RTK corrections, "open sky localization errors < 5 cm"
+[@geiger2012kitti, pdf p. 2]. Five centimetres sounds small; an error of 5 cm across the direction of travel, between
+two frames 1 m apart, turns the epipolar geometry by about 3° at the epipole. The lab therefore tests each pair's
+ground truth against a second estimate of the same motion: the essential matrix fitted by RANSAC to SIFT matches. The
+fit's own inliers lie within 0.5 px of its lines, so if the ground truth were exact, those same matches would lie
+within about 0.5 px of the ground-truth lines too. The statistic is the 90th percentile of their ground-truth
+epipolar distance, and a pair is trusted when it is below 1 px, the share of $\tau$ reserved for the ground truth.
+This uses SIFT matches to choose pairs, never to label a match.
+
+@fig-trust shows the result, and it decides the rest of the chapter. On KITTI, {{< var ch08.t_kitti_s >}} of
+{{< var ch08.n_kitti_s >}} stereo pairs pass (median {{< var ch08.p90_kitti_s >}} px), and so do
+{{< var ch08.t_kitti_1 >}} of {{< var ch08.n_kitti_1 >}} temporal pairs one frame apart (median
+{{< var ch08.p90_kitti_1 >}} px). The share falls quickly with the gap: {{< var ch08.t_kitti_2 >}},
+{{< var ch08.t_kitti_4 >}} and {{< var ch08.t_kitti_8 >}} pairs pass at gaps of 2, 4 and 8 frames, and at gap 8 the
+median is {{< var ch08.p90_kitti_8 >}} px. A pose error of fixed size matters more as the baseline grows, and a few
+centimetres between two GPS/IMU fixes is enough. EuRoC's Vicon ground truth holds longer: {{< var ch08.t_euroc_1 >}} of
+{{< var ch08.n_euroc_1 >}} pairs pass at gap 1 (median {{< var ch08.p90_euroc_1 >}} px), {{< var ch08.t_euroc_8 >}} at
+gap 8 and {{< var ch08.t_euroc_16 >}} at gap 16 (median {{< var ch08.p90_euroc_16 >}} px). A cell with fewer than
+five trusted pairs is reported as "n/a": the labels cannot answer the question there, whatever the matchers do. That
+is the case for KITTI at gap 8. A scratch run before the lab was built had predicted this: on twelve KITTI pairs the
+ground truth passed at gap 1 for half of them and at gap 8 for one, so cells beyond gap 2 were marked in advance as
+possibly unanswerable.
+
+![The ground truth tested per pair: the 90th percentile of the ground-truth epipolar distance of SIFT matches that a
+RANSAC fit places within 0.5 px of its own lines. Pairs below the dashed 1 px line are trusted. Left: KITTI 00 (stereo
+and temporal gaps); right: EuRoC V2_01.](figures/trust.png){#fig-trust}
+
+The trusted pairs are a selection, and the numbers below describe that subset only. Whether the selection favours
+pairs that are also easy for a matcher (slow, straight motion, for instance) was not tested. One more pair was tested
+and set aside: EuRoC's cam0 and cam1 with their `sensor.yaml` extrinsics leave SIFT matches a median of
+{{< var ch08.eu_stereo_med >}} px from their epipolar lines (three pairs), so that stereo pair would fail the trust
+test; this chapter did not investigate why.
+
+## Results on the course data {#sec-results}
+
+### Matching and tracking against frame gap
+
+Each method runs with common settings. ORB (OpenCV, 2000 keypoints) and SIFT (OpenCV, 2000) match by
+brute force with the ratio test at 0.8. Shi-Tomasi corners (slamkit, 2000, at least 7 px apart) are tracked with
+OpenCV's pyramidal Lucas-Kanade frame by frame through the gap, keeping a track only if tracking back returns within
+1 px of the start. The lab uses {{< var ch08.n_euroc_1 >}} reference frames per dataset.
+
+| | | KITTI stereo | KITTI gap 1 | KITTI gap 2 | EuRoC gap 1 | EuRoC gap 4 | EuRoC gap 16 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| trusted pairs | | {{< var ch08.t_kitti_s >}} | {{< var ch08.t_kitti_1 >}} | {{< var ch08.t_kitti_2 >}} | {{< var ch08.t_euroc_1 >}} | {{< var ch08.t_euroc_4 >}} | {{< var ch08.t_euroc_16 >}} |
+| ORB | inlier rate (%) | {{< var ch08.inl_ORB_kitti_s >}} | {{< var ch08.inl_ORB_kitti_1 >}} | {{< var ch08.inl_ORB_kitti_2 >}} | {{< var ch08.inl_ORB_euroc_1 >}} | {{< var ch08.inl_ORB_euroc_4 >}} | {{< var ch08.inl_ORB_euroc_16 >}} |
+| | correct matches | {{< var ch08.ninl_ORB_kitti_s >}} | {{< var ch08.ninl_ORB_kitti_1 >}} | {{< var ch08.ninl_ORB_kitti_2 >}} | {{< var ch08.ninl_ORB_euroc_1 >}} | {{< var ch08.ninl_ORB_euroc_4 >}} | {{< var ch08.ninl_ORB_euroc_16 >}} |
+| SIFT | inlier rate (%) | {{< var ch08.inl_SIFT_kitti_s >}} | {{< var ch08.inl_SIFT_kitti_1 >}} | {{< var ch08.inl_SIFT_kitti_2 >}} | {{< var ch08.inl_SIFT_euroc_1 >}} | {{< var ch08.inl_SIFT_euroc_4 >}} | {{< var ch08.inl_SIFT_euroc_16 >}} |
+| | correct matches | {{< var ch08.ninl_SIFT_kitti_s >}} | {{< var ch08.ninl_SIFT_kitti_1 >}} | {{< var ch08.ninl_SIFT_kitti_2 >}} | {{< var ch08.ninl_SIFT_euroc_1 >}} | {{< var ch08.ninl_SIFT_euroc_4 >}} | {{< var ch08.ninl_SIFT_euroc_16 >}} |
+| KLT | inlier rate (%) | {{< var ch08.inl_KLT_kitti_s >}} | {{< var ch08.inl_KLT_kitti_1 >}} | {{< var ch08.inl_KLT_kitti_2 >}} | {{< var ch08.inl_KLT_euroc_1 >}} | {{< var ch08.inl_KLT_euroc_4 >}} | {{< var ch08.inl_KLT_euroc_16 >}} |
+| | correct matches | {{< var ch08.ninl_KLT_kitti_s >}} | {{< var ch08.ninl_KLT_kitti_1 >}} | {{< var ch08.ninl_KLT_kitti_2 >}} | {{< var ch08.ninl_KLT_euroc_1 >}} | {{< var ch08.ninl_KLT_euroc_4 >}} | {{< var ch08.ninl_KLT_euroc_16 >}} |
+
+: Medians over trusted pairs of the inlier rate of accepted matches and of the number of correct matches per pair.
+"n/a": fewer than five trusted pairs. {#tbl-gap}
+
+![Inlier rate (top) and correct matches per pair (bottom) against frame gap, medians over trusted pairs; the
+numbers at the foot of the top panels are trusted pairs over pairs tried. Open markers at the left of the KITTI panels
+are the stereo pair.](figures/gap.png){#fig-gap}
+
+Within the pairs the labels can score, no method collapses. At gap 1 every method keeps at least
+{{< var ch08.inl_SIFT_euroc_1 >}}% correct matches among those it accepts. Before the run, the answerability estimate in
+`validate.py` put the floor of these labels at about 3 points of inlier rate, so most differences between the rates
+are below what the labels can resolve: on KITTI the three lie within {{< var ch08.inl_SIFT_kitti_1 >}}% to
+{{< var ch08.inl_KLT_kitti_1 >}}%. On EuRoC SIFT's rate ({{< var ch08.inl_SIFT_euroc_1 >}}%) is lower than ORB's and
+the tracker's by more than the floor. The counts differ more than
+the rates. On EuRoC, ORB returns {{< var ch08.ninl_ORB_euroc_1 >}} correct matches per pair against SIFT's
+{{< var ch08.ninl_SIFT_euroc_1 >}} and the tracker's {{< var ch08.ninl_KLT_euroc_1 >}}; on KITTI the tracker leads with
+{{< var ch08.ninl_KLT_kitti_1 >}}. As the gap grows the rates fall by a few points and the counts by about half: SIFT on EuRoC
+goes from {{< var ch08.ninl_SIFT_euroc_1 >}} correct matches at gap 1 to {{< var ch08.ninl_SIFT_euroc_16 >}} at gap 16, ORB on KITTI from
+{{< var ch08.ninl_ORB_kitti_1 >}} at gap 1 to {{< var ch08.ninl_ORB_kitti_4 >}} at gap 4. In this range the limit on what can be said is
+the ground truth, not the matchers: KITTI's labels stop at a gap of 4 frames, before any matcher has failed.
+
+The labels are not fragile at this threshold. Halving $\tau$ changes the median SIFT inlier rate at EuRoC gap 1 from
+{{< var ch08.inl_SIFT_euroc_1 >}}% to {{< var ch08.inlhalf_SIFT_euroc_1 >}}%, and doubling it gives
+{{< var ch08.inldouble_SIFT_euroc_1 >}}%; for ORB the three are {{< var ch08.inlhalf_ORB_euroc_1 >}}%,
+{{< var ch08.inl_ORB_euroc_1 >}}% and {{< var ch08.inldouble_ORB_euroc_1 >}}%.
+
+### When tracking beats matching
+
+Two things separate tracking from matching on these data. The first is accuracy. The median epipolar
+distance of correct matches at gap 1 is {{< var ch08.res_KLT_kitti >}} px for the tracker and {{< var ch08.res_SIFT_kitti >}} px for SIFT
+on KITTI, against {{< var ch08.res_ORB_kitti >}} px for ORB; on EuRoC the three are {{< var ch08.res_KLT_euroc >}}, {{< var ch08.res_SIFT_euroc >}}
+and {{< var ch08.res_ORB_euroc >}} px. These distances include the ground truth's own error, so they are upper bounds. ORB
+keypoints sit on the integer grid of their pyramid level, while the tracker and SIFT refine to subpixel positions,
+and a pose estimated from them inherits that difference.
+
+The second is what each one assumes. The tracker assumes brightness constancy, and @fig-degrade shows what happens
+when it is broken: halving or doubling the brightness of one image leaves the tracker {{< var ch08.dc_kitti_gain_0p5_KLT >}} and
+{{< var ch08.dc_kitti_gain_2_KLT >}} correct matches per KITTI pair, against {{< var ch08.dc_kitti_gain_0p5_ORB >}} and
+{{< var ch08.dc_kitti_gain_2_ORB >}} for ORB, whose binary tests compare pixels with each other and do not see a gain until the image clips. The
+tracker also has to see every frame in between, and it loses tracks on the way: at EuRoC gap 16 it keeps
+{{< var ch08.ninl_KLT_euroc_16 >}} correct tracks against ORB's {{< var ch08.ninl_ORB_euroc_16 >}} matches. So tracking wins between
+consecutive frames of a camera with steady exposure, where it is the most accurate and the least often wrong;
+matching wins when exposure changes, when frames are far apart, and whenever a lost point must be found again, which
+tracking cannot do at all.
+
+### The ratio threshold {#sec-ratio}
+
+Every candidate match (the nearest neighbour of every keypoint) gets a label, so the ratio test can be scored as a
+classifier. Precision is the share of accepted matches that are correct; recall is the share of correct candidates
+that are accepted. Move the threshold below and watch the two trade. The data are the trusted KITTI stereo and gap-1
+pairs, and the trusted EuRoC gap-1 pairs.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+ratio = FileAttachment("data/ratio.json").json()
+viewof thr = Inputs.range([0.3, 1.0], {value: 0.8, step: 0.01, label: "ratio threshold r"})
+viewof which = Inputs.select(["ORB, KITTI", "SIFT, KITTI", "ORB, EuRoC", "SIFT, EuRoC"], {label: "matches", value: "ORB, EuRoC"})
+viewof cross = Inputs.toggle({label: "add the cross-check", value: false})
+```
+
+```{ojs}
+//| echo: false
+sel = {
+  const [m, d] = which.split(", ");
+  return ratio.series.find(s => s.method === m && s.dataset === (d === "KITTI" ? "kitti" : "euroc") && s.cross === cross);
+}
+curve = ratio.thr.flatMap((t, i) => [
+  {t, v: sel.P[i] === null ? NaN : 100 * sel.P[i], what: "precision"},
+  {t, v: 100 * sel.R[i], what: "recall"}])
+k = ratio.thr.findIndex(t => Math.abs(t - thr) < 1e-6)
+Plot.plot({
+  width: 680, height: 320, y: {domain: [0, 100], label: "%"}, x: {label: "ratio threshold r"},
+  color: {domain: ["precision", "recall"], range: ["#257de0", "#f47230"], legend: true},
+  marks: [
+    Plot.line(curve, {x: "t", y: "v", stroke: "what", strokeDasharray: d => d.what === "recall" ? "5,3" : null}),
+    Plot.ruleX([thr], {stroke: "#191919"}),
+    Plot.text([`r = ${thr.toFixed(2)}: precision ${(100 * sel.P[k]).toFixed(1)} %, recall ${(100 * sel.R[k]).toFixed(1)} %, ${sel.N[k]} matches kept`],
+              {frameAnchor: "bottom-left", dx: 6, dy: -6})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Left: precision against recall of the ratio test for ORB and SIFT on KITTI (solid) and EuRoC (dashed); dots mark
+r = 0.8. Middle and right: the ratio for correct and wrong candidates on EuRoC by the ground-truth label. The HTML
+book has the same data with a slider for the threshold and a switch for the cross-check.](figures/ratio.png){#fig-ratio}
+:::
+
+The matchers' first guesses are much worse than what they accept. Of the nearest neighbours, only
+{{< var ch08.cand_inl_ORB_kitti >}}% (ORB) and {{< var ch08.cand_inl_SIFT_kitti >}}% (SIFT) are correct on KITTI, and
+{{< var ch08.cand_inl_ORB_euroc >}}% and {{< var ch08.cand_inl_SIFT_euroc >}}% on EuRoC. The ratio test at 0.8 lifts the precision to
+{{< var ch08.p08_ORB_kitti >}}% and {{< var ch08.p08_SIFT_kitti >}}% on KITTI, {{< var ch08.p08_ORB_euroc >}}% and {{< var ch08.p08_SIFT_euroc >}}% on EuRoC.
+
+Lowe's sentence can now be checked on this data. The threshold rejects {{< var ch08.lowe_rej_false_SIFT_kitti >}}% (KITTI) and
+{{< var ch08.lowe_rej_false_SIFT_euroc >}}% (EuRoC) of SIFT's wrong candidates, against Lowe's 90%, and discards
+{{< var ch08.lowe_drop_true_SIFT_kitti >}}% and {{< var ch08.lowe_drop_true_SIFT_euroc >}}% of the correct ones, against Lowe's "less than
+5%". On EuRoC that reproduces; on KITTI the cost is well above it. For ORB the cost is larger still:
+{{< var ch08.lowe_drop_true_ORB_kitti >}}% of correct ORB candidates on KITTI and {{< var ch08.lowe_drop_true_ORB_euroc >}}% on EuRoC fall
+above 0.8, so ORB's recall at 0.8 is {{< var ch08.r08_ORB_kitti >}}% and {{< var ch08.r08_ORB_euroc >}}%. A 256-bit Hamming distance takes
+few values and its second neighbour is often close, so the threshold that suits SIFT is strict for ORB. The figure
+lets you find the threshold at which ORB's precision matches SIFT's.
+
+The other two rules behave differently. The cross-check alone keeps more correct matches (recall
+{{< var ch08.rmut_ORB_kitti >}}% for ORB on KITTI) at lower precision ({{< var ch08.pmut_ORB_kitti >}}%); added to the ratio test it
+raises ORB's precision to {{< var ch08.p08x_ORB_kitti >}}% and lowers its recall to {{< var ch08.r08x_ORB_kitti >}}%. Gao and Zhang's
+twice-the-minimum rule is the most precise of the three for ORB: precision {{< var ch08.gao_p_kitti >}}% on KITTI and {{< var ch08.gao_p_euroc >}}%
+on EuRoC, at recall {{< var ch08.gao_r_kitti >}}% and {{< var ch08.gao_r_euroc >}}%. It keeps a median of {{< var ch08.gao_n_kitti >}} matches per
+KITTI pair, far more than a pose needs, so on these pairs the rule works; it ties the threshold to the single best
+distance in the pair, though, so one very close match changes it for every other.
+
+### Repeated texture: confident and wrong {#sec-repeated}
+
+A wrong match that the ratio test accepts needs a near-copy of the query's true partner in image 2. Repeated
+structure supplies one: windows on a facade, tiles, the bars of a railing. The lab measures it from image 1 alone. For
+every accepted match it computes the query's twin distance, the descriptor distance to the nearest other keypoint of
+the same image more than 10 px away, and sorts the matches into quartiles of it. A match counts as confidently wrong
+when it passed the ratio test and lies more than $3\tau$ from its epipolar line, too far for any error in the ground
+truth that the trust test admits. The data are the trusted gap-1 and gap-2 pairs of both datasets
+({{< var ch08.tw_n_ORB_euroc >}} accepted ORB matches on EuRoC, {{< var ch08.tw_n_ORB_kitti >}} on KITTI).
+
+Wrong matches gather where twins are close (@fig-repeated). For ORB on EuRoC, {{< var ch08.tw_low_ORB_euroc >}}% of accepted
+matches in the nearest-twin quartile are wrong, against {{< var ch08.tw_high_ORB_euroc >}}% in the farthest, a factor of
+{{< var ch08.tw_x_ORB_euroc >}}; that quartile holds {{< var ch08.tw_lowshare_ORB_euroc >}}% of all {{< var ch08.tw_wrong_ORB_euroc >}} wrong ORB
+matches. On KITTI the factor is {{< var ch08.tw_x_ORB_kitti >}} for ORB; SIFT shows the same pattern at higher rates
+({{< var ch08.tw_low_SIFT_euroc >}}% against {{< var ch08.tw_high_SIFT_euroc >}}% on EuRoC). The wrong matches passed with a median ratio
+of {{< var ch08.tw_ratio_ORB_euroc >}} (ORB, EuRoC), clearly below the threshold of 0.8. A plausible mechanism, not tested here: the true
+partner is missing from image 2 (occluded, out of view or not detected), the twin's partner is nearest, and nothing
+else is close, so the ratio test sees a clear winner. The twin distance is cheap and needs no second image, so a front
+end can flag such keypoints before matching; this chapter measured the effect, not a remedy.
+
+![Top: {{< var ch08.rep_example >}}, ORB matches accepted by the ratio test; correct ones solid (every sixth drawn),
+wrong ones whose query has a near twin in its own image dashed ({{< var ch08.rep_example_n >}} of them). Bottom: share of accepted matches that are wrong
+(more than three times $\tau$ from the epipolar line), in four bins of the distance from the query descriptor to its
+nearest twin in the same image.](figures/repeated.png){#fig-repeated}
+
+### Blur, noise, brightness and resolution
+
+The second image of a trusted pair is degraded and matched again: {{< var ch08.deg_n_kitti >}} KITTI stereo pairs and
+{{< var ch08.deg_n_euroc >}} EuRoC gap-1 pairs, Gaussian blur of 1 to 5 px, Gaussian noise of 4 to 32 grey levels, a gain of
+0.25 to 4 with clipping to 8 bits, and resolution lowered by 1.5 to 4 times and resampled back to full size (a loss of
+detail with the geometry unchanged, not a change of scale).
+
+Each degradation picks out one assumption. Blur hurts SIFT first: its inlier rate on KITTI falls from
+{{< var ch08.dr_kitti_blur_0_SIFT >}}% to {{< var ch08.dr_kitti_blur_2_SIFT >}}% at a blur of 2 px, while ORB keeps
+{{< var ch08.dr_kitti_blur_2_ORB >}}% and the tracker {{< var ch08.dr_kitti_blur_2_KLT >}}%. Noise of 32 grey levels leaves ORB and the
+tracker almost untouched ({{< var ch08.dr_kitti_noise_32_ORB >}}% and {{< var ch08.dr_kitti_noise_32_KLT >}}%) and SIFT at
+{{< var ch08.dr_kitti_noise_32_SIFT >}}%, and on EuRoC it costs ORB more than half its correct matches
+({{< var ch08.dc_euroc_noise_32_ORB >}} of {{< var ch08.dc_euroc_noise_0_ORB >}}) while the tracker keeps
+{{< var ch08.dc_euroc_noise_32_KLT >}} of {{< var ch08.dc_euroc_noise_0_KLT >}}. Gain is the tracker's weak point, as above; at a gain of
+4 the image clips, and ORB keeps {{< var ch08.dr_kitti_gain_4_ORB >}}% inliers among {{< var ch08.dc_kitti_gain_4_ORB >}} correct matches.
+Lower resolution costs SIFT most ({{< var ch08.dr_kitti_resolution_4_SIFT >}}% at 4 times) and the tracker least
+({{< var ch08.dr_kitti_resolution_4_KLT >}}%).
+
+Repeatability tells a different story (@fig-repeat), and the difference is the lesson. Under a blur of 3 px only
+{{< var ch08.rep_kitti_blur_3_KLT >}}% of Shi-Tomasi corners are found again in the blurred KITTI image, fewer than for either
+other detector, yet the tracker's inlier rate is still {{< var ch08.dr_kitti_blur_3_KLT >}}%. The tracker never detects in the
+second image: it follows the corners of the first, so a corner that the detector would no longer pick can still be
+tracked. Repeatability measures what a matcher needs, not what a tracker needs.
+
+![Inlier rate of accepted matches when the second image of a trusted pair is degraded: KITTI stereo pairs (top),
+EuRoC gap-1 pairs (bottom). Medians over the pairs that keep at least one accepted match.](figures/degrade.png){#fig-degrade}
+
+![Correct matches per pair under the same degradations.](figures/degrade-count.png){#fig-degrade-count}
+
+![Repeatability of the three detectors under the same degradations, applied to the first image itself so that the
+geometry is exactly the identity: one-to-one detections within 1.5 px times the keypoint scale, over the smaller of
+the two counts [@mikolajczyk2005comparison, pdf p. 16].](figures/repeat.png){#fig-repeat}
+
+## Lab
+
+```bash
+python -m pytest -q tests/test_features.py        # unit tests
+python chapters/08-features/validate.py --smoke  # 3 frames per dataset
+python chapters/08-features/validate.py          # 20 per dataset
+```
+
+Status: {{< var ch08.status >}}. Each check was written in `validate.py` before its first run, except K2b, which is
+labelled post hoc. The label rules (threshold, trust test, the five-pair minimum) were also fixed before the first run.
+
+| Check | What is compared | Independent answer | Threshold | Outcome |
+|---|---|---|---|---|
+| F1 | FAST segment test, KITTI and EuRoC frames | OpenCV FAST 9/16 | identical pixels | pass |
+| H1 | smaller eigenvalue and Harris response | `cornerMinEigenVal`, `cornerHarris` | 1e-4 of the maximum | pass |
+| H2 | Shi-Tomasi selection | `goodFeaturesToTrack` | 95 % same pixel, counts within 2 % | pass |
+| O1 | intensity-centroid angle | OpenCV ORB `KeyPoint.angle` | 99 % within 0.5° | pass |
+| O2 | angle change under a 30° rotation | the applied rotation | ±3° | pass |
+| M1 | Hamming nearest neighbours | `BFMatcher` | identical | pass |
+| K1 | Lucas-Kanade tracks | `calcOpticalFlowPyrLK` | median 0.05 px, P95 0.25 px | pass |
+| K2 | a known subpixel shift | Fourier shift (2.3, −1.6) px | median 0.02 px, P95 0.1 px | fail, @sec-klt-checks |
+| K2b (post hoc) | integer shift; tighter stopping | the shift; the K2 run | 1e-6 px; 0.002 px | pass |
+| K3 | track precision, @eq-klt-cov | 100 Monte Carlo runs | ratio 0.8 to 1.25 | pass |
+| E1 | labeller on projected points | exact projection | 1e-6 px | pass |
+| E2 | label power | shuffled matches | at most 10 % pass | pass |
+
+The reader's lab is `exercise.py`. It holds `harris_response` and `ratio_test` with their bodies replaced by
+`NotImplementedError` and a hint naming the equation. Fill them in and run
+
+```bash
+python chapters/08-features/exercise.py              # yours
+python chapters/08-features/exercise.py --reference  # slamkit's
+```
+
+It counts Harris corners on KITTI 00 frame 1000 (the book finds {{< var ch08.ex_harris_n >}}), then labels the
+{{< var ch08.ex_n_cand >}} ORB candidate matches between EuRoC frames 700 and 701 by ground truth
+({{< var ch08.ex_n_inl >}} correct) and scores your ratio test: at 0.8 the book keeps {{< var ch08.ex_n_acc >}} with
+precision {{< var ch08.ex_precision >}} and recall {{< var ch08.ex_recall >}}. Agreement means every row prints "yes":
+the Harris maximum to $10^{-6}$ relative, the counts exactly, precision and recall to $10^{-6}$. A ratio test written
+with `<=` instead of `<` will differ on Hamming distances, because integer distances hit the ratio exactly; which
+one Lowe meant is ambiguous on the page.
+
+## Exercises
+
+1. Before running anything: a corner with $\lambda_{\min} = 2 \times 10^4$ grey levels² per pixel² in a 21 × 21
+   window and image noise of 3 grey levels. What spread of its track does @eq-klt-cov predict? Check it with the K3
+   code
+2. Show that Harris' $R$ can rank an edge-like window above a well-conditioned corner, and find such a pair of
+   windows in @fig-klt-precision
+3. Rebuild the ORB orientation with the moments swapped as printed and measure the Hamming distance of matched
+   descriptors between an image and a copy rotated by 20°, against OpenCV's ORB
+4. Predict how the trusted share of KITTI gap-1 pairs changes if the trust bound is 1.5 px instead of 1 px, then
+   rerun the trust test
+5. Using the labels, find the ratio threshold at which ORB on EuRoC reaches the precision SIFT has at 0.8. What does
+   it cost in recall?
+6. Add the cross-check to the KITTI stereo pairs and explain, from the geometry of the label, why it cannot remove a
+   wrong match on a horizontally repeating facade

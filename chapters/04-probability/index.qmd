@@ -229,7 +229,7 @@ in proportion to the weights [@barfoot2026state, pdf pp. 150-151]. Weights multi
 resampling one particle soon holds almost all the weight. The effective sample size
 
 $$
-N_\text{eff} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
+N_{\text{eff}} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
 $$ {#eq-ess}
 
 is $N$ for equal weights and 1 when one particle carries everything; the lab resamples when it falls below $N/2$. `slamkit` resamples with Madow's systematic method as Barfoot describes it: one uniform draw and $M$
@@ -277,7 +277,7 @@ scored against the ground-truth attitude in `state_groundtruth_estimate0`.
 
 A rotation has three degrees of freedom and no global three-number parameterisation without singularities. The
 error-state filter splits the state into a nominal part, here the rotation $R$ and the biases, integrated without
-noise at the IMU rate, and a small error $\delta\theta$ defined by $R_\text{true} = R\,\operatorname{Exp}(\delta\theta)$,
+noise at the IMU rate, and a small error $\delta\theta$ defined by $R_{\text{true}} = R\,\operatorname{Exp}(\delta\theta)$,
 which is what the Kalman filter estimates. Solà lists what that buys: the error is minimal (three numbers for three
 degrees of freedom), it always operates near zero, far from any singularity, and because it is small, its Jacobians
 are simple [@sola2017quaternion, pdf p. 52]. After each correction the estimated error is injected into the nominal
@@ -366,7 +366,7 @@ with a correlation time $\tau$ of {{< var ch04.tau_B >}} s. A correlated error o
 as much information as white noise of size $s\sqrt{2\tau f_s}$ per sample at rate $f_s$, so
 
 $$
-\sigma_f = \sqrt{\sigma_\text{vib}^2 + s^2\, 2\tau f_s} ,
+\sigma_f = \sqrt{\sigma_{\text{vib}}^2 + s^2\, 2\tau f_s} ,
 $$ {#eq-sigma-f}
 
 which is {{< var ch04.sf_B >}} m/s². All of these come from the IMU itself, with no ground truth, so the score below
@@ -404,7 +404,7 @@ because yaw is unobservable. Bottom: NEES of both tunings with the per-sample 95
 The normalised estimation error squared compares the actual error with the filter's covariance,
 $\epsilon_k = \hat e_k^\top \hat P_k^{-1} \hat e_k$, and its expectation is the dimension of the state; a larger mean
 means overconfidence, a smaller one underconfidence [@barfoot2026state, pdf p. 195, eqs. 5.11, 5.12]. Here $\hat e$
-is $\delta\theta$ with $R_\text{true} = \hat R\operatorname{Exp}(\delta\theta)$, the same local error the filter
+is $\delta\theta$ with $R_{\text{true}} = \hat R\operatorname{Exp}(\delta\theta)$, the same local error the filter
 estimates, so $\hat P$ is the filter's own attitude block. Over $K$ independent samples, the sum of the NEES should lie
 between the quantiles of $\chi^2_{3K}$ [@barfoot2026state, pdf p. 195, eq. 5.13]. The normalised innovation squared
 does the same with the innovation and $S$, needs no ground truth, and for an EKF uses the prediction before each
