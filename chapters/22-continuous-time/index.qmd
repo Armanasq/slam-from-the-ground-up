@@ -236,8 +236,8 @@ The spline is fitted to the V2_01 Vicon poses, converted to the body frame with 
 @sec-euroc-clock. The IMU is never used in the fit. The comparison runs over the {{< var ch22.eval_s >}} s of flight
 ({{< var ch22.eval_n >}} IMU samples); at $\Delta = 0.1$ s the rotation spline has {{< var ch22.n_ctrl_ref >}}
 control points. Three things are unknown between the spline and the gyroscope: the clock offset $\delta$ in
-$t_\text{imu} = t_\text{vicon} + \delta$, the rotation $Q$ between the Vicon body frame and the IMU, and the gyro bias.
-For each $\delta$ on a 1 ms grid the lab fits $\boldsymbol\omega_\text{gyro} = Q\,\boldsymbol\omega_B(t - \delta) +
+$t_{\text{imu}} = t_{\text{vicon}} + \delta$, the rotation $Q$ between the Vicon body frame and the IMU, and the gyro bias.
+For each $\delta$ on a 1 ms grid the lab fits $\boldsymbol\omega_{\text{gyro}} = Q\,\boldsymbol\omega_B(t - \delta) +
 \mathbf b_g$ with Umeyama's method without scale (@sec-scoring) and keeps the $\delta$ with the smallest residual.
 
 ### Clock offset
@@ -259,7 +259,7 @@ same quantity is the constant rotation between the converted Vicon orientation a
 {{< var ch22.extr_diff_deg >}}°, more than the 0.5° the check allowed (L2 below). Split into five 20 s pieces, the
 ground-truth estimate stays within {{< var ch22.l2_chunk_gt_deg >}}° while the gyro estimate moves
 {{< var ch22.l2_chunk_diff_deg >}}° from it, so the scatter is on the gyro side. An unconstrained linear fit
-$\boldsymbol\omega_\text{gyro} = A\boldsymbol\omega_B + \mathbf b$ has singular values {{< var ch22.l2_scale_sv >}}:
+$\boldsymbol\omega_{\text{gyro}} = A\boldsymbol\omega_B + \mathbf b$ has singular values {{< var ch22.l2_scale_sv >}}:
 one direction is shrunk by about 9 %. That is errors-in-variables attenuation. The regressor, the spline's rate,
 carries the low-frequency Vicon error described below, and least squares shrinks the fitted map along the axis where
 that error is largest relative to the signal.

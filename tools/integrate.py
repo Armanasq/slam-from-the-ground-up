@@ -43,10 +43,13 @@ for rb in sorted(d / "refs.bib" for d in new if (d / "refs.bib").exists()):
             main = main.rstrip() + "\n\n" + entry.strip() + "\n"; keys.add(m.group(1))
     rb.unlink()
 bib.write_text(main)
-for d in new:
+for d in (new or ready):
     f = d / "index.qmd"; t = f.read_text()
     t2 = re.sub(r"^bibliography:.*\n", "", t, flags=re.M)
     t2 = re.sub(r"\A---\n---\n", "", t2)            # front matter left empty
+    # LaTeX (unicode-math) needs braces round a command used as a sub- or superscript: _\mathcal{X} -> _{\mathcal{X}}.
+    # MathJax accepts both, so the HTML never shows the problem; the PDF build fails on it.
+    t2 = re.sub(r"([_^])(\\(?:mathcal|mathbf|mathrm|boldsymbol|operatorname|text|bar|hat|tilde)\{[^{}]*\})", r"\1{\2}", t2)
     if t2 != t:
         f.write_text(t2)
 

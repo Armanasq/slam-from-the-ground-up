@@ -113,7 +113,7 @@ Zhang's eq. (11.18) writes the left side at time $t+1$ and the previous estimate
 which skips a step; the indices in @eq-logodds are the consistent ones.
 
 For a LiDAR beam the inverse sensor model has two values, one for the voxel where the beam ended and one for every
-voxel it crossed. OctoMap uses $p = 0.7$ and $p = 0.4$, which are $l_\text{occ} = 0.85$ and $l_\text{free} = -0.4$, and
+voxel it crossed. OctoMap uses $p = 0.7$ and $p = 0.4$, which are $l_{\text{occ}} = 0.85$ and $l_{\text{free}} = -0.4$, and
 clamps every value to $[-2, 3.5]$, probabilities 0.12 and 0.97 [@hornung2013octomap, pdf p. 10]. The two numbers are
 likelihood ratios when the prior is 0.5: a hit is $0.7/0.3 = 2.33$ times more likely in an occupied voxel than in a
 free one, and a beam passing through is $0.4/0.6$ as likely in an occupied voxel. A hit outweighs a crossing about two
@@ -467,7 +467,7 @@ beam with `maps.traverse` and look for a step past the end voxel on an axis the 
 
 ## Exercises
 
-1. Before running anything: with $l_\text{occ} = 0.85$, $l_\text{free} = -0.4$ and no clamp, a voxel is hit in 20 scans
+1. Before running anything: with $l_{\text{occ}} = 0.85$, $l_{\text{free}} = -0.4$ and no clamp, a voxel is hit in 20 scans
    while a car is parked in it and crossed in every scan after it leaves. How many scans until it reads free? With the
    clamp at 3.5?
 2. A LiDAR with returns out to 80 m instead of 50 m maps the same street. By what factor does the heading term of

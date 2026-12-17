@@ -1,0 +1,568 @@
+
+# Preintegration {#sec-preint}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- preintegrate IMU samples between two keyframes into a rotation, velocity and position increment in the body frame
+  of the first keyframe, with their 9 × 9 covariance and the bias Jacobians
+- correct a preintegrated measurement for a new bias estimate without integrating again, and say how large a bias
+  change the correction survives for a given keyframe interval
+- check your preintegration against GTSAM, knowing which conventions to convert and how large a disagreement to expect
+- write the IMU factor's residual and its bias random-walk companion, ready for a factor graph
+:::
+
+## Why integrating again is too slow {#sec-preint-why}
+
+A visual-inertial back end keeps a state for each keyframe, every 0.1 to 0.5 s, and an IMU delivers 20 to 100
+samples in between. The strapdown step of @sec-imu (@eq-strapdown) turns those samples into the state at the next
+keyframe, but only from a known start: iterate it from keyframe $i$ to $j$ and the rotation, velocity and position
+at $i$ sit inside every term. Whenever an optimiser moves the estimate of $R_i$, $v_i$, $p_i$ or the biases, the
+whole sum has to be evaluated again [@carlone2026handbook, pdf p. 326; @forster2017preintegration, pdf p. 8].
+
+How much that costs depends on what is integrated again. I counted the floating-point operations per IMU sample
+in `slamkit.preint` by hand (a multiply or an add is one, sines and cosines are not counted): the mean takes
+{{< var ch19.op_mean >}}, the bias Jacobians {{< var ch19.op_jac >}}, and one step of the 9 × 9 covariance
+{{< var ch19.op_cov >}}. The first-order bias correction derived below takes {{< var ch19.op_corr >}} for the whole
+interval.
+
+| per keyframe pair and optimiser iteration, 200 Hz | T = 0.1 s | T = 0.5 s |
+|---|---:|---:|
+| integrate the mean again (operations) | {{< var ch19.op_re_mean_1 >}} | {{< var ch19.op_re_mean_5 >}} |
+| mean, Jacobians and covariance again (operations) | {{< var ch19.op_re_all_1 >}} | {{< var ch19.op_re_all_5 >}} |
+| first-order correction (operations) | {{< var ch19.op_corr >}} | {{< var ch19.op_corr >}} |
+| ratio, mean only | {{< var ch19.op_ratio_mean_1 >}} | {{< var ch19.op_ratio_mean_5 >}} |
+| ratio, with covariance | {{< var ch19.op_ratio_all_1 >}} | {{< var ch19.op_ratio_all_5 >}} |
+
+: Operations to bring one IMU factor up to date after the estimate moves. {#tbl-cost}
+
+In this Python implementation, integrating a 0.5 s interval with its covariance takes {{< var ch19.t_re_ms >}} ms and
+the correction {{< var ch19.t_corr_us >}} µs, a ratio of {{< var ch19.t_ratio >}} on the machine that built this book.
+The absolute numbers are small for one factor. They stop being small in a smoother that keeps hundreds of IMU
+factors and relinearises many of them at every update, which is the setting Forster et al. designed for
+[@forster2017preintegration, pdf p. 11]. Preintegration removes the dependence on $R_i$, $v_i$ and $p_i$ exactly, by
+algebra, and the dependence on the biases to first order. The rest of the chapter derives both and then measures
+where the first order stops being enough.
+
+## Preintegrated measurements in the frame of keyframe $i$ {#sec-preint-meas}
+
+Iterate @eq-strapdown over the samples $k = i, \dots, j-1$, with the bias held at its value at $i$ and
+$\Delta t_{ij} = t_j - t_i$:
+
+$$
+\begin{aligned}
+R_j &= R_i \prod_{k=i}^{j-1} \operatorname{Exp}\big((\tilde\omega_k - b_g)\Delta t\big),\qquad
+v_j = v_i + g_W\Delta t_{ij} + \sum_{k=i}^{j-1} R_k (\tilde a_k - b_a)\Delta t,\\
+p_j &= p_i + \sum_{k=i}^{j-1}\Big[v_k\Delta t + \tfrac12 g_W\Delta t^2 + \tfrac12 R_k(\tilde a_k - b_a)\Delta t^2\Big].
+\end{aligned}
+$$ {#eq-iterated}
+
+Every $R_k$ equals $R_i$ times the product of the samples up to $k$, so multiplying through by $R_i^\top$ and moving
+the terms that hold the state at $i$ or gravity to the left leaves right-hand sides built from samples and biases
+only [@carlone2026handbook, pdf p. 327, eq. 11.14]:
+
+$$
+\begin{aligned}
+\Delta R_{ij} &\doteq R_i^\top R_j = \prod_{k=i}^{j-1}\operatorname{Exp}\big((\tilde\omega_k - b_g)\Delta t\big),\\
+\Delta v_{ij} &\doteq R_i^\top\big(v_j - v_i - g_W\Delta t_{ij}\big) = \sum_{k=i}^{j-1}\Delta R_{ik}(\tilde a_k - b_a)\Delta t,\\
+\Delta p_{ij} &\doteq R_i^\top\big(p_j - p_i - v_i\Delta t_{ij} - \tfrac12 g_W\Delta t_{ij}^2\big)
+= \sum_{k=i}^{j-1}\Big[\Delta v_{ik}\Delta t + \tfrac12\Delta R_{ik}(\tilde a_k - b_a)\Delta t^2\Big].
+\end{aligned}
+$$ {#eq-preint-def}
+
+$\Delta R_{ij}$ is the physical rotation between the two keyframes. $\Delta v_{ij}$ and $\Delta p_{ij}$ are not the
+change in velocity and position; they are what the accelerometer alone saw, in the frame of $i$, with gravity and the
+initial velocity taken out [@carlone2026handbook, pdf p. 327]. Read as a recursion over samples, @eq-preint-def is
+three lines of code, and inverting the definitions predicts the state at $j$:
+
+$$
+\Delta p \leftarrow \Delta p + \Delta v\,\Delta t + \tfrac12\Delta R\,a_k\Delta t^2,\quad
+\Delta v \leftarrow \Delta v + \Delta R\,a_k\Delta t,\quad
+\Delta R \leftarrow \Delta R\operatorname{Exp}(\omega_k\Delta t),
+$$ {#eq-preint}
+
+$$
+R_j = R_i\Delta R_{ij},\qquad v_j = v_i + g_W\Delta t_{ij} + R_i\Delta v_{ij},\qquad
+p_j = p_i + v_i\Delta t_{ij} + \tfrac12 g_W\Delta t_{ij}^2 + R_i\Delta p_{ij},
+$$ {#eq-predict}
+
+with $\omega_k = \tilde\omega_k - b_g$ and $a_k = \tilde a_k - b_a$. The order inside @eq-preint matters: position
+uses the velocity and rotation from before sample $k$.
+
+```{.python filename="slamkit/preint.py"}
+        # eq-preint: the measurements themselves
+        dp = dp + dv * dt + 0.5 * _mv(dR, a) * dt ** 2
+        dv = dv + _mv(dR, a) * dt
+        dR = dR @ dRk
+```
+
+Check B1 confirms the algebra on the data. Over all {{< var ch19.n_intervals >}} keyframe intervals of V2_01
+({{< var ch19.n_per_T >}} each of 0.1, 0.2, 0.3, 0.4 and 0.5 s, one starting every second of the
+{{< var ch19.flight_s >}} s flight), @eq-predict from the ground-truth state at $i$ reproduces @sec-imu's
+world-frame integration to {{< var ch19.b1_max >}}, before and after a bias change.
+
+The integration scheme is the one the Handbook and Forster et al. use: the specific force is rotated with the
+orientation at the start of each sample, which they note is not an exact solution when the body turns
+[@carlone2026handbook, pdf p. 325; @forster2017preintegration, pdf p. 7]. Barfoot integrates each sample exactly for
+a constant measured rate and specific force, with the left Jacobian $J$ and a second matrix $N$ multiplying the
+specific force [@barfoot2026state, pdf p. 443, eqs. 9.213 and 9.214], and GTSAM integrates the rotation in its
+tangent space (@sec-preint-gtsam). All three agree to first order in $\omega\Delta t$. The course keeps the Euler
+form because @sec-imu's strapdown uses it and because at 200 Hz the difference to GTSAM is a few microradians
+(check G1).
+
+## Where the noise goes
+
+To see the noise, put it back: the true rates are $\tilde\omega_k - b_g - \eta^{gd}_k$ and the true specific forces
+$\tilde a_k - b_a - \eta^{ad}_k$, where $\eta^{gd}_k$ and $\eta^{ad}_k$ are white with the per-sample variances
+$\sigma_g^2/\Delta t$ and $\sigma_a^2/\Delta t$ of @eq-white-discrete. The derivation needs two facts from
+@sec-lie (@eq-jacobians-so3): $\operatorname{Exp}(\phi + \delta\phi) \approx \operatorname{Exp}(\phi)
+\operatorname{Exp}(J_r(\phi)\delta\phi)$, and $\operatorname{Exp}(\phi)R = R\operatorname{Exp}(R^\top\phi)$.
+
+Rotation first. Split each factor with the first fact, then move each small noise factor to the right end of the
+product with the second; passing the factors $k+1, \dots, j-1$ rotates it by $\Delta\tilde R_{k+1,j}^\top$:
+
+$$
+\Delta R_{ij} \approx \prod_{k=i}^{j-1}\Big[\operatorname{Exp}(\omega_k\Delta t)\operatorname{Exp}(-J_r^k\eta^{gd}_k\Delta t)\Big]
+= \Delta\tilde R_{ij}\prod_{k=i}^{j-1}\operatorname{Exp}\big(-\Delta\tilde R_{k+1,j}^\top J_r^k\eta^{gd}_k\Delta t\big)
+\doteq \Delta\tilde R_{ij}\operatorname{Exp}(-\delta\phi_{ij}),
+$$ {#eq-rot-noise}
+
+with $J_r^k = J_r(\omega_k\Delta t)$ and $\Delta\tilde R$ the product computed from the measurements. For small noise
+the product of small exponentials is the exponential of the sum, so
+$\delta\phi_{ij} \approx \sum_k \Delta\tilde R_{k+1,j}^\top J_r^k\eta^{gd}_k\Delta t$
+[@forster2017preintegration, pdf p. 8, eq. 35 and pdf p. 9, eq. 42]. Substituting into $\Delta v_{ij}$ with
+$\operatorname{Exp}(-\delta\phi) \approx I - \delta\phi^\wedge$ and $x^\wedge y = -y^\wedge x$ gives
+$\Delta v_{ij} \approx \Delta\tilde v_{ij} - \delta v_{ij}$, and the same for position
+[@carlone2026handbook, pdf pp. 328 and 329, eqs. 11.21 and 11.22]. The measurement model is then the true increment
+plus noise:
+
+$$
+\Delta\tilde R_{ij} = R_i^\top R_j\operatorname{Exp}(\delta\phi_{ij}),\qquad
+\Delta\tilde v_{ij} = \Delta v_{ij} + \delta v_{ij},\qquad
+\Delta\tilde p_{ij} = \Delta p_{ij} + \delta p_{ij}.
+$$ {#eq-preint-model}
+
+The sums are of no use online, because each new sample changes every $\Delta\tilde R_{k+1,j}$. Take the last term out
+of the rotation sum and use $\Delta\tilde R_{k+1,j} = \Delta\tilde R_{k+1,j-1}\Delta\tilde R_{j-1,j}$ on the others:
+
+$$
+\delta\phi_{ij} = \sum_{k=i}^{j-2}\big(\Delta\tilde R_{k+1,j-1}\Delta\tilde R_{j-1,j}\big)^\top J_r^k\eta^{gd}_k\Delta t
++ J_r^{j-1}\eta^{gd}_{j-1}\Delta t
+= \Delta\tilde R_{j-1,j}^\top\,\delta\phi_{i,j-1} + J_r^{j-1}\eta^{gd}_{j-1}\Delta t,
+$$
+
+which is the rotation row of a linear recursion [@forster2017preintegration, pdf p. 16, eq. 59]. The velocity and
+position rows follow the same way from their sums. With the noise ordered $(\delta\phi, \delta v, \delta p)$ and
+$a_k = \tilde a_k - b_a$:
+
+$$
+\eta_{i,k+1} = A_k\,\eta_{ik} + B_k\begin{bmatrix}\eta^{gd}_k\\ \eta^{ad}_k\end{bmatrix},\quad
+A_k = \begin{bmatrix}\Delta\tilde R_{k,k+1}^\top & 0 & 0\\ -\Delta\tilde R_{ik}a_k^\wedge\Delta t & I & 0\\
+-\tfrac12\Delta\tilde R_{ik}a_k^\wedge\Delta t^2 & I\Delta t & I\end{bmatrix},\quad
+B_k = \begin{bmatrix}J_r^k\Delta t & 0\\ 0 & \Delta\tilde R_{ik}\Delta t\\ 0 & \tfrac12\Delta\tilde R_{ik}\Delta t^2\end{bmatrix},
+$$
+
+$$
+\Sigma_{i,k+1} = A_k\Sigma_{ik}A_k^\top + B_k\begin{bmatrix}\sigma_g^2 I/\Delta t & 0\\ 0 & \sigma_a^2 I/\Delta t\end{bmatrix}B_k^\top,
+\qquad \Sigma_{ii} = 0.
+$$ {#eq-cov-rec}
+
+Forster et al. leave $A$ and $B$ implicit [@forster2017preintegration, pdf p. 16, eqs. 62 and 63]; the blocks above
+are read off their recursions for $\delta v$ and $\delta p$ (eqs. 60 and 61). Two consequences are worth seeing before
+any data. Gyroscope noise reaches the velocity through $a_k^\wedge$, and on a hovering vehicle $a_k$ is gravity, so the
+tilt uncertainty costs $g\,\sigma_\phi$ in velocity. And $\Sigma$ depends on the bias only through $a_k$ and
+$\Delta\tilde R_{ik}$, weakly. Forster et al. and GTSAM compute it once at the bias used for integration; Barfoot
+recomputes the covariance of each preintegration window at every iteration with the latest bias
+[@barfoot2026state, pdf p. 453]. Check C1 measures what that buys on V2_01: between zero bias and the ground-truth
+bias the covariance changes by {{< var ch19.c1_med_pct >}} % (median over intervals, largest generalised eigenvalue
+minus one) and by at most {{< var ch19.c1_max_pct >}} %. The course keeps it fixed.
+
+### The covariance against a Monte Carlo
+
+@eq-cov-rec is a first-order statement, so it is tested against samples. Check N1 takes one interval of each length,
+treats the measured samples minus the ground-truth biases as the truth, adds white noise at the `sensor.yaml`
+densities {{< var ch19.n_mc >}} times, preintegrates each draw, and scores the error against the propagated covariance.
+The normalised estimation error squared (NEES) of a correct 9-dimensional Gaussian follows $\chi^2_9$, with mean 9.
+The bounds were set before the run: mean within $9 \pm$ {{< var ch19.n1_bound >}} and a fraction
+0.95 ± {{< var ch19.n1_cov_bound >}} inside the $\chi^2_9$ 95 % region, three standard errors each.
+
+| T (s) | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
+|---|---:|---:|---:|---:|---:|
+| mean NEES | {{< var ch19.n1_mean_1 >}} | {{< var ch19.n1_mean_2 >}} | {{< var ch19.n1_mean_3 >}} | {{< var ch19.n1_mean_4 >}} | {{< var ch19.n1_mean_5 >}} |
+| inside the 95 % region | {{< var ch19.n1_cov_1 >}} | {{< var ch19.n1_cov_2 >}} | {{< var ch19.n1_cov_3 >}} | {{< var ch19.n1_cov_4 >}} | {{< var ch19.n1_cov_5 >}} |
+
+: NEES of {{< var ch19.n_mc >}} noisy preintegrations against @eq-cov-rec. {#tbl-nees}
+
+![NEES of the {{< var ch19.n_mc >}} draws at T = 0.5 s against the $\chi^2_9$ density (line). The dotted line is the
+95 % quantile.](figures/nees.png){#fig-nees width=80%}
+
+A test that cannot fail proves nothing, so check N2 scores the same draws against a covariance built with
+@sec-imu's unit trap, the density used as if it were the per-sample standard deviation. The mean NEES is then
+{{< var ch19.n2_min >}} to {{< var ch19.n2_max >}}, about $1/\Delta t = 200$ times too large, as it must be.
+
+## Bias updates without integrating again {#sec-preint-bias}
+
+The preintegrated values were computed with a bias estimate $\bar b$; the optimiser will move it to $\bar b +
+\delta b$. Start with the rotation at the new gyro bias, split each factor with the first fact of the previous
+section, and move the bias factors to the end as before [@forster2017preintegration, pdf p. 17, eqs. 65 to 68]:
+
+$$
+\Delta\tilde R_{ij}(\bar b_g + \delta b_g) = \prod_{k}\operatorname{Exp}\big((\tilde\omega_k - \bar b_g - \delta b_g)\Delta t\big)
+\approx \Delta\bar R_{ij}\prod_k\operatorname{Exp}\big(-\Delta\bar R_{k+1,j}^\top J_r^k\,\delta b_g\Delta t\big)
+\approx \Delta\bar R_{ij}\operatorname{Exp}\Big(\frac{\partial\Delta\bar R_{ij}}{\partial b_g}\delta b_g\Big),
+$$
+
+so $\partial\Delta\bar R_{ij}/\partial b_g = -\sum_k\Delta\bar R_{k+1,j}^\top J_r^k\Delta t$. In the velocity sum,
+$\Delta\bar R_{ik}$ becomes $\Delta\bar R_{ik}\operatorname{Exp}(\frac{\partial\Delta\bar R_{ik}}{\partial b_g}
+\delta b_g) \approx \Delta\bar R_{ik}(I + (\frac{\partial\Delta\bar R_{ik}}{\partial b_g}\delta b_g)^\wedge)$ and
+$a_k$ becomes $a_k - \delta b_a$. Multiplying out, dropping the product of two small terms and swapping the hat:
+
+$$
+\frac{\partial\Delta\bar v_{ij}}{\partial b_a} = -\sum_k\Delta\bar R_{ik}\Delta t,\qquad
+\frac{\partial\Delta\bar v_{ij}}{\partial b_g} = -\sum_k\Delta\bar R_{ik}\,a_k^\wedge\,\frac{\partial\Delta\bar R_{ik}}{\partial b_g}\Delta t,
+$$
+
+and position collects the velocity Jacobians once more, $\partial\Delta\bar p_{ij}/\partial b =
+\sum_k\big[\partial\Delta\bar v_{ik}/\partial b\,\Delta t + \tfrac12\,\partial(\Delta\bar R_{ik}a_k)/\partial b\,
+\Delta t^2\big]$ [@forster2017preintegration, pdf p. 17]. All five are sums over samples and grow one sample at a time,
+in the same loop as @eq-preint:
+
+```{.python filename="slamkit/preint.py"}
+        # eq-bias-jac, incrementally; position first, because it uses the values at k
+        dp_dba = dp_dba + dv_dba * dt - 0.5 * dR * dt ** 2
+        dp_dbg = dp_dbg + dv_dbg * dt - 0.5 * Ra @ dR_dbg * dt ** 2
+        dv_dba = dv_dba - dR * dt
+        dv_dbg = dv_dbg - Ra @ dR_dbg * dt
+        dR_dbg = np.swapaxes(dRk, -1, -2) @ dR_dbg - Jr * dt
+```
+
+Here `Ra` is $\Delta\bar R_{ik}a_k^\wedge$. The correction itself is
+
+$$
+\Delta\tilde R_{ij} \approx \Delta\bar R_{ij}\operatorname{Exp}\Big(\tfrac{\partial\Delta\bar R_{ij}}{\partial b_g}\delta b_g\Big),\quad
+\Delta\tilde v_{ij} \approx \Delta\bar v_{ij} + \tfrac{\partial\Delta\bar v_{ij}}{\partial b_g}\delta b_g + \tfrac{\partial\Delta\bar v_{ij}}{\partial b_a}\delta b_a,
+$$ {#eq-bias-update}
+
+and the same for position [@carlone2026handbook, pdf p. 331, eq. 11.30].
+
+```{.python filename="slamkit/preint.py"}
+def correct(pim, bg, ba):
+    """First-order bias correction (eq-bias-update): the preintegrated (dR, dv, dp) at new biases, without
+    integrating again."""
+    dbg, dba = np.asarray(bg, float) - pim.bg, np.asarray(ba, float) - pim.ba
+    dR = pim.dR @ exp_so3(_mv(pim.dR_dbg, dbg))
+    dv = pim.dv + _mv(pim.dv_dbg, dbg) + _mv(pim.dv_dba, dba)
+    dp = pim.dp + _mv(pim.dp_dbg, dbg) + _mv(pim.dp_dba, dba)
+    return dR, dv, dp
+```
+
+Check J1 compares all five Jacobians with central differences of the integration itself (@sec-lie's `numdiff`, with
+the right retraction on $\Delta R$) on every interval: the largest difference, scaled by the Jacobian's size, is
+{{< var ch19.j1_max >}}.
+
+### One order further: how large a bias change survives {#sec-preint-second}
+
+The Handbook and Forster et al. stop at first order. Two things follow from going one term further, and the lab
+measures both.
+
+The accelerometer correction is exact. $\Delta\tilde v_{ij}$ and $\Delta\tilde p_{ij}$ are affine in $b_a$, because
+$\Delta\tilde R_{ik}$ does not depend on it, so @eq-bias-update holds for any $\delta b_a$. Check F4 moves the
+accelerometer bias by up to 1 m/s² and finds the correction equal to integrating again to {{< var ch19.f4_max >}}.
+
+The gyroscope correction is not. Keep the next term of $\operatorname{Exp}(\theta) \approx I + \theta^\wedge +
+\tfrac12(\theta^\wedge)^2$ in the velocity sum, with $\theta = \frac{\partial\Delta\bar R_{ik}}{\partial b_g}\delta b_g$.
+For a body that turns little during the interval, $\frac{\partial\Delta\bar R_{ik}}{\partial b_g} \approx -t_k I$ with
+$t_k$ the time since $i$. For a change $\delta b_g = s\,u$ along a unit vector $u$, $(u^\wedge)^2 a$ is minus the part
+of $a$ perpendicular to $u$, so the error of the correction is
+
+$$
+\|e_v\| \approx \sum_k \tfrac12 s^2 t_k^2\,\|a_{\perp,k}\|\,\Delta t \approx \frac{\|a_\perp\|\,s^2\,T^3}{6}.
+$$ {#eq-second-order}
+
+On a vehicle that hovers, $a_\perp$ is most of gravity. Setting this equal to the noise level
+$\sigma_v = \sqrt{\operatorname{tr}\Sigma_{vv}}$ gives the bias change at which the correction error is as large as
+the noise,
+
+$$
+s^* = \sqrt{\frac{6\,\sigma_v}{\|a_\perp\|\,T^3}},
+$$ {#eq-crossing}
+
+which falls as $T^{-5/4}$ once the accelerometer noise dominates $\sigma_v$. Because the error carries gravity and
+the noise does not, velocity should break before rotation and position.
+
+## The failure: a bias change the correction does not survive {#sec-preint-failure}
+
+The lab preintegrates every interval at the ground-truth biases, then moves the gyro bias estimate by $s$ along the
+direction of the ground-truth bias, for 41 values of $s$ from 1 mrad/s to 1 rad/s, and compares @eq-bias-update with
+integrating the same samples again.
+
+![Error of the first-order correction of $\Delta v$ against the size of the gyro bias change, divided by the
+noise level $\sqrt{\operatorname{tr}\Sigma_{vv}}$ (median over intervals). Each line is one keyframe interval; the
+black solid line is 0.5 s. Above the horizontal line the correction error exceeds the noise. The dashed orange line is
+GTSAM's own correction at 0.5 s; the dotted vertical line is EuRoC's gyro bias.](figures/failure.png){#fig-failure}
+
+Every curve has slope {{< var ch19.f_slope_5 >}} on the log-log plot below 0.03 rad/s (check F1), and its size is
+{{< var ch19.f_ratio_1 >}} to {{< var ch19.f_ratio_5 >}} of @eq-second-order (check F2). The approximation
+$\partial\Delta\bar R_{ik}/\partial b_g \approx -t_k I$ accounts for the remaining fraction. The crossing points:
+
+| T (s) | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
+|---|---:|---:|---:|---:|---:|
+| velocity crosses at (rad/s) | {{< var ch19.f_cross_v_1 >}} | {{< var ch19.f_cross_v_2 >}} | {{< var ch19.f_cross_v_3 >}} | {{< var ch19.f_cross_v_4 >}} | {{< var ch19.f_cross_v_5 >}} |
+| @eq-crossing predicts (rad/s) | {{< var ch19.f_pred_1 >}} | {{< var ch19.f_pred_2 >}} | {{< var ch19.f_pred_3 >}} | {{< var ch19.f_pred_4 >}} | {{< var ch19.f_pred_5 >}} |
+| position crosses at (rad/s) | {{< var ch19.f_cross_p_1 >}} | {{< var ch19.f_cross_p_2 >}} | {{< var ch19.f_cross_p_3 >}} | {{< var ch19.f_cross_p_4 >}} | {{< var ch19.f_cross_p_5 >}} |
+| rotation crosses at (rad/s) | {{< var ch19.f_cross_phi_1 >}} | {{< var ch19.f_cross_phi_2 >}} | {{< var ch19.f_cross_phi_3 >}} | {{< var ch19.f_cross_phi_4 >}} | {{< var ch19.f_cross_phi_5 >}} |
+| velocity error at EuRoC's bias (σ) | {{< var ch19.f_at_bias_1 >}} | {{< var ch19.f_at_bias_2 >}} | {{< var ch19.f_at_bias_3 >}} | {{< var ch19.f_at_bias_4 >}} | {{< var ch19.f_at_bias_5 >}} |
+
+: Bias change at which each block's correction error reaches its noise level, median over intervals. {#tbl-crossing}
+
+Velocity crosses first at every interval length (check F5). EuRoC's gyroscope bias is {{< var ch19.bg_norm_mrads >}}
+mrad/s. A change of that size, the one a VIO system makes when it starts from a zero bias estimate and the
+estimate reaches the truth, gives a correction error of {{< var ch19.f_at_bias_5 >}} σ with keyframes 0.5 s apart; at
+0.1 s it costs
+{{< var ch19.f_at_bias_1 >}} σ. GTSAM's correction, linear in its tangent coordinates rather than multiplicative,
+crosses at {{< var ch19.f_gtsam_cross_5 >}} rad/s for 0.5 s, the same place: the two first-order schemes share the
+missing second-order term.
+
+Forster et al. tested the correction with bias changes of 0.04 to 0.2 over 100 random samples and called the errors
+"negligible, even for relatively large bias perturbations" [@forster2017preintegration, pdf p. 12]. Their figure
+gives absolute errors, not errors against the noise, and does not state the sample rate or the units of the bias
+change [@forster2017preintegration, pdf p. 13, Fig. 11]. On this data the claim holds for 0.1 s keyframes up to
+{{< var ch19.f_cross_v_1 >}} rad/s and for 0.5 s keyframes only up to {{< var ch19.f_cross_v_5 >}} rad/s. The
+practical rule that follows: when a bias estimate has moved by more than a fraction of $s^*$ for the keyframe interval
+in use, integrate that factor again.
+
+::: {.content-visible when-format="html"}
+Move the interval and the bias change. The three curves are the correction errors of rotation, velocity and position
+divided by their noise levels (medians over the {{< var ch19.n_per_T >}} intervals of that length).
+
+```{ojs}
+//| echo: false
+bias = FileAttachment("data/bias.json").json()
+viewof T = Inputs.radio(bias.T, {value: 0.5, label: "keyframe interval T (s)"})
+viewof logs = Inputs.range([-3, 0], {value: Math.log10(bias.bg_norm), step: 0.01, label: "log10 bias change (rad/s)"})
+s = 10 ** logs
+cur = bias.curves[String(T)]
+names = [["phi", "rotation"], ["v", "velocity"], ["p", "position"]]
+rows = names.flatMap(([k, lab]) => bias.s.map((x, i) => ({s: x, e: Math.max(cur[k][i], 1e-9), block: lab})))
+at = y => { const i = Math.min(Math.max(bias.s.findIndex(x => x >= s), 1), bias.s.length - 1), f = Math.log(s / bias.s[i - 1]) / Math.log(bias.s[i] / bias.s[i - 1]); return Math.exp((1 - f) * Math.log(y[i - 1]) + f * Math.log(y[i])) }
+md`Bias change **${s.toFixed(3)} rad/s**, T = ${T} s: correction error / noise is ${at(cur.phi).toExponential(1)} (rotation), **${at(cur.v).toExponential(1)} (velocity)**, ${at(cur.p).toExponential(1)} (position).`
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width: 700, height: 380, marginRight: 70,
+  x: {type: "log", label: "gyro bias change (rad/s)", domain: [1e-3, 1]},
+  y: {type: "log", label: "correction error / noise", domain: [1e-7, 1e3], grid: true},
+  color: {domain: ["rotation", "velocity", "position"], range: ["#257de0", "#191919", "#f47230"]},
+  marks: [
+    Plot.ruleY([1], {stroke: "#191919"}),
+    Plot.ruleX([bias.bg_norm], {stroke: "#666666", strokeDasharray: "2,3"}),
+    Plot.ruleX([s], {stroke: "#191919", strokeWidth: 1.5}),
+    Plot.line(rows, {x: "s", y: "e", stroke: "block", strokeDasharray: d => d.block === "velocity" ? null : d.block === "rotation" ? "2,3" : "6,3", strokeWidth: 1.8}),
+    Plot.text(names.map(([k, lab]) => ({s: 1, e: Math.max(cur[k][cur[k].length - 1], 1e-9), block: lab})), {x: "s", y: "e", text: "block", dx: 6, textAnchor: "start", fill: "block"})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Correction error of each block against the gyro bias change at T = 0.5 s, divided by its noise level. The dotted
+vertical line is EuRoC's gyro bias.](figures/failure-static.png){#fig-failure-static}
+:::
+
+## Checking against GTSAM {#sec-preint-gtsam}
+
+GTSAM 4.2 implements the same model with different conventions, and every one of them has to be converted before a
+comparison means anything. I read them from its source [@gtsam42tangent] and confirmed each by measurement:
+
+| item | GTSAM 4.2 | this course |
+|---|---|---|
+| preintegrated vector | $(\theta, \Delta p, \Delta v)$, `preintegrated()` | $(\Delta R, \Delta v, \Delta p)$ |
+| rotation | rotation vector $\theta$, integrated as $\theta \mathrel{+}= J_r^{-1}(\theta)\,\omega\Delta t$ | product of exponentials, @eq-preint |
+| covariance order | $(\theta, p, v)$; combined $(\theta, p, v, b_a, b_g)$ | $(\phi, v, p)$; with walk $(\phi, v, p, b_g, b_a)$ |
+| rotation perturbation | additive on $\theta$ | right, $\Delta R\operatorname{Exp}(\delta\phi)$; $\delta\phi = J_r(\theta)\delta\theta$ |
+| noise parameters | continuous densities squared, divided by $\Delta t$ inside | the same, @eq-white-discrete |
+| bias argument | `ConstantBias(accelerometer, gyroscope)` | `(bg, ba)` |
+| factor error | $(\operatorname{Log}(R_j^\top\hat R_j),\ R_j^\top(\hat p_j - p_j),\ R_j^\top(\hat v_j - v_j))$ | @eq-residual: $r_\phi = -e_R$, $r_v = -R_i^\top R_j e_v$, $r_p = -R_i^\top R_j e_p$ |
+| combined, initial-bias covariance | identity by default | not modelled; set to zero for the comparison |
+
+: GTSAM 4.2 against the course. `GTSAM_PERM9` and `GTSAM_PERM15` in `slamkit.preint` hold the reorderings. {#tbl-gtsam}
+
+The tangent-space rotation is the source of @sec-imu's failed check S1. This time the expected disagreement was
+derived before the run. Each GTSAM step differs from the product of exponentials by
+$d_k = \operatorname{Log}(\operatorname{Exp}(\theta_k)\operatorname{Exp}(\omega_k\Delta t)) - \theta_k -
+J_r^{-1}(\theta_k)\omega_k\Delta t$, a second-order term in $\omega_k\Delta t$; the rotation gap is bounded by twice
+$\sum_k\|d_k\|$, and the velocity and position gaps by rotating the specific force through those partial sums.
+
+On all {{< var ch19.n_intervals >}} intervals the gaps stay inside their bounds (check G1): at most
+{{< var ch19.g1_rot_max >}} rad in rotation (the largest bound is {{< var ch19.g1_rot_bound_max >}} rad),
+{{< var ch19.g1_vel_max >}} m/s in velocity and {{< var ch19.g1_pos_max >}} m in position. The covariances agree to a
+largest generalised eigenvalue gap of {{< var ch19.g2_max >}} (median {{< var ch19.g2_med >}}), and splitting every
+sample into two halves divides the gap by {{< var ch19.g2_ratio_min >}} to {{< var ch19.g2_ratio_max >}} (check G2):
+it is discretisation, and the two implementations converge to the same continuous answer. The 15 × 15 covariance of
+`PreintegratedCombinedMeasurements` with the `sensor.yaml` bias random walks agrees with `preintegrate(walk=...)` to
+{{< var ch19.g3_max >}} (check G3), and GTSAM's `ImuFactor` error, converted with the last row of @tbl-gtsam, equals
+the course's residual to {{< var ch19.g4_max >}} on the ground-truth states (check G4).
+
+The $J_r(\theta)$ conversion is what makes G2 tight. Over 0.5 s the preintegrated rotation is {{< var ch19.theta5_med >}} rad at the median and at most {{< var ch19.theta5_max >}} rad. Without the conversion the covariance gap is {{< var ch19.nojr_med >}} at the median and {{< var ch19.nojr_max >}} at worst, instead of {{< var ch19.g2_max >}}, and halving $\Delta t$ would not shrink it. It stays smaller than $\theta/2$ because the rotation noise is nearly the same in every direction, so the first-order part of $J_r(\theta)\Sigma J_r(\theta)^\top$ cancels. GTSAM's default initial-bias covariance matters far more: left at the
+identity it makes the position standard deviation of a 0.5 s combined measurement {{< var ch19.combined_default_pos_ratio >}}
+times larger than with it set to zero. The bias random walk inside the interval, which the combined measurement models
+and the 9 × 9 one does not, adds {{< var ch19.walk_pos_pct >}} % to the position standard deviation at 0.5 s.
+
+::: {.callout-warning appearance="simple"}
+## A sign error in the paper
+
+Forster et al. print the inverse right Jacobian with $+\frac{1+\cos\|\phi\|}{2\|\phi\|\sin\|\phi\|}$ in the
+coefficient of $(\phi^\wedge)^2$ [@forster2017preintegration, pdf p. 5, eq. 9]. Solà et al. have a minus there
+[@sola2018micro, p. 15, eq. 144], as does `slamkit.lie`. With the printed sign, $J_r^{-1}(\phi)J_r(\phi)$ differs from
+the identity by {{< var ch19.forster_sign_err >}} in its largest element at 0.5 rad; with the minus, by
+{{< var ch19.course_sign_err >}}. The error is in the text only: GTSAM's `ImuFactor`, whose authors include Carlone and Dellaert, passes G1 and G4.
+A reader who copies the printed formula gets every Jacobian that uses it wrong, at every angle.
+:::
+
+## The residual a back end sees {#sec-preint-residual}
+
+The IMU factor between keyframes $i$ and $j$ compares the states with the bias-corrected measurements
+[@forster2017preintegration, pdf p. 10, eq. 45; @carlone2026handbook, pdf p. 331, eq. 11.31]:
+
+$$
+\begin{aligned}
+r_{\Delta R} &= \operatorname{Log}\Big(\big(\Delta\bar R_{ij}\operatorname{Exp}(\tfrac{\partial\Delta\bar R_{ij}}{\partial b_g}\delta b_g)\big)^\top R_i^\top R_j\Big),\\
+r_{\Delta v} &= R_i^\top(v_j - v_i - g_W\Delta t_{ij}) - \Delta\tilde v_{ij}(b),\qquad
+r_{\Delta p} = R_i^\top(p_j - p_i - v_i\Delta t_{ij} - \tfrac12 g_W\Delta t_{ij}^2) - \Delta\tilde p_{ij}(b),
+\end{aligned}
+$$ {#eq-residual}
+
+with $\Delta\tilde v_{ij}(b)$ and $\Delta\tilde p_{ij}(b)$ from @eq-bias-update. It is zero when the states agree with
+the measurements, and the factor's cost is $\|r\|^2_{\Sigma_{ij}}$.
+
+```{.python filename="slamkit/preint.py"}
+    dR, dv, dp = correct(pim, bg, ba)
+    gW, T = np.array([0.0, 0.0, -g]), pim.dt
+    RiT = np.swapaxes(Ri, -1, -2)
+    E = np.swapaxes(dR, -1, -2) @ RiT @ Rj
+    r_phi = np.array([log_so3(x) for x in E.reshape(-1, 3, 3)]).reshape(E.shape[:-1])   # log_so3 takes one matrix
+    r_v = _mv(RiT, vj - vi - gW * T) - dv
+    r_p = _mv(RiT, pj - pi - vi * T - 0.5 * gW * T ** 2) - dp
+```
+
+Evaluated on EuRoC's ground-truth states with its biases, @eq-residual is what a back end would see if its estimate
+were the Vicon fit. It is not small:
+
+| T (s) | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
+|---|---:|---:|---:|---:|---:|
+| $\lvert r_{\Delta v}\rvert$, median (mm/s) | {{< var ch19.r_v_mms_1 >}} | {{< var ch19.r_v_mms_2 >}} | {{< var ch19.r_v_mms_3 >}} | {{< var ch19.r_v_mms_4 >}} | {{< var ch19.r_v_mms_5 >}} |
+| $\sqrt{\operatorname{tr}\Sigma_{vv}}$ (mm/s) | {{< var ch19.s_v_mms_1 >}} | {{< var ch19.s_v_mms_2 >}} | {{< var ch19.s_v_mms_3 >}} | {{< var ch19.s_v_mms_4 >}} | {{< var ch19.s_v_mms_5 >}} |
+| $\lvert r_{\Delta p}\rvert$, median (mm) | {{< var ch19.r_p_mm_1 >}} | {{< var ch19.r_p_mm_2 >}} | {{< var ch19.r_p_mm_3 >}} | {{< var ch19.r_p_mm_4 >}} | {{< var ch19.r_p_mm_5 >}} |
+| $\sqrt{\operatorname{tr}\Sigma_{pp}}$ (mm) | {{< var ch19.s_p_mm_1 >}} | {{< var ch19.s_p_mm_2 >}} | {{< var ch19.s_p_mm_3 >}} | {{< var ch19.s_p_mm_4 >}} | {{< var ch19.s_p_mm_5 >}} |
+| $\lvert r_{\Delta R}\rvert$, median (mrad) | {{< var ch19.r_phi_mrad_1 >}} | {{< var ch19.r_phi_mrad_2 >}} | {{< var ch19.r_phi_mrad_3 >}} | {{< var ch19.r_phi_mrad_4 >}} | {{< var ch19.r_phi_mrad_5 >}} |
+| $\sqrt{\operatorname{tr}\Sigma_{\phi\phi}}$ (mrad) | {{< var ch19.s_phi_mrad_1 >}} | {{< var ch19.s_phi_mrad_2 >}} | {{< var ch19.s_phi_mrad_3 >}} | {{< var ch19.s_phi_mrad_4 >}} | {{< var ch19.s_phi_mrad_5 >}} |
+| NEES, median | {{< var ch19.r_nees_1 >}} | {{< var ch19.r_nees_2 >}} | {{< var ch19.r_nees_3 >}} | {{< var ch19.r_nees_4 >}} | {{< var ch19.r_nees_5 >}} |
+
+: The IMU factor's residual on EuRoC V2_01's ground truth, {{< var ch19.n_per_T >}} intervals per length, against the
+noise level of @eq-cov-rec. {#tbl-residual}
+
+The size was predicted. @sec-frames measured a median angle of {{< var ch01.diag_median_deg >}}° between the specific
+force and the gravity direction the ground-truth attitude implies, and @sec-imu found the 1 s strapdown error that
+angle predicts (@sec-imu-drift). A tilt $\epsilon$ of $R_i$ leaves $g\sin\epsilon\,T$ in $r_{\Delta v}$ and
+$\tfrac12 g\sin\epsilon\,T^2$ in $r_{\Delta p}$: {{< var ch19.r1_pred_v_cms >}} cm/s and {{< var ch19.r1_pred_p_cm >}} cm
+at 0.5 s, against measured medians of {{< var ch19.r_v_mms_5 >}} mm/s and {{< var ch19.r_p_mm_5 >}} mm (check R1).
+Measured against the `sensor.yaml` covariance the median NEES is {{< var ch19.r_nees_5 >}} at 0.5 s, where a
+consistent model gives about 9 (check R2).
+
+![Residual of the IMU factor on the ground truth against the keyframe interval (dots: median, bars: quartiles),
+the tilt prediction (black line) and the white-noise standard deviation of @eq-cov-rec (orange
+squares).](figures/residual.png){#fig-residual}
+
+This does not mean the IMU is noisier than its data sheet; the Monte Carlo above shows the covariance is
+right for the noise it models. It means the white noise is not what limits the factor on real data. Part of the
+residual is the reference: a tilt of {{< var ch01.diag_median_deg >}}° between the Vicon attitude and the IMU's own gravity direction,
+which @sec-imu could not assign to either side (@sec-imu-bias). In a VIO back end the attitude is estimated, and
+the optimiser will tilt it to explain gravity, so it will not see this residual in full. What it will see is the same
+structure: errors that grow with $T$ and are correlated from one interval to the next, which a white-noise covariance
+does not describe. The back end has to decide how much to trust the factor with that in mind.
+
+## The IMU factor in a graph {#sec-preint-factor}
+
+The biases are states too. Forster et al. and the Handbook model them as random walks, $\dot b = \eta_b$, and
+integrating over the interval gives a second factor between consecutive bias states
+[@carlone2026handbook, pdf pp. 331 and 332, eqs. 11.32 to 11.34; @forster2017preintegration, pdf p. 10, eq. 48]:
+
+$$
+\|r_{b,ij}\|^2 = \|b_{g,j} - b_{g,i}\|^2_{\Delta t_{ij}\sigma_{bg}^2 I} + \|b_{a,j} - b_{a,i}\|^2_{\Delta t_{ij}\sigma_{ba}^2 I}.
+$$ {#eq-bias-factor}
+
+```{mermaid}
+%%| label: fig-imu-graph
+%%| fig-cap: "Three keyframes of a visual-inertial graph. Each IMU factor joins two states and the bias at its start; the bias-walk factors chain the biases. Camera factors, not drawn, attach to the states."
+flowchart LR
+  xi["state i: R, v, p"] --- Fij(("IMU factor")) --- xj["state j: R, v, p"] --- Fjk(("IMU factor")) --- xk["state k: R, v, p"]
+  bi["bias i"] --- Bij(("bias walk")) --- bj["bias j"] --- Bjk(("bias walk")) --- bk["bias k"]
+  bi --- Fij
+  bj --- Fjk
+```
+
+In @fig-imu-graph each IMU factor (@eq-residual) touches two poses and velocities and the bias at its start, and the
+bias factor (@eq-bias-factor) chains the biases.
+The optimiser perturbs the states with Forster et al.'s retraction, $R \leftarrow R\operatorname{Exp}(\delta\phi)$,
+$p \leftarrow p + R\,\delta p$, $v \leftarrow v + \delta v$ [@forster2017preintegration, pdf p. 17, eq. 70]: the velocity
+correction is in the world frame, unlike the right perturbation of rotation and position, so a Jacobian of
+@eq-residual checked with @sec-lie's `numdiff` must use the same mixed retraction. Their analytic Jacobians are on
+pdf pp. 17 and 18. A bias change $\delta b$ in @eq-residual is always measured from the $\bar b$ the samples were
+integrated with, never from the bias of the previous iteration; @sec-preint-failure says when that distance is too
+large.
+
+## Lab
+
+```bash
+python -m pytest -q tests/test_preint.py                  # hand-derived covariances, batch sums, scipy, numdiff
+python chapters/19-preintegration/validate.py --smoke     # first 10 s of the V2_01 flight
+python chapters/19-preintegration/validate.py             # the whole flight, several minutes
+```
+
+Checks: {{< var ch19.status >}}. Every threshold below was written in `validate.py` before the first run, with the
+answerability arithmetic that set it.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| H1 | no rotation, constant specific force | hand calculation | $10^{-12}$; $10^{-10}$ relative | pass |
+| B1 | @eq-predict after preintegration | @sec-imu's world-frame integration | $10^{-10}$ | {{< var ch19.b1_max >}}, pass |
+| G1 | preintegrated $\Delta R$, $\Delta v$, $\Delta p$ | GTSAM `PreintegratedImuMeasurements` | 2 × derived gap | pass |
+| G2 | 9 × 9 covariance | GTSAM, mapped by @tbl-gtsam | $10\max\lvert\omega\rvert\Delta t$; halving ratio 1.6 to 2.4 | {{< var ch19.g2_max >}}, pass |
+| G3 | 15 × 15 covariance with bias walk | GTSAM `PreintegratedCombinedMeasurements` | as G2 | {{< var ch19.g3_max >}}, pass |
+| G4 | residual @eq-residual | GTSAM `ImuFactor` error, mapped | G1's bounds | {{< var ch19.g4_max >}}, pass |
+| J1 | five bias Jacobians | central differences | $10^{-6}$ scaled | {{< var ch19.j1_max >}}, pass |
+| N1 | covariance @eq-cov-rec | Monte Carlo, $\chi^2_9$ | mean ± {{< var ch19.n1_bound >}}, 0.95 ± {{< var ch19.n1_cov_bound >}} | pass |
+| N2 | covariance with the unit trap | Monte Carlo | mean NEES above 100 | pass |
+| C1 | covariance at zero and at true bias | each other | 2 % | {{< var ch19.c1_max_pct >}} %, pass |
+| R1 | ground-truth residual at 0.5 s | @sec-frames's tilt | factor 3 | pass |
+| R2 | ground-truth NEES at 0.5 s | $\chi^2_9$ 99.9 % | above 27.9 | {{< var ch19.r_nees_5 >}}, pass |
+| F1 | correction error against bias change | Taylor, slope 2 | 1.9 to 2.1 | pass |
+| F2 | correction error at 0.01 rad/s | @eq-second-order | 0.5 to 2 | pass |
+| F4 | accelerometer bias change | exact (affine) | $10^{-10}$ | {{< var ch19.f4_max >}}, pass |
+| F5 | which block crosses its noise first | @sec-preint-second | velocity | pass |
+
+The reader's lab is `exercise.py`. Write `preint_step` (@eq-preint) and `bias_correct` (@eq-bias-update), then run
+`python chapters/19-preintegration/exercise.py`. It preintegrates the chapter's first 0.5 s interval, which starts
+{{< var ch19.ex_t0 >}} s into the recording, at the ground-truth biases, then moves the gyro bias estimate to zero
+with your correction and compares it with integrating again. Agreement means the rotation vector of $\Delta R$ and
+the two increments within $2\times10^{-6}$ of the book's (for example $\Delta v$ =
+({{< var ch19.ex_dv_x >}}, {{< var ch19.ex_dv_y >}}, {{< var ch19.ex_dv_z >}}) m/s), and correction errors of
+{{< var ch19.ex_corr_err_v_mms >}} mm/s and {{< var ch19.ex_corr_err_p_mm >}} mm. `--reference` runs slamkit's
+functions through the same harness and must print "all agree".
+
+## Exercises
+
+1. Before running anything: by @eq-crossing, at what keyframe interval does a gyro bias change of 0.085 rad/s reach
+   the velocity noise level on a hovering vehicle? Check it against @tbl-crossing
+2. Repeat the failure sweep with the bias change perpendicular to the specific force and then along it. Predict both
+   curves from @eq-second-order first
+3. The accelerometer correction is exact. Is the rotation correction exact when the body does not turn? Derive it,
+   then test it with constant samples
+4. Implement Barfoot's exact per-sample integration [@barfoot2026state, pdf p. 443, eqs. 9.213 and 9.214] and predict
+   its gap to @eq-preint on V2_01 at 0.5 s before measuring it
+5. Weight the ground-truth residual of @tbl-residual by a covariance inflated by a factor $c$. Which $c$ brings the
+   median NEES to 9, and does one $c$ work for every interval length?
+6. Write the Jacobian of $r_{\Delta v}$ with respect to $\delta\phi_i$ and check it with `numdiff` under the mixed
+   retraction of @sec-preint-factor, and then under a pure right retraction. Which one passes?
