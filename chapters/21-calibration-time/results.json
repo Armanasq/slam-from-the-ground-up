@@ -1,0 +1,208 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "S1 noise-free simulation recovered exactly",
+   "pass": true,
+   "detail": "t_d error 4.0e-16 s, R_BC 1.6e-14 deg, bias 1.5e-16 rad/s"
+  },
+  {
+   "name": "O1 one rotation axis: R_BC unobservable, t_d identifiable",
+   "pass": true,
+   "detail": "R_BC eigenvalue ratio 3.6e-21, t_d kept 4.33 of its information"
+  },
+  {
+   "name": "O2 constant rate: t_d unidentifiable",
+   "pass": true,
+   "detail": "t_d kept 7.5e-24 of its information"
+  },
+  {
+   "name": "O3 three-axis motion: both observable",
+   "pass": true,
+   "detail": "R_BC eigenvalue ratio 0.52, t_d kept 0.97"
+  },
+  {
+   "name": "H1 worked example: 10 ms at 1 rad/s, image centre",
+   "pass": true,
+   "detail": "hand 4.3624 px, Jacobian -4.3624 px, exact -4.3626 px"
+  },
+  {
+   "name": "J1 Jacobian of the pixel model against central differences",
+   "pass": true,
+   "detail": "largest relative error 6.4e-10"
+  },
+  {
+   "name": "J2 feature velocity (Qin and Shen) equals the Jacobian (Li and Mourikis)",
+   "pass": true,
+   "detail": "largest relative difference 4.32 % over 50 ms"
+  },
+  {
+   "name": "V1 Vicon-to-IMU offset equals chapter 22's",
+   "pass": true,
+   "detail": "0.2141 s (grid 0.210 s) against 0.2140 s"
+  },
+  {
+   "name": "V2 Vicon marker rotation equals the ground truth's",
+   "pass": true,
+   "detail": "0.500 deg; sensor.yaml is 3.48 deg from the estimate"
+  },
+  {
+   "name": "C1 camera-IMU offset on V2_01 is zero",
+   "pass": false,
+   "detail": "t_d = 2.52 ms (sd 0.04 ms)"
+  },
+  {
+   "name": "C2 camera rotation equals sensor.yaml",
+   "pass": true,
+   "detail": "0.073 deg"
+  },
+  {
+   "name": "C3 injected offsets recovered",
+   "pass": true,
+   "detail": "-17 -> -17.00, +3 -> +3.00, +10 -> +10.00, +25 -> +25.00 ms"
+  },
+  {
+   "name": "F1 the 10 ms residual sits at the largest rate changes",
+   "pass": true,
+   "detail": "mean increase 2.06 mrad (top 5 % of |dw|, above 0.28 rad/s) against 0.782 mrad (lower half)"
+  },
+  {
+   "name": "S2 t_d NEES inside the 99 % band",
+   "pass": false,
+   "detail": "mean 2.85, band 0.37 to 2.00 (20 runs)"
+  },
+  {
+   "name": "S2 R_BC NEES inside the 99 % band",
+   "pass": true,
+   "detail": "mean 2.36, band 1.78 to 4.60 (20 runs)"
+  },
+  {
+   "name": "M1 rebuilt window equals chapter 20's",
+   "pass": true,
+   "detail": "42.4 mm against 42.4 mm"
+  },
+  {
+   "name": "M2 a 10 ms offset stays below the reference floor",
+   "pass": false,
+   "detail": "ATE 62.3 mm against 42.4 mm (change +19.9, floor 9.3 mm)"
+  }
+ ],
+ "values": {
+  "s1_td_err": "4e-16",
+  "s1_rot_err": "2e-14",
+  "o2_rot_max_rel": "3e-15",
+  "o1_rot_ratio": "4e-21",
+  "o1_td_kept": "4.33",
+  "o2_rot_ratio": "-4e-01",
+  "o2_td_kept": "7e-24",
+  "o3_rot_ratio": "0.52",
+  "o3_td_kept": "0.97",
+  "h1_f": "436.24",
+  "h1_hand": "4.362",
+  "h1_exact": "4.3626",
+  "h1_call": "z = (364.44, 256.95) px, dz/dt_d = (-436.24, 0.00) px/s",
+  "j1_err": "6e-10",
+  "j2_pct": "4.3",
+  "a_w_med": "0.21",
+  "a_w_p99": "0.78",
+  "a_w_max": "1.82",
+  "a_shift_med": "0.7",
+  "a_shift_p99": "3.2",
+  "a_shift_max": "6.3",
+  "a_frac_3px": "1.8",
+  "a_w_3px": "0.69",
+  "a_v_rms": "0.37",
+  "a_lag10_mm": "3.7",
+  "floor_mm": "9.3",
+  "f_mean": "9.26, 0.03, -3.10",
+  "n_kf": 1140,
+  "dur_s": "114",
+  "v1_td": "0.2141",
+  "v1_td_ms": "214.1",
+  "v1_grid": "0.210",
+  "v1_sd_ms": "0.48",
+  "v2_deg": "0.50",
+  "v2_yaml_deg": "3.48",
+  "c1_mid_td_ms": "0.02",
+  "c1_td_ms": "2.52",
+  "c1_sd_ms": "0.04",
+  "c2_deg": "0.07",
+  "c_sigma_mrad": "0.29",
+  "c_n": 1129,
+  "c_sd_rot_worst_deg": "0.028",
+  "c_sd_rot_best_deg": "0.017",
+  "c_td10_z": "238",
+  "c3_max_ms": "0.00",
+  "win_s": "20",
+  "win_n": 19,
+  "win_sd_td_min": "0.06",
+  "win_sd_td_max": "0.14",
+  "win_rot_worst_min": "0.04",
+  "win_rot_worst_max": "0.10",
+  "win_frac_td10": "100",
+  "f1_hi_mrad": "2.06",
+  "f1_lo_mrad": "0.782",
+  "f1_q95": "0.28",
+  "f1_ratio": "3",
+  "f1_sigma_mrad": "0.29",
+  "f1_pred_hi_mrad": "4.05",
+  "f1_tmax": "21.9",
+  "f1_wmax": "0.74",
+  "f1_dwmax": "0.70",
+  "f1_incmax_mrad": "7.9",
+  "s2_sd_ratio": "1.66",
+  "s2_sd_ratio_low": "1.01",
+  "s2_nees_td": "2.85",
+  "s2_nees_rot": "2.36",
+  "warnings": 0,
+  "base_mm": "42.4",
+  "base_true_mm": "42.4",
+  "rot1_mm": "62.2",
+  "rot1_true_mm": "62.2",
+  "rot2_mm": "91.7",
+  "rot2_true_mm": "91.7",
+  "rot5_mm": "199.2",
+  "rot5_true_mm": "199.2",
+  "tr2_mm": "46.9",
+  "tr2_true_mm": "46.9",
+  "tr5_mm": "62.7",
+  "tr5_true_mm": "62.7",
+  "tr10_mm": "99.9",
+  "tr10_true_mm": "99.9",
+  "td5_mm": "49.0",
+  "td5_true_mm": "49.4",
+  "td10_mm": "62.3",
+  "td10_true_mm": "63.1",
+  "td20_mm": "100.8",
+  "td20_true_mm": "102.3",
+  "td40_mm": "211.9",
+  "td40_true_mm": "215.0",
+  "td10_goodinit_mm": "62.3",
+  "td10_goodinit_true_mm": "63.1",
+  "tdm10_mm": "61.7",
+  "tdm10_true_mm": "60.9",
+  "m2_change_mm": "+19.9",
+  "td5_pred_mm": "49.4",
+  "td10_pred_mm": "63.2",
+  "td20_pred_mm": "102.6",
+  "td40_pred_mm": "215.5",
+  "rot1_dba": "0.007, -0.026, 0.022",
+  "rot1_dba_pred": "0.031, -0.125, 0.093",
+  "rot1_dba_frac": "0.22",
+  "rot2_dba": "0.015, -0.050, 0.044",
+  "rot2_dba_pred": "0.063, -0.249, 0.186",
+  "rot2_dba_frac": "0.22",
+  "rot5_dba": "0.031, -0.097, 0.088",
+  "rot5_dba_pred": "0.157, -0.623, 0.465",
+  "rot5_dba_frac": "0.17",
+  "vio_sec": "296",
+  "tr_base_med": "0.26",
+  "tr_10_med": "0.57",
+  "tr_diff_p99": "2.00",
+  "ex_td_ms": "15.135",
+  "ex_sd_ms": "0.114",
+  "ex_jac0": "-118.7039",
+  "run_min": "11.7"
+ }
+}
