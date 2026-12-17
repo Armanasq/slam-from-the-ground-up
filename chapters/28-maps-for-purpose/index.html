@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>15&nbsp; Maps for a purpose – SLAM from the Ground Up</title>
+<title>16&nbsp; Maps for a purpose – SLAM from the Ground Up</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -361,7 +361,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></a></li></ol></nav>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
       <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
@@ -513,8 +513,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
   </div>
 </li>
       </ul>
@@ -528,13 +534,13 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
   </div>
 </li>
       </ul>
@@ -548,7 +554,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
       </ul>
@@ -569,15 +575,15 @@ window.Quarto = {
     <h2 id="toc-title">In this chapter</h2>
    
   <ul class="collapse">
-  <li><a href="#the-question-comes-first" id="toc-the-question-comes-first" class="nav-link active" data-scroll-target="#the-question-comes-first"><span class="header-section-number">15.1</span> The question comes first</a></li>
-  <li><a href="#occupancy-from-beams" id="toc-occupancy-from-beams" class="nav-link" data-scroll-target="#occupancy-from-beams"><span class="header-section-number">15.2</span> Occupancy from beams</a></li>
-  <li><a href="#building-a-map-from-a-trajectory" id="toc-building-a-map-from-a-trajectory" class="nav-link" data-scroll-target="#building-a-map-from-a-trajectory"><span class="header-section-number">15.3</span> Building a map from a trajectory</a></li>
-  <li><a href="#what-a-heading-error-does-to-a-wall" id="toc-what-a-heading-error-does-to-a-wall" class="nav-link" data-scroll-target="#what-a-heading-error-does-to-a-wall"><span class="header-section-number">15.4</span> What a heading error does to a wall</a></li>
-  <li><a href="#the-double-wall" id="toc-the-double-wall" class="nav-link" data-scroll-target="#the-double-wall"><span class="header-section-number">15.5</span> The double wall</a></li>
-  <li><a href="#a-short-film-of-the-map-being-built" id="toc-a-short-film-of-the-map-being-built" class="nav-link" data-scroll-target="#a-short-film-of-the-map-being-built"><span class="header-section-number">15.6</span> A short film of the map being built</a></li>
-  <li><a href="#where-to-go-deeper" id="toc-where-to-go-deeper" class="nav-link" data-scroll-target="#where-to-go-deeper"><span class="header-section-number">15.7</span> Where to go deeper</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">15.8</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">15.9</span> Exercises</a></li>
+  <li><a href="#the-question-comes-first" id="toc-the-question-comes-first" class="nav-link active" data-scroll-target="#the-question-comes-first"><span class="header-section-number">16.1</span> The question comes first</a></li>
+  <li><a href="#occupancy-from-beams" id="toc-occupancy-from-beams" class="nav-link" data-scroll-target="#occupancy-from-beams"><span class="header-section-number">16.2</span> Occupancy from beams</a></li>
+  <li><a href="#building-a-map-from-a-trajectory" id="toc-building-a-map-from-a-trajectory" class="nav-link" data-scroll-target="#building-a-map-from-a-trajectory"><span class="header-section-number">16.3</span> Building a map from a trajectory</a></li>
+  <li><a href="#what-a-heading-error-does-to-a-wall" id="toc-what-a-heading-error-does-to-a-wall" class="nav-link" data-scroll-target="#what-a-heading-error-does-to-a-wall"><span class="header-section-number">16.4</span> What a heading error does to a wall</a></li>
+  <li><a href="#the-double-wall" id="toc-the-double-wall" class="nav-link" data-scroll-target="#the-double-wall"><span class="header-section-number">16.5</span> The double wall</a></li>
+  <li><a href="#a-short-film-of-the-map-being-built" id="toc-a-short-film-of-the-map-being-built" class="nav-link" data-scroll-target="#a-short-film-of-the-map-being-built"><span class="header-section-number">16.6</span> A short film of the map being built</a></li>
+  <li><a href="#where-to-go-deeper" id="toc-where-to-go-deeper" class="nav-link" data-scroll-target="#where-to-go-deeper"><span class="header-section-number">16.7</span> Where to go deeper</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">16.8</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">16.9</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/28-maps-for-purpose/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -585,9 +591,9 @@ window.Quarto = {
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
 
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span id="sec-maps-for-purpose" class="quarto-section-identifier"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></h1>
+<h1 class="title"><span id="sec-maps-for-purpose" class="quarto-section-identifier"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></h1>
 </div>
 
 
@@ -614,7 +620,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status: open failed checks: M1, M2, T0. M1 failed because the KITTI ground truth is not consistent with itself where the car revisits a street (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 15.4.1</span></a>); M2 because the ICP that measures a double wall could not reach one several metres wide. T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found by a further test and is in <code>ledger.md</code>.</p>
+<p>Status: open failed checks: M1, M2, T0. M1 failed because the KITTI ground truth is not consistent with itself where the car revisits a street (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 16.4.1</span></a>); M2 because the ICP that measures a double wall could not reach one several metres wide. T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found by a further test and is in <code>ledger.md</code>.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -635,8 +641,8 @@ window.Quarto = {
 </ul>
 </div>
 </div>
-<section id="the-question-comes-first" class="level2 page-columns page-full" data-number="15.1">
-<h2 data-number="15.1" class="anchored" data-anchor-id="the-question-comes-first"><span class="header-section-number">15.1</span> The question comes first</h2>
+<section id="the-question-comes-first" class="level2 page-columns page-full" data-number="16.1">
+<h2 data-number="16.1" class="anchored" data-anchor-id="the-question-comes-first"><span class="header-section-number">16.1</span> The question comes first</h2>
 <p>A SLAM system’s map serves the system’s own localisation, but whoever uses the output usually wants something else. Gao and Zhang list five uses: localisation, navigation, obstacle avoidance, reconstruction and interaction, and note that the requirements on the pose are much the same for all of them while the requirements on the map differ <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;278–279)</span>. The SLAM Handbook makes the same point for dense maps: the choice of representation hinges on the sensors and on the downstream task <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;135)</span>, and the question of what the robot must do with the map should be settled before the representation <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;161)</span>.</p>
 <div class="no-row-height column-margin column-container"></div><p>This chapter makes that concrete on one stretch of KITTI 00: frames 2300 to 3419, 926 m of driving that closes one loop, mapped with every 5th Velodyne scan (224 scans, returns between 3 and 50 m). Three users ask three questions of it.</p>
 <table class="caption-top table">
@@ -682,11 +688,11 @@ window.Quarto = {
 <img src="figures/representations.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-representations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.1: The same stretch three ways. Left: the integrated LiDAR returns placed with ground-truth poses. Middle: a 2D planning grid cut from the 3D occupancy map between 0.3 and 2.0 m above the road, with occupied, free and never-observed cells told apart. Right: stereo ORB landmarks from keyframes every 10th frame, the kind of map a feature-based system relocalises in. The dashed line is the route.
+Figure&nbsp;16.1: The same stretch three ways. Left: the integrated LiDAR returns placed with ground-truth poses. Middle: a 2D planning grid cut from the 3D occupancy map between 0.3 and 2.0 m above the road, with occupied, free and never-observed cells told apart. Right: stereo ORB landmarks from keyframes every 10th frame, the kind of map a feature-based system relocalises in. The dashed line is the route.
 </figcaption>
 </figure>
 </div>
-<p>What each costs on this stretch, for the ground-truth map (<a href="#fig-representations" class="quarto-xref">Figure&nbsp;<span>15.1</span></a>):</p>
+<p>What each costs on this stretch, for the ground-truth map (<a href="#fig-representations" class="quarto-xref">Figure&nbsp;<span>16.1</span></a>):</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 55%">
@@ -740,8 +746,8 @@ Figure&nbsp;15.1: The same stretch three ways. Left: the integrated LiDAR return
 <div class="no-row-height column-margin column-container"></div><p>KinectFusion’s finest volume, <span class="math inline">\(512^3\)</span> voxels over 3 m <span class="citation" data-cites="newcombe2011kinectfusion">(<a href="../../references.html#ref-newcombe2011kinectfusion" role="doc-biblioref">Newcombe et al. 2011</a>, pdf p.&nbsp;9)</span>, has 5.9 mm voxels. A dense TSDF at that resolution over this stretch’s bounding box, with a 4-byte value and a 4-byte weight per voxel, would need about 150 TB. That is why large-scale volumetric systems store voxels sparsely, in hashed blocks or trees <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;149–150, 155)</span>.</p>
 <p>The occupancy map also answers a question the point cloud cannot. Of the 499301 voxels that some return hit at 0.4 m, 93262 (18.7 %) end the run free because later beams passed through them. Some are cars and people that moved; others are thin structure and surfaces seen at a grazing angle that later beams cut through. The lab does not separate the two. The accumulated point cloud keeps all of them, and Gao and Zhang name moving objects as the reason a point cloud is a poor map for navigation <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;304)</span>.</p>
 <div class="no-row-height column-margin column-container"></div></section>
-<section id="occupancy-from-beams" class="level2 page-columns page-full" data-number="15.2">
-<h2 data-number="15.2" class="anchored" data-anchor-id="occupancy-from-beams"><span class="header-section-number">15.2</span> Occupancy from beams</h2>
+<section id="occupancy-from-beams" class="level2 page-columns page-full" data-number="16.2">
+<h2 data-number="16.2" class="anchored" data-anchor-id="occupancy-from-beams"><span class="header-section-number">16.2</span> Occupancy from beams</h2>
 <section id="the-update" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="the-update">The update</h3>
 <p>Each voxel <span class="math inline">\(m\)</span> holds the probability that it is occupied given every measurement so far, <span class="math inline">\(p(m \mid z_{1:t})\)</span>. Two assumptions make that cheap to update: voxels are independent of each other, and given the state of <span class="math inline">\(m\)</span> each measurement is independent of the earlier ones <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;140)</span>. Bayes’ rule then gives, for the odds <span class="math inline">\(o = p/(1-p)\)</span>,</p>
@@ -751,8 +757,8 @@ o(m \mid z_{1:t}) = o(m \mid z_{1:t-1})\;\frac{p(m \mid z_t)}{1 - p(m \mid z_t)}
 <p>and in log-odds <span class="math inline">\(l = \log o\)</span> the product becomes a sum:</p>
 <p><span id="eq-logodds"><span class="math display">\[
 l(m \mid z_{1:t}) = l(m \mid z_{1:t-1}) + l(m \mid z_t) - l(m) .
-\tag{15.1}\]</span></span></p>
-<p>The term <span class="math inline">\(l(m \mid z_t)\)</span> is the inverse sensor model: what one measurement alone says about one voxel. <span class="math inline">\(l(m)\)</span> is the prior. With a prior of 0.5 it is zero, which is why the Handbook’s eq. (5.6) <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;140)</span> and OctoMap’s eq. (2) <span class="citation" data-cites="hornung2013octomap">(<a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">Hornung et al. 2013</a>, pdf p.&nbsp;5)</span> show only two terms; with any other prior it has to stay. Gao and Zhang’s eq. (11.18) writes the left side at time <span class="math inline">\(t+1\)</span> and the previous estimate at <span class="math inline">\(t-1\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;305)</span>, which skips a step; the indices in <a href="#eq-logodds" class="quarto-xref">Equation&nbsp;<span>15.1</span></a> are the consistent ones.</p>
+\tag{16.1}\]</span></span></p>
+<p>The term <span class="math inline">\(l(m \mid z_t)\)</span> is the inverse sensor model: what one measurement alone says about one voxel. <span class="math inline">\(l(m)\)</span> is the prior. With a prior of 0.5 it is zero, which is why the Handbook’s eq. (5.6) <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;140)</span> and OctoMap’s eq. (2) <span class="citation" data-cites="hornung2013octomap">(<a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">Hornung et al. 2013</a>, pdf p.&nbsp;5)</span> show only two terms; with any other prior it has to stay. Gao and Zhang’s eq. (11.18) writes the left side at time <span class="math inline">\(t+1\)</span> and the previous estimate at <span class="math inline">\(t-1\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;305)</span>, which skips a step; the indices in <a href="#eq-logodds" class="quarto-xref">Equation&nbsp;<span>16.1</span></a> are the consistent ones.</p>
 <div class="no-row-height column-margin column-container"></div><p>For a LiDAR beam the inverse sensor model has two values, one for the voxel where the beam ended and one for every voxel it crossed. OctoMap uses <span class="math inline">\(p = 0.7\)</span> and <span class="math inline">\(p = 0.4\)</span>, which are <span class="math inline">\(l_{\text{occ}} = 0.85\)</span> and <span class="math inline">\(l_{\text{free}} = -0.4\)</span>, and clamps every value to <span class="math inline">\([-2, 3.5]\)</span>, probabilities 0.12 and 0.97 <span class="citation" data-cites="hornung2013octomap">(<a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">Hornung et al. 2013</a>, pdf p.&nbsp;10)</span>. The two numbers are likelihood ratios when the prior is 0.5: a hit is <span class="math inline">\(0.7/0.3 = 2.33\)</span> times more likely in an occupied voxel than in a free one, and a beam passing through is <span class="math inline">\(0.4/0.6\)</span> as likely in an occupied voxel. A hit outweighs a crossing about two to one, so a voxel hit once and crossed once still reads occupied (<span class="math inline">\(0.85 - 0.4 &gt; 0\)</span>).</p>
 <p>The clamp decides how fast the map can change its mind. From the upper bound, a voxel needs <span class="math inline">\(\lceil 3.5/0.4 \rceil = 9\)</span> crossing beams before it reads free; from the lower bound, <span class="math inline">\(\lceil 2/0.85 \rceil = 3\)</span> hits before it reads occupied. Without the clamp, the time a voxel needs to change state grows with the number of times it was observed the other way <span class="citation" data-cites="hornung2013octomap">(<a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">Hornung et al. 2013</a>, pdf p.&nbsp;5)</span>: with these values a voxel hit <span class="math inline">\(k\)</span> times needs about <span class="math inline">\(0.85k/0.4 \approx 2.1k\)</span> crossing beams, so a car parked through a long recording would take more than twice as long to leave the map. <code>tests/test_maps.py</code> checks these counts by hand.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
@@ -782,15 +788,15 @@ l(m \mid z_{1:t}) = l(m \mid z_{1:t-1}) + l(m \mid z_t) - l(m) .
 <p>The crossed voxels come from Amanatides and Woo’s traversal, the method OctoMap uses <span class="citation" data-cites="hornung2013octomap">(<a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">Hornung et al. 2013</a>, pdf p.&nbsp;10)</span>. Write the beam as <span class="math inline">\(o + t\,(p - o)\)</span> for <span class="math inline">\(t \in [0, 1]\)</span>, in units of voxels. Per axis <span class="math inline">\(a\)</span>, keep the parameter <span class="math inline">\(t_{\max,a}\)</span> at which the beam crosses the next voxel boundary on that axis, and the parameter step between boundaries:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-dda"><span class="math display">\[
 t_{\max,a} = \frac{c_a + [d_a &gt; 0] - o_a}{d_a}, \qquad t_{\Delta,a} = \frac{1}{|d_a|}, \qquad d = p - o ,
-\tag{15.2}\]</span></span></p>
-<p>where <span class="math inline">\(c\)</span> is the current voxel index. Each step moves to the neighbour across the nearest boundary, the axis with the smallest <span class="math inline">\(t_{\max}\)</span>, and adds <span class="math inline">\(t_{\Delta}\)</span> to that axis. Each step changes one index by one, so the number of steps is known before the loop: <span class="math inline">\(\sum_a |e_a - c_a|\)</span> for the start voxel <span class="math inline">\(c\)</span> and the end voxel <span class="math inline">\(e\)</span> (<a href="#fig-ray" class="quarto-xref">Figure&nbsp;<span>15.2</span></a>).</p>
+\tag{16.2}\]</span></span></p>
+<p>where <span class="math inline">\(c\)</span> is the current voxel index. Each step moves to the neighbour across the nearest boundary, the axis with the smallest <span class="math inline">\(t_{\max}\)</span>, and adds <span class="math inline">\(t_{\Delta}\)</span> to that axis. Each step changes one index by one, so the number of steps is known before the loop: <span class="math inline">\(\sum_a |e_a - c_a|\)</span> for the start voxel <span class="math inline">\(c\)</span> and the end voxel <span class="math inline">\(e\)</span> (<a href="#fig-ray" class="quarto-xref">Figure&nbsp;<span>16.2</span></a>).</p>
 <div id="fig-ray" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-ray-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/ray.png" class="img-fluid figure-img" style="width:60.0%">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ray-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.2: One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated as occupied. Each step crosses exactly one grid line.
+Figure&nbsp;16.2: One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated as occupied. Each step crosses exactly one grid line.
 </figcaption>
 </figure>
 </div>
@@ -811,9 +817,9 @@ Figure&nbsp;15.2: One beam in 2D. The grey voxels are crossed and updated as fre
 <p>One simplification is mine, not OctoMap’s: each scan casts one beam per hit voxel, to the first return in it, instead of one beam per return. Near the sensor, where dozens of returns share a voxel, it changes little and saves most of the work; far away, where returns are sparse, it changes nothing.</p>
 </section>
 </section>
-<section id="building-a-map-from-a-trajectory" class="level2 page-columns page-full" data-number="15.3">
-<h2 data-number="15.3" class="anchored" data-anchor-id="building-a-map-from-a-trajectory"><span class="header-section-number">15.3</span> Building a map from a trajectory</h2>
-<p>The Handbook frames dense mapping as the second step: solve for the trajectory, then build the map given it <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;135)</span>. Whatever error the trajectory has, the map inherits. To see how, the lab builds the same map from three trajectories of the stretch (<a href="#fig-trajectories" class="quarto-xref">Figure&nbsp;<span>15.3</span></a>):</p>
+<section id="building-a-map-from-a-trajectory" class="level2 page-columns page-full" data-number="16.3">
+<h2 data-number="16.3" class="anchored" data-anchor-id="building-a-map-from-a-trajectory"><span class="header-section-number">16.3</span> Building a map from a trajectory</h2>
+<p>The Handbook frames dense mapping as the second step: solve for the trajectory, then build the map given it <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;135)</span>. Whatever error the trajectory has, the map inherits. To see how, the lab builds the same map from three trajectories of the stretch (<a href="#fig-trajectories" class="quarto-xref">Figure&nbsp;<span>16.3</span></a>):</p>
 <div class="no-row-height column-margin column-container"></div><ul>
 <li>the KITTI ground truth, which this course takes as the truth (chapter 00)</li>
 <li>LiDAR odometry: point-to-plane ICP of each scan onto the previous one with Open3D, chained; no loop closure</li>
@@ -827,7 +833,7 @@ Figure&nbsp;15.2: One beam in 2D. The grey voxels are crossed and updated as fre
 <img src="figures/trajectories.png" class="img-fluid figure-img" style="width:70.0%">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-trajectories-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.3: The stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through the street first driven at the start of the stretch.
+Figure&nbsp;16.3: The stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through the street first driven at the start of the stretch.
 </figcaption>
 </figure>
 </div>
@@ -918,18 +924,18 @@ Figure&nbsp;15.3: The stretch with the three trajectories after SE(3) alignment.
 <img src="figures/disagreement.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-disagreement-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.4: Occupied voxels in the 0.3 to 2.0 m band: grey in both maps, blue only in the ground-truth map, orange only in the estimated map. A displaced wall shows as a blue line beside an orange one.
+Figure&nbsp;16.4: Occupied voxels in the 0.3 to 2.0 m band: grey in both maps, blue only in the ground-truth map, orange only in the estimated map. A displaced wall shows as a blue line beside an orange one.
 </figcaption>
 </figure>
 </div>
-<p>Where the maps disagree is more useful than how much. The lab assigns every occupied voxel of either map to the nearest integrated pose and computes the IoU per pose (<a href="#fig-route" class="quarto-xref">Figure&nbsp;<span>15.5</span></a>). For dead reckoning the local IoU follows the pose error: highest in the middle of the stretch, where the SE(3) alignment leaves the poses within a few decimetres, and lowest at both ends, where they are off by about 4 m. The LiDAR odometry stays low along the whole route, which is the first hint that its error is of a different kind (next section).</p>
+<p>Where the maps disagree is more useful than how much. The lab assigns every occupied voxel of either map to the nearest integrated pose and computes the IoU per pose (<a href="#fig-route" class="quarto-xref">Figure&nbsp;<span>16.5</span></a>). For dead reckoning the local IoU follows the pose error: highest in the middle of the stretch, where the SE(3) alignment leaves the poses within a few decimetres, and lowest at both ends, where they are off by about 4 m. The LiDAR odometry stays low along the whole route, which is the first hint that its error is of a different kind (next section).</p>
 <div id="fig-route" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-route-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/route.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-route-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.5: Top: IoU of the occupied voxels nearest each integrated pose. Bottom: the ATE of each pose after SE(3) alignment. The shaded span is the second pass.
+Figure&nbsp;16.5: Top: IoU of the occupied voxels nearest each integrated pose. Bottom: the ATE of each pose after SE(3) alignment. The shaded span is the second pass.
 </figcaption>
 </figure>
 </div>
@@ -1028,14 +1034,14 @@ Figure&nbsp;15.5: Top: IoU of the occupied voxels nearest each integrated pose. 
 </section>
 <section id="map-error-against-trajectory-error" class="level3">
 <h3 class="anchored" data-anchor-id="map-error-against-trajectory-error">Map error against trajectory error</h3>
-<p>To relate the two, the lab repeats dead reckoning with three heading-noise levels and adds the LiDAR odometry (<a href="#fig-map-vs-ate" class="quarto-xref">Figure&nbsp;<span>15.6</span></a>). At 0.0057°, 0.0172° and 0.0573° per frame the ATE is 0.24, 0.71 and 2.37 m and the IoU at 0.4 m is 0.708, 0.484 and 0.295.</p>
+<p>To relate the two, the lab repeats dead reckoning with three heading-noise levels and adds the LiDAR odometry (<a href="#fig-map-vs-ate" class="quarto-xref">Figure&nbsp;<span>16.6</span></a>). At 0.0057°, 0.0172° and 0.0573° per frame the ATE is 0.24, 0.71 and 2.37 m and the IoU at 0.4 m is 0.708, 0.484 and 0.295.</p>
 <div id="fig-map-vs-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-map-vs-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/map-vs-ate.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-map-vs-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.6: Occupied-voxel IoU (left) and Chamfer distance (right) of each map against the ATE of the trajectory that built it, at 0.4 m voxels.
+Figure&nbsp;16.6: Occupied-voxel IoU (left) and Chamfer distance (right) of each map against the ATE of the trajectory that built it, at 0.4 m voxels.
 </figcaption>
 </figure>
 </div>
@@ -1043,14 +1049,14 @@ Figure&nbsp;15.6: Occupied-voxel IoU (left) and Chamfer distance (right) of each
 <p>ATE alone does not set the map error, because ATE scores positions and a map point is not where the vehicle was; it is a range away, along a direction the rotation error decides. The next section works this out.</p>
 </section>
 </section>
-<section id="what-a-heading-error-does-to-a-wall" class="level2" data-number="15.4">
-<h2 data-number="15.4" class="anchored" data-anchor-id="what-a-heading-error-does-to-a-wall"><span class="header-section-number">15.4</span> What a heading error does to a wall</h2>
+<section id="what-a-heading-error-does-to-a-wall" class="level2" data-number="16.4">
+<h2 data-number="16.4" class="anchored" data-anchor-id="what-a-heading-error-does-to-a-wall"><span class="header-section-number">16.4</span> What a heading error does to a wall</h2>
 <p>Let the pose of the sensor at one scan be off by a small position error <span class="math inline">\(\delta p\)</span> and a small heading error <span class="math inline">\(\delta\psi\)</span> about the vertical. A return from a wall at <span class="math inline">\(x\)</span>, seen from the sensor at <span class="math inline">\(p\)</span>, is placed at</p>
 <p><span id="eq-wall-shift"><span class="math display">\[
 \hat x = x + \delta p + \delta\psi\, \hat z \times (x - p) ,
-\tag{15.3}\]</span></span></p>
+\tag{16.3}\]</span></span></p>
 <p>to first order. The heading term grows with the range <span class="math inline">\(r = |x - p|\)</span> and points across the line of sight. At 30 m, a heading error of 1° moves the wall by <span class="math inline">\(30 \times 0.01745 = 0.52\)</span> m: more than one voxel at 0.4 m, and two and a half at 0.2 m. A position error the size of the ATE moves it by the ATE. With LiDAR returns out to 50 m, a tenth of a degree of heading costs as much map accuracy as 5 to 9 cm of position.</p>
-<p>Two details of <a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>15.3</span></a> matter in a real map. The heading term is perpendicular to the line of sight, so a wall seen head-on slides along itself and looks unchanged, while a façade seen at a grazing angle down the street moves by the full <span class="math inline">\(r\,\delta\psi\)</span>. And for a rigid offset <span class="math inline">\((\Delta p, \Delta\psi)\)</span> between two copies of a map, the displacement over a horizontal circle of radius <span class="math inline">\(r\)</span> around the sensor has RMS <span class="math inline">\(\sqrt{|\Delta p|^2 + r^2\Delta\psi^2}\)</span>, because the cross term averages to zero around the circle. The lab measures that RMS at <span class="math inline">\(r = 30\)</span> m.</p>
+<p>Two details of <a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>16.3</span></a> matter in a real map. The heading term is perpendicular to the line of sight, so a wall seen head-on slides along itself and looks unchanged, while a façade seen at a grazing angle down the street moves by the full <span class="math inline">\(r\,\delta\psi\)</span>. And for a rigid offset <span class="math inline">\((\Delta p, \Delta\psi)\)</span> between two copies of a map, the displacement over a horizontal circle of radius <span class="math inline">\(r\)</span> around the sensor has RMS <span class="math inline">\(\sqrt{|\Delta p|^2 + r^2\Delta\psi^2}\)</span>, because the cross term averages to zero around the circle. The lab measures that RMS at <span class="math inline">\(r = 30\)</span> m.</p>
 <p>The lab checks the derivation first on a known answer. It takes the ground-truth poses, turns every pose of the second pass through the revisited street by 1.0° about the vertical axis through the middle pose of that pass, maps each pass separately at 0.2 m, and registers the second pass’s occupied voxels onto the first with ICP. The predicted RMS displacement at 30 m is 0.524 m. The map gives 0.700 m, outside the pre-registered ±0.10 m, and the control without any injected error gives 0.646 m where the check expected less than 0.10 m. Check M1 failed.</p>
 <section id="sec-gt-revisit" class="level3">
 <h3 class="anchored" data-anchor-id="sec-gt-revisit">The reference disagrees with itself</h3>
@@ -1058,9 +1064,9 @@ Figure&nbsp;15.6: Occupied-voxel IoU (left) and Chamfer distance (right) of each
 <p>So the ground-truth map of this street holds a double wall of its own, up to about a metre, and the pre-registered bound assumed the reference was consistent to 0.1 m. The injected degree itself was recovered: the difference between the injected and control rotations is -0.966°, a post hoc record (P1), not a pre-registered check. Chapter 00 quoted the KITTI ground truth as accurate to better than 10 cm; at this revisit, its consistency is an order of magnitude worse. Any map error below that floor cannot be measured on this street.</p>
 </section>
 </section>
-<section id="the-double-wall" class="level2 page-columns page-full" data-number="15.5">
-<h2 data-number="15.5" class="anchored" data-anchor-id="the-double-wall"><span class="header-section-number">15.5</span> The double wall</h2>
-<p>The car drives the street of frames 2340 to 2465 again at frames 3275 to 3415, after 801 m of driving. With dead reckoning the second pass carries every heading error accumulated on the way round, and every wall of the street appears twice (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>15.7</span></a>). Gao and Zhang describe the same effect for a chair seen in two RGB-D frames and call it a ghost shadow <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;307–308)</span>.</p>
+<section id="the-double-wall" class="level2 page-columns page-full" data-number="16.5">
+<h2 data-number="16.5" class="anchored" data-anchor-id="the-double-wall"><span class="header-section-number">16.5</span> The double wall</h2>
+<p>The car drives the street of frames 2340 to 2465 again at frames 3275 to 3415, after 801 m of driving. With dead reckoning the second pass carries every heading error accumulated on the way round, and every wall of the street appears twice (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>16.7</span></a>). Gao and Zhang describe the same effect for a chair seen in two RGB-D frames and call it a ghost shadow <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;307–308)</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
 Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
 </div></div><div id="fig-double-wall" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1069,24 +1075,24 @@ Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: F
 <img src="figures/double-wall.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-double-wall-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.7: The revisited street at 0.2 m, occupied voxels in the 0.3 to 2.0 m band. Grey: in both passes; blue: first pass only; orange: second pass only. The cross marks the pivot used for the 30 m circle. Left: ground truth, whose two passes are themselves offset by up to about a metre (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 15.4.1</span></a>). Middle: ground truth with the second pass turned by 1°, which adds about half a metre at 30 m to that offset. Right: dead reckoning, a double wall several metres apart.
+Figure&nbsp;16.7: The revisited street at 0.2 m, occupied voxels in the 0.3 to 2.0 m band. Grey: in both passes; blue: first pass only; orange: second pass only. The cross marks the pivot used for the 30 m circle. Left: ground truth, whose two passes are themselves offset by up to about a metre (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 16.4.1</span></a>). Middle: ground truth with the second pass turned by 1°, which adds about half a metre at 30 m to that offset. Right: dead reckoning, a double wall several metres apart.
 </figcaption>
 </figure>
 </div>
-<p><a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>15.3</span></a> predicts the offset between the copies from the trajectory alone. If <span class="math inline">\(E_k = T_{\text{est},k}
+<p><a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>16.3</span></a> predicts the offset between the copies from the trajectory alone. If <span class="math inline">\(E_k = T_{\text{est},k}
 T_{\text{gt},k}^{-1}\)</span> is the error of the sensor pose at scan <span class="math inline">\(k\)</span>, a point seen at scan <span class="math inline">\(k\)</span> lands at <span class="math inline">\(E_k x\)</span>, and the transform that moves the second copy onto the first is <span class="math inline">\(E_a E_b^{-1}\)</span> for scans <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span> of the two passes. For dead reckoning, between the middle of the second pass and the nearest scan of the first, the relative heading error is -0.56° and the position offset 7.11 m, a predicted RMS offset at 30 m of 7.11 m. For the LiDAR odometry the prediction is 4.64 m and ICP on the two maps measures 4.71 m, within the pre-registered bound.</p>
 <p>For dead reckoning the measurement gave 2.12 m, and check M2 failed. The test was to repeat the registration with the correspondence distance started at 12 m instead of 3 m: it then measures 6.92 m (post hoc record P2). The ICP in the check could not reach an offset more than twice its starting search radius and stopped in a local minimum. The prediction was right and the measuring instrument was too short-sighted, a failure worth remembering for any scan-matching loop closure: a double wall wider than the matcher’s search radius is invisible to it. The rotations agree less well than the offsets (measured +0.04° against -0.56° predicted). The likely reason, not tested here, is that dead-reckoning heading also drifts within each pass, so neither copy is rigid and one rotation fits them only on average.</p>
 <p>A double wall is what a loop closure exists to remove. The trajectory can be corrected by a pose graph (chapters 15 and 16), but a map built from the old poses still holds both copies. The Handbook notes that dense maps are deformed or rebuilt when a loop closes, and that explicit representations such as points and surfels deform more easily than voxel grids <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;163)</span>. For an occupancy grid the usual answer is to keep the scans and their pose-graph nodes and reintegrate.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
 </div></div></section>
-<section id="a-short-film-of-the-map-being-built" class="level2" data-number="15.6">
-<h2 data-number="15.6" class="anchored" data-anchor-id="a-short-film-of-the-map-being-built"><span class="header-section-number">15.6</span> A short film of the map being built</h2>
+<section id="a-short-film-of-the-map-being-built" class="level2" data-number="16.6">
+<h2 data-number="16.6" class="anchored" data-anchor-id="a-short-film-of-the-map-being-built"><span class="header-section-number">16.6</span> A short film of the map being built</h2>
 <div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="media/map-building.mp4"></video></div>
 <p>The ground-truth map at 0.4 m, integrated scan by scan. Unknown space stays white until a beam crosses it.</p>
 </section>
-<section id="where-to-go-deeper" class="level2 page-columns page-full" data-number="15.7">
-<h2 data-number="15.7" class="anchored" data-anchor-id="where-to-go-deeper"><span class="header-section-number">15.7</span> Where to go deeper</h2>
+<section id="where-to-go-deeper" class="level2 page-columns page-full" data-number="16.7">
+<h2 data-number="16.7" class="anchored" data-anchor-id="where-to-go-deeper"><span class="header-section-number">16.7</span> Where to go deeper</h2>
 <p>This chapter stops at occupancy. Surfaces at centimetre resolution, the TSDF and its weighted average <span class="citation" data-cites="curless1996volumetric newcombe2011kinectfusion">(<a href="../../references.html#ref-curless1996volumetric" role="doc-biblioref">Curless and Levoy 1996</a>, pdf p.&nbsp;3; <a href="../../references.html#ref-newcombe2011kinectfusion" role="doc-biblioref">Newcombe et al. 2011</a>, pdf p.&nbsp;5)</span>, meshing and the evaluation of a reconstruction against a survey are the subject of the companion course <a href="https://armanasq.github.io/map-reconstruction/">3D Map Reconstruction from Real Sensor Data</a> <span class="citation" data-cites="asgharpoor2026maprecon">(<a href="../../references.html#ref-asgharpoor2026maprecon" role="doc-biblioref">Asgharpoor 2026</a>)</span>. Its <a href="https://armanasq.github.io/map-reconstruction/15-accumulating-a-point-cloud-map/">chapter on accumulating a point-cloud map</a> treats the ghosts that moving objects leave, and its outline plans chapters on occupancy, TSDF fusion and VDBFusion. I did not build a TSDF here: at the 0.2 to 0.8 m voxels a 50 m LiDAR map needs, its sub-voxel surface is not what a planner asks for, and at the centimetre voxels where it pays, the memory row above says it needs the sparse storage that course builds.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-curless1996volumetric" class="csl-entry" role="listitem">
 Curless, Brian, and Marc Levoy. 1996. <span>‘A Volumetric Method for Building Complex Models from Range Images’</span>. <em>Proceedings of SIGGRAPH</em>.
@@ -1095,8 +1101,8 @@ Newcombe, Richard A., Shahram Izadi, Otmar Hilliges, et al. 2011. <span>‘<span
 </div><div id="ref-asgharpoor2026maprecon" class="csl-entry" role="listitem">
 Asgharpoor, Arman. 2026. <em><span>3D</span> Map Reconstruction from Real Sensor Data</em>. <a href="https://armanasq.github.io/map-reconstruction/" class="uri">Https://armanasq.github.io/map-reconstruction/</a>.
 </div></div></section>
-<section id="lab" class="level2 page-columns page-full" data-number="15.8">
-<h2 data-number="15.8" class="anchored" data-anchor-id="lab"><span class="header-section-number">15.8</span> Lab</h2>
+<section id="lab" class="level2 page-columns page-full" data-number="16.8">
+<h2 data-number="16.8" class="anchored" data-anchor-id="lab"><span class="header-section-number">16.8</span> Lab</h2>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_maps.py</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/28-maps-for-purpose/validate.py <span class="at">--smoke</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/28-maps-for-purpose/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1153,12 +1159,12 @@ Asgharpoor, Arman. 2026. <em><span>3D</span> Map Reconstruction from Real Sensor
 <td>1° injected into the second pass</td>
 <td><span class="math inline">\(r\,\delta\psi\)</span> at 30 m = 0.524 m</td>
 <td>within 0.10 m; control below 0.10 m</td>
-<td>fail (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 15.4.1</span></a>)</td>
+<td>fail (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 16.4.1</span></a>)</td>
 </tr>
 <tr class="even">
 <td>M2</td>
 <td>double-wall offset, real trajectories</td>
-<td>prediction from the pose errors, <a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>15.3</span></a></td>
+<td>prediction from the pose errors, <a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>16.3</span></a></td>
 <td>within 0.15 m + 25 %</td>
 <td>fail for dead reckoning</td>
 </tr>
@@ -1194,20 +1200,20 @@ Asgharpoor, Arman. 2026. <em><span>3D</span> Map Reconstruction from Real Sensor
 </table>
 <div class="no-row-height column-margin column-container"><div id="ref-hornung2013octomap" class="csl-entry" role="listitem">
 Hornung, Armin, Kai M. Wurm, Maren Bennewitz, Cyrill Stachniss, and Wolfram Burgard. 2013. <span>‘<span>OctoMap</span>: An Efficient Probabilistic <span>3D</span> Mapping Framework Based on Octrees’</span>. <em>Autonomous Robots</em>, ahead of print. <a href="https://doi.org/10.1007/s10514-012-9321-0">https://doi.org/10.1007/s10514-012-9321-0</a>.
-</div></div><p>The failure shown is the double wall at the revisit (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>15.7</span></a>), and the one nobody planted is in the reference itself (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 15.4.1</span></a>). H1 gave 93.24 % agreement, with 4.6 % of the held-out voxels unknown to the map and left out, as I read Hornung et al.’s definition.</p>
+</div></div><p>The failure shown is the double wall at the revisit (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>16.7</span></a>), and the one nobody planted is in the reference itself (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 16.4.1</span></a>). H1 gave 93.24 % agreement, with 4.6 % of the held-out voxels unknown to the map and left out, as I read Hornung et al.’s definition.</p>
 <section id="the-readers-lab" class="level3">
 <h3 class="anchored" data-anchor-id="the-readers-lab">The reader’s lab</h3>
-<p><code>exercise.py</code> holds <code>update</code>, the clamped form of <a href="#eq-logodds" class="quarto-xref">Equation&nbsp;<span>15.1</span></a> for one voxel, and <code>traverse_ray</code>, <a href="#eq-dda" class="quarto-xref">Equation&nbsp;<span>15.2</span></a> for one beam. Fill them in and run it. It builds the ground-truth and dead-reckoning maps from 14 scans at 0.8 m and prints your numbers beside the book’s: 45392 occupied and 85154 free voxels in the ground-truth map, and an IoU of 0.3945 between the two. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”, which is how the harness itself is checked. If your counts differ, compare one beam with <code>maps.traverse</code> and look for a step past the end voxel on an axis the beam has already finished.</p>
+<p><code>exercise.py</code> holds <code>update</code>, the clamped form of <a href="#eq-logodds" class="quarto-xref">Equation&nbsp;<span>16.1</span></a> for one voxel, and <code>traverse_ray</code>, <a href="#eq-dda" class="quarto-xref">Equation&nbsp;<span>16.2</span></a> for one beam. Fill them in and run it. It builds the ground-truth and dead-reckoning maps from 14 scans at 0.8 m and prints your numbers beside the book’s: 45392 occupied and 85154 free voxels in the ground-truth map, and an IoU of 0.3945 between the two. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”, which is how the harness itself is checked. If your counts differ, compare one beam with <code>maps.traverse</code> and look for a step past the end voxel on an axis the beam has already finished.</p>
 </section>
 </section>
-<section id="exercises" class="level2" data-number="15.9">
-<h2 data-number="15.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">15.9</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="16.9">
+<h2 data-number="16.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">16.9</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: with <span class="math inline">\(l_{\text{occ}} = 0.85\)</span>, <span class="math inline">\(l_{\text{free}} = -0.4\)</span> and no clamp, a voxel is hit in 20 scans while a car is parked in it and crossed in every scan after it leaves. How many scans until it reads free? With the clamp at 3.5?</li>
-<li>A LiDAR with returns out to 80 m instead of 50 m maps the same street. By what factor does the heading term of <a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>15.3</span></a> grow at the far end, and what does that mean for the voxel size worth using?</li>
+<li>A LiDAR with returns out to 80 m instead of 50 m maps the same street. By what factor does the heading term of <a href="#eq-wall-shift" class="quarto-xref">Equation&nbsp;<span>16.3</span></a> grow at the far end, and what does that mean for the voxel size worth using?</li>
 <li>Predict the IoU between two copies of a flat wall one voxel thick, offset perpendicular to the wall by <span class="math inline">\(d &lt; v\)</span>, in terms of <span class="math inline">\(d/v\)</span>. Then shift the ground-truth map by 0.1 m in <code>validate.py</code> and compare at 0.2 and 0.4 m.</li>
 <li>Change the inverse sensor model to <span class="math inline">\(p = 0.9\)</span> and <span class="math inline">\(p = 0.2\)</span>. Predict which voxels change state, then rebuild the ground-truth map and compare H1.</li>
-<li>The planning grid treats unknown cells as neither free nor occupied. Find the unknown cells on the road in <a href="#fig-representations" class="quarto-xref">Figure&nbsp;<span>15.1</span></a> and explain why the sensor never saw them.</li>
+<li>The planning grid treats unknown cells as neither free nor occupied. Find the unknown cells on the road in <a href="#fig-representations" class="quarto-xref">Figure&nbsp;<span>16.1</span></a> and explain why the sensor never saw them.</li>
 </ol>
 
 
@@ -1765,12 +1771,12 @@ window._ojs.runtime.interpretFromScriptTags();
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
       <a href="../../chapters/27-radar-events/index.html" class="pagination-link" aria-label="Radar and event cameras">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="../../chapters/30-semantic-maps/index.html" class="pagination-link" aria-label="Semantic maps and spatial AI">
-        <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

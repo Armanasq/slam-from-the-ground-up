@@ -90,7 +90,7 @@ div.csl-indent {
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../chapters/27-radar-events/index.html" rel="next">
+<link href="../../chapters/26-lidar-3d/index.html" rel="next">
 <link href="../../chapters/24-registration/index.html" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -517,8 +517,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
   </div>
 </li>
       </ul>
@@ -532,13 +538,13 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
   </div>
 </li>
       </ul>
@@ -552,7 +558,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
       </ul>
@@ -735,7 +741,7 @@ Hokuyo Automatic Co. 2012. <em>Scanning Laser Range Finder <span>UTM-30LX/LN</sp
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-logodds-2d"><span class="math display">\[
 l_t = l_{t-1} + \log\frac{p(m \mid z_t)}{1 - p(m \mid z_t)} - \log\frac{p(m)}{1 - p(m)}.
 \tag{13.1}\]</span></span></p>
-<p>The middle term is the inverse sensor model, the probability of occupancy given one scan alone. The course uses OctoMap’s, the same as <a href="../28-maps-for-purpose/index.html" class="quarto-xref"><span>Chapter 15</span></a>:</p>
+<p>The middle term is the inverse sensor model, the probability of occupancy given one scan alone. The course uses OctoMap’s, the same as <a href="../28-maps-for-purpose/index.html" class="quarto-xref"><span>Chapter 16</span></a>:</p>
 <p><span id="eq-ism"><span class="math display">\[
 p(m \mid z_t) = \begin{cases} 0.7 &amp; \text{the beam ended in } m \\ 0.4 &amp; \text{the beam passed through } m \\ 0.5 &amp; \text{otherwise}\end{cases}
 \quad\Rightarrow\quad l_{\text{occ}} = 0.85,\; l_{\text{free}} = -0.4,
@@ -1173,7 +1179,7 @@ Figure&nbsp;13.3: The stretch: ground truth, the odometry and the pose graph. Th
 <section id="sec-loop-truth" class="level3">
 <h3 class="anchored" data-anchor-id="sec-loop-truth">Loop closures and a reference that disagrees</h3>
 <p>There were 18 candidates and 16 were accepted, in 2 groups (frames 580 to 590 against 1370 to 1410; 100 to 200 against 1540 to 1650). Check C8 asked for 90 % of them within 0.5 m and 1° of the ground-truth relative pose; 5 were, with errors up to 225 cm and 1.68°.</p>
-<p>The test of who is wrong uses a matcher that shares nothing with this chapter’s: 3D point-to-plane ICP on the full Velodyne scans, started from the ground-truth relative pose (post hoc). It lands 2.9 cm from the correlative loop closure in the median and 5.4 cm at most, and up to 225 cm and 1.67° from ground truth. Started at ground truth, the 3D scans move away from it to the 2D answer. The ground truth is inconsistent with itself across these revisits, as <a href="../28-maps-for-purpose/index.html#sec-gt-revisit" class="quarto-xref"><span>Section 15.4.1</span></a> found at a later revisit of the same sequence. C8 measured the reference, not the loop closures.</p>
+<p>The test of who is wrong uses a matcher that shares nothing with this chapter’s: 3D point-to-plane ICP on the full Velodyne scans, started from the ground-truth relative pose (post hoc). It lands 2.9 cm from the correlative loop closure in the median and 5.4 cm at most, and up to 225 cm and 1.67° from ground truth. Started at ground truth, the 3D scans move away from it to the 2D answer. The ground truth is inconsistent with itself across these revisits, as <a href="../28-maps-for-purpose/index.html#sec-gt-revisit" class="quarto-xref"><span>Section 16.4.1</span></a> found at a later revisit of the same sequence. C8 measured the reference, not the loop closures.</p>
 <p>That also explains part of C9. Loop closures cut the ATE from 3.73 m to 2.19 m, short of the third asked for. With every loop edge replaced by the ground-truth relative pose, held tight, the same graph reaches 2.12 m. So the target was out of reach with loops at these two places: the graph can only bend the odometry where a loop pins it, and the length error and heading drift between the revisits stay.</p>
 </section>
 <section id="the-grids" class="level3">
@@ -1940,8 +1946,8 @@ window._ojs.runtime.interpretFromScriptTags();
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../chapters/27-radar-events/index.html" class="pagination-link" aria-label="Radar and event cameras">
-        <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../../chapters/26-lidar-3d/index.html" class="pagination-link" aria-label="3D LiDAR and LiDAR-inertial odometry">
+        <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
