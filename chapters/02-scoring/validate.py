@@ -85,6 +85,7 @@ rel_r = abs(dev[:, 1].mean() / mine[:, 3].mean() - 1)
 R.check("S3 KITTI metric equals the devkit", len(dev) == len(mine) and rel_t < 1e-4 and rel_r < 1e-4,
         f"{len(mine)} vs {len(dev)} segments, relative difference t {rel_t:.1e}, r {rel_r:.1e}")
 R["s3_segments"] = len(mine)
+R["s3_rel_t"], R["s3_rel_r"] = f"{rel_t:.1e}", f"{rel_r:.1e}"
 R["s3_terr_pct"] = f"{100 * mine[:, 2].mean():.2f}"
 R["s3_rerr_deg100m"] = f"{np.degrees(mine[:, 3].mean()) * 100:.2f}"
 

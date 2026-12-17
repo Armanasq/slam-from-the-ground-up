@@ -381,6 +381,21 @@ devkit's single-precision arithmetic. For the 0.01° per frame drift the metric 
 translation error and {{< var ch02.s3_rerr_deg100m >}}° per 100 m. The devkit also computes a speed per segment
 assuming 0.1 s per frame, which the timestamps above contradict by about 3.6%.
 
+The bound S3 uses, $10^{-4}$ relative, is finer than the devkit can always deliver, for two reasons that chapters 10
+and 26 met as failures with the same bound. The devkit keeps each segment's error as a `float` and its output file,
+which S3 reads, writes it with six decimals, so a rotation error of order $10^{-4}$ rad/m keeps two or three
+significant digits: chapter 10's V3 read that file for its visual odometry and failed at {{< var ch10.v3_rel_r >}},
+and the file alone is {{< var ch10.v3_file_rel_r >}} from the means the devkit computes in memory
+(@sec-vo-disagree). The devkit also sums the ground-truth path length in single precision, so where a segment's
+length is passed by less than that rounding, it ends the segment one frame from where double-precision code does; on
+KITTI 00 that happens on a handful of segments after frame 1199, and in chapter 26's K1 one of them carried most of a
+{{< var ch26.k1_rel_r >}} difference in the rotational mean (@sec-k1). Both effects are present in S3 too, which
+passes at {{< var ch02.s3_rel_t >}} in translation and {{< var ch02.s3_rel_r >}} in rotation: its drift is constant
+per frame, so moving a segment's end by one frame changes its error per metre very little, and its rotation error of
+{{< var ch02.s3_rerr_deg100m >}}° per 100 m is about twice chapter 10's {{< var ch10.st_rerr >}}, so the file's
+rounding weighs half as much. When the two disagree in the fourth digit, compare with the devkit's in-memory means,
+then segment by segment, before suspecting either formula.
+
 ## A real frame and clock mistake {#sec-euroc-clock}
 
 The synthetic errors above have known answers. Real data has errors nobody planted, and EuRoC V2_01 has one in its

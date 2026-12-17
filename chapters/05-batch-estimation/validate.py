@@ -428,16 +428,25 @@ kv = sorted({N - 1, int(np.argmax(psig)) + 1})
 def mc_draw(s):
     Gk = opt.kitti_pose_graph(T, seed=10_000 + s)
     gk = opt.PoseGraph(N, Gk["factors"], fixed=[0])
-    Xk, _ = opt.solve(gk, Xt, method="gn", max_iter=20, g_tol=1e-10)
+    Xk, hk = opt.solve(gk, Xt, method="gn", max_iter=20, g_tol=1e-10)
     Sk = opt.marginal_cov(opt.hessian(gk, Xk), [k - 1 for k in kv], 6)
     e = [lie.log_se3(inv_T(Xt[k]) @ Xk[k]) for k in kv]
-    return e, [float(x @ np.linalg.solve(S, x)) for x, S in zip(e, Sk)]
+    return e, [float(x @ np.linalg.solve(S, x)) for x, S in zip(e, Sk)], 2 * hk["cost"][-1]
 
 
 with Pool(min(16, os.cpu_count())) as pool:
     out = pool.map(mc_draw, range(NMC))
 E = np.array([o[0] for o in out])            # (NMC, len(kv), 6)
 NE = np.array([o[1] for o in out])           # (NMC, len(kv))
+# twice the converged cost is chi2 with m - n dof (gauge removed by the fixed keyframe): is the main run's a typical draw?
+C2 = np.array([o[2] for o in out])
+dof, c2_main = 6 * len(fac) - 6 * (N - 1), 2 * h_main["cost"][-1]
+R["main_dof"], R["main_chi2"], R["main_chi2_p"] = dof, f"{c2_main:.0f}", f"{chi2.sf(c2_main, dof):.3f}"
+R["v_chi2_mean"], R["v_chi2_var"], R["v_chi2_frac"] = f"{C2.mean():.1f}", f"{C2.var(ddof=1):.0f}", f"{np.mean(C2 >= c2_main):.3f}"
+R["v_chi2_band"] = f"{3 * np.sqrt(2 * dof / NMC):.1f}"
+print(f"2F at the minimum: main {c2_main:.2f} over {dof} dof (p {chi2.sf(c2_main, dof):.4f}); Monte Carlo mean "
+      f"{C2.mean():.2f} (chi2: {dof} +- {3 * np.sqrt(2 * dof / NMC):.2f}), var {C2.var(ddof=1):.1f} (chi2: {2 * dof}), "
+      f"fraction >= main {np.mean(C2 >= c2_main):.4f}")
 k95 = chi2.ppf(0.95, 6)
 v1, v2 = [], []
 for q, k in enumerate(kv):

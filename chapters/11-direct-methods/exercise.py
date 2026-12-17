@@ -56,7 +56,7 @@ kimg = lambda i, c=0: cv2.imread(str(KD / f"image_{c}" / f"{i:06d}.png"), cv2.IM
 
 def template_centers(img, n=5, margin=40, stride=16):
     """The book's template choice (validate.py): greedily by the smaller eigenvalue of the structure tensor."""
-    gx, gy = ft._scharr(img.astype(float))
+    gx, gy = ft.scharr(img.astype(float))
     A, B, C = [cv2.boxFilter(x, -1, (SIZE, SIZE), normalize=False) for x in (gx * gx, gx * gy, gy * gy)]
     lam, h = ft.min_eig(A, B, C), SIZE // 2 + margin
     cand = [(lam[y, x], x, y) for y in range(h, img.shape[0] - h, stride) for x in range(h, img.shape[1] - h, stride)]

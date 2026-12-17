@@ -558,7 +558,7 @@ from slamkit.pose import rotvec_to_R
 R = rotvec_to_R(np.radians([120.0, 0, 0]))              # estimate 120 deg from a level truth
 P0 = np.diag([np.radians(120.0) ** 2] * 3 + [0.005**2] * 3 + [0.2**2] * 3)
 f = np.array([0.0, 0.0, 9.81])                          # what a level accelerometer reads
-for sigma_f in (3.79, 0.5):
+for sigma_f in (3.79, 0.5):                             # 3.79: tuning B, results.json sf_B (full run)
     R1, bg, ba, P1, nis = fl.att_update(R, np.zeros(3), np.zeros(3), P0, f, sigma_f)
     err = np.degrees(np.linalg.norm(fl.attitude_error(R1[None], np.eye(3)[None])))
     smin = np.degrees(np.sqrt(np.linalg.eigvalsh(P1[:3, :3]).min()))

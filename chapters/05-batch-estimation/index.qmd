@@ -508,6 +508,18 @@ the truth {{< var ch05.v_cov_0 >}} and {{< var ch05.v_cov_1 >}} of the time agai
 that the linearisation holds, and this is all a 1000-draw test can say: deviations below the band of
 @sec-lab-checks would pass unseen.
 
+The same draws settle a question the main run raises. At its minimum twice the cost is {{< var ch05.main_chi2 >}}.
+For a linear Gaussian problem that number is a $\chi^2$ draw with as many degrees of freedom as residuals minus free
+parameters: 6 per factor minus 6 per keyframe other than the held one, which leaves 6 per loop closure,
+{{< var ch05.main_dof >}} in all, since the odometry chain alone fits exactly. A $\chi^2$ with {{< var ch05.main_dof >}}
+degrees of freedom exceeds {{< var ch05.main_chi2 >}} with probability {{< var ch05.main_chi2_p >}}, rare enough to
+suspect the noise model or the count. Over the 1000 draws twice the converged cost has mean
+{{< var ch05.v_chi2_mean >}} (the band is {{< var ch05.main_dof >}} ± {{< var ch05.v_chi2_band >}}) and variance
+{{< var ch05.v_chi2_var >}}, against twice the degrees of freedom for a $\chi^2$ (a variance from 1000 draws has a
+standard error of about $72\sqrt{2/999} = 3.2$), and a fraction {{< var ch05.v_chi2_frac >}} of them reach the main
+run's value. The mean rules out a wrong noise model or a miscounted gauge, which would shift it by whole degrees of
+freedom; the main run's seed is a draw from the tail, and V1 and V2 pass because they score 1000 draws, not that one.
+
 To see where it does not hold, take a point seen in bearing only from two observers 2 m apart at a range of 20 m. The
 range is then poorly determined: $\sigma_R / R \approx \sqrt 2 R\,\sigma_\theta / b$, 1.4 % at 1 mrad and 28 % at
 20 mrad. At 1 mrad the inverse Hessian holds: coverage {{< var ch05.b_lo_cov >}}, range variance ratio

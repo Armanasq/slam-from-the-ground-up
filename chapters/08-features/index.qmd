@@ -365,13 +365,10 @@ the same window, pyramid and stopping rule agree to a median of {{< var ch08.k1_
 {{< var ch08.k1_p95 >}} px (check K1). Agreement with OpenCV shows the same algorithm, not the right answer, so check
 K2 moves a KITTI image by a known subpixel shift of (2.3, −1.6) px with a Fourier shift (exact for a band-limited
 image) and asks for the shift back to 0.02 px. The tracker returns it to a median of {{< var ch08.k2_median >}} px and
-fails the check. Tightening the stopping rule a thousandfold changes the median to {{< var ch08.k2_tight_median >}} px,
-and an integer shift comes back to {{< var ch08.k2_int_max >}} px, so the tracker converges and its arithmetic is
-right. What remains is the image model: bilinear interpolation of the second image is not the band-limited image, and
-the minimum of the tracker's cost sits a few hundredths of a pixel off the true shift at fractional offsets. OpenCV's
-tracker shows the same error on this shift ({{< var ch08.k2_cv_median >}} px). For SLAM the size matters more than the
-cause: the bias is as large as the spread that 2 grey levels of noise alone give a track in check K3
-({{< var ch08.k3_meas_range >}} px). The 0.02 px bound was a guess, and it stays failed.
+fails the check; OpenCV's tracker shows the same error on this shift ({{< var ch08.k2_cv_median >}} px). The cause, the
+bilinear image model, and the tests that separate it from the alternatives are in @sec-features-disagree. For SLAM the
+size matters more than the cause: the bias is as large as the spread that 2 grey levels of noise alone give a track in
+check K3 ({{< var ch08.k3_meas_range >}} px).
 
 ## Labels from ground-truth geometry {#sec-labels}
 
@@ -746,8 +743,10 @@ It counts Harris corners on KITTI 00 frame 1000 (the book finds {{< var ch08.ex_
 ({{< var ch08.ex_n_inl >}} correct) and scores your ratio test: at 0.8 the book keeps {{< var ch08.ex_n_acc >}} with
 precision {{< var ch08.ex_precision >}} and recall {{< var ch08.ex_recall >}}. Agreement means every row prints "yes":
 the Harris maximum to $10^{-6}$ relative, the counts exactly, precision and recall to $10^{-6}$. A ratio test written
-with `<=` instead of `<` will differ on Hamming distances, because integer distances hit the ratio exactly; which
-one Lowe meant is ambiguous on the page.
+with `<=` instead of `<` will differ on Hamming distances, because integer distances hit the ratio exactly. Lowe's
+wording is the `<=` form: he rejects matches "in which the distance ratio is greater than 0.8"
+[@lowe2004sift, pdf p. 20]. The book's @eq-ratio is strict and also rejects an exact tie, so the exercise follows the
+book.
 
 ## Exercises
 

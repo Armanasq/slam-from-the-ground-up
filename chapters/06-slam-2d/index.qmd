@@ -581,7 +581,9 @@ the largest set of measurements that are consistent with each other, found as a 
 
 To make association hard, the lab replaces each of the 30 landmarks with a pair, twins $d$ apart along a random
 direction, for $d$ from 2 m down to 0.35 m. It runs EKF-SLAM with known association up to the pose where the robot
-first measures a landmark it mapped in the first 20 poses, $k_c$, and asks nearest neighbour and JCBB to pair that
+first measures a landmark it mapped in the first 20 poses, $k_c$ (pose {{< var ch06.a_1_kc >}} at every spacing, one
+before the {{< var ch06.kc0 >}} of the single-landmark world, because the old site seen first lies just beyond the
+6 m range from pose {{< var ch06.a_1_kc >}} and one of its twins is nearer), and asks nearest neighbour and JCBB to pair that
 pose's measurements against the predicted map, {{< var ch06.na >}} times per spacing. With 200 trials a rate of 0.2 is
 known to ±0.055 (95 %), so halving it is detectable. A scan is wrong if any measurement goes to a landmark other than
 its own; for a landmark not yet in the map the right answer is "new".
@@ -801,7 +803,7 @@ is far too large, look for an unwrapped bearing in the innovation.
 4. Write the Joseph form so that it uses the five non-zero columns of $H$ and costs $O(n^2)$. Predict the slope before
    timing it, and check that it agrees with `ekf_update` to $10^{-12}$
 5. Implement First Estimates Jacobian EKF: take each landmark's Jacobian at its first estimate and the robot's at its
-   prediction [@huang2008analysis, p. 1]. Predict its NEES at pose {{< var ch06.kc_main >}} + 2 at 1.6° per step, then
+   prediction [@huang2008analysis, pp. 1 and 5]. Predict its NEES at pose {{< var ch06.kc_main >}} + 2 at 1.6° per step, then
    measure it against the EKF and the ideal EKF
 6. Solve X2's nearest-neighbour associations in batch with the Cauchy kernel of chapter 05. Does a robust kernel help
    when the error is a duplicate landmark rather than a wrong pairing?

@@ -10,7 +10,7 @@ import time
 import numpy as np
 import cv2
 from .camera import project, project_jacobian, sgbm_disparity
-from .features import _bilinear, _scharr
+from .features import bilinear, scharr
 from .lie import exp_se3
 from .pose import inv_T
 
@@ -105,22 +105,22 @@ def align_affine(T, I, center, size, p0, method="ic", levels=0, iters=50, eps=1e
         dW = affine_jacobian(xc)
         corners = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * size * s / 2
         if method == "ic":
-            gx, gy = _scharr(PT[L])
+            gx, gy = scharr(PT[L])
             gx, gy = gx[x[:, 1].astype(int), x[:, 0].astype(int)], gy[x[:, 1].astype(int), x[:, 0].astype(int)]
             Jt = gx[:, None] * dW[:, 0] + gy[:, None] * dW[:, 1]              # steepest-descent images of T
             Ht = Jt.T @ Jt                                                    # constant while all pixels are in
         else:
-            gIx, gIy = _scharr(PI[L])
+            gIx, gIy = scharr(PI[L])
         pL, k = _scale_p(p, s), 0
         for k in range(1, iters + 1):
             xw = warp(pL, xc) + cL
             ok = inside(xw, PI[L].shape)
             if ok.sum() < len(x) // 10:                     # the template has left the image: diverged, stop
                 return _scale_p(pL, 1 / s), n_it + [k]
-            r = _bilinear(PI[L], xw[ok, 0], xw[ok, 1]) - tpl[ok]              # I(W(x; p)) - T(x)
+            r = bilinear(PI[L], xw[ok, 0], xw[ok, 1]) - tpl[ok]              # I(W(x; p)) - T(x)
             if method == "fa":
-                J = _bilinear(gIx, xw[ok, 0], xw[ok, 1])[:, None] * dW[ok, 0] + \
-                    _bilinear(gIy, xw[ok, 0], xw[ok, 1])[:, None] * dW[ok, 1]
+                J = bilinear(gIx, xw[ok, 0], xw[ok, 1])[:, None] * dW[ok, 0] + \
+                    bilinear(gIy, xw[ok, 0], xw[ok, 1])[:, None] * dW[ok, 1]
                 dp = -np.linalg.solve(J.T @ J, J.T @ r)                       # eq-lk-fa
                 pL = fa_update(pL, dp)
             else:
@@ -152,7 +152,7 @@ def ssd_surface(T, I, center, size, offsets, L):
     for i, o in enumerate(np.asarray(offsets, float)):
         xw = x + o / 2 ** L
         ok = inside(xw, PI[L].shape)
-        out[i] = np.mean((_bilinear(PI[L], xw[ok, 0], xw[ok, 1]) - tpl[ok]) ** 2)
+        out[i] = np.mean((bilinear(PI[L], xw[ok, 0], xw[ok, 1]) - tpl[ok]) ** 2)
     return out
 
 
@@ -162,7 +162,7 @@ def select_points(img, depth, cell=16, block=32, g_th=7.0, z_range=(0.5, 80.0), 
     """DSO's candidate selection without its adaptive cell size: in each cell x cell square, the pixel with the
     largest gradient magnitude, kept when it exceeds the median magnitude of its block x block region plus g_th
     (grey levels per pixel) and has a valid depth in z_range. Returns pixels (N, 2) and depths (N,)."""
-    gx, gy = _scharr(np.asarray(img, float))
+    gx, gy = scharr(np.asarray(img, float))
     g = np.hypot(gx, gy)
     H, W = g.shape
     thr = np.zeros_like(g)
@@ -221,13 +221,13 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
         s = 2.0 ** -L
         KL = np.diag([s, s, 1.0]) @ K
         uL = uu * s
-        g1x, g1y = _scharr(P1[L])
-        ref = _bilinear(P1[L], uL[:, 0], uL[:, 1])
+        g1x, g1y = scharr(P1[L])
+        ref = bilinear(P1[L], uL[:, 0], uL[:, 1])
         if method == "ic":
-            gr = np.stack([_bilinear(g1x, uL[:, 0], uL[:, 1]), _bilinear(g1y, uL[:, 0], uL[:, 1])], 1)
+            gr = np.stack([bilinear(g1x, uL[:, 0], uL[:, 1]), bilinear(g1y, uL[:, 0], uL[:, 1])], 1)
             J_ic = pose_rows(np.einsum("ni,nij->nj", gr, project_jacobian(X, KL)), X)   # eq-direct-jac-ic
         else:
-            g2x, g2y = _scharr(P2[L])
+            g2x, g2y = scharr(P2[L])
         last, it = np.inf, 0
         for it in range(1, iters + 1):
             t0 = time.perf_counter()
@@ -239,7 +239,7 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
             if ok.sum() < 50:                                # too few points left in the image: stop here
                 break
             pred, da, db = brightness_terms(ref[ok], a, b)
-            r = _bilinear(P2[L], u2[ok, 0], u2[ok, 1]) - pred                     # eq-direct-cost
+            r = bilinear(P2[L], u2[ok, 0], u2[ok, 1]) - pred                     # eq-direct-cost
             w = np.minimum(1.0, k / np.maximum(np.abs(r), 1e-12))                    # Huber weights
             cost = np.mean(np.where(np.abs(r) <= k, 0.5 * r * r, k * (np.abs(r) - 0.5 * k)))
             if cost > last:                                                          # undo the last step
@@ -249,7 +249,7 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
             if method == "ic":
                 J = np.exp(a) * J_ic[ok]
             else:
-                g2 = np.stack([_bilinear(g2x, u2[ok, 0], u2[ok, 1]), _bilinear(g2y, u2[ok, 0], u2[ok, 1])], 1)
+                g2 = np.stack([bilinear(g2x, u2[ok, 0], u2[ok, 1]), bilinear(g2y, u2[ok, 0], u2[ok, 1])], 1)
                 J = pose_rows(np.einsum("ni,nij->nj", g2, project_jacobian(q[ok], KL)) @ T[:3, :3], X[ok])
             if brightness:
                 J = np.c_[J, da, db]
