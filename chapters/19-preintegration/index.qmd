@@ -12,6 +12,12 @@
 - write the IMU factor's residual and its bias random-walk companion, ready for a factor graph
 :::
 
+Prerequisites: the strapdown step and the conversion of a noise density to one sample (@eq-strapdown,
+@eq-white-discrete), the right Jacobian of SO(3) and the identity that moves a rotation through an exponential
+(@eq-jacobians-so3), `numdiff` and the right perturbation (@sec-conventions), and the tilt that @sec-gravity-check
+measured on EuRoC. If $J_r$ is unfamiliar, reread @sec-conventions first: every noise and bias term below passes
+through it.
+
 ## Why integrating again is too slow {#sec-preint-why}
 
 A visual-inertial back end keeps a state for each keyframe, every 0.1 to 0.5 s, and an IMU delivers 20 to 100
@@ -20,8 +26,8 @@ keyframe, but only from a known start: iterate it from keyframe $i$ to $j$ and t
 at $i$ sit inside every term. Whenever an optimiser moves the estimate of $R_i$, $v_i$, $p_i$ or the biases, the
 whole sum has to be evaluated again [@carlone2026handbook, pdf p. 326; @forster2017preintegration, pdf p. 8].
 
-How much that costs depends on what is integrated again. I counted the floating-point operations per IMU sample
-in `slamkit.preint` by hand (a multiply or an add is one, sines and cosines are not counted): the mean takes
+How much that costs depends on what is integrated again. The floating-point operations per IMU sample in
+`slamkit.preint` were counted by hand (a multiply or an add is one, sines and cosines are not counted): the mean takes
 {{< var ch19.op_mean >}}, the bias Jacobians {{< var ch19.op_jac >}}, and one step of the 9 × 9 covariance
 {{< var ch19.op_cov >}}. The first-order bias correction derived below takes {{< var ch19.op_corr >}} for the whole
 interval.
@@ -41,8 +47,8 @@ the correction {{< var ch19.t_corr_us >}} µs, a ratio of {{< var ch19.t_ratio >
 The absolute numbers are small for one factor. They stop being small in a smoother that keeps hundreds of IMU
 factors and relinearises many of them at every update, which is the setting Forster et al. designed for
 [@forster2017preintegration, pdf p. 11]. Preintegration removes the dependence on $R_i$, $v_i$ and $p_i$ exactly, by
-algebra, and the dependence on the biases to first order. The rest of the chapter derives both and then measures
-where the first order stops being enough.
+algebra, and the dependence on the biases only to first order, so the question the lab has to answer is how far a
+bias estimate can move before that first order costs more than the noise.
 
 ## Preintegrated measurements in the frame of keyframe $i$ {#sec-preint-meas}
 
@@ -100,6 +106,63 @@ Check B1 confirms the algebra on the data. Over all {{< var ch19.n_intervals >}}
 ({{< var ch19.n_per_T >}} each of 0.1, 0.2, 0.3, 0.4 and 0.5 s, one starting every second of the
 {{< var ch19.flight_s >}} s flight), @eq-predict from the ground-truth state at $i$ reproduces @sec-imu's
 world-frame integration to {{< var ch19.b1_max >}}, before and after a bias change.
+
+### Two samples by hand {#sec-preint-hand}
+
+Take two samples $\Delta t = 0.1$ s apart (EuRoC samples every 0.005 s; the long step keeps the digits readable), with
+the biases already removed: both read $\omega = (0, 0, 0.5)$ rad/s, a slow turn about the body $z$ axis, and
+$a = (2, 0, 9.81)$ m/s², a forward push plus the 9.81 m/s² that holds a level body up against gravity.
+
+Sample 0 starts from $\Delta R = I$, $\Delta v = \Delta p = 0$. Position first, with the old values:
+$\Delta p = \tfrac12 a\,\Delta t^2 = (0.01, 0, 0.04905)$ m; then $\Delta v = a\,\Delta t = (0.2, 0, 0.981)$ m/s; then
+$\Delta R = R_z(0.05)$, a turn of 0.05 rad.
+
+Sample 1 sees the specific force through $R_z(0.05)$, which maps $a$ to $(2\cos 0.05, 2\sin 0.05, 9.81) =
+(1.997501, 0.099958, 9.81)$:
+
+$$
+\begin{aligned}
+\Delta p &= (0.01, 0, 0.04905) + (0.2, 0, 0.981)(0.1) + \tfrac12(1.997501, 0.099958, 9.81)(0.01)
+= (0.039988, 0.000500, 0.1962)\ \text{m},\\
+\Delta v &= (0.2, 0, 0.981) + (1.997501, 0.099958, 9.81)(0.1) = (0.399750, 0.009996, 1.962)\ \text{m/s},
+\qquad \Delta R_{ij} = R_z(0.1).
+\end{aligned}
+$$
+
+$\Delta v_z = 1.962$ m/s although the body never climbs: the accelerometer saw the support force, and @eq-predict
+removes gravity in the world frame. From rest at a level $R_i = I$, $v_j = 0 + (0, 0, -9.81)(0.2) + \Delta v_{ij} =
+(0.399750, 0.009996, 0)$ m/s and $p_j = \tfrac12(0, 0, -9.81)(0.04) + \Delta p_{ij} = (0.039988, 0.000500, 0)$ m. A
+vertical velocity of $\pm 1.962$ m/s here is the signature of gravity added in the wrong frame or with the wrong sign.
+
+The rotation's bias Jacobian can be done by hand on the same samples. About the turning axis every factor of
+$\partial\Delta\bar R_{ij}/\partial b_g = -\sum_k\Delta\bar R_{k+1,j}^\top J_r^k\Delta t$ leaves $z$ alone, so its
+$zz$ element is $-2\Delta t = -0.2$ s: raising the gyro bias estimate by 0.01 rad/s lowers the turn by
+0.002 rad, to the 0.098 rad that integrating at $\omega_z = 0.49$ gives. The velocity follows from the second sum of
+@sec-preint-bias, where only sample 1 contributes:
+$-\Delta\bar R_{i1}\,a^\wedge(-0.001\,\hat z)(0.1) = (0.0002\sin 0.05, -0.0002\cos 0.05, 0) = (0.000010, -0.000200, 0)$
+m/s. A smaller turn swings less of the 2 m/s² into $y$, so $\Delta v_y$ must fall; a Jacobian with the opposite sign
+makes it rise. Integrating again at the new bias gives the same change to $1.0\times10^{-7}$ m/s, which is
+$\tfrac12(0.001)^2(2)(0.1)$, the second-order term @sec-preint-second derives.
+
+`slamkit.preint` reproduces every number above to $2\times10^{-16}$:
+
+```python
+import numpy as np
+from slamkit import preint, lie
+np.set_printoptions(precision=6, suppress=True)
+z = np.zeros(3)                                  # zero biases, start at rest
+w, a = np.array([[0, 0, 0.5]] * 2), np.array([[2, 0, 9.81]] * 2)
+p = preint.preintegrate(w, a, 0.1, z, z)
+print(p.dv, p.dp, lie.log_so3(p.dR))
+print(preint.predict(np.eye(3), z, z, p, z, z)[1:])     # v_j, p_j
+print(p.dR_dbg[2, 2], preint.correct(p, [0, 0, 0.01], z)[1] - p.dv)
+```
+
+```
+[0.39975  0.009996 1.962   ] [0.039988 0.0005   0.1962  ] [0.  0.  0.1]
+(array([0.39975 , 0.009996, 0.      ]), array([0.039988, 0.0005  , 0.      ]))
+-0.2 [ 0.00001 -0.0002   0.     ]
+```
 
 The integration scheme is the one the Handbook and Forster et al. use: the specific force is rotated with the
 orientation at the start of each sample, which they note is not an exact solution when the body turns
@@ -168,8 +231,7 @@ $$
 $$ {#eq-cov-rec}
 
 Forster et al. leave $A$ and $B$ implicit [@forster2017preintegration, pdf p. 16, eqs. 62 and 63]; the blocks above
-are read off their recursions for $\delta v$ and $\delta p$ (eqs. 60 and 61). Two consequences are worth seeing before
-any data. Gyroscope noise reaches the velocity through $a_k^\wedge$, and on a hovering vehicle $a_k$ is gravity, so the
+are read off their recursions for $\delta v$ and $\delta p$ (eqs. 60 and 61). Gyroscope noise reaches the velocity through $a_k^\wedge$, and on a hovering vehicle $a_k$ is gravity, so the
 tilt uncertainty costs $g\,\sigma_\phi$ in velocity. And $\Sigma$ depends on the bias only through $a_k$ and
 $\Delta\tilde R_{ik}$, weakly. Forster et al. and GTSAM compute it once at the bias used for integration; Barfoot
 recomputes the covariance of each preintegration window at every iteration with the latest bias
@@ -296,6 +358,15 @@ The lab preintegrates every interval at the ground-truth biases, then moves the 
 direction of the ground-truth bias, for 41 values of $s$ from 1 mrad/s to 1 rad/s, and compares @eq-bias-update with
 integrating the same samples again.
 
+::: {.callout-tip}
+## Predict before you run
+
+Before looking at @fig-failure, write down three things from @eq-second-order and @eq-crossing: the slope of the
+velocity error against $s$ on a log-log plot, which of rotation, velocity and position reaches its noise level first,
+and whether the 0.1 s or the 0.5 s curve crosses at the larger bias change. The two-sample example of
+@sec-preint-hand already gave the first answer.
+:::
+
 ![Error of the first-order correction of $\Delta v$ against the size of the gyro bias change, divided by the
 noise level $\sqrt{\operatorname{tr}\Sigma_{vv}}$ (median over intervals). Each line is one keyframe interval; the
 black solid line is 0.5 s. Above the horizontal line the correction error exceeds the noise. The dashed orange line is
@@ -374,7 +445,7 @@ vertical line is EuRoC's gyro bias.](figures/failure-static.png){#fig-failure-st
 ## Checking against GTSAM {#sec-preint-gtsam}
 
 GTSAM 4.2 implements the same model with different conventions, and every one of them has to be converted before a
-comparison means anything. I read them from its source [@gtsam42tangent] and confirmed each by measurement:
+comparison means anything. Each was read from its source [@gtsam42tangent] and then confirmed by measurement:
 
 | item | GTSAM 4.2 | this course |
 |---|---|---|
@@ -448,7 +519,16 @@ the measurements, and the factor's cost is $\|r\|^2_{\Sigma_{ij}}$.
 ```
 
 Evaluated on EuRoC's ground-truth states with its biases, @eq-residual is what a back end would see if its estimate
-were the Vicon fit. It is not small:
+were the Vicon fit.
+
+::: {.callout-tip}
+## Predict before you run
+
+@sec-gravity-check found the Vicon attitude tilted by {{< var ch01.diag_median_deg >}}° (median) from the gravity
+direction the IMU measures. Before reading @tbl-residual, turn that tilt into a velocity residual at $T = 0.5$ s
+($g\sin\epsilon\,T$) and compare it with the white-noise level you expect from @eq-cov-rec. Is the median NEES nearer
+9, or orders of magnitude above it?
+:::
 
 | T (s) | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
 |---|---:|---:|---:|---:|---:|
@@ -551,6 +631,66 @@ the two increments within $2\times10^{-6}$ of the book's (for example $\Delta v$
 ({{< var ch19.ex_dv_x >}}, {{< var ch19.ex_dv_y >}}, {{< var ch19.ex_dv_z >}}) m/s), and correction errors of
 {{< var ch19.ex_corr_err_v_mms >}} mm/s and {{< var ch19.ex_corr_err_p_mm >}} mm. `--reference` runs slamkit's
 functions through the same harness and must print "all agree".
+
+## When your numbers disagree {#sec-preint-disagree}
+
+Every check in this lab passed, so `ledger.md` has no open entry. The disagreements below are the ones the work met
+on the way and the ones a first implementation of preintegration meets most often. Most of them carry a scaling
+fingerprint: change one input by a factor of two (the bias change, $\Delta t$, the interval) and read the exponent
+of the change in the error before reading any code.
+
+The first-order bias correction disagrees with integrating again. Halve the bias change and repeat. If the gap falls
+by 4, it is the second-order term of @eq-second-order and the code is right: on the two samples of @sec-preint-hand it
+goes from $1.0\times10^{-7}$ to $2.5\times10^{-8}$ to $6.2\times10^{-9}$ m/s as the change halves twice. If it falls by
+2, a first-order term is wrong, and the usual one is the sign of a bias Jacobian. The sign has a hand test: raise
+the gyro bias estimate along the axis the body turns about, and the corrected $\Delta R$ must turn less, by $T$ times
+the change, as the $-0.2$ s of the example shows. Check J1 then compares all five Jacobians with central differences
+and finds them equal to {{< var ch19.j1_max >}}.
+
+The predicted state climbs or falls by $gT$. Feed the predictor samples from a level body at rest, $\tilde a = (0, 0,
+g)$ and $\tilde\omega = 0$, and look at $v_j$. A vertical error of $2gT$ is gravity with the wrong sign; an error that
+appears only when $R_i$ is tilted is gravity removed in the body frame of each sample instead of once, in the world
+frame, in @eq-predict. The preintegrated $\Delta v_z = gT$ of that test is correct; it is what the accelerometer saw.
+
+The covariance is off by a round factor. A mean NEES near $9/\Delta t$, {{< var ch19.n2_min >}} to
+{{< var ch19.n2_max >}} at 200 Hz in check N2, is a noise density used as a per-sample standard deviation
+(@eq-white-discrete). Change the sample rate of a synthetic test: that error scales with $1/\Delta t$, a correct
+covariance does not.
+
+Two implementations of the same model disagree. Before comparing, convert every convention in @tbl-gtsam, then halve
+$\Delta t$ in both. Check G2's gap fell by a factor of at least {{< var ch19.g2_ratio_min >}}, so it is
+discretisation, first order in $\Delta t$; a bug leaves the gap where it was. @sec-imu learned this the expensive way:
+its check S1 used a guessed rotation tolerance and failed, while G1 here derived its bound from GTSAM's update before
+the run and passed. Two conventions dominate when they are missed: GTSAM's rotation vector needs $J_r(\theta)$, without
+which the covariance gap is {{< var ch19.nojr_max >}} at worst instead of {{< var ch19.g2_max >}}, and GTSAM's
+default initial-bias covariance inflates the position standard deviation {{< var ch19.combined_default_pos_ratio >}}
+times.
+
+A Jacobian from a paper fails a test that the code's own Jacobian passes. Multiply it by its claimed inverse at a
+moderate angle and compare with the identity. That is how the sign error in Forster et al.'s eq. 9 [@forster2017preintegration, pdf p. 5] showed itself:
+{{< var ch19.forster_sign_err >}} off at 0.5 rad, against {{< var ch19.course_sign_err >}} for the course's
+$J_r^{-1}$. A second printed source (Solà's eq. 144 [@sola2018micro, p. 15]) and a library that passes an independent check (GTSAM) then
+decided which side was wrong. A printed equation is a claim like any other, and a known answer is what tests it.
+
+A diagnostic number does not match the plot it describes. The first version of the $J_r(\theta)$ diagnostic was taken
+from the first 0.5 s interval only, and the interactive figure read the nearest grid point while the table
+interpolated in log-log, so the two showed different correction errors at EuRoC's bias. Both were found by putting
+the number beside the figure it summarises, and fixed by computing it the same way over the same set: the median over
+all intervals, and the same interpolation in both.
+
+## Where this stops {#sec-preint-stops}
+
+The assumption that breaks first is the noise model, not the algebra. On EuRoC's own ground truth the residual's
+median NEES is {{< var ch19.r_nees_5 >}} at 0.5 s (@tbl-residual), because the errors that dominate are a tilt and
+bias that persist from one interval to the next, and @eq-cov-rec describes only white noise. Holding the bias
+constant over the interval is the next to go: the random walk of @eq-bias-factor and the combined measurement of
+check G3 let it drift, but the first-order correction still limits how far it may move (@tbl-crossing). Estimating
+the attitude and the biases with a camera is the work of the visual-inertial chapter, and @sec-continuous-time
+replaces the per-sample discretisation with a trajectory that can be queried at any time. The closest source read for
+this chapter is Forster et al. [@forster2017preintegration, pdf pp. 8 to 17], who derive the same measurements,
+covariance and Jacobians and judge the bias correction by absolute errors; this chapter measures the bias change at
+which that correction reaches the noise level for each keyframe interval, predicts it with the second-order term, and
+checks every quantity against GTSAM after converting its conventions.
 
 ## Exercises
 
