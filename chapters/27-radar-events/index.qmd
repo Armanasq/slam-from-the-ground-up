@@ -19,12 +19,17 @@ objects that the error model does not describe. They stay failed until the cours
 - ask the questions that decide whether a published radar or event result means what it claims
 :::
 
-Radar and event cameras sit at the edge of most SLAM systems, used where cameras and LiDAR fail: smoke, dust and fog
-for radar, fast motion and harsh lighting for event cameras. They share one property that the rest of this course has
-not met. Each return carries a rate of change directly: a radar measures the radial velocity of what it sees, and an
-event camera reports that a pixel's brightness has changed. This chapter is a reading chapter built on the SLAM
-Handbook's two chapters on these sensors [@carlone2026handbook, pdf pp. 266-319], with a lab that checks the two
-models every method in those chapters starts from.
+Prerequisites: linear least squares and the covariance of its solution (@eq-nls, @sec-covariance), RANSAC and its
+sample count (@sec-ransac), the normalised estimation error squared as a test of a covariance (@sec-nees-hand), and
+brightness constancy from the start of @sec-direct. If the sandwich form of a covariance is unfamiliar,
+reread @sec-covariance first: the radar's error budget below is that formula with one extra term per row.
+
+Both sensors in this chapter measure how the scene changes as seen from the sensor. An IMU measures the sensor's own
+rates (@sec-imu); a radar return carries the radial velocity of what it hit, and an event camera reports that a
+pixel's brightness has moved by a set amount. The question the chapter keeps asking is what such a measurement gives a SLAM system and what it leaves out:
+Doppler gives the sensor's velocity in one scan and nothing about its rotation, and events give edges times speed and
+nothing where the image does not change. The text follows the SLAM Handbook's two chapters on these sensors
+[@carlone2026handbook, pdf pp. 266-319], and the lab checks the two models every method there starts from.
 
 ## What a radar measures
 
@@ -39,7 +44,7 @@ eq. 9.2]. Three quantities come out of the same signal:
 - angle, from the phase difference between receiving antennas a known distance apart; a spinning radar instead
   points its beam in one azimuth at a time [@carlone2026handbook, pdf p. 273, eq. 9.10]
 
-The velocity measurement is worth following to its limits, because the lab's noise model comes from them. A target
+The lab's Doppler noise comes from the limits of the velocity measurement, so it is followed here to its end. A target
 moving at radial speed $v$ changes its range by $vT$ between chirps $T$ apart, and the phase of the intermediate
 frequency by $\Delta\phi = 4\pi vT/\lambda$ [@carlone2026handbook, pdf p. 272, eq. 9.4]. The phase is known only
 modulo $2\pi$, so the radar is unambiguous for $|\Delta\phi| < \pi$, which gives $v_{\max} = \lambda/(4T)$
@@ -99,11 +104,39 @@ $$ {#eq-doppler}
 Every static return gives one linear equation in the three components of $v$. The radar's rotation never appears,
 whatever its rate. That one line is the whole observability story of @sec-yaw.
 
-The sign deserves a check against your sensor's driver. This course defines $v_r$ as $\dot r$, positive for a receding
+Check the sign against your sensor's driver. This course defines $v_r$ as $\dot r$, positive for a receding
 target. The Handbook writes the Doppler measurement as the target's velocity relative to the sensor projected on the
 ray (eq. 9.13), then writes the residual with the sensor's own velocity in the same place and with the same sign
 (eq. 9.14) [@carlone2026handbook, pdf p. 280]. For a static target those two velocities are opposite, so one of the
 two equations needs a minus sign; the second is correct for a radar that reports closing speed as positive.
+
+### Three returns by hand {#sec-doppler-by-hand}
+
+Take a radar that measures no elevation, so each ray is $u = (\cos\theta, \sin\theta)$ and $v = (v_x, v_y)$ has two
+components. A car drives forward and three static returns come back at azimuths 0°, +30° and −30° with radial
+velocities −7.95, −7.22 and −6.65 m/s. All three are negative because the car closes on everything ahead of it. The
+rows of $U$ are $(1, 0)$, $(0.8660, 0.5)$ and $(0.8660, -0.5)$, and the normal equations of $-Uv = v_r$ are
+$U^\top U\, v = -U^\top v_r$ with
+
+$$
+U^\top U = \begin{pmatrix} 1 + 0.75 + 0.75 & 0 + 0.433 - 0.433 \\ \cdot & 0 + 0.25 + 0.25 \end{pmatrix}
+= \begin{pmatrix} 2.5 & 0 \\ 0 & 0.5 \end{pmatrix},
+\qquad
+-U^\top v_r = \begin{pmatrix} 7.95 + 0.8660 \cdot 7.22 + 0.8660 \cdot 6.65 \\ 0.5 \cdot 7.22 - 0.5 \cdot 6.65 \end{pmatrix}
+= \begin{pmatrix} 19.962 \\ 0.285 \end{pmatrix}.
+$$
+
+The returns sit symmetrically about the boresight, so $U^\top U$ is diagonal and each component is one division:
+$v_x = 19.962/2.5 = 7.985$ m/s and $v_y = 0.285/0.5 = 0.570$ m/s. The residuals $v_r + Uv$ are $+0.035$, $-0.020$ and
+$-0.020$ m/s, far inside the 0.5 m/s gate the lab uses below. The lateral component comes only from the difference of the two
+side returns, 0.57 m/s out of about 7 m/s each, so it is the fragile one. With equal Doppler noise $\sigma_v$ on every
+row the covariance is $\sigma_v^2 (U^\top U)^{-1} = \sigma_v^2 \operatorname{diag}(0.4, 2)$, and the lateral standard
+deviation is $\sqrt{2/0.4} = 2.24$ times the forward one. Nothing about the noise decides that ratio; the azimuths do.
+
+A fourth return at 10° with $v_r = +1.60$ m/s comes from a car crossing ahead. The three-return solution predicts
+$-(7.985 \cos 10° + 0.570 \sin 10°) = -7.96$ m/s for a static point there, so this return misses by 9.6 m/s. Put into
+the least squares with the others it drags the answer to $(5.38, -1.72)$ m/s, a third of the speed lost and the
+wrong sign sideways.
 
 ### RANSAC and least squares
 
@@ -138,6 +171,32 @@ def doppler_ransac(u, vr, thresh=0.5, iters=100, rng=None):
     return doppler_ls(u[best], vr[best]), best
 ```
 
+The code reproduces the hand example, and RANSAC with the lab's gate of 0.5 m/s drops the crossing car:
+
+```python
+import numpy as np
+from slamkit import exotic as ex
+np.set_printoptions(precision=3)
+az = np.radians([0.0, 30.0, -30.0, 10.0])       # azimuths of four returns, in the scan plane
+vr = np.array([-7.95, -7.22, -6.65, 1.60])     # measured radial velocities (m/s); the fourth is a car crossing
+u = np.stack([np.cos(az), np.sin(az)], 1)      # planar rays: a radar with no elevation
+print(ex.doppler_ls(u[:3], vr[:3]))            # the three static returns
+print(ex.doppler_ls(u, vr))                    # all four, the mover included
+v, inl = ex.doppler_ransac(u, vr, thresh=0.5, iters=100)
+print(v, inl)
+```
+
+```
+[7.985 0.57 ]
+[ 5.384 -1.723]
+[7.985 0.57 ] [ True  True  True False]
+```
+
+With $d = 2$ the minimal set is two returns. Each of the three pairs of static returns gathers all three static
+returns inside the gate, and each pair that includes the crossing car gathers only itself. The three static pairs
+give forward speeds from 7.95 to 8.01 m/s and lateral speeds from 0.47 to 0.67 m/s, the per-axis fragility of the
+hand example seen once more.
+
 ### The error budget, per axis
 
 Two noise sources enter each row: the Doppler value itself, with standard deviation $\sigma_v$, and the measured angles,
@@ -152,11 +211,22 @@ s_i^2 = \sigma_v^2 + \left(\tfrac{\partial u_i}{\partial \theta}^{\!\top} v\righ
 \operatorname{cov}(\hat v) = (U^\top U)^{-1}\, U^\top S\, U\, (U^\top U)^{-1},
 $$ {#eq-doppler-cov}
 
-with $S = \operatorname{diag}(s_i^2)$, $\theta$ the azimuth and $\varphi$ the elevation. The geometry decides the
-rest. A forward-looking radar with a field of view of $\pm 40°$ sees the forward component through $\cos\theta \approx
-1$ for every return, the lateral component only through $\sin\theta$, which is at most 0.64, and the vertical through
-$\sin\varphi$, which for a car is small because most returns come from near the horizon. On the lab's KITTI scans the
-predicted standard deviations are {{< var ch27.sd_x_ms >}} m/s forward, {{< var ch27.sd_y_ms >}} m/s lateral and
+with $S = \operatorname{diag}(s_i^2)$, $\theta$ the azimuth and $\varphi$ the elevation. With the angle terms set to
+zero, $S = \sigma_v^2 I$ and the sandwich collapses to the $\sigma_v^2 (U^\top U)^{-1}$ of the hand example. The
+geometry decides the rest. A forward-looking radar with a field of view of $\pm 40°$ sees the forward component
+through $\cos\theta \approx 1$ for every return, the lateral component only through $\sin\theta$, which is at most
+0.64, and the vertical through $\sin\varphi$, which for a car is small because most returns come from near the
+horizon.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+The lab's radar sees ±40° in azimuth and ±15° in elevation, and the KITTI returns crowd towards the horizon. Rank the
+three predicted standard deviations, forward, lateral and vertical, and guess the ratio of the largest to the smallest
+from the spread of $\sin\theta$ and $\sin\varphi$ alone. Then read the numbers below.
+:::
+
+On the lab's KITTI scans the predicted standard deviations are {{< var ch27.sd_x_ms >}} m/s forward, {{< var ch27.sd_y_ms >}} m/s lateral and
 {{< var ch27.sd_z_ms >}} m/s vertical (medians over frames), and the measured median absolute errors per axis are
 {{< var ch27.err_x_ms >}}, {{< var ch27.err_y_ms >}} and {{< var ch27.err_z_ms >}} m/s. One scan pins the forward
 speed best and the vertical speed worst, and the order follows from the geometry alone.
@@ -215,32 +285,40 @@ against the ground truth.](figures/radar-yaw.png){#fig-radar-yaw}
 
 ## Radar odometry and place recognition
 
-Doppler gives velocity without correspondences, which is its appeal in feature-poor places such as mine tunnels
-[@kubelka2023radar, pdf p. 1]. Everything else in radar odometry registers one scan against earlier ones, and the
-Handbook sorts the methods by what they register [@carlone2026handbook, pdf pp. 281-284]. Direct methods correlate raw
-radargrams, with phase correlation or Fourier-Mellin, and assume the returned power of a place stays the same between
-scans, which noise and moving objects break. Feature methods treat a spinning radar's radargram as an image and match
-keypoints. Registration methods extract points, often the $k$ strongest per azimuth, and run ICP or NDT against a
-submap of several key frames, because a single radar scan is too sparse and noisy to register against another
-[@carlone2026handbook, pdf p. 283]. For a 4 Hz spinning radar, compensating the motion during the sweep with a
-constant-velocity model cut the absolute trajectory error by 29 % in one study [@carlone2026handbook, pdf p. 284].
-Spinning-radar odometry drifts by about 1 to 2 % of distance travelled [@carlone2026handbook, pdf p. 277].
+@eq-doppler gives one scan's velocity without a single correspondence, which is its appeal in feature-poor places
+such as mine tunnels [@kubelka2023radar, pdf p. 1]. It gives no rotation and no position, so a radar odometry needs
+either a gyroscope or a second estimate that compares scans. The Handbook sorts the scan-comparing methods by what
+they register [@carlone2026handbook, pdf pp. 281-284], and each family carries its own assumption about the returns.
+Direct methods correlate raw radargrams, with phase correlation or Fourier-Mellin, and assume the returned power of a
+place stays the same between scans; speckle and moving objects break that. Feature methods treat a spinning radar's
+radargram as an image and match keypoints. Registration methods extract points, often the $k$ strongest per azimuth,
+and run ICP or NDT against a submap of several key frames, because one radar scan is too sparse and noisy to register
+against another [@carlone2026handbook, pdf p. 283]. A spinning radar sweeps at 4 Hz [@carlone2026handbook, pdf p. 275],
+so its scan is smeared by the motion, and compensating it with a constant-velocity model cut the absolute trajectory error by 29 % in
+one study [@carlone2026handbook, pdf p. 284]. Spinning-radar odometry drifts by about 1 to 2 % of distance travelled
+[@carlone2026handbook, pdf p. 277].
 
-Kubelka et al. compared these families on two 3+1D radars and found that the simplest one, Doppler velocity rotated by
-an IMU's attitude and integrated, gave 0.3 % drift over 4.5 km in a mine and 1.8 km on a forest road, better than any
-scan matcher they tried [@kubelka2023radar, pdf pp. 1, 6]. On a second radar, in a public car-park sequence, the
-order reversed: the scan matchers won and the Doppler methods drifted, which the authors attribute to the sensor's
-internal point enhancement and to a weaker IMU [@kubelka2023radar, pdf p. 6]. The result belongs to a radar and IMU
-pair, not to the method.
+Kubelka et al. ran the two halves of that choice against each other on two 3+1D radars, and their result reads as a
+test of @eq-doppler and @eq-yaw. The simplest pipeline, Doppler velocity rotated by an IMU's attitude and integrated,
+drifted 0.3 % over 4.5 km in a mine and 1.8 km on a forest road, better than any scan matcher they tried
+[@kubelka2023radar, pdf pp. 1, 6], and the errors that remained were mainly attitude errors [@kubelka2023radar, pdf
+p. 6]: Doppler supplied the translation well, and the IMU, which held heading drift to about 3° per hour with
+magnetometer help [@kubelka2023radar, pdf p. 5], supplied the rotation Doppler cannot. On a second radar in a public
+car-park sequence the order reversed and the scan matchers won. The authors put it down to the sensor's internal
+point enhancement, which they suspect degrades its Doppler values, and to a weaker IMU [@kubelka2023radar, pdf p. 6],
+which are the two inputs the Doppler pipeline depends on. The ranking belongs to a radar and IMU pair, not to the
+method.
 
-Place recognition with radar inherits the methods of LiDAR and adapts them to wide beams and noise
-[@carlone2026handbook, pdf pp. 285-288]. The same place looks different from a few metres away, because saturation
-and speckle depend on the viewing angle, and a spinning radar has no height, so descriptors such as Scan Context
-replace height with intensity or point density. The TBV-SLAM pipeline adds candidates from laterally shifted copies
-of each descriptor, to recognise a street driven in another lane, and checks candidates against the odometry before
-accepting them [@carlone2026handbook, pdf pp. 291-292]. Its authors also found that a fixed small diagonal covariance
-for odometry edges worked better than one from the registration Hessian [@carlone2026handbook, pdf p. 291], a reminder
-that the uncertainty a front end reports is itself a tuned quantity.
+Velocity carries no memory of place, so loop closure with radar falls back on geometry and intensity, adapting LiDAR's
+methods to wide beams and noise [@carlone2026handbook, pdf pp. 285-288]. The same place looks different from a few
+metres away, because saturation and speckle depend on the viewing angle, and a spinning radar has no height, so
+descriptors such as Scan Context replace height with intensity or point density. The TBV-SLAM pipeline adds
+candidates from laterally shifted copies of each descriptor, to recognise a street driven in another lane, and checks
+candidates against the odometry before accepting them [@carlone2026handbook, pdf pp. 291-292]. Its authors also found
+that a fixed small diagonal covariance for odometry edges worked better than one from the registration Hessian
+[@carlone2026handbook, pdf p. 291]. The lab's check R3 meets the same problem from the other side: a covariance
+computed from the measurement model gives a mean normalised error of {{< var ch27.nees_mean >}} where 3 is expected,
+once moving objects slip into the consensus set.
 
 ## What an event is
 
@@ -319,9 +397,16 @@ Events made this way approximate a real sensor and fall short of it in these way
 
 ### Moving the threshold
 
-Before moving the slider, predict how the number of events from one frame pair scales with $C$. A pixel whose log
-intensity changed by $\Delta L$ gives $\lfloor |\Delta L| / C \rfloor$ events, so halving $C$ should roughly double the
-count where changes are large, and add whole regions of new events where they are small.
+A pixel whose log intensity changed by $\Delta L$ gives $\lfloor |\Delta L| / C \rfloor$ events, so where changes
+are large the count goes as $1/C$.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+Raising $C$ from 0.1 to 0.4 would cut the count by four if every pixel followed $1/C$. Will the whole window's count
+fall by more than four or by less, and which pixels decide it? Commit to a factor, then move the slider and read the
+curve under the image.
+:::
 
 ::: {.content-visible when-format="html"}
 
@@ -405,25 +490,28 @@ takes to move by $C = 0.2$ at the rate seen between the two frames; the dashed l
 
 ## Event-based front ends and back ends
 
-The Handbook classifies event-based SLAM methods along two axes [@carlone2026handbook, pdf pp. 303-305]. The first is
-how many events change the estimate at once: event by event, with the lowest latency, or in packets of fixed count or
-duration, which brings back some latency in exchange for enough data per update. The second is familiar from frame
-cameras: indirect methods first turn events into features such as corners or lines and then run geometric SLAM;
-direct methods fit motion and scene to the events themselves, through the generation model @eq-event or its
-linearisation @eq-event-rate.
+One event carries one bit about one pixel, so no estimator can update a pose from a single event alone; each one has
+to decide how many events to collect and what to turn them into. The Handbook sorts event-based SLAM along those two
+choices [@carlone2026handbook, pdf pp. 303-305]. Methods update event by event, with the lowest latency, or in packets
+of fixed count or duration, which buys back enough data per update at the price of some of the latency the sensor
+offered. Indirect methods first turn events into features such as corners or lines and then run geometric SLAM;
+direct methods fit motion and scene to the events themselves, through @eq-event or its linearisation @eq-event-rate.
 
-In practice most front ends convert events into something image-like first [@carlone2026handbook, pdf p. 306;
-@gallego2020event, pdf p. 7]. An event frame counts or sums polarities over a window; it is what the interactive
-figure above shows, and it quantises time and depends heavily on how many events go into it. A time surface stores the
-latest timestamp per pixel and keeps the timing. A voxel grid keeps a few time slices. The most accurate direct
-methods warp the events of a packet by a candidate motion and choose the motion that makes the warped event image
-sharpest, contrast maximisation [@carlone2026handbook, pdf p. 308]; it can prefer degenerate warps that collapse the
-events onto a few pixels.
+Most front ends turn a packet into something image-like first [@carlone2026handbook, pdf p. 306; @gallego2020event,
+pdf p. 7], and each representation throws away part of what @eq-event-rate put into the stream. An event frame counts
+or sums polarities over a window, as the interactive figure above does; it quantises time, and its appearance depends
+on how many events go into it, which by @eq-event-rate depends on the speed. A time surface stores the latest timestamp
+per pixel and keeps the timing. A voxel grid keeps a few time slices. Contrast maximisation uses @eq-event-rate
+directly: the events of one edge, warped back by the right motion, all land on that edge, so the method picks the
+motion whose warped event image is sharpest [@carlone2026handbook, pdf p. 308]. Where a warp can send the events onto
+a few pixels or a line, that warp is sharper still, an unwanted global optimum [@carlone2026handbook, pdf p. 308].
 
 Back ends are where event-based SLAM is least developed. Most systems run tracking and mapping in parallel without a
 joint refinement step, and event-only bundle adjustment exists so far for rotational or planar motion
-[@carlone2026handbook, pdf pp. 309-310]. Many of the 6-DoF systems in the Handbook's table add an IMU, a frame camera or a
-second event camera [@carlone2026handbook, pdf p. 311, Table 10.1].
+[@carlone2026handbook, pdf pp. 309-310]. Many of the 6-DoF systems in the Handbook's table add an IMU, a frame camera
+or a second event camera [@carlone2026handbook, pdf p. 311, Table 10.1], for the same reason Doppler odometry adds a
+gyroscope: the sensor is silent about some of the motion, here whatever moves along the edges or over untextured
+surfaces.
 
 ## Questions to ask of a radar or event result
 
@@ -454,6 +542,66 @@ Both fields are young enough that results are rarely comparable across papers. B
   [@carlone2026handbook, pdf p. 311, Table 10.1]
 - Which metric, and normalised how? Event SLAM inherits ATE and RPE, sometimes divided by scene depth or distance
   travelled [@carlone2026handbook, pdf p. 317]; [chapter 2](../02-scoring/index.qmd) says what each of these hides
+
+## When your numbers disagree {#sec-radar-disagree}
+
+A Doppler estimator returns a velocity for any set of returns, and an event generator returns events for any pair of
+frames; neither says when it is wrong. Each case below was met while building the lab, and each was settled the same
+way: write the symptom as a number, list the causes that could produce it, and run the smallest test whose answer
+differs between them.
+
+### An error that misses a bound everyone would call generous
+
+R2 asked for a median 3D velocity error below 0.05 m/s and got {{< var ch27.err_rs_med_ms >}} m/s. A bug in the solver,
+outliers left in the consensus set, or a bound below what the geometry allows would each produce that. The cheapest
+test needs no data run at all: evaluate @eq-doppler-cov on one scan's angles. The vertical component alone has a
+predicted standard deviation of {{< var ch27.sd_z_ms >}} m/s, because the returns' elevations crowd near the horizon,
+and a 3D error cannot be smaller than its worst axis. Rerunning with the moving objects and ghosts switched off left
+the vertical error where the prediction put it, which clears the outliers too. The bound was a guess. Before writing
+a threshold on an estimate, put the design (here the rays) into the covariance formula and read off what the
+estimate can reach.
+
+### A covariance that is too small
+
+R3 found a mean normalised error of {{< var ch27.nees_mean >}} where a three-component estimate with an honest
+covariance gives 3. Wrong noise values, a linearisation that fails, or returns the model does not describe would all
+do it. The separating test switches the simulation's parts off one at a time and keeps the estimator fixed. Without
+the injected moving objects and ghosts the mean is {{< var ch27.nees_clean >}} (post hoc check P3), so the noise
+values and the linearisation are cleared. What remains are moving objects whose own radial speed falls inside the
+0.5 m/s gate: they pass RANSAC as static, they come in clusters, so their errors do not average out, and
+@eq-doppler-cov has no term for them. The same ablation with angle noise only found a smaller effect the first-order
+model leaves out: the vertical velocity is biased by {{< var ch27.ez_ang_ms >}} m/s on average. An elevation error on a
+ground return tilts the ray, part of the forward speed leaks into the vertical component, and because most returns
+lie below the horizon the leak does not cancel. That is the errors-in-variables bias of least squares with noisy
+regressors, and it grows with speed. The consensus set of a Doppler RANSAC is a set consistent with being static, not
+a set of static points, and a filter that trusts this covariance will be overconfident whenever traffic crosses the
+radar's view. Ablate the data generator, not the estimator, when a covariance test fails.
+
+### A residual that sits exactly on the threshold
+
+In the smoke run E2 found pixels whose stored level trailed the intensity by exactly $C$, E4 found the interactive
+formula outside its 1 % agreement with the generator, and the run printed a division warning from `events_from_frames`. A value exactly at a
+threshold points at a tie, and a warning is a finding, so the test printed the intensity history of the failing
+pixels. All had returned to an earlier grey level (one went 81, 36, 81, 81), most in the linear segment below 20 grey
+levels, where four grey levels are exactly $C = 0.2$. Such a pixel sits an exact multiple of $C$ from its stored
+level, and rounding decided whether `floor(|d| / C)` fired the last event now or one interval later, when the
+intensity had stopped changing and the crossing time became $0/0$. A unit test with that pixel reproduced the failure
+before the fix, which adds $10^{-9}$ inside the floor and guards the division. Quantised data makes exact ties common,
+not rare; feed a threshold rule a value that lands exactly on the threshold before trusting it.
+
+### A fitted parameter that changes between runs
+
+R5 passed in both runs, but the smoke run's 45 frames gave a lever arm near zero with a standard error larger than
+the estimate, and the full run gave {{< var ch27.r_x_m >}} ± {{< var ch27.r_x_se_m >}} m. One outlier in the
+ground-truth lateral velocity dominated the few turns of the smoke sample. A parameter fitted from a regression is only
+as good as the excitation behind it: report its standard error, and plot the regressor before believing the slope
+(@fig-radar-yaw, left).
+
+### An error about twice the speed
+
+If your `doppler_ls` returns errors of about twice the vehicle's speed, the sign of @eq-doppler is flipped: the
+estimate points backwards, and the difference from the truth is $2v$. Run your function on the three returns of
+@sec-doppler-by-hand before the lab; it must return $(7.985, 0.570)$.
 
 ## Lab {#sec-radar-lab}
 
@@ -503,30 +651,11 @@ RANSAC and least squares on the consensus set by {{< var ch27.err_rs_med_ms >}} 
 {{< var ch27.err_rs_p95_ms >}} m/s (@fig-radar-velocity). RANSAC rejected {{< var ch27.mover_reject >}} % of the
 {{< var ch27.mover_n >}} returns from moving objects whose own radial speed exceeded 1 m/s.
 
-R2 failed on its first condition. The bound of 0.05 m/s was a guess, and the per-axis numbers above show why it was
-wrong: the vertical component alone has a predicted standard deviation of {{< var ch27.sd_z_ms >}} m/s, because the
-returns' elevations are bunched near the horizon, and the 3D error cannot be smaller than its worst axis. Had I
-evaluated @eq-doppler-cov on the scan geometry before writing the bound, I would have seen it.
-
-R3 failed with a mean normalised error of {{< var ch27.nees_mean >}} over {{< var ch27.nees_n >}} draws, more than twice
-what the covariance promises. The test that found the cause reran the same scans with parts of the simulation switched off.
-Without the injected moving objects and ghosts the mean is {{< var ch27.nees_clean >}} (post hoc check P3), so the
-covariance is right for the returns it describes. What it does not describe are moving-object returns whose own
-radial speed happens to fall inside the 0.5 m/s gate: they pass RANSAC as static, they come in clusters, so their
-errors do not average out, and the covariance has no term for them. The same test found a smaller effect that the
-first-order model also leaves out. With no Doppler noise at all, only angle noise, the vertical velocity is biased by
-{{< var ch27.ez_ang_ms >}} m/s on average: an elevation error on a ground return tilts the ray, the forward speed
-leaks into the vertical component, and because most returns are below the horizon the leak does not cancel. This is
-the errors-in-variables bias of least squares with noisy regressors, and it grows with speed.
-
-Both checks stay failed as written. In a real system the lesson of R3 is that the consensus set of a Doppler RANSAC is
-not a set of static points, only a set consistent with being static, and a filter that trusts its covariance will be
-overconfident whenever traffic moves across the radar's view.
-
-The event generator also failed in the smoke run, on E2 and E4, with a division by zero among the warnings. That was
-the tie described under events from video frames: the cause was found by printing the intensity
-history of the failing pixels, a unit test with a pixel going 81, 36, 81, 81 reproduced it, and the fix is in
-`slamkit.exotic`. E2 and E4 pass in the full run with the checks unchanged.
+R2 failed on its first condition, the 0.05 m/s bound, and R3 on the covariance: the mean normalised error is
+{{< var ch27.nees_mean >}} over {{< var ch27.nees_n >}} draws where 3 is expected. Both stay failed as written. The
+event generator failed E2 and E4 in the smoke run and passes them in the full run after a fix in `slamkit.exotic`, with
+the checks unchanged. @sec-radar-disagree takes each failure apart with the test that found its cause, and
+`ledger.md` has the numbers.
 
 ![Top: forward velocity of the Velodyne from KITTI's poses and from Doppler. Bottom: 3D velocity error per frame for
 least squares on all returns, for RANSAC followed by least squares, and the RMS error @eq-doppler-cov predicts.](figures/radar-velocity.png){#fig-radar-velocity}
@@ -556,3 +685,15 @@ it with `--reference` to see the harness agree with itself.
    give from 20 Hz frames? Check both answers with synthetic frames at 20 Hz and at 2 kHz
 6. Choose one radar or event odometry paper that reports a single drift number. Answer each question in the last
    section of this chapter from the paper alone, and mark the ones it does not answer
+
+## Where this stops
+
+The assumption that breaks first is that one radar can stand alone. @eq-doppler leaves the rotation unobserved, and
+@eq-yaw recovers the yaw rate only through a no-skid model whose scatter, not the radar, sets the floor
+(@sec-yaw). Every Doppler odometry in practice takes its rotation from a gyroscope, and @sec-preint shows
+how the gyroscope samples between two scans become one factor that can sit beside a Doppler velocity in a graph. The
+second assumption to go is the static world: R3 showed that the consensus set holds slow movers, and nothing in this
+course models them. The closest source read for this chapter is Kubelka et al., who compare Doppler with an IMU against
+scan matchers on two real imaging radars, scored against LiDAR SLAM [@kubelka2023radar, pdf pp. 5-6], and note that
+their best pipeline gives no confidence estimate [@kubelka2023radar, pdf p. 6]. This chapter predicts the error of
+the Doppler step per axis before the run, tests the prediction against ground truth, and finds where it fails.
