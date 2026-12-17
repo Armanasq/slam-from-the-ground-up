@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>5&nbsp; Camera models and calibration – SLAM from the Ground Up</title>
+<title>6&nbsp; Camera models and calibration – SLAM from the Ground Up</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -91,7 +91,7 @@ div.csl-indent {
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
 <link href="../../chapters/08-features/index.html" rel="next">
-<link href="../../chapters/04-probability/index.html" rel="prev">
+<link href="../../chapters/05-batch-estimation/index.html" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -363,7 +363,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></a></li></ol></nav>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
       <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
@@ -435,6 +435,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -446,19 +452,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
   </div>
 </li>
       </ul>
@@ -472,25 +478,25 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
   </div>
 </li>
       </ul>
@@ -504,25 +510,25 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
   </div>
 </li>
       </ul>
@@ -536,13 +542,13 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
   </div>
 </li>
       </ul>
@@ -556,7 +562,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
       </ul>
@@ -577,15 +583,15 @@ window.Quarto = {
     <h2 id="toc-title">In this chapter</h2>
    
   <ul class="collapse">
-  <li><a href="#from-a-point-to-a-pixel" id="toc-from-a-point-to-a-pixel" class="nav-link active" data-scroll-target="#from-a-point-to-a-pixel"><span class="header-section-number">5.1</span> From a point to a pixel</a></li>
-  <li><a href="#lens-models" id="toc-lens-models" class="nav-link" data-scroll-target="#lens-models"><span class="header-section-number">5.2</span> Lens models</a></li>
-  <li><a href="#undistortion" id="toc-undistortion" class="nav-link" data-scroll-target="#undistortion"><span class="header-section-number">5.3</span> Undistortion</a></li>
-  <li><a href="#calibrating-from-a-plane" id="toc-calibrating-from-a-plane" class="nav-link" data-scroll-target="#calibrating-from-a-plane"><span class="header-section-number">5.4</span> Calibrating from a plane</a></li>
-  <li><a href="#stereo-depth-from-disparity" id="toc-stereo-depth-from-disparity" class="nav-link" data-scroll-target="#stereo-depth-from-disparity"><span class="header-section-number">5.5</span> Stereo: depth from disparity</a></li>
-  <li><a href="#rgb-d-cameras" id="toc-rgb-d-cameras" class="nav-link" data-scroll-target="#rgb-d-cameras"><span class="header-section-number">5.6</span> RGB-D cameras</a></li>
-  <li><a href="#rolling-shutter" id="toc-rolling-shutter" class="nav-link" data-scroll-target="#rolling-shutter"><span class="header-section-number">5.7</span> Rolling shutter</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">5.8</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">5.9</span> Exercises</a></li>
+  <li><a href="#from-a-point-to-a-pixel" id="toc-from-a-point-to-a-pixel" class="nav-link active" data-scroll-target="#from-a-point-to-a-pixel"><span class="header-section-number">6.1</span> From a point to a pixel</a></li>
+  <li><a href="#lens-models" id="toc-lens-models" class="nav-link" data-scroll-target="#lens-models"><span class="header-section-number">6.2</span> Lens models</a></li>
+  <li><a href="#undistortion" id="toc-undistortion" class="nav-link" data-scroll-target="#undistortion"><span class="header-section-number">6.3</span> Undistortion</a></li>
+  <li><a href="#calibrating-from-a-plane" id="toc-calibrating-from-a-plane" class="nav-link" data-scroll-target="#calibrating-from-a-plane"><span class="header-section-number">6.4</span> Calibrating from a plane</a></li>
+  <li><a href="#stereo-depth-from-disparity" id="toc-stereo-depth-from-disparity" class="nav-link" data-scroll-target="#stereo-depth-from-disparity"><span class="header-section-number">6.5</span> Stereo: depth from disparity</a></li>
+  <li><a href="#rgb-d-cameras" id="toc-rgb-d-cameras" class="nav-link" data-scroll-target="#rgb-d-cameras"><span class="header-section-number">6.6</span> RGB-D cameras</a></li>
+  <li><a href="#rolling-shutter" id="toc-rolling-shutter" class="nav-link" data-scroll-target="#rolling-shutter"><span class="header-section-number">6.7</span> Rolling shutter</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">6.8</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">6.9</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/07-cameras/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -593,9 +599,9 @@ window.Quarto = {
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
 
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span id="sec-cameras" class="quarto-section-identifier"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></h1>
+<h1 class="title"><span id="sec-cameras" class="quarto-section-identifier"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></h1>
 </div>
 
 
@@ -622,7 +628,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Checks: open failed checks: Z1, Z2. See the lab section and <code>ledger.md</code>. Both failures are in reproducing a simulation printed by Zhang, and both causes were found by tests (<a href="#sec-zhang-repro" class="quarto-xref"><span>Section 5.4.3</span></a>): the geometry as printed cannot give the accuracy as printed. Every check on the camera models, the calibration and the KITTI stereo passes.</p>
+<p>Checks: open failed checks: Z1, Z2. See the lab section and <code>ledger.md</code>. Both failures are in reproducing a simulation printed by Zhang, and both causes were found by tests (<a href="#sec-zhang-repro" class="quarto-xref"><span>Section 6.4.3</span></a>): the geometry as printed cannot give the accuracy as printed. Every check on the camera models, the calibration and the KITTI stereo passes.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -643,8 +649,8 @@ window.Quarto = {
 </ul>
 </div>
 </div>
-<section id="from-a-point-to-a-pixel" class="level2 page-columns page-full" data-number="5.1">
-<h2 data-number="5.1" class="anchored" data-anchor-id="from-a-point-to-a-pixel"><span class="header-section-number">5.1</span> From a point to a pixel</h2>
+<section id="from-a-point-to-a-pixel" class="level2 page-columns page-full" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="from-a-point-to-a-pixel"><span class="header-section-number">6.1</span> From a point to a pixel</h2>
 <p>A camera answers one question for the rest of the course: where in the image does a point in front of it appear? The answer is a function <span class="math inline">\(\pi\)</span> from a point <span class="math inline">\(X = (X, Y, Z)\)</span> in the camera frame to a pixel <span class="math inline">\((u, v)\)</span>, written <span class="math inline">\(z = \pi(x_c, \xi)\)</span> in the SLAM Handbook with <span class="math inline">\(\xi\)</span> the intrinsic parameters <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;214)</span>. The camera frame here is the one KITTI, EuRoC and ORB-SLAM3 use: <span class="math inline">\(z\)</span> along the optical axis, <span class="math inline">\(x\)</span> right, <span class="math inline">\(y\)</span> down, so that <span class="math inline">\(x\)</span> and <span class="math inline">\(y\)</span> point along the image’s <span class="math inline">\(u\)</span> and <span class="math inline">\(v\)</span> <span class="citation" data-cites="gomez2021orbslam3calib gao2021slam">(<a href="../../references.html#ref-gomez2021orbslam3calib" role="doc-biblioref">Gómez Rodríguez et al. 2021</a>, pdf p.&nbsp;1; <a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;96)</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div class="cell" data-layout-align="default">
 <div class="cell-output-display">
@@ -668,12 +674,12 @@ window.Quarto = {
 x = \frac{X}{Z}, \quad y = \frac{Y}{Z}, \qquad
 \begin{bmatrix} u \\ v \\ 1 \end{bmatrix} = K \begin{bmatrix} x_d \\ y_d \\ 1 \end{bmatrix}, \qquad
 K = \begin{bmatrix} f_x &amp; s &amp; c_x \\ 0 &amp; f_y &amp; c_y \\ 0 &amp; 0 &amp; 1 \end{bmatrix},
-\tag{5.1}\]</span></span></p>
+\tag{6.1}\]</span></span></p>
 <p>where <span class="math inline">\((x_d, y_d)\)</span> is <span class="math inline">\((x, y)\)</span> after the lens model and <span class="math inline">\((x_d, y_d) = (x, y)\)</span> for an ideal pinhole <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;97–98)</span>. The focal lengths <span class="math inline">\(f_x, f_y\)</span> and the principal point <span class="math inline">\((c_x, c_y)\)</span> are in pixels; the skew <span class="math inline">\(s\)</span> is zero for every camera in this course. Depth is lost at the division: every point on the ray through the pixel lands on it, which is why a single camera cannot measure scale.</p>
 <div class="no-row-height column-margin column-container"></div><p>One trap sits in the division. Gao’s summary of the projection says a point with <span class="math inline">\(Z &lt; 1\)</span> is behind the normalised plane and “should not be projected” <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;101)</span>, while the book’s own footnote two pages earlier gives the right test, that <span class="math inline">\(Z\)</span> must be positive <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;99)</span>. A point 0.5 m in front of the camera has <span class="math inline">\(Z &lt; 1\)</span> and projects perfectly well. The test is <span class="math inline">\(Z &gt; 0\)</span>.</p>
 </section>
-<section id="lens-models" class="level2 page-columns page-full" data-number="5.2">
-<h2 data-number="5.2" class="anchored" data-anchor-id="lens-models"><span class="header-section-number">5.2</span> Lens models</h2>
+<section id="lens-models" class="level2 page-columns page-full" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="lens-models"><span class="header-section-number">6.2</span> Lens models</h2>
 <section id="radial-tangential" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="radial-tangential">Radial-tangential</h3>
 <p>Real lenses bend rays, most strongly far from the axis. The model EuRoC, ORB-SLAM3 and OpenCV share is radial-tangential: a polynomial in <span class="math inline">\(r^2 = x^2 + y^2\)</span> scales the point along its radius, and two terms model a lens not quite parallel to the sensor <span class="citation" data-cites="gao2021slam carlone2026handbook">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;100; <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;215)</span>:</p>
@@ -682,7 +688,7 @@ K = \begin{bmatrix} f_x &amp; s &amp; c_x \\ 0 &amp; f_y &amp; c_y \\ 0 &amp; 0 
 x_d &amp;= x\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + 2 p_1 x y + p_2 (r^2 + 2x^2) \\
 y_d &amp;= y\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + p_1 (r^2 + 2y^2) + 2 p_2 x y
 \end{aligned}
-\tag{5.2}\]</span></span></p>
+\tag{6.2}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>slamkit/camera.py</strong></pre>
@@ -804,12 +810,12 @@ y_d &amp;= y\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + p_1 (r^2 + 2y^2) + 2 p_2 x y
 </section>
 <section id="equidistant" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="equidistant">Equidistant</h3>
-<p>A fisheye lens sees rays at or beyond 90° from its axis, where <span class="math inline">\(Z \le 0\)</span> and the division in <a href="#eq-pinhole" class="quarto-xref">Equation&nbsp;<span>5.1</span></a> is meaningless. The equidistant (Kannala-Brandt) model works with the angle <span class="math inline">\(\theta\)</span> between the ray and the axis instead of <span class="math inline">\(\tan\theta\)</span>, and maps it to an image radius by an odd polynomial <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;215)</span>:</p>
+<p>A fisheye lens sees rays at or beyond 90° from its axis, where <span class="math inline">\(Z \le 0\)</span> and the division in <a href="#eq-pinhole" class="quarto-xref">Equation&nbsp;<span>6.1</span></a> is meaningless. The equidistant (Kannala-Brandt) model works with the angle <span class="math inline">\(\theta\)</span> between the ray and the axis instead of <span class="math inline">\(\tan\theta\)</span>, and maps it to an image radius by an odd polynomial <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;215)</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-equidistant"><span class="math display">\[
 \theta = \operatorname{atan2}\!\left(\sqrt{X^2 + Y^2},\, Z\right), \qquad
 \theta_d = \theta\,(1 + k_1\theta^2 + k_2\theta^4 + k_3\theta^6 + k_4\theta^8), \qquad
 (x_d, y_d) = \frac{\theta_d}{\sqrt{X^2+Y^2}}\,(X, Y).
-\tag{5.3}\]</span></span></p>
+\tag{6.3}\]</span></span></p>
 <p>ORB-SLAM3 calls it <code>KannalaBrandt8</code> and does not rectify such cameras, to keep their field of view <span class="citation" data-cites="gomez2021orbslam3calib">(<a href="../../references.html#ref-gomez2021orbslam3calib" role="doc-biblioref">Gómez Rodríguez et al. 2021</a>, pdf p.&nbsp;3)</span>. The lab uses the TUM-VI fisheye parameters from ORB-SLAM3’s <code>TUM-VI.yaml</code>. That lens reaches 115° off axis, and 7.1% of its pixels look beyond 90°. The first unit test of <code>undistort</code> for this model failed on exactly those pixels: normalised coordinates cannot represent a ray that never reaches <span class="math inline">\(z = 1\)</span>, and a bisection on <span class="math inline">\(\theta\)</span> placed every failing pixel at or beyond 90°. The library now returns NaN there and offers <code>unproject</code>, which returns a unit ray for any pixel. The Handbook’s remark that pinhole models with radial terms “typically suffice” up to 180° <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;215)</span> needs that caveat: at 90° the normalised radius <span class="math inline">\(\tan\theta\)</span> is already infinite.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="the-jacobian-of-the-projection" class="level3">
@@ -820,8 +826,8 @@ y_d &amp;= y\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + p_1 (r^2 + 2y^2) + 2 p_2 x y
 \underbrace{\begin{bmatrix} f_x &amp; s \\ 0 &amp; f_y \end{bmatrix}}_{\text{intrinsics}}\;
 \underbrace{\frac{\partial (x_d, y_d)}{\partial (x, y)}}_{\text{lens, 2×2}}\;
 \underbrace{\begin{bmatrix} 1/Z &amp; 0 &amp; -X/Z^2 \\ 0 &amp; 1/Z &amp; -Y/Z^2 \end{bmatrix}}_{\text{division by depth}}
-\tag{5.4}\]</span></span></p>
-<p>The lens block for <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>5.2</span></a> follows by differentiating each term; with <span class="math inline">\(\rho = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6\)</span> and <span class="math inline">\(\rho' = \mathrm{d}\rho/\mathrm{d}(r^2)\)</span>, its first entry is <span class="math inline">\(\rho + 2x^2\rho' + 2p_1 y + 6p_2 x\)</span>.</p>
+\tag{6.4}\]</span></span></p>
+<p>The lens block for <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>6.2</span></a> follows by differentiating each term; with <span class="math inline">\(\rho = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6\)</span> and <span class="math inline">\(\rho' = \mathrm{d}\rho/\mathrm{d}(r^2)\)</span>, its first entry is <span class="math inline">\(\rho + 2x^2\rho' + 2p_1 y + 6p_2 x\)</span>.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>slamkit/camera.py</strong></pre>
@@ -835,14 +841,14 @@ y_d &amp;= y\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + p_1 (r^2 + 2y^2) + 2 p_2 x y
 <p>An independent check is available because OpenCV’s <code>projectPoints</code> returns the derivative of each pixel with respect to the camera translation, and with no rotation that is the derivative with respect to the point. Over 20,000 random points, slamkit’s projections and Jacobians agree with OpenCV’s (<code>projectPoints</code> and <code>fisheye.projectPoints</code>) to 2e-13 px and 2e-15 relative.</p>
 </section>
 </section>
-<section id="undistortion" class="level2 page-columns page-full" data-number="5.3">
-<h2 data-number="5.3" class="anchored" data-anchor-id="undistortion"><span class="header-section-number">5.3</span> Undistortion</h2>
-<p>Going from a pixel back to a ray means inverting <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>5.2</span></a>, and there is no closed form; the Handbook suggests an iterative method such as Newton-Raphson <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;215)</span>. Newton’s method on <span class="math inline">\(g(x) = \text{distort}(x) - x_d\)</span>, starting from <span class="math inline">\(x_d\)</span> itself, is</p>
+<section id="undistortion" class="level2 page-columns page-full" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="undistortion"><span class="header-section-number">6.3</span> Undistortion</h2>
+<p>Going from a pixel back to a ray means inverting <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>6.2</span></a>, and there is no closed form; the Handbook suggests an iterative method such as Newton-Raphson <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;215)</span>. Newton’s method on <span class="math inline">\(g(x) = \text{distort}(x) - x_d\)</span>, starting from <span class="math inline">\(x_d\)</span> itself, is</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-undistort-newton"><span class="math display">\[
 x^{(i+1)} = x^{(i)} - \left[\frac{\partial\, \text{distort}}{\partial x}\big(x^{(i)}\big)\right]^{-1}
 \left(\text{distort}\big(x^{(i)}\big) - x_d\right),
-\tag{5.5}\]</span></span></p>
-<p>which reuses the 2×2 lens Jacobian from <a href="#eq-proj-jac" class="quarto-xref">Equation&nbsp;<span>5.4</span></a>.</p>
+\tag{6.5}\]</span></span></p>
+<p>which reuses the 2×2 lens Jacobian from <a href="#eq-proj-jac" class="quarto-xref">Equation&nbsp;<span>6.4</span></a>.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>slamkit/camera.py</strong></pre>
@@ -862,50 +868,50 @@ OpenCV. 2024. <em><span>OpenCV</span> 4.10 Python Bindings: Docstrings of <code>
 <img src="figures/euroc-undistort.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-euroc-undistort-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.1: EuRoC V2_01 cam0, one frame as recorded and undistorted with the <code>sensor.yaml</code> model. The undistortion map comes from <code>slamkit.camera.undistort_map</code> and equals OpenCV’s <code>initUndistortRectifyMap</code> at every pixel. The two frames differ most at the borders: the wooden post on the right and the radiator on the lower left move furthest, as <a href="#fig-euroc-shift" class="quarto-xref">Figure&nbsp;<span>5.2</span></a> measures.
+Figure&nbsp;6.1: EuRoC V2_01 cam0, one frame as recorded and undistorted with the <code>sensor.yaml</code> model. The undistortion map comes from <code>slamkit.camera.undistort_map</code> and equals OpenCV’s <code>initUndistortRectifyMap</code> at every pixel. The two frames differ most at the borders: the wooden post on the right and the radiator on the lower left move furthest, as <a href="#fig-euroc-shift" class="quarto-xref">Figure&nbsp;<span>6.2</span></a> measures.
 </figcaption>
 </figure>
 </div>
-<p>How much does the distortion matter, and where? <a href="#fig-euroc-shift" class="quarto-xref">Figure&nbsp;<span>5.2</span></a> gives the distance between each raw pixel and its undistorted position. It exceeds 1 px everywhere except within 89 px of the principal point, which leaves 93% of the image above 1 px and 69% above 10 px, up to 170.6 px at the corners. For this camera there is no region where the pinhole alone would do.</p>
+<p>How much does the distortion matter, and where? <a href="#fig-euroc-shift" class="quarto-xref">Figure&nbsp;<span>6.2</span></a> gives the distance between each raw pixel and its undistorted position. It exceeds 1 px everywhere except within 89 px of the principal point, which leaves 93% of the image above 1 px and 69% above 10 px, up to 170.6 px at the corners. For this camera there is no region where the pinhole alone would do.</p>
 <div id="fig-euroc-shift" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-euroc-shift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/euroc-shift.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-euroc-shift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.2: Shift between raw and undistorted pixel positions over the EuRoC cam0 image, with contours at 1, 5, 10, 20 and 40 px.
+Figure&nbsp;6.2: Shift between raw and undistorted pixel positions over the EuRoC cam0 image, with contours at 1, 5, 10, 20 and 40 px.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="calibrating-from-a-plane" class="level2 page-columns page-full" data-number="5.4">
-<h2 data-number="5.4" class="anchored" data-anchor-id="calibrating-from-a-plane"><span class="header-section-number">5.4</span> Calibrating from a plane</h2>
+<section id="calibrating-from-a-plane" class="level2 page-columns page-full" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="calibrating-from-a-plane"><span class="header-section-number">6.4</span> Calibrating from a plane</h2>
 <section id="the-idea" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="the-idea">The idea</h3>
 <p>Gao leaves calibration out because the algorithm is mature <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;98)</span>; this chapter puts it back, because the one way it fails is easy to walk into. Zhang’s method needs only a printed plane seen from a few orientations <span class="citation" data-cites="zhang1998flexible">(<a href="../../references.html#ref-zhang1998flexible" role="doc-biblioref">Zhang 1998</a>, pdf p.&nbsp;3)</span>. Put the plane at <span class="math inline">\(Z = 0\)</span> of its own frame. A point <span class="math inline">\((X, Y)\)</span> on it then maps to the image by a 3×3 homography <span class="math inline">\(H = \lambda K [r_1\; r_2\; t]\)</span>, where <span class="math inline">\(r_1, r_2\)</span> are the first two columns of the plane’s rotation <span class="citation" data-cites="zhang1998flexible">(<a href="../../references.html#ref-zhang1998flexible" role="doc-biblioref">Zhang 1998</a>, pdf p.&nbsp;5)</span>. Because <span class="math inline">\(r_1\)</span> and <span class="math inline">\(r_2\)</span> are orthonormal, each view gives two equations in <span class="math inline">\(B = K^{-\top}K^{-1}\)</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-zhang-b"><span class="math display">\[
 h_1^\top B\, h_2 = 0, \qquad h_1^\top B\, h_1 = h_2^\top B\, h_2 .
-\tag{5.6}\]</span></span></p>
+\tag{6.6}\]</span></span></p>
 <p><span class="math inline">\(B\)</span> is symmetric, six numbers up to scale, so three views in general position fix it, and <span class="math inline">\(K\)</span> follows from <span class="math inline">\(B\)</span> in closed form <span class="citation" data-cites="zhang1998flexible">(<a href="../../references.html#ref-zhang1998flexible" role="doc-biblioref">Zhang 1998</a>, pdf pp.&nbsp;6–7, 19)</span>. That closed form minimises an algebraic quantity with no physical meaning, so Zhang refines everything by minimising the reprojection error with Levenberg-Marquardt <span class="citation" data-cites="zhang1998flexible">(<a href="../../references.html#ref-zhang1998flexible" role="doc-biblioref">Zhang 1998</a>, pdf pp.&nbsp;7–9)</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-calib-cost"><span class="math display">\[
 \min_{K,\,d,\,\{R_i, t_i\}} \sum_i \sum_j \big\| m_{ij} - \pi(R_i P_j + t_i;\, K, d) \big\|^2 .
-\tag{5.7}\]</span></span></p>
+\tag{6.7}\]</span></span></p>
 <p>Chapter 05 builds a solver for problems like this one; here <code>scipy.optimize.least_squares</code> with its MINPACK Levenberg-Marquardt does the work. The rotation of each view is a rotation vector, as in chapter 01. Near the minimum, the covariance of the estimate is</p>
 <p><span id="eq-calib-cov"><span class="math display">\[
 \Sigma = \hat\sigma^2 \left(J^\top J\right)^{-1}, \qquad \hat\sigma^2 = \frac{\|r\|^2}{m - n},
-\tag{5.8}\]</span></span></p>
+\tag{6.8}\]</span></span></p>
 <p>with <span class="math inline">\(J\)</span> the Jacobian of the residuals <span class="math inline">\(r\)</span> at the solution, <span class="math inline">\(m\)</span> residuals and <span class="math inline">\(n\)</span> parameters. This is the number that says whether the views were good enough, and it is what this section tests hardest.</p>
 </section>
 <section id="a-camera-whose-answer-is-known" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="a-camera-whose-answer-is-known">A camera whose answer is known</h3>
-<p>No checkerboard images of the course’s cameras exist, so the lab makes them. It renders a 9 × 6-corner board with 40 mm squares through EuRoC cam0’s true <span class="math inline">\(K\)</span> and distortion, with 3 × 3 samples per pixel, a slight blur and grey-level noise, then finds the corners with OpenCV’s <code>findChessboardCorners</code> and <code>cornerSubPix</code> as one would on real images (<a href="#fig-calib-views" class="quarto-xref">Figure&nbsp;<span>5.3</span></a>). The renderer traces rays with OpenCV’s undistortion, not slamkit’s, so the test data do not depend on the code under test. Detection error against the true corner positions is 0.062 px RMS.</p>
+<p>No checkerboard images of the course’s cameras exist, so the lab makes them. It renders a 9 × 6-corner board with 40 mm squares through EuRoC cam0’s true <span class="math inline">\(K\)</span> and distortion, with 3 × 3 samples per pixel, a slight blur and grey-level noise, then finds the corners with OpenCV’s <code>findChessboardCorners</code> and <code>cornerSubPix</code> as one would on real images (<a href="#fig-calib-views" class="quarto-xref">Figure&nbsp;<span>6.3</span></a>). The renderer traces rays with OpenCV’s undistortion, not slamkit’s, so the test data do not depend on the code under test. Detection error against the true corner positions is 0.062 px RMS.</p>
 <div id="fig-calib-views" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-calib-views-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/calib-views.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-calib-views-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.3: Rendered views. Top: tilted 20 to 45°. Bottom: every view parallel to the image plane.
+Figure&nbsp;6.3: Rendered views. Top: tilted 20 to 45°. Bottom: every view parallel to the image plane.
 </figcaption>
 </figure>
 </div>
@@ -922,7 +928,7 @@ Figure&nbsp;5.3: Rendered views. Top: tilted 20 to 45°. Bottom: every view para
 <th></th>
 <th style="text-align: right;">estimate (px)</th>
 <th style="text-align: right;">error (px)</th>
-<th style="text-align: right;">standard deviation from <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>5.8</span></a> (px)</th>
+<th style="text-align: right;">standard deviation from <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>6.8</span></a> (px)</th>
 </tr>
 </thead>
 <tbody>
@@ -952,21 +958,21 @@ Figure&nbsp;5.3: Rendered views. Top: tilted 20 to 45°. Bottom: every view para
 </tr>
 </tbody>
 </table>
-<p>Every error is inside its standard deviation’s 3σ band, and the standard deviations equal OpenCV’s <code>stdDeviationsIntrinsics</code> (ratio 1.00 to 1.00). Agreement with OpenCV only shows that both compute the same formula. The test of the formula itself is a Monte Carlo run: 200 calibrations on the same 15 poses with exact corners plus 0.3 px of Gaussian noise give a spread in <span class="math inline">\(f_x\)</span> of 1.114 px, against 1.116 px predicted by <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>5.8</span></a> at the truth. The ORB-SLAM3 tutorial treats a reprojection error with standard deviation below 0.3 px as a successful calibration <span class="citation" data-cites="gomez2021orbslam3calib">(<a href="../../references.html#ref-gomez2021orbslam3calib" role="doc-biblioref">Gómez Rodríguez et al. 2021</a>, pdf p.&nbsp;5)</span>; the covariance says what that buys in pixels of focal length, for the views you actually took.</p>
+<p>Every error is inside its standard deviation’s 3σ band, and the standard deviations equal OpenCV’s <code>stdDeviationsIntrinsics</code> (ratio 1.00 to 1.00). Agreement with OpenCV only shows that both compute the same formula. The test of the formula itself is a Monte Carlo run: 200 calibrations on the same 15 poses with exact corners plus 0.3 px of Gaussian noise give a spread in <span class="math inline">\(f_x\)</span> of 1.114 px, against 1.116 px predicted by <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>6.8</span></a> at the truth. The ORB-SLAM3 tutorial treats a reprojection error with standard deviation below 0.3 px as a successful calibration <span class="citation" data-cites="gomez2021orbslam3calib">(<a href="../../references.html#ref-gomez2021orbslam3calib" role="doc-biblioref">Gómez Rodríguez et al. 2021</a>, pdf p.&nbsp;5)</span>; the covariance says what that buys in pixels of focal length, for the views you actually took.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-zhang-repro" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-zhang-repro">Zhang’s own simulation</h3>
 <p>Zhang tests the method on a simulated camera with <span class="math inline">\(\alpha = 1250\)</span>, <span class="math inline">\(\beta = 900\)</span>, a slight skew, three planes at printed positions and 0.5 px noise, and reports errors in <span class="math inline">\(\alpha\)</span> and <span class="math inline">\(\beta\)</span> “less than 0.3%” and in <span class="math inline">\(u_0, v_0\)</span> “around 1 pixel” <span class="citation" data-cites="zhang1998flexible">(<a href="../../references.html#ref-zhang1998flexible" role="doc-biblioref">Zhang 1998</a>, pdf p.&nbsp;10)</span>. The lab’s check Z1 reproduced that experiment as printed and failed: 23.6% in <span class="math inline">\(\alpha\)</span>, 158 px in <span class="math inline">\(u_0\)</span>, and no closed-form answer at all in 6 of 100 trials.</p>
-<div class="no-row-height column-margin column-container"></div><p>The cause is in the printed geometry. The planes sit at <span class="math inline">\(t_z \approx 500\)</span> with <span class="math inline">\(t\)</span> “in centimeters”, so the 18 × 25 cm pattern covers 45 x 42 px of a 512 × 512 image. OpenCV’s <code>calibrateCamera</code> on the same geometry fails the same way. With every <span class="math inline">\(t_z\)</span> divided by ten the pattern covers 450 x 394 px, and slamkit gives 0.33% and 0.34% in <span class="math inline">\(\alpha\)</span> and <span class="math inline">\(\beta\)</span> and 1.57 px and 0.84 px in <span class="math inline">\(u_0, v_0\)</span>. That second check (Z2, written after Z1 failed) also misses the 0.3% by a few hundredths, and a further test explains it: <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>5.8</span></a> at the truth predicts a mean absolute error of 0.33% for this geometry, so the estimator is at its noise floor and no unbiased estimator gets below 0.3% there. Zhang’s setup is not printed completely enough to reproduce their numbers to that precision. Both checks stay failed in <code>results.json</code>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The cause is in the printed geometry. The planes sit at <span class="math inline">\(t_z \approx 500\)</span> with <span class="math inline">\(t\)</span> “in centimeters”, so the 18 × 25 cm pattern covers 45 x 42 px of a 512 × 512 image. OpenCV’s <code>calibrateCamera</code> on the same geometry fails the same way. With every <span class="math inline">\(t_z\)</span> divided by ten the pattern covers 450 x 394 px, and slamkit gives 0.33% and 0.34% in <span class="math inline">\(\alpha\)</span> and <span class="math inline">\(\beta\)</span> and 1.57 px and 0.84 px in <span class="math inline">\(u_0, v_0\)</span>. That second check (Z2, written after Z1 failed) also misses the 0.3% by a few hundredths, and a further test explains it: <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>6.8</span></a> at the truth predicts a mean absolute error of 0.33% for this geometry, so the estimator is at its noise floor and no unbiased estimator gets below 0.3% there. Zhang’s setup is not printed completely enough to reproduce their numbers to that precision. Both checks stay failed in <code>results.json</code>.</p>
 </section>
 <section id="sec-parallel" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-parallel">When every view faces the camera</h3>
-<p>Zhang proves that a view parallel to an earlier one adds no constraint to <a href="#eq-zhang-b" class="quarto-xref">Equation&nbsp;<span>5.6</span></a>. The refinement inherits the problem, and the reason can be taken one step further than the proposition, to include distortion. For a plane parallel to the image every point has the same depth <span class="math inline">\(t_z\)</span>, so its normalised coordinates are <span class="math inline">\(x = (R P + t)_x / t_z\)</span>. Scale <span class="math inline">\(f_x, f_y\)</span> and every <span class="math inline">\(t_z\)</span> by the same factor <span class="math inline">\(s\)</span>: the normalised coordinates shrink by <span class="math inline">\(s\)</span> and the pixels <span class="math inline">\(f\,x\)</span> do not change. The lens model can follow exactly, because the terms of <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>5.2</span></a> in <span class="math inline">\(r^2\)</span>, <span class="math inline">\(r^4\)</span> and the tangential pair are of degree 3, 5 and 2 in <span class="math inline">\(x\)</span>. So the cost in <a href="#eq-calib-cost" class="quarto-xref">Equation&nbsp;<span>5.7</span></a> is unchanged along the direction</p>
+<p>Zhang proves that a view parallel to an earlier one adds no constraint to <a href="#eq-zhang-b" class="quarto-xref">Equation&nbsp;<span>6.6</span></a>. The refinement inherits the problem, and the reason can be taken one step further than the proposition, to include distortion. For a plane parallel to the image every point has the same depth <span class="math inline">\(t_z\)</span>, so its normalised coordinates are <span class="math inline">\(x = (R P + t)_x / t_z\)</span>. Scale <span class="math inline">\(f_x, f_y\)</span> and every <span class="math inline">\(t_z\)</span> by the same factor <span class="math inline">\(s\)</span>: the normalised coordinates shrink by <span class="math inline">\(s\)</span> and the pixels <span class="math inline">\(f\,x\)</span> do not change. The lens model can follow exactly, because the terms of <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>6.2</span></a> in <span class="math inline">\(r^2\)</span>, <span class="math inline">\(r^4\)</span> and the tangential pair are of degree 3, 5 and 2 in <span class="math inline">\(x\)</span>. So the cost in <a href="#eq-calib-cost" class="quarto-xref">Equation&nbsp;<span>6.7</span></a> is unchanged along the direction</p>
 <p><span id="eq-null-direction"><span class="math display">\[
 \delta f_x = f_x,\;\; \delta f_y = f_y,\;\; \delta t_{z,i} = t_{z,i},\;\; \delta k_1 = 2k_1,\;\; \delta k_2 = 4k_2,\;\;
 \delta p_{1,2} = p_{1,2},\;\; \text{all else } 0,
-\tag{5.9}\]</span></span></p>
-<p>and <span class="math inline">\(J\)</span> has a null vector. The lab checks the derivation on 15 rendered parallel views. At the truth, the smallest singular value of the column-scaled Jacobian is 4e-11 of the largest (tilted views: 2e-03), and its singular vector has <span class="math inline">\(|\cos| =\)</span> 1.000000 with <a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>5.9</span></a>. Holding the focal length at 0.8 or 1.2 times the truth and refitting everything else changes the RMS reprojection error of the parallel views by 0.07%, and raises the tilted views’ at least 12 times (<a href="#fig-calib-observability" class="quarto-xref">Figure&nbsp;<span>5.4</span></a>, left).</p>
+\tag{6.9}\]</span></span></p>
+<p>and <span class="math inline">\(J\)</span> has a null vector. The lab checks the derivation on 15 rendered parallel views. At the truth, the smallest singular value of the column-scaled Jacobian is 4e-11 of the largest (tilted views: 2e-03), and its singular vector has <span class="math inline">\(|\cos| =\)</span> 1.000000 with <a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>6.9</span></a>. Holding the focal length at 0.8 or 1.2 times the truth and refitting everything else changes the RMS reprojection error of the parallel views by 0.07%, and raises the tilted views’ at least 12 times (<a href="#fig-calib-observability" class="quarto-xref">Figure&nbsp;<span>6.4</span></a>, left).</p>
 <p>What a calibration tool does with such data is worth seeing. Zhang’s closed form fails on the parallel views. A refinement started at the truth drifts to <span class="math inline">\(f_x =\)</span> 550.3 px with an RMS error of 0.060 px, as good a fit as the truth’s, and slamkit’s covariance reports a standard deviation of 13313 px for it. OpenCV’s <code>calibrateCamera</code> returns <span class="math inline">\(f_x =\)</span> 378 px with RMS 0.060 px, and reports a standard deviation of 0.010 px. The true value is 458.654 px. A low reprojection error is no evidence of a good focal length. The first version of slamkit made OpenCV’s mistake too, and reported 0 px: inverting <span class="math inline">\(J^\top J\)</span> without scaling its columns first, where the condition number exceeds <span class="math inline">\(10^{16}\)</span>, lets the pseudo-inverse drop the near-null direction together with its variance. <code>slamkit.camera.covariance</code> now scales the columns to unit norm before inverting. The singular values of the scaled <span class="math inline">\(J\)</span> are the evidence to read, before any standard deviation.</p>
 <div class="callout callout-style-default callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -981,7 +987,7 @@ Figure&nbsp;5.3: Rendered views. Top: tilted 20 to 45°. Bottom: every view para
 <p>Holding the board square to the camera and moving it around the image feels thorough and gives a low reprojection error. It leaves the focal length undetermined, and with it the scale of every depth a stereo pair triangulates and every translation a visual odometry estimates.</p>
 </div>
 </div>
-<p>Real views are never exactly parallel, so the right picture is a curve. <a href="#fig-calib-observability" class="quarto-xref">Figure&nbsp;<span>5.4</span></a> (right) shows the standard deviation of <span class="math inline">\(f_x\)</span> that <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>5.8</span></a> predicts when all 15 views are tilted by the same angle, with 0.3 px noise: 1.92 px at 20°, 29.04 px at 5° and 492.81 px at 1°. Monte Carlo runs (100 each) give 1.83, 25.68 and 356.37 px. The covariance is right while the uncertainty is small against the focal length itself and stops holding at 1°, where a linearisation around the truth cannot describe estimates that wander by hundreds of pixels (36 of the 100 solves stopped at the evaluation cap). Zhang found the best results near 45° and failures in 40% of trials at 5° <span class="citation" data-cites="zhang1998flexible">(<a href="../../references.html#ref-zhang1998flexible" role="doc-biblioref">Zhang 1998</a>, pdf p.&nbsp;11)</span>; in the lab’s reading of their geometry (t_z / 10) the closed form failed in 2 of 100 trials at 5°, so that figure did not reproduce either.</p>
+<p>Real views are never exactly parallel, so the right picture is a curve. <a href="#fig-calib-observability" class="quarto-xref">Figure&nbsp;<span>6.4</span></a> (right) shows the standard deviation of <span class="math inline">\(f_x\)</span> that <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>6.8</span></a> predicts when all 15 views are tilted by the same angle, with 0.3 px noise: 1.92 px at 20°, 29.04 px at 5° and 492.81 px at 1°. Monte Carlo runs (100 each) give 1.83, 25.68 and 356.37 px. The covariance is right while the uncertainty is small against the focal length itself and stops holding at 1°, where a linearisation around the truth cannot describe estimates that wander by hundreds of pixels (36 of the 100 solves stopped at the evaluation cap). Zhang found the best results near 45° and failures in 40% of trials at 5° <span class="citation" data-cites="zhang1998flexible">(<a href="../../references.html#ref-zhang1998flexible" role="doc-biblioref">Zhang 1998</a>, pdf p.&nbsp;11)</span>; in the lab’s reading of their geometry (t_z / 10) the closed form failed in 2 of 100 trials at 5°, so that figure did not reproduce either.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-zhang1998flexible" class="csl-entry" role="listitem">
 Zhang, Zhengyou. 1998. <em>A Flexible New Technique for Camera Calibration</em>. MSR-TR-98-71. Microsoft Research.
 </div></div><div id="fig-calib-observability" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -990,14 +996,14 @@ Zhang, Zhengyou. 1998. <em>A Flexible New Technique for Camera Calibration</em>.
 <img src="figures/calib-observability.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-calib-observability-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.4: Left: RMS reprojection error with the focal length held fixed and everything else refitted, for tilted and for parallel views. The parallel views fit equally well at any focal length. Right: standard deviation of <span class="math inline">\(f_x\)</span> against the tilt of every view, from <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>5.8</span></a> (line) and from 100 Monte Carlo calibrations (crosses).
+Figure&nbsp;6.4: Left: RMS reprojection error with the focal length held fixed and everything else refitted, for tilted and for parallel views. The parallel views fit equally well at any focal length. Right: standard deviation of <span class="math inline">\(f_x\)</span> against the tilt of every view, from <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>6.8</span></a> (line) and from 100 Monte Carlo calibrations (crosses).
 </figcaption>
 </figure>
 </div>
 </section>
 </section>
-<section id="stereo-depth-from-disparity" class="level2 page-columns page-full" data-number="5.5">
-<h2 data-number="5.5" class="anchored" data-anchor-id="stereo-depth-from-disparity"><span class="header-section-number">5.5</span> Stereo: depth from disparity</h2>
+<section id="stereo-depth-from-disparity" class="level2 page-columns page-full" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="stereo-depth-from-disparity"><span class="header-section-number">6.5</span> Stereo: depth from disparity</h2>
 <section id="what-the-kitti-files-say" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="what-the-kitti-files-say">What the KITTI files say</h3>
 <p>A rectified stereo pair is two pinhole cameras with the same <span class="math inline">\(K\)</span>, displaced along <span class="math inline">\(x\)</span> by the baseline <span class="math inline">\(b\)</span>. KITTI’s <code>calib.txt</code> gives each camera as <span class="math inline">\(P_i = K[I \mid t_i]\)</span> in the rectified frame of camera 0, so <span class="math inline">\(P_i[0, 3] = f_x t_{i,x}\)</span> and the baseline is a difference of two numbers:</p>
@@ -1015,30 +1021,30 @@ Figure&nbsp;5.4: Left: RMS reprojection error with the focal length held fixed a
 <p>A point at depth <span class="math inline">\(z\)</span> appears in the right image shifted left by the disparity</p>
 <p><span id="eq-depth-disparity"><span class="math display">\[
 d = u_L - u_R = \frac{f\,b}{z}, \qquad z = \frac{f\,b}{d}
-\tag{5.10}\]</span></span></p>
-<p><span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;102)</span>. Gao notes that since disparity is at least one pixel, <span class="math inline">\(f b\)</span> sets a maximum depth <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;102)</span>. For KITTI that is 386.1 m, which says little, because matchers report fractions of a pixel. The useful limit comes from the error. Differentiating <a href="#eq-depth-disparity" class="quarto-xref">Equation&nbsp;<span>5.10</span></a>, <span class="math inline">\(\partial z/\partial d = -f b/d^2 = -z^2/(f b)\)</span>, so a disparity error with standard deviation <span class="math inline">\(\sigma_d\)</span> gives</p>
+\tag{6.10}\]</span></span></p>
+<p><span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;102)</span>. Gao notes that since disparity is at least one pixel, <span class="math inline">\(f b\)</span> sets a maximum depth <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;102)</span>. For KITTI that is 386.1 m, which says little, because matchers report fractions of a pixel. The useful limit comes from the error. Differentiating <a href="#eq-depth-disparity" class="quarto-xref">Equation&nbsp;<span>6.10</span></a>, <span class="math inline">\(\partial z/\partial d = -f b/d^2 = -z^2/(f b)\)</span>, so a disparity error with standard deviation <span class="math inline">\(\sigma_d\)</span> gives</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-depth-sigma"><span class="math display">\[
 \sigma_z \approx \frac{z^2}{f\,b}\,\sigma_d, \qquad \frac{\sigma_z}{z} \approx \frac{z\,\sigma_d}{f\,b},
-\tag{5.11}\]</span></span></p>
+\tag{6.11}\]</span></span></p>
 <p>to first order. The relative error grows linearly with depth, so a stereo pair has a range at which its depth is good to 10%: <span class="math inline">\(z_{10\%} = 0.1\,f b/\sigma_d\)</span>. That number needs <span class="math inline">\(\sigma_d\)</span>, which only a measurement can give.</p>
 </section>
 <section id="measuring-it-with-the-velodyne" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="measuring-it-with-the-velodyne">Measuring it with the Velodyne</h3>
-<p>The Velodyne is an independent sensor that measures the same depths. KITTI’s own stereo ground truth is made by projecting Velodyne points into the image <span class="citation" data-cites="geiger2012kitti">(<a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>, pdf p.&nbsp;3)</span>, and chapter 01 checked the projection <span class="math inline">\(P_0\, T_{C_0V}\)</span>. The lab computes disparity with OpenCV’s semi-global block matcher (<code>StereoSGBM</code>, 128 disparities, 5 × 5 blocks, settings fixed before the first run) on 51 frames of KITTI 00, every 90th, projects each frame’s Velodyne scan into the left image, and compares the stereo depth at that pixel with the Velodyne depth, binned by the Velodyne depth. 84% of the projected points have a valid disparity, 840746 points in all (<a href="#fig-kitti-stereo" class="quarto-xref">Figure&nbsp;<span>5.5</span></a>).</p>
+<p>The Velodyne is an independent sensor that measures the same depths. KITTI’s own stereo ground truth is made by projecting Velodyne points into the image <span class="citation" data-cites="geiger2012kitti">(<a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>, pdf p.&nbsp;3)</span>, and chapter 01 checked the projection <span class="math inline">\(P_0\, T_{C_0V}\)</span>. The lab computes disparity with OpenCV’s semi-global block matcher (<code>StereoSGBM</code>, 128 disparities, 5 × 5 blocks, settings fixed before the first run) on 51 frames of KITTI 00, every 90th, projects each frame’s Velodyne scan into the left image, and compares the stereo depth at that pixel with the Velodyne depth, binned by the Velodyne depth. 84% of the projected points have a valid disparity, 840746 points in all (<a href="#fig-kitti-stereo" class="quarto-xref">Figure&nbsp;<span>6.5</span></a>).</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-kitti-stereo" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-kitti-stereo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/kitti-stereo.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-kitti-stereo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.5: KITTI 00 frame 0. Top: SGBM disparity, black where no match was accepted. Bottom: the Velodyne points that fall in the image, coloured by depth.
+Figure&nbsp;6.5: KITTI 00 frame 0. Top: SGBM disparity, black where no match was accepted. Bottom: the Velodyne points that fall in the image, coloured by depth.
 </figcaption>
 </figure>
 </div>
 <div id="tbl-stereo" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-stereo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;5.1: Stereo depth against Velodyne depth on KITTI 00. Spreads are 1.4826 times the median absolute deviation, which equals the standard deviation for Gaussian errors and ignores the gross mismatches counted in the last column. The prediction uses <span class="math inline">\(\sigma_d\)</span> = 0.62 px, measured at 10 to 20 m.
+Table&nbsp;6.1: Stereo depth against Velodyne depth on KITTI 00. Spreads are 1.4826 times the median absolute deviation, which equals the standard deviation for Gaussian errors and ignores the gross mismatches counted in the last column. The prediction uses <span class="math inline">\(\sigma_d\)</span> = 0.62 px, measured at 10 to 20 m.
 </figcaption>
 <div aria-describedby="tbl-stereo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -1176,7 +1182,7 @@ Table&nbsp;5.1: Stereo depth against Velodyne depth on KITTI 00. Spreads are 1.4
 </div>
 </figure>
 </div>
-<p>The derivation holds where it should. Before the lab was built, its answerability was checked: the Velodyne puts between 15187 and 264619 points into each bin from 10 to 40 m, enough to measure a spread to a few percent while <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>5.11</span></a> predicts a sixteen-fold rise. Fitting <span class="math inline">\(\sigma_z \propto z^p\)</span> over those bins gives <span class="math inline">\(p =\)</span> 1.92 against the predicted 2 (check K3), and in disparity units the spread stays between 0.41 and 0.73 px from 5 to 80 m (<a href="#fig-kitti-depth-error" class="quarto-xref">Figure&nbsp;<span>5.6</span></a>). With that <span class="math inline">\(\sigma_d\)</span>, the KITTI pair measures depth to 10% out to 62 m; Gao’s bound of 386.1 m is larger by the factor <span class="math inline">\(10\,\sigma_d\)</span> (with <span class="math inline">\(\sigma_d\)</span> in pixels).</p>
+<p>The derivation holds where it should. Before the lab was built, its answerability was checked: the Velodyne puts between 15187 and 264619 points into each bin from 10 to 40 m, enough to measure a spread to a few percent while <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>6.11</span></a> predicts a sixteen-fold rise. Fitting <span class="math inline">\(\sigma_z \propto z^p\)</span> over those bins gives <span class="math inline">\(p =\)</span> 1.92 against the predicted 2 (check K3), and in disparity units the spread stays between 0.41 and 0.73 px from 5 to 80 m (<a href="#fig-kitti-depth-error" class="quarto-xref">Figure&nbsp;<span>6.6</span></a>). With that <span class="math inline">\(\sigma_d\)</span>, the KITTI pair measures depth to 10% out to 62 m; Gao’s bound of 386.1 m is larger by the factor <span class="math inline">\(10\,\sigma_d\)</span> (with <span class="math inline">\(\sigma_d\)</span> in pixels).</p>
 <p>It stops holding at the near end. Below 5 m the disparity spread rises to 1.94 px and 25.5% of the points are gross errors. Their disparities lie close to the matcher’s search limit of 128 px, which ends at 3.0 m, so a true match near the limit competes with candidates on one side only.</p>
 <p>The median errors show a second departure, a bias. From 5 to 15 m the stereo depth is shorter than the Velodyne’s by a few centimetres (-0.061 m at 5 to 7.5 m), inside the ±0.10 m of check K2. A constant depth offset <span class="math inline">\(\delta z\)</span> between the two sensors would look like this, because it is a disparity offset of <span class="math inline">\(f b\,\delta z / z^2\)</span> and fades with range; so would a matching bias on the steeply slanted road surface that fills the lower rows near the car. The camera-to-Velodyne calibration was made semi-automatically from hand-picked correspondences <span class="citation" data-cites="geiger2012kitti">(<a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>, pdf p.&nbsp;3)</span>, which makes the first candidate plausible, but this lab did not test either. Beyond 25 m the median disparity offsets are -0.05 to +0.02 px, too small to matter against the spread.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-kitti-depth-error" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1185,15 +1191,15 @@ Table&nbsp;5.1: Stereo depth against Velodyne depth on KITTI 00. Spreads are 1.4
 <img src="figures/kitti-depth-error.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-kitti-depth-error-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.6: Left: spread of the stereo depth error against Velodyne depth, with <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>5.11</span></a> for <span class="math inline">\(\sigma_d\)</span> measured at 10 to 20 m (dashed). Right: the same errors in disparity units; a constant line here is what <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>5.11</span></a> assumes.
+Figure&nbsp;6.6: Left: spread of the stereo depth error against Velodyne depth, with <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>6.11</span></a> for <span class="math inline">\(\sigma_d\)</span> measured at 10 to 20 m (dashed). Right: the same errors in disparity units; a constant line here is what <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>6.11</span></a> assumes.
 </figcaption>
 </figure>
 </div>
 </section>
 </section>
-<section id="rgb-d-cameras" class="level2 page-columns page-full" data-number="5.6">
-<h2 data-number="5.6" class="anchored" data-anchor-id="rgb-d-cameras"><span class="header-section-number">5.6</span> RGB-D cameras</h2>
-<p>An RGB-D camera returns a depth for every pixel from active sensing, either a projected infrared pattern or the time of flight of emitted light <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;103)</span>. A structured-light sensor triangulates between its projector and its camera, so <a href="#eq-depth-disparity" class="quarto-xref">Equation&nbsp;<span>5.10</span></a> applies with the projector-camera baseline, and its depth error grows as <span class="math inline">\(z^2\)</span> for the same reason. Three limits come with the principle: sunlight swamps the infrared, transparent and dark surfaces return nothing, and two sensors can disturb each other <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;103–104)</span>. The Handbook is not consistent on the first: one chapter says newer sensors with texture projectors or time of flight support outdoor use <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;137)</span>, another that RGB-D cameras are limited to indoor use and to about 5 m <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;233)</span>. Geiger et al.&nbsp;chose a Velodyne for KITTI because structured light does not work outdoors <span class="citation" data-cites="geiger2012kitti">(<a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>, pdf p.&nbsp;2)</span>.</p>
+<section id="rgb-d-cameras" class="level2 page-columns page-full" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="rgb-d-cameras"><span class="header-section-number">6.6</span> RGB-D cameras</h2>
+<p>An RGB-D camera returns a depth for every pixel from active sensing, either a projected infrared pattern or the time of flight of emitted light <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;103)</span>. A structured-light sensor triangulates between its projector and its camera, so <a href="#eq-depth-disparity" class="quarto-xref">Equation&nbsp;<span>6.10</span></a> applies with the projector-camera baseline, and its depth error grows as <span class="math inline">\(z^2\)</span> for the same reason. Three limits come with the principle: sunlight swamps the infrared, transparent and dark surfaces return nothing, and two sensors can disturb each other <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;103–104)</span>. The Handbook is not consistent on the first: one chapter says newer sensors with texture projectors or time of flight support outdoor use <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;137)</span>, another that RGB-D cameras are limited to indoor use and to about 5 m <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;233)</span>. Geiger et al.&nbsp;chose a Velodyne for KITTI because structured light does not work outdoors <span class="citation" data-cites="geiger2012kitti">(<a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>, pdf p.&nbsp;2)</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
 Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
 </div><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
@@ -1202,14 +1208,14 @@ Geiger, Andreas, Philip Lenz, and Raquel Urtasun. 2012. <span>‘Are We Ready fo
 Gómez Rodríguez, Juan J., Carlos Campos, and Juan D. Tardós. 2021. <em>Calibration Tutorial for <span>ORB-SLAM3</span> V1.0</em>.
 </div></div><p>Turning a depth image into points is the pinhole read backwards, <span class="math inline">\(p = z\,K^{-1}(u, v, 1)^\top\)</span>, with <span class="math inline">\(z\)</span> the depth along the optical axis. The Handbook writes it as <span class="math inline">\(p = K^\dagger (u, v, r_{u,v})^\top\)</span> with <span class="math inline">\(r_{u,v}\)</span> called a range <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;137)</span>. As printed, that applies <span class="math inline">\(K^{-1}\)</span> to <span class="math inline">\((u, v, z)\)</span> instead of <span class="math inline">\(z\,(u, v, 1)\)</span>, which gives a wrong point whenever <span class="math inline">\(z \ne 1\)</span>; and a range along the ray differs from the depth along <span class="math inline">\(z\)</span> by a factor of <span class="math inline">\(1/\cos\)</span> of the ray’s angle off axis. Check which one a sensor stores before converting. ORB-SLAM3’s <code>RGBD.DepthMapFactor</code> is the other number to get right: the scale from stored integers to metres <span class="citation" data-cites="gomez2021orbslam3calib">(<a href="../../references.html#ref-gomez2021orbslam3calib" role="doc-biblioref">Gómez Rodríguez et al. 2021</a>, pdf p.&nbsp;9)</span>.</p>
 </section>
-<section id="rolling-shutter" class="level2 page-columns page-full" data-number="5.7">
-<h2 data-number="5.7" class="anchored" data-anchor-id="rolling-shutter"><span class="header-section-number">5.7</span> Rolling shutter</h2>
+<section id="rolling-shutter" class="level2 page-columns page-full" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="rolling-shutter"><span class="header-section-number">6.7</span> Rolling shutter</h2>
 <p>Most consumer cameras expose the rows of an image one after another, so a moving camera images each row from a different pose <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;216)</span>. The Handbook’s advice is to use a global-shutter camera or to give each row its own pose, which an IMU makes practical <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;216)</span>. Every model in this chapter assumes one pose per image. Chapter 22, on continuous-time trajectories, adds the row time.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
 </div></div></section>
-<section id="lab" class="level2" data-number="5.8">
-<h2 data-number="5.8" class="anchored" data-anchor-id="lab"><span class="header-section-number">5.8</span> Lab</h2>
+<section id="lab" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="lab"><span class="header-section-number">6.8</span> Lab</h2>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_camera.py          <span class="co"># models against OpenCV, KITTI depth by hand, Zhang's closed form</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/validate.py <span class="at">--smoke</span>    <span class="co"># 5 KITTI frames</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/validate.py            <span class="co"># 51 KITTI frames, about ten minutes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1265,14 +1271,14 @@ Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, 
 <td>Zhang’s simulation as printed</td>
 <td>Zhang, pdf p.&nbsp;10</td>
 <td>0.3 %, 2 px</td>
-<td>fail, <a href="#sec-zhang-repro" class="quarto-xref"><span>Section 5.4.3</span></a></td>
+<td>fail, <a href="#sec-zhang-repro" class="quarto-xref"><span>Section 6.4.3</span></a></td>
 </tr>
 <tr class="even">
 <td>Z2 (post hoc)</td>
 <td>the same, <span class="math inline">\(t_z\)</span> / 10</td>
 <td>Zhang, pdf p.&nbsp;10</td>
 <td>0.3 %, 2 px</td>
-<td>fail, <a href="#sec-zhang-repro" class="quarto-xref"><span>Section 5.4.3</span></a></td>
+<td>fail, <a href="#sec-zhang-repro" class="quarto-xref"><span>Section 6.4.3</span></a></td>
 </tr>
 <tr class="odd">
 <td>C1</td>
@@ -1305,7 +1311,7 @@ Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, 
 <tr class="odd">
 <td>C5</td>
 <td>null space with parallel views</td>
-<td><a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>5.9</span></a></td>
+<td><a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>6.9</span></a></td>
 <td>1e-8; <span class="math inline">\(\lvert\cos\rvert\)</span> &gt; 0.999</td>
 <td>pass</td>
 </tr>
@@ -1333,7 +1339,7 @@ Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, 
 <tr class="odd">
 <td>K3</td>
 <td>growth of the depth error with range</td>
-<td>Velodyne; <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>5.11</span></a></td>
+<td>Velodyne; <a href="#eq-depth-sigma" class="quarto-xref">Equation&nbsp;<span>6.11</span></a></td>
 <td><span class="math inline">\(p = 2 \pm 0.3\)</span></td>
 <td>pass</td>
 </tr>
@@ -1344,14 +1350,14 @@ Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, 
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/exercise.py <span class="at">--reference</span>   <span class="co"># slamkit's; must print "all agree"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>It projects a point through EuRoC cam0, undistorts the image corner (the book’s shift there is 164.072664 px), and scores stereo depth on KITTI 00 frame 0 against the Velodyne (11253 points between 5 and 20 m, median error -0.079811 m). Agreement means every row prints “yes”: the projection to <span class="math inline">\(10^{-5}\)</span> px, the undistortion to <span class="math inline">\(10^{-7}\)</span>, the depth statistics to <span class="math inline">\(10^{-5}\)</span> m. A fixed-point undistortion with five iterations will fail the corner row, which is the point of it.</p>
 </section>
-<section id="exercises" class="level2" data-number="5.9">
-<h2 data-number="5.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">5.9</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">6.9</span> Exercises</h2>
 <ol type="1">
-<li>Before running anything: by how many pixels does EuRoC’s <span class="math inline">\(k_1\)</span> alone move the point a pinhole would put at <span class="math inline">\((u, v) = (700, 450)\)</span>? Compute it by hand from <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>5.2</span></a>, then with <code>slamkit.camera</code></li>
-<li>Derive the null direction for skew: if <span class="math inline">\(s \ne 0\)</span> is estimated, how does it move along <a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>5.9</span></a>?</li>
-<li>Predict the standard deviation of <span class="math inline">\(f_x\)</span> for 15 views all tilted by 10°, from <a href="#fig-calib-observability" class="quarto-xref">Figure&nbsp;<span>5.4</span></a>, then render them and run the Monte Carlo</li>
-<li>Using <span class="math inline">\(\sigma_d\)</span> from <a href="#tbl-stereo" class="quarto-xref">Table&nbsp;<span>5.1</span></a>, at what depth does a KITTI stereo point have the same depth error as a Velodyne point with 2 cm range noise? Check your answer against the near rows of the table</li>
-<li>Change SGBM’s block size to 9 and predict, before running, which rows of <a href="#tbl-stereo" class="quarto-xref">Table&nbsp;<span>5.1</span></a> change most</li>
+<li>Before running anything: by how many pixels does EuRoC’s <span class="math inline">\(k_1\)</span> alone move the point a pinhole would put at <span class="math inline">\((u, v) = (700, 450)\)</span>? Compute it by hand from <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>6.2</span></a>, then with <code>slamkit.camera</code></li>
+<li>Derive the null direction for skew: if <span class="math inline">\(s \ne 0\)</span> is estimated, how does it move along <a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>6.9</span></a>?</li>
+<li>Predict the standard deviation of <span class="math inline">\(f_x\)</span> for 15 views all tilted by 10°, from <a href="#fig-calib-observability" class="quarto-xref">Figure&nbsp;<span>6.4</span></a>, then render them and run the Monte Carlo</li>
+<li>Using <span class="math inline">\(\sigma_d\)</span> from <a href="#tbl-stereo" class="quarto-xref">Table&nbsp;<span>6.1</span></a>, at what depth does a KITTI stereo point have the same depth error as a Velodyne point with 2 cm range noise? Check your answer against the near rows of the table</li>
+<li>Change SGBM’s block size to 9 and predict, before running, which rows of <a href="#tbl-stereo" class="quarto-xref">Table&nbsp;<span>6.1</span></a> change most</li>
 <li>Write the back-projection of a depth image for a sensor that stores range along the ray, and test it by projecting the points back</li>
 </ol>
 
@@ -1909,13 +1915,13 @@ window._ojs.runtime.interpretFromScriptTags();
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../../chapters/04-probability/index.html" class="pagination-link" aria-label="Probability and recursive estimation">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span>
+      <a href="../../chapters/05-batch-estimation/index.html" class="pagination-link" aria-label="Batch estimation: least squares on manifolds">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="../../chapters/08-features/index.html" class="pagination-link" aria-label="Features and matching">
-        <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Features and matching</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Features and matching</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
