@@ -26,6 +26,12 @@ diverged on KITTI, and was cut; its cause was not found. Nothing was changed to 
 - say from measurements on KITTI and EuRoC when a direct method beats a feature-based one and when it loses
 :::
 
+Prerequisites: the Gauss-Newton step (@eq-gn-step), chapter 08's Lucas-Kanade tracker (@sec-klt) and the structure
+tensor it inverts (@eq-structure-tensor), the right perturbation on SE(3) (@eq-exp-se3) and the projection Jacobian
+(@eq-proj-jac), stereo depth (@eq-depth-disparity), the Huber kernel solved by reweighting (@eq-irls), and chapter 10's
+feature tracker (@sec-vo-tracking), which is the baseline throughout. If the Gauss-Newton step is shaky, rework
+@sec-batch-hand-gn first; @sec-direct-ic-by-hand below is the same step with grey levels as the residual.
+
 ## Brightness instead of matches
 
 Chapter 10 tracked a camera by detecting corners, describing them, matching the descriptors and minimizing a
@@ -130,7 +136,43 @@ Nothing in $\mathbf{J}_T$ or $H_T$ depends on $\mathbf{p}$. They are computed on
 iteration only samples $I$ through the current warp and solves a 6 × 6 system [@baker2004lk, p. 13 and Fig. 4,
 p. 14]. The sign differs from @eq-lk-fa because the residual is now differentiated with respect to the template. The
 update composes with the inverse: the step moves the template towards the image, which is the same as moving the
-image by the inverse step. Written as 3 × 3 matrices, $A(\mathbf{p}) \leftarrow A(\mathbf{p})\,A(\Delta\mathbf{p})^{-1}$:
+image by the inverse step.
+
+### One step by hand {#sec-direct-ic-by-hand}
+
+Drop to one dimension, where the warp is a shift, $W(x; p) = x + p$, so $\partial W/\partial p = 1$ and
+$\mathbf{J}_T = T'(x)$. Row 142 of KITTI 00 frame 1000 holds, from column 1076 to 1084, the grey levels
+
+$$
+35,\ 41,\ 45,\ 55,\ 67,\ 72,\ 77,\ 88,\ 105 .
+$$
+
+Cut a five-pixel template one pixel to the right of column 1077, $T(x) = I(1078 + x)$ for $x = 0, \dots, 4$, that is
+$45, 55, 67, 72, 77$, and look for it with $I(W(x; p)) = I(1077 + x + p)$. The true shift is $p = 1$. The template's
+gradient by central differences, $T'(x) = \tfrac12\,[I(1079 + x) - I(1077 + x)]$, is
+
+$$
+\mathbf{J}_T = (7,\ 11,\ 8.5,\ 5,\ 8), \qquad H_T = 7^2 + 11^2 + 8.5^2 + 5^2 + 8^2 = 331.25 .
+$$
+
+Start at $p = 0$. The residual $I(1077 + x) - T(x)$ is $(41 - 45, 45 - 55, 55 - 67, 67 - 72, 72 - 77) = (-4, -10,
+-12, -5, -5)$, so
+
+$$
+\Delta p = \frac{7 \cdot (-4) + 11 \cdot (-10) + 8.5 \cdot (-12) + 5 \cdot (-5) + 8 \cdot (-5)}{331.25}
+= \frac{-305}{331.25} = -0.921 .
+$$
+
+For a shift, @eq-lk-ic-update is $x \mapsto (x - \Delta p) + p$, so $p \leftarrow 0 + 0.921 = 0.921$. The next
+iteration samples $I$ at $1077 + x + 0.921$ by linear interpolation and reuses $\mathbf{J}_T$ and $H_T$ unchanged;
+only the residual is new. It lands at 0.9937, then 0.9995. The error falls by the same factor, 0.079, at every step:
+between samples the interpolated image has the slopes $s = (4, 10, 12, 5, 5)$, not the central differences, and the
+factor is $1 - \sum T' s / \sum T'^2 = 1 - 305/331.25$. A gradient that differs from the slope of the image actually
+sampled slows the iteration here, and the same mismatch is what check L3 below runs into.
+
+The code reproduces the step: `direct.ic_step(J[:, None], r, np.array([[331.25]]))` with these five values returns
+$-0.9208$, and `direct.ic_update` with the shift in $p_5$ returns $p_5 = 0.9208$. In the library the update is written
+with 3 × 3 matrices, $A(\mathbf{p}) \leftarrow A(\mathbf{p})\,A(\Delta\mathbf{p})^{-1}$:
 
 ```{.python filename="slamkit/direct.py"}
 def ic_update(p, dp):
@@ -152,7 +194,7 @@ also compares one composition from a fixed $(\mathbf{p}, \Delta\mathbf{p})$.
 ### What the two forms share, measured
 
 Baker and Matthews prove that the two algorithms take the same step to first order in $\Delta\mathbf{p}$
-[@baker2004lk, sec. 3.2.5, p. 14]. Taken one step further, the difference between the two steps is of second order,
+[@baker2004lk, sec. 3.2.5, pp. 14 to 15]. Taken one step further, the difference between the two steps is of second order,
 so the ratio $|\Delta\mathbf{p}_{FA} - \Delta\mathbf{p}_{IC}| / |\Delta\mathbf{p}_{FA}|$ should shrink in
 proportion to the distance from the solution: halve the distance and the ratio halves. The lab starts both
 algorithms at the known warp moved by 0.25 to 4 px in eight directions, on {{< var ch11.n_templates >}} templates
@@ -183,8 +225,8 @@ work that the inverse form saves more than the work both forms share.
 
 ## Pyramids and the basin of convergence {#sec-direct-pyramid}
 
-Gauss-Newton descends the cost surface that a linearization sees. For an image, that surface has a narrow bowl
-around the right answer and many small bowls elsewhere [@gao2021slam, p. 211]. The figure below shows it for one
+The photometric error of an image has a narrow bowl around the right answer and many small bowls elsewhere
+[@gao2021slam, p. 211], and Gauss-Newton descends whichever bowl its start lies in. The figure below shows it for one
 KITTI template: the square root of the mean squared photometric error for every translation of the template within
 ±32 px, with the rest of the warp held at zero. At level 0 the bowl around the true shift (the cross) is about as
 wide as the image's texture; at level 3, where each pixel averages 8 × 8 pixels of the original, the bowl is wider,
@@ -227,6 +269,14 @@ viewof lev = Inputs.radio([0, 1, 2, 3], {value: 0, label: "pyramid level",
 ![Photometric error of one 96 × 96 KITTI template against its warped copy, for translations of ±32 px, computed at
 pyramid levels 0 to 3 (RMS grey levels, darker is lower). The cross marks the true shift. The bowl around it widens
 and the side minima fade as the level rises.](figures/cost-surface.png){#fig-direct-cost}
+:::
+
+::: {.callout-tip}
+## Predict before you run
+
+On the level-0 surface, how far from the cross does the bowl reach before the first side minimum? Take that as the
+start offset at which half of the one-level alignments converge, then scale it for levels 0 to 3, where a pixel is
+8 pixels of level 0. Write both offsets down; the measurement follows.
 :::
 
 A pyramid runs the alignment at the coarsest level first and hands the result down. The course builds it with
@@ -331,6 +381,35 @@ stereo baseline, $(-b, 0, 0)$ with no rotation: the median error is {{< var ch11
 Each level stops when a step raises the robust cost, and that step is undone. Gao's implementation stops at the same
 test but keeps the step that raised the cost [@gao2021slam, p. 207].
 
+A call site with real arguments: KITTI 00 frame 1000 with its stereo depth, aligned to frame 1001 as recorded.
+
+```python
+import cv2, numpy as np
+from slamkit import camera as cam, datasets, direct, pose
+
+read = lambda i, c=0: cv2.imread(str(datasets.kitti_dir() / f"image_{c}" / f"{i:06d}.png"), cv2.IMREAD_GRAYSCALE)
+cal = datasets.kitti_calib("00")
+K, (f, b) = cal["P0"][:, :3], cam.stereo_from_P(cal["P0"], cal["P1"])
+
+z_map = direct.stereo_depth(read(1000), read(1000, 1), f, b)        # semi-global stereo, depth per pixel
+u, z = direct.select_points(read(1000), z_map)                       # DSO's choice of pixels, with depth
+T21, (a, b_), info = direct.align_se3(read(1000), read(1001), u, z, K)
+Tg = pose.inv_T(datasets.kitti_poses("00")[1001]) @ datasets.kitti_poses("00")[1000]
+print(len(u), info["iters"], round(a, 4), round(b_, 2))
+print(np.round(1000 * T21[:3, 3], 1).tolist(), np.round(1000 * Tg[:3, 3], 1).tolist())
+```
+
+```
+1249 [10, 4, 5, 3, 5] -0.0555 1.58
+[0.4, 9.2, -932.0] [-5.7, 13.8, -934.2]
+```
+
+The 1249 selected pixels, each spread over DSO's pattern of eight, are aligned through five pyramid levels, coarsest
+first, with the iterations per level in the list; a level that ended on a rise in the cost counts the step it undid.
+The translation lies 8 mm from the ground truth's and the rotation 0.05° from it. The gain $e^{a} = 0.946$ and bias
+of 1.58 grey levels say that the two frames were not recorded at the same exposure, although nothing was changed
+between them.
+
 ## When the brightness changes {#sec-direct-brightness}
 
 The residual in @eq-direct-cost predicts the grey level the second image should show as an affine function of the
@@ -420,14 +499,13 @@ KITTI segment error over 100 m and 200 m segments. Times are single-process Pyth
 Frame to frame, the direct odometry's one-frame errors are smaller than the feature odometry's: the median paired
 difference is {{< var ch11.h1_dr >}}° in rotation (minimum detectable effect {{< var ch11.h1_mde_r >}}°) and
 {{< var ch11.h1_dt_mm >}} mm in translation ({{< var ch11.h1_mde_t_mm >}} mm). That supports the Handbook's claim on
-this stretch, for one-frame motion. It does not carry over to drift: the segment errors of all four rows are within
-the few tenths of a percent this stretch cannot resolve, and chapter 10's local map has the largest one-frame error
-of the four and no larger drift. The brightness model changes nothing measurable here, although the exposure does change: the
+this stretch, for one-frame motion. It does not carry over to drift: the segment errors of all four rows are within the
+few tenths of a percent this stretch cannot resolve, and chapter 10's local map has the largest one-frame error of the
+four and no larger drift. The brightness model changes nothing measurable here, although the exposure does change: the
 per-frame $a$ it estimates ranges over {{< var ch11.k_dir_a_range >}}, smaller steps than the EuRoC exposure pairs'
-(selected for a change of mean grey level above 15 %, $|a| > \ln 1.15 \approx 0.14$). Whether step size alone explains the
-difference was not tested.
-The direct odometry is also the slowest row, because it filters and samples full images at five pyramid levels in
-NumPy.
+(selected for a change of mean grey level above 15 %, $|a| > \ln 1.15 \approx 0.14$). Whether step size alone explains
+the difference was not tested. The direct odometry is also the slowest row, because it filters and samples full images
+at five pyramid levels in NumPy.
 
 ![KITTI 00 frames {{< var ch11.k_from >}} to {{< var ch11.k_to >}} from above: ground truth and three odometries,
 each started at the ground-truth pose with no alignment afterwards.](figures/kitti-stretch.png){#fig-direct-kitti width=60%}
@@ -448,6 +526,13 @@ succeeds on {{< var ch11.g_10_pyr >}} % and features on {{< var ch11.g_10_feat >
 how they fail. At a gap of 6 the median direct error is {{< var ch11.g_6_pyr_cm >}} cm against
 {{< var ch11.g_6_feat_cm >}} cm for features: when the direct alignment leaves its basin it ends in an unrelated
 minimum, while the feature pipeline degrades gradually, because a match is found wherever the point is.
+
+::: {.callout-tip}
+## Predict before you run
+
+Blur the tracked image with a 5 px Gaussian. ORB needs corners, the direct cost needs gradients. Which method keeps
+more of the 20 pairs within 10 cm and 0.3°, and is the difference one pair or ten?
+:::
 
 Blur. A Gaussian blur of the tracked image removes the corners ORB needs before it removes the gradients the direct
 cost uses. At a blur of 5 px the direct alignment succeeds on {{< var ch11.x_blur5_dir >}} % of pairs and the feature
@@ -505,15 +590,83 @@ and ruled out, selecting corners instead of gradient maxima and adding SVO's aff
 setting is large: SVO was designed for a downward-looking camera on a small aircraft at high frame rate
 [@forster2014svo, p. 1], while KITTI moves about 0.9 m between frames.
 
+## When your numbers disagree {#sec-direct-disagree}
+
+A direct method returns a pose whether or not it found the right minimum, and the instruments that test it, a
+reference library, a timing, a pre-registered comparison, have errors of their own. Each case below was met while
+building this chapter and is written as the symptom, the causes that fit it, and the smallest test that separated
+them.
+
+### A reference library misses a known answer
+
+OpenCV's `findTransformECC` first missed the known warp by 135 px. On the identity warp, whose answer is exact, the
+course's conversion of OpenCV's matrix to centred parameters was wrong by a sign, $A(\mathbf{o} - \mathbf{c})$ for
+$A(\mathbf{c} - \mathbf{o})$: an error of the harness, not of ECC. With that fixed, ECC still missed by
+{{< var ch11.l1_ecc_med >}} px (check L2). A reference has defaults the comparison may not share, so list them: ECC
+smooths both images with a 5 × 5 Gaussian before aligning, and with the smoothing off it reaches
+{{< var ch11.l1_ecc1_med >}} px and lies {{< var ch11.l2b_ecc_ic >}} px from the course's result (L2b). Run the harness
+on the identity before trusting any other number it prints.
+
+### A derivation's scaling law stops at a floor
+
+The difference between one forwards-additive and one inverse-compositional step should halve when the start's distance
+from the solution halves. On the templates as cut it stopped at {{< var ch11.l3_rel_0p25 >}} (L3). The algebra, the
+code, or an assumption of the derivation could be at fault, and the test is to give the derivation an input that
+satisfies its assumptions. On an analytic smooth image the ratio at 0.25 px is an order of magnitude smaller, and on
+templates blurred by 2 px it falls as predicted, to {{< var ch11.l3b_rel_0p25 >}} at 0.25 px (L3b), so the code and the
+algebra are cleared. The floor comes from the
+test image: it was resampled with cubic interpolation and the algorithms sample bilinearly, so on sharp texture the
+residual is not zero even at the true warp, while Baker and Matthews' argument assumes that it is of the order of the
+step [@baker2004lk, p. 15].
+
+### A speed-up that is not there
+
+The first timing put the inverse form at the same cost per iteration as the forwards form, against Baker and Matthews'
+factor of about 14. Dividing a whole call by its iteration count had mixed the per-level setup, filtering the whole 1241
+× 376 image, into the per-iteration cost, and for the inverse form that setup cost more than ten iterations. Timing an
+11-iteration call minus a 1-iteration call separates the two; the inverse form is then {{< var ch11.l4_ratio >}} times
+faster (L4). Whenever a method claims to save work inside a loop, time the loop without its fixed cost.
+
+### One pair in twenty decides a comparison
+
+X2 predicted that at contrast 0.12 the direct alignment does at least as well as features, and it lost by one pair,
+{{< var ch11.x_con0p12_dir >}} % against {{< var ch11.x_con0p12_feat >}} %. Starting the pyramid lower (X2b,
+{{< var ch11.x_con0p12_dir_l2 >}} %) rescues that pair and loses another, and across four starting levels each level
+fails a different set of pairs, so no single start explains the failure. The deeper error is in the check: the
+pre-registration says that twenty pairs resolve a success rate to about 0.1, and X1 and X2 were still written with no
+margin, so a one-pair difference decides them. The ledger records that as a penalty entry, detectable from the
+pre-registration before the first run. Compute what the sample can resolve before writing a threshold; a difference
+below it is a tie, whichever way it falls.
+
+### The reader's lab agrees with a wrong function
+
+`exercise.py --reference` printed "all agree", and so did a wrong `ic_update` that composes with $W(-\Delta\mathbf{p})$
+instead of $W(\Delta\mathbf{p})^{-1}$: the two agree to first order, so the iteration converges to the same warp
+either way. The harness now also compares one composition from a fixed $(\mathbf{p}, \Delta\mathbf{p})$, which the
+wrong form misses by a quarter of a pixel. A converged answer hides errors in the step that reached it; test one step
+from a fixed state.
+
+### An odometry diverges and the cause is not found
+
+A semi-direct odometry in SVO's three steps (@sec-direct-svo) tracked about 35 KITTI frames with steps 1 and 3 within
+millimetres to two centimetres of the ground truth per frame, then the error of step 3 grew with every frame and fed
+the next step 1. Three tests did not find the cause. Corners in place of gradient maxima still diverged. SVO's affine
+warp of the keyframe patch, missing from the first version and then written with a known-answer test, still diverged.
+And KITTI's ground truth could not serve as a sub-pixel answer for step 2: with the true pose, Lucas-Kanade moved
+corners about a pixel from their projections, with a common offset. A fourth test, of variants without step 3, came
+from a script whose two error columns were identical, so its result is not used. The odometry was cut and the ledger
+keeps the cause open. The test not yet run is a synthetic sequence rendered from known poses, where step 2 has an
+exact answer.
+
 ## The lab {#sec-direct-lab}
 
 `validate.py` runs four parts in parallel processes; the full run takes {{< var ch11.run_minutes >}} minutes. Part A
 aligns {{< var ch11.n_templates >}} templates (10 from KITTI 00 frame 1000, 10 from EuRoC V2_02 frame 500) to copies
 warped by a known affine warp, measures the two step forms, the basin with and without a pyramid, and writes the cost
-surfaces shown in @sec-direct-pyramid. Part S aligns 20 KITTI 00 pairs (frames 1000 to 1285, every 15th) on SE(3) and runs
-the gain, gap, blur and contrast experiments. Part E aligns the EuRoC V2_02 exposure and control pairs. Part K runs
-the four odometries of @tbl-direct-kitti. The smoke run (`--smoke`) uses the same templates and pairs and 100 frames
-of odometry.
+surfaces shown in @sec-direct-pyramid. Part S aligns 20 KITTI 00 pairs (frames 1000 to 1285, every 15th) on SE(3) and
+runs the gain, gap, blur and contrast experiments. Part E aligns the EuRoC V2_02 exposure and control pairs. Part K runs
+the four odometries of @tbl-direct-kitti. The smoke run (`--smoke`) uses the same templates and pairs and 100 frames of
+odometry.
 
 ### Checks
 
@@ -548,10 +701,8 @@ The checks were written in `validate.py` before its first run, with the threshol
 : Checks of `validate.py`. The post hoc checks were added after their parent failed, to record the test that found
 the cause; the parent's threshold was not changed. {#tbl-direct-checks}
 
-The failures and their causes are in the warning at the top of the chapter and in `ledger.md`. Two of them, L2 and
-L3, are failures of the instrument rather than of the method: the known answer was not as clean as the check assumed.
-X2 is a prediction that one pair in 20 decided, which the pre-registration should have avoided by leaving a margin;
-the ledger records that as an error of the check's design.
+L2 and L3 are failures of the instrument, whose known answer was less clean than the check assumed; X2 is a
+prediction that one pair in 20 decided. @sec-direct-disagree gives the test behind each.
 
 ### Your turn: `exercise.py`
 
@@ -565,14 +716,14 @@ python chapters/11-direct-methods/exercise.py               # yours
 python chapters/11-direct-methods/exercise.py --reference   # the book's
 ```
 
-With `--reference` it prints "all agree". The book's corner errors for the five templates are {{< var ch11.ex_w0 >}}, {{< var ch11.ex_w1 >}},
-{{< var ch11.ex_w2 >}}, {{< var ch11.ex_w3 >}} and {{< var ch11.ex_w4 >}} px, the one composition lands
-{{< var ch11.ex_upd >}} px from the starting warp, and the darkened pair gives $a =$ {{< var ch11.ex_a >}},
-$b =$ {{< var ch11.ex_b >}}, a translation of ({{< var ch11.ex_tx >}}, {{< var ch11.ex_ty >}},
+With `--reference` it prints "all agree". The book's corner errors for the five templates are {{< var ch11.ex_w0 >}},
+{{< var ch11.ex_w1 >}}, {{< var ch11.ex_w2 >}}, {{< var ch11.ex_w3 >}} and {{< var ch11.ex_w4 >}} px, the one
+composition lands {{< var ch11.ex_upd >}} px from the starting warp, and the darkened pair gives $a =$
+{{< var ch11.ex_a >}}, $b =$ {{< var ch11.ex_b >}}, a translation of ({{< var ch11.ex_tx >}}, {{< var ch11.ex_ty >}},
 {{< var ch11.ex_tz >}}) mm and a rotation of {{< var ch11.ex_rdeg >}}°. The estimated gain is not $\ln 0.6$ alone,
-because KITTI's own exposure changed between the two frames. If the templates agree and the composition does not,
-the update composes with something other than the exact inverse. If the brightness and the pose disagree together,
-look at the signs of the two derivatives in @eq-direct-affine.
+because KITTI's own exposure changed between the two frames. If the templates agree and the composition does not, the
+update composes with something other than the exact inverse. If the brightness and the pose disagree together, look at
+the signs of the two derivatives in @eq-direct-affine.
 
 ## Exercises
 
@@ -590,3 +741,17 @@ look at the signs of the two derivatives in @eq-direct-affine.
    one half, and explain the order in which they fail from what each method needs from the image.
 6. Gao's direct-method code keeps the step that raised the cost [@gao2021slam, p. 207]. Change `align_se3` to do the
    same and compare the median error of S4 and of the gap-2 experiment. When does the difference matter?
+
+## Where this stops
+
+The assumption that breaks first is that the start lies inside the basin. The pyramid widens it to tens of pixels,
+but at a gap of 6 KITTI frames the direct alignment's failures end in unrelated minima while the feature pipeline's
+degrade gradually (@sec-direct-wins), and a frame-to-frame direct odometry has nothing else to start from than the
+last motion. A prediction that does not come from the images removes that dependence: chapter 19 integrates the IMU
+between two frames into a rotation, velocity and position increment that predicts the next state (@eq-predict). The
+closest source read for this chapter is Gao and Zhang's practice of the sparse direct method, which aligns five KITTI
+images to one reference through randomly chosen pixels with stereo disparity, reports about 3.8 m of forward motion
+by the fifth image and about 8 ms per frame for four pyramid levels, and concludes that the direct method is usually
+faster than features [@gao2021slam, pp. 208-209]; this chapter scores the same alignment against ground truth, the
+stereo baseline and a second implementation, measures its basin, and finds it slower than features in NumPy and
+behind them on large motion.
