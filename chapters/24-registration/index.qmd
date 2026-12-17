@@ -183,16 +183,17 @@ def point_to_plane_step(P, Q, N):
 ```
 
 The normals come from a principal component analysis of the 20 nearest target points, the eigenvector of the
-smallest eigenvalue, as Segal et al. computed theirs [@segal2009gicp, pdf p. 3]. The unit test checks
+smallest eigenvalue, as Segal et al. computed theirs [@segal2009gicp, pdf p. 4]. The unit test checks
 @eq-p2pl-jac against finite differences. $H$ is kept, because @sec-degeneracy reads the geometry of the scene from it.
 
 ### Generalised ICP
 
-Segal et al. model both points as Gaussian and minimise $\sum_i d_i^\top (C_i^B + R C_i^A R^\top)^{-1} d_i$ with
-$d_i = q_i - Tp_i$; with $C^A = 0$ and $C^B$ the projection onto the normal this becomes point-to-plane, and with
-$C^B = I$ it becomes point-to-point [@segal2009gicp, pdf pp. 2-3]. Their plane-to-plane choice gives each point a
+Segal et al. model both points as Gaussian and minimise $\sum_i d_i^\top (C_i^q + R C_i^p R^\top)^{-1} d_i$ with
+$d_i = q_i - Tp_i$ and $C_i^q$, $C_i^p$ the covariances of the target and the source point. With $C^p = 0$ and
+$C^q = I$ it becomes point-to-point, and with $C^p = 0$ it approaches point-to-plane as $(C^q)^{-1}$ tends to the
+projection onto the normal [@segal2009gicp, pdf pp. 2-3]. Their plane-to-plane choice gives each point a
 covariance $\operatorname{diag}(\epsilon, 1, 1)$ in the frame of its local principal axes, small along the normal
-[@segal2009gicp, pdf p. 3]. The lab uses $\epsilon = 10^{-3}$. One Gauss-Newton step on a cost of the form
+[@segal2009gicp, pdf p. 4]. The lab uses $\epsilon = 10^{-3}$. One Gauss-Newton step on a cost of the form
 $\sum_i w_i (p'_i - \mu_i)^\top M_i (p'_i - \mu_i)$ serves both GICP and NDT:
 
 $$

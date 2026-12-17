@@ -81,10 +81,10 @@ How this scan compares with a scanner built for the job, the Hokuyo UTM-30LX:
 | field of view | 360° | 270° |
 | range | median {{< var ch25.g_r50 >}} m, 95th percentile {{< var ch25.g_r95 >}} m (cut at 80 m) | 0.1 to 30 m guaranteed, 60 m maximum |
 | scan rate | 10 Hz | 40 Hz (25 ms per scan) |
-| points per scan | {{< var ch25.g_pts >}} from {{< var ch25.g_rings_med >}} rings | 1081 |
+| points per scan | {{< var ch25.g_pts >}} from {{< var ch25.g_rings_med >}} rings | 1081 (1080 steps of 0.25°) |
 | plane | {{< var ch25.g_zspread_m >}} m between the 5th and 95th percentile of height | one plane |
 
-The Hokuyo figures are from its specification [@hokuyo2012utm30lx, pdf p. 3]. The KITTI band sees farther and finer
+The Hokuyo figures are from its specification [@hokuyo2012utm30lx, pdf pp. 2-3]. The KITTI band sees farther and finer
 than the indoor scanner; at 30 m its points are {{< var ch25.g_spacing_30m_cm >}} cm apart along a wall. It is also
 not a plane. Its rings leave at different elevations, so they hit a wall at different heights, and the middle 90 % of
 the points spread over {{< var ch25.g_zspread_m >}} m in height; where the ground beside the road rises, the band
@@ -206,7 +206,7 @@ cell's state depends on how often it was observed, not on what it is now.
 
 ICP (@sec-registration) needs a guess close enough that nearest neighbours are the right
 correspondences, and it reports one answer with no measure of how sure it is. Olson's correlative matcher gives up on
-correspondences altogether [@olson2009correlative, p. 2]. It treats each return of the new scan as an independent
+correspondences altogether [@olson2009correlative, p. 3]. It treats each return of the new scan as an independent
 sample, scores a candidate pose by the log-likelihood of all returns under a model built from the reference scan, and
 evaluates that score over a whole window of poses [@olson2009correlative, p. 3]:
 
@@ -227,7 +227,7 @@ $d_{\max} = 0.6$ m, so a point contributes between $-4.5$ and 0.
 ```
 
 Translations step by one table cell. For rotation, Olson evaluates the window in 2D slices: rotate the scan once per
-angle, then slide it over every translation, which costs no trigonometry [@olson2009correlative, p. 3]. The rotation
+angle, then slide it over every translation, which costs no trigonometry [@olson2009correlative, p. 4]. The rotation
 step should move the farthest point by about one cell. A point at range $d$ rotated by $\delta\theta$ moves along a
 chord of length $2d\sin(\delta\theta/2)$; setting that to the cell size $r$ and using the law of cosines gives
 

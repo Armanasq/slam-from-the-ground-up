@@ -206,8 +206,8 @@ Everything else in leg odometry is about when @eq-leg-velocity may be trusted:
 - the force itself: from a foot sensor, or estimated from the joint torques and the leg's dynamics, which assumes the
   dynamics model is right [@carlone2026handbook, pdf pp. 363-364, eq. 12.25]; the friction coefficient and the slope
   of the ground are usually unknown, so the cone is a guess [@carlone2026handbook, pdf p. 364]
-- the joint rates: encoders give angles, and $\dot q$ is often obtained by differentiating them, which amplifies
-  their noise [@carlone2026handbook, pdf p. 361; @carlone2026handbook, pdf pp. 364-365, eqs. 12.26-12.28]
+- the joint rates: encoders give angles, and $\dot q$ is often obtained by differentiating them, which can degrade
+  the estimate [@carlone2026handbook, pdf p. 361; @carlone2026handbook, pdf pp. 364-365, eqs. 12.26-12.28]
 - slip and soft ground: a foot that slides, a leg that bends and a surface that gives all violate the "foot does not
   move" premise; estimators usually model this as extra noise on the contact point
   [@carlone2026handbook, pdf pp. 366-367], and the Handbook notes that the foot's velocity on the ground cannot be
@@ -273,9 +273,9 @@ Multipath is where that breaks. A signal reflected from a building arrives later
 too long [@barfoot2026state, pdf p. 207], and the error is the same from one second to the next because the geometry
 changes slowly. Receivers and estimators often drop satellites low above the horizon for this reason
 [@cao2022gvins, pdf p. 5]. A fix in a street with tall buildings is therefore biased and correlated in time, which a
-covariance computed from @eq-fix-cov does not say. Real-time kinematic (RTK) positioning uses carrier phase and a
-nearby reference station to reach centimetres [@cao2022gvins, pdf p. 3]. KITTI's ground truth comes from such a system, an
-OXTS RT3003 inertial and RTK GPS unit, with errors below 5 cm in open sky [@geiger2012kitti, pdf p. 2]. The "truth" this
+covariance computed from @eq-fix-cov does not say. Real-time kinematic (RTK) positioning uses a static
+reference station to reach centimetres [@cao2022gvins, pdf p. 3]. KITTI's ground truth comes from such a system, an
+OXTS RT3003 inertial and RTK GPS unit, with errors below 5 cm in open sky [@geiger2012kitti, pdf pp. 1-2]. The "truth" this
 chapter scores against is itself fused GNSS and inertial data.
 
 Fixes come as latitude, longitude and height on an ellipsoid. Before they enter a graph they are converted to a local

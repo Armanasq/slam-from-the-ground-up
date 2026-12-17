@@ -5,7 +5,7 @@ No check has failed, in the smoke run (2026-12-17, first 10 s of the V2_01 fligh
 
 Changes after the first full run, none to a check or threshold: diagnostic values (not checks) were added for the
 J_r(theta) mapping (medians over all 0.5 s intervals replaced a value from the first interval only) and for the sign
-of J_r^-1 printed in Forster et al. eq. 9. Smoke and full run were repeated after the change; both pass.
+of J_r^-1 printed just below Forster et al. eq. 9. Smoke and full run were repeated after the change; both pass.
 
 Changes after looking at the rendered page, none to a check or threshold: figure labels moved into legends (they
 overlapped the curves), the tilt angle in the residual figure is read from chapter 01's results.json instead of a typed

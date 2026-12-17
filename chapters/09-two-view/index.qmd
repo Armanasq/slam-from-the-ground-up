@@ -157,7 +157,7 @@ shows a case on the course data where this projection, applied to a least-square
 Hartley's point is about the numbers in $A$ [@hartley1997defense, pdf pp. 3-4]. In pixels, the first entries of a row
 are products of two coordinates of several hundred pixels and the last is 1, so the columns of $A$ differ in size by
 about $10^5$, and $A^\top A$ by the square of that. His remedy is a similarity per image that moves the centroid of the
-points to the origin and scales their mean distance from it to $\sqrt 2$ [@hartley1997defense, pdf p. 4]:
+points to the origin and scales their mean distance from it to $\sqrt 2$ [@hartley1997defense, pdf pp. 4-5]:
 
 $$
 T = \begin{pmatrix} s & 0 & -s c_u\\ 0 & s & -s c_v\\ 0 & 0 & 1\end{pmatrix},
@@ -372,9 +372,9 @@ the clear vote of an ordinary pair. The translation has unit length by construct
 
 ## Triangulation and its uncertainty {#sec-triangulation}
 
-Given the pose, each match fixes a point. The linear method writes both projections, $\tilde x_1 \simeq P_1 X$ and
+Given the pose, each match fixes a point [@gao2021slam, pdf p. 168]. The linear method writes both projections, $\tilde x_1 \simeq P_1 X$ and
 $\tilde x_2 \simeq P_2 X$ with $P_1 = [I \mid 0]$ and $P_2 = [R^\top \mid -R^\top t]$, as four linear equations in the
-homogeneous point, from the cross product of each image point with its projection [@gao2021slam, pdf pp. 168-169]:
+homogeneous point, from the cross product of each image point with its projection:
 
 $$
 \begin{pmatrix} x_1 P_1^{3\top} - P_1^{1\top}\\ y_1 P_1^{3\top} - P_1^{2\top}\\
@@ -616,8 +616,9 @@ At very short baselines the simulated depth error levels off while the first-ord
 ## PnP: the pose from known points {#sec-pnp}
 
 Once points have depth, from a stereo pair or from triangulation, a new image's pose follows from 3D-to-2D matches, and
-it comes with its scale. Scaramuzza and Fraundorfer note that this is more accurate than 2D-to-2D motion estimation
-[@scaramuzza2011vo, pdf p. 10]. Gao surveys the closed-form solvers (DLT, P3P, EPnP) and then refines the pose by
+it comes with its scale. Scaramuzza and Fraundorfer note that this is more accurate than 3D-to-3D registration
+[@scaramuzza2011vo, pdf p. 10] and, with a single camera, used more often than 2D-to-2D because its data association is
+faster [@scaramuzza2011vo, pdf p. 11]. Gao surveys the closed-form solvers (DLT, P3P, EPnP) and then refines the pose by
 minimising the reprojection error [@gao2021slam, pdf pp. 171-177]. EPnP expresses every point as a weighted sum of four
 virtual control points, so its cost is linear in the number of points [@lepetit2009epnp, pdf p. 1]; the lab uses
 OpenCV's EPnP inside RANSAC for the start and refines by Gauss-Newton on SE(3).

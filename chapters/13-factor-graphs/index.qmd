@@ -128,15 +128,16 @@ against finite differences on both groups.
 ### Information matrices and the g2o format
 
 The benchmarks come as g2o files: one line per vertex with an initial pose, one line per edge with the measured
-relative pose and the upper triangle of its information matrix, in the tangent order of the measurement
-[@gao2021slam, pdf p. 250]. For SE(3) that order is (translation, rotation), the course's own, so the file's
-$\Omega$ is used as it stands. GTSAM orders its Pose3 tangent (rotation, translation) and its reader swaps the blocks
+relative pose and the upper triangle of its information matrix
+[@gao2021slam, pdf p. 250]. The course reads that matrix in its own SE(3) tangent order, (translation, rotation), so
+the file's $\Omega$ is used as it stands. GTSAM orders its Pose3 tangent (rotation, translation) and its reader swaps the blocks
 to match. R1 compares `slamkit.graph.read_g2o` with `gtsam.readG2o` on every file; the poses and measurements agree to
 {{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on a wrong
 expectation: manhattan has no vertices, the check required GTSAM's reader to return none, and it returns 3500, made
 by composing the odometry from the identity [@gtsam42between, dataset.cpp lines 536 to 541]. They equal
-`graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). The four files are the versions in the SE-Sync repository, whose authors computed certified global optima for them
-[@rosen2019sesync, pdf p. 24]: intel and manhattan (M3500) are planar, sphere2500 and parking-garage are SE(3).
+`graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). The four files are the versions in the SE-Sync repository; the paper reports certified global optima for sphere2500 and
+parking-garage [@rosen2019sesync, pdf p. 24]. Intel and manhattan (M3500) are planar, sphere2500 and parking-garage are
+SE(3).
 
 | graph | poses | factors | start cost | final cost | LM iterations | time (s) | gradient after / before |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -155,7 +156,7 @@ and parking-garage a local solve of SE-Sync's objective from the answer reaches 
 
 A converged gradient says the answer is a stationary point, not that it is the global minimum. SE-Sync settles that:
 it solves a convex relaxation, certifies when the relaxation is tight, and published the optimal value of its own
-objective for each benchmark [@rosen2019sesync, pdf p. 24, Table 1]. Its objective weighs rotations by the chordal
+objective for sphere2500 and parking-garage [@rosen2019sesync, pdf p. 24, Table 1]. Its objective weighs rotations by the chordal
 distance $\lVert R_j - R_i \tilde R_{ij}\rVert_F^2$ with isotropic weights taken from the file, so it is a different
 cost from ours with a nearby minimiser. B2 starts a local solve of SE-Sync's objective, written in
 `graph.SyncProblem`, from slamkit's answer. On sphere2500 it ends at {{< var ch13.b2_spher_F >}} against the published
@@ -293,10 +294,10 @@ degree.
 
 Finding the order with the least fill is NP-hard [@carlone2026handbook, pdf p. 54], so solvers use heuristics. The
 oldest is minimum degree: eliminate next the unknown with the fewest remaining neighbours, since it creates the
-smallest clique. Multiple minimum degree and approximate minimum degree (AMD) make it fast on large graphs, COLAMD
-works on the columns of $J$ without forming $H$, and nested dissection cuts the graph along small separators and
-eliminates the separators last [@dellaert2017factor, pdf pp. 57 to 58]. On planar graphs nested dissection is provably
-good, $O(n^{1.5})$ [@dellaert2017factor, pdf p. 64], and in the comparison Dellaert and Kaess report, COLAMD and METIS
+smallest clique. Multiple minimum degree and approximate minimum degree (AMD) make it fast on large graphs, and
+nested dissection cuts the graph along small separators and eliminates the separators last
+[@dellaert2017factor, pdf pp. 57 to 59]. On planar graphs nested dissection is provably
+good, $O(n^{1.5})$ [@dellaert2017factor, pdf p. 64], and in the comparison Dellaert and Kaess report, COLAMD (column approximate minimum degree) and METIS
 did best on SLAM problems [@dellaert2017factor, pdf p. 66]. Ordering whole pose blocks instead of scalars gains about
 a factor of two [@dellaert2017factor, pdf pp. 61 to 63]; every order in this chapter is on blocks.
 
@@ -429,8 +430,8 @@ $$
 H' = H_{kk} - H_{kd} H_{dd}^{-1} H_{dk}, \qquad b' = b_k - H_{kd} H_{dd}^{-1} b_d .
 $$ {#eq-graph-schur}
 
-$H'$ is the information of the marginal $p(x_k)$, exactly for a linear Gaussian and to first order around the
-linearisation point otherwise [@dellaert2017factor, pdf pp. 73 to 74]. M1 tests the "exactly": on KITTI 00 graph A at
+$H'$ is the information of the marginal $p(x_k)$, exactly for a linear Gaussian [@dellaert2017factor, pdf pp. 73 to
+74]; for a nonlinear problem it inherits the linearisation and holds to first order around the linearisation point. M1 tests the "exactly": on KITTI 00 graph A at
 its solution, $H'^{-1}$ equals the corresponding block of the dense $H^{-1}$ to the rounding the condition number
 allows, for both marginalisations below.
 

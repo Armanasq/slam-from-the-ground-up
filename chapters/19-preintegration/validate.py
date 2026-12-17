@@ -295,7 +295,7 @@ for i in range(len(d["t0"])):
     th5.append(np.linalg.norm(pg.preintegrated()[:3]))
 R["nojr_med"], R["nojr_max"] = f"{np.median(nojr):.1e}", f"{np.max(nojr):.1e}"
 R["theta5_med"], R["theta5_max"] = f"{np.median(th5):.2f}", f"{np.max(th5):.2f}"
-# Forster et al. print J_r^-1 with + (1 + cos)/(2 th sin) (their eq. 9); Sola's eq. 144 and slamkit have minus.
+# Forster et al. print J_r^-1 with + (1 + cos)/(2 th sin) (printed just below their eq. 9); Sola's eq. 144 and slamkit have minus.
 # Size of J_r^-1 J_r - I with the printed sign at 0.5 rad about an arbitrary axis (diagnostic, not a check)
 phi = 0.5 * np.array([1.0, 2.0, 2.0]) / 3
 K, th = lie.hat(phi), 0.5
