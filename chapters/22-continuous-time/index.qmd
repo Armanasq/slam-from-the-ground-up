@@ -1,0 +1,468 @@
+
+# Continuous-time trajectories {#sec-continuous-time}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Checks: {{< var ch22.status >}}. See the lab section and `ledger.md`. Most of each failure traces to one cause,
+found by a test: below 5 Hz the Vicon record and the ground truth disagree by a few milliradians, and the success
+level was written assuming that error was white. Part of the accelerometer residual has no cause found yet. The clock
+offset, both biases and the gyro residual at the chosen knot spacing came out as predicted.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say when a trajectory stored as one pose per measurement stops being enough, with a number for each case
+- derive the cumulative basis matrix of a uniform B-spline and show why its first row is $(1, 0, \ldots, 0)$
+- evaluate a rotation spline's angular velocity and angular acceleration with two short recursions
+- fit a spline to motion-capture poses and predict what the gyroscope and accelerometer should read
+- find the clock offset and the frame rotation between two sensors from that prediction
+- choose a knot spacing from a residual curve and explain both sides of its minimum
+:::
+
+## Why one pose per measurement is not enough
+
+Every estimator so far in this course stored the trajectory as a list of poses, one per measurement time. That works
+while every measurement belongs to one instant and the instants are the ones we chose to store. Three common cases
+break it, and the course data puts a size on each.
+
+Sensors that are not synchronised. In EuRoC V2_01 the Vicon runs at {{< var ch22.vicon_hz >}} Hz and the IMU at 200 Hz,
+on different clocks. The median gap between a Vicon sample and the nearest IMU sample is
+{{< var ch22.vicon_imu_gap_med_ms >}} ms and {{< var ch22.vicon_on_imu_pct >}} % of Vicon samples fall on an IMU
+time; the camera lands on an IMU time for {{< var ch22.cam_on_imu_pct >}} % of its frames.
+On top of the sampling there is the clock offset of @sec-euroc-clock, {{< var ch02.p6_offset_s >}} s. During this
+flight the body turns at up to {{< var ch22.w95 >}} rad/s and moves at up to {{< var ch22.v95 >}} m/s
+(95th percentiles), so pairing samples across that offset puts the orientation off by
+{{< var ch22.offset_deg_at_w95 >}}° and the position by {{< var ch22.offset_cm_at_v95 >}} cm. A discrete trajectory
+can hold the offset only as an index shift; a continuous one makes it a real number to estimate.
+
+Cameras that read out row by row. Take cam0's focal length, 458.654 px, and the same 95th-percentile rate. A
+rolling-shutter sensor whose rows were read over the whole frame period at {{< var ch22.cam_hz >}} Hz would see the
+image move {{< var ch22.rs_px_per_ms >}} px for every millisecond of readout, {{< var ch22.rs_px_full >}} px between
+the first row and the last. Each row needs its own pose.
+
+LiDAR sweeps. A spinning scanner takes a tenth of a second to cover the scene, and every point is measured from a
+different pose. In KITTI, at a median speed of {{< var ch24.skew_speed >}} m/s, one sweep of de-skewing moves points
+by up to {{< var ch24.skew_disp_max_m >}} m (@sec-skew).
+
+In all three, the fix is a trajectory that can be asked for its pose, and its derivatives, at any time. The obvious
+way to get derivatives from stored poses, differencing neighbours, fails on noise: the Vicon rotations scatter by
+{{< var ch22.vicon_rot_mrad >}} mrad per sample, and differencing samples 10 ms apart turns that into
+{{< var ch22.naive_w_noise_rads >}} rad/s of angular-rate noise, larger than most of the motion. The trajectory has
+to be smooth, and the question this chapter answers with data is how smooth.
+
+Furgale, Barfoot and Sibley put the case for continuous time in estimation terms: a batch solution over 1639 images
+and 14211 IMU readings would need a state at every measurement time, 190200 variables, while a spline with a few
+hundred knots represented the same trajectory [@furgale2012continuous, pdf p. 7].
+
+## B-splines, and why split SO(3) from R³
+
+A uniform B-spline of order $k$ (degree $k-1$) writes the trajectory in segment $i$, $t \in [t_0 + i\Delta,\;
+t_0 + (i+1)\Delta)$, as a weighted sum of $k$ control points. With $u = (t - t_0)/\Delta - i \in [0, 1)$ and
+$\mathbf{u} = (1, u, \ldots, u^{k-1})^T$,
+
+$$
+\mathbf{p}(u) = \begin{bmatrix}\mathbf{p}_i & \cdots & \mathbf{p}_{i+k-1}\end{bmatrix} M^{(k)} \mathbf{u},
+\qquad
+m^{(k)}_{s,n} = \frac{C^n_{k-1}}{(k-1)!} \sum_{l=s}^{k-1} (-1)^{l-s} C^{l-s}_k (k-1-l)^{k-1-n}
+$$ {#eq-blend}
+
+where $C$ are binomial coefficients [@sommer2020efficient, pdf p. 4, eq. 18]. Each control point affects only $k$
+segments, so a measurement at time $t$ touches $k$ unknowns and the normal equations stay banded however long the
+trajectory is. For $k = 4$ the rows of $M$ are the four cubic pieces $B_0 = (1-u)^3/6$,
+$B_1 = (4 - 6u^2 + 3u^3)/6$, $B_2 = (1 + 3u + 3u^2 - 3u^3)/6$ and $B_3 = u^3/6$ (@fig-basis, left).
+
+A weighted sum of rotations is not a rotation, so this form cannot be used on SO(3) directly. The cumulative form
+can. Write the sum as the first control point plus weighted differences:
+$\mathbf{p}(u) = \lambda_0 \mathbf{p}_i + \sum_{j=1}^{k-1} \lambda_j (\mathbf{p}_{i+j} - \mathbf{p}_{i+j-1})$.
+Collecting the coefficient of each $\mathbf{p}_{i+s}$ shows that $\lambda_j$ is the sum of the ordinary weights from
+$j$ to $k-1$, so the cumulative matrix is the ordinary one summed from the bottom row up:
+
+$$
+\tilde m^{(k)}_{j,n} = \sum_{s=j}^{k-1} m^{(k)}_{s,n},
+\qquad
+\boldsymbol{\lambda}(u) = \tilde M^{(k)} \mathbf{u},
+\qquad
+\tilde M^{(4)} = \frac{1}{6}\begin{bmatrix} 6 & 0 & 0 & 0\\ 5 & 3 & -3 & 1\\ 1 & 3 & 3 & -2\\ 0 & 0 & 0 & 1
+\end{bmatrix}
+$$ {#eq-cumulative}
+
+The first row is $(1, 0, \ldots, 0)$ for every $k$, which Sommer et al. prove in their appendix
+[@sommer2020efficient, pdf p. 4, eq. 20]. There is a one-line reason: the first row of $\tilde M$ sums all rows of
+$M$, the B-spline weights add to one for every $u$, so the column sums of $M$ are those of the constant polynomial 1.
+Hence $\lambda_0 \equiv 1$, and with the cubic rows written out,
+
+$$
+\lambda_1 = \tfrac{1}{6}(5 + 3u - 3u^2 + u^3), \qquad
+\lambda_2 = \tfrac{1}{6}(1 + 3u + 3u^2 - 2u^3), \qquad
+\lambda_3 = \tfrac{1}{6}u^3
+$$ {#eq-lambda}
+
+```{.python filename="slamkit/spline.py"}
+def lambdas(u, k=4):
+    """Cumulative basis lambda_j(u) and its first and second derivatives with respect to u, each (n, k). # eq-lambda"""
+    u = np.asarray(u, float)[:, None]
+    n = np.arange(k)
+    U = u ** n
+    dU = n * u ** np.maximum(n - 1, 0)
+    ddU = n * (n - 1) * u ** np.maximum(n - 2, 0)
+    Mt = cumulative_matrix(k)
+    return U @ Mt.T, dU @ Mt.T, ddU @ Mt.T
+```
+
+Now the sum of differences has a group version. Replace each difference by $\mathbf{d}_j = \mathrm{Log}(R_{i+j-1}^T
+R_{i+j})$, scale it in the tangent space and compose:
+
+$$
+R(u) = R_i \prod_{j=1}^{k-1} \mathrm{Exp}\big(\lambda_j(u)\, \mathbf{d}_j\big)
+$$ {#eq-so3-spline}
+
+which is Sommer et al.'s definition [@sommer2020efficient, pdf p. 4, eq. 23]. Because $\lambda_0 = 1$ there is no
+weight on $R_i$ to worry about, and each factor stays on the group.
+
+![Left: the four cubic B-spline weights over one segment; each control point's weight rises and falls over four
+segments. Right: the cumulative weights. $\lambda_0$ is 1 everywhere, which is what lets the rotation spline start
+from $R_i$ itself.](figures/basis.png){#fig-basis}
+
+The pose could also be one spline on SE(3). The course uses two splines, SO(3) for the orientation and R³ for the
+position, for three reasons. Sommer et al. report that earlier comparisons found the split representation better on
+average, in how well it represents trajectories and in computation time [@sommer2020efficient, pdf p. 2]. In their own
+camera-IMU calibration both representations reach the same estimates, and the SE(3) one costs more because the
+accelerometer residual then needs the second time derivative of the group spline [@sommer2020efficient, pdf p. 8].
+And with the split form the accelerometer prediction needs only $\ddot{\mathbf p}$ of an ordinary vector spline, which
+`scipy` can check exactly (check D2 below).
+
+### Which side the derivative lives on
+
+The sources write the same spline on different sides. The Handbook builds its Lie-group splines with perturbations on
+the left and explains why: its poses are $T_{sw}$, world to sensor, and the spline is applied in the sensor frame
+[@carlone2026handbook, pdf p. 87, footnote 3]. Barfoot writes the kinematics and the local variables of his GP prior
+with left perturbations too [@barfoot2026state, pdf p. 476]. Sommer et al. multiply on the right, as in
+@eq-so3-spline, but take Jacobians with respect to the control points on the left [@sommer2020efficient, pdf p. 3].
+The course stores $R_{WB}$ (body in world) and perturbs on the right (@sec-conventions), so $R^T\dot R =
+\boldsymbol\omega^\wedge$ gives the body-frame rate, which is what a gyroscope measures. A spline written in the
+Handbook's convention gives the same curve but a rate in the other frame; mixing the two silently rotates the gyro
+residual by the attitude.
+
+## Derivatives by recursion
+
+Let $R^{(j)} = R_i A_1 \cdots A_j$ with $A_j = \mathrm{Exp}(\lambda_j \mathbf d_j)$, and $\boldsymbol\omega^{(j)}$
+its body rate with respect to $u$, $(R^{(j)})^T \tfrac{d}{du} R^{(j)} = (\boldsymbol\omega^{(j)})^\wedge$. Since
+$\mathbf d_j$ is fixed inside a segment, $\tfrac{d}{du}A_j = A_j\, (\dot\lambda_j \mathbf d_j)^\wedge$. Then
+
+$$
+(\boldsymbol\omega^{(j)})^\wedge = A_j^T (\boldsymbol\omega^{(j-1)})^\wedge A_j + \dot\lambda_j \mathbf d_j^\wedge
+\quad\Longrightarrow\quad
+\boldsymbol\omega^{(j)} = A_j^T \boldsymbol\omega^{(j-1)} + \dot\lambda_j \mathbf d_j,
+\qquad \boldsymbol\omega^{(0)} = \mathbf 0
+$$ {#eq-omega-rec}
+
+using $A^T \mathbf x^\wedge A = (A^T\mathbf x)^\wedge$. This is Sommer et al.'s recursion for SO(3), with their index
+shifted by one [@sommer2020efficient, pdf p. 5, eq. 38]. Differentiating once more, with
+$\tfrac{d}{du}A_j^T = -\dot\lambda_j \mathbf d_j^\wedge A_j^T$, and writing the result in terms of the already
+updated $\boldsymbol\omega^{(j)}$:
+
+$$
+\boldsymbol\alpha^{(j)} = \dot\lambda_j\, \boldsymbol\omega^{(j)} \times \mathbf d_j + A_j^T \boldsymbol\alpha^{(j-1)}
++ \ddot\lambda_j \mathbf d_j,
+\qquad \boldsymbol\alpha^{(0)} = \mathbf 0
+$$ {#eq-alpha-rec}
+
+[@sommer2020efficient, pdf p. 5, eq. 46]. Both are derivatives with respect to $u$; divide by $\Delta$ and $\Delta^2$
+for time. The cost is linear in $k$, where the product rule on @eq-so3-spline needs $(k-1)^2 + 1$ matrix products
+[@sommer2020efficient, pdf p. 4].
+
+```{.python filename="slamkit/spline.py"}
+    D = log_so3_batch(np.swapaxes(R[:-1], 1, 2) @ R[1:])        # d for every pair of neighbours
+    Rt = R[i].copy()
+    w = np.zeros((len(u), 3))
+    a = np.zeros((len(u), 3))
+    for j in range(1, k):
+        d = D[i + j - 1]
+        A = exp_so3(lam[:, j, None] * d)
+        Rt = Rt @ A
+        w = np.einsum("nji,nj->ni", A, w) + dlam[:, j, None] * d                     # eq-omega-rec
+        a = (dlam[:, j, None] * np.cross(w, d) + np.einsum("nji,nj->ni", A, a)
+             + ddlam[:, j, None] * d)                                               # eq-alpha-rec
+    return Rt, w / dt, a / dt ** 2
+```
+
+With the position spline's second derivative $\ddot{\mathbf p}$ in the world frame and gravity
+$\mathbf g_W = (0, 0, -g)$, the readings an ideal IMU on this trajectory would give are
+
+$$
+\boldsymbol\omega_B(t) = \boldsymbol\omega^{(k-1)}/\Delta,
+\qquad
+\mathbf f_B(t) = R(t)^T\big(\ddot{\mathbf p}(t) - \mathbf g_W\big)
+$$ {#eq-imu-pred}
+
+```{.python filename="slamkit/spline.py"}
+def predict_imu(s, t, g=GRAVITY):
+    """Gyroscope and accelerometer readings the trajectory implies, without bias or noise, in the body frame:
+    omega_B, and specific force R^T (a_W - g_W) with g_W = (0, 0, -g), as in slamkit.imu. # eq-imu-pred"""
+    R, w, _, _, _, a = evaluate(s, t)
+    return w, np.einsum("nji,nj->ni", R, a + np.array([0.0, 0.0, g]))
+```
+
+The fit itself is least squares on the Vicon poses: linear for the position control points, Gauss-Newton on right
+perturbations for the rotations. Control points $c, c+k, c+2k, \ldots$ never share a sample, so one pair of
+evaluations gives $k$ Jacobian columns at once and the banded normal equations are solved directly
+(`slamkit.spline.fit_so3`). On V2_01 it converges in about three iterations.
+
+## How the residual should depend on the knot spacing
+
+The knot spacing $\Delta$ is the one design choice, and the error has two parts that pull in opposite directions.
+
+Short spacing follows the Vicon noise. Each control point is fitted to about $f_v \Delta$ samples at the Vicon rate
+$f_v$, so its noise is about $\sigma/\sqrt{f_v\Delta}$, and the rate is a difference of control points divided by
+$\Delta$. The noise in the predicted rate therefore grows like $\sigma f_v^{-1/2} \Delta^{-3/2}$.
+
+Long spacing cannot follow the motion. A cubic spline with spacing $\Delta$ passes slow motion and smooths away
+everything much faster than about $1/(2\Delta)$. Anything the gyroscope measures above that, including rotor vibration,
+stays in the residual.
+
+Before any spline was fitted to the data, the lab measured both ingredients from the raw files and predicted the
+residual: the gyroscope's spectrum weighted by how much of each frequency a least-squares cubic spline from `scipy`
+loses, plus the Vicon noise carried through the same fit by Monte Carlo. The prediction put the minimum near
+$\Delta = 0.1$ s. It also showed that the success level the course outline asked for, a residual at the level of the
+datasheet noise, is out of reach on this data: in flight the gyroscope carries {{< var ch22.g_vib_axes >}} mrad/s
+(x, y, z) that no smooth trajectory follows, against a white noise of {{< var ch18.noise_sigma_d_gyro >}} rad/s per
+sample (@sec-imu). The checks therefore compare the residual with the predicted floor, not with the datasheet.
+
+## The lab: a spline through the Vicon, checked by the IMU
+
+The spline is fitted to the V2_01 Vicon poses, converted to the body frame with `vicon0/sensor.yaml` as in
+@sec-euroc-clock. The IMU is never used in the fit. The comparison runs over the {{< var ch22.eval_s >}} s of flight
+({{< var ch22.eval_n >}} IMU samples); at $\Delta = 0.1$ s the rotation spline has {{< var ch22.n_ctrl_ref >}}
+control points. Three things are unknown between the spline and the gyroscope: the clock offset $\delta$ in
+$t_\text{imu} = t_\text{vicon} + \delta$, the rotation $Q$ between the Vicon body frame and the IMU, and the gyro bias.
+For each $\delta$ on a 1 ms grid the lab fits $\boldsymbol\omega_\text{gyro} = Q\,\boldsymbol\omega_B(t - \delta) +
+\mathbf b_g$ with Umeyama's method without scale (@sec-scoring) and keeps the $\delta$ with the smallest residual.
+
+### Clock offset
+
+The residual drops from {{< var ch22.scan_rms_at_0 >}} mrad/s at $\delta = 0$ to {{< var ch22.scan_rms_min >}}
+mrad/s at $\delta =$ {{< var ch22.offset_s >}} s (@fig-offset). Chapter 02 found {{< var ch02.p6_offset_s >}} s between
+the Vicon and the ground-truth file on a 5 ms grid. The two measurements share the Vicon but not the other side: here
+it is the raw IMU, there the ground truth, whose timestamps follow the IMU clock. They agree within that grid.
+
+![Gyro residual against the assumed clock offset, spline at 0.1 s spacing. The minimum is sharp and sits on chapter
+02's offset (dashed).](figures/offset.png){#fig-offset}
+
+### Frame rotation and gyro bias
+
+The fitted $Q$ says that `vicon0/sensor.yaml` is wrong by {{< var ch22.extr_deg >}}°. An independent estimate of the
+same quantity is the constant rotation between the converted Vicon orientation and the ground-truth orientation,
+{{< var ch22.extr_gt_deg >}}° from the yaml. This is the open {{< var ch02.p6_rot_median_deg >}}° difference of
+@sec-euroc-clock: the yaml's marker-to-body rotation is off by about that much. The two estimates of $Q$ differ by
+{{< var ch22.extr_diff_deg >}}°, more than the 0.5° the check allowed (L2 below). Split into five 20 s pieces, the
+ground-truth estimate stays within {{< var ch22.l2_chunk_gt_deg >}}° while the gyro estimate moves
+{{< var ch22.l2_chunk_diff_deg >}}° from it, so the scatter is on the gyro side. An unconstrained linear fit
+$\boldsymbol\omega_\text{gyro} = A\boldsymbol\omega_B + \mathbf b$ has singular values {{< var ch22.l2_scale_sv >}}:
+one direction is shrunk by about 9 %. That is errors-in-variables attenuation. The regressor, the spline's rate,
+carries the low-frequency Vicon error described below, and least squares shrinks the fitted map along the axis where
+that error is largest relative to the signal.
+
+The bias comes out at ({{< var ch22.bg_mrads >}}) mrad/s against ({{< var ch22.bg_gt_mrads >}}) in the ground-truth
+file, a largest difference of {{< var ch22.bg_diff_max_mrads >}} mrad/s.
+
+### Gyroscope
+
+At $\Delta = 0.1$ s the residual per axis is {{< var ch22.g_ref_axes >}} mrad/s against the predicted
+{{< var ch22.g_ref_pred_axes >}}, on a signal of {{< var ch22.g_signal >}} mrad/s. @fig-gyro-window shows the
+4 s of flight where the residual is largest: the 0.1 s spline follows the turns and leaves the vibration, the 1 s
+spline cuts the peaks.
+
+::: {.content-visible when-format="html"}
+
+```{ojs}
+//| echo: false
+gk = FileAttachment("data/gyro_knots.json").json()
+dts = gk.curve.map(d => d.dt)
+viewof kdt = Inputs.range([0, dts.length - 1], {step: 1, value: dts.indexOf(0.1), label: "knot spacing (s)", format: i => dts[i]})
+sel = gk.curve[kdt]
+md`Knot spacing **${sel.dt} s**. Gyro residual over the whole flight, 3-axis RMS: measured ${sel.meas} mrad/s,
+predicted before the run ${sel.pred} mrad/s.`
+```
+
+```{ojs}
+//| echo: false
+{
+  const key = String(sel.dt);
+  const rows = [0, 1, 2].flatMap(a => gk.t.flatMap((t, n) => [
+    {t, axis: "xyz"[a], v: gk.meas[a][n], s: "gyroscope minus bias"},
+    {t, axis: "xyz"[a], v: gk.pred[key][a][n], s: "spline"}]));
+  return Plot.plot({
+    width: 680, height: 420, grid: true,
+    x: {label: "time (s)"}, y: {label: "rad/s"},
+    fy: {label: "axis"},
+    color: {domain: ["gyroscope minus bias", "spline"], range: ["#9a9a9a", "#257de0"], legend: true},
+    marks: [
+      Plot.line(rows, {x: "t", y: "v", fy: "axis", z: "s", stroke: "s",
+                       strokeWidth: d => d.s === "spline" ? 1.8 : 0.8})
+    ]
+  });
+}
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width: 680, height: 260, grid: true,
+  x: {type: "log", label: "knot spacing (s)"}, y: {type: "log", label: "gyro residual, 3-axis RMS (mrad/s)"},
+  marks: [
+    Plot.line(gk.curve, {x: "dt", y: "pred", stroke: "#257de0"}),
+    Plot.dot(gk.curve, {x: "dt", y: "meas", fill: "#191919", r: 3}),
+    Plot.dot([sel], {x: "dt", y: "meas", r: 8, stroke: "#f47230", strokeWidth: 2}),
+    Plot.text([sel], {x: "dt", y: "meas", text: d => `${d.dt} s`, dy: -14})
+  ]
+})
+```
+
+:::
+
+::: {.content-visible when-format="pdf"}
+The HTML version of this figure has a slider over the knot spacing; the PDF shows two settings.
+:::
+
+![Gyroscope minus bias (grey) and the rate predicted from the Vicon spline (solid: knots 0.1 s apart; dashed: 1 s
+apart) over the 4 s of flight with the largest residual. The fast oscillation that neither spline follows is rotor
+vibration.](figures/gyro-window.png){#fig-gyro-window}
+
+### The knee, and the check that failed
+
+@fig-knee is the residual against the knot spacing. Measured and predicted minima are both at
+{{< var ch22.best_dt_meas >}} s. Below it the measured curve climbs like the dashed line, the Vicon noise pushed
+through ever shorter segments; at 0.02 s the residual is {{< var ch22.g_meas_0p02 >}} mrad/s. Above it the
+dash-dotted line takes over: by {{< var ch22.knee_dt >}} s the residual is a quarter above its minimum, and at 1 s it
+is {{< var ch22.g_meas_1 >}} mrad/s, almost all of it gyro content the spline cannot follow. Furgale et al. report
+that adding knots did not overfit in their experiment because their cost carried a motion-model term
+[@furgale2012continuous, pdf p. 7]; the fit here has only the Vicon poses, so nothing stops the short side rising.
+
+![Gyro residual against knot spacing: measured (dots) and predicted before the run (solid), with its two parts. The
+dotted vertical line is the spacing used for calibration.](figures/knee.png){#fig-knee}
+
+The shape is right but the level is not, and the check that said it would be failed. Measured over predicted runs from
+{{< var ch22.ratio_range >}}, above the 1.5 the check allowed at the shortest spacings (L5), and below 5 Hz the gyro
+residual is {{< var ch22.g_lo >}} mrad/s against a predicted {{< var ch22.g_lo_pred >}} (L6). The prediction
+modelled the Vicon error as white, measured from fourth differences. A test then compared the Vicon orientation with
+the ground truth. Above 5 Hz their difference is white at the expected level; between 0.2 and 5 Hz it is
+{{< var ch22.p1_e_band >}} mrad on the three axes, against {{< var ch22.p1_white_band >}} mrad if it were white.
+Differentiated, $2\pi f$ times that difference gives {{< var ch22.p1_from_e >}} mrad/s, and the gyro residual in the
+same band is {{< var ch22.p1_resid_band >}} mrad/s. The extra residual is a slow error in one of the two
+references. This data does not say which: the gyroscope agrees with the ground truth, but the ground truth was
+estimated from this gyroscope. The Vicon noise is also heavy-tailed (kurtosis {{< var ch22.vicon_kurtosis >}}
+against 3 for a Gaussian), which explains a smaller part. The thresholds were not changed; the entries are in
+`ledger.md`.
+
+### Accelerometer
+
+The accelerometer needs gravity and the attitude, so it checks the rotation and position splines together. Below
+5 Hz the residual at 0.1 s spacing is {{< var ch22.a_lo >}} m/s² on a signal of {{< var ch22.a_lo_signal >}} m/s²;
+the spline explains {{< var ch22.a_lo_explained_pct >}} % of its variance (@fig-accel). Over all frequencies the
+residual is {{< var ch22.a_raw >}} m/s², mostly vibration. The bias comes out at ({{< var ch22.ba >}}) m/s² against
+({{< var ch22.ba_gt >}}) in the ground-truth file. The predicted low-band level was {{< var ch22.a_lo_pred >}} m/s²
+and the check (L7) failed for the same reason as the gyro: the Vicon-minus-ground-truth position carries
+{{< var ch22.p2_p_band_mm >}} mm between 0.2 and 5 Hz against {{< var ch22.p2_white_mm >}} mm if white, and twice
+differentiated that is {{< var ch22.p2_a_from_p >}} m/s². What remains, about 0.13 to 0.16 m/s² that also appears
+when the spline is fitted to the ground truth instead, has no cause found yet.
+
+![Accelerometer (grey) and the specific force predicted from the spline (dashed), both low-passed at 5 Hz, over 20 s
+around the window of @fig-gyro-window.](figures/accel.png){#fig-accel}
+
+## Gaussian-process trajectories
+
+A spline is a parametric model: the number and spacing of knots is chosen up front, and the Handbook names that as its
+main difficulty, too many basis functions overfit, too few cannot follow the motion
+[@carlone2026handbook, pdf p. 81]. @fig-knee is that sentence measured. The alternative is to put a prior on the
+trajectory and let the data decide its detail.
+
+A Gaussian-process trajectory starts from a linear stochastic differential equation driven by white noise. The common
+choice is white noise on acceleration, the "constant-velocity" prior, $\dot{\mathbf p} = \mathbf v$,
+$\dot{\mathbf v} = \mathbf w(t)$ [@carlone2026handbook, pdf p. 84]. Its assumptions are worth stating because they
+are what the method buys its speed with:
+
+- the state is Markov: velocity is part of it, so the inverse kernel matrix is block-tridiagonal and the prior is a
+  chain of factors between neighbouring times [@carlone2026handbook, pdf p. 84]
+- the motion is smooth at the level the noise power $Q$ says; $Q$ is a hyperparameter to tune, the analogue of the
+  knot spacing
+- on SE(3) the SDE acts on a local variable between neighbouring control poses, and the nonlinear kinematics are
+  handled by keeping that local variable small [@barfoot2026state, pdf p. 476]
+- between estimation times the trajectory is the GP interpolant; a query costs $O(1)$ because it involves only the
+  two bracketing states [@barfoot2026state, pdf p. 487]
+
+The prior fixes the interpolation. A random-walk prior on the local variable gives linear interpolation between
+control poses, "indirectly from our choice of SDE" rather than chosen [@carlone2026handbook, pdf p. 89], and
+higher-order SDEs give higher-order curves. The difference that matters in practice is regularisation: the GP's
+motion-prior terms keep the solution sensible however many estimation times are used, while a spline has no such term
+[@carlone2026handbook, pdf pp. 85, 90]. The two are closer than this suggests. Furgale et al. show that their spline
+estimate is itself a Gaussian process with a kernel built from the basis functions [@furgale2012continuous, pdf p. 4],
+and Barfoot develops the GP version, called STEAM when landmarks are estimated with it, at length
+[@barfoot2026state, pdf pp. 482-485]. This chapter does not implement a GP trajectory; the knee curve is the
+experiment to repeat with one, varying $Q$ instead of $\Delta$.
+
+## Lab {#sec-ct-lab}
+
+```bash
+set -a; source .env.local; set +a; source .venv/bin/activate
+python -m pytest -q tests/test_spline.py                        # basis, scipy, central differences, knot placement
+python chapters/22-continuous-time/validate.py --smoke          # the first 40 s of the Vicon record
+python chapters/22-continuous-time/validate.py                  # the full flight, a few minutes
+```
+
+`validate.py` fits the spline at eleven knot spacings from 0.02 to 1 s, scans the clock offset at 0.1 s spacing,
+freezes the offset, rotation and bias found there, and compares every spacing with the prediction. Status:
+{{< var ch22.status >}}. The checks were written in the script's docstring before the first run; P1 and P2 were
+added after L4 to L7 failed and are labelled post hoc. The smoke run on the first 40 s failed L4 to L7 and work
+stopped until tests found the cause (`ledger.md`).
+
+| check | compared | independent answer | threshold | result |
+|:--|:--|:--|:--|:--|
+| D1 | cumulative matrix, $k = 4$; first row for $k = 2..6$ | hand derivation, @eq-cumulative | $10^{-15}$ | pass |
+| D2 | R³ spline value, velocity, acceleration | `scipy.interpolate.BSpline` on the same control points | $10^{-9}$ relative | pass, {{< var ch22.d2_err >}} |
+| D3 | $\boldsymbol\omega$, $\boldsymbol\alpha$ from the recursions | central differences of the spline, $h = 10^{-5}$ s | $10^{-6}$ rad/s, $10^{-3}$ rad/s² | pass, {{< var ch22.d3_w_err >}}, {{< var ch22.d3_a_err >}} |
+| L1 | clock offset from the gyro | chapter 02, from the ground truth | 5 ms | pass, {{< var ch22.offset_s >}} s |
+| L2 | rotation $Q$ from the gyro | Vicon-to-ground-truth rotation | 0.5° | fail, {{< var ch22.extr_diff_deg >}}° |
+| L3 | gyro bias | ground-truth bias | 3 mrad/s | pass, {{< var ch22.bg_diff_max_mrads >}} mrad/s |
+| L4 | gyro residual at 0.1 s, per axis | predicted floor | ratio 0.8 to 1.25 | pass, {{< var ch22.g_ref_ratio >}} |
+| L5 | gyro residual at every spacing | predicted curve | ratio 0.67 to 1.5 | fail, {{< var ch22.ratio_range >}} |
+| L6 | gyro residual below 5 Hz (mrad/s) | predicted floor | 1.5 × prediction | fail, {{< var ch22.g_lo >}} vs {{< var ch22.g_lo_pred >}} |
+| L7 | accelerometer residual below 5 Hz (m/s²) | predicted floor | 1.5 × prediction | fail, {{< var ch22.a_lo >}} vs {{< var ch22.a_lo_pred >}} |
+| L8 | accelerometer bias | ground-truth bias | 0.2 m/s² | pass, {{< var ch22.ba_diff_max >}} m/s² |
+| P1 (post hoc) | 0.2 to 5 Hz gyro residual (mrad/s) | $2\pi f$ × Vicon-minus-ground-truth orientation | ratio 0.67 to 1.5 | pass, {{< var ch22.p1_resid_band >}} vs {{< var ch22.p1_from_e >}} |
+| P2 (post hoc) | accelerometer residual below 5 Hz | Vicon-minus-ground-truth position, twice differentiated | ratio 0.5 to 1.5 | pass, {{< var ch22.p2_a_from_p >}} m/s² |
+
+### Your turn: `exercise.py`
+
+The exercise fits the rotation spline to 20 s of the Vicon record with `slamkit`, then evaluates the angular velocity
+with your code at the IMU times, fits the rotation and bias, and prints your residual beside the book's. Write two
+functions:
+
+- `cumulative_basis(u)`: $\lambda_0 \ldots \lambda_3$ from @eq-lambda
+- `angular_velocity(R, t0, dt, t)`: @eq-omega-rec, divided by $\Delta$
+
+```bash
+python chapters/22-continuous-time/exercise.py              # your functions
+python chapters/22-continuous-time/exercise.py --reference  # the library's; must print "all agree"
+```
+
+Agreement looks like $\lambda(0.3) = ($ {{< var ch22.ex_lam0 >}}, {{< var ch22.ex_lam1 >}},
+{{< var ch22.ex_lam2 >}}, {{< var ch22.ex_lam3 >}} $)$ to $10^{-6}$, and a residual of
+{{< var ch22.ex_rms_x >}}, {{< var ch22.ex_rms_y >}}, {{< var ch22.ex_rms_z >}} mrad/s to 0.02 mrad/s.
+
+## Exercises
+
+1. Before computing: what is $\tilde M^{(3)}$, the cumulative matrix of the quadratic B-spline? Check it against
+   `spline.cumulative_matrix(3)`
+2. The Vicon noise term in @fig-knee should grow like $\Delta^{-3/2}$. Read its slope off the figure between 0.02 and
+   0.05 s. What would the slope be if the noise were the low-frequency error found by P1 instead of white?
+3. Predict the gyro residual at $\Delta = 0.1$ s if the clock offset were left at zero, then set it to zero in
+   `exercise.py` and measure
+4. The fit leaves $Q$ about 9 % short along one axis (L2). Fit the rotation with the ground-truth poses as the
+   regressor instead of the Vicon spline. By how much should the shrinkage fall, given the signal-to-error ratio on
+   that axis?
+5. Replace `knots_for`'s centring with knots that start at the first sample and fit $\Delta = 0.02$ s to the full
+   flight. What happens, and why does the last control point carry the blame?
+6. Sketch what @fig-knee would look like for a GP trajectory with a white-noise-on-acceleration prior, plotted against
+   the noise power $Q$ instead of $\Delta$. Which side of the curve should flatten, and why?
