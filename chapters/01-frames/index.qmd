@@ -485,10 +485,20 @@ error each wrong choice leaves in real data.
 python -m pytest tests/test_pose.py            # every conversion against scipy.spatial.transform
 python chapters/01-frames/validate.py --smoke
 python chapters/01-frames/validate.py
+python chapters/01-frames/exercise.py                # your functions, a few seconds
 ```
 
 The unit tests compare `slamkit.pose` with `scipy.spatial.transform.Rotation`, written independently, on random
 rotations and on the edge cases: angles of $10^{-12}$, $\pi - 10^{-9}$ and exactly $\pi$, and pitch at 90°.
+
+`exercise.py` holds three functions with their bodies removed: the inverse and the composition of @eq-compose and the
+Hamilton quaternion to rotation matrix. Your inverse places camera 0 in the Velodyne frame
+({{< var ch01.velo_in_cam_m >}} m in the book), and your inverse and composition give the K3 forward share
+({{< var ch01.fwd_median >}}). Your quaternion predicts gravity for the K4 window ({{< var ch01.g_angle_deg >}}°, the
+value that fails K4), for the two wrong readings of K5 ({{< var ch01.g_conj_deg >}}° and {{< var ch01.g_xyzw_deg >}}°)
+and for the 0.5 s blocks over the whole sequence (median {{< var ch01.diag_median_deg >}}°). Each number is printed beside the book's; with `--reference` the script
+uses `slamkit.pose` and prints "all agree". If the K4 angle comes out near 148° and the conjugate near 2°, your matrix
+is the transpose of the right one (@sec-frames-disagree).
 
 ## Exercises
 
@@ -500,5 +510,7 @@ rotations and on the edge cases: angles of $10^{-12}$, $\pi - 10^{-9}$ and exact
 4. Rewrite the KITTI forward-axis check so that it would also catch a camera mounted upside down
 5. Propose a new pre-registered version of the gravity check that would have passed or failed for the right reason;
    state the window, the statistic and the bound before you run anything.
-6. Repeat @sec-frames-chain for a point 10 m ahead of the camera at frame 450, by hand from the rounded pose row, and
+6. Fill in `exercise.py` and run it until every row agrees. Then transpose your quaternion matrix on purpose and
+   predict, before running, which rows will still agree
+7. Repeat @sec-frames-chain for a point 10 m ahead of the camera at frame 450, by hand from the rounded pose row, and
    then in code. Which way is the car facing?

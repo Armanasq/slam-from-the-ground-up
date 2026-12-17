@@ -67,6 +67,7 @@ _, ate2_se3 = ev.ate(T, ev.align(T, E2, "se3")[0])
 _, ate2_none = ev.ate(T, E2)
 R["s2_ate_se3_m"], R["s2_ate_none_m"] = f"{ate2_se3:.1f}", f"{ate2_none:.1f}"
 R["s2_heading_total_deg"] = f"{0.01 * len(dT):.1f}"
+R["ex_rpe_r_dev_rad"] = f"{np.abs(er - delta).max():.1e}"   # exported for exercise.py (2026-12-18); no check reads it
 
 # ---- S3: KITTI metric against the devkit ----
 mine = ev.kitti_segment_errors(T, E2)
@@ -109,6 +110,7 @@ rt5, _ = ev.rpe(T, E5, 1)
 R.check("S5 one outlier", e5.max() >= 4.9 and np.median(e5) < 0.05 and (rt5 > 1).sum() == 2,
         f"max {e5.max():.3f} m, median {np.median(e5):.4f} m, RMSE {ate5:.3f} m, RPE > 1 m: {(rt5 > 1).sum()}")
 R["s5_rmse_m"], R["s5_median_m"], R["s5_max_m"] = f"{ate5:.3f}", f"{np.median(e5):.4f}", f"{e5.max():.2f}"
+R["ex_rpe_t_over_1m"] = int((rt5 > 1).sum())                  # exported for exercise.py (2026-12-18)
 
 # ---- S6: EuRoC lever arm ----
 tg, Tg, _ = datasets.euroc_groundtruth()

@@ -275,12 +275,22 @@ on it, derives the $k^{1/2}$ and $k^{3/2}$ growth laws, and checks the first aga
 ```bash
 python chapters/00-slam-problem/validate.py --smoke   # 200 frames, a few seconds
 python chapters/00-slam-problem/validate.py           # the full sequence, about 30 s
+python chapters/00-slam-problem/exercise.py           # your functions, a few seconds
 ```
 
 The script makes three checks, written before its first run: the sequence has 4,541 poses and timestamps, as the
 KITTI documentation states; the translation-noise drift matches $\sqrt{3k}\,\sigma_t$ within 10 %; no simulated
 trajectory contains a NaN. Status: {{< var ch00.status >}}. The first smoke run failed the second check, for the
 reason given in [When your numbers disagree](#sec-slam-problem-disagree); the change made then is recorded in `LEDGER.md`.
+
+`exercise.py` holds two functions with their bodies removed: the dead-reckoning chain of @eq-drift-sum and the path
+length. Your path length measures the whole sequence ({{< var ch00.length_m >}} m in the book). Your chain runs the
+lab's 200 runs of each noise type over frames 0 to 100, with the lab's seed, and the script prints the growth slopes
+over frames 2 to 30 ({{< var ch00.slope_t >}} for translation noise, {{< var ch00.slope_r >}} for heading noise) and
+the frame where heading noise overtakes translation noise ({{< var ch00.cross_frame >}}) beside the book's. With
+`--reference` it uses the book's functions and prints "all agree". A step applied with its rotation transposed gives a
+translation slope of 1.49 and no crossing frame at all, because both kinds of run then carry the same error from turning
+the wrong way at every step, far larger than either noise.
 
 ## Exercises
 
@@ -292,5 +302,7 @@ reason given in [When your numbers disagree](#sec-slam-problem-disagree); the ch
 4. Double the heading noise. By what factor should the RMS error grow, and does the simulation agree?
 5. Put the 1° error of [the hand example](#sec-heading-by-hand) on step 300 instead of step 0. Predict the error at the last frame from
    @eq-heading-chord, then run it.
-6. Place each of these in the front end or the back end, and give the reason: feature matching, loop-closure
+6. Fill in `exercise.py` and run it until every row agrees. Then add the translation noise in the world frame instead
+   of the body frame: which rows change, and does that answer exercise 3?
+7. Place each of these in the front end or the back end, and give the reason: feature matching, loop-closure
    detection, pose-graph optimisation, rejecting a wrong loop closure.
