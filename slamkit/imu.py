@@ -96,4 +96,4 @@ def drift_prediction(t, bg_tilt, ba, g=GRAVITY):
     gravity vector) and a constant accelerometer bias ba (m/s^2), for small angles and a body that does not rotate:
     returns (gyro part g bg t^3 / 6, accelerometer part ba t^2 / 2)."""
     t = np.asarray(t, float)
-    return g * bg_tilt * t ** 3 / 6, ba * t ** 2 / 2            # eq-drift-gyro, eq-drift-acc
+    return g * bg_tilt * t ** 3 / 6, ba * t ** 2 / 2            # eq-drift

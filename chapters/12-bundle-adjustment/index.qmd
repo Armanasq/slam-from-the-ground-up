@@ -27,6 +27,13 @@ Nothing in the solver was changed to pass a check.
 - add a local bundle adjustment to a stereo odometry and measure, against ground truth, what it buys
 :::
 
+Prerequisites: the right perturbation $T\,\mathrm{Exp}(\xi)$ (@sec-conventions, @eq-plus), the projection and its Jacobian
+(@eq-proj-jac), the PnP Jacobian (@eq-pnp-jac), Levenberg-Marquardt, robust kernels and the gauge of a pose graph
+(@sec-damping, @sec-robust, @sec-gauge), and the keyframe odometry this chapter extends (@sec-vo-keyframes). If
+forming $H = J^\top J$ from residual blocks is not yet routine, redo the step by hand in @sec-batch-hand-gn first: the
+whole chapter is about the shape of that matrix when every residual touches one camera and one point. The code is
+`slamkit/ba.py`.
+
 ## What is adjusted {#sec-ba-what}
 
 Chapter 10's odometry estimates each camera pose with the map points held fixed (@eq-vo-robust) and each new point from
@@ -46,11 +53,11 @@ r_k &= \frac{\pi\!\left(R_i X_j + t_i\right) - z_k}{\sigma_k} .
 \end{aligned}
 $$ {#eq-ba-cost}
 
-Gao writes the same sum without the weights [@gao2021slam, pdf p. 223]. Two properties make it a least-squares problem
-worth solving well. If the pixel errors are Gaussian with the stated $\sigma_k$, the minimum of $F$ is the maximum
+Gao writes the same sum without the weights [@gao2021slam, pdf p. 223]. If the pixel errors are Gaussian with the stated $\sigma_k$, the minimum of $F$ is the maximum
 likelihood estimate, and $2F$ at the minimum is a chi-square variable with as many degrees of freedom as there are
-residual rows minus free parameters [@triggs2000bundle, pdf p. 8]. And every residual involves one camera and one point,
-which gives the normal equations a structure that the solver exploits (@sec-ba-normal).
+residual rows minus free parameters [@triggs2000bundle, pdf p. 8], so the cost at the minimum is itself a check
+(@sec-ba-chi2). Every residual involves one camera and one point, so most blocks of the normal equations are zero,
+and @sec-ba-normal shows which.
 
 A stereo observation adds a third row, the right image's column $u_R$, which is the left projection of the point moved
 by the baseline: $u_R = \pi_u(X_c - (b, 0, 0))$. Where a keypoint had no stereo match the third row is dropped; the
@@ -59,7 +66,7 @@ three dimensions, a monocular one only to a ray. That difference returns in @sec
 
 ## The residual and its Jacobians {#sec-ba-jacobians}
 
-Nothing new is needed for the derivatives. The camera point is $X_c = R X + t$. Perturbing the pose on the right,
+The derivatives are those of PnP plus one block for the point. The camera point is $X_c = R X + t$. Perturbing the pose on the right,
 $T \to T\,\mathrm{Exp}(\rho, \theta)$ with $\rho$ first as in @eq-plus, moves the camera point by $R\rho - R X^\wedge
 \theta$ to first order (@eq-pnp-jac), and moving the world point by $\delta X$ moves it by $R\,\delta X$. Both go through
 the projection Jacobian $\Pi = \partial \pi / \partial X_c$ of @eq-proj-jac:
@@ -71,7 +78,8 @@ $$
 $$ {#eq-ba-jac}
 
 The stereo row uses the first row of $\Pi$ at $X_c - (b, 0, 0)$; the factors $[R, -RX^\wedge]$ and $R$ are the same,
-because the baseline is a constant shift in the camera frame. Here is the code, which computes all observations at once:
+because the baseline is a constant shift in the camera frame. The code computes all observations at once, and a
+missing right-image column (NaN) zeroes the third row and its Jacobian instead of dropping the observation:
 
 ```{.python filename="slamkit/ba.py"}
     dXc = np.concatenate([R, -R @ lie.hat(X)], 2)                              # (N, 3, 6), eq-pnp-jac
@@ -191,6 +199,61 @@ $$
 \delta_{p,j} = V_j^{-1}\Big(-g_{p,j} - \sum_{k:\,p_k = j} W_k^\top \delta_{c,c_k}\Big).
 $$ {#eq-ba-back}
 
+Brown's 1958 method was this reduction followed by Gaussian elimination of the camera system
+[@triggs2000bundle, pdf p. 24].
+
+### Two cameras and one point by hand {#sec-ba-schur-hand}
+
+Put the world on a line. Two cameras sit at positions $c_0$ and $c_1$, one point at $x$, and each camera measures the
+offset of the point, $z_i = x - c_i$, with unit standard deviation. A prior $c_0 = 0$ with unit weight holds the
+gauge, the one direction (shifting everything) that the offsets cannot see. The truth is $c_0 = 0$, $c_1 = 4$,
+$x = 10$, so $z_0 = 10$ and $z_1 = 6$; start from $c_0 = 0$, $c_1 = 3$, $x = 9$. With unknowns ordered
+$(c_0, c_1, x)$, the residuals are $r = (c_0,\; x - c_0 - z_0,\; x - c_1 - z_1) = (0, -1, 0)$ and
+
+$$
+J = \begin{bmatrix} 1 & 0 & 0 \\ -1 & 0 & 1 \\ 0 & -1 & 1 \end{bmatrix},\qquad
+H = J^\top J = \begin{bmatrix} 2 & 0 & -1 \\ 0 & 1 & -1 \\ -1 & -1 & 2 \end{bmatrix},\qquad
+g = J^\top r = \begin{bmatrix} 1 \\ 0 \\ -1 \end{bmatrix}.
+$$
+
+In the blocks of @eq-ba-normal, $U = \mathrm{diag}(2, 1)$, $W = (-1, -1)^\top$ and $V = 2$. No residual touches both
+cameras, so $U$ has no off-diagonal entry.
+
+::: {.callout-tip}
+## Predict before you run
+
+$U$ is diagonal. Will $S = U - W V^{-1} W^\top$ be diagonal too, and if not, what sets its off-diagonal entry?
+:::
+
+$W V^{-1} W^\top = \frac12 \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$, so
+
+$$
+S = \begin{bmatrix} 1.5 & -0.5 \\ -0.5 & 0.5 \end{bmatrix},\qquad
+-g_c + W V^{-1} g_p = -\begin{bmatrix} 1 \\ 0 \end{bmatrix} + \begin{bmatrix} -1 \\ -1 \end{bmatrix}\tfrac12(-1)
+= \begin{bmatrix} -0.5 \\ 0.5 \end{bmatrix}.
+$$
+
+The point has gone, and in its place the two cameras that saw it are coupled by $-0.5$: $S$ has a non-zero block for
+every pair of cameras that share a point, which is why the right panel of @fig-ba-arrow is a co-visibility map. With
+$\det S = 0.5$,
+
+$$
+S^{-1} = \begin{bmatrix} 1 & 1 \\ 1 & 3 \end{bmatrix},\qquad
+\delta_c = S^{-1}\begin{bmatrix} -0.5 \\ 0.5 \end{bmatrix} = \begin{bmatrix} 0 \\ 1 \end{bmatrix}.
+$$
+
+Back-substitution by @eq-ba-back gives $\delta_p = \frac12\big(1 - (-1 \cdot 0 - 1 \cdot 1)\big) = 1$. One
+step lands on the truth, $(0, 4, 10)$, because the problem is linear and the measurements are noise-free.
+
+$S^{-1}$ is also worth reading. Its entry 3 is the variance of $c_1$: one unit from the prior on $c_0$, one from
+$z_0$ that carries it to the point, one from $z_1$ that carries it on to $c_1$. Inverting the whole $3 \times 3$ $H$
+gives the same $2 \times 2$ top-left block, which is the statement S2 checks below on real problems.
+
+`ba.schur_solve` reproduces these numbers. It works on $6 \times 6$ camera blocks and $3 \times 3$ point blocks, so
+the check (in the chapter's scratch work, not in `validate.py`) puts each scalar on the diagonal of its block and
+the 1 of $W$ on the translation rows; each translation axis is then this line problem. It returns $\delta_c = (0, 1)$
+and $\delta_p = 1$ on every axis to $10^{-16}$, and its $S$ has the entries above.
+
 The library builds $W V^{-1}$ as a sparse product and $S$ densely, because a local window's $S$ is nearly full (the
 Handbook says the same of local bundle adjustment [@carlone2026handbook, pdf p. 229]). Coordinates that are held are
 dropped from $S$, and $S$ is scaled to a unit diagonal before the Cholesky factorisation; that last step matters for
@@ -215,8 +278,8 @@ Levenberg-Marquardt loop, run with the Schur solve, gives the same cost at every
 on the full sparse system, to {{< var ch12.s4_cost >}} (S4); after the Jacobi scaling of $S$ was added the two can
 differ by one iteration at convergence, which the check allows.
 
-The reduced matrix is not only a computational device. Its inverse is the camera block of $H^{-1}$, the covariance of
-the cameras with the points marginalised out; S2 measures the two to agree to {{< var ch12.s2_rel >}}. Gao calls this
+As in the hand example, the inverse of $S$ is the camera block of $H^{-1}$, the covariance of the cameras with the
+points marginalised out; S2 measures the two to agree to {{< var ch12.s2_rel >}}. Gao calls this
 step marginalisation and writes the factorisation $P(x_c, x_p) = P(x_c \mid x_p)\,P(x_p)$ with $P(x_p)$ labelled the
 marginal [@gao2021slam, pdf p. 230]. Eliminating the points gives the other factorisation: the camera system $S$ is
 the information of the marginal $P(x_c)$, and the back-substitution @eq-ba-back is the conditional mean of the points
@@ -242,8 +305,35 @@ sparse full solve {{< var ch12.snap_ms_sparse >}} ms.
 
 ## Is the minimum where the noise puts it? {#sec-ba-chi2}
 
-A solver can converge to the right cost and still be wrong about uncertainty, or converge to a wrong point and look
-fine. Two checks on 50 synthetic monocular scenes (8 cameras, 200 points, 1 px noise, cameras 0 and 1 held at the
+To use the module on a problem of your own, build a `ba.BA` from observation indices, pixels and $\sigma$, and call
+`ba.solve` with the cameras to hold. `ba.synthetic_scene` builds one, here the scene of the reader's lab:
+
+```python
+import numpy as np
+from slamkit import ba
+ex = ba.synthetic_scene(n_cams=6, n_pts=100, seed=3)  # 1 px noise
+prob, s0, X = ex["prob"], ex["init"], ex["truth"].X
+s1, h = ba.solve(prob, s0, fixed=[0, 1])  # cameras 0, 1 held
+F = h["cost"]
+print(len(prob.ci), "observations,", len(F) - 1, "iterations")
+print(f"cost {F[0]:.1f} -> {F[-1]:.1f}, 2F = {2 * F[-1]:.1f}")
+err = 1000 * np.sqrt(((s1.X - X) ** 2).sum(1).mean())
+print(f"point error {err:.1f} mm RMS")
+```
+
+```
+600 observations, 6 iterations
+cost 116724.5 -> 421.4, 2F = 842.8
+point error 59.5 mm RMS
+```
+
+The printed $2F$ can be judged without running anything else. There are $600 \times 2 = 1200$ residual rows and
+$4 \times 6 + 100 \times 3 = 324$ free parameters, so $2F$ should be a draw from $\chi^2_{876}$, whose standard
+deviation is $\sqrt{2 \cdot 876} \approx 42$; the printed value is within one standard deviation of 876. A $2F$ near
+3500 would say the pixel noise is twice the stated $\sigma$, or the solver stopped early.
+
+One draw says little about a solver that is right on average and wrong about its uncertainty, so two checks on 50
+synthetic monocular scenes (8 cameras, 200 points, 1 px noise, cameras 0 and 1 held at the
 truth) test both against the statistics of @eq-ba-cost. The mean of $2F$ at the minimum is {{< var ch12.c1_mean >}}
 against {{< var ch12.c1_dof >}} degrees of freedom (C1). The normalised estimation error squared of the whole free
 state, with the inverse Gauss-Newton $H$ as covariance (@eq-cov-hinv), averages {{< var ch12.c2_mean >}} against
@@ -264,6 +354,14 @@ whitened residuals the width has a unit: $u$ is in standard deviations of a 2-di
 chi-square distribution with 2 degrees of freedom and $k = \sqrt{5.991}$ is its 95 % point. ORB-SLAM uses the same
 95 % chi-square bounds to reject matches [@murartal2015orbslam, pdf p. 6] and a Huber kernel in its bundle adjustment
 [@murartal2015orbslam, pdf p. 16].
+
+::: {.callout-tip}
+## Predict before you run
+
+With 40 % of the observations replaced by outliers, will Huber's point error sit nearer least squares or nearer
+Cauchy? Huber's weight beyond its width is $k/u$ and Cauchy's falls as $1/u^2$; commit to an answer, then read
+@fig-ba-robust.
+:::
 
 @fig-ba-robust replaces a growing share of the observations of a synthetic monocular scene (10 cameras, 400 points,
 1 px noise) by offsets uniform in $\pm 50$ px. With 10 % outliers, least squares has a point error of
@@ -311,8 +409,8 @@ length and distortion, constrains the problem: on the Ladybug problem 49 that re
 
 ### What Levenberg-Marquardt does with nothing held {#sec-ba-gauge-step}
 
-The damping makes $H + \mu D$ positive definite even when $H$ is singular, so the solver runs without a gauge, and the
-lack is easy to miss. What it does instead follows in one line. Multiply the step equation by $G^\top$ and use
+The damping makes $H + \mu D$ positive definite even when $H$ is singular, so the solver runs without a gauge and
+raises no error. Multiply the step equation by $G^\top$ and use
 $G^\top H = 0$ and $G^\top g = 0$:
 
 $$
@@ -352,6 +450,14 @@ eigenvalues of the damped, scaled $S$ come from the damping alone and are propor
 are still positive at $\mu = 10^{-11}$, while on problem 49 one of them is already negative there, because rounding
 in $S$ is larger. A solver with a free gauge works or fails depending on how far $\mu$ falls before it stops, relative
 to a rounding level that nobody chose. That is the practical reason to hold the gauge.
+
+::: {.callout-tip}
+## Predict before you run
+
+A window of KITTI keyframes is solved twice, once with its oldest keyframe held and once with nothing held, and both
+reach the same cost. After the SE(3) fit that removes the gauge, should the two maps agree to 1 mm? Count the rows
+of a point seen once, in the left image only, before answering.
+:::
 
 K5 repeats the experiment on one window of the KITTI run, with the window's own observations and a Huber kernel. With
 nothing held, the window reaches the cost of the run with its oldest keyframe held to {{< var ch12.k5_cost >}}, and
@@ -507,18 +613,80 @@ length of the first Gauss-Newton step, the final cost, the iteration count and t
 dense $H$ is fine for the Schur solve at this size, as long as you eliminate the points rather than solve the whole
 system.
 
-### Exercises
+## When your numbers disagree {#sec-ba-disagree}
+
+Four of this lab's checks failed and none found a bug in the solver; the prototype's errors, found before
+`validate.py` existed, were bugs. What separated the two was the same each time: before blaming the code, decide
+whether the two numbers being compared measure the same thing, and find the one intermediate quantity that answers
+that. The cost is the first such quantity. Equal costs with different answers point to a direction the cost cannot
+see; different costs from the same start point to a different problem. The entries are from `ledger.md`.
+
+An identity that holds in arithmetic fails at a tight tolerance. K2 asked $\lvert G^\top D\delta \rvert$ to be below
+$10^{-8}$ of $\lvert G \rvert \lvert D\delta \rvert$ and got {{< var ch12.k2_worst >}}. Plot the ratio against the
+size of what it is normalised by: if it grows as $\lvert D\delta \rvert$ shrinks, the numerator is a floor, not an
+error. Then compare the numerator with the rounding it should inherit. Here $\mu \lvert G^\top D\delta \rvert$ equals
+$\lvert G^\top g \rvert$, the rounding in the gradient, to a factor {{< var ch12.k2_l_last_ratio >}}, so the identity
+holds and the check's normalisation was wrong (@sec-ba-gauge-step).
+
+Two solutions have the same cost and different maps. Before calling one of them drift, ask whether the reference is
+itself one choice among many. K3 measured the free solutions from the gauge-fixed map, which is
+{{< var ch12.k3_near_fix >}} mm from the copy of itself nearest the start, so both free maps sat about that far away
+whatever they did. Measure from the reference's own nearest copy (a similarity fit to the start) and the drift
+appears, larger for Marquardt as predicted (K3b).
+
+The maps still differ after the gauge is fitted out. Count the residual rows each unknown has. A point seen once, in
+the left image only, has two rows for three coordinates, so its depth is free and the damping gives it a value that
+depends on the path. K5's window had {{< var ch12.k5_weak >}} such points; without them the two maps agree to
+{{< var ch12.k5b_fit_mm >}} mm (K5b). Triggs et al. plan for each feature to be seen in at least four images for
+reliability [@triggs2000bundle, pdf p. 53]; a sliding window cannot promise even two for its newest points.
+
+A failure seen on one problem does not appear on the next. K4 expected the free-gauge BAL run to fail its
+factorisation, as it had on Ladybug problem 49, and it did not on {{< var ch12.bal_name >}}. Print the smallest
+eigenvalues of the matrix that is factorised and see how they scale with the damping: they were proportional to
+$\mu$, positive on one problem and negative on the other at the same $\mu$, so the outcome was set by rounding. A
+behaviour that depends on rounding is not a property of the method, and a check of it will not transfer.
+
+Your solver and a library disagree on a public problem. Compare the start costs before the final ones (B0). GTSAM's
+BAL reader parses in single precision, so its start is not the file's (relative differences up to
+{{< var ch12.b49_reader_rel >}}); build both graphs from the same doubles. Then count the points behind a camera in
+each answer: GTSAM's `GeneralSFMFactor` gives such a point zero error, and its default Levenberg-Marquardt reached a
+lower cost on problem 49 by moving points there. And check what each side holds: holding all nine BAL parameters of
+camera 0 instead of the gauge alone raised the cost from {{< var ch12.b49_gaugefix >}} to {{< var ch12.b49_overfix >}}.
+
+A Jacobian check passes for translations and fails for rotations. Difference every column through the retraction,
+not through the parameters, and look at which columns are wrong. In the prototype only the rotation columns of the
+BAL camera were, and the cause was one sign in the derivative of $-P_{xy}/P_z$ (J1 now covers it).
+
+A timing slope misses its bound once. Repeat the timing alone on the machine before reading anything into it: T1's
+Schur slope missed its bound in one smoke run that shared the machine with a second copy of the job, and three repeats
+alone were well inside it (`ledger.md`). Single-shot timings at the largest sizes carry the load of whatever else runs.
+
+## Where this stops {#sec-ba-stops}
+
+Local bundle adjustment assumes that every frame is tracked, because the window only refines keyframes that the
+front end has already placed. That is the assumption that broke first here: on EuRoC V2_01 the odometry loses track
+for {{< var ch12.eu_lost >}} frames near the end with bundle adjustment on, because a frame with fewer than 30 inliers
+is lost (@sec-vo-tracking) and a window can only adjust what tracking has placed. An IMU measures motion when the images do not, and @sec-imu and
+@sec-preint build the measurement that a window can carry between keyframes. The second assumption is that drift
+outside the window does not matter: the window never revisits old keyframes, so the error it leaves behind stays, and
+correcting it with a loop closure is the job of the pose graphs of @sec-graph-factor-graphs. The closest source read for this chapter is
+Triggs et al.'s synthesis, which derives the reduced camera system and the inner constraints of a free gauge
+[@triggs2000bundle, pdf pp. 24, 44 to 45] and argues what a free gauge does to a solver; this chapter measures it, on
+synthetic scenes, a KITTI window and a BAL problem, and finds that whether a free gauge stops the solver is decided by
+rounding.
+
+## Exercises
 
 1. Predict, before running, how many eigenvalues of $H$ fall below $10^{-10}$ of the largest for a stereo scene in
    which one camera has no right image. Then build it with `ba.synthetic_scene(stereo=True)` and set one camera's
-   $u_R$ to NaN.
+   $u_R$ to NaN
 2. The timing of @fig-ba-schur-timing holds the cameras at 10. Predict the slope of the Schur solve against the number
-   of cameras with 2000 points, from Barfoot's $O(C^3 + C^2 P)$, and measure it for 10 to 160 cameras.
+   of cameras with 2000 points, from Barfoot's $O(C^3 + C^2 P)$, and measure it for 10 to 160 cameras
 3. In @fig-ba-robust, Huber's error grows with the outlier share while Cauchy's stays lower. Predict what
-   Cauchy does if the start is perturbed by 1 m instead of 0.3 m, then run it.
+   Cauchy does if the start is perturbed by 1 m instead of 0.3 m, then run it
 4. Run `ba.stereo_vo_ba` on KITTI frames 1000 to 1999 with `fix_gauge=False`. Predict whether the trajectory changes
    more or less than the 0.2-point floor, and explain the result with @eq-ba-gauge-step and @sec-ba-gauge-step's
-   window points.
+   window points
 5. S2 says $S^{-1}$ is the cameras' marginal covariance. Use it to compute the standard deviation of camera 5's position
    in the synthetic stereo scene with camera 0 held, then with camera 7 held, and say which quantity is the same in
-   both.
+   both
