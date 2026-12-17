@@ -26,11 +26,18 @@ global random seed.
 - refine a PnP pose by Gauss-Newton on SE(3)
 :::
 
+Prerequisites: the pinhole model and normalised coordinates (@eq-pinhole), the epipolar test chapter 08 used to label
+matches (@eq-essential, @eq-epi-dist), the right perturbation $T\,\mathrm{Exp}(\delta)$ (@eq-exp-se3), and the
+Gauss-Newton step with the covariance from its matrix (@eq-gn-step, @sec-covariance), which PnP and the direction
+spread of @sec-pure-rotation use. If @eq-epi-dist is shaky, work through @sec-epipolar-by-hand below with a pencil
+first: it is the same distance, computed from a pose instead of a labelled match.
+
 ## What two images can tell you
 
-Chapter 08 ended with pairs of pixels that are claimed to show the same point. This chapter turns them into motion.
-From two calibrated images alone one can recover the rotation between the cameras and the direction of the
-translation, never its length: scaling the scene and the baseline together leaves every image unchanged. With 3D points
+Chapter 08 labelled each match with the ground truth's epipolar geometry. Here the geometry is estimated from the
+matches themselves. From two calibrated images alone one can recover the rotation between the cameras and the
+direction of the translation, never its length: scaling the scene and the baseline together leaves every image
+unchanged. With 3D points
 already known, as from a stereo pair or an earlier triangulation, the pose comes back with its scale, which is the
 PnP problem at the end of the chapter.
 
@@ -71,6 +78,41 @@ $$ {#eq-fundamental}
 
 Each match gives one scalar equation, linear in the entries of $E$ or $F$. Geometrically, $F\tilde u_2$ is the line in
 image 1 on which the match must lie, and the distance of $u_1$ from it is the residual chapter 08 used to label matches.
+
+### One match by hand {#sec-epipolar-by-hand}
+
+KITTI 00 frames 1000 and 1002, the pair of the exercise. The ground truth gives $T_{12}$ with a rotation of 0.28° and
+$t = (0.0121, -0.0329, 1.8721)$ m: the car drove 1.87 m forward. One SIFT match lies at $u_1 = (1128.33, 204.18)$ in
+frame 1000 and $u_2 = (1216.84, 210.95)$ in frame 1002. KITTI's camera has $f = 718.856$ px and principal point
+$(607.193, 185.216)$, so
+
+$$
+\tilde x_1 = \Big(\tfrac{1128.33 - 607.193}{718.856},\ \tfrac{204.18 - 185.216}{718.856},\ 1\Big) = (0.72495,\ 0.02638,\ 1),
+\qquad \tilde x_2 = (0.84808,\ 0.03580,\ 1).
+$$
+
+Rotating camera 2's ray into camera 1 moves it by a few thousandths, $R\,\tilde x_2 = (0.85124, 0.03396, 0.99738)$.
+The cross product with $t$ is the normal of the epipolar plane, and read as $(a, b, c)$ in $a x + b y + c = 0$ it is
+also the epipolar line of this match in image 1:
+
+$$
+\ell = t \times R\,\tilde x_2 =
+\begin{pmatrix} -0.0329 \cdot 0.99738 - 1.8721 \cdot 0.03396\\ 1.8721 \cdot 0.85124 - 0.0121 \cdot 0.99738\\
+0.0121 \cdot 0.03396 + 0.0329 \cdot 0.85124 \end{pmatrix}
+= \begin{pmatrix} -0.09639\\ 1.58153\\ 0.02842 \end{pmatrix}.
+$$
+
+The triple product of @eq-epipolar is $\tilde x_1 \cdot \ell = 0.72495 \cdot (-0.09639) + 0.02638 \cdot 1.58153 +
+0.02842 = 0.00026$. It is not zero, because the pixels carry noise and the ground-truth pose has errors of its own. To
+put it in pixels, divide by the length of the line's normal, $\sqrt{0.09639^2 + 1.58153^2} = 1.5845$, and multiply by
+$f$: $0.00026 / 1.5845 \cdot 718.856 = 0.12$ px from the line. The line passes through the epipole, the image of $t$,
+at $(607.193 + 718.856 \cdot 0.0121/1.8721,\ 185.216 - 718.856 \cdot 0.0329/1.8721) = (611.8, 172.6)$: for a camera
+driving forward the epipolar lines fan out from the point it drives towards, near the image centre.
+
+The code reproduces it. With $F = K^{-\top} [t]_\times R\, K^{-1}$ from the same pose, `features.epipolar_distance(F,
+u1, u2)` returns 0.14 px for this match, the larger of the distance in image 1 (0.119 px, the number above) and the
+distance in image 2 (0.140 px). Pair the same $u_1$ with the frame-1002 pixel of a different match and the function
+returns 134 px. That gap, a tenth of a pixel against a hundred, is what every estimator below exploits.
 
 Two properties of $E$ decide how it can be estimated. $[t]_\times$ has rank 2 (it sends $t$ to zero), so $E$ has rank 2.
 Its singular values follow from
@@ -152,19 +194,29 @@ $$
 $$ {#eq-kappa-bound}
 
 For KITTI ($1241 \times 376$ pixels, principal point near $(607, 185)$) the first diagonal entry is about
-$N \cdot 600^4$ and the denominator about $N \cdot 200^2$, so $\kappa \gtrsim 10^{6}$ before any noise enters. On every
-real pair of the lab the bound holds (check H1): the median $\kappa$ in pixels is {{< var ch09.kappa_px_med >}}, the
-bound {{< var ch09.kappa_bound_med >}}, and after normalisation $\kappa$ drops to {{< var ch09.kappa_n_med >}}
-(check H2: the drop exceeds $10^4$ on every pair). The bound is loose, but it needs nothing beyond the image size.
+$N \cdot 600^4$ and the denominator about $N \cdot 200^2$, so $\kappa \gtrsim 10^{6}$ before any noise enters.
+
+::: {.callout-tip}
+## Predict before you run
+
+The bound is a floor. Will the measured $\kappa$ of a KITTI pair in pixels sit near $10^6$ or orders of magnitude
+above it? And by how many powers of ten should @eq-hartley-T, which makes every entry of a row of $A$ of order 1,
+bring it down? Write down two exponents, then read on.
+:::
+
+On every real pair of the lab the bound holds (check H1): the median $\kappa$ in pixels is
+{{< var ch09.kappa_px_med >}}, the bound {{< var ch09.kappa_bound_med >}}, and after normalisation $\kappa$ drops to
+{{< var ch09.kappa_n_med >}} (check H2: the drop exceeds $10^4$ on every pair). The bound is loose, but it needs nothing
+beyond the image size.
 
 What does the condition number cost? In double precision the unnormalised solver still returns an answer, and on short
 KITTI baselines it is nearly as good: on the same inliers the median translation-direction error at gap 1 is
 {{< var ch09.et_unnorm_kitti_1 >}}° without and {{< var ch09.et_norm_kitti_1 >}}° with normalisation. At gap 16 the
-rotation error is {{< var ch09.er_unnorm_kitti_16 >}}° against {{< var ch09.er_norm_kitti_16 >}}°, and on EuRoC at gap 16
-the direction error is {{< var ch09.et_unnorm_euroc_16 >}}° against {{< var ch09.et_norm_euroc_16 >}}°
+rotation error is {{< var ch09.er_unnorm_kitti_16 >}}° against {{< var ch09.er_norm_kitti_16 >}}°, and on EuRoC at gap
+16 the direction error is {{< var ch09.et_unnorm_euroc_16 >}}° against {{< var ch09.et_norm_euroc_16 >}}°
 (@fig-hartley). The median distance of the inliers from their epipolar lines is {{< var ch09.unnorm_epi >}} px without
-and {{< var ch09.norm_epi >}} px with normalisation on KITTI. Normalisation costs a few lines and never made an
-estimate worse in the median; keep it.
+and {{< var ch09.norm_epi >}} px with normalisation on KITTI. Normalisation costs a few lines and never made an estimate
+worse in the median; keep it.
 
 ![Left: condition number $\kappa = d_1/d_8$ of the eight-point design matrix in pixel coordinates against the same
 after Hartley's normalisation, one marker per image pair. Right: translation-direction error against ground truth with
@@ -198,10 +250,10 @@ _, R, t, _ = cv2.recoverPose(E, x2, x1, np.eye(3), mask=mask)                   
 ```
 
 One property of OpenCV's result was found by the lab rather than read in its documentation. The returned $E$ fits
-exactly five distinct matches to $10^{-9}$ px on every one of the {{< var ch09.n_pairs >}} real pairs (check C1b): it is the model of the
-best minimal sample, not a refit to all the inliers. The course's RANSAC refits its eight-point solution to the inliers
-at the end. The two therefore differ by roughly the error of a five-match solution, which is why the comparison C1
-fails (@sec-lab).
+exactly five distinct matches to $10^{-9}$ px on every one of the {{< var ch09.n_pairs >}} real pairs (check C1b): it is
+the model of the best minimal sample, not a refit to all the inliers. The course's RANSAC refits its eight-point
+solution to the inliers at the end. The two therefore differ by roughly the error of a five-match solution, which is why
+the comparison C1 fails (@sec-lab).
 
 ## RANSAC {#sec-ransac}
 
@@ -214,9 +266,9 @@ k = \frac{\log(1-p)}{\log(1-w^s)} .
 $$ {#eq-ransac-k}
 
 Their printed example, $w = 0.5$, $s = 4$ and $p = 0.9$, gives $k = 35.7$ [@fischler1981ransac, pdf p. 4], and the
-course's function returns the same (check R1). One numerical detail matters: for small $w$, $w^s$ falls below $10^{-16}$,
-`1 - w**s` rounds to exactly 1 and the logarithm returns 0. The first smoke run crashed on exactly this (ledger.md);
-`log1p` keeps the digits.
+course's function returns the same (check R1). One numerical detail matters: for small $w$, $w^s$ falls below
+$10^{-16}$, `1 - w**s` rounds to exactly 1 and the logarithm returns 0. The first smoke run crashed on exactly this
+(ledger.md); `log1p` keeps the digits.
 
 ```{.python filename="slamkit/twoview.py"}
     ws = w ** s
@@ -284,6 +336,40 @@ beyond the 1 px threshold, and the "refined" model kept fewer than ten of the in
 full run 2). Why so small a change costs so much on this geometry is not yet explained. The library now keeps the refit
 only when it keeps at least as many inliers as the best sample, and a regression test holds it to that.
 
+A call site with real arguments: the exercise's pair, KITTI 00 frames 1000 and 1002, through the course's RANSAC, the
+cheirality test and the parallax flag of @sec-pure-rotation.
+
+```python
+import cv2, numpy as np
+from slamkit import camera as cam, datasets, twoview as tv
+
+read = lambda i: cv2.imread(str(datasets.kitti_dir() / "image_0" / f"{i:06d}.png"), cv2.IMREAD_GRAYSCALE)
+sift = cv2.SIFT_create(2000)
+(k1, d1), (k2, d2) = sift.detectAndCompute(read(1000), None), sift.detectAndCompute(read(1002), None)
+m = [a for a, b in cv2.BFMatcher().knnMatch(d1, d2, k=2) if a.distance < 0.8 * b.distance]
+u1, u2 = np.array([k1[a.queryIdx].pt for a in m]), np.array([k2[a.trainIdx].pt for a in m])
+K = datasets.kitti_calib("00")["P0"][:, :3]
+x1, x2 = cam.pixel_to_normalised(u1, K), cam.pixel_to_normalised(u2, K)
+
+E, inl, k = tv.ransac_essential(x1, x2, K, thr=1.0, p=0.999, rng=np.random.default_rng(0))
+T12, front, counts = tv.relative_pose(E, x1[inl], x2[inl])
+print(len(m), inl.sum(), k, counts)
+print(T12[:3, 3].round(4))
+print(np.median(tv.derotated_parallax(T12[:3, :3], x1[inl], x2[inl], K)).round(1))
+```
+
+```
+458 399 18 [0, 0, 398, 1]
+[-0.0019 -0.0129  0.9999]
+8.9
+```
+
+Of 458 matches 399 are inliers, found after 18 samples: @eq-ransac-k with $w = 399/458$, $s = 8$ and $p = 0.999$
+gives 17.1. One candidate of the four puts 398 of the 399 points in front of both cameras and the others almost none,
+the clear vote of an ordinary pair. The translation has unit length by construction, and its direction lies
+{{< var ch09.ex_dir_err >}}° from the ground truth's $(0.0065, -0.0176, 0.9998)$. The median derotated parallax of
+8.9 px is far above the 2 px at which @sec-pure-rotation stops trusting a direction.
+
 ## Triangulation and its uncertainty {#sec-triangulation}
 
 Given the pose, each match fixes a point. The linear method writes both projections, $\tilde x_1 \simeq P_1 X$ and
@@ -318,12 +404,12 @@ Both are exact on exact data, and the linear one equals `cv2.triangulatePoints` 
 method once lost $5 \times 10^{-10}$ of the depth in a unit test: the 2 × 2 normal equations of @eq-tri-mid square the
 condition number of nearly parallel rays, and the function now solves the least-squares problem by QR (ledger.md).
 
-Gao calls the trade-off between baseline and accuracy the contradiction of triangulation: a larger translation makes
-the depth more precise but the images less alike [@gao2021slam, pdf p. 170]. It has a size. Let $b_\perp$ be the part of
-the baseline across the ray to the point, at depth $z$. The two rays meet at the parallax angle $\theta \approx b_\perp/z$.
-A pixel error of $\sigma_{\text{px}}$ per axis turns a ray by $\sigma_{\text{px}}/f$; with independent errors in two images
-the angle between the rays varies by $\sqrt 2\,\sigma_{\text{px}}/f$. Since $z \approx b_\perp/\theta$,
-$|\mathrm dz| = (z^2/b_\perp)\,|\mathrm d\theta|$, and
+Gao calls the trade-off between baseline and accuracy the contradiction of triangulation: a larger translation makes the
+depth more precise but the images less alike [@gao2021slam, pdf p. 170]. It has a size. Let $b_\perp$ be the part of the
+baseline across the ray to the point, at depth $z$. The two rays meet at the parallax angle $\theta \approx b_\perp/z$.
+A pixel error of $\sigma_{\text{px}}$ per axis turns a ray by $\sigma_{\text{px}}/f$; with independent errors in two
+images the angle between the rays varies by $\sqrt 2\,\sigma_{\text{px}}/f$. Since $z \approx b_\perp/\theta$, $|\mathrm
+dz| = (z^2/b_\perp)\,|\mathrm d\theta|$, and
 
 $$
 \sigma_z \approx \frac{\sqrt 2\, z^2\, \sigma_{\text{px}}}{f\, b_\perp} .
@@ -340,13 +426,14 @@ prediction. On KITTI's stereo pairs, whose pose is the calibration, the measured
 times the prediction across seven bins of predicted sigma, with a log-log slope of {{< var ch09.t3b_slope >}} (check
 T3b, {{< var ch09.t3b_n >}} points). The formula holds.
 
-On temporal pairs it does not: the ratios run from {{< var ch09.t3_ratio >}}, highest where the predicted sigma is smallest, with a
-slope of {{< var ch09.t3_slope >}} (check T3, @fig-triangulation). A test found the cause in the reference, not in the
-triangulation: the median ratio of triangulated to lidar depth differs from 1 by a different amount on each pair, as
-an error in the length of KITTI's ground-truth baseline would make it (ledger.md, smoke run 3). A pose error of that kind lies along the
-epipolar lines, so chapter 08's trust test, which measures the error across them, cannot see it; restricted to pairs
-that pass that test the ratios are still {{< var ch09.t3c_ratio >}} (check T3c). The lesson for SLAM: an error in the baseline's length scales every
-depth of the pair by the same factor, and for near points that bias is larger than what the pixel noise does.
+On temporal pairs it does not: the ratios run from {{< var ch09.t3_ratio >}}, highest where the predicted sigma is
+smallest, with a slope of {{< var ch09.t3_slope >}} (check T3, @fig-triangulation). A test found the cause in the
+reference, not in the triangulation: the median ratio of triangulated to lidar depth differs from 1 by a different
+amount on each pair, as an error in the length of KITTI's ground-truth baseline would make it (ledger.md, smoke run 3).
+A pose error of that kind lies along the epipolar lines, so chapter 08's trust test, which measures the error across
+them, cannot see it; restricted to pairs that pass that test the ratios are still {{< var ch09.t3c_ratio >}} (check
+T3c). The lesson for SLAM: an error in the baseline's length scales every depth of the pair by the same factor, and for
+near points that bias is larger than what the pixel noise does.
 
 ![Robust spread (1.4826 × MAD) of the triangulated depth error against the Velodyne, against the spread predicted by
 @eq-tri-sigma, on KITTI temporal pairs at gaps 1, 2 and 4 with the ground-truth pose. Numbers are points per bin. The
@@ -375,7 +462,7 @@ $$ {#eq-rh}
 
 and selects the homography if $R_H > 0.45$ [@murartal2015orbslam, pdf p. 7]. The ORB-SLAM3 code uses a different
 threshold, `RH > 0.50`, with a comment that gives the range 0.40 to 0.45 [@orbslam3code, `src/TwoViewReconstruction.cc`,
-line 119]. The paper and its successor's code disagree, and the difference matters, as the next derivation shows.
+line 119]. The next derivation shows that the difference decides whether the score can flag a pure rotation at all.
 
 ### What $R_H$ does on a pure rotation
 
@@ -390,12 +477,13 @@ $$ {#eq-rh-rot}
 
 The code's threshold of 0.50 can therefore not select $H$ on a pure rotation in this model; the paper's 0.45 does so
 while $0.1\,\Gamma > 1.3\,\sigma^2$, that is for $\sigma$ below about 0.68 px. With the truncation, a Monte Carlo
-(`rh_pure_rotation`) gives $R_H =$ {{< var ch09.rh_sig05 >}} at 0.5 px and {{< var ch09.rh_sig1 >}} at 1 px, and puts the
-crossing of 0.45 at {{< var ch09.rh_cross >}} px. SIFT's residual on KITTI ({{< var ch09.t3_sigpx >}} px) is well below that, so the paper's rule can flag a pure
-rotation there and the code's rule cannot. On a synthesised pure rotation (below) the measured $R_H$ is
-{{< var ch09.w_rh >}} against {{< var ch09.w_rh_pred >}} predicted from its measured pixel noise of
-{{< var ch09.w_sigma >}} px (check P3). On KITTI pairs with baselines of 2.5 m and more, $R_H$ stays below 0.45 on
-{{< var ch09.m1_pct >}} % of them (check M1), so the paper's threshold does not raise false alarms on ordinary driving.
+(`rh_pure_rotation`) gives $R_H =$ {{< var ch09.rh_sig05 >}} at 0.5 px and {{< var ch09.rh_sig1 >}} at 1 px, and puts
+the crossing of 0.45 at {{< var ch09.rh_cross >}} px. SIFT's residual on KITTI ({{< var ch09.t3_sigpx >}} px) is well
+below that, so the paper's rule can flag a pure rotation there and the code's rule cannot. On a synthesised pure
+rotation (below) the measured $R_H$ is {{< var ch09.w_rh >}} against {{< var ch09.w_rh_pred >}} predicted from its
+measured pixel noise of {{< var ch09.w_sigma >}} px (check P3). On KITTI pairs with baselines of 2.5 m and more, $R_H$
+stays below 0.45 on {{< var ch09.m1_pct >}} % of them (check M1), so the paper's threshold does not raise false alarms
+on ordinary driving.
 
 ## Pure rotation: a confident, meaningless translation {#sec-pure-rotation}
 
@@ -412,7 +500,17 @@ fitted to noise, the rotation comes out right, and the direction is whatever the
 
 The lab builds this case from real pixels. KITTI 00 frame 1000 is warped by $K R^\top K^{-1}$ with a known rotation of
 {{< var ch09.w_rot >}}°, which is exactly what a camera turning about its centre would see, and SIFT matches the two
-images ({{< var ch09.w_n >}} matches). Both estimators then return:
+images ({{< var ch09.w_n >}} matches).
+
+::: {.callout-tip}
+## Predict before you run
+
+The true translation of this pair is zero. Of the inlier share, the cheirality vote of the four candidates, the
+Gauss-Newton spread of the direction, $R_H$ and the derotated parallax, which will say that the direction is noise?
+Commit to a list before reading the one below.
+:::
+
+Both estimators then return:
 
 - the rotation to {{< var ch09.w_er >}}° (OpenCV), with {{< var ch09.w_inl >}} % of the matches as inliers (OpenCV) and
   {{< var ch09.w_inl_c >}} % (course), check P1
@@ -458,11 +556,11 @@ matches.](figures/flags.png){#fig-flags}
 
 ## Baseline and noise, interactively {#sec-sweep}
 
-The two sections above meet in one picture: the translation direction and the depth both improve with the baseline, and
-both degrade with pixel noise. The figure below comes from a simulation with the KITTI camera ("street": forward
-motion, points 5 to 50 m away) and the EuRoC camera ("room": motion in any direction, points 1 to 5 m away), 300 points
-per trial, OpenCV's five-point RANSAC for the direction and the true pose for the depth, medians over 30 trials. The
-markers are the lab's real medians per frame gap.
+The translation direction and the triangulated depth both improve with the baseline and both degrade with pixel noise,
+so one simulation shows where each becomes usable. The figure below comes from a simulation with the KITTI camera
+("street": forward motion, points 5 to 50 m away) and the EuRoC camera ("room": motion in any direction, points 1 to 5 m
+away), 300 points per trial, OpenCV's five-point RANSAC for the direction and the true pose for the depth, medians over
+30 trials. The markers are the lab's real medians per frame gap.
 
 ::: {.content-visible when-format="html"}
 ```{ojs}
@@ -546,13 +644,76 @@ $$ {#eq-pnp-jac}
 
 On KITTI, with stereo points of frame $i$ and SIFT pixels of frame $i+1$ ({{< var ch09.pnp_n_1 >}} inliers in the
 median), Gauss-Newton converges in {{< var ch09.pnp_it_1 >}} iterations and agrees with OpenCV's Levenberg-Marquardt
-refinement (`SOLVEPNP_ITERATIVE`) to {{< var ch09.n1_dt >}} m and {{< var ch09.n1_dr >}}° (check N1). Against ground truth the refined pose is off by
-{{< var ch09.pnp_et_1 >}} m and {{< var ch09.pnp_er_1 >}}° (check N2), against {{< var ch09.pnp_et0_1 >}} m and
-{{< var ch09.pnp_er0_1 >}}° for the EPnP start; the RMS reprojection error falls from {{< var ch09.pnp_rp0_1 >}} px to
-{{< var ch09.pnp_rp_1 >}} px. The refinement lowers the cost it was asked to lower and leaves the pose error about where
-it was; differences this small are below what KITTI's ground truth can resolve (chapter 08's trust test). The direction of the PnP translation is off
-by {{< var ch09.pnp_etd_1 >}}° against {{< var ch09.et_c_kitti_1 >}}° for the essential matrix on the same frame gap, and
-it has a scale.
+refinement (`SOLVEPNP_ITERATIVE`) to {{< var ch09.n1_dt >}} m and {{< var ch09.n1_dr >}}° (check N1). Against ground
+truth the refined pose is off by {{< var ch09.pnp_et_1 >}} m and {{< var ch09.pnp_er_1 >}}° (check N2), against
+{{< var ch09.pnp_et0_1 >}} m and {{< var ch09.pnp_er0_1 >}}° for the EPnP start; the RMS reprojection error falls from
+{{< var ch09.pnp_rp0_1 >}} px to {{< var ch09.pnp_rp_1 >}} px. The refinement lowers the cost it was asked to lower and
+leaves the pose error about where it was; differences this small are below what KITTI's ground truth can resolve
+(chapter 08's trust test). The direction of the PnP translation is off by {{< var ch09.pnp_etd_1 >}}° against
+{{< var ch09.et_c_kitti_1 >}}° for the essential matrix on the same frame gap, and it has a scale.
+
+## When your numbers disagree {#sec-two-view-disagree}
+
+Two-view code returns a pose for almost any input, and a wrong pose looks like a right one: a rotation, a unit
+direction, a healthy inlier count. Each case below was met while building this chapter, and each was settled the same
+way: state the symptom as a number, list the causes that could produce it, and run the smallest test whose answer
+differs between them.
+
+### Your solver and a library's disagree on clean pairs
+
+Check C1 found the course's eight-point RANSAC and OpenCV's five-point RANSAC {{< var ch09.c1_rot_kitti >}}° apart in
+rotation and {{< var ch09.c1_t_kitti >}}° in direction on KITTI, with mostly the same inliers. A bug in either, a
+different inlier set, or a different quantity would all do it. The separating test asks what OpenCV's $E$ fits: on
+every pair exactly five distinct matches have a Sampson residual below $10^{-9}$ px (check C1b), so OpenCV returns the
+model of its best minimal sample and never refits it to the inliers. The two answers differ by the error of a
+five-match solution, and neither is wrong. Before comparing with a reference library, find out what it returns, then
+compare both with an answer neither produced, here the ground truth (check C2).
+
+### A median misses its limit by a few per cent
+
+C2 failed at one cell, EuRoC gap 16, with a direction error of {{< var ch09.et_c_euroc_16 >}}° against 3°. The per-pair
+errors run from under a degree to tens of degrees, and one of the twenty pairs is the MAV at rest, where no direction
+exists. Refitting the eight-point solver to OpenCV's own inliers gave the same median, so the gap to OpenCV is in the
+refit and not in the consensus set. Twenty pairs this spread cannot separate a median of {{< var ch09.et_c_euroc_16 >}}°
+from 3°: the miss is recorded and nothing is fixed. Read a near miss against the spread of the sample before reading it
+against the method.
+
+### A prediction holds on one kind of pair and fails on another
+
+@eq-tri-sigma predicted the spread of triangulated depth on KITTI's stereo pairs (check T3b, ratios
+{{< var ch09.t3b_ratio >}}) and missed on temporal pairs by up to {{< var ch09.t3_ratio >}} (T3). Three causes fit: the
+formula, the association with the lidar, or the pose. The stereo pairs use the same code and the same Velodyne with the
+pose from the calibration, so the first two are cleared and the temporal pose, KITTI's ground truth, is what remains.
+The per-pair median of triangulated over lidar depth then differs from 1 by a different amount on each pair, which is
+what an error in the length of the ground-truth baseline does. Chapter 08's trust test does not catch it (T3c still
+fails, {{< var ch09.t3c_ratio >}}), because it measures the pose's error across the epipolar lines and a baseline-length
+error lies along them. Swap one input at a time and hold the code fixed; and a reference that passes one test is cleared
+only along the direction that test looks.
+
+### A random seed that changes nothing
+
+P2 measured a spread of {{< var ch09.w_spread >}}° for OpenCV's direction over twenty seeds. `findEssentialMat`
+returned the bit-identical $E$ for every value of `cv2.setRNGSeed`, and a different $E$ once the matches were
+permuted, so its sampler ignores the global seed. Two calls with two seeds, made before any statistic is built on
+the seed, would have shown it. P2b permutes the matches instead and finds {{< var ch09.w_spread_p >}}°.
+
+### A refinement that throws away the consensus
+
+On three KITTI stereo pairs the best RANSAC sample had hundreds of inliers and the least-squares refit to them kept
+fewer than ten. The refit as a rank-2 matrix left those matches about a tenth of a pixel from their epipolar lines.
+Setting its two singular values equal (@eq-e-project), which changed them by under half a percent, moved the same
+matches about 1.5 px away. Hartley normalisation on or off made no difference, and the row of a match in one image
+against the other has a slope within 0.1 % of 1, so the rectification is not the cause. Why so small a change in the
+singular values costs 1.5 px on these pairs is not explained; the ledger keeps the question open. The library guards
+against the symptom instead (the refit is kept only when it keeps at least as many inliers as the sample), and a
+regression test holds it there. Any step that "refines" should be checked against the quantity the step before it
+maximised.
+
+### A sample count of minus infinity
+
+The first smoke run stopped after two RANSAC samples. At an inlier ratio of one match in 132, $w^8$ is about
+$10^{-17}$, `1 - w**s` rounds to exactly 1, its logarithm is 0, and @eq-ransac-k returns minus infinity. Evaluating a
+formula at the extremes of its inputs, before the run, finds this class of error; `log1p` fixes it.
 
 ## The lab {#sec-lab}
 
@@ -592,15 +753,13 @@ triangulates against the Velodyne and runs PnP. The checks were written before t
 : Checks of `validate.py`, written before the first run except those marked post hoc, which were added after a
 failure to record the test that found its cause. {#tbl-twoview-checks}
 
-What each failure means. C1 assumed both estimators would land on the same least-squares answer; they do not, because
-OpenCV does not refit. C2 fails at one EuRoC gap by a margin that twenty pairs with per-pair errors from under a degree
-to tens of degrees cannot resolve; a test refitting the eight-point solver to OpenCV's own inliers gave the same median,
-so the difference from OpenCV lies in the refit, not in the inlier set. T3 and T3c measure KITTI's baseline error. P2
-measured nothing, because the seed it varied is not used. The details and the tests are in `ledger.md`.
+C1 compared two estimators that do not compute the same thing, C2 misses by less than twenty pairs can resolve, T3 and
+T3c measure KITTI's baseline error, and P2 varied a seed OpenCV does not use. @sec-two-view-disagree takes each apart
+with the test that found its cause; `ledger.md` has the numbers.
 
-@tbl-twoview-results and @fig-baseline give the errors against ground truth per frame gap. KITTI's ground truth limits what can
-be read from them: at gap 8 its own epipolar residual is of the size of the rotation errors (ledger.md, smoke run 2),
-so these are upper bounds.
+@tbl-twoview-results and @fig-baseline give the errors against ground truth per frame gap. KITTI's ground truth limits
+what can be read from them: at gap 8 its own epipolar residual is of the size of the rotation errors (ledger.md, smoke
+run 2), so these are upper bounds.
 
 | | KITTI 1 | KITTI 2 | KITTI 4 | KITTI 8 | KITTI 16 | EuRoC 1 | EuRoC 4 | EuRoC 16 | EuRoC 32 |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
@@ -622,11 +781,11 @@ gap; filled markers the course's eight-point RANSAC, open markers OpenCV's five-
 EuRoC. The EuRoC points at the shortest baselines are the near-rotation failure of
 @sec-pure-rotation.](figures/baseline.png){#fig-baseline}
 
-The two estimators trade places. On KITTI at short gaps the course's refit has the smaller direction error
-({{< var ch09.et_c_kitti_1 >}}° against {{< var ch09.et_cv_kitti_1 >}}° at gap 1); on EuRoC at gaps 4 and 16 OpenCV's
-does ({{< var ch09.et_cv_euroc_16 >}}° against {{< var ch09.et_c_euroc_16 >}}° at gap 16). The per-pair errors spread widely, and on KITTI
-the differences are near the smallest paired difference that the answerability estimate in `validate.py` says twenty
-pairs per cell can resolve, so this data does not rank the two estimators in general.
+The two estimators trade places. On KITTI at short gaps the course's refit has the smaller direction error ({{< var
+ch09.et_c_kitti_1 >}}° against {{< var ch09.et_cv_kitti_1 >}}° at gap 1); on EuRoC at gaps 4 and 16 OpenCV's does ({{<
+var ch09.et_cv_euroc_16 >}}° against {{< var ch09.et_c_euroc_16 >}}° at gap 16). The per-pair errors spread widely, and
+on KITTI the differences are near the smallest paired difference that the answerability estimate in `validate.py` says
+twenty pairs per cell can resolve, so this data does not rank the two estimators in general.
 
 ### Your turn: `exercise.py`
 
@@ -663,3 +822,15 @@ product in @eq-eight-row; if nothing agrees, at the undoing of the normalisation
    below 2 px, $R_H$ above 0.45) marks, then compute both. What would a front end do with a pair it flags?
 6. Replace the course's inlier test (both point-to-line distances within 1 px) with a Sampson distance within 1 px and
    rerun check C1 on the smoke set. Does the course's RANSAC move closer to OpenCV's, and on which dataset?
+
+## Where this stops
+
+The assumption that breaks first is that each pair stands alone. A trajectory chained from pairs inherits every pair's
+direction error and a new unknown scale at each step, and near a pure rotation the direction is noise that neither
+flag catches every time (@sec-pure-rotation). Chapter 10 (@sec-visual-odometry) tracks each frame against a map of
+points kept over many frames with the PnP of @sec-pnp, so the map carries the scale and a frame that only turned
+still has points with depth to fix its pose. The closest source read for this chapter is Gao and Zhang's first visual
+odometry lecture, which derives the same constraint, decomposition, triangulation and PnP and runs each on one pair of
+images [@gao2021slam, pdf pp. 159-180]; this chapter runs them on {{< var ch09.n_pairs >}} pairs against ground truth
+and a lidar, and shows that a pure rotation does not give the zero $E$ that lecture describes but a confident
+translation fitted to noise.
