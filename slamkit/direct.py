@@ -204,7 +204,7 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
     """Sparse direct alignment (eq-direct-cost): the pose T21 and the brightness (a, b) that make the current image
     I2 at the projections of the points (pixels u of I1 with depths z, each spread over pattern) match e^a I1 + b.
     Gauss-Newton with a Huber kernel at k grey levels (IRLS), coarse to fine over levels + 1 pyramid levels; within
-    a level, a step that raises the robust cost is undone and the level ends (Gao's rule), and it also ends when the
+    a level, a step that raises the robust cost is undone and the level ends (Gao's code keeps that step instead; chapter 11, exercise 6), and it also ends when the
     step is below tol. method 'fc' takes the Jacobian from the current image at the warped points (eq-direct-jac-fc),
     'ic' from the reference image at the reference points, computed once per level (eq-direct-jac-ic). brightness
     False fixes (a, b). Returns T21, (a, b) and a dict: iterations per level, the RMS and the share of residuals
