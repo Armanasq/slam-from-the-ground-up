@@ -129,3 +129,12 @@ def test_first_order_covariance_matches_monte_carlo_on_a_straight_line():
     d = np.array([lie.log_se3(np.linalg.inv(Tn) @ t) for t in T])
     i = [0, 2, 4]
     assert np.allclose(np.cov(d.T)[np.ix_(i, i)], S[np.ix_(i, i)], rtol=0.1, atol=1e-9)
+
+
+def test_coefficients_are_even_in_the_angle():
+    # chapter 13 found _A/_B wrong for negative angles: the closed-form branch tested th, not |th|
+    from slamkit import lie
+    th = np.array([-3.0, -0.5, -1e-6, 1e-6, 0.5, 3.0])
+    for f in (lie._A, lie._B, lie._C, lie._D):
+        assert np.allclose(f(th), f(-th), rtol=1e-12, atol=0)
+    assert np.isclose(lie._A(-0.5), np.sin(0.5) / 0.5, rtol=1e-14)

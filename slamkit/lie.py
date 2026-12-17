@@ -41,7 +41,7 @@ def vee(W):
 def _coef(th, closed, taylor):
     """closed(th) above SERIES_BELOW, else the series sum taylor[k] th^(2k). Works on arrays."""
     th = np.asarray(th, float)
-    big = th >= SERIES_BELOW
+    big = np.abs(th) >= SERIES_BELOW          # A, B, C, D are even in th
     return np.where(big, closed(np.where(big, th, 1.0)), polyval(th * th, taylor))
 
 
