@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>14&nbsp; Outliers and robust back ends – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/18-imu/index.html" rel="next">
+<link href="../../chapters/13-factor-graphs/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/12-bundle-adjustment/index.html">Back end and full SLAM</a></li><li class="breadcrumb-item"><a href="../../chapters/14-robust-backends/index.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-slam-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-direct-methods/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Direct and semi-direct methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Back end and full SLAM</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-bundle-adjustment/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Bundle adjustment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-factor-graphs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-robust-backends/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-certificates/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-robust-sources" id="toc-sec-robust-sources" class="nav-link active" data-scroll-target="#sec-robust-sources"><span class="header-section-number">14.1</span> Where false loop closures come from</a></li>
+  <li><a href="#sec-robust-fold" id="toc-sec-robust-fold" class="nav-link" data-scroll-target="#sec-robust-fold"><span class="header-section-number">14.2</span> One false loop closure, nine back ends</a></li>
+  <li><a href="#sec-robust-mest" id="toc-sec-robust-mest" class="nav-link" data-scroll-target="#sec-robust-mest"><span class="header-section-number">14.3</span> M-estimators and their outlier process</a></li>
+  <li><a href="#sec-robust-sc-dcs" id="toc-sec-robust-sc-dcs" class="nav-link" data-scroll-target="#sec-robust-sc-dcs"><span class="header-section-number">14.4</span> Switchable constraints and dynamic covariance scaling</a></li>
+  <li><a href="#sec-robust-gnc" id="toc-sec-robust-gnc" class="nav-link" data-scroll-target="#sec-robust-gnc"><span class="header-section-number">14.5</span> Graduated non-convexity</a></li>
+  <li><a href="#sec-robust-pcm" id="toc-sec-robust-pcm" class="nav-link" data-scroll-target="#sec-robust-pcm"><span class="header-section-number">14.6</span> Pairwise consistency maximisation</a></li>
+  <li><a href="#sec-robust-sweep" id="toc-sec-robust-sweep" class="nav-link" data-scroll-target="#sec-robust-sweep"><span class="header-section-number">14.7</span> Sweeping the share of false loop closures</a></li>
+  <li><a href="#sec-robust-init" id="toc-sec-robust-init" class="nav-link" data-scroll-target="#sec-robust-init"><span class="header-section-number">14.8</span> What the start does</a></li>
+  <li><a href="#sec-robust-lab" id="toc-sec-robust-lab" class="nav-link" data-scroll-target="#sec-robust-lab"><span class="header-section-number">14.9</span> Lab</a></li>
+  <li><a href="#sec-robust-disagree" id="toc-sec-robust-disagree" class="nav-link" data-scroll-target="#sec-robust-disagree"><span class="header-section-number">14.10</span> When your numbers disagree</a></li>
+  <li><a href="#sec-robust-stops" id="toc-sec-robust-stops" class="nav-link" data-scroll-target="#sec-robust-stops"><span class="header-section-number">14.11</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">14.12</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/14-robust-backends/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/12-bundle-adjustment/index.html">Back end and full SLAM</a></li><li class="breadcrumb-item"><a href="../../chapters/14-robust-backends/index.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-robust-backends" class="quarto-section-identifier"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Checks: open failed checks: P1, P2, P3, P1b. See the lab section (<a href="#sec-robust-lab" class="quarto-xref"><span>Section 14.9</span></a>) and <code>ledger.md</code>; each failure has a test that found its cause. P1 and P1b fail because switchable constraints with <span class="math inline">\(\Xi = 1\)</span> have their own, many-minimum optimum on M3500, away from the least-squares one, with or without false closures. P2 fails at a few ratios on intel because GNC-TLS keeps one or two false closures, once because the truncated cost prefers it and once because the continuation went wrong. P3 fails at 70 % because 1832 rejected closures still pull DCS by up to 0.25 m. The failed checks stay failed until the course owner decides on them.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>say where false loop closures come from, and why a group of them that agree with each other is harder to catch than the same number scattered at random</li>
+<li>derive the switchable-constraint cost with the switch eliminated, show that it is Geman-McClure, and say what the factor 2 in dynamic covariance scaling changes</li>
+<li>write the GNC weight updates for Geman-McClure and truncated least squares and run the continuation</li>
+<li>build the pairwise-consistency statistic of two loop closures with the covariance of the odometry they share, and pick a maximum clique</li>
+<li>inject false loop closures at a known rate and measure each method’s rejection precision and recall and its distance from the outlier-free answer, and tell a method that fails from a start that fails it</li>
+</ul>
+</div>
+</div>
+<p>Prerequisites: robust kernels and IRLS (<a href="../05-batch-estimation/index.html#sec-robust" class="quarto-xref"><span>Section 5.8</span></a>), the pose graph and the g2o files (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>), the adjoint and <span class="math inline">\(\operatorname{Exp}\)</span> on SE(2) and SE(3) (<a href="../03-lie-groups/index.html#sec-conventions" class="quarto-xref"><span>Section 3.3</span></a>), and the chi-square gate (<a href="../06-slam-2d/index.html#sec-assoc" class="quarto-xref"><span>Section 6.4</span></a>). If the IRLS weight <span class="math inline">\(w(u) = \rho'(u)/u\)</span> is unfamiliar, reread <a href="../05-batch-estimation/index.html#sec-robust" class="quarto-xref"><span>Section 5.8</span></a> first: every method below is a rule for that weight.</p>
+<p><a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a> added one false loop closure to the KITTI 00 pose graph and watched least squares fold the trajectory. Geman-McClure, started from dead reckoning, rejected the true loop closures along with the false one, and Huber on every block down-weighted a true closure between the same pair of poses. <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a> then opened the solver. Here the false loop closure is the problem, and five answers to it are built and measured: M-estimators on the loop closures, switchable constraints, dynamic covariance scaling (DCS), graduated non-convexity (GNC) and pairwise consistency maximisation (PCM). The false closures are injected into three pose graphs at known rates from 1 % to 70 %, so every rejection is scored against the truth. The code is <code>slamkit/robust.py</code>, built on <code>slamkit/opt.py</code> and <code>slamkit/graph.py</code>.</p>
+<section id="sec-robust-sources" class="level2 page-columns page-full" data-number="14.1">
+<h2 data-number="14.1" class="anchored" data-anchor-id="sec-robust-sources"><span class="header-section-number">14.1</span> Where false loop closures come from</h2>
+<p>A loop closure is a claim that the robot has been here before, with a relative pose and a covariance. The front end that makes the claim can be wrong for reasons the back end never sees: two places that look alike (perceptual aliasing: identical corridors, repeated shelving, a row of parked cars), objects that moved between the two visits, and failing or miscalibrated sensors <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;92)</span>. Whatever the cause, the back end receives a relative pose with a confident covariance, in the same form as a correct one.</p>
+<div class="no-row-height column-margin column-container"></div><p>How the errors are spread matters more than why they happen. A matcher fooled once produces a closure between two unrelated places, inconsistent with everything else in the graph. A matcher fooled by a long repeated structure produces a run of closures along two stretches of the route, each one consistent with its neighbours and with the odometry between them. Sünderhauf and Protzel tested both, as random and as grouped outliers <span class="citation" data-cites="sunderhauf2012switchable">(<a href="../../references.html#ref-sunderhauf2012switchable" role="doc-biblioref">Sünderhauf and Protzel 2012</a>, pdf p.&nbsp;3)</span>, and the lab here does the same. A group of twenty false closures that agree with each other is a second hypothesis about where the robot was, and every method below that looks for agreement will be tempted by it.</p>
+</section>
+<section id="sec-robust-fold" class="level2" data-number="14.2">
+<h2 data-number="14.2" class="anchored" data-anchor-id="sec-robust-fold"><span class="header-section-number">14.2</span> One false loop closure, nine back ends</h2>
+<p>The lab graph is chapter 05’s: KITTI 00 thinned to every 10th pose (455 keyframes), with odometry and 82 loop closures generated from the ground truth with known noise by <code>opt.kitti_pose_graph</code>. There is no visual or lidar front end in it, so the noise model is exact, and the outlier-free optimum <span class="math inline">\(X^\star\)</span> is the reference every method is measured against. Dead reckoning, the odometry composed from the first pose, is 11.2 m RMS from the ground truth; <span class="math inline">\(X^\star\)</span> is 1.93 m. One false loop closure joins keyframes 91 and 273, 250 m apart, with an identity measurement and the information of a true closure, and every method starts from dead reckoning.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Dead reckoning is 11.2 m from the ground truth, so at the start every true loop closure has a residual of metres, as large as the false one’s. Before reading the table, write down which of the nine back ends you expect to reject the false closure and still end near <span class="math inline">\(X^\star\)</span>, and which reject everything.</p>
+</div>
+</div>
+<div id="tbl-robust-fold" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-robust-fold-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;14.1: One false loop closure on KITTI 00, every method from dead reckoning. Distance is the RMS position difference from <span class="math inline">\(X^\star\)</span>; a loop closure counts as rejected when its <span class="math inline">\(\chi^2\)</span> at the answer exceeds <span class="math inline">\(\chi^2_6(0.99)\)</span>.
+</figcaption>
+<div aria-describedby="tbl-robust-fold-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 27%">
+<col style="width: 36%">
+<col style="width: 36%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>back end</th>
+<th style="text-align: right;">distance from <span class="math inline">\(X^\star\)</span> (m)</th>
+<th style="text-align: right;">true loop closures rejected</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>least squares</td>
+<td style="text-align: right;"><p>1.3e+02</p></td>
+<td style="text-align: right;"><p>32</p></td>
+</tr>
+<tr class="even">
+<td>Huber</td>
+<td style="text-align: right;"><p>41</p></td>
+<td style="text-align: right;"><p>13</p></td>
+</tr>
+<tr class="odd">
+<td>Cauchy</td>
+<td style="text-align: right;"><p>0.44</p></td>
+<td style="text-align: right;"><p>3</p></td>
+</tr>
+<tr class="even">
+<td>Geman-McClure, <span class="math inline">\(c^2 = 1\)</span></td>
+<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;"><p>82</p></td>
+</tr>
+<tr class="odd">
+<td>DCS, <span class="math inline">\(\Phi = 1\)</span></td>
+<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;"><p>82</p></td>
+</tr>
+<tr class="even">
+<td>switchable constraints, <span class="math inline">\(\Xi = 1\)</span></td>
+<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;"><p>82</p></td>
+</tr>
+<tr class="odd">
+<td>GNC, Geman-McClure</td>
+<td style="text-align: right;"><p>0.66</p></td>
+<td style="text-align: right;"><p>4</p></td>
+</tr>
+<tr class="even">
+<td>GNC, truncated least squares</td>
+<td style="text-align: right;"><p>0.94</p></td>
+<td style="text-align: right;"><p>3</p></td>
+</tr>
+<tr class="odd">
+<td>PCM, then least squares</td>
+<td style="text-align: right;"><p>0.94</p></td>
+<td style="text-align: right;"><p>4</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Least squares folds the map onto the false closure and ends 1.3e+02 m from <span class="math inline">\(X^\star\)</span>; the pull is strong enough that 32 true closures end above the gate as well. Huber limits the pull without removing it. Cauchy, whose influence falls as <span class="math inline">\(1/u\)</span>, ends 0.44 m away. Geman-McClure, DCS and switchable constraints reject the false closure and every true one (82 of 82), and stay where dead reckoning left them, 11 m from <span class="math inline">\(X^\star\)</span>. That is <a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a>’s failure in all three forms of one cost: K2 shows that switchable constraints and Geman-McClure are the same method, and DCS’s factor 2 cannot help when every true closure starts far outside <span class="math inline">\(\Phi\)</span>. From dead reckoning the true closures look as wrong as the false one.</p>
+<p>GNC with either kernel and PCM reject the false closure and keep almost every true one. They end 0.66, 0.94 and 0.94 m from <span class="math inline">\(X^\star\)</span>, and the false closure is not the cause: each rejects a few true closures (3 for GNC-TLS), and a graph held together by 82 loop closures moves when a few go. Even at <span class="math inline">\(X^\star\)</span>, 2.4 % of the true closures exceed <span class="math inline">\(\chi^2_6(0.99)\)</span>, as a 99 % gate must let a few correct measurements fail, and a rejection rule at that gate throws them away whatever the method. The sweep below therefore reports two distances: from <span class="math inline">\(X^\star\)</span>, and from the answer the same method gives without false closures.</p>
+<div id="fig-robust-fold" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-fold-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/fold.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-fold-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.1: One false loop closure (red) on KITTI 00, nine back ends from dead reckoning; grey is the ground truth. Least squares folds the map onto the false closure. Geman-McClure, DCS and switchable constraints do not fold it, but they reject the true closures as well and are left with the drift of dead reckoning. The two GNC variants and PCM end within 0.94 m of <span class="math inline">\(X^\star\)</span>, the share of the few true closures they drop.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-robust-mest" class="level2 page-columns page-full" data-number="14.3">
+<h2 data-number="14.3" class="anchored" data-anchor-id="sec-robust-mest"><span class="header-section-number">14.3</span> M-estimators and their outlier process</h2>
+<p><a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a> wrote a robust cost <span class="math inline">\(\tfrac12 \sum_k \rho(u_k)\)</span> over blocks with Mahalanobis norm <span class="math inline">\(u_k = \lVert L_k r_k \rVert\)</span> and minimised it by iteratively reweighted least squares, with weight <span class="math inline">\(w(u) = \rho'(u)/u\)</span> (<a href="../05-batch-estimation/index.html#eq-irls" class="quarto-xref">Equation&nbsp;<span>5.9</span></a>) and the Huber, Cauchy and Geman-McClure kernels of <a href="../05-batch-estimation/index.html#eq-kernels" class="quarto-xref">Equation&nbsp;<span>5.10</span></a>. Two changes make those kernels into a pose-graph back end. First, they act on the loop closures only. Odometry is trusted, because without it there is no spanning tree to hold the graph together and nothing to judge the loop closures against; the Handbook calls it the odometry backbone and points out that every method in this chapter assumes it <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;112)</span>. Second, a rejection rule: here a loop closure is rejected when its <span class="math inline">\(\chi^2 = u^2\)</span> at the final estimate exceeds <span class="math inline">\(\chi^2_d(0.99)\)</span>, with <span class="math inline">\(d\)</span> = 3 or 6. Every kernel’s weight falls monotonically with <span class="math inline">\(\chi^2\)</span>, so this is a threshold on the final weight.</p>
+<div class="no-row-height column-margin column-container"></div><p>Black and Rangarajan’s duality turns a kernel into a weighted least-squares problem with one extra unknown per block. For a kernel that meets their conditions there is a penalty <span class="math inline">\(\Phi(w)\)</span>, the outlier process, such that</p>
+<p><span id="eq-robust-br"><span class="math display">\[
+\rho(u) = \min_{w \in [0, 1]} \tfrac12\, w\, u^2 + \Phi(w)
+\tag{14.1}\]</span></span></p>
+<p><span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;106 to 108)</span>. The weight is now a variable, and the minimisation over <span class="math inline">\(w\)</span> for fixed <span class="math inline">\(u\)</span> returns the IRLS weight. For Geman-McClure with scale <span class="math inline">\(c\)</span>, <span class="math inline">\(\rho = \tfrac{c^2}{2}\, u^2 / (c^2 + u^2)\)</span>, the outlier process is</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-robust-gm-process"><span class="math display">\[
+\Phi_{\mathrm{GM}}(w) = \tfrac{c^2}{2}\left(\sqrt{w} - 1\right)^2 ,
+\tag{14.2}\]</span></span></p>
+<p>because setting the derivative of <span class="math inline">\(\tfrac12 w u^2 + \Phi_{\mathrm{GM}}\)</span> to zero gives <span class="math inline">\(\sqrt w = c^2 / (c^2 + u^2)\)</span>, the Geman-McClure weight, and putting it back gives <span class="math inline">\(\rho\)</span> (<code>tests/test_robust.py</code> checks both by brute-force minimisation over <span class="math inline">\(w\)</span>). Truncated least squares, <span class="math inline">\(\rho = \tfrac12 \min(u^2, \bar c^2)\)</span>, has <span class="math inline">\(\Phi_{\mathrm{TLS}}(w) = \tfrac12 (1 - w)\, \bar c^2\)</span> and a weight that is 1 or 0. The duality is what makes the next two methods readable: each adds a weight variable with a penalty, and each turns out to be a kernel.</p>
+</section>
+<section id="sec-robust-sc-dcs" class="level2 page-columns page-full" data-number="14.4">
+<h2 data-number="14.4" class="anchored" data-anchor-id="sec-robust-sc-dcs"><span class="header-section-number">14.4</span> Switchable constraints and dynamic covariance scaling</h2>
+<p>Sünderhauf and Protzel let the optimiser decide which loop closures to believe. Each loop closure <span class="math inline">\(k\)</span> gets a switch <span class="math inline">\(s_k\)</span> that multiplies its residual, and a prior that pulls the switch towards 1 <span class="citation" data-cites="sunderhauf2012switchable">(<a href="../../references.html#ref-sunderhauf2012switchable" role="doc-biblioref">Sünderhauf and Protzel 2012</a>, pdf p.&nbsp;2, eq. 1)</span>. With the linear switch function they use and <span class="math inline">\(\Phi = \Xi^{-1}\)</span> the inverse of the switch prior’s variance, the cost of one loop closure is</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-robust-sc"><span class="math display">\[
+\tfrac12 \left[ s^2 \chi^2 + \Phi (1 - s)^2 \right], \qquad s \in [0, 1] .
+\tag{14.3}\]</span></span></p>
+<p>Compare the second term with <a href="#eq-robust-gm-process" class="quarto-xref">Equation&nbsp;<span>14.2</span></a> at <span class="math inline">\(w = s^2\)</span>, <span class="math inline">\(c^2 = \Phi\)</span>: it is the Geman-McClure outlier process. So switchable constraints are Geman-McClure with <span class="math inline">\(c^2 = \Phi\)</span>, and the switch is the square root of its weight. Eliminating <span class="math inline">\(s\)</span> shows it directly: the cost is quadratic in <span class="math inline">\(s\)</span>, its minimum is at</p>
+<p><span id="eq-robust-sc-elim"><span class="math display">\[
+s^\star = \frac{\Phi}{\Phi + \chi^2} \in (0, 1], \qquad
+\tfrac12 \left[ s^{\star 2} \chi^2 + \Phi (1 - s^\star)^2 \right] = \frac{\Phi}{2}\, \frac{\chi^2}{\Phi + \chi^2} ,
+\tag{14.4}\]</span></span></p>
+<p>which is <span class="math inline">\(\rho_{\mathrm{GM}}\)</span> with <span class="math inline">\(c^2 = \Phi\)</span>. The paper’s experiments set <span class="math inline">\(\Xi = 1\)</span> <span class="citation" data-cites="sunderhauf2012switchable">(<a href="../../references.html#ref-sunderhauf2012switchable" role="doc-biblioref">Sünderhauf and Protzel 2012</a>, pdf p.&nbsp;4)</span>, so <span class="math inline">\(\Phi = 1\)</span>. The two formulations differ only in what the solver iterates on: switchable constraints add one unknown per loop closure and let Levenberg-Marquardt find <span class="math inline">\(s\)</span>, IRLS computes <span class="math inline">\(s^\star\)</span> in closed form every iteration. Check K2 in the lab starts switchable constraints at the Geman-McClure answer with <span class="math inline">\(s = s^\star\)</span> and confirms that they stay there.</p>
+<div class="no-row-height column-margin column-container"></div><p>Agarwal et al.&nbsp;made the same elimination and arrived at dynamic covariance scaling. Their stationary point is <span class="math inline">\(s = \Phi / (\Phi + \chi^2)\)</span> <span class="citation" data-cites="agarwal2013dcs">(<a href="../../references.html#ref-agarwal2013dcs" role="doc-biblioref">Agarwal et al. 2013</a>, pdf p.&nbsp;3, eq. 8)</span>, <a href="#eq-robust-sc-elim" class="quarto-xref">Equation&nbsp;<span>14.4</span></a>. They then bound <span class="math inline">\(\chi^2\)</span> over the solutions the optimiser can reach and choose, within the interval that bound allows, the value</p>
+<p><span id="eq-robust-dcs"><span class="math display">\[
+s = \min\!\left(1, \frac{2\Phi}{\Phi + \chi^2}\right)
+\tag{14.5}\]</span></span></p>
+<p><span class="citation" data-cites="agarwal2013dcs">(<a href="../../references.html#ref-agarwal2013dcs" role="doc-biblioref">Agarwal et al. 2013</a>, pdf p.&nbsp;3, eq. 15)</span>, and they suggest <span class="math inline">\(\Phi = 1\)</span> <span class="citation" data-cites="agarwal2013dcs">(<a href="../../references.html#ref-agarwal2013dcs" role="doc-biblioref">Agarwal et al. 2013</a>, pdf p.&nbsp;4)</span>. That is twice the stationary switch. Used as a weight <span class="math inline">\(w = s^2\)</span>, DCS leaves every loop closure with <span class="math inline">\(\chi^2 \le \Phi\)</span> at full weight, and for large <span class="math inline">\(\chi^2\)</span> its weight <span class="math inline">\(4\Phi^2/\chi^4\)</span> is that of Geman-McClure with <span class="math inline">\(c^2 = 2\Phi\)</span>. The paper calls the two weight functions similar <span class="citation" data-cites="agarwal2013dcs">(<a href="../../references.html#ref-agarwal2013dcs" role="doc-biblioref">Agarwal et al. 2013</a>, pdf p.&nbsp;3)</span>; the Handbook says that IRLS with the Geman-McClure weight leads to DCS <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;109)</span>. Both statements hold for the stationary switch and not for <a href="#eq-robust-dcs" class="quarto-xref">Equation&nbsp;<span>14.5</span></a>, which differs from it by the factor 2 and the cap. The course follows <a href="#eq-robust-dcs" class="quarto-xref">Equation&nbsp;<span>14.5</span></a>, the published method and the one GTSAM implements. As a kernel, the weight <span class="math inline">\(s^2\)</span> integrates to</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-robust-dcs-rho"><span class="math display">\[
+\rho_{\mathrm{DCS}}(u) = \begin{cases} \tfrac12 u^2 &amp; u^2 \le \Phi \\[2pt]
+\tfrac32 \Phi - \dfrac{2\Phi^2}{\Phi + u^2} &amp; u^2 &gt; \Phi \end{cases}
+\tag{14.6}\]</span></span></p>
+<p>which is continuous at <span class="math inline">\(u^2 = \Phi\)</span> and bounded by <span class="math inline">\(\tfrac32 \Phi\)</span>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/robust.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/robust.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dcs_scale(chi2, phi):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Dynamic covariance scaling: s = min(1, 2 Phi / (Phi + chi2)); the residual is multiplied by s. # eq-robust-dcs"""</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.minimum(<span class="fl">1.0</span>, <span class="fl">2.0</span> <span class="op">*</span> phi <span class="op">/</span> (phi <span class="op">+</span> chi2))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>GTSAM 4.2 has the same weight, but its <code>DCS::loss</code> returns <span class="math inline">\(\Phi \chi^2 / (\Phi + \chi^2)\)</span>, the switch-eliminated cost of <a href="#eq-robust-sc-elim" class="quarto-xref">Equation&nbsp;<span>14.4</span></a> without the <span class="math inline">\(\tfrac12\)</span> (<code>LossFunctions.cpp</code>, lines 353 to 372 <span class="citation" data-cites="gtsam42loss">(<a href="../../references.html#ref-gtsam42loss" role="doc-biblioref">Dellaert and GTSAM contributors 2023a</a>)</span>). The two do not belong to one cost: in GTSAM’s convention, where least squares has loss <span class="math inline">\(\tfrac12 e^2\)</span> and weight 1, that loss implies the weight <span class="math inline">\(2\Phi^2/(\Phi + e^2)^2\)</span>, half of DCS’s in the tail. GTSAM’s optimisers step with the weight and judge progress with the loss, so near a decision they compare costs of a function whose gradient they are not following. <code>tests/test_robust.py</code> records it. Check G2 in the lab shows that it does not move GTSAM away from slamkit’s DCS answer on KITTI 00, where both stop on the weight.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gtsam42loss" class="csl-entry" role="listitem">
+Dellaert, Frank, and GTSAM contributors. 2023a. <em><span>GTSAM</span> 4.2.0 Source: Gtsam/Linear/LossFunctions.cpp</em>. <a href="https://github.com/borglab/gtsam/blob/4.2.0/gtsam/linear/LossFunctions.cpp">https://github.com/borglab/gtsam/blob/4.2.0/gtsam/linear/LossFunctions.cpp</a>.
+</div></div><div id="fig-robust-kernels" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-kernels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/kernels.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-kernels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.2: Left and middle: cost <span class="math inline">\(\rho(u)\)</span> and IRLS weight <span class="math inline">\(w(u)\)</span> against the Mahalanobis norm <span class="math inline">\(u\)</span> of a 3-dof block (intel, M3500), with Huber and Cauchy at <span class="math inline">\(\sqrt{\chi^2_3(0.95)}\)</span>, Geman-McClure with <span class="math inline">\(c = 1\)</span> (the switch-eliminated SC cost) and DCS with <span class="math inline">\(\Phi = 1\)</span> (four times the Geman-McClure weight in the tail, 1 below <span class="math inline">\(u^2 = \Phi\)</span>). Right: the GNC weights at several values of <span class="math inline">\(\mu\)</span>. The dotted line is the rejection gate <span class="math inline">\(\sqrt{\chi^2_3(0.99)}\)</span>.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-robust-gnc" class="level2 page-columns page-full" data-number="14.5">
+<h2 data-number="14.5" class="anchored" data-anchor-id="sec-robust-gnc"><span class="header-section-number">14.5</span> Graduated non-convexity</h2>
+<p>A bounded kernel discards the information it needs to find its own basin. From dead reckoning the true loop closures are as far off as the false ones, so a redescending kernel cannot tell them apart and drops both, which is the failure <a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a> measured. Graduated non-convexity starts from a surrogate cost that is convex, or nearly so, and makes it less convex step by step until it is the kernel wanted <span class="citation" data-cites="yang2020gnc">(<a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">Yang et al. 2020</a>, pdf p.&nbsp;3)</span>. Each step starts from the previous answer, so the estimate is carried along while the kernel sharpens.</p>
+<div class="no-row-height column-margin column-container"></div><p>Yang et al.&nbsp;write the surrogate with a control parameter <span class="math inline">\(\mu\)</span> and solve each stage through its outlier process <span class="citation" data-cites="yang2020gnc">(<a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">Yang et al. 2020</a>, pdf p.&nbsp;4, eqs. 8 to 14)</span>. Alternate two updates: with the weights fixed, solve the weighted least-squares problem for the poses; with the poses fixed, the weights have a closed form. For the Geman-McClure surrogate, which is quadratic as <span class="math inline">\(\mu \to \infty\)</span> and Geman-McClure at <span class="math inline">\(\mu = 1\)</span>,</p>
+<p><span id="eq-robust-gnc-gm"><span class="math display">\[
+w = \left(\frac{\mu \bar c^2}{\chi^2 + \mu \bar c^2}\right)^2 ,
+\tag{14.7}\]</span></span></p>
+<p>and for the truncated-least-squares surrogate, convex as <span class="math inline">\(\mu \to 0\)</span> and truncated least squares as <span class="math inline">\(\mu \to \infty\)</span>,</p>
+<p><span id="eq-robust-gnc-tls"><span class="math display">\[
+w = \begin{cases}
+1 &amp; \chi^2 \le \dfrac{\mu}{\mu + 1}\, \bar c^2 \\[4pt]
+\sqrt{\dfrac{\bar c^2 \mu (\mu + 1)}{\chi^2}} - \mu &amp; \text{between} \\[4pt]
+0 &amp; \chi^2 \ge \dfrac{\mu + 1}{\mu}\, \bar c^2
+\end{cases}
+\tag{14.8}\]</span></span></p>
+<p><span class="citation" data-cites="yang2020gnc">(<a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">Yang et al. 2020</a>, pdf p.&nbsp;4, eqs. 12 and 14)</span>, with <span class="math inline">\(\bar c^2 = \chi^2_d(0.99)\)</span>, GTSAM’s default. <span class="math inline">\(\mu\)</span> starts at <span class="math inline">\(2\chi^2_{\max}/\bar c^2\)</span> for Geman-McClure and <span class="math inline">\(\bar c^2 / (2\chi^2_{\max} - \bar c^2)\)</span> for truncated least squares <span class="citation" data-cites="yang2020gnc">(<a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">Yang et al. 2020</a>, pdf p.&nbsp;4, Remark 5)</span>, and moves by a factor 1.4 per stage, down for Geman-McClure until it reaches 1, up for truncated least squares until the weights are 0 or 1.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/robust.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/robust.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    r2 <span class="op">=</span> np.asarray(r2, <span class="bu">float</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> loss <span class="op">==</span> <span class="st">"gm"</span>:</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (mu <span class="op">*</span> c2 <span class="op">/</span> (r2 <span class="op">+</span> mu <span class="op">*</span> c2)) <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.sqrt(c2 <span class="op">*</span> mu <span class="op">*</span> (mu <span class="op">+</span> <span class="dv">1</span>) <span class="op">/</span> np.maximum(r2, <span class="fl">1e-300</span>)) <span class="op">-</span> mu</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.where(r2 <span class="op">&gt;=</span> (mu <span class="op">+</span> <span class="dv">1</span>) <span class="op">/</span> mu <span class="op">*</span> c2, <span class="fl">0.0</span>, np.where(r2 <span class="op">&lt;=</span> mu <span class="op">/</span> (mu <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> c2, <span class="fl">1.0</span>, np.clip(w, <span class="fl">0.0</span>, <span class="fl">1.0</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Yang et al.&nbsp;solve the variable update with a certifiably optimal solver, SE-Sync for pose graphs, and use the previous solution as the start <span class="citation" data-cites="yang2020gnc">(<a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">Yang et al. 2020</a>, pdf p.&nbsp;3)</span>. <code>robust.gnc</code> solves it with Levenberg-Marquardt, a local method, from the previous answer. GTSAM 4.2’s <code>GncOptimizer</code> makes two different choices: every variable update starts from the initial values rather than the previous answer, and <span class="math inline">\(\mu\)</span> is set from the residuals at the initial values rather than after the first solve (<code>GncOptimizer.h</code>, lines 188 to 190, 239, 285 and 299 <span class="citation" data-cites="gtsam42gnc">(<a href="../../references.html#ref-gtsam42gnc" role="doc-biblioref">Dellaert and GTSAM contributors 2023b</a>)</span>). With <code>warm=False</code> slamkit does the same, and check G1 compares that form with <code>GncLMOptimizer</code> itself. The initialisation study in <a href="#sec-robust-init" class="quarto-xref"><span>Section 14.8</span></a> runs both forms.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gtsam42gnc" class="csl-entry" role="listitem">
+Dellaert, Frank, and GTSAM contributors. 2023b. <em><span>GTSAM</span> 4.2.0 Source: Gtsam/Nonlinear/GncOptimizer.h and GncParams.h</em>. <a href="https://github.com/borglab/gtsam/blob/4.2.0/gtsam/nonlinear/GncOptimizer.h">https://github.com/borglab/gtsam/blob/4.2.0/gtsam/nonlinear/GncOptimizer.h</a>.
+</div></div><section id="sec-robust-hand" class="level3">
+<h3 class="anchored" data-anchor-id="sec-robust-hand">One loop closure by hand</h3>
+<p>Take one SE(2) loop closure with residual <span class="math inline">\(r = (0.4\ \mathrm{m}, 0.3\ \mathrm{m}, 0.02\ \mathrm{rad})\)</span> and standard deviations 0.2 m, 0.2 m and 0.05 rad, so <span class="math inline">\(L = \operatorname{diag}(5, 5, 20)\)</span>. Then</p>
+<p><span class="math display">\[
+\chi^2 = (5 \cdot 0.4)^2 + (5 \cdot 0.3)^2 + (20 \cdot 0.02)^2 = 4 + 2.25 + 0.16 = 6.41 ,
+\]</span></p>
+<p>below the gate <span class="math inline">\(\chi^2_3(0.99) = 11.34\)</span>, so the rejection rule keeps it. With <span class="math inline">\(\Phi = 1\)</span>, <a href="#eq-robust-dcs" class="quarto-xref">Equation&nbsp;<span>14.5</span></a> gives <span class="math inline">\(s = \min(1, 2/7.41) = 0.2699\)</span>, and the closure enters the next solve with <span class="math inline">\(s^2 = 0.0728\)</span> of its information. The stationary switch of <a href="#eq-robust-sc-elim" class="quarto-xref">Equation&nbsp;<span>14.4</span></a> is <span class="math inline">\(s^\star = 1/7.41 = 0.1350\)</span>, so switchable constraints (and Geman-McClure with <span class="math inline">\(c^2 = 1\)</span>) give it <span class="math inline">\(s^{\star 2} = 0.0182\)</span>, a quarter of the DCS weight, as the factor 2 predicts. GNC at <span class="math inline">\(\mu = 1\)</span> treats it differently. For truncated least squares the band of <a href="#eq-robust-gnc-tls" class="quarto-xref">Equation&nbsp;<span>14.8</span></a> runs from <span class="math inline">\(\tfrac12 \cdot 11.34 = 5.67\)</span> to <span class="math inline">\(2 \cdot 11.34 = 22.69\)</span>, so the weight is <span class="math inline">\(\sqrt{11.34 \cdot 2 / 6.41} - 1 = 0.8814\)</span>; for Geman-McClure, <a href="#eq-robust-gnc-gm" class="quarto-xref">Equation&nbsp;<span>14.7</span></a> gives <span class="math inline">\((11.34/17.75)^2 = 0.4083\)</span>. A closure that the gate accepts thus keeps 7 % of its information under DCS and 2 % under switchable constraints. With <span class="math inline">\(\Phi = 1\)</span> these two kernels judge a closure against a <span class="math inline">\(\chi^2\)</span> of 1, not against the gate; on a graph whose true closures sit near their expected <span class="math inline">\(\chi^2\)</span> of 3, that bias shows up in the 0 % rows of the lab. The library gives the same numbers:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> chi2</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> opt, robust</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> np.array([<span class="fl">0.4</span>, <span class="fl">0.3</span>, <span class="fl">0.02</span>])                  <span class="co"># loop-closure residual: x, y (m), heading (rad)</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>L <span class="op">=</span> np.diag([<span class="dv">1</span> <span class="op">/</span> <span class="fl">0.2</span>, <span class="dv">1</span> <span class="op">/</span> <span class="fl">0.2</span>, <span class="dv">1</span> <span class="op">/</span> <span class="fl">0.05</span>])       <span class="co"># whitening for sigma 0.2 m, 0.2 m, 0.05 rad</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>c <span class="op">=</span> <span class="bu">float</span>(np.<span class="bu">sum</span>((L <span class="op">@</span> r) <span class="op">**</span> <span class="dv">2</span>))                 <span class="co"># chi2 = u^2</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>c2 <span class="op">=</span> chi2.ppf(<span class="fl">0.99</span>, <span class="dv">3</span>)                          <span class="co"># the rejection gate</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> robust.dcs_scale(c, <span class="fl">1.0</span>)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"chi2 </span><span class="sc">{</span>c<span class="sc">:.2f}</span><span class="ss"> (gate </span><span class="sc">{</span>c2<span class="sc">:.2f}</span><span class="ss">)"</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"DCS: s </span><span class="sc">{</span>s<span class="sc">:.4f}</span><span class="ss">, weight </span><span class="sc">{</span>s<span class="op">**</span><span class="dv">2</span><span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"SC / GM: s* </span><span class="sc">{</span><span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> c)<span class="sc">:.4f}</span><span class="ss">, weight </span><span class="sc">{</span>opt<span class="sc">.</span>geman_mcclure(<span class="fl">1.0</span>)<span class="sc">.</span>weight(np.sqrt(c))<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"GNC at mu = 1: TLS </span><span class="sc">{</span>robust<span class="sc">.</span>gnc_weights(c, <span class="fl">1.0</span>, c2, <span class="st">'tls'</span>)<span class="sc">:.4f}</span><span class="ss">, GM </span><span class="sc">{</span>robust<span class="sc">.</span>gnc_weights(c, <span class="fl">1.0</span>, c2, <span class="st">'gm'</span>)<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre><code>chi2 6.41 (gate 11.34)
+DCS: s 0.2699, weight 0.0728
+SC / GM: s* 0.1350, weight 0.0182
+GNC at mu = 1: TLS 0.8814, GM 0.4083</code></pre>
+<p>To run a whole back end, <code>robust.gnc</code> takes a <code>graph.PoseGraph</code>, a start, a mask of the loop-closure blocks and the gate, and <code>robust.pcm</code> takes the dead-reckoned poses, the odometry covariances and the loop-closure factors. Both appear with their real arguments in <code>exercise.py</code> and in <code>solve_method</code> of <code>validate.py</code>.</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="media/gnc.mp4"></video></div>
+<p>GNC with truncated least squares on the M3500 subset with 20 % random false loop closures, from dead reckoning. Each frame is one outer iteration: the estimate, the true loop closures still at weight above 0.5 (blue) and the false ones (red). The first frame is plain least squares.</p>
+<div id="fig-robust-gnc" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-gnc-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/gnc.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-gnc-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.3: GNC-TLS on the M3500 subset, 20 % random false closures, seed 0. Left: <span class="math inline">\(\mu\)</span> per outer iteration, starting at 2.4e-04. Right: loop closures with weight above 0.5. The run takes 29 outer iterations and ends 1.6 from <span class="math inline">\(X^\star\)</span>, with 0 false closures kept and 23 true ones dropped.
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="sec-robust-pcm" class="level2 page-columns page-full" data-number="14.6">
+<h2 data-number="14.6" class="anchored" data-anchor-id="sec-robust-pcm"><span class="header-section-number">14.6</span> Pairwise consistency maximisation</h2>
+<p>The methods so far judge each loop closure by its residual at the current estimate, and the estimate depends on the loop closures. PCM judges loop closures by whether they agree with each other, before any optimisation <span class="citation" data-cites="mangelson2018pcm">(<a href="../../references.html#ref-mangelson2018pcm" role="doc-biblioref">Mangelson et al. 2018</a>, pdf p.&nbsp;3)</span>. It belongs with the front-end tests of earlier chapters: RANSAC (<a href="../09-two-view/index.html#sec-ransac" class="quarto-xref"><span>Section 9.5</span></a>) samples minimal sets and counts agreement, joint compatibility (<a href="../06-slam-2d/index.html#sec-assoc" class="quarto-xref"><span>Section 6.4</span></a>) tests a whole hypothesis at once, and PCM, instead of sampling, looks for the largest set that agrees pair by pair <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;98)</span>. Two loop closures <span class="math inline">\(a = (a_0, a_1, Z_a)\)</span> and <span class="math inline">\(b = (b_0, b_1, Z_b)\)</span>, with the odometry between <span class="math inline">\(a_1\)</span> and <span class="math inline">\(b_1\)</span> and between <span class="math inline">\(b_0\)</span> and <span class="math inline">\(a_0\)</span>, form a cycle. If both are right the cycle composes to the identity up to noise:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-robust-pcm"><span class="math display">\[
+E_{ab} = Z_a \,\big(X_{a_1}^{-1} X_{b_1}\big)\, Z_b^{-1}\, \big(X_{b_0}^{-1} X_{a_0}\big), \qquad
+q_{ab} = \operatorname{Log}(E_{ab})^\top \Sigma_{ab}^{-1} \operatorname{Log}(E_{ab}) ,
+\tag{14.9}\]</span></span></p>
+<p>with <span class="math inline">\(X\)</span> the dead-reckoned poses. The pair is consistent when <span class="math inline">\(q_{ab} \le \chi^2_d(0.99)\)</span> <span class="citation" data-cites="mangelson2018pcm carlone2026handbook">(<a href="../../references.html#ref-mangelson2018pcm" role="doc-biblioref">Mangelson et al. 2018</a>, pdf p.&nbsp;3, eq. 4; <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;99, eq. 3.6)</span>. The consistent pairs form the edges of a consistency graph, and PCM accepts its largest clique: the largest set of loop closures that agree pairwise. Finding a maximum clique is NP-hard; Mangelson et al.&nbsp;use an exact solver for small graphs and Pattabiraman et al.’s heuristic for large ones <span class="citation" data-cites="mangelson2018pcm">(<a href="../../references.html#ref-mangelson2018pcm" role="doc-biblioref">Mangelson et al. 2018</a>, pdf p.&nbsp;4)</span>. <code>robust.max_clique</code> is a greedy heuristic in that manner, and check M1 compares the size it finds with networkx’s exact maximum clique on every KITTI 00 consistency graph of the lab. Pairwise consistency does not imply that the whole set is consistent <span class="citation" data-cites="mangelson2018pcm">(<a href="../../references.html#ref-mangelson2018pcm" role="doc-biblioref">Mangelson et al. 2018</a>, pdf p.&nbsp;3)</span>, which is why PCM is followed here by plain least squares on the accepted set, and why it can be combined with a robust solver <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;113)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-mangelson2018pcm" class="csl-entry" role="listitem">
+Mangelson, Joshua G., Derrick Dominic, Ryan M. Eustice, and Ram Vasudevan. 2018. <span>‘Pairwise Consistent Measurement Set Maximization for Robust Multi-Robot Map Merging’</span>. <em>Proc. IEEE International Conference on Robotics and Automation (ICRA)</em>.
+</div></div><p>The statistic is only as good as <span class="math inline">\(\Sigma_{ab}\)</span>, and the usual presentation gives it in one line. To first order, <span class="math inline">\(E = E_0 \operatorname{Exp}(\varepsilon)\)</span> with</p>
+<p><span id="eq-robust-pcm-eps"><span class="math display">\[
+\varepsilon = \operatorname{Ad}(E_0^{-1} Z_a)\, n_a - \operatorname{Ad}(D^{-1} Z_b)\, n_b + M_1 g_1 + M_2 g_2 ,
+\qquad D = X_{b_0}^{-1} X_{a_0},
+\tag{14.10}\]</span></span></p>
+<p>where <span class="math inline">\(n_a, n_b\)</span> are the loop-closure noises, <span class="math inline">\(g_1\)</span> and <span class="math inline">\(g_2\)</span> the left perturbations of the two odometry stretches, <span class="math inline">\(M_1 = \operatorname{Ad}(D^{-1} Z_b X_{b_1}^{-1})\)</span> and <span class="math inline">\(M_2 = \operatorname{Ad}(X_{a_0}^{-1})\)</span>. If odometry step <span class="math inline">\(k\)</span> has noise <span class="math inline">\(\Sigma_k\)</span> applied on the right, it moves every later dead-reckoned pose by <span class="math inline">\(\operatorname{Exp}(\operatorname{Ad}(X_{k+1}) n_k)\)</span> on the left, so the stretch from pose <span class="math inline">\(p\)</span> to <span class="math inline">\(q\)</span> has covariance <span class="math inline">\(S_q - S_p\)</span> with the prefix sum <span class="math inline">\(S_m = \sum_{k&lt;m} \operatorname{Ad}(X_{k+1}) \Sigma_k \operatorname{Ad}(X_{k+1})^\top\)</span>. When the two stretches overlap, which they do whenever both loop closures span a common piece of the route, <span class="math inline">\(g_1\)</span> and <span class="math inline">\(g_2\)</span> share those odometry steps and</p>
+<p><span id="eq-robust-pcm-cov"><span class="math display">\[
+\Sigma_{ab} = A_a C_a A_a^\top + A_b C_b A_b^\top + M_1 (S_{q_1} - S_{p_1}) M_1^\top + M_2 (S_{q_2} - S_{p_2}) M_2^\top
++ X_{12} + X_{12}^\top ,
+\tag{14.11}\]</span></span></p>
+<p>where <span class="math inline">\(A_a = \operatorname{Ad}(E_0^{-1} Z_a)\)</span>, <span class="math inline">\(A_b = \operatorname{Ad}(D^{-1} Z_b)\)</span>, <span class="math inline">\(C\)</span> is the loop-closure covariance and <span class="math inline">\(X_{12} = \pm M_1 (S_{\mathrm{hi}} - S_{\mathrm{lo}}) M_2^\top\)</span> is the cross term over the overlap, with the sign set by the directions in which the two stretches run. Leaving out <span class="math inline">\(X_{12}\)</span> treats the shared odometry as two independent draws and gets <span class="math inline">\(\Sigma_{ab}\)</span> wrong for every nested or overlapping pair. <code>tests/test_robust.py</code> checks <a href="#eq-robust-pcm-cov" class="quarto-xref">Equation&nbsp;<span>14.11</span></a> by Monte Carlo on random chains in SE(2) and SE(3): <span class="math inline">\(q\)</span> has mean <span class="math inline">\(d\)</span> and the right tail. Check M2 does the same on KITTI 00.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/robust.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/robust.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>        p1, q1 <span class="op">=</span> np.minimum(i1[a], i1[b]), np.maximum(i1[a], i1[b])</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>        p2, q2 <span class="op">=</span> np.minimum(i0[a], i0[b]), np.maximum(i0[a], i0[b])</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        lo, hi <span class="op">=</span> np.maximum(p1, p2), np.minimum(q1, q2)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        sg <span class="op">=</span> (np.sign(i1[b] <span class="op">-</span> i1[a]) <span class="op">*</span> np.sign(i0[a] <span class="op">-</span> i0[b]) <span class="op">*</span> (hi <span class="op">&gt;</span> lo))[:, <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        X12 <span class="op">=</span> M1 <span class="op">@</span> (sg <span class="op">*</span> (S[np.maximum(hi, lo)] <span class="op">-</span> S[lo])) <span class="op">@</span> T(M2)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>        Sig <span class="op">=</span> (Aa <span class="op">@</span> Cl[a] <span class="op">@</span> T(Aa) <span class="op">+</span> Ab <span class="op">@</span> Cl[b] <span class="op">@</span> T(Ab) <span class="op">+</span> M1 <span class="op">@</span> (S[q1] <span class="op">-</span> S[p1]) <span class="op">@</span> T(M1) <span class="op">+</span> M2 <span class="op">@</span> (S[q2] <span class="op">-</span> S[p2]) <span class="op">@</span> T(M2)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>               <span class="op">+</span> X12 <span class="op">+</span> T(X12))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Check M2 asks that 1 % of the pairs of true loop closures exceed the 99 % gate over 20 noise draws of the KITTI 00 graph. The full run finds 0.78 % of 66420 pairs, mean statistic 5.62 against 6. The smoke run, on 250 keyframes, failed M2 at 0.45 %, and the test that found why is in the ledger: the pairs within one draw share the same odometry noise, so 20 draws are far fewer independent samples than the pair count suggests, and the band was set without computing that. M2b (post hoc) repeats M2 over 400 draws: 1.14 % of 1328400 pairs, mean 5.98. Cut into 20 blocks of 20 draws, M2’s own statistic spreads by 0.74 percentage points, and 3 of the 20 blocks fall below its lower bound of 0.5 %.</p>
+<div id="fig-robust-pcm" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-pcm-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/pcm.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-pcm-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.4: PCM on KITTI 00. Left: the consistency graph with 30 % grouped false closures, seed 0; a black cell is a pair that passes the gate, true closures first. The true closures agree with each other, and each group of false closures agrees with itself and with nothing else: a second, smaller clique. Right: the statistic of every pair of true loop closures over M2’s 20 noise draws against the <span class="math inline">\(\chi^2_6\)</span> density, with the 99 % gate.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-robust-sweep" class="level2 page-columns page-full" data-number="14.7">
+<h2 data-number="14.7" class="anchored" data-anchor-id="sec-robust-sweep"><span class="header-section-number">14.7</span> Sweeping the share of false loop closures</h2>
+<p>Each graph gets false loop closures at 1, 5, 10, 20, 30, 40, 50 and 70 % of all its loop closures, three seeds each, random or in groups of 20, and every method starts from dead reckoning. At 70 % that is 191 false closures on KITTI 00, 1832 on intel and 1575 on M3500; at 1 % it is 1, 8 and 7. The first table gives the smallest ratio at which any seed ends more than 0.1 from <span class="math inline">\(X^\star\)</span>. On KITTI 00 and M3500 almost every entry reads 1 %, and the reason is in the 0 % rows of <a href="#tbl-robust-zero" class="quarto-xref">Table&nbsp;<span>14.4</span></a>: without false closures every method that can reject a closure, Huber aside, already ends more than 0.1 from <span class="math inline">\(X^\star\)</span> there, so for those methods the first table measures bias, not breakdown. The second table, distance from each method’s own clean answer, is the one to read.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Before opening the second tab: on KITTI 00 with grouped false closures, which survives longer, PCM or GNC-TLS? Each group of 20 is consistent with itself and with the odometry, so think about what each method tests before you look.</p>
+</div>
+</div>
+<div class="tabset-margin-container"></div><div class="panel-tabset">
+<ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-1-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true" href="">Distance from <span class="math inline">\(X^\star\)</span></a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-2" role="tab" aria-controls="tabset-1-2" aria-selected="false" href="">Distance from the method’s own answer (post hoc)</a></li></ul>
+<div class="tab-content">
+<div id="tabset-1-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-1-1-tab">
+<div id="tbl-robust-break" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-robust-break-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;14.2: The smallest share of false loop closures at which any of the three seeds ends more than 0.1 (metres on KITTI 00, the file’s units on intel and M3500) from <span class="math inline">\(X^\star\)</span>, every method from dead reckoning. “holds” means no seed went past 0.1 up to 70 %.
+</figcaption>
+<div aria-describedby="tbl-robust-break-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>back end</th>
+<th style="text-align: right;">KITTI 00 random</th>
+<th style="text-align: right;">KITTI 00 grouped</th>
+<th style="text-align: right;">intel random</th>
+<th style="text-align: right;">intel grouped</th>
+<th style="text-align: right;">M3500 random</th>
+<th style="text-align: right;">M3500 grouped</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>least squares</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="even">
+<td>Huber</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="odd">
+<td>Cauchy</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="even">
+<td>Geman-McClure</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="odd">
+<td>DCS</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="even">
+<td>switchable constraints</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="odd">
+<td>GNC-GM</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="even">
+<td>GNC-TLS</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>10 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="odd">
+<td>PCM</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>5 %</p></td>
+<td style="text-align: right;"><p>10 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</div>
+<div id="tabset-1-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-2-tab">
+<div id="tbl-robust-break0" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-robust-break0-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;14.3: The same, measured from the answer each method gives on the same graph without false closures, from the same start. This separates what the false closures do from what a method does to the true ones.
+</figcaption>
+<div aria-describedby="tbl-robust-break0-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>back end</th>
+<th style="text-align: right;">KITTI 00 random</th>
+<th style="text-align: right;">KITTI 00 grouped</th>
+<th style="text-align: right;">intel random</th>
+<th style="text-align: right;">intel grouped</th>
+<th style="text-align: right;">M3500 random</th>
+<th style="text-align: right;">M3500 grouped</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>least squares</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="even">
+<td>Huber</td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="odd">
+<td>Cauchy</td>
+<td style="text-align: right;"><p>30 %</p></td>
+<td style="text-align: right;"><p>10 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="even">
+<td>Geman-McClure</td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>20 %</p></td>
+<td style="text-align: right;"><p>40 %</p></td>
+</tr>
+<tr class="odd">
+<td>DCS</td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>50 %</p></td>
+<td style="text-align: right;"><p>10 %</p></td>
+</tr>
+<tr class="even">
+<td>switchable constraints</td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="odd">
+<td>GNC-GM</td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>30 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+</tr>
+<tr class="even">
+<td>GNC-TLS</td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>70 %</p></td>
+<td style="text-align: right;"><p>10 %</p></td>
+<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;"><p>10 %</p></td>
+<td style="text-align: right;"><p>5 %</p></td>
+</tr>
+<tr class="odd">
+<td>PCM</td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>holds</p></td>
+<td style="text-align: right;"><p>5 %</p></td>
+<td style="text-align: right;"><p>10 %</p></td>
+<td style="text-align: right;"><p>5 %</p></td>
+<td style="text-align: right;"><p>20 %</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<p>Read from the methods’ own answers, the three graphs give three different rankings. On KITTI 00, PCM stays within 0.1 of its own answer up to 70 % with both kinds of false closure (table entries holds and holds), because KITTI’s odometry noise is known exactly and a group of 20 false closures forms its own clique, smaller than the 82 true ones (<a href="#fig-robust-pcm" class="quarto-xref">Figure&nbsp;<span>14.4</span></a>). GNC-TLS breaks at 70 % random and 70 % grouped. Geman-McClure, DCS and switchable constraints also “hold”, but at dead reckoning: they reject all 82 true closures at 0 % already and stay 11 m from <span class="math inline">\(X^\star\)</span>, so nothing the false closures do can move them. A method that rejects everything is never broken by outliers.</p>
+<p>Intel turns this round. Its true loop closures are underconfident (mean <span class="math inline">\(\chi^2\)</span> at <span class="math inline">\(X^\star\)</span> 0.033 against 3 for a calibrated 3-dof block), so from dead reckoning the true closures already look good under <span class="math inline">\(\Phi = 1\)</span>, and DCS holds to 70 % random and 70 % grouped, with median distance 0.0013 from <span class="math inline">\(X^\star\)</span> at 50 % grouped. PCM breaks at 5 % random and 10 % grouped. I expect the cause is the same weak information read the other way: the file’s loop covariances are large, so the pairwise gate is loose and false closures pass it; the lab did not test this. GNC breaks at 10 % (TLS) and 1 % (Geman-McClure) with random closures; <a href="#sec-robust-disagree" class="quarto-xref"><span>Section 14.10</span></a> has the two causes the lab found.</p>
+<p>M3500 breaks everything early. With grouped closures every method but PCM (20 %) and Geman-McClure (40 %) leaves its own answer by 10 % or earlier, and switchable constraints leave it at 1 % even with random ones, without accepting a single false closure (<code>ledger.md</code>, P1b). Distance is therefore a poor measure of rejection on this graph; the precision and recall rows of <a href="#fig-robust-curves-random" class="quarto-xref">Figure&nbsp;<span>14.5</span></a> are the better one. Sünderhauf and Protzel report all Manhattan trials but one successful with up to 1000 outliers <span class="citation" data-cites="sunderhauf2012switchable">(<a href="../../references.html#ref-sunderhauf2012switchable" role="doc-biblioref">Sünderhauf and Protzel 2012</a>, pdf p.&nbsp;4, Table II)</span>; their start, their Manhattan file and their error measure differ from the lab’s, and P1 shows that the claim does not carry over to this setup.</p>
+<div class="no-row-height column-margin column-container"></div><p>The median time per solve on M3500 was 7.5 s for DCS, 69 s for switchable constraints, 65 s for GNC-TLS and 4.3 s for PCM with its least-squares solve, in Python on one core each.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="493" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 492;"><span id="cb6-493"><a href="#cb6-493" aria-hidden="true" tabindex="-1"></a>rb <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/robust.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb6-494"><a href="#cb6-494" aria-hidden="true" tabindex="-1"></a>viewof rb_pol <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>(<span class="kw">new</span> <span class="bu">Map</span>([[<span class="st">"random"</span><span class="op">,</span> <span class="st">"random"</span>]<span class="op">,</span> [<span class="st">"in groups of 20"</span><span class="op">,</span> <span class="st">"group"</span>]])<span class="op">,</span></span>
+<span id="cb6-495"><a href="#cb6-495" aria-hidden="true" tabindex="-1"></a>                             {<span class="dt">value</span><span class="op">:</span> <span class="st">"random"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"false loop closures"</span>})</span>
+<span id="cb6-496"><a href="#cb6-496" aria-hidden="true" tabindex="-1"></a>viewof rb_ri <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(rb<span class="op">.</span><span class="at">ratios</span><span class="op">.</span><span class="fu">map</span>((r<span class="op">,</span> i) <span class="kw">=&gt;</span> i)<span class="op">,</span></span>
+<span id="cb6-497"><a href="#cb6-497" aria-hidden="true" tabindex="-1"></a>                             {<span class="dt">value</span><span class="op">:</span> <span class="dv">2</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"false share"</span><span class="op">,</span> <span class="dt">format</span><span class="op">:</span> i <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span><span class="bu">Math</span><span class="op">.</span><span class="fu">round</span>(<span class="dv">100</span> <span class="op">*</span> rb<span class="op">.</span><span class="at">ratios</span>[i])<span class="sc">}</span><span class="vs"> %`</span>})</span>
+<span id="cb6-498"><a href="#cb6-498" aria-hidden="true" tabindex="-1"></a>viewof rb_m <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(rb<span class="op">.</span><span class="at">methods</span><span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"GNC-TLS"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"back end"</span>})</span>
+<span id="cb6-499"><a href="#cb6-499" aria-hidden="true" tabindex="-1"></a>rb_run <span class="op">=</span> rb<span class="op">.</span><span class="at">traj</span>[<span class="vs">`</span><span class="sc">${</span>rb_pol<span class="sc">}</span><span class="vs">|</span><span class="sc">${</span>rb_ri<span class="sc">}</span><span class="vs">`</span>]</span>
+<span id="cb6-500"><a href="#cb6-500" aria-hidden="true" tabindex="-1"></a>rb_r <span class="op">=</span> rb_run<span class="op">.</span><span class="at">m</span>[rb_m]</span>
+<span id="cb6-501"><a href="#cb6-501" aria-hidden="true" tabindex="-1"></a>rb_pts <span class="op">=</span> a <span class="kw">=&gt;</span> <span class="bu">Array</span><span class="op">.</span><span class="fu">from</span>({<span class="dt">length</span><span class="op">:</span> a<span class="op">.</span><span class="at">length</span> <span class="op">/</span> <span class="dv">2</span>}<span class="op">,</span> (_<span class="op">,</span> k) <span class="kw">=&gt;</span> [a[<span class="dv">2</span> <span class="op">*</span> k] <span class="op">/</span> <span class="dv">10</span><span class="op">,</span> a[<span class="dv">2</span> <span class="op">*</span> k <span class="op">+</span> <span class="dv">1</span>] <span class="op">/</span> <span class="dv">10</span>])</span>
+<span id="cb6-502"><a href="#cb6-502" aria-hidden="true" tabindex="-1"></a>rb_est <span class="op">=</span> <span class="fu">rb_pts</span>(rb_r<span class="op">.</span><span class="at">xy</span>)</span>
+<span id="cb6-503"><a href="#cb6-503" aria-hidden="true" tabindex="-1"></a>rb_links <span class="op">=</span> rb_run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="fu">map</span>(([i<span class="op">,</span> j<span class="op">,</span> out]<span class="op">,</span> k) <span class="kw">=&gt;</span> ({<span class="dt">a</span><span class="op">:</span> rb_est[i]<span class="op">,</span> <span class="dt">b</span><span class="op">:</span> rb_est[j]<span class="op">,</span> out<span class="op">,</span> <span class="dt">rej</span><span class="op">:</span> rb_r<span class="op">.</span><span class="at">rej</span>[k]}))</span>
+<span id="cb6-504"><a href="#cb6-504" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`</span><span class="sc">${</span>rb_m<span class="sc">}</span><span class="vs">, </span><span class="sc">${</span><span class="bu">Math</span><span class="op">.</span><span class="fu">round</span>(<span class="dv">100</span> <span class="op">*</span> rb<span class="op">.</span><span class="at">ratios</span>[rb_ri])<span class="sc">}</span><span class="vs"> % false (</span><span class="sc">${</span>rb_run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d[<span class="dv">2</span>])<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> of</span></span>
+<span id="cb6-505"><a href="#cb6-505" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>rb_run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> loop closures), seed 0: </span><span class="sc">${</span>rb_r<span class="op">.</span><span class="at">dev</span><span class="sc">}</span><span class="vs"> m from X*. Rejection precision</span></span>
+<span id="cb6-506"><a href="#cb6-506" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>rb_r<span class="op">.</span><span class="at">prec</span> <span class="op">??</span> <span class="st">"undefined (nothing rejected)"</span><span class="sc">}</span><span class="vs">, recall </span><span class="sc">${</span>rb_r<span class="op">.</span><span class="at">rec</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>rb_links<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">out</span> <span class="op">&amp;&amp;</span> <span class="op">!</span>d<span class="op">.</span><span class="at">rej</span>)<span class="op">.</span><span class="at">length</span><span class="sc">}</span></span>
+<span id="cb6-507"><a href="#cb6-507" aria-hidden="true" tabindex="-1"></a><span class="vs">false closures accepted (solid red), </span><span class="sc">${</span>rb_links<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> <span class="op">!</span>d<span class="op">.</span><span class="at">out</span> <span class="op">&amp;&amp;</span> d<span class="op">.</span><span class="at">rej</span>)<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> true closures rejected (dashed</span></span>
+<span id="cb6-508"><a href="#cb6-508" aria-hidden="true" tabindex="-1"></a><span class="vs">orange).`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-7" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-8" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-9" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-10" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="509" data-source-offset="-1187"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 508;"><span id="cb7-509"><a href="#cb7-509" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb7-510"><a href="#cb7-510" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">600</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">600</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="op">-</span><span class="dv">330</span><span class="op">,</span> <span class="dv">370</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="op">-</span><span class="dv">150</span><span class="op">,</span> <span class="dv">550</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
+<span id="cb7-511"><a href="#cb7-511" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb7-512"><a href="#cb7-512" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(<span class="fu">rb_pts</span>(rb<span class="op">.</span><span class="at">gt</span>)<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#cccccc"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">4</span>})<span class="op">,</span></span>
+<span id="cb7-513"><a href="#cb7-513" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(rb_est<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span><span class="op">,</span> <span class="dt">clip</span><span class="op">:</span> <span class="kw">true</span>})<span class="op">,</span></span>
+<span id="cb7-514"><a href="#cb7-514" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">link</span>(rb_links<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> <span class="op">!</span>d<span class="op">.</span><span class="at">out</span> <span class="op">&amp;&amp;</span> d<span class="op">.</span><span class="at">rej</span>)<span class="op">,</span> {<span class="dt">x1</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">a</span>[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y1</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">a</span>[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">x2</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">b</span>[<span class="dv">0</span>]<span class="op">,</span></span>
+<span id="cb7-515"><a href="#cb7-515" aria-hidden="true" tabindex="-1"></a>              <span class="dt">y2</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">b</span>[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"4,3"</span><span class="op">,</span> <span class="dt">clip</span><span class="op">:</span> <span class="kw">true</span>})<span class="op">,</span></span>
+<span id="cb7-516"><a href="#cb7-516" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">link</span>(rb_links<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">out</span> <span class="op">&amp;&amp;</span> <span class="op">!</span>d<span class="op">.</span><span class="at">rej</span>)<span class="op">,</span> {<span class="dt">x1</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">a</span>[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y1</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">a</span>[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">x2</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">b</span>[<span class="dv">0</span>]<span class="op">,</span></span>
+<span id="cb7-517"><a href="#cb7-517" aria-hidden="true" tabindex="-1"></a>              <span class="dt">y2</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">b</span>[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#d62728"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span><span class="op">,</span> <span class="dt">clip</span><span class="op">:</span> <span class="kw">true</span>})</span>
+<span id="cb7-518"><a href="#cb7-518" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb7-519"><a href="#cb7-519" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-11" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb8" data-startfrom="520" data-source-offset="-1866"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 519;"><span id="cb8-520"><a href="#cb8-520" aria-hidden="true" tabindex="-1"></a>rb_rows <span class="op">=</span> rb<span class="op">.</span><span class="at">methods</span><span class="op">.</span><span class="fu">flatMap</span>(m <span class="kw">=&gt;</span> rb<span class="op">.</span><span class="at">ratios</span><span class="op">.</span><span class="fu">map</span>((r<span class="op">,</span> i) <span class="kw">=&gt;</span></span>
+<span id="cb8-521"><a href="#cb8-521" aria-hidden="true" tabindex="-1"></a>  ({m<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">100</span> <span class="op">*</span> r<span class="op">,</span> <span class="dt">dev</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(rb<span class="op">.</span><span class="at">curves</span><span class="op">.</span><span class="at">kitti</span>[rb_pol][m]<span class="op">.</span><span class="at">dev</span>[i] <span class="op">??</span> <span class="fl">1e-6</span><span class="op">,</span> <span class="fl">1e-6</span>)})))</span>
+<span id="cb8-522"><a href="#cb8-522" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb8-523"><a href="#cb8-523" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">600</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">240</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"false loop closures (%)"</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="dv">1</span><span class="op">,</span> <span class="dv">5</span><span class="op">,</span> <span class="dv">10</span><span class="op">,</span> <span class="dv">20</span><span class="op">,</span> <span class="dv">50</span><span class="op">,</span> <span class="dv">70</span>]}<span class="op">,</span></span>
+<span id="cb8-524"><a href="#cb8-524" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"deviation from X* (m), median of 3 seeds"</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb8-525"><a href="#cb8-525" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb8-526"><a href="#cb8-526" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(rb_rows<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">m</span> <span class="op">!==</span> rb_m)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"r"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"dev"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#cccccc"</span>})<span class="op">,</span></span>
+<span id="cb8-527"><a href="#cb8-527" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(rb_rows<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">m</span> <span class="op">===</span> rb_m)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"r"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"dev"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span><span class="op">,</span> <span class="dt">marker</span><span class="op">:</span> <span class="st">"circle"</span>})<span class="op">,</span></span>
+<span id="cb8-528"><a href="#cb8-528" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([<span class="dv">100</span> <span class="op">*</span> rb<span class="op">.</span><span class="at">ratios</span>[rb_ri]]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#d62728"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"3,3"</span>})<span class="op">,</span></span>
+<span id="cb8-529"><a href="#cb8-529" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="fl">0.1</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#999999"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"2,2"</span>})</span>
+<span id="cb8-530"><a href="#cb8-530" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb8-531"><a href="#cb8-531" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-12" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-13" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div id="fig-robust-curves-random" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-curves-random-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/curves_random.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-curves-random-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.5: Random false loop closures: distance from <span class="math inline">\(X^\star\)</span> (top, median of three seeds, log scale, the dotted line at 0.1), rejection precision (middle) and recall (bottom) against the share of false closures, for KITTI 00, intel and the M3500 subset. Precision is the share of rejected closures that were false, recall the share of false closures that were rejected.
+</figcaption>
+</figure>
+</div>
+<div id="fig-robust-curves-group" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-curves-group-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/curves_group.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-curves-group-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.6: The same with the false closures in consistent groups of 20.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-robust-init" class="level2" data-number="14.8">
+<h2 data-number="14.8" class="anchored" data-anchor-id="sec-robust-init"><span class="header-section-number">14.8</span> What the start does</h2>
+<p>A redescending kernel judges each closure by its residual at the current estimate, so the start decides which closures look true. The lab measures this in a paired design: the same graph and the same draw, solved from dead reckoning, from <span class="math inline">\(X^\star\)</span> itself, and on intel from the vertices stored in the file. Starting at <span class="math inline">\(X^\star\)</span> is an oracle no real system has; it separates what a method’s cost prefers from what its start leads it to.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>On KITTI 00 without false closures, switchable constraints from dead reckoning reject every true closure. Started at <span class="math inline">\(X^\star\)</span>, where every true closure fits, how many will they reject? Write a number between 0 and 82, then read <a href="#tbl-robust-zero" class="quarto-xref">Table&nbsp;<span>14.4</span></a>.</p>
+</div>
+</div>
+<div id="tbl-robust-zero" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-robust-zero-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;14.4: Each method on the graph without false loop closures: distance from <span class="math inline">\(X^\star\)</span> when started from dead reckoning, and the number of true loop closures it rejects from dead reckoning and from <span class="math inline">\(X^\star\)</span>.
+</figcaption>
+<div aria-describedby="tbl-robust-zero-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>back end</th>
+<th style="text-align: right;">KITTI 00: distance (m)</th>
+<th style="text-align: right;">KITTI 00: rejected from dead reckoning / from <span class="math inline">\(X^\star\)</span></th>
+<th style="text-align: right;">intel: distance (m)</th>
+<th style="text-align: right;">intel: rejected from dead reckoning / from <span class="math inline">\(X^\star\)</span></th>
+<th style="text-align: right;">M3500: distance (m)</th>
+<th style="text-align: right;">M3500: rejected from dead reckoning / from <span class="math inline">\(X^\star\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>least squares</td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">2 / 2</td>
+<td style="text-align: right;"><p>3.3e-07</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>3.2e-13</p></td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr class="even">
+<td>Huber</td>
+<td style="text-align: right;"><p>0.0029</p></td>
+<td style="text-align: right;">2 / 2</td>
+<td style="text-align: right;"><p>2.8e-07</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>0.0016</p></td>
+<td style="text-align: right;">1 / 1</td>
+</tr>
+<tr class="odd">
+<td>Cauchy</td>
+<td style="text-align: right;"><p>0.43</p></td>
+<td style="text-align: right;">3 / 3</td>
+<td style="text-align: right;"><p>0.00089</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>0.25</p></td>
+<td style="text-align: right;">9 / 9</td>
+</tr>
+<tr class="even">
+<td>Geman-McClure</td>
+<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;">82 / 49</td>
+<td style="text-align: right;"><p>0.022</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>19</p></td>
+<td style="text-align: right;">326 / 105</td>
+</tr>
+<tr class="odd">
+<td>DCS</td>
+<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;">82 / 25</td>
+<td style="text-align: right;"><p>2.8e-07</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>13</p></td>
+<td style="text-align: right;">179 / 54</td>
+</tr>
+<tr class="even">
+<td>switchable constraints</td>
+<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;">82 / 49</td>
+<td style="text-align: right;"><p>0.022</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>9.9</p></td>
+<td style="text-align: right;">258 / 107</td>
+</tr>
+<tr class="odd">
+<td>GNC-GM</td>
+<td style="text-align: right;"><p>0.67</p></td>
+<td style="text-align: right;">4 / 4</td>
+<td style="text-align: right;"><p>0.0017</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>0.31</p></td>
+<td style="text-align: right;">10 / 10</td>
+</tr>
+<tr class="even">
+<td>GNC-TLS</td>
+<td style="text-align: right;"><p>0.94</p></td>
+<td style="text-align: right;">3 / 3</td>
+<td style="text-align: right;"><p>3.3e-07</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>0.63</p></td>
+<td style="text-align: right;">5 / 5</td>
+</tr>
+<tr class="odd">
+<td>PCM</td>
+<td style="text-align: right;"><p>0.94</p></td>
+<td style="text-align: right;">4 / 4</td>
+<td style="text-align: right;"><p>3.3e-07</p></td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;"><p>0.31</p></td>
+<td style="text-align: right;">25 / 25</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Starting at <span class="math inline">\(X^\star\)</span> does not save the kernels with <span class="math inline">\(\Phi = 1\)</span> on KITTI 00. Switchable constraints still reject 49 of 82 true closures and DCS 25, because KITTI’s true closures have a mean <span class="math inline">\(\chi^2\)</span> of 4.3 at <span class="math inline">\(X^\star\)</span>, well above <span class="math inline">\(\Phi\)</span> (<a href="#sec-robust-hand" class="quarto-xref"><span>Section 14.5.1</span></a>), and once they are down-weighted the estimate drifts away from them. At 10 % random they end 5.5 and 1.8 m from <span class="math inline">\(X^\star\)</span> when started there, against 11 m from dead reckoning. On M3500 the start moves DCS most (0.39 from <span class="math inline">\(X^\star\)</span>, 13 from dead reckoning). GNC and PCM are almost indifferent to the start on KITTI 00 (0.94 m from both for GNC-TLS); GNC is built to be, and PCM never uses the estimate. GTSAM’s form of GNC, which solves every stage from the initial values, is the one exception on M3500 with grouped closures: 0.64 from dead reckoning against 41 for the warm-started form, which carries a wrong early stage forward. One draw per cell gives the direction, not a rate.</p>
+<div id="fig-robust-init" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-init-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/init.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-init-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.7: Distance from <span class="math inline">\(X^\star\)</span> at 10 % false closures (seed 0) from three starts: dead reckoning, <span class="math inline">\(X^\star\)</span> itself, and for intel the vertices stored in the file. Distances of <span class="math inline">\(10^{-6}\)</span> and below are drawn at <span class="math inline">\(10^{-6}\)</span>. “GNC-TLS restart” is GTSAM’s form of GNC, every inner solve from the initial values.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-robust-lab" class="level2 page-columns page-full" data-number="14.9">
+<h2 data-number="14.9" class="anchored" data-anchor-id="sec-robust-lab"><span class="header-section-number">14.9</span> Lab</h2>
+<p><code>validate.py</code> runs everything above. Data: KITTI 00 as in <a href="#sec-robust-fold" class="quarto-xref"><span>Section 14.2</span></a>; intel (all 1728 poses, 785 loop closures) and the first 1500 poses of M3500 (675 loop closures), the files of <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a> with their sha256 checked. M3500 is cut to keep the full run near twenty minutes; at full size one sweep point alone took most of that budget. A loop closure is any edge with <span class="math inline">\(j \ne i + 1\)</span>. False closures are injected by <code>robust.inject</code> at 1, 5, 10, 20, 30, 40, 50 and 70 % of all loop closures, three seeds each, in the two policies of <a href="#sec-robust-sources" class="quarto-xref"><span>Section 14.1</span></a>. The smoke run cuts KITTI 00 to 2500 frames, intel to 600 poses and M3500 to 1000, and keeps every ratio, seed, method and check. The full run took 45.3 min on a machine shared with other jobs. Checks: open failed checks: P1, P2, P3, P1b.</p>
+<p>The thresholds were written in <code>validate.py</code> before the first run. A design probe had run every method once on intel at 30 % before the script existed; the docstring says what it saw, and no threshold uses a number from it. After the first smoke run three things changed, none of them an existing check or threshold: the iteration cap went from 300 to 1000, M3500 was cut, and the post hoc checks below were added. <code>ledger.md</code> has one entry per failed check with the test that found its cause, and an entry for a runtime change that was tried and reverted because it changed an outcome.</p>
+<div id="tbl-robust-checks" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-robust-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;14.5: Checks of the chapter 14 lab, outcomes of the full run. K, G and M test the implementation against an independent answer; P tests a published claim on this setup.
+</figcaption>
+<div aria-describedby="tbl-robust-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>compared</th>
+<th>independent answer</th>
+<th>threshold</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>K1</td>
+<td>Huber, Cauchy, Geman-McClure and DCS weights, <span class="math inline">\(u\)</span> from <span class="math inline">\(10^{-3}\)</span> to <span class="math inline">\(10^3\)</span></td>
+<td>GTSAM 4.2 <code>mEstimator</code></td>
+<td><span class="math inline">\(10^{-12}\)</span> relative</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>K2</td>
+<td>SC started at the Geman-McClure answer, KITTI 00 at 10 %</td>
+<td><a href="#eq-robust-sc-elim" class="quarto-xref">Equation&nbsp;<span>14.4</span></a></td>
+<td>poses <span class="math inline">\(10^{-6}\)</span> m, <span class="math inline">\(s^2\)</span> <span class="math inline">\(10^{-6}\)</span></td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>G1</td>
+<td>GNC-TLS in GTSAM’s form, KITTI 00 at 10 %</td>
+<td>GTSAM 4.2 <code>GncLMOptimizer</code></td>
+<td>same accepted set, poses <span class="math inline">\(10^{-4}\)</span> m</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>G2</td>
+<td>slamkit’s DCS answer, same graph</td>
+<td>GTSAM LM with <code>DCS</code> noise models</td>
+<td>moves <span class="math inline">\(\le 10^{-5}\)</span> m</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>M1</td>
+<td>greedy clique on every KITTI 00 consistency graph</td>
+<td>networkx exact maximum clique</td>
+<td>same size</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>M2</td>
+<td>true pairs above the 99 % gate, 20 noise draws</td>
+<td><span class="math inline">\(\chi^2_6\)</span></td>
+<td>0.5 to 2 %</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>M2b (post hoc)</td>
+<td>the same over 400 draws</td>
+<td><span class="math inline">\(\chi^2_6\)</span></td>
+<td>0.5 to 2 %</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>P1</td>
+<td>SC on M3500, random, up to 30 %</td>
+<td><span class="citation" data-cites="sunderhauf2012switchable">(<a href="../../references.html#ref-sunderhauf2012switchable" role="doc-biblioref">Sünderhauf and Protzel 2012</a>, pdf p.&nbsp;4)</span></td>
+<td>0.1 from <span class="math inline">\(X^\star\)</span></td>
+<td>fail</td>
+</tr>
+<tr class="odd">
+<td>P1b (post hoc)</td>
+<td>the same</td>
+<td>SC’s own answer without false closures</td>
+<td>0.1</td>
+<td>fail</td>
+</tr>
+<tr class="even">
+<td>P2</td>
+<td>GNC-TLS on intel, random, up to 40 %</td>
+<td><span class="citation" data-cites="yang2020gnc">(<a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">Yang et al. 2020</a>, pdf p.&nbsp;6)</span></td>
+<td>0.1 m from <span class="math inline">\(X^\star\)</span></td>
+<td>fail</td>
+</tr>
+<tr class="odd">
+<td>P3</td>
+<td>DCS on intel, both policies, every ratio</td>
+<td><span class="citation" data-cites="agarwal2013dcs">(<a href="../../references.html#ref-agarwal2013dcs" role="doc-biblioref">Agarwal et al. 2013</a>, pdf p.&nbsp;4)</span></td>
+<td>0.1 m from <span class="math inline">\(X^\star\)</span></td>
+<td>fail</td>
+</tr>
+<tr class="even">
+<td>P4</td>
+<td>PCM on KITTI 00, random, every ratio</td>
+<td><span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;98)</span></td>
+<td>no false closure accepted</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-sunderhauf2012switchable" class="csl-entry" role="listitem">
+Sünderhauf, Niko, and Peter Protzel. 2012. <span>‘Switchable Constraints for Robust Pose Graph <span>SLAM</span>’</span>. <em>Proc. IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)</em>.
+</div><div id="ref-agarwal2013dcs" class="csl-entry" role="listitem">
+Agarwal, Pratik, Gian Diego Tipaldi, Luciano Spinello, Cyrill Stachniss, and Wolfram Burgard. 2013. <span>‘Robust Map Optimization Using Dynamic Covariance Scaling’</span>. <em>Proc. IEEE International Conference on Robotics and Automation (ICRA)</em>.
+</div></div></div>
+</figure>
+</div>
+<p>K1, K2, G1 and G2 tie the implementation to GTSAM and to the hand derivation: the kernel weights agree to rounding, switchable constraints rest at the Geman-McClure answer (poses 0e+00 m), slamkit’s GNC in GTSAM’s form accepts the same 79 closures as <code>GncLMOptimizer</code> with poses 3e-05 m apart, and GTSAM started at slamkit’s DCS answer does not move (0e+00 m). M1 finds the greedy clique of exact size on every KITTI 00 consistency graph. M2 passes on the full graph (0.78 % of 66420 pairs, mean statistic 5.62); M2b, over 400 draws, gives 1.14 % with mean 5.98, and its 20-draw blocks spread by 0.74 points with 3 of 20 below the band.</p>
+<p>The P checks test published claims, and three fail here. P1: switchable constraints on M3500 end between 7 and 21 from <span class="math inline">\(X^\star\)</span> at every ratio, and P1b shows they also end up to 11 from their own clean answer. P2: GNC-TLS on intel fails 3 of 18 cases, largest 8.3 from <span class="math inline">\(X^\star\)</span>. P3: DCS on intel fails 3 of 48 cases, all at 70 %, largest 0.25. P4 holds: PCM accepts no random false closure on KITTI 00 at any ratio. 7 solves stopped at the 1000-iteration cap; the four the log names are Geman-McClure and switchable constraints on M3500 at 20 to 40 %. The run raised no warning.</p>
+<p><code>exercise.py</code> holds the two functions that carry this chapter’s methods with their bodies removed: the DCS scale of <a href="#eq-robust-dcs" class="quarto-xref">Equation&nbsp;<span>14.5</span></a> and the GNC weight update of <a href="#eq-robust-gnc-gm" class="quarto-xref">Equation&nbsp;<span>14.7</span></a> and <a href="#eq-robust-gnc-tls" class="quarto-xref">Equation&nbsp;<span>14.8</span></a>. It rebuilds the lab’s intel graph with 20 % grouped false closures (seed 0), runs DCS with your scale and GNC-TLS with your weights from dead reckoning, and prints your rejection precision, recall and distance from <span class="math inline">\(X^\star\)</span> beside the book’s: precision 1.0000, recall 1.0000 and 0.0003 m for DCS, and 0.4466, 0.2347 and 12.6729 m for GNC-TLS. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”. If DCS is close but not equal, look at the cap at 1 and the factor 2. If GNC-TLS differs, check the two band edges of <a href="#eq-robust-gnc-tls" class="quarto-xref">Equation&nbsp;<span>14.8</span></a>: a weight that is 1 or 0 on the wrong side of an edge changes which closures survive the first iterations, and the run diverges from there.</p>
+</section>
+<section id="sec-robust-disagree" class="level2" data-number="14.10">
+<h2 data-number="14.10" class="anchored" data-anchor-id="sec-robust-disagree"><span class="header-section-number">14.10</span> When your numbers disagree</h2>
+<p>Every failure in this lab looked at first like a broken method, and none was. The test that separated the causes was the same each time: change one thing about the run (the graph, the start, the draw count, a tolerance) while holding the rest, and see which change moves the number. The entries below are from <code>ledger.md</code>.</p>
+<p>A robust method ends far from <span class="math inline">\(X^\star\)</span> with no false closure on the graph. Run it from <span class="math inline">\(X^\star\)</span> itself on the clean graph. If it moves away and its cost falls, the kernel’s own minimum is elsewhere: switchable constraints with <span class="math inline">\(\Xi = 1\)</span> on M3500 move units away from <span class="math inline">\(X^\star\)</span> and roughly halve their cost (<code>ledger.md</code>, P1), and GTSAM’s Geman-McClure does the same. The kernel then judges true closures against a <span class="math inline">\(\chi^2\)</span> of 1 (<a href="#sec-robust-hand" class="quarto-xref"><span>Section 14.5.1</span></a>), and the fix is a larger <span class="math inline">\(\Phi\)</span> or a better-calibrated noise model, not a different method. Any threshold on distance from <span class="math inline">\(X^\star\)</span> must be measured against this 0 % row first; the lab’s P1 was not, and the ledger records that.</p>
+<p>The method ends at different places on graphs that differ only in closures it rejected. Count the false closures it accepted and compare its final cost with the cost of its clean answer on the same graph. When nothing false is accepted and the clean answer costs less, the solve reached a different stationary point, and the distance measures the path, not the rejection. Switchable constraints on M3500 behave this way: started from their own clean answer they still move by more than a unit, with every false closure’s <span class="math inline">\(\chi^2\)</span> in the thousands (<code>ledger.md</code>, P1b).</p>
+<p>GNC keeps one false closure at full weight. Compare the final truncated cost with the cost at <span class="math inline">\(X^\star\)</span> on the same graph. Lower means the cost itself prefers the false closure, and no continuation schedule will remove it; higher means the continuation went wrong. Both happen on intel (<code>ledger.md</code>, P2). For the second case, look at the closure’s <span class="math inline">\(\chi^2\)</span> after the first least-squares solve: inside the band where the TLS weight starts at 1, the first solve has absorbed it and no later stage revisits it. Intel makes both likely, because its true closures’ mean <span class="math inline">\(\chi^2\)</span> at <span class="math inline">\(X^\star\)</span> is 0.033 against 3 for calibrated noise, so bending the trajectory to fit one false closure costs almost nothing. Loosening the inner solves makes it worse, which the lab measured and reverted.</p>
+<p>A bounded kernel ends a little off with nothing accepted. Count accepted false closures, then compare costs at the answer and at <span class="math inline">\(X^\star\)</span>. DCS on intel at 70 % accepts none, rejects no true closure, reaches the same point from both starts and has a lower cost there: the small tail weight of 1832 rejected closures adds up to a pull of up to 0.25 m (<code>ledger.md</code>, P3). Truncated least squares has no such tail, since its weight reaches zero; the lab did not test the swap.</p>
+<p>DCS keeps a whole group. Start it from <span class="math inline">\(X^\star\)</span> as well. If it reaches the same answer from both starts and its cost there is lower than at <span class="math inline">\(X^\star\)</span>, the cost prefers the group: twenty mutually consistent closures outweigh the weakly informed true ones they contradict. No solver setting fixes that; a consistency test over the set (PCM) or better loop information does.</p>
+<p>A calibration statistic lands just outside its band. Before suspecting the covariance, repeat the measurement on many more independent draws and cut it into blocks of the original size. M2’s 20-draw fraction spreads by more than its band allows, because the pairs of one draw share the odometry noise; over 400 draws the mean sits where it should. A band chosen without that spread fails a correct implementation in a fair share of draws (3 of 20 blocks here).</p>
+<p>A “perfect” rejector does not return <span class="math inline">\(X^\star\)</span>. Count how many true closures already exceed the gate at <span class="math inline">\(X^\star\)</span>. On the full KITTI 00 graph some do, so any rule that drops closures above the gate drops them too, and the answer moves by a fraction of a metre with the false closure correctly rejected. Report distance from the method’s own clean answer beside distance from <span class="math inline">\(X^\star\)</span> (<a href="#tbl-robust-break0" class="quarto-xref">Table&nbsp;<span>14.3</span></a>).</p>
+</section>
+<section id="sec-robust-stops" class="level2 page-columns page-full" data-number="14.11">
+<h2 data-number="14.11" class="anchored" data-anchor-id="sec-robust-stops"><span class="header-section-number">14.11</span> Where this stops</h2>
+<p>Every method here trusts the odometry and solves locally from dead reckoning. The local solve is the assumption that broke first in this lab: the redescending kernels reject everything from a start that is metres off, GNC with a local inner solver keeps a closure that the first solve absorbed, and switchable constraints land in whichever of many nearby stationary points the path reaches. Yang et al.&nbsp;avoid the first two by solving each GNC stage to global optimality with SE-Sync <span class="citation" data-cites="yang2020gnc">(<a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">Yang et al. 2020</a>, pdf p.&nbsp;3)</span>, and <a href="../33-certificates/index.html" class="quarto-xref"><span>Chapter 25</span></a> builds the chordal start and the certificate that make a local answer checkable. Trusted odometry is the next to go: wheel slip or a failed lidar alignment puts the outlier in the backbone that PCM and every kernel here use to judge loop closures. With two corrupted odometry measurements, the Handbook’s GNC, PCM and PCM followed by GNC all fail on M3500 <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;112 to 114)</span>. The closest source read for this chapter is the Handbook’s chapter on outliers <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;91 to 116)</span>, which derives these methods side by side and shows them on a few graphs; this chapter runs all nine on the same three graphs with exactly known false closures, so each method’s breaking point, its bias without outliers and its dependence on the start are measured rather than shown.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-yang2020gnc" class="csl-entry" role="listitem">
+Yang, Heng, Pasquale Antonante, Vasileios Tzoumas, and Luca Carlone. 2020. <span>‘Graduated Non-Convexity for Robust Spatial Perception: From Non-Minimal Solvers to Global Outlier Rejection’</span>. <em>IEEE Robotics and Automation Letters</em>.
+</div></div></section>
+<section id="exercises" class="level2 page-columns page-full" data-number="14.12">
+<h2 data-number="14.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">14.12</span> Exercises</h2>
+<ol type="1">
+<li>Before running anything: with <span class="math inline">\(\Phi = 10\)</span> instead of 1, will DCS on the M3500 subset without false closures end closer to <span class="math inline">\(X^\star\)</span> or further from it? Work out the DCS weight of a true closure with <span class="math inline">\(\chi^2 = 3\)</span> for both values, then measure</li>
+<li>Multiply the information of every intel loop closure by 100, which brings their mean <span class="math inline">\(\chi^2\)</span> at <span class="math inline">\(X^\star\)</span> near that of a calibrated 3-dof block. Predict whether GNC-TLS still keeps a false closure at 1 % (P2’s failure), then run it</li>
+<li>Replace <code>robust.max_clique</code> by networkx’s exact maximum clique on intel at 30 % grouped. Predict whether the accepted set changes, and by how many closures</li>
+<li>Run GNC-TLS with <span class="math inline">\(\mu\)</span> steps of 1.2 and 2 on KITTI 00 at 50 % random. Predict the number of outer iterations of each from the starting <span class="math inline">\(\mu\)</span>, then compare the answers</li>
+<li>PCM followed by GNC-TLS instead of least squares, as the Handbook suggests <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;113)</span>: predict where it breaks on KITTI 00 with grouped false closures, then measure it</li>
+<li>Derive the outlier process of DCS from <a href="#eq-robust-dcs-rho" class="quarto-xref">Equation&nbsp;<span>14.6</span></a> with <a href="#eq-robust-br" class="quarto-xref">Equation&nbsp;<span>14.1</span></a>. Is it the switch prior <span class="math inline">\(\Phi (1 - s)^2\)</span> with <span class="math inline">\(w = s^2\)</span>, and if not, what is it?</li>
+</ol>
+
+
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div></div>
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InJiID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL3JvYnVzdC5qc29uXCIpLmpzb24oKVxudmlld29mIHJiX3BvbCA9IElucHV0cy5yYWRpbyhuZXcgTWFwKFtbXCJyYW5kb21cIiwgXCJyYW5kb21cIl0sIFtcImluIGdyb3VwcyBvZiAyMFwiLCBcImdyb3VwXCJdXSksXG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgIHt2YWx1ZTogXCJyYW5kb21cIiwgbGFiZWw6IFwiZmFsc2UgbG9vcCBjbG9zdXJlc1wifSlcbnZpZXdvZiByYl9yaSA9IElucHV0cy5zZWxlY3QocmIucmF0aW9zLm1hcCgociwgaSkgPT4gaSksXG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgIHt2YWx1ZTogMiwgbGFiZWw6IFwiZmFsc2Ugc2hhcmVcIiwgZm9ybWF0OiBpID0+IGAke01hdGgucm91bmQoMTAwICogcmIucmF0aW9zW2ldKX0gJWB9KVxudmlld29mIHJiX20gPSBJbnB1dHMuc2VsZWN0KHJiLm1ldGhvZHMsIHt2YWx1ZTogXCJHTkMtVExTXCIsIGxhYmVsOiBcImJhY2sgZW5kXCJ9KVxucmJfcnVuID0gcmIudHJhaltgJHtyYl9wb2x9fCR7cmJfcml9YF1cbnJiX3IgPSByYl9ydW4ubVtyYl9tXVxucmJfcHRzID0gYSA9PiBBcnJheS5mcm9tKHtsZW5ndGg6IGEubGVuZ3RoIC8gMn0sIChfLCBrKSA9PiBbYVsyICoga10gLyAxMCwgYVsyICogayArIDFdIC8gMTBdKVxucmJfZXN0ID0gcmJfcHRzKHJiX3IueHkpXG5yYl9saW5rcyA9IHJiX3J1bi5sb29wcy5tYXAoKFtpLCBqLCBvdXRdLCBrKSA9PiAoe2E6IHJiX2VzdFtpXSwgYjogcmJfZXN0W2pdLCBvdXQsIHJlajogcmJfci5yZWpba119KSlcbm1kYCR7cmJfbX0sICR7TWF0aC5yb3VuZCgxMDAgKiByYi5yYXRpb3NbcmJfcmldKX0gJSBmYWxzZSAoJHtyYl9ydW4ubG9vcHMuZmlsdGVyKGQgPT4gZFsyXSkubGVuZ3RofSBvZlxuJHtyYl9ydW4ubG9vcHMubGVuZ3RofSBsb29wIGNsb3N1cmVzKSwgc2VlZCAwOiAke3JiX3IuZGV2fSBtIGZyb20gWCouIFJlamVjdGlvbiBwcmVjaXNpb25cbiR7cmJfci5wcmVjID8/IFwidW5kZWZpbmVkIChub3RoaW5nIHJlamVjdGVkKVwifSwgcmVjYWxsICR7cmJfci5yZWN9OiAke3JiX2xpbmtzLmZpbHRlcihkID0+IGQub3V0ICYmICFkLnJlaikubGVuZ3RofVxuZmFsc2UgY2xvc3VyZXMgYWNjZXB0ZWQgKHNvbGlkIHJlZCksICR7cmJfbGlua3MuZmlsdGVyKGQgPT4gIWQub3V0ICYmIGQucmVqKS5sZW5ndGh9IHRydWUgY2xvc3VyZXMgcmVqZWN0ZWQgKGRhc2hlZFxub3JhbmdlKS5gXG5QbG90LnBsb3Qoe1xuICB3aWR0aDogNjAwLCBoZWlnaHQ6IDYwMCwgeDoge2RvbWFpbjogWy0zMzAsIDM3MF0sIGxhYmVsOiBcInggKG0pXCJ9LCB5OiB7ZG9tYWluOiBbLTE1MCwgNTUwXSwgbGFiZWw6IFwieiAobSlcIn0sXG4gIG1hcmtzOiBbXG4gICAgUGxvdC5saW5lKHJiX3B0cyhyYi5ndCksIHtzdHJva2U6IFwiI2NjY2NjY1wiLCBzdHJva2VXaWR0aDogNH0pLFxuICAgIFBsb3QubGluZShyYl9lc3QsIHtzdHJva2U6IFwiIzE5MTkxOVwiLCBzdHJva2VXaWR0aDogMS4yLCBjbGlwOiB0cnVlfSksXG4gICAgUGxvdC5saW5rKHJiX2xpbmtzLmZpbHRlcihkID0+ICFkLm91dCAmJiBkLnJlaiksIHt4MTogZCA9PiBkLmFbMF0sIHkxOiBkID0+IGQuYVsxXSwgeDI6IGQgPT4gZC5iWzBdLFxuICAgICAgICAgICAgICB5MjogZCA9PiBkLmJbMV0sIHN0cm9rZTogXCIjZjQ3MjMwXCIsIHN0cm9rZVdpZHRoOiAxLjUsIHN0cm9rZURhc2hhcnJheTogXCI0LDNcIiwgY2xpcDogdHJ1ZX0pLFxuICAgIFBsb3QubGluayhyYl9saW5rcy5maWx0ZXIoZCA9PiBkLm91dCAmJiAhZC5yZWopLCB7eDE6IGQgPT4gZC5hWzBdLCB5MTogZCA9PiBkLmFbMV0sIHgyOiBkID0+IGQuYlswXSxcbiAgICAgICAgICAgICAgeTI6IGQgPT4gZC5iWzFdLCBzdHJva2U6IFwiI2Q2MjcyOFwiLCBzdHJva2VXaWR0aDogMS41LCBjbGlwOiB0cnVlfSlcbiAgXVxufSlcbnJiX3Jvd3MgPSByYi5tZXRob2RzLmZsYXRNYXAobSA9PiByYi5yYXRpb3MubWFwKChyLCBpKSA9PlxuICAoe20sIHI6IDEwMCAqIHIsIGRldjogTWF0aC5tYXgocmIuY3VydmVzLmtpdHRpW3JiX3BvbF1bbV0uZGV2W2ldID8/IDFlLTYsIDFlLTYpfSkpKVxuUGxvdC5wbG90KHtcbiAgd2lkdGg6IDYwMCwgaGVpZ2h0OiAyNDAsIHg6IHt0eXBlOiBcImxvZ1wiLCBsYWJlbDogXCJmYWxzZSBsb29wIGNsb3N1cmVzICglKVwiLCB0aWNrczogWzEsIDUsIDEwLCAyMCwgNTAsIDcwXX0sXG4gIHk6IHt0eXBlOiBcImxvZ1wiLCBsYWJlbDogXCJkZXZpYXRpb24gZnJvbSBYKiAobSksIG1lZGlhbiBvZiAzIHNlZWRzXCIsIGdyaWQ6IHRydWV9LFxuICBtYXJrczogW1xuICAgIFBsb3QubGluZShyYl9yb3dzLmZpbHRlcihkID0+IGQubSAhPT0gcmJfbSksIHt4OiBcInJcIiwgeTogXCJkZXZcIiwgejogXCJtXCIsIHN0cm9rZTogXCIjY2NjY2NjXCJ9KSxcbiAgICBQbG90LmxpbmUocmJfcm93cy5maWx0ZXIoZCA9PiBkLm0gPT09IHJiX20pLCB7eDogXCJyXCIsIHk6IFwiZGV2XCIsIHN0cm9rZTogXCIjMTkxOTE5XCIsIHN0cm9rZVdpZHRoOiAyLCBtYXJrZXI6IFwiY2lyY2xlXCJ9KSxcbiAgICBQbG90LnJ1bGVYKFsxMDAgKiByYi5yYXRpb3NbcmJfcmldXSwge3N0cm9rZTogXCIjZDYyNzI4XCIsIHN0cm9rZURhc2hhcnJheTogXCIzLDNcIn0pLFxuICAgIFBsb3QucnVsZVkoWzAuMV0sIHtzdHJva2U6IFwiIzk5OTk5OVwiLCBzdHJva2VEYXNoYXJyYXk6IFwiMiwyXCJ9KVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdyYl9wb2wnKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgncmJfcmknKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgncmJfbScpIn1dfQ==
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/14-robust-backends";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/13-factor-graphs/index.html" class="pagination-link" aria-label="Factor graphs, pose graphs and incremental smoothing">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/18-imu/index.html" class="pagination-link" aria-label="The IMU">
+        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">The IMU</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/14-robust-backends/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+<script>videojs(video_shortcode_videojs_video1);</script>
+
+
+
+
+</body></html>
