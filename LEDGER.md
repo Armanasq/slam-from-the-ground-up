@@ -1911,6 +1911,105 @@ One entry per failed check. Status stays open until the course owner closes it.
   Chamfer 0.333 m, in line with dead reckoning (0.295, 0.400 m). The chapter text states this result
 - Both are diagnostics in `validate.py`, not pass/fail checks
 
+### Chapter 32 (consistency)
+
+## Chapter 32: consistency and uncertainty
+
+### Development, before validate.py existed (declared in its docstring)
+
+D1. Scratch prototypes of the linear filter (`scratchpad/ch32-work/proto_kf.py`, `proto_white.py`) chose the constants
+of K1 to K5. A bias of 0.05 m/s^2 drawn per run moved the expected NEES only from 2 to 2.05, so the spread was raised
+to 0.5 m/s^2. At that size a white-noise q tuned on the NEES kept the NEES profile inside the 32-run band, so K5 tests
+the innovations instead of the NEES profile. Closed.
+
+### Smoke run 1 (2026-12-18): FAIL, H1 and L4; then a crash in G1
+
+H1. What failed: the lower end of the 95 % band on the mean of three 2-dof NEES values came out 0.4124; the check
+asked for 0.4122 to 1e-4. Test that found the cause (`scratchpad/ch32-fail/t_smoke1.py`): the closed-form CDF of
+chi2(6), 1 - e^(-x/2)(1 + x/2 + x^2/8), is 0.02499 at 3 x 0.4124 and 0.02496 at 3 x 0.4122. The library was right
+and the number in the check was a slip of arithmetic (1.2373 / 3 is 0.41245, not 0.4122). The check stays FAIL as written;
+H1b (post hoc) records the closed-form CDF at both ends of the band. Status: open (owner decides).
+
+L4. What failed: with every factor entered twice the NEES of the last keyframe was 1.999942 times the single-entry
+value, not 2 to 1e-6. Test (`scratchpad/ch32-fail/t_l4.py`): the variance ratio of the last keyframe is 1.9999423
+with the prior on keyframe 0 entered once and 2.0000000 with it entered twice. The check doubled every edge but
+kept the 1 mm prior single, so H did not double; the criterion's algebra was wrong, not the graph. The check stays
+FAIL; L4b (post hoc) doubles the prior as well. Status: open (owner decides).
+
+G1, crash. `consistency.marginals` raised "block 454 is not on the factor's pattern" before G1 was evaluated. Test
+(`scratchpad/ch32-fail/t_smoke1.py`): keyframe 454, the last, is seen by one odometry factor with a diagonal noise
+model, and its 6 x 6 block of H holds four exact zeros; SuperLU stores no entry where the value is zero, so two
+entries of that block lie off the factor's pattern. The recursion never needs them, so cov_from_factor itself was
+right. Fix: `marginals` computes off-pattern entries with the same row recursion (Kaess and Dellaert, pdf p. 3 say such
+entries "can easily be calculated"), `off_pattern`; a regression test with a zero inside a block was added. The
+block then equals the dense inverse to 4e-13. No check or threshold changed. Status: fixed (a crash of the
+instrument, not a failed check).
+
+### Smoke run 2 (2026-12-18): H1 and L4 fail as in run 1; a crash before G2
+
+G2, crash. `cov_from_factor` raised "row 11: an entry it needs is off the pattern" on the Hessian built with GTSAM's
+Jacobian (exact=False). Test (`scratchpad/ch32-fail/t_smoke2.py`): that Hessian has 404 exact zeros inside its
+diagonal blocks (the Jacobians are -Ad and I, whitened by diagonal noise), against 10 for the exact one, and SuperLU's
+factor has the same 40089 entries as the nonzeros of numpy's dense Cholesky factor. The factor's pattern is the
+numerical one, not the symbolic fill, so the clique property the recursion relies on has holes. Fix: when an entry a
+row needs is missing, `cov_from_factor` computes it with `off_pattern` (the same row recursion). After the fix
+(`t_smoke2b.py`) every keyframe's marginal equals the dense inverse to 1.4e-11 for both Hessians; 990 entries come from
+the fallback with exact=False and 4 with exact=True. No check or threshold changed. Status: fixed (a crash of the
+instrument).
+
+### Smoke run 3 (2026-12-18): H1 and L4 as before; E1 and E2 fail on EuRoC
+
+E2. What failed: the mean velocity NEES of chapter 20's FEJ MSCKF at the six samples of the smoke run (V2_01, first
+600 frames) was 21.8, against a band of [1.37, 5.25]; over every frame after the first 2 s it averages 107. Tests
+(`scratchpad/ch32-fail/t_e2.py`, `t_e2b.py`), cheapest first:
+- the pairing: the ground truth starts 1.225 s after the first camera frame, so frames before it were paired with
+  its first sample. Only the alignment used those frames; aligning on properly paired frames gives the same NEES
+  (107.3). Not the cause
+- the clock: shifting the ground truth by -0.10 to +0.10 s in 0.02 s steps, the velocity error RMS is smallest at 0
+  (21.0 mm/s; 23.7 and 24.6 at -0.02 and +0.02). Not a clock offset
+- the reference: EuRoC's ground-truth velocity differs from the central difference of its own positions by 4.2,
+  3.2 and 2.8 mm/s RMS per axis, the same size as the filter's median sigma (4.3, 4.4, 2.9 mm/s). The reference is
+  not much better than the filter claims to be, which can account for a NEES of about twice the dimension, not 35 times
+- the filter: the error RMS is 12.9, 25.4 and 22.7 mm/s per axis, three to eight times the filter's sigma. Re-running
+  the same 600 frames with one noise of the model scaled at a time: pixel sigma x2 gives NEES 71.6, white IMU noise x2
+  gives 52.5, all noise x2 gives 28.8, and the bias random walks x10 give 16.4, while the error RMS stays within a few
+  mm/s in every variant. The covariance, not the estimate, is what changes, and the bias model moves it most
+- Cause: the filter is overconfident in velocity. Of the noises tried, its bias model (sensor.yaml's random-walk
+  densities; chapter 20 calls its accelerometer-bias prior provisional) moves the covariance most, so it is the
+  largest share found; the reference's own velocity noise adds a smaller one. The variants were not combined, so the
+  shares are not separated exactly. No variant is used by any check, and E2 is not changed. Status:
+  open, the failure the chapter shows on real data
+
+E1. What failed: the lag-5 s correlation of the whitened vertical velocity error was +0.30, at the limit of 0.3 (x
+and y +0.04 and +0.06), on the smoke run's 28 s after the first 2 s.
+- A first test (`scratchpad/ch32-fail/t_e2bc.py`) blamed nearest-sample pairing of the ground truth. That test was
+  wrong twice, and this entry corrects it: it used a lag of 100 frames, which is 10 s because the tracks run at
+  10 Hz, not 5 s; and every camera time after the ground truth starts falls exactly on a ground-truth sample
+  (`t_e1.py`), so interpolating changes nothing (the full run's post hoc e_interp values equal the pre-registered ones)
+- Test that found the cause (`t_e1b.py`): the full run's record cut into 28 s pieces every 14 s gives lag-5 s
+  correlations from -0.38 to +0.30 per axis (the first piece is the smoke's +0.30 for z), while the whole 110 s gives
+  -0.02, +0.08 and -0.06. On 28 s the statistic spreads by about +-0.3, so the smoke's value was a draw from that
+  spread and the 0.3 limit cannot be judged on a record that short
+- E1 is unchanged and passes in the full run. Status: closed by the full run (the smoke's record is too short for this
+  check, which the smoke definition in the script does not say; the owner may want the smoke to skip E1)
+
+### Full run 1 (2026-12-18)
+
+H1 and L4 fail as in the smoke runs (causes above). E1 passes on the whole record. E2 fails: the mean velocity NEES of
+the 23 samples is 131.9 against [2.08, 4.08]; per axis the error RMS is 16.8, 22.3 and 39.2 mm/s against median
+filter sigmas of 3.8, 4.0 and 2.6 mm/s. The cause found in smoke run 3 holds: a post hoc run of the full sequence with
+both bias random walks x10 (no check reads it) gives a mean NEES of 9.8 at the same samples, an error RMS of 17.0 mm/s
+against 27.8, and a median sigma of 7.1 mm/s against 3.6. The bias model is the largest share; the run is still above
+the band, and the reference's own velocity noise (4.2, 3.2, 2.8 mm/s RMS against its position derivative) is of the
+same size as the filter's sigma. Status: open, the failure the chapter shows.
+
+### Smoke run 4 and full run 2 (2026-12-18)
+
+Re-run after the post hoc values were added to the script (no check, threshold or model setting changed). Smoke 4
+repeats smoke 3 (H1, L4, E1, E2 fail with the causes above). Full run 2 repeats full run 1 check by check: H1, L4 and
+E2 fail, E1 passes, no warnings, 6.0 min. Hours on the E2 and E1 diagnoses: about 1.5. The E2 failure was detectable
+at the first smoke run; it is a finding about chapter 20's filter, not a defect of this chapter's test.
+
 ### Chapter 33 (certificates)
 
 ## Chapter 33: initialisation, global optimality and certificates
