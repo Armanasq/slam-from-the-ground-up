@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>24&nbsp; Initialisation, global optimality and certificates – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/35-reproducing-a-paper/index.html" rel="next">
+<link href="../../chapters/30-semantic-maps/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/33-certificates/index.html">Trust and independence</a></li><li class="breadcrumb-item"><a href="../../chapters/33-certificates/index.html"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-slam-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-direct-methods/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Direct and semi-direct methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Back end and full SLAM</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-bundle-adjustment/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Bundle adjustment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-factor-graphs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-certificates/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-certify-toy" id="toc-sec-certify-toy" class="nav-link active" data-scroll-target="#sec-certify-toy"><span class="header-section-number">24.1</span> A pose graph with two minima</a></li>
+  <li><a href="#sec-certify-quadratic" id="toc-sec-certify-quadratic" class="nav-link" data-scroll-target="#sec-certify-quadratic"><span class="header-section-number">24.2</span> The problem as a quadratic form</a></li>
+  <li><a href="#sec-certify-chordal" id="toc-sec-certify-chordal" class="nav-link" data-scroll-target="#sec-certify-chordal"><span class="header-section-number">24.3</span> Chordal initialisation</a></li>
+  <li><a href="#sec-certify-sdp" id="toc-sec-certify-sdp" class="nav-link" data-scroll-target="#sec-certify-sdp"><span class="header-section-number">24.4</span> The semidefinite relaxation and why it is tight</a></li>
+  <li><a href="#sec-certify-certificate" id="toc-sec-certify-certificate" class="nav-link" data-scroll-target="#sec-certify-certificate"><span class="header-section-number">24.5</span> The certificate</a></li>
+  <li><a href="#sec-certify-sweep" id="toc-sec-certify-sweep" class="nav-link" data-scroll-target="#sec-certify-sweep"><span class="header-section-number">24.6</span> Newton, the staircase and where tightness ends</a></li>
+  <li><a href="#sec-certify-accuracy" id="toc-sec-certify-accuracy" class="nav-link" data-scroll-target="#sec-certify-accuracy"><span class="header-section-number">24.7</span> How accurate is the optimum</a></li>
+  <li><a href="#sec-certify-lab" id="toc-sec-certify-lab" class="nav-link" data-scroll-target="#sec-certify-lab"><span class="header-section-number">24.8</span> Lab</a></li>
+  <li><a href="#sec-certify-exercises" id="toc-sec-certify-exercises" class="nav-link" data-scroll-target="#sec-certify-exercises"><span class="header-section-number">24.9</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/33-certificates/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/33-certificates/index.html">Trust and independence</a></li><li class="breadcrumb-item"><a href="../../chapters/33-certificates/index.html"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-certify" class="quarto-section-identifier"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Checks: open failed checks: G1, K1, H1. See the lab section (<a href="#sec-certify-lab" class="quarto-xref"><span>Section 24.8</span></a>) and <code>ledger.md</code>. Each failure has a test that found its cause. G1: GTSAM’s chordal initialiser anchors the first rotation softly, which on an inconsistent graph is a different estimator (<a href="#sec-certify-chordal" class="quarto-xref"><span>Section 24.3</span></a>). K1: the gap of SE-Sync’s rounded estimate on the cube depends on how many loop closures the cube has, which the paper does not specify (<a href="#sec-certify-lab" class="quarto-xref"><span>Section 24.8</span></a>). H1: the maximum-likelihood estimate does not reach the Cramér-Rao bound at intel’s own noise level; it does at a tenth of it (<a href="#sec-certify-accuracy" class="quarto-xref"><span>Section 24.7</span></a>). The post hoc checks K1b and H1b test those explanations. The failed checks stay failed until the course owner decides on them.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>show that pose-graph optimisation has local minima, find all of them on a small graph by brute force, and say why the cost alone does not tell you which one a solver reached</li>
+<li>derive the chordal relaxation of rotation averaging, implement it with one sparse factorisation, and say what it gives up</li>
+<li>write SE-Sync’s pose-graph cost as a quadratic form in one matrix, eliminate the translations, and relax the rotations to a semidefinite program</li>
+<li>build the certificate matrix of a candidate solution, compute its smallest eigenvalue without forming it, and turn that eigenvalue into a bound on how far the candidate is from the global optimum</li>
+<li>run a Riemannian staircase when the certificate fails, and measure the noise level at which the relaxation stops being tight</li>
+<li>compute the Cramér-Rao bound of a pose graph, and test by Monte Carlo whether the certified optimum reaches it at the graph’s real noise level</li>
+</ul>
+</div>
+</div>
+<p><a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a> and <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a> solved pose graphs with Gauss-Newton and Levenberg-Marquardt. Both are local methods: they go downhill from where they start and stop where the gradient vanishes. Rotations make the cost non-convex, so “where the gradient vanishes” can be the wrong place. This chapter is about the two things a back end can do about that. It can start close to the answer, which is what the chordal initialisation does, and it can check afterwards whether the answer it found is the global optimum, which is what a certificate does. The second is the stronger guarantee, and it costs one sparse eigenvalue computation. The code is <code>slamkit/certify.py</code>, built on <code>slamkit/graph.py</code> and <code>slamkit/opt.py</code>; the independent answers are SE-Sync’s published optima, a brute-force search, LAPACK, and GTSAM’s chordal initialiser and Shonan certificate.</p>
+<section id="sec-certify-toy" class="level2 page-columns page-full" data-number="24.1">
+<h2 data-number="24.1" class="anchored" data-anchor-id="sec-certify-toy"><span class="header-section-number">24.1</span> A pose graph with two minima</h2>
+<p>The smallest pose graph that shows the problem has three poses on a triangle with sides 3, 4 and 5 m, each pose measuring the next, and the last measuring the first. The measurements carry 0.05 rad and 0.05 m of noise, but the weights claim 0.6 rad for the rotations: a front end that is unsure of its headings and sure of its translations. With pose 0 held at the origin and the translations eliminated for each choice of headings (<a href="#eq-certify-t" class="quarto-xref">Equation&nbsp;<span>24.3</span></a> below), the cost depends on two angles only, so a 720 by 720 grid covers every possible answer.</p>
+<div id="fig-certify-toy" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-certify-toy-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/toy.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-certify-toy-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;24.1: Left: the toy’s cost over the headings of poses 1 and 2, translations eliminated, on a log scale. The small markers are the 36 Gauss-Newton starts: filled circles ended at the global minimum, open squares at the other one. Each minimum is marked with its cost; the star passes the certificate of <a href="#sec-certify-certificate" class="quarto-xref"><span>Section 24.5</span></a>, the cross fails it. The basins are not the regions nearest each minimum: Gauss-Newton’s full steps jump across the map. Right: the two answers as trajectories. The second one turns the triangle over: each heading is wrong by a large angle, and the translations fit the measurements anyway.
+</figcaption>
+</figure>
+</div>
+<p>The grid finds 2 local minima (<a href="#fig-certify-toy" class="quarto-xref">Figure&nbsp;<span>24.1</span></a>). The global one has cost 0.0148, and a second one, with headings (-91, 151) degrees for poses 1 and 2, has cost 22.1. Gauss-Newton from the 36 starts reaches the global minimum 11 times out of 36; the other runs stop at the second minimum with a gradient that is zero to rounding. The global minimum from Gauss-Newton equals the brute-force one to <span class="math inline">\(10^{-9}\)</span>, and no grid cell is below it (T1). The mechanism is the weighting. When rotation errors are cheap, a configuration with every heading wrong can still be a local minimum: turning any one heading back toward the truth first bends the translations, and that costs more than the rotation error it removes.</p>
+<p>On this toy the second minimum costs 1500 times the first, and a <span class="math inline">\(\chi^2\)</span> test on the cost would reject it. The cost here is close to a <span class="math inline">\(\chi^2\)</span> variable with <span class="math inline">\(3m - 3(n-1) = 3\)</span> degrees of freedom, whose 95 % point is 7.8. On a larger graph the net has holes: <a href="#sec-certify-sweep" class="quarto-xref"><span>Section 24.6</span></a> shows a wrong minimum whose excess cost is as large as the spread between the right answers to different graphs drawn from the same model. Hartley et al. give the cleanest example for rotations alone: a single loop whose measured rotations compose to a full turn. The identity at every pose is then a local minimum, while the global one spreads the turn along the loop, and the two lie in different basins <span class="citation" data-cites="hartley2013rotation">(<a href="../../references.html#ref-hartley2013rotation" role="doc-biblioref">Hartley et al. 2013</a>, pdf pp.&nbsp;26 to 27)</span>. The cost cannot tell a solver which basin it is in. A certificate can.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-hartley2013rotation" class="csl-entry" role="listitem">
+Hartley, Richard, Jochen Trumpf, Yuchao Dai, and Hongdong Li. 2013. <span>‘Rotation Averaging’</span>. <em>International Journal of Computer Vision</em> 103 (3): 267–305.
+</div></div></section>
+<section id="sec-certify-quadratic" class="level2 page-columns page-full" data-number="24.2">
+<h2 data-number="24.2" class="anchored" data-anchor-id="sec-certify-quadratic"><span class="header-section-number">24.2</span> The problem as a quadratic form</h2>
+<p>The rest of the chapter uses SE-Sync’s form of the pose-graph problem <span class="citation" data-cites="rosen2019sesync carlone2026handbook">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;8, eq. 12; <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;172, eq. 6.9)</span>, with isotropic weights <span class="math inline">\(\kappa_e\)</span> for rotations and <span class="math inline">\(\tau_e\)</span> for translations:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-certify-problem"><span class="math display">\[
+F(t, R) = \sum_{e = (i, j)} \kappa_e \lVert R_j - R_i \tilde R_e \rVert_F^2 + \tau_e \lVert t_j - t_i - R_i \tilde t_e \rVert^2 .
+\tag{24.1}\]</span></span></p>
+<p><code>graph.sync_weights</code> turns a g2o information matrix into <span class="math inline">\(\kappa_e\)</span> and <span class="math inline">\(\tau_e\)</span> as SE-Sync does (<a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a>). The point of this form is that every residual is linear in the unknowns once they are stacked side by side. Put all of them in one <span class="math inline">\(d \times (n + dn)\)</span> matrix</p>
+<p><span class="math display">\[
+Y = \begin{bmatrix} t_0 &amp; \cdots &amp; t_{n-1} &amp; R_0 &amp; \cdots &amp; R_{n-1} \end{bmatrix}.
+\]</span></p>
+<p>The rotation residual of edge <span class="math inline">\(e\)</span> is <span class="math inline">\(Y\)</span> times a column-sparse matrix with <span class="math inline">\(+\sqrt{\kappa_e}\)</span> against <span class="math inline">\(R_j\)</span> and <span class="math inline">\(-\sqrt{\kappa_e}\tilde R_e\)</span> against <span class="math inline">\(R_i\)</span>, and the translation residual is <span class="math inline">\(Y\)</span> times a vector with <span class="math inline">\(\pm\sqrt{\tau_e}\)</span> against <span class="math inline">\(t_j, t_i\)</span> and <span class="math inline">\(-\sqrt{\tau_e}\tilde t_e\)</span> against <span class="math inline">\(R_i\)</span>. Stack those as the rows of <span class="math inline">\(B\)</span>, <span class="math inline">\(d + 1\)</span> rows per edge:</p>
+<p><span id="eq-certify-M"><span class="math display">\[
+F(Y) = \lVert Y B^\top \rVert_F^2 = \operatorname{tr}\!\left(Y M Y^\top\right), \qquad M = B^\top B \succeq 0 .
+\tag{24.2}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/certify.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/certify.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cost(M, Y):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""F = tr(Y M Y^T)."""</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(np.<span class="bu">sum</span>(Y <span class="op">*</span> (M <span class="op">@</span> Y.T).T))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><span class="math inline">\(M\)</span> is sparse, with a block per pose pair joined by an edge. Its translation block <span class="math inline">\(M_{tt}\)</span> is the graph Laplacian weighted by <span class="math inline">\(\tau\)</span>, and its rotation block contains the connection Laplacian weighted by <span class="math inline">\(\kappa\)</span>. All the non-convexity is in the constraint <span class="math inline">\(R_i \in SO(d)\)</span>; the cost is a convex quadratic.</p>
+<p>For fixed rotations the cost is quadratic in the translations, so they can be solved for exactly. Setting the gradient with respect to <span class="math inline">\(T = [t_0 \cdots t_{n-1}]\)</span> to zero gives <span class="math inline">\(M_{tt} T^\top = -M_{tR} R^\top\)</span>. <span class="math inline">\(M_{tt}\)</span> is a Laplacian and singular along the all-ones vector (moving every translation together), so pose 0’s translation is held at zero and the remaining block is factored. Putting the solution back,</p>
+<p><span id="eq-certify-t"><span class="math display">\[
+F(R) = \operatorname{tr}\!\left(R\,\tilde Q\,R^\top\right), \qquad
+\tilde Q = M_{RR} - M_{Rt} M_{tt}^{+} M_{tR}
+\tag{24.3}\]</span></span></p>
+<p><span class="citation" data-cites="rosen2019sesync carlone2026handbook">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;10, eq. 20; <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;175, eq. 6.17)</span>. <span class="math inline">\(\tilde Q\)</span> is dense, so the code never forms it: anything it needs is computed on the sparse <span class="math inline">\(M\)</span> with the translation block eliminated inside a factorisation. Grounding pose 0 instead of using the pseudo-inverse gives the same <span class="math inline">\(\tilde Q\)</span>, because <span class="math inline">\(M_{Rt}\mathbf 1 = 0\)</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-certify-chordal" class="level2 page-columns page-full" data-number="24.3">
+<h2 data-number="24.3" class="anchored" data-anchor-id="sec-certify-chordal"><span class="header-section-number">24.3</span> Chordal initialisation</h2>
+<p>Odometry composed from the identity is the start every SLAM system has for free, and its error grows with the length of the trajectory. The chordal initialisation asks a simpler question first: which rotations best explain the rotation measurements alone, if a rotation is allowed to be any <span class="math inline">\(d \times d\)</span> matrix?</p>
+<p><span id="eq-certify-chordal"><span class="math display">\[
+\min_{R_1, \dots, R_{n-1} \in \mathbb R^{d\times d}} \; \sum_e \kappa_e \lVert R_j - R_i \tilde R_e \rVert_F^2,
+\qquad R_0 = I .
+\tag{24.4}\]</span></span></p>
+<p>Without the constraint this is linear least squares <span class="citation" data-cites="martinec2007robust">(<a href="../../references.html#ref-martinec2007robust" role="doc-biblioref">Martinec and Pajdla 2007</a>, pdf p.&nbsp;5, eq. 6)</span>. Its normal matrix is the connection Laplacian <span class="math inline">\(L\)</span>, the rotation block of <span class="math inline">\(M\)</span> with <span class="math inline">\(\tau = 0\)</span>. Row <span class="math inline">\(q\)</span> of every <span class="math inline">\(R_i\)</span> appears only in row <span class="math inline">\(q\)</span> of every residual, so the <span class="math inline">\(d\)</span> rows decouple and share one factorisation of <span class="math inline">\(L\)</span> with pose 0’s block removed; the solve has <span class="math inline">\(d\)</span> right-hand sides. The answer is then projected block by block onto <span class="math inline">\(SO(d)\)</span>, the nearest rotation in the Frobenius norm:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-martinec2007robust" class="csl-entry" role="listitem">
+Martinec, Daniel, and Tomáš Pajdla. 2007. <span>‘Robust Rotation and Translation Estimation in Multiview Reconstruction’</span>. <em>IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</em>.
+</div></div><p><span id="eq-certify-project"><span class="math display">\[
+\Pi(A) = U \operatorname{diag}(1, \dots, 1, \det U V^\top) V^\top, \qquad A = U \Sigma V^\top .
+\tag{24.5}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/certify.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/certify.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    d, n <span class="op">=</span> e[<span class="st">"d"</span>], e[<span class="st">"n"</span>]</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    rot <span class="op">=</span> measurement_matrix(e)[np.arange(<span class="bu">len</span>(e[<span class="st">"I"</span>]) <span class="op">*</span> (d <span class="op">+</span> <span class="dv">1</span>)) <span class="op">%</span> (d <span class="op">+</span> <span class="dv">1</span>) <span class="op">&lt;</span> d][:, n:]     <span class="co"># rotation rows only</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> (rot.T <span class="op">@</span> rot).tocsc()                                                                <span class="co"># connection Laplacian</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    lu <span class="op">=</span> splu(L[d:, d:], permc_spec<span class="op">=</span><span class="st">"MMD_AT_PLUS_A"</span>, diag_pivot_thresh<span class="op">=</span><span class="fl">0.0</span>, options<span class="op">=</span><span class="bu">dict</span>(SymmetricMode<span class="op">=</span><span class="va">True</span>))</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    Rfree <span class="op">=</span> lu.solve(<span class="op">-</span>(L[d:, :d] <span class="op">@</span> np.eye(d)))            <span class="co"># the rows of R_1..R_{n-1}, transposed: (d (n-1), d)</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.concatenate([np.eye(d), Rfree.T], axis<span class="op">=</span><span class="dv">1</span>)      <span class="co"># (d, d n)</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> project_so(R.reshape(d, n, d).transpose(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>What it gives up: the relaxed problem and the projection are two separate steps, and the projected answer is not the minimiser of the rotation cost over <span class="math inline">\(SO(d)\)</span>, let alone of <a href="#eq-certify-problem" class="quarto-xref">Equation&nbsp;<span>24.1</span></a>. It is a start, and its value is that it does not depend on the order in which poses were visited. GTSAM implements the same relaxation in <code>InitializePose3</code>, weighting each edge by the first entry of its whitened unit vector. I expected its rotations to equal these given the same weights (G1). They agree within 1e-08 rad on parking-garage but differ by up to 4e-03 rad on sphere2500, and the cause is the anchor. GTSAM does not fix <span class="math inline">\(R_0 = I\)</span>; it ties pose 0 to an extra anchor variable, and the anchor to the identity, with a prior of unit precision written into the source. Because the relaxed problem is homogeneous and decouples by rows, its solution with <span class="math inline">\(R_0 = B\)</span> is <span class="math inline">\(B\)</span> times its solution with <span class="math inline">\(R_0 = I\)</span>. A soft anchor lets <span class="math inline">\(B\)</span> drift away from a multiple of the identity, by an amount that grows with the graph’s inconsistency (SE-Sync’s cost at the optimum is 1687.006 on sphere2500 and 1.262524 on garage), and projecting <span class="math inline">\(B R_i\)</span> onto <span class="math inline">\(SO(3)\)</span> does not give the projection of <span class="math inline">\(R_i\)</span>. A replica of GTSAM’s linear system reproduces its output to rounding, and the same replica with a stiff anchor reproduces <code>chordal_rotations</code> (<code>ledger.md</code>). Neither code is wrong; they are two estimators, and the hard anchor is the one whose answer does not depend on an arbitrary weight. The chordal start costs 29 ms on intel and 256 ms on sphere2500.</p>
+<p><a href="#tbl-certify-starts" class="quarto-xref">Table&nbsp;<span>24.1</span></a> runs Levenberg-Marquardt on <a href="#eq-certify-problem" class="quarto-xref">Equation&nbsp;<span>24.1</span></a> from three starts on the four benchmarks of <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a>: odometry composed from the identity, chordal, and uniformly random rotations. Translations start at their optimum for the starting rotations (<a href="#eq-certify-t" class="quarto-xref">Equation&nbsp;<span>24.3</span></a>), and every run ends with the Newton method of <a href="#sec-certify-sweep" class="quarto-xref"><span>Section 24.6</span></a> so that the answer is a critical point to rounding.</p>
+<div id="tbl-certify-starts" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-certify-starts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;24.1: Three starts on four benchmarks, SE-Sync’s objective <a href="#eq-certify-problem" class="quarto-xref">Equation&nbsp;<span>24.1</span></a>. “LM iterations” counts the iterations until the cost is within <span class="math inline">\(10^{-6}\)</span> of its final value (300+: not within 300). <span class="math inline">\(\lambda_{\min}\)</span> is the smallest eigenvalue of the certificate of <a href="#sec-certify-certificate" class="quarto-xref"><span>Section 24.5</span></a> at the end point; “certified” means <span class="math inline">\(\lambda_{\min} \ge -\eta\)</span>.
+</figcaption>
+<div aria-describedby="tbl-certify-starts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>graph</th>
+<th>start</th>
+<th style="text-align: right;"><span class="math inline">\(F\)</span> at start</th>
+<th style="text-align: right;"><span class="math inline">\(F\)</span> at end</th>
+<th style="text-align: right;">LM iterations</th>
+<th style="text-align: right;"><span class="math inline">\(\lambda_{\min}\)</span></th>
+<th>certified</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>intel</td>
+<td>odometry</td>
+<td style="text-align: right;"><p>878.9</p></td>
+<td style="text-align: right;"><p>52.34823</p></td>
+<td style="text-align: right;"><p>21</p></td>
+<td style="text-align: right;"><p>-1.6e-13</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="even">
+<td></td>
+<td>chordal</td>
+<td style="text-align: right;"><p>53.39</p></td>
+<td style="text-align: right;"><p>52.34823</p></td>
+<td style="text-align: right;"><p>16</p></td>
+<td style="text-align: right;"><p>-4.2e-13</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="odd">
+<td></td>
+<td>random</td>
+<td style="text-align: right;"><p>1.594e+06</p></td>
+<td style="text-align: right;"><p>26202.48</p></td>
+<td style="text-align: right;"><p>300+</p></td>
+<td style="text-align: right;"><p>-1.4e+02</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="even">
+<td>manhattan</td>
+<td>odometry</td>
+<td style="text-align: right;"><p>8.122e+05</p></td>
+<td style="text-align: right;"><p>6431.391</p></td>
+<td style="text-align: right;"><p>22</p></td>
+<td style="text-align: right;"><p>1.3e-13</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="odd">
+<td></td>
+<td>chordal</td>
+<td style="text-align: right;"><p>6438</p></td>
+<td style="text-align: right;"><p>6431.391</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>-1.6e-12</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="even">
+<td></td>
+<td>random</td>
+<td style="text-align: right;"><p>1.375e+08</p></td>
+<td style="text-align: right;"><p>721844.8</p></td>
+<td style="text-align: right;"><p>300+</p></td>
+<td style="text-align: right;"><p>-7.9e+03</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="odd">
+<td>sphere2500</td>
+<td>odometry</td>
+<td style="text-align: right;"><p>1.294e+05</p></td>
+<td style="text-align: right;"><p>1687.006</p></td>
+<td style="text-align: right;"><p>43</p></td>
+<td style="text-align: right;"><p>5.3e-13</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="even">
+<td></td>
+<td>chordal</td>
+<td style="text-align: right;"><p>1971</p></td>
+<td style="text-align: right;"><p>1687.006</p></td>
+<td style="text-align: right;"><p>22</p></td>
+<td style="text-align: right;"><p>2.2e-13</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="odd">
+<td></td>
+<td>random</td>
+<td style="text-align: right;"><p>3.315e+06</p></td>
+<td style="text-align: right;"><p>16246.03</p></td>
+<td style="text-align: right;"><p>300+</p></td>
+<td style="text-align: right;"><p>-9.9e+01</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="even">
+<td>parking-garage</td>
+<td>odometry</td>
+<td style="text-align: right;"><p>22.97</p></td>
+<td style="text-align: right;"><p>1.262524</p></td>
+<td style="text-align: right;"><p>28</p></td>
+<td style="text-align: right;"><p>-6.7e-13</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="odd">
+<td></td>
+<td>chordal</td>
+<td style="text-align: right;"><p>1.415</p></td>
+<td style="text-align: right;"><p>1.262524</p></td>
+<td style="text-align: right;"><p>27</p></td>
+<td style="text-align: right;"><p>-4.2e-14</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="even">
+<td></td>
+<td>random</td>
+<td style="text-align: right;"><p>1.287e+05</p></td>
+<td style="text-align: right;"><p>316.479</p></td>
+<td style="text-align: right;"><p>300+</p></td>
+<td style="text-align: right;"><p>-1.2e+00</p></td>
+<td><p>no</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The chordal start begins closest on every graph, and on sphere2500 and parking-garage it ends at SE-Sync’s published optima, 1687 and 1.263 <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;24, Table 1)</span> (B1). On these four graphs the odometry start reaches the same certified optimum: the benchmarks are well conditioned, and the chordal start’s advantage shows in the iteration count rather than in where LM ends. Random rotations do not work at all: within 300 iterations LM stops far above the optimum, and the certificate fails there by a wide margin. The interesting cases are between those two, on graphs with more noise, in <a href="#sec-certify-sweep" class="quarto-xref"><span>Section 24.6</span></a>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-certify-sdp" class="level2 page-columns page-full" data-number="24.4">
+<h2 data-number="24.4" class="anchored" data-anchor-id="sec-certify-sdp"><span class="header-section-number">24.4</span> The semidefinite relaxation and why it is tight</h2>
+<p>The certificate rests on a convex problem whose optimum is a lower bound on <a href="#eq-certify-t" class="quarto-xref">Equation&nbsp;<span>24.3</span></a>. Write <span class="math inline">\(Z = R^\top R\)</span>, a <span class="math inline">\(dn \times dn\)</span> matrix whose <span class="math inline">\((i, j)\)</span> block is <span class="math inline">\(R_i^\top R_j\)</span>. Then <span class="math inline">\(F = \operatorname{tr}(\tilde Q R^\top R) =
+\operatorname{tr}(\tilde Q Z)\)</span>, and every <span class="math inline">\(Z\)</span> built from rotations is positive semidefinite with identity diagonal blocks and rank <span class="math inline">\(d\)</span>. Dropping the rank constraint (and the determinant) gives Shor’s relaxation <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;168 to 169)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-certify-sdp"><span class="math display">\[
+p^\star_{\mathrm{SDP}} = \min_{Z} \; \operatorname{tr}(\tilde Q Z)
+\quad \text{s.t.} \quad Z \succeq 0, \;\; Z_{ii} = I_d, \; i = 0, \dots, n-1
+\tag{24.6}\]</span></span></p>
+<p><span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;176, eq. 6.21)</span>. Its feasible set contains every <span class="math inline">\(R^\top R\)</span>, so <span class="math inline">\(p^\star_{\mathrm{SDP}} \le p^\star_{\mathrm{MLE}}\)</span> always. The relaxation is called tight when its minimiser has rank <span class="math inline">\(d\)</span>: then it is <span class="math inline">\(R^{\star\top} R^\star\)</span> for some rotations, and solving a convex problem has solved the non-convex one.</p>
+<div class="no-row-height column-margin column-container"></div><p>Why should a relaxation that throws away the rank constraint return a rank-<span class="math inline">\(d\)</span> answer? Take noise-free measurements. The true poses make every residual zero, so <span class="math inline">\(F = 0\)</span>, the minimum of a positive semidefinite form; and <span class="math inline">\(\tilde Q
+R^{\top}_{\text{true}} = 0\)</span>. <span class="math inline">\(\tilde Q\)</span> is then a connection Laplacian with no frustration: its null space is spanned by the <span class="math inline">\(d\)</span> rows of <span class="math inline">\(R_{\text{true}}\)</span>, as long as the graph is connected, and every other eigenvalue is positive. Any feasible <span class="math inline">\(Z\)</span> with <span class="math inline">\(\operatorname{tr}(\tilde Q Z) = 0\)</span> must live in that null space, which forces <span class="math inline">\(Z = R^{\top}_{\text{true}} R_{\text{true}}\)</span>. Now add a little noise. <span class="math inline">\(\tilde Q\)</span> moves continuously, the <span class="math inline">\(d\)</span> zero eigenvalues stay at zero at the new optimum (<a href="#sec-certify-certificate" class="quarto-xref"><span>Section 24.5</span></a> shows they are exact at any critical point), and the others move by at most the size of the perturbation. As long as that is smaller than the gap to the first non-zero eigenvalue, nothing changes qualitatively and the relaxation stays exact. This is the content of the theorems: the relaxation is exact when the noise is below a level <span class="math inline">\(\beta\)</span> that depends on the graph <span class="citation" data-cites="carlone2026handbook rosen2019sesync">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;177, Theorem 6.1; <a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;13, Proposition 2)</span>. The handbook’s version states it in exactly these terms: exact recovery holds when <span class="math inline">\(\lVert \tilde Q - \bar Q \rVert_2 &lt; \beta\)</span>, with <span class="math inline">\(\bar Q\)</span> built from noise-free measurements. The theorem gives no number for <span class="math inline">\(\beta\)</span>, so where tightness ends has to be measured, which <a href="#sec-certify-sweep" class="quarto-xref"><span>Section 24.6</span></a> does. The margin the argument depends on can be measured too: at the certified optimum, the first eigenvalue of the certificate above the <span class="math inline">\(d\)</span> zeros is 5.5e-02 on intel and 4.6e-04 on parking-garage.</p>
+</section>
+<section id="sec-certify-certificate" class="level2 page-columns page-full" data-number="24.5">
+<h2 data-number="24.5" class="anchored" data-anchor-id="sec-certify-certificate"><span class="header-section-number">24.5</span> The certificate</h2>
+<p>Solving <a href="#eq-certify-sdp" class="quarto-xref">Equation&nbsp;<span>24.6</span></a> with an interior-point method costs <span class="math inline">\(O((dn)^3)\)</span> per iteration, out of reach for a few thousand poses. Duality gives a cheaper route: a candidate <span class="math inline">\(R\)</span> from any local solver, plus one linear-algebra test that proves it optimal when it is.</p>
+<p>At a critical point of <a href="#eq-certify-t" class="quarto-xref">Equation&nbsp;<span>24.3</span></a> on <span class="math inline">\(SO(d)^n\)</span>, the Lagrange multiplier of the constraint <span class="math inline">\(R_i^\top R_i = I\)</span> is the symmetric <span class="math inline">\(d \times d\)</span> matrix</p>
+<p><span id="eq-certify-lambda"><span class="math display">\[
+\Lambda_i = \operatorname{Sym}\!\left(R_i^\top (R \tilde Q)_i\right), \qquad
+\operatorname{Sym}(A) = \tfrac12 (A + A^\top),
+\tag{24.7}\]</span></span></p>
+<p>where <span class="math inline">\((R\tilde Q)_i\)</span> are the <span class="math inline">\(d\)</span> columns of <span class="math inline">\(R\tilde Q\)</span> that belong to pose <span class="math inline">\(i\)</span> <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;37, eq. 119)</span>. The certificate matrix is</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-certify-S"><span class="math display">\[
+\tilde S = \tilde Q - \operatorname{Diag}(\Lambda_0, \dots, \Lambda_{n-1}) .
+\tag{24.8}\]</span></span></p>
+<p>If <span class="math inline">\(\tilde S \succeq 0\)</span>, the candidate is a global minimiser of <a href="#eq-certify-sdp" class="quarto-xref">Equation&nbsp;<span>24.6</span></a> and therefore of the original problem <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;38, Theorem 7)</span>. The argument is short enough to give whole, and it yields more than a yes or no. For any <span class="math inline">\(Z\)</span> feasible in <a href="#eq-certify-sdp" class="quarto-xref">Equation&nbsp;<span>24.6</span></a>,</p>
+<div class="no-row-height column-margin column-container"></div><p><span class="math display">\[
+\operatorname{tr}(\tilde Q Z) = \operatorname{tr}(\tilde S Z) + \sum_i \operatorname{tr}(\Lambda_i Z_{ii})
+= \operatorname{tr}(\tilde S Z) + \sum_i \operatorname{tr}\Lambda_i
+\;\ge\; \lambda_{\min}(\tilde S)\, \operatorname{tr} Z + F(R),
+\]</span></p>
+<p>using <span class="math inline">\(Z_{ii} = I\)</span>, <span class="math inline">\(\operatorname{tr}(\tilde S Z) \ge \lambda_{\min}\operatorname{tr}Z\)</span> for <span class="math inline">\(Z \succeq 0\)</span>, and <span class="math inline">\(\sum_i \operatorname{tr}\Lambda_i = \sum_i \operatorname{tr}(R_i^\top (R\tilde Q)_i) = \operatorname{tr}(R\tilde Q
+R^\top) = F(R)\)</span>. Since <span class="math inline">\(\operatorname{tr} Z = dn\)</span>, minimising over <span class="math inline">\(Z\)</span> gives</p>
+<p><span id="eq-certify-gap"><span class="math display">\[
+F(R) - p^\star_{\mathrm{MLE}} \;\le\; F(R) - p^\star_{\mathrm{SDP}} \;\le\; -\,dn\,\lambda_{\min}(\tilde S)
+\quad\text{when } \lambda_{\min} &lt; 0 .
+\tag{24.9}\]</span></span></p>
+<p>The step <span class="math inline">\(\sum_i \operatorname{tr}\Lambda_i = F(R)\)</span> holds for any rotations, so <a href="#eq-certify-gap" class="quarto-xref">Equation&nbsp;<span>24.9</span></a> bounds the suboptimality of any candidate, critical or not; it is the same bound as the handbook’s duality gap <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;180, eqs. 6.26 and 6.27)</span> and SE-Sync’s <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;19, eqs. 50 and 51)</span>. The bound is tight only when <span class="math inline">\(\lambda_{\min} \ge 0\)</span>: then the candidate is optimal and the gap is zero.</p>
+<div class="no-row-height column-margin column-container"></div><p>The code never forms <span class="math inline">\(\tilde Q\)</span>. It builds <span class="math inline">\(S = M - \operatorname{Diag}(0_n, \Lambda_0, \dots)\)</span> on the sparse <span class="math inline">\(M\)</span>, with the multipliers computed from <span class="math inline">\(Y\)</span> with optimal translations, where the rotation columns of <span class="math inline">\(YM\)</span> equal <span class="math inline">\(R\tilde Q\)</span>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/certify.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/certify.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>    nt <span class="op">=</span> n <span class="cf">if</span> nt <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> nt</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> (M <span class="op">@</span> Y.T).T[:, nt:]                               <span class="co"># (r, d n)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> Y.shape[<span class="dv">0</span>]</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    Yi <span class="op">=</span> Y[:, nt:].reshape(r, n, d).transpose(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">2</span>)    <span class="co"># (n, r, d)</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    Gi <span class="op">=</span> G.reshape(r, n, d).transpose(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">2</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.einsum(<span class="st">"nra,nrb-&gt;nab"</span>, Yi, Gi)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">0.5</span> <span class="op">*</span> (A <span class="op">+</span> np.swapaxes(A, <span class="dv">1</span>, <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>At a critical point <span class="math inline">\(\tilde S R^\top = 0\)</span>, so <span class="math inline">\(\tilde S\)</span> always has <span class="math inline">\(d\)</span> zero eigenvalues and the test is whether the smallest one is zero or negative. <span class="math inline">\(\tilde S\)</span> is the Schur complement of <span class="math inline">\(S\)</span>’s translation block, and its eigenvalues are the finite eigenvalues of the sparse pencil</p>
+<p><span id="eq-certify-mineig"><span class="math display">\[
+S_g\, v = \lambda\, B\, v, \qquad B = \operatorname{Diag}(0_{n-1}, I_{dn}),
+\tag{24.10}\]</span></span></p>
+<p>with <span class="math inline">\(S_g\)</span> being <span class="math inline">\(S\)</span> with pose 0’s translation row and column removed. ARPACK in shift-invert mode finds the eigenvalues of the pencil nearest a shift <span class="math inline">\(\sigma\)</span>, and the eigenvalues wanted are the smallest, so <span class="math inline">\(\sigma\)</span> must lie below all of them. Sylvester’s law of inertia gives that without guessing: in an <span class="math inline">\(LDL^\top\)</span> factorisation of <span class="math inline">\(S_g - \sigma B\)</span>, the number of negative pivots is the number of eigenvalues below <span class="math inline">\(\sigma\)</span> (the translation block is positive definite and contributes none). <code>min_eigenvalue</code> moves <span class="math inline">\(\sigma\)</span> down by factors of ten until that count is zero, then calls ARPACK. The threshold for “zero” is <span class="math inline">\(\eta = 10^{-9}\lambda_{\max}(M)\)</span>, three to four decades above the eigensolver’s rounding floor of about <span class="math inline">\(\varepsilon \lVert S\rVert\)</span>: 6e-06 on intel and 4e-07 on parking-garage.</p>
+<p>The certificate agrees with the cost on every row of <a href="#tbl-certify-starts" class="quarto-xref">Table&nbsp;<span>24.1</span></a>: it passes wherever the end cost equals the chordal answer’s and fails wherever it is higher (C2), and it passes at the chordal answer on all four graphs (C1). LAPACK on the dense <span class="math inline">\(\tilde S\)</span>, formed explicitly, gives the same <span class="math inline">\(d + 2\)</span> smallest eigenvalues as the pencil within 1e-12 on intel and 2e-12 on parking-garage, and 1e-12 at the random-start answer on intel, where the eigenvalues are large and negative (C3). GTSAM’s <code>ShonanAveraging3</code> implements the rotation-only certificate: its <span class="math inline">\(D - Q\)</span> equals slamkit’s connection Laplacian to 5e-16 of the largest entry, and at parking-garage’s odometry rotations, not a critical point, its smallest eigenvalue is -1.9192e-03 against slamkit’s -1.9497e-03 (S1). The difference, 3e-05, is inside the <span class="math inline">\(10^{-4}\)</span> tolerance its Lanczos iteration is run to <span class="citation" data-cites="gtsam43shonan">(<a href="../../references.html#ref-gtsam43shonan" role="doc-biblioref">Dellaert and GTSAM contributors 2024</a>)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gtsam43shonan" class="csl-entry" role="listitem">
+Dellaert, Frank, and GTSAM contributors. 2024. <em><span>GTSAM</span> Source: Gtsam/Sfm/ShonanAveraging.cpp and Gtsam/Slam/InitializePose3.cpp</em>. <a href="https://github.com/borglab/gtsam">https://github.com/borglab/gtsam</a>.
+</div><div id="ref-carlone2015lagrangian" class="csl-entry" role="listitem">
+Carlone, Luca, David M. Rosen, Giuseppe Calafiore, John J. Leonard, and Frank Dellaert. 2015. <span>‘Lagrangian Duality in <span>3D</span> <span>SLAM</span>: Verification Techniques and Optimal Solutions’</span>. <em>IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)</em>.
+</div></div><p>A certificate is a statement about a critical point. At the chordal start on intel, before any optimisation, <span class="math inline">\(\lambda_{\min}\)</span> is -0.00294637, and <a href="#eq-certify-gap" class="quarto-xref">Equation&nbsp;<span>24.9</span></a> turns it into a bound that is true and useless. Carlone et al.&nbsp;met this in the first verification paper: their tests accepted a candidate when the eigenvalue was above <span class="math inline">\(-1\)</span> and the bound within 20 %, and on parking-garage the estimate from odometry, whose cost agreed with the optimum to four digits, still failed because the solver had stopped early <span class="citation" data-cites="carlone2015lagrangian">(<a href="../../references.html#ref-carlone2015lagrangian" role="doc-biblioref">Carlone et al. 2015</a>, pdf pp.&nbsp;5 and 7 to 8, Table I)</span>. Finishing every candidate with Newton’s method (<a href="#sec-certify-sweep" class="quarto-xref"><span>Section 24.6</span></a>) is what lets <span class="math inline">\(\eta\)</span> here be <span class="math inline">\(10^{-9}\)</span> of the matrix’s scale instead.</p>
+</section>
+<section id="sec-certify-sweep" class="level2 page-columns page-full" data-number="24.6">
+<h2 data-number="24.6" class="anchored" data-anchor-id="sec-certify-sweep"><span class="header-section-number">24.6</span> Newton, the staircase and where tightness ends</h2>
+<p>Two pieces of machinery turn the test into a solver. The first is a local method that converges to a critical point fast enough for the certificate’s precision. Differentiating <span class="math inline">\(F\)</span> twice along a curve <span class="math inline">\(R_i(s) = R_i\,\mathrm{Cay}(s
+\Omega_i)\)</span> and using <span class="math inline">\(\tilde S R^\top = 0\)</span> gives, at a critical point,</p>
+<p><span id="eq-certify-newton"><span class="math display">\[
+\frac{d^2 F}{ds^2}\Big|_{s=0} = 2 \operatorname{tr}\!\left(\dot R\, \tilde S\, \dot R^\top\right),
+\qquad \dot R_i = R_i \Omega_i ,
+\tag{24.11}\]</span></span></p>
+<p>so the Riemannian Hessian is the certificate matrix restricted to the tangent space. Gauss-Newton uses <span class="math inline">\(2\operatorname{tr}(\dot R \tilde Q \dot R^\top)\)</span>, the same expression without the multipliers, which is why it converges only linearly on a problem with non-zero residuals. <code>certify.newton</code> uses the exact Hessian with Levenberg-style damping, and <a href="#eq-certify-newton" class="quarto-xref">Equation&nbsp;<span>24.11</span></a> gives the certificate a second reading: a negative eigenvalue with an eigenvector in the tangent space means the candidate is a saddle point, while <span class="math inline">\(\tilde S \succeq 0\)</span> on the whole space is stronger than the second-order condition a local solver can check.</p>
+<p>The second piece handles a failed certificate. If the relaxation is tight, a failure means the candidate is a wrong local minimum. If it is not tight, no rank-<span class="math inline">\(d\)</span> answer can pass. The Riemannian staircase covers both <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;16, Algorithm 1)</span>: it factors <span class="math inline">\(Z = Y^\top Y\)</span> with <span class="math inline">\(Y\)</span> of rank <span class="math inline">\(r &gt; d\)</span> (each <span class="math inline">\(Y_i\)</span> an <span class="math inline">\(r \times d\)</span> matrix with orthonormal columns, the Burer-Monteiro form, <span class="citation" data-cites="rosen2019sesync">Rosen et al. (<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">2017</a>)</span>, pdf p.&nbsp;15, Problem 9), steps from the failed candidate along the eigenvector of <span class="math inline">\(\lambda_{\min}\)</span> in the new dimension, which lowers the cost, and solves again at rank <span class="math inline">\(r\)</span>. When the certificate passes at rank <span class="math inline">\(r\)</span>, <span class="math inline">\(Y^\top Y\)</span> solves <a href="#eq-certify-sdp" class="quarto-xref">Equation&nbsp;<span>24.6</span></a>. A rank-<span class="math inline">\(d\)</span> estimate comes from the top <span class="math inline">\(d\)</span> singular directions of <span class="math inline">\(Y\)</span>, each block projected onto <span class="math inline">\(SO(d)\)</span> <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;18, Algorithm 2)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/certify.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/certify.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    U, s, Vt <span class="op">=</span> np.linalg.svd(Y[:, n:], full_matrices<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> (s[:d, <span class="va">None</span>] <span class="op">*</span> Vt[:d]).reshape(d, n, d).transpose(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">2</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.<span class="bu">sum</span>(np.linalg.det(R) <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">&lt;</span> np.ceil(n <span class="op">/</span> <span class="dv">2</span>):</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        R[:, <span class="op">-</span><span class="dv">1</span>, :] <span class="op">*=</span> <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> project_so(R)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>If the staircase ends at rank <span class="math inline">\(d\)</span>, the relaxation was tight and the rounded estimate is the global optimum. If it ends higher, <span class="math inline">\((F(\hat R) - p^\star_{\mathrm{SDP}}) / p^\star_{\mathrm{SDP}}\)</span> bounds how far the rounded estimate can be from optimal.</p>
+<p>SE-Sync’s cube experiment measures where tightness ends <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf pp.&nbsp;20 to 22)</span>: a robot visits the <span class="math inline">\(10^3\)</span> points of a unit lattice, with odometry between consecutive poses and a loop closure between lattice neighbours with probability 0.1, rotation noise from the isotropic Langevin distribution and translation noise with <span class="math inline">\(\tau = 75\)</span>. <code>certify.cube</code> builds the same scenario, with its own path and orientations; the Langevin samples follow the handbook’s recipe <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;172)</span>. At each noise level, 10 realisations (about 1170 edges each) are solved from all three starts, certified, and sent up the staircase when the chordal answer fails.</p>
+<div class="no-row-height column-margin column-container"></div><p>Pick a noise level. Each point is one realisation: its relative gap between the rounded estimate and the relaxation’s optimum (left; a point at <span class="math inline">\(10^{-9}\)</span> means the relaxation was tight and the gap is zero), and the certificate’s smallest eigenvalue at the chordal answer after LM and Newton (right; a point at <span class="math inline">\(10^{-14}\)</span> means it passed).</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="386" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 385;"><span id="cb5-386"><a href="#cb5-386" aria-hidden="true" tabindex="-1"></a>certify_sweep <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/sweep.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb5-387"><a href="#cb5-387" aria-hidden="true" tabindex="-1"></a>viewof certify_deg <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>(certify_sweep<span class="op">.</span><span class="at">levels</span><span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> certify_sweep<span class="op">.</span><span class="at">levels</span>[certify_sweep<span class="op">.</span><span class="at">levels</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span></span>
+<span id="cb5-388"><a href="#cb5-388" aria-hidden="true" tabindex="-1"></a>                                  <span class="dt">label</span><span class="op">:</span> <span class="st">"RMS rotation noise (deg)"</span><span class="op">,</span> <span class="dt">format</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="sc">}</span><span class="vs">`</span>})</span>
+<span id="cb5-389"><a href="#cb5-389" aria-hidden="true" tabindex="-1"></a>certify_row <span class="op">=</span> certify_sweep<span class="op">.</span><span class="at">rows</span><span class="op">.</span><span class="fu">find</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">deg</span> <span class="op">===</span> certify_deg)</span>
+<span id="cb5-390"><a href="#cb5-390" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`At </span><span class="sc">${</span>certify_deg<span class="sc">}</span><span class="vs"> deg (measured RMS </span><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">rms</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> deg): the relaxation is tight in</span></span>
+<span id="cb5-391"><a href="#cb5-391" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">tight</span><span class="sc">}</span><span class="vs"> of </span><span class="sc">${</span>certify_sweep<span class="op">.</span><span class="at">inst</span><span class="op">.</span><span class="fu">filter</span>(c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">deg</span> <span class="op">===</span> certify_deg)<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> realisations, the chordal</span></span>
+<span id="cb5-392"><a href="#cb5-392" aria-hidden="true" tabindex="-1"></a><span class="vs">answer is certified in </span><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">chordal_cert</span><span class="sc">}</span><span class="vs">, and its cost is above the best one found in </span><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">wrong</span><span class="sc">}</span><span class="vs">.</span></span>
+<span id="cb5-393"><a href="#cb5-393" aria-hidden="true" tabindex="-1"></a><span class="vs">Mean relative gap </span><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">gap</span><span class="op">.</span><span class="fu">toExponential</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs">. Starts reaching the best cost: odometry</span></span>
+<span id="cb5-394"><a href="#cb5-394" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">succ_odometry</span><span class="sc">}</span><span class="vs">, chordal </span><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">succ_chordal</span><span class="sc">}</span><span class="vs">, random </span><span class="sc">${</span>certify_row<span class="op">.</span><span class="at">succ_random</span><span class="sc">}</span><span class="vs">.`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="395" data-source-offset="-865"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 394;"><span id="cb6-395"><a href="#cb6-395" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-396"><a href="#cb6-396" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">260</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">60</span><span class="op">,</span></span>
+<span id="cb6-397"><a href="#cb6-397" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"realisation"</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> <span class="dv">10</span>}<span class="op">,</span></span>
+<span id="cb6-398"><a href="#cb6-398" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">1e-10</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"relative gap (1e-9: tight)"</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb6-399"><a href="#cb6-399" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [Plot<span class="op">.</span><span class="fu">dot</span>(certify_sweep<span class="op">.</span><span class="at">inst</span><span class="op">.</span><span class="fu">filter</span>(c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">deg</span> <span class="op">===</span> certify_deg)<span class="op">,</span></span>
+<span id="cb6-400"><a href="#cb6-400" aria-hidden="true" tabindex="-1"></a>                   {<span class="dt">x</span><span class="op">:</span> <span class="st">"k"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> c <span class="kw">=&gt;</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(c<span class="op">.</span><span class="at">gap</span><span class="op">,</span> <span class="fl">1e-9</span>)<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">rank</span> <span class="op">===</span> <span class="dv">3</span> <span class="op">?</span> <span class="st">"#191919"</span> <span class="op">:</span> <span class="st">"#e0472b"</span><span class="op">,</span></span>
+<span id="cb6-401"><a href="#cb6-401" aria-hidden="true" tabindex="-1"></a>                    <span class="dt">symbol</span><span class="op">:</span> c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">rank</span> <span class="op">===</span> <span class="dv">3</span> <span class="op">?</span> <span class="st">"circle"</span> <span class="op">:</span> <span class="st">"triangle"</span>})<span class="op">,</span></span>
+<span id="cb6-402"><a href="#cb6-402" aria-hidden="true" tabindex="-1"></a>          Plot<span class="op">.</span><span class="fu">ruleY</span>([certify_row<span class="op">.</span><span class="at">gap</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> certify_row<span class="op">.</span><span class="at">gap</span> <span class="op">:</span> <span class="fl">1e-9</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#999999"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"4,3"</span>})]</span>
+<span id="cb6-403"><a href="#cb6-403" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="404" data-source-offset="-1428"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 403;"><span id="cb7-404"><a href="#cb7-404" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb7-405"><a href="#cb7-405" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">220</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">60</span><span class="op">,</span></span>
+<span id="cb7-406"><a href="#cb7-406" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"realisation"</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> <span class="dv">10</span>}<span class="op">,</span></span>
+<span id="cb7-407"><a href="#cb7-407" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">1e-15</span><span class="op">,</span> <span class="dv">10</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"-lambda_min at chordal answer (1e-14: passes)"</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb7-408"><a href="#cb7-408" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [Plot<span class="op">.</span><span class="fu">dot</span>(certify_sweep<span class="op">.</span><span class="at">inst</span><span class="op">.</span><span class="fu">filter</span>(c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">deg</span> <span class="op">===</span> certify_deg)<span class="op">,</span></span>
+<span id="cb7-409"><a href="#cb7-409" aria-hidden="true" tabindex="-1"></a>                   {<span class="dt">x</span><span class="op">:</span> <span class="st">"k"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">lam</span> <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="op">-</span>c<span class="op">.</span><span class="at">lam</span> <span class="op">:</span> <span class="fl">1e-14</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#191919"</span>})]</span>
+<span id="cb7-410"><a href="#cb7-410" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div id="fig-certify-sweep" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-certify-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/sweep.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-certify-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;24.2: The cube, 10 realisations per noise level. Left: relative gap between the rounded estimate and the relaxation’s optimum, one point per realisation (circles: tight, rank 3; other markers: the staircase ended above rank 3), with the mean as a line; points at <span class="math inline">\(10^{-9}\)</span> have zero gap. Middle: minus the certificate’s smallest eigenvalue at the chordal answer after LM and Newton; points at <span class="math inline">\(10^{-14}\)</span> passed. Right: the fraction of realisations in which each start reaches the best rank-3 cost found.
+</figcaption>
+</figure>
+</div>
+<div id="tbl-certify-sweep" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-certify-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;24.2: The cube sweep, counts out of 10 realisations per level. “Tight”: the staircase ended at rank 3 with a passing certificate. “Chordal not best”: the chordal start, after LM and Newton, ended above the lowest rank-3 cost any start or the rounded staircase reached. “Mean gap”: <span class="math inline">\((F - p^\star_{\mathrm{SDP}}) /
+p^\star_{\mathrm{SDP}}\)</span> for the rounded estimate as SE-Sync reports it, and for the same estimate refined by Newton. “Success”: the start reached the lowest cost. The noise is the RMS angle of the rotation noise actually drawn.
+</figcaption>
+<div aria-describedby="tbl-certify-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">RMS noise (deg)</th>
+<th style="text-align: right;">tight</th>
+<th style="text-align: right;">chordal certified</th>
+<th style="text-align: right;">chordal not best</th>
+<th style="text-align: right;">mean gap, rounded</th>
+<th style="text-align: right;">mean gap, refined</th>
+<th style="text-align: right;">success: odometry</th>
+<th style="text-align: right;">chordal</th>
+<th style="text-align: right;">random</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;"><p>4.0</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0.0e+00</p></td>
+<td style="text-align: right;"><p>0.0e+00</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;"><p>7.9</p></td>
+<td style="text-align: right;"><p>8</p></td>
+<td style="text-align: right;"><p>8</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>3.4e-07</p></td>
+<td style="text-align: right;"><p>1.7e-07</p></td>
+<td style="text-align: right;"><p>9</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;"><p>10.1</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0.0e+00</p></td>
+<td style="text-align: right;"><p>0.0e+00</p></td>
+<td style="text-align: right;"><p>6</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;"><p>12.1</p></td>
+<td style="text-align: right;"><p>4</p></td>
+<td style="text-align: right;"><p>4</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>1.2e-03</p></td>
+<td style="text-align: right;"><p>3.0e-04</p></td>
+<td style="text-align: right;"><p>1</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;"><p>14.4</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>1.0e-02</p></td>
+<td style="text-align: right;"><p>2.7e-03</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>10</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;"><p>16.5</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>1</p></td>
+<td style="text-align: right;"><p>3.3e-02</p></td>
+<td style="text-align: right;"><p>5.8e-03</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>9</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;"><p>18.4</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>2</p></td>
+<td style="text-align: right;"><p>4.8e-02</p></td>
+<td style="text-align: right;"><p>8.1e-03</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>8</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;"><p>20.4</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>2</p></td>
+<td style="text-align: right;"><p>1.4e-01</p></td>
+<td style="text-align: right;"><p>1.4e-02</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>8</p></td>
+<td style="text-align: right;"><p>0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Up to 10 degrees the relaxation is tight in most realisations: 10, 8 and 10 of 10 at the three lowest levels. Where it is not, the gap is too small to matter (3.4e-07 on average at 8 degrees), which is why SE-Sync’s figure, on a linear axis, shows zero there. In this cube tightness ends at about 12 degrees: 4 of 10 realisations are tight at 12 degrees and 0 at 14, and at the higher levels the staircase climbs to rank 7 before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on its cube <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf pp.&nbsp;20 to 21)</span>; the lab section shows why the two cubes need not agree. Above the threshold the rounded estimate is poor: its mean gap at 20 degrees is 1.4e-01, several times SE-Sync’s published curve (K1 fails; <a href="#sec-certify-lab" class="quarto-xref"><span>Section 24.8</span></a>, where the cause turns out to be how many loop closures the cube has). Refined by Newton, the same estimate is within 1.4e-02 of the bound on average.</p>
+<div class="no-row-height column-margin column-container"></div><p>The starts separate as the noise grows. Random rotations never reach the best answer. Odometry reaches it in 9 of 10 at 8 degrees and 0 at 20; the chordal start in 10 and 8. The chordal start also needs fewer LM iterations: a median of 99 against 180 at 8 degrees.</p>
+<p>Here is the failure the chapter set out to show. At 16 degrees the chordal start, after LM and Newton, ends at <span class="math inline">\(F\)</span> = 548.3, with a gradient that is zero to rounding. The best rank-3 answer for the same graph costs 454.0, so this one is 20.8 % worse. Nothing in the number itself flags it: the best answers of the 10 realisations at the same noise level range from 336 to 494, so the error is of the same size as the spread between correct answers to different graphs from the same model. The certificate rejects it with <span class="math inline">\(\lambda_{\min}\)</span> = -2.61. The same table shows the certificate’s limit: above the tightness threshold it fails at every chordal answer, the right ones included (0 of 10 certified at 20 degrees), because no rank-3 answer can match the relaxation’s bound there. Then the certificate says “not proven”, and the staircase’s bound says by how much at most.</p>
+</section>
+<section id="sec-certify-accuracy" class="level2 page-columns page-full" data-number="24.7">
+<h2 data-number="24.7" class="anchored" data-anchor-id="sec-certify-accuracy"><span class="header-section-number">24.7</span> How accurate is the optimum</h2>
+<p>A certified optimum is the maximum-likelihood estimate, not the truth. How far it is from the truth is a separate question, answered by the Cramér-Rao bound: for an unbiased estimator, the covariance is at least the inverse of the Fisher information <span class="math inline">\(\mathcal I = J^\top \Sigma^{-1} J\)</span>, with <span class="math inline">\(J\)</span> the Jacobian of the measurement model at the truth <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;190 to 191, eqs. 6.41 and 6.45)</span>. The maximum-likelihood estimate reaches the bound as the noise goes to zero <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;190 to 191)</span>, which is the property worth checking at the noise levels of a real graph.</p>
+<div class="no-row-height column-margin column-container"></div><p>With known rotations, the translation part of the information is the weighted graph Laplacian: <span class="math inline">\(\mathcal I_t = L_\tau \otimes I_d\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;193, eq. 6.52)</span>. Accuracy is then a property of the graph alone: the determinant of the reduced Laplacian counts its weighted spanning trees (D-optimality), and its smallest eigenvalue is tied to the algebraic connectivity (E-optimality) <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;194)</span>. On intel the translation block of <span class="math inline">\(J^\top J\)</span> with the rotations held fixed equals the Laplacian built by networkx from the edge weights to 1e-16 (H0).</p>
+<div id="fig-certify-crlb" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-certify-crlb-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/crlb.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-certify-crlb-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;24.3: The Cramér-Rao bound on intel, pose 0 held. Left: position σ along the trajectory (every 8th pose), with rotations estimated (solid) and known (dashed, the Laplacian bound), and the RMS position error of 200 Monte Carlo optima (dots). Right: the bound on the map; it grows with the distance from pose 0 through the graph.
+</figcaption>
+</figure>
+</div>
+<p>The Monte Carlo check uses SE-Sync’s generative model: the certified intel optimum is taken as the truth, and 200 graphs are drawn with Langevin rotation noise and Gaussian translation noise at intel’s own weights (median 3.32 degrees and 8.5 cm per edge), each solved by Newton from the truth. At the pose farthest from pose 0 (pose 780, 25.5 m away), the bound gives σ = 593.1 cm in position and 16.07 degrees in heading; the Monte Carlo optima scatter by 608.7 cm and 16.98 degrees. The size is right. The shape is not: the mean normalised error squared per degree of freedom is 1.82, outside the 99 % band [0.86, 1.15] of an efficient estimator (H1 fails). A heading error of that size swings the position along an arc, and the bound, a linearisation, describes the spread with an ellipse. Two tests decide between a wrong harness and a real effect (<code>ledger.md</code>). The draws with the largest errors are all certified global optima, so they are not wrong local minima. And with the noise σ divided by 10, the same Monte Carlo gives 1.07, inside the band (H1b, post hoc). The maximum-likelihood estimate reaches the bound only as the noise shrinks <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;190 to 191)</span>, and intel’s far end is not in that regime. Over all poses jointly the normalised error is 1.042 per degree of freedom, close to one because most poses are near pose 0 or close to a loop closure.</p>
+<div class="no-row-height column-margin column-container"></div><p>Knowing the rotations would shrink the farthest pose’s position σ to 68.2 cm: most of the position uncertainty on intel comes from the headings, which is why rotations are the hard part of the problem in both senses, for the optimiser and for the accuracy.</p>
+</section>
+<section id="sec-certify-lab" class="level2 page-columns page-full" data-number="24.8">
+<h2 data-number="24.8" class="anchored" data-anchor-id="sec-certify-lab"><span class="header-section-number">24.8</span> Lab</h2>
+<p><code>validate.py</code> runs everything above. Data: the four g2o benchmarks of <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a> in <code>$SLAM_EXTRA/g2o</code>, with their sha256 checked; the toy and the cube are generated with fixed seeds. The smoke run uses intel and parking-garage, the cube at two noise levels, and the Monte Carlo unchanged. The full run takes 15 min on 28 processes. Checks: open failed checks: G1, K1, H1. The thresholds were written in <code>validate.py</code> before the first run, with the answerability argument for each; K1b and H1b were added after the second smoke run had failed K1 and H1, and are labelled post hoc; a design probe had run the certificate on garage and intel and the cube at six noise levels before then, and its numbers set no threshold.</p>
+<div id="tbl-certify-checks" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-certify-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;24.3: Checks of the chapter 33 lab. The outcome column is that of the full run; the status line above is generated from <code>results.json</code>.
+</figcaption>
+<div aria-describedby="tbl-certify-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>compared</th>
+<th>independent answer</th>
+<th>threshold</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>T1</td>
+<td>lowest Gauss-Newton end, 36 starts, toy</td>
+<td>brute force on a 720² grid, polished</td>
+<td><span class="math inline">\(10^{-9}\)</span> relative, no cell below</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>T2</td>
+<td>certificate at every toy minimum</td>
+<td>the brute-force global minimum</td>
+<td>passes there only</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>B1</td>
+<td>chordal start, LM and Newton</td>
+<td>SE-Sync’s published optima <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;24)</span></td>
+<td>half a unit in the last digit</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>C1</td>
+<td>certificate at the chordal answer, four graphs</td>
+<td>Theorem 7</td>
+<td><span class="math inline">\(\lambda_{\min} \ge -\eta\)</span></td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>C2</td>
+<td>certificate’s decision, 12 runs</td>
+<td>the cost against the chordal answer’s</td>
+<td>agree</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>C3</td>
+<td><code>min_eigenvalue</code> on the pencil</td>
+<td>LAPACK on the dense <span class="math inline">\(\tilde S\)</span></td>
+<td><span class="math inline">\(10^{-10}\lambda_{\max}(M)\)</span></td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>G1</td>
+<td><code>chordal_rotations</code></td>
+<td>GTSAM <code>InitializePose3</code></td>
+<td><span class="math inline">\(10^{-8}\)</span> rad</td>
+<td>fail</td>
+</tr>
+<tr class="even">
+<td>S1</td>
+<td>connection Laplacian and <span class="math inline">\(\lambda_{\min}\)</span></td>
+<td>GTSAM <code>ShonanAveraging3</code></td>
+<td><span class="math inline">\(10^{-12}\)</span>; <span class="math inline">\(10^{-4}\)</span></td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>K1</td>
+<td>mean relative gap, cube</td>
+<td>SE-Sync Fig. 2a <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;22)</span></td>
+<td><span class="math inline">\(\le 10^{-4}\)</span> to 10°; <span class="math inline">\([2\cdot10^{-3}, 5\cdot10^{-2}]\)</span> at 20°</td>
+<td>fail</td>
+</tr>
+<tr class="even">
+<td>K1b (post hoc)</td>
+<td>the same, rounded estimate refined by Newton</td>
+<td>SE-Sync Fig. 2a</td>
+<td>the same</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>K2</td>
+<td>every staircase</td>
+<td>Theorem 7 at the final rank</td>
+<td>certified</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>H0</td>
+<td>translation information, intel</td>
+<td>networkx Laplacian ⊗ <span class="math inline">\(I_2\)</span></td>
+<td><span class="math inline">\(10^{-12}\)</span> relative</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>H1</td>
+<td>NEES of the farthest pose, 200 draws</td>
+<td>the CRLB</td>
+<td><span class="math inline">\(\chi^2\)</span> 99 % band</td>
+<td>fail</td>
+</tr>
+<tr class="even">
+<td>H1b (post hoc)</td>
+<td>the same, noise σ divided by 10</td>
+<td>the CRLB</td>
+<td><span class="math inline">\(\chi^2\)</span> 99 % band</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-rosen2019sesync" class="csl-entry" role="listitem">
+Rosen, David M., Luca Carlone, Afonso S. Bandeira, and John J. Leonard. 2017. <em><span>SE-Sync</span>: A Certifiably Correct Algorithm for Synchronization over the Special <span>Euclidean</span> Group</em>.
+</div></div></div>
+</figure>
+</div>
+<p>Three checks fail, and <code>ledger.md</code> has the tests behind each. G1 is a difference between two estimators, explained in <a href="#sec-certify-chordal" class="quarto-xref"><span>Section 24.3</span></a>. K1 compares the rounded estimate’s gap at 20 degrees with SE-Sync’s figure, and ours is several times larger. Every <span class="math inline">\(p^\star_{\mathrm{SDP}}\)</span> behind it is certified; the relaxation’s optimum is unique (a staircase started at SE-Sync’s rank 5 from a random point reaches the same <span class="math inline">\(Z\)</span> to rounding); and SE-Sync’s published <code>round_solution.m</code> does what <code>round_solution</code> does. That leaves the data. The paper does not say which poses count as nearby for a loop closure, and the answer matters more than anything else here: with loop closures drawn among all 26 lattice neighbours of a pose instead of its 6 face neighbours, the same pipeline’s gap at 20 degrees falls far below SE-Sync’s curve, so the published value sits between two readings of one sentence. SE-Sync’s looser stopping rules are a second possible contribution, not tested. H1 is a wrong expectation about the estimator, shown in <a href="#sec-certify-accuracy" class="quarto-xref"><span>Section 24.7</span></a>. The smoke run had a third failure: two staircases stopped uncertified at a rank cap in <code>certify.staircase</code> that Algorithm 1 does not have. The cap was removed, and K2 is evaluated without it.</p>
+<p><code>exercise.py</code> holds two functions to write: <code>chordal_rotations</code> (<a href="#eq-certify-chordal" class="quarto-xref">Equation&nbsp;<span>24.4</span></a> and <a href="#eq-certify-project" class="quarto-xref">Equation&nbsp;<span>24.5</span></a>) and <code>multipliers</code> (<a href="#eq-certify-lambda" class="quarto-xref">Equation&nbsp;<span>24.7</span></a>). It runs them on intel: the cost of the chordal start and the certificate’s smallest eigenvalue there, then Newton to the optimum, its cost and the certificate’s first non-zero eigenvalue. The book’s values are 53.394944, -0.00294637, 52.348227 and 0.055351. A correct implementation agrees to the printed tolerances; a chordal solve that forgets the projection, or multipliers without the symmetrisation, does not. <code>python exercise.py --reference</code> runs the book’s functions and must print “all agree”.</p>
+</section>
+<section id="sec-certify-exercises" class="level2 page-columns page-full" data-number="24.9">
+<h2 data-number="24.9" class="anchored" data-anchor-id="sec-certify-exercises"><span class="header-section-number">24.9</span> Exercises</h2>
+<ol type="1">
+<li>In the toy, change the claimed rotation noise from 0.6 rad to 0.05 rad, the noise actually drawn. Predict before running whether the second minimum survives, and if it does, whether its cost would still pass a <span class="math inline">\(\chi^2\)</span> test</li>
+<li>Before running <code>exercise.py</code>, predict the sign of <span class="math inline">\(\lambda_{\min}\)</span> at the chordal start on intel and its order of magnitude relative to <span class="math inline">\(\eta\)</span>. Then use <a href="#eq-certify-gap" class="quarto-xref">Equation&nbsp;<span>24.9</span></a> to turn the measured value into a bound on the start’s suboptimality, and compare it with the start’s actual excess cost over the optimum</li>
+<li>Remove every loop closure from parking-garage except those within 50 poses of each other. Predict what happens to the first non-zero eigenvalue of the certificate at the optimum, and what that means for the noise level the relaxation tolerates</li>
+<li>At the random-start answer on intel, compute the gap bound of <a href="#eq-certify-gap" class="quarto-xref">Equation&nbsp;<span>24.9</span></a> and the actual excess cost. Which is larger, and by what factor? Explain the factor from <span class="math inline">\(\operatorname{tr} Z = dn\)</span></li>
+<li>Double <span class="math inline">\(\tau\)</span> in the cube and predict, before running, whether the noise level at which the relaxation stops being tight moves up, down, or stays put</li>
+<li>On intel, compute the D-optimality criterion <span class="math inline">\(\log\det \mathcal I\)</span> with rotations known and with rotations estimated <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;191)</span>, and predict which loop closure, if removed, would lower it most</li>
+</ol>
+
+
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div></div>
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImNlcnRpZnlfc3dlZXAgPSBGaWxlQXR0YWNobWVudChcImRhdGEvc3dlZXAuanNvblwiKS5qc29uKClcbnZpZXdvZiBjZXJ0aWZ5X2RlZyA9IElucHV0cy5yYWRpbyhjZXJ0aWZ5X3N3ZWVwLmxldmVscywge3ZhbHVlOiBjZXJ0aWZ5X3N3ZWVwLmxldmVsc1tjZXJ0aWZ5X3N3ZWVwLmxldmVscy5sZW5ndGggLSAxXSxcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsYWJlbDogXCJSTVMgcm90YXRpb24gbm9pc2UgKGRlZylcIiwgZm9ybWF0OiBkID0+IGAke2R9YH0pXG5jZXJ0aWZ5X3JvdyA9IGNlcnRpZnlfc3dlZXAucm93cy5maW5kKHIgPT4gci5kZWcgPT09IGNlcnRpZnlfZGVnKVxubWRgQXQgJHtjZXJ0aWZ5X2RlZ30gZGVnIChtZWFzdXJlZCBSTVMgJHtjZXJ0aWZ5X3Jvdy5ybXMudG9GaXhlZCgxKX0gZGVnKTogdGhlIHJlbGF4YXRpb24gaXMgdGlnaHQgaW5cbiR7Y2VydGlmeV9yb3cudGlnaHR9IG9mICR7Y2VydGlmeV9zd2VlcC5pbnN0LmZpbHRlcihjID0+IGMuZGVnID09PSBjZXJ0aWZ5X2RlZykubGVuZ3RofSByZWFsaXNhdGlvbnMsIHRoZSBjaG9yZGFsXG5hbnN3ZXIgaXMgY2VydGlmaWVkIGluICR7Y2VydGlmeV9yb3cuY2hvcmRhbF9jZXJ0fSwgYW5kIGl0cyBjb3N0IGlzIGFib3ZlIHRoZSBiZXN0IG9uZSBmb3VuZCBpbiAke2NlcnRpZnlfcm93Lndyb25nfS5cbk1lYW4gcmVsYXRpdmUgZ2FwICR7Y2VydGlmeV9yb3cuZ2FwLnRvRXhwb25lbnRpYWwoMSl9LiBTdGFydHMgcmVhY2hpbmcgdGhlIGJlc3QgY29zdDogb2RvbWV0cnlcbiR7Y2VydGlmeV9yb3cuc3VjY19vZG9tZXRyeX0sIGNob3JkYWwgJHtjZXJ0aWZ5X3Jvdy5zdWNjX2Nob3JkYWx9LCByYW5kb20gJHtjZXJ0aWZ5X3Jvdy5zdWNjX3JhbmRvbX0uYFxuUGxvdC5wbG90KHtcbiAgd2lkdGg6IDY0MCwgaGVpZ2h0OiAyNjAsIG1hcmdpbkxlZnQ6IDYwLFxuICB4OiB7bGFiZWw6IFwicmVhbGlzYXRpb25cIiwgdGlja3M6IDEwfSxcbiAgeToge3R5cGU6IFwibG9nXCIsIGRvbWFpbjogWzFlLTEwLCAxXSwgbGFiZWw6IFwicmVsYXRpdmUgZ2FwICgxZS05OiB0aWdodClcIiwgZ3JpZDogdHJ1ZX0sXG4gIG1hcmtzOiBbUGxvdC5kb3QoY2VydGlmeV9zd2VlcC5pbnN0LmZpbHRlcihjID0+IGMuZGVnID09PSBjZXJ0aWZ5X2RlZyksXG4gICAgICAgICAgICAgICAgICAge3g6IFwia1wiLCB5OiBjID0+IE1hdGgubWF4KGMuZ2FwLCAxZS05KSwgcjogNCwgZmlsbDogYyA9PiBjLnJhbmsgPT09IDMgPyBcIiMxOTE5MTlcIiA6IFwiI2UwNDcyYlwiLFxuICAgICAgICAgICAgICAgICAgICBzeW1ib2w6IGMgPT4gYy5yYW5rID09PSAzID8gXCJjaXJjbGVcIiA6IFwidHJpYW5nbGVcIn0pLFxuICAgICAgICAgIFBsb3QucnVsZVkoW2NlcnRpZnlfcm93LmdhcCA+IDAgPyBjZXJ0aWZ5X3Jvdy5nYXAgOiAxZS05XSwge3N0cm9rZTogXCIjOTk5OTk5XCIsIHN0cm9rZURhc2hhcnJheTogXCI0LDNcIn0pXVxufSlcblBsb3QucGxvdCh7XG4gIHdpZHRoOiA2NDAsIGhlaWdodDogMjIwLCBtYXJnaW5MZWZ0OiA2MCxcbiAgeDoge2xhYmVsOiBcInJlYWxpc2F0aW9uXCIsIHRpY2tzOiAxMH0sXG4gIHk6IHt0eXBlOiBcImxvZ1wiLCBkb21haW46IFsxZS0xNSwgMTBdLCBsYWJlbDogXCItbGFtYmRhX21pbiBhdCBjaG9yZGFsIGFuc3dlciAoMWUtMTQ6IHBhc3NlcylcIiwgZ3JpZDogdHJ1ZX0sXG4gIG1hcmtzOiBbUGxvdC5kb3QoY2VydGlmeV9zd2VlcC5pbnN0LmZpbHRlcihjID0+IGMuZGVnID09PSBjZXJ0aWZ5X2RlZyksXG4gICAgICAgICAgICAgICAgICAge3g6IFwia1wiLCB5OiBjID0+IGMubGFtIDwgMCA/IC1jLmxhbSA6IDFlLTE0LCByOiA0LCBmaWxsOiBcIiMxOTE5MTlcIn0pXVxufSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnY2VydGlmeV9kZWcnKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/33-certificates";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/30-semantic-maps/index.html" class="pagination-link" aria-label="Semantic maps and spatial AI">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/35-reproducing-a-paper/index.html" class="pagination-link" aria-label="Reading and reproducing a paper">
+        <span class="nav-page-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/33-certificates/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
