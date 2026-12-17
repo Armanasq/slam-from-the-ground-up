@@ -1,0 +1,427 @@
+"""LiDAR odometry and LiDAR-inertial estimation (chapter 26): constant-velocity de-skewing, a voxel local map,
+scan-to-map point-to-plane registration, and the iterated Kalman update of FAST-LIO2.
+
+Conventions as in registration.py: T_WS maps scan points into the world (map) frame, updates xi = (rho, phi) are
+applied on the left, T <- (Exp(phi), rho) T. A relative motion T_delta = T_{k-1}^-1 T_k is the pose of scan k in the
+frame of scan k-1.
+"""
+import numpy as np
+from numba import njit
+from scipy.spatial import cKDTree
+from .lie import exp_so3, jr_so3, log_so3
+from .pose import hat, transform
+from . import registration as rg
+
+
+# eq-planar: a neighbourhood is used only if it is a plane: thinner than PLANAR_GATE times its width
+# (lambda_min <= 0.1 lambda_mid) and not a line (lambda_mid >= 0.05 lambda_max), eigenvalues of its covariance
+PLANAR_GATE, LINE_GATE = 0.1, 0.05
+
+
+# ---------- de-skewing ----------
+
+def deskew_cv(P, s, T_delta, alpha=1.0, s_ref=0.5):
+    """eq-deskew-cv: de-skew a sweep with the previous frame's motion T_delta, assuming the sweep lasts one frame
+    interval. Over a fraction (s - s_ref) of the sweep the sensor moves by that fraction of the frame's twist, so the
+    velocity is the translation and rotation vector of T_delta per sweep (KISS-ICP eqs. 2 to 4). alpha = -1 applies
+    it in the wrong time direction."""
+    return rg.deskew(P, s, T_delta[:3, 3], log_so3(T_delta[:3, :3]), alpha, s_ref, period=1.0)
+
+
+def skew(P, s, v, w, s_ref=0.5, period=0.1):
+    """The sensor model that eq-deskew inverts: a point p_ref (in the frame at s_ref) is measured at sweep fraction s
+    from the pose (Exp(w tau), v tau), tau = (s - s_ref) period, as Exp(-w tau) (p_ref - v tau). Used to give real
+    scans a known skew."""
+    tau = (s - s_ref) * period
+    return rg.deskew(P - tau[:, None] * v, s, np.zeros(3), -np.asarray(w, float), 1.0, s_ref, period)
+
+
+# ---------- clouds and the local map ----------
+
+def kitti_vertical_correction(P, deg=0.205):
+    """Raise every point's elevation by `deg` degrees: rotate it about the horizontal axis p x z. KISS-ICP's KITTI
+    reader applies this to every scan (kiss_icp/datasets/kitti.py, _correct_kitti_scan, value 0.205 deg); the
+    lab checks this function against it."""
+    ax = np.cross(P, [0.0, 0.0, 1.0])
+    ax /= np.linalg.norm(ax, axis=1, keepdims=True)
+    a = np.radians(deg)
+    return P * np.cos(a) + np.cross(ax, P) * np.sin(a) + ax * (ax * P).sum(1, keepdims=True) * (1 - np.cos(a))
+
+
+
+
+def voxel_keys(P, size):
+    """One int64 per voxel of edge `size`: 21 bits per axis, enough for +-1e6 voxels."""
+    ijk = np.floor(P / size).astype(np.int64) + (1 << 20)
+    return (ijk[:, 0] << 42) | (ijk[:, 1] << 21) | ijk[:, 2]
+
+
+def keep_first_per_voxel(P, size, n=1, keys=None):
+    """The first n points (in array order) of every voxel, original coordinates kept (KISS-ICP, Sec. III-B)."""
+    k = voxel_keys(P, size) if keys is None else keys
+    order = np.argsort(k, kind="stable")
+    ks = k[order]
+    start = np.r_[True, ks[1:] != ks[:-1]]
+    first = np.maximum.accumulate(np.where(start, np.arange(len(ks)), 0))
+    return np.sort(order[np.arange(len(ks)) - first < n])
+
+
+class LocalMap:
+    """Registered points in the world frame: at most `per_voxel` per voxel of edge `voxel`, the oldest kept, and only
+    within `max_range` of the last sensor position. A k-d tree is rebuilt after every update."""
+
+    def __init__(self, voxel=0.5, per_voxel=2, max_range=100.0, newest=False):
+        self.voxel, self.per_voxel, self.max_range, self.newest = voxel, per_voxel, max_range, newest
+        self.P = np.zeros((0, 3))
+        self.tree = None
+
+    def add(self, Pw, origin):
+        P = np.vstack([Pw, self.P] if self.newest else [self.P, Pw])
+        P = P[keep_first_per_voxel(P, self.voxel, self.per_voxel)]
+        self.P = P[np.einsum("ij,ij->i", P - origin, P - origin) < self.max_range ** 2]
+        self.tree = cKDTree(self.P, balanced_tree=False, compact_nodes=False)
+
+
+def plane_fit(Q):
+    """Unit normals and centroids of k-point neighbourhoods Q (n, k, 3), by PCA: the eigenvector of the smallest
+    eigenvalue of each covariance; and whether each passes eq-planar."""
+    c = Q.mean(1)
+    D = Q - c[:, None]
+    lam, V = np.linalg.eigh(np.einsum("nki,nkj->nij", D, D))
+    planar = (lam[:, 0] <= PLANAR_GATE * lam[:, 1]) & (lam[:, 1] >= LINE_GATE * lam[:, 2])
+    return V[:, :, 0], c, planar
+
+
+# ---------- scan-to-map registration ----------
+
+def gm_weight(r, c):
+    """eq-gm: Geman-McClure weight c^2 / (c^2 + r^2)^2 for iteratively reweighted least squares (unit at r = 0)."""
+    return (c * c / (c * c + r * r)) ** 2
+
+
+def p2pl_weighted_step(P, N, C, w, o=np.zeros(3)):
+    """eq-p2pl-w: weighted Gauss-Newton step for residuals r = n . (p - c). The update rotates about the point o
+    (the sensor position), so the Jacobian rows are (n, (p - o) x n); with o = 0 this is chapter 24's eq-p2pl-jac.
+    Apply the result with apply_about."""
+    r = np.einsum("ij,ij->i", N, P - C)
+    J = np.hstack([N, np.cross(P - o, N)])
+    H = J.T @ (w[:, None] * J)
+    return -np.linalg.solve(H, J.T @ (w * r)), H, r
+
+
+def apply_about(xi, T):
+    """eq-update-about: T <- (Exp(phi), rho) applied about the sensor position t of T: R <- Exp(phi) R, t <- t + rho.
+    A point p moves to Exp(phi) (p - t) + t + rho.
+    R is projected back onto SO(3) (nearest rotation, by SVD): with the constant-velocity prediction
+    T0 = T_k-1 (T_k-2^-1 T_k-1) and the transpose as inverse, a deviation from orthonormality roughly doubles every
+    frame and, unprojected, reaches 1e-3 after about 35 frames (ledger.md, D3)."""
+    out = T.copy()
+    U, _, Vt = np.linalg.svd(rg.rotvec_to_R(xi[3:]) @ T[:3, :3])
+    out[:3, :3] = U @ np.diag([1.0, 1.0, np.linalg.det(U @ Vt)]) @ Vt
+    out[:3, 3] = T[:3, 3] + xi[:3]
+    return out
+
+
+def scan_to_map_step(P, lmap, max_dist, o, k=5, kernel=None):
+    """One iteration of scan-to-map registration, written for reading: P are the scan points moved into the world by
+    the current guess, o the guessed sensor position. Match each point to the plane through its k nearest map points
+    (all k within max_dist and passing eq-planar), weight the residuals by eq-gm, and return the Gauss-Newton update
+    xi (to apply with apply_about) and the number of matches. scan_to_map runs the same arithmetic compiled."""
+    d, j = lmap.tree.query(P, k, distance_upper_bound=max_dist)
+    ok = np.nonzero(np.isfinite(d[:, -1]))[0]
+    N, C, planar = plane_fit(lmap.P[j[ok]])
+    N, C, P = N[planar], C[planar], P[ok[planar]]
+    r = np.einsum("ij,ij->i", N, P - C)
+    xi, _, _ = p2pl_weighted_step(P, N, C, gm_weight(r, kernel or max_dist / 3), o)
+    return xi, len(r)
+
+
+@njit(cache=True)
+def _smallest_eigvec(s00, s01, s02, s11, s12, s22):
+    """Unit eigenvector of the smallest eigenvalue of the symmetric 3x3 matrix with the given upper triangle: the
+    eigenvalue in closed form (trigonometric solution of the characteristic cubic), the vector as the longest cross
+    product of two rows of S - lambda I. Written in scalars: np.linalg.eigh per point is about ten times slower."""
+    q = (s00 + s11 + s22) / 3
+    p1 = s01 * s01 + s02 * s02 + s12 * s12
+    p = np.sqrt(((s00 - q) ** 2 + (s11 - q) ** 2 + (s22 - q) ** 2 + 2 * p1) / 6)
+    if p < 1e-15:
+        return 0.0, 0.0, 1.0, False
+    b00, b11, b22, b01, b02, b12 = (s00 - q) / p, (s11 - q) / p, (s22 - q) / p, s01 / p, s02 / p, s12 / p
+    det = b00 * (b11 * b22 - b12 * b12) - b01 * (b01 * b22 - b12 * b02) + b02 * (b01 * b12 - b11 * b02)
+    r = min(1.0, max(-1.0, det / 2))
+    phi = np.arccos(r) / 3
+    lam, lmax = q + 2 * p * np.cos(phi + 2 * np.pi / 3), q + 2 * p * np.cos(phi)
+    planar = PLANAR_GATE * (3 * q - lam - lmax) >= lam and 3 * q - lam - lmax >= LINE_GATE * lmax  # eq-planar
+    a00, a11, a22 = s00 - lam, s11 - lam, s22 - lam
+    c = ((s01 * s12 - s02 * a11, s02 * s01 - a00 * s12, a00 * a11 - s01 * s01),      # row 0 x row 1
+         (s01 * a22 - s02 * s12, s02 * s02 - a00 * a22, a00 * s12 - s01 * s02),      # row 0 x row 2
+         (a11 * a22 - s12 * s12, s12 * s02 - s01 * a22, s01 * s12 - a11 * s02))      # row 1 x row 2
+    best, k = -1.0, 0
+    for i in range(3):
+        nn = c[i][0] ** 2 + c[i][1] ** 2 + c[i][2] ** 2
+        if nn > best:
+            best, k = nn, i
+    s = 1.0 / np.sqrt(best)
+    return c[k][0] * s, c[k][1] * s, c[k][2] * s, planar
+
+
+@njit(cache=True)
+def _p2pl_normal_equations(P, Q, c, o):
+    """Fused, compiled form of plane_fit + gm_weight + p2pl_weighted_step for one iteration: returns H = J^T W J and
+    g = J^T W r over the neighbourhoods that pass eq-planar, and their number. tests/test_lio.py checks it against the numpy functions above."""
+    H, g = np.zeros((6, 6)), np.zeros(6)
+    J = np.zeros(6)
+    k, used = Q.shape[1], 0
+    for i in range(P.shape[0]):
+        m0 = m1 = m2 = 0.0
+        for a in range(k):
+            m0 += Q[i, a, 0]; m1 += Q[i, a, 1]; m2 += Q[i, a, 2]
+        m0 /= k; m1 /= k; m2 /= k
+        s00 = s01 = s02 = s11 = s12 = s22 = 0.0
+        for a in range(k):
+            d0, d1, d2 = Q[i, a, 0] - m0, Q[i, a, 1] - m1, Q[i, a, 2] - m2
+            s00 += d0 * d0; s01 += d0 * d1; s02 += d0 * d2; s11 += d1 * d1; s12 += d1 * d2; s22 += d2 * d2
+        n0, n1, n2, planar = _smallest_eigvec(s00, s01, s02, s11, s12, s22)
+        if not planar:
+            continue
+        used += 1
+        r = n0 * (P[i, 0] - m0) + n1 * (P[i, 1] - m1) + n2 * (P[i, 2] - m2)
+        p0, p1, p2 = P[i, 0] - o[0], P[i, 1] - o[1], P[i, 2] - o[2]
+        w = (c * c / (c * c + r * r)) ** 2
+        J[0], J[1], J[2] = n0, n1, n2
+        J[3], J[4], J[5] = p1 * n2 - p2 * n1, p2 * n0 - p0 * n2, p0 * n1 - p1 * n0
+        for u in range(6):
+            g[u] += w * r * J[u]
+            for v in range(6):
+                H[u, v] += w * J[u] * J[v]
+    return H, g, used
+
+
+def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=None):
+    """Register scan points src (sensor frame) to the local map from the guess T0 = T_WS: each point is matched to
+    the plane through its k nearest map points, kept if all k lie within max_dist, and weighted by eq-gm with scale
+    max_dist / 3. Returns T_WS and a dict (iterations, inliers, Hessian)."""
+    T, H, n, it = T0.copy(), None, 0, 0
+    for it in range(1, max_iter + 1):
+        P = transform(T, src)
+        d, j = lmap.tree.query(P, k, distance_upper_bound=max_dist)
+        ok = np.isfinite(d[:, -1])
+        if ok.sum() < 6:
+            break
+        H, g, n = _p2pl_normal_equations(P[ok], lmap.P[j[ok]], kernel or max_dist / 3, T[:3, 3])
+        if n < 6:
+            break
+        xi = -np.linalg.solve(H, g)                                   # eq-p2pl-w
+        T = apply_about(xi, T)
+        if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
+            break
+    return T, {"iterations": it, "inliers": n, "H": H}
+
+
+class Odometry:
+    """Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
+    window=1 turns it into scan-to-scan (the map holds only the previous scan)."""
+
+    def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
+                 lmap=None, window=None):
+        self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
+        self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
+        self.lmap = lmap if lmap is not None else LocalMap()
+        self.window = window
+        self.poses, self.delta, self.iters = [], np.eye(4), []
+
+    def step(self, P, s=None, src=None):
+        """P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
+        registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample."""
+        if self.deskew and self.poses:
+            P = deskew_cv(P, s, self.delta, alpha=self.deskew)       # eq-deskew-cv, alpha = +1 or -1
+        merge = P[keep_first_per_voxel(P, self.voxel_merge)]
+        if src is None:
+            src = merge[keep_first_per_voxel(merge, self.voxel_src)]
+        if not self.poses:
+            T = np.eye(4)
+        else:
+            T0 = self.poses[-1] @ self.delta                         # eq-cv-predict
+            md = self.first_max_dist if len(self.poses) == 1 else self.max_dist
+            T, info = scan_to_map(src, self.lmap, T0, md)
+            self.iters.append(info["iterations"])
+            self.delta = np.linalg.inv(self.poses[-1]) @ T
+        if self.window == 1:
+            self.lmap.P = np.zeros((0, 3))
+        self.lmap.add(transform(T, merge), T[:3, 3])
+        self.poses.append(T)
+        return T
+
+
+# ---------- LOAM-style features ----------
+
+def ring_segments(P):
+    """Index of the ring segment of every point of a KITTI scan: the files store each ring as one run of increasing
+    azimuth, so a new segment starts wherever the azimuth wraps from +180 to -180 deg."""
+    az = np.arctan2(P[:, 1], P[:, 0])
+    return np.r_[0, np.cumsum(np.diff(az) < -np.pi)]
+
+
+def loam_curvature(P, half=5):
+    """eq-loam-c (Zhang and Singh 2014, eq. 1): c_i = |sum_{j in S} (X_i - X_j)| / (|S| |X_i|) over the `half`
+    neighbours on each side along the same ring; NaN where S would leave the ring segment."""
+    seg = ring_segments(P)
+    cs = np.vstack([np.zeros((1, 3)), np.cumsum(P, axis=0)])
+    i = np.arange(half, len(P) - half)
+    S = cs[i + half + 1] - cs[i - half] - P[i]                    # sum of the 2 half neighbours
+    c = np.full(len(P), np.nan)
+    c[i] = np.linalg.norm(2 * half * P[i] - S, axis=1) / (2 * half * np.linalg.norm(P[i], axis=1))
+    c[i[seg[i - half] != seg[i + half]]] = np.nan
+    return c
+
+
+def loam_planar(P, n, sectors=4, half=5):
+    """About n planar points: the smallest-curvature points of each of `sectors` equal parts of every ring segment
+    (LOAM, Sec. V-A: subregions, smallest c first). The occlusion and beam-parallel tests of LOAM are not applied."""
+    c = loam_curvature(P, half)
+    seg = ring_segments(P)
+    pos = np.arange(len(P)) - np.searchsorted(seg, seg)          # position inside the segment
+    size = np.bincount(seg)[seg]
+    sec = seg * sectors + np.minimum(pos * sectors // size, sectors - 1)
+    ok = np.nonzero(np.isfinite(c))[0]
+    order = ok[np.lexsort((c[ok], sec[ok]))]
+    ss = sec[order]
+    start = np.r_[True, ss[1:] != ss[:-1]]
+    rank = np.arange(len(order)) - np.maximum.accumulate(np.where(start, np.arange(len(order)), 0))
+    per = int(np.ceil(n / len(np.unique(ss))))
+    return np.sort(order[rank < per])
+
+
+# ---------- LiDAR-inertial: an error-state iterated Kalman filter after FAST-LIO2 ----------
+# State x = (R, p, v, bg, ba) with R = R_WI, p, v in the world frame; error state dx (15) with the rotation error on
+# the right, R = R_hat Exp(dtheta). Gravity and the LiDAR-IMU extrinsic are known here (FAST-LIO2 estimates both).
+
+def imu_propagate(x, P, w_m, a_m, dt, Q, g):
+    """One IMU step of eq-lio-prop: the mean by eq-lio-kin (FAST-LIO2 eq. 2 without the extrinsic), the error-state
+    covariance by F P F^T + G Q G^T. x = (R, p, v, bg, ba); Q (12, 12): per-step variances of gyro noise, accel
+    noise (both sigma_d^2), gyro walk and accel walk."""
+    R, p, v, bg, ba = x
+    w, a = w_m - bg, a_m - ba
+    acc = R @ a + g
+    Ra, Jr = R @ hat(a), jr_so3(w * dt) * dt
+    F = np.eye(15)
+    F[0:3, 0:3] = exp_so3(-w * dt)
+    F[0:3, 9:12] = -Jr
+    F[3:6, 0:3], F[3:6, 6:9], F[3:6, 12:15] = -0.5 * Ra * dt * dt, np.eye(3) * dt, -0.5 * R * dt * dt
+    F[6:9, 0:3], F[6:9, 12:15] = -Ra * dt, -R * dt
+    G = np.zeros((15, 12))
+    G[0:3, 0:3], G[3:6, 3:6], G[6:9, 3:6] = -Jr, -0.5 * R * dt * dt, -R * dt
+    G[9:12, 6:9], G[12:15, 9:12] = np.eye(3), np.eye(3)
+    x_new = (R @ exp_so3(w * dt), p + v * dt + 0.5 * acc * dt * dt, v + acc * dt, bg, ba)
+    return x_new, F @ P @ F.T + G @ Q @ G.T
+
+
+def boxplus(x, dx):
+    R, p, v, bg, ba = x
+    return (R @ exp_so3(dx[0:3]), p + dx[3:6], v + dx[6:9], bg + dx[9:12], ba + dx[12:15])
+
+
+def boxminus(x, y):
+    """x [-] y, the 15-vector dx with x = y [+] dx."""
+    return np.r_[log_so3(y[0].T @ x[0]), x[1] - y[1], x[2] - y[2], x[3] - y[3], x[4] - y[4]]
+
+
+def iekf_update(x_pred, P_pred, residuals, max_iter=10, tol=1e-6):
+    """eq-iekf: the iterated update of FAST-LIO2 (Xu et al. 2022, eq. 14) for an error state on the right.
+    residuals(x) returns z (m,), the Jacobian Hx (m, 15) of the residual with respect to dx at x, and the
+    measurement variance R (scalar or (m,)). Each iteration solves the MAP problem eq-iekf-map linearised at x:
+        K = (H^T R^-1 H + P^-1)^-1 H^T R^-1,  P = J^-1 P_pred J^-T,
+        x <- x [+] (-K z - (I - K H) J^-1 (x [-] x_pred)).
+    Returns x, the posterior covariance (I - K H) P, and the iteration count."""
+    x = x_pred
+    for it in range(1, max_iter + 1):
+        z, Hx, Rm = residuals(x)
+        e = boxminus(x, x_pred)
+        Jinv = np.eye(15)
+        Jinv[0:3, 0:3] = jr_so3(e[0:3])           # J^-1: J = d(x [-] x_pred)/d(dx) has Jr^-1(e_theta) on the rotation
+        Pk = Jinv @ P_pred @ Jinv.T
+        Ri = 1.0 / np.broadcast_to(Rm, z.shape)
+        HtRi = Hx.T * Ri
+        S = HtRi @ Hx + np.linalg.inv(Pk)
+        K = np.linalg.solve(S, HtRi)
+        dx = -K @ z - (np.eye(15) - K @ Hx) @ (Jinv @ e)
+        x = boxplus(x, dx)
+        if np.linalg.norm(dx) < tol:
+            break
+    return x, (np.eye(15) - K @ Hx) @ Pk, it
+
+
+def p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5):
+    """Point-to-plane residuals of scan points Ps (sensor frame; Pw = R Ps + p in the world) against the local map,
+    and their Jacobian with respect to the error state (dtheta on the right, dp): d r / d dtheta = -n^T R [p_s]x,
+    d r / d dp = n^T. Returns z, H (m, 15) and the Geman-McClure weights."""
+    d, j = lmap.tree.query(Pw, k, distance_upper_bound=max_dist)
+    ok = np.nonzero(np.isfinite(d[:, -1]))[0]
+    N, C, planar = plane_fit(lmap.P[j[ok]])
+    ok, N, C = ok[planar], N[planar], C[planar]
+    z = np.einsum("ij,ij->i", N, Pw[ok] - C)
+    H = np.zeros((len(z), 15))
+    H[:, 0:3] = np.cross(Ps[ok], N @ R)         # -n^T R [p_s]x = (p_s x R^T n)^T, one row per point
+    H[:, 3:6] = N
+    return z, H, gm_weight(z, max_dist / 3)
+
+
+class LIO:
+    """LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
+    eq-iekf against the same local map as Odometry. The LiDAR frame is the IMU frame (extrinsic identity) and gravity
+    g (world frame) is given. sigma: standard deviation of one point-to-plane residual (m)."""
+
+    def __init__(self, g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0,
+                 first_max_dist=2.0, lmap=None):
+        self.g, self.Q, self.sigma = np.asarray(g, float), Q, sigma
+        self.x = (np.eye(3), np.zeros(3), np.asarray(v0, float), np.zeros(3), np.zeros(3))
+        self.P = P0.copy()
+        self.voxel_src, self.voxel_merge, self.max_dist, self.first_max_dist = voxel_src, voxel_merge, max_dist, first_max_dist
+        self.lmap = lmap if lmap is not None else LocalMap()
+        self.poses, self.iters, self.states = [], [], []
+
+    def step(self, P, gyro=None, acc=None, dt=None):
+        """P: scan (N, 3); gyro, acc (n, 3): IMU samples since the previous scan, each held for dt seconds."""
+        merge = P[keep_first_per_voxel(P, self.voxel_merge)]
+        src = merge[keep_first_per_voxel(merge, self.voxel_src)]
+        if self.poses:
+            for w, a in zip(gyro, acc):
+                self.x, self.P = imu_propagate(self.x, self.P, w, a, dt, self.Q, self.g)
+            md = self.first_max_dist if len(self.poses) == 1 else self.max_dist
+
+            def residuals(x):
+                z, H, wgt = p2pl_rows(src @ x[0].T + x[1], src, x[0], self.lmap, md)
+                return z, H, self.sigma ** 2 / wgt
+            self.x, self.P, it = iekf_update(self.x, self.P, residuals)
+            self.iters.append(it)
+        T = np.eye(4)
+        T[:3, :3], T[:3, 3] = self.x[0], self.x[1]
+        self.lmap.add(transform(T, merge), T[:3, 3])
+        self.poses.append(T)
+        self.states.append(self.x)
+        return T
+
+
+def synthetic_imu(t, T_WB, n_sub, g, dens, rng):
+    """IMU samples a body following the poses T_WB (at times t) would measure: C2 splines through the poses (scipy
+    CubicSpline on positions, RotationSpline on rotations), gyro = body rate, accel = R^T (a_W - g), plus chapter 18's
+    noise model: white noise sigma / sqrt(dt) and bias random walks sigma * sqrt(dt), true biases starting at zero.
+    n_sub samples per frame interval, at the start of each sub-interval. dens = (gyro, accel, gyro walk, accel walk)
+    continuous densities. Returns sample times, gyro, accel (each (len(t) - 1, n_sub, ...)) and the true biases."""
+    from scipy.interpolate import CubicSpline
+    from scipy.spatial.transform import Rotation, RotationSpline
+    from .imu import walk_discrete, white_discrete
+    ps, rs = CubicSpline(t, T_WB[:, :3, 3]), RotationSpline(t, Rotation.from_matrix(T_WB[:, :3, :3]))
+    ts = t[:-1, None] + (t[1:] - t[:-1])[:, None] * np.arange(n_sub)[None, :] / n_sub
+    dt = (t[1:] - t[:-1])[:, None] / n_sub * np.ones((1, n_sub))
+    f = ts.ravel()
+    R = rs(f).as_matrix()
+    w = rs(f, 1)                                                  # body-frame rate (scipy's convention, checked)
+    a = np.einsum("nji,nj->ni", R, ps(f, 2) - g)
+    d = dt.ravel()[:, None]
+    bg = np.cumsum(rng.normal(size=w.shape) * walk_discrete(dens[2], d), axis=0)
+    ba = np.cumsum(rng.normal(size=a.shape) * walk_discrete(dens[3], d), axis=0)
+    w = w + bg + rng.normal(size=w.shape) * white_discrete(dens[0], d)
+    a = a + ba + rng.normal(size=a.shape) * white_discrete(dens[1], d)
+    sh = ts.shape + (3,)
+    return ts, w.reshape(sh), a.reshape(sh), dt, bg.reshape(sh), ba.reshape(sh)

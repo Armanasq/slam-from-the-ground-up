@@ -1,0 +1,200 @@
+"""Chapter 26 checks of slamkit.lio. Known answers: LAPACK's eigh, a brute-force voxel filter, the exact inverse of the
+sensor model, the second-order term of a constant twist worked out by hand, chapter 18's strapdown step, finite
+differences, the textbook Kalman update, and the Gauss-Newton solution of the same point-to-plane problem."""
+import numpy as np
+from slamkit import imu, lio, lie, pose
+from slamkit import registration as rg
+
+rng = np.random.default_rng(26)
+
+
+def test_smallest_eigvec_against_lapack():
+    for scale in ([1, 1, 1], [1, 1, 1e-3], [1, 1e-3, 1e-6], [5, 5, 5]):
+        for _ in range(200):
+            V = pose.rotvec_to_R(rng.normal(size=3))
+            S = V @ np.diag(np.array(scale) * rng.uniform(0.5, 1.5, 3)) @ V.T
+            n = np.array(lio._smallest_eigvec(S[0, 0], S[0, 1], S[0, 2], S[1, 1], S[1, 2], S[2, 2])[:3])
+            ref = np.linalg.eigh(S)[1][:, 0]
+            assert abs(abs(n @ ref) - 1) < 1e-6
+
+
+def test_fused_kernel_equals_numpy():
+    Q = rng.normal(size=(400, 5, 3)) * [1, 1, 0.05] + rng.normal(size=(400, 1, 3)) * 3
+    P = Q.mean(1) + rng.normal(size=(400, 3)) * 0.1
+    Q[:100] = Q[:100] * [1, 0.01, 1]                            # some lines and blobs, which eq-planar rejects
+    Q[100:150] = Q[100:150] * [1, 1, 20]
+    o = np.array([3.0, -2.0, 1.0])
+    H, g, used = lio._p2pl_normal_equations(P, Q, 0.3, o)
+    N, C, planar = lio.plane_fit(Q)
+    N, C, Pp = N[planar], C[planar], P[planar]
+    r = np.einsum("ij,ij->i", N, Pp - C)
+    xi, H2, _ = lio.p2pl_weighted_step(Pp, N, C, lio.gm_weight(r, 0.3), o)
+    assert used == planar.sum() and 150 < used < 400
+    assert np.abs(H - H2).max() < 1e-9 and np.abs(np.linalg.solve(H, -g) - xi).max() < 1e-9
+
+
+def test_keep_first_per_voxel_brute_force():
+    P = rng.uniform(-3, 3, (3000, 3))
+    for n in (1, 3):
+        seen, keep = {}, []
+        for i, p in enumerate(P):
+            key = tuple(np.floor(p / 0.7).astype(int))
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] <= n:
+                keep.append(i)
+        assert np.array_equal(lio.keep_first_per_voxel(P, 0.7, n), keep)
+
+
+def test_skew_and_deskew_are_inverse():
+    P = rng.uniform(-30, 30, (2000, 3))
+    s = rng.uniform(0, 1, 2000)
+    v, w = np.array([9.0, 0.5, 0.1]), np.array([0.02, -0.01, 0.6])
+    assert np.abs(rg.deskew(lio.skew(P, s, v, w), s, v, w) - P).max() < 1e-12
+
+
+def test_deskew_of_a_constant_twist_error_is_second_order():
+    # A sensor moving with a constant body twist (SE(3) exponential): the decoupled model of eq-deskew misses the
+    # translation term (1 - cos)/theta^2 [w]x v tau^2, so its error is |w x v| tau^2 / 2 to leading order (by hand).
+    v, w = np.array([10.0, 0.0, 0.0]), np.array([0.0, 0.0, 0.5])
+    P = rng.uniform(-20, 20, (500, 3))
+    s = rng.uniform(0, 1, 500)
+    tau = (s - 0.5) * 0.1
+    meas = np.array([pose.transform(pose.inv_T(lie.exp_se3(np.r_[v, w] * t)), p[None])[0] for p, t in zip(P, tau)])
+    err = np.linalg.norm(rg.deskew(meas, s, v, w) - P, axis=1)
+    bound = np.linalg.norm(np.cross(w, v)) * tau ** 2 / 2
+    assert np.all(err <= 1.01 * bound + 1e-12) and err.max() > 0.9 * bound.max()
+
+
+def test_deskew_cv_uses_the_frame_motion():
+    D = pose.make_T(pose.rotvec_to_R([0, 0, 0.05]), [0.9, 0.02, 0.0])
+    P = rng.uniform(-30, 30, (100, 3))
+    s = rng.uniform(0, 1, 100)
+    ref = rg.deskew(P, s, D[:3, 3] / 0.1, lie.log_so3(D[:3, :3]) / 0.1, 1.0, 0.5, 0.1)
+    assert np.abs(lio.deskew_cv(P, s, D) - ref).max() < 1e-12
+
+
+def _state():
+    return (pose.rotvec_to_R(rng.normal(size=3)), rng.normal(size=3), rng.normal(size=3) * 5,
+            rng.normal(size=3) * 1e-2, rng.normal(size=3) * 0.1)
+
+
+def test_propagation_mean_equals_chapter_18_and_F_by_finite_differences():
+    x, g, dt = _state(), np.array([0, 0, -9.81]), 0.01
+    wm, am = np.array([0.1, -0.3, 0.8]), np.array([0.5, 0.2, 9.9])
+    (R1, p1, v1, _, _), _ = lio.imu_propagate(x, np.zeros((15, 15)), wm, am, dt, np.zeros((12, 12)), g)
+    Rr, vr, pr = imu.strapdown_step(x[0], x[2], x[1], wm - x[3], am - x[4], dt, g=9.81)
+    assert np.allclose(R1, Rr, atol=1e-14) and np.allclose(p1, pr) and np.allclose(v1, vr)
+    # F: perturb the error state, propagate both, and difference
+    Pz = np.eye(15)
+    _, FPF = lio.imu_propagate(x, Pz, wm, am, dt, np.zeros((12, 12)), g)
+    F = np.zeros((15, 15))
+    x1, _ = lio.imu_propagate(x, Pz, wm, am, dt, np.zeros((12, 12)), g)
+    h = 1e-7
+    for k in range(15):
+        d = np.zeros(15); d[k] = h
+        xk, _ = lio.imu_propagate(lio.boxplus(x, d), Pz, wm, am, dt, np.zeros((12, 12)), g)
+        F[:, k] = lio.boxminus(xk, x1) / h
+    assert np.allclose(F @ F.T, FPF, atol=1e-6)
+
+
+def test_iekf_one_step_equals_kalman_filter_for_a_linear_measurement():
+    x0 = _state()
+    P0 = np.diag(rng.uniform(0.1, 2, 15))
+    H = rng.normal(size=(8, 15)); H[:, 0:3] = 0          # linear in the vector part of the state
+    y, Rm = rng.normal(size=8), 0.3
+
+    def res(x):
+        return H @ lio.boxminus(x, x0) - y, H, Rm
+    x, Pp, _ = lio.iekf_update(x0, P0, res)
+    K = P0 @ H.T @ np.linalg.inv(H @ P0 @ H.T + Rm * np.eye(8))
+    assert np.allclose(lio.boxminus(x, x0), K @ y, atol=1e-10)
+    assert np.allclose(Pp, (np.eye(15) - K @ H) @ P0, atol=1e-10)
+
+
+def _planes_scene():
+    # three walls and a floor, sampled densely: the map; a sparse sample in a moved sensor frame: the scan
+    pts = []
+    for ax, off in ((0, 8.0), (0, -6.0), (1, 7.0), (2, -1.7)):
+        q = rng.uniform(-10, 10, (4000, 3)); q[:, ax] = off
+        pts.append(q)
+    M = np.vstack(pts)
+    return M
+
+
+def test_iekf_with_a_flat_prior_is_point_to_plane_gauss_newton():
+    M = _planes_scene()
+    lmap = lio.LocalMap(0.2, 4, 1e9)
+    lmap.add(M, np.zeros(3))
+    T_true = pose.make_T(pose.rotvec_to_R([0.01, -0.02, 0.05]), [0.3, -0.2, 0.05])
+    src = pose.transform(pose.inv_T(T_true), M[::7])
+    x0 = (np.eye(3), np.zeros(3), np.zeros(3), np.zeros(3), np.zeros(3))
+
+    def res(x):
+        z, Hx, _ = lio.p2pl_rows(src @ x[0].T + x[1], src, x[0], lmap, 1.0)
+        return z, Hx, 1e-4
+    x, _, _ = lio.iekf_update(x0, np.eye(15) * 1e8, res, max_iter=30, tol=1e-10)
+    T_gn, _ = lio.scan_to_map(src, lmap, np.eye(4), max_dist=1.0, tol=1e-10)
+    T_ie = pose.make_T(x[0], x[1])
+    assert rg.pose_error(T_ie, T_gn)[0] < 1e-3 and rg.pose_error(T_ie, T_true)[0] < 1e-2
+
+
+def test_p2pl_rows_jacobian_by_finite_differences():
+    M = _planes_scene()
+    lmap = lio.LocalMap(0.2, 4, 1e9)
+    lmap.add(M, np.zeros(3))
+    src = M[::50] + rng.normal(size=(len(M[::50]), 3)) * 0.02
+    x = (pose.rotvec_to_R([0.001, 0.002, -0.001]), np.array([0.01, 0.0, 0.0]), np.zeros(3), np.zeros(3), np.zeros(3))
+    z0, H, _ = lio.p2pl_rows(src @ x[0].T + x[1], src, x[0], lmap, 1.0)
+    h = 1e-7
+    for k in range(6):
+        d = np.zeros(15); d[k] = h
+        xk = lio.boxplus(x, d)
+        # same associations: re-use the planes of the base point by evaluating with a tiny step
+        zk, _, _ = lio.p2pl_rows(src @ xk[0].T + xk[1], src, xk[0], lmap, 1.0)
+        assert len(zk) == len(z0)
+        assert np.allclose((zk - z0) / h, H[:, k], atol=1e-4)
+
+
+def test_scan_to_map_step_equals_the_compiled_loop():
+    M = _planes_scene()
+    lmap = lio.LocalMap(0.2, 4, 1e9)
+    lmap.add(M, np.zeros(3))
+    src = M[::9] + [0.2, -0.1, 0.03]
+    T0 = pose.make_T(np.eye(3), [5.0, 1.0, 0.0])
+    xi, n = lio.scan_to_map_step(pose.transform(T0, src), lmap, 1.0, T0[:3, 3])
+    T, info = lio.scan_to_map(src, lmap, T0, max_dist=1.0, max_iter=1)
+    assert np.allclose(T, lio.apply_about(xi, T0), atol=1e-12) and n == info["inliers"]
+
+
+def test_update_about_the_sensor_has_the_same_first_order_motion():
+    # rotating about o and translating by rho moves p by phi x (p - o) + rho to first order: the Jacobian above
+    T = pose.make_T(pose.rotvec_to_R([0.1, 0.2, -0.3]), [400.0, -250.0, 3.0])
+    P = rng.normal(size=(20, 3)) * 30 + T[:3, 3]
+    xi = np.r_[0.01, -0.02, 0.005, 1e-4, -2e-4, 3e-4] * 1e-3
+    moved = pose.transform(lio.apply_about(xi, T) @ pose.inv_T(T), P)
+    assert np.allclose(moved - P, np.cross(xi[3:], P - T[:3, 3]) + xi[:3], atol=1e-12)
+
+
+def test_loam_curvature_by_hand():
+    # one ring: a straight wall (c = 0 inside) with a right-angle corner; a corner point has c > 0
+    ang = np.linspace(-np.pi + 0.01, np.pi - 0.01, 400)
+    P = np.c_[np.cos(ang), np.sin(ang), np.zeros(400)]           # a circle around the sensor: neighbours symmetric
+    c = lio.loam_curvature(P * 10)
+    # on a circle of radius R with spacing d, |sum| = 2 sum_k R (1 - cos(k d)) -> c = sum_k (1 - cos(k d)) / half
+    d = ang[1] - ang[0]
+    ref = sum(1 - np.cos(k * d) for k in range(1, 6)) / 5
+    assert np.allclose(c[10:-10], ref, rtol=1e-9) and np.isnan(c[:5]).all()
+
+
+def test_apply_about_keeps_rotation_orthonormal_under_cv_chaining():
+    """Regression (ledger D3): T0 = T_k-1 inv_T(T_k-2) T_k-1 without projection doubles the deviation of R from
+    SO(3) every frame (1e-16 -> 1e-3 in about 36 frames). apply_about must keep R orthonormal."""
+    rng = np.random.default_rng(0)
+    poses, delta = [np.eye(4)], np.eye(4)
+    for _ in range(80):
+        T = lio.apply_about(np.r_[rng.normal(0, 1e-3, 3), rng.normal(0, 1e-4, 3)], poses[-1] @ delta)
+        delta = pose.inv_T(poses[-1]) @ T
+        poses.append(T)
+    R = poses[-1][:3, :3]
+    assert np.abs(R @ R.T - np.eye(3)).max() < 1e-12
+    assert abs(np.linalg.det(R) - 1) < 1e-12

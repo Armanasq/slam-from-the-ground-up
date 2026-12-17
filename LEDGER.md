@@ -749,6 +749,124 @@ values; only the pair-based numbers (48 pairs in the full run, 12 in the smoke) 
   reachable on this route
 - Status: open
 
+### Chapter 26 (lidar-3d)
+
+# Chapter 26 ledger
+
+Entries D1 to D3 are from development, before `validate.py` was first run. L1 is from the first smoke run, K1 from the full run. No git
+commits were made for this chapter.
+
+## K1 The devkit's rotational mean differs from slamkit's by 1.6e-4 relative (full run, open)
+
+What failed: K1, bound 1e-4 relative, written before the run (the same bound chapter 02 uses). Full run: 3283
+segments in both, translational means 4.9e-6 apart, rotational means 1.6e-4 apart. The smoke run (frames 0 to 1199)
+passed at 5.5e-5.
+
+Tests that found the cause (the course trajectory re-run with `validate.py`'s own `run("lo")`, then per segment):
+1. The difference is not spread evenly. One segment, first frame 2720 and 100 m, carries most of it: devkit 8e-6 rad/m,
+   slamkit 2.96e-5 rad/m.
+2. The devkit (evaluate_odometry.cpp, `trajectoryDistances`) sums the ground-truth path length in float; slamkit sums
+   it in double. In double, frame 2834 is 0.36 mm past the 100 m; in float it is not, so the devkit ends that segment
+   at frame 2835. The course error over 2720 to 2835 is 9.9e-4 rad against 3.0e-3 rad over 2720 to 2834.
+   `k1_cause.py` (ground truth only) lists the four segments of 00 where the two end on different frames: 2720/100,
+   3260/700, 3500/800 and 3590/400. None lies in frames 0 to 1199, which is why the smoke run passed.
+3. The devkit's err.txt also rounds each segment's rotational error to six decimals (two significant digits here);
+   that alone moves the mean by about 1e-5, below the bound.
+
+So the two programs compute the same metric and disagree on which frame ends four segments. Neither is wrong by its
+own definition; the double-precision one is the one slamkit keeps. The bound of 1e-4 did not allow for a segment
+boundary flipping, and a single flip on a sequence with small rotational errors is enough to exceed it.
+
+Status: open. K1 stays FAIL in results.json. The same bound in chapter 02 (S3) can fail the same way on other
+trajectories; reported to the coordinator, not changed here.
+
+## L1 Penalty entry: an answerability rule that ignored the reference's own error (smoke run, open)
+
+What failed: check L1, "the LIO's RMS tilt error is below the LiDAR-only one", on the synthetic IMU. Smoke run
+(frames 0 to 1199): LIO 1.20 deg, LiDAR only 1.14 deg, so L1 FAIL.
+
+Test that found the cause (frames 0 to 59, script in the scratch folder, then built into `validate.py` as post hoc
+values): both the course odometry and KISS-ICP 1.3.0, two independent implementations, reach a tilt error of about
+1 deg against the KITTI ground truth by frame 15 (course 0.96, KISS-ICP 0.99 deg; 1.02 and 1.05 deg without the
+vertical correction). The road normal fitted in the raw scans changes by 0.27 to 0.36 deg between frame 0 and frames
+5 to 15, while the ground-truth rotation predicts a change of 0.62 to 0.94 deg over the same frames. The scans and
+two odometries agree with each other and disagree with the reference by about 1 deg in the first 1.5 s; the reference
+cannot measure tilt below that. The synthetic IMU is built from the same reference, so it carries the same 1 deg, and
+the filter, weighting about 1000 point residuals of 5 cm against it, follows the LiDAR.
+
+Why this is a penalty entry: the answerability rule written before the run ("answerable if the LiDAR-only tilt error
+reaches 0.1 deg at its 95th percentile") compared the effect with nothing but itself. It left out the reference error,
+which the owner's rule requires. A one-minute check of the reference's vertical against the scans (the road-normal
+test above) was possible before any LIO code was written.
+Time spent on the LIO line before the stop: about 1.5 hours (derivation, `slamkit.lio` LIO code, tests, one smoke
+run). Earliest point it was detectable: before the first line of LIO code. No commits.
+
+Consequences: L1 stays as written and stays FAIL wherever it fails. The LIO line stops: no further LIO experiment or
+tuning in this chapter. The post hoc values in `validate.py` (tilt at frame 15, tilt drift after frame 20, the road
+normal test) are labelled post hoc and change no outcome. A new LIO question needs an answerability check reviewed
+by someone else first. Also noted: because the synthetic IMU is built from the ground truth, any gain of the LIO in
+RPE against that ground truth is partly the ground truth leaking through the IMU, not evidence for LIO.
+
+Full run (all 4541 frames): L1 passed, LIO 1.07 deg against LiDAR only 1.31 deg. A check that fails on the first
+1200 frames and passes on all of them, against a reference with a 1 deg error of its own, is not evidence either way;
+the chapter reports both outcomes and calls L1 uninformative.
+
+Status: open (cause found; the question is not answerable on this data).
+
+## D1 Course odometry slipped sideways 37 to 41 frames after any start (development, fixed)
+
+What failed: the scan-to-map loop written out by hand (numpy step or compiled step, `pose.inv_T` for the frame-to-frame
+motion) drifted sideways by 0.1 to 1.8 m per frame from about frame 37 of KITTI 00, and from frame 137 when started at
+frame 100. The exercise harness, which has the same loop, diverged on frames 100 to 159 in the same way.
+
+Detectable: at the first 80-frame development run. Time spent before the cause was found: about 3 hours of runs.
+
+Settings changed without effect, each run once (so none of these is evidence about the setting itself): centred
+rotation update, planarity gate, KITTI vertical correction, newest point per voxel, 10 neighbours, a KISS-ICP-like map
+(1 m voxels, 20 points), association threshold 1.5 m and 2.0 m, Geman-McClure scale 0.05, 0.7 and 1.0 m, 1.0 m
+registration voxels, 0.25 m map voxels, point-to-point residuals, starting at frame 20.
+
+Status: cause found (D3), fixed.
+
+## D2 A wrong explanation, recorded as such
+
+During D1 the working note said "tiny numeric differences decide whether a run slips". It was wrong. The differences
+were not tiny: they were being doubled every frame (D3). The `slamkit.lio.Odometry` class, which inverts with
+`np.linalg.inv`, never slipped; the note had put that down to chance.
+
+## D3 Cause: the rotation left SO(3) and the error roughly doubled every frame (test found it, fixed)
+
+Tests that found it:
+
+1. Swapping halves with KISS-ICP 1.3.0 over frames 0 to 79: KISS-ICP's registration against the course map, worst
+   one-frame error 0.059 m; the course registration against KISS-ICP's map, 0.064 m. Feeding course poses into
+   KISS-ICP's map aborted the process inside Sophus, which asserts an orthonormal rotation. With the rotation projected
+   back by SVD before that call, the swap ran.
+2. At frame 37 of the failing run, the robust cost at the ground-truth pose was 25.7 against 33.4 where Gauss-Newton
+   stopped, and the lateral cost profile around the truth was a clean bowl. The map was fine and the optimiser was
+   being fed a distorted scan: the estimated rotation had $\max|RR^\top - I| = 0.025$.
+3. The same loop, with `np.linalg.inv` in place of `pose.inv_T` for the frame-to-frame motion, did not slip.
+4. Reproduction without data: random small updates through `apply_about` with the constant-velocity prediction
+   $T_0 = T_{k-1}\,(T_{k-2}^{-1} T_{k-1})$ and the transpose as inverse. The deviation grew from 1e-16 to 3.3e-3 in 36
+   steps (about 2.4 times per step) and to 0.47 by step 42.
+
+Why: `pose.inv_T` returns $(R^\top, -R^\top t)$, the inverse only if $R$ is a rotation. If $R_{k-1} = Q(I + E)$ with
+$E$ small and symmetric, the prediction $R_{k-1} R_{k-2}^\top R_{k-1}$ carries about $E_{k-1} + 2E_{k-2}$, so the
+deviation obeys $e_k \approx e_{k-1} + 2e_{k-2}$ and grows like $2^k$. `apply_about` multiplies by an exact rotation
+and so keeps whatever deviation it is given. A scan rotated by a matrix 1 % off orthonormal is sheared by about 12 cm
+at 12 m, the distance of the street walls at frame 38.
+
+Fix: `slamkit.lio.apply_about` projects $R$ to the nearest rotation (SVD) after every update.
+Regression test: `tests/test_lio.py::test_apply_about_keeps_rotation_orthonormal_under_cv_chaining`.
+After the fix, the hand-written loop ran frames 0 to 299, 100 to 399 and 400 to 699 with worst one-frame errors of
+0.087, 0.126 and 0.094 m, and the swap of transpose and `np.linalg.inv` changed nothing.
+
+Development data: frames 0 to 699 were used to find this, so the smoke frames (0 to 1199) are not held out. The
+settings in `validate.py` were the ones in use before D1 and were not tuned after the fix.
+
+Shared code: `slamkit.pose.inv_T` is used in other chapters. Any loop there that composes inverted estimates without
+re-projecting can show the same growth; reported to the coordinator, not changed here.
+
 ### Chapter 27 (radar-events)
 
 # Ledger, chapter 27
