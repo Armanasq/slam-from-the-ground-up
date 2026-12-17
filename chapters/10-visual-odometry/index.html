@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>9&nbsp; Visual odometry – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/18-imu/index.html" rel="next">
+<link href="../../chapters/09-two-view/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+<meta name="mermaid-theme" content="neutral">
+<script src="../../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/10-visual-odometry/index.html"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Visual odometry</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#from-two-views-to-a-trajectory" id="toc-from-two-views-to-a-trajectory" class="nav-link active" data-scroll-target="#from-two-views-to-a-trajectory"><span class="header-section-number">9.1</span> From two views to a trajectory</a></li>
+  <li><a href="#starting-the-map" id="toc-starting-the-map" class="nav-link" data-scroll-target="#starting-the-map"><span class="header-section-number">9.2</span> Starting the map</a></li>
+  <li><a href="#sec-vo-tracking" id="toc-sec-vo-tracking" class="nav-link" data-scroll-target="#sec-vo-tracking"><span class="header-section-number">9.3</span> Tracking against a local map</a></li>
+  <li><a href="#sec-vo-keyframes" id="toc-sec-vo-keyframes" class="nav-link" data-scroll-target="#sec-vo-keyframes"><span class="header-section-number">9.4</span> Keyframes, and what they do to drift</a></li>
+  <li><a href="#sec-vo-scale" id="toc-sec-vo-scale" class="nav-link" data-scroll-target="#sec-vo-scale"><span class="header-section-number">9.5</span> Monocular scale</a></li>
+  <li><a href="#sec-vo-lab" id="toc-sec-vo-lab" class="nav-link" data-scroll-target="#sec-vo-lab"><span class="header-section-number">9.6</span> The lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">9.7</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/10-visual-odometry/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/10-visual-odometry/index.html"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Visual odometry</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-visual-odometry" class="quarto-section-identifier"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: V3. See the lab section and <code>ledger.md</code>. Check V3 failed in the full run: the course’s KITTI rotation error and the devkit’s output file differ by 1.1e-04 of their mean against a limit of 1e-4. A test found the cause in the devkit’s output, which writes each rotation error (of order 1e-4 rad/m) with six decimals; against the means the devkit computes before writing, the difference is 4.3e-05 (V3b, post hoc). The smoke run also failed D1 and S2, because its 300 frames hold no answer to them; both pass in the full run. Nothing in the odometry was changed to pass a check.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>start a stereo odometry from one image pair and check its depths against a lidar</li>
+<li>start a monocular odometry from two views, choose between <span class="math inline">\(H\)</span> and <span class="math inline">\(E\)</span>, and refuse to start when a plane is ambiguous</li>
+<li>track a frame against a local map with projection-guided matching, PnP inside RANSAC and a robust Gauss-Newton refinement</li>
+<li>write a keyframe rule and measure what it and the size of the local map do to drift</li>
+<li>explain why a single camera cannot see scale, derive how a parallax gate makes the scale shrink, and measure that shrinkage on KITTI 00</li>
+<li>score an odometry with ATE, RPE and the KITTI segment error, against the ground truth and against ORB-SLAM3, and say where the ground truth stops you</li>
+</ul>
+</div>
+</div>
+<section id="from-two-views-to-a-trajectory" class="level2 page-columns page-full" data-number="9.1">
+<h2 data-number="9.1" class="anchored" data-anchor-id="from-two-views-to-a-trajectory"><span class="header-section-number">9.1</span> From two views to a trajectory</h2>
+<p>Chapter 09 recovered the motion between two images. Visual odometry chains that step over thousands of images, and the chain is where the trouble lies: each step’s error is carried into every later pose, so the position error grows with the distance travelled, faster than linearly when heading errors are integrated <span class="citation" data-cites="scaramuzza2011vo">(<a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011, 3</a>)</span>. The uncertainty of a pose computed this way only ever grows <span class="citation" data-cites="fraundorfer2012vo">(<a href="../../references.html#ref-fraundorfer2012vo" role="doc-biblioref">Fraundorfer and Scaramuzza 2012, 8</a>)</span>. What an odometry can do is make each step small in error and avoid steps that depend only on the last frame. The two ideas that do most of that work are tracking against a map of points kept from several earlier frames instead of only the last one, and keyframes: a subset of frames that create the map, so the map is not rebuilt from noisy short baselines at every frame <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026, 224</a>)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>This chapter builds that system in <code>slamkit/vo.py</code>, about 400 lines of Python, for a stereo camera and for a single camera. It has no bundle adjustment and no loop closure; later chapters add them. It is milestone M1 of the course, defined before the first full run in <code>validate.py</code>:</p>
+<ul>
+<li>M1a: on KITTI 00, stereo, the devkit’s mean translation error over all segments is at most 2.0 % and at most three times that of ORB-SLAM3 in the same mode with loop closure off</li>
+<li>M1b: on EuRoC V2_01, stereo, the ATE after SE(3) alignment is at most three times that of ORB-SLAM3 with loop closure off</li>
+</ul>
+<p>Outcome: M1 reached. The course’s stereo VO has 1.53 % on KITTI 00 against ORB-SLAM3’s 0.85 %, and 0.118 m ATE on EuRoC V2_01 against 0.053 m. The lab section has the details and what the ground truth allows one to conclude.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TD
+  I[image or stereo pair] --&gt; F[ORB features, grid]
+  F --&gt; P{map exists?}
+  P -- "no, stereo" --&gt; S[stereo matches: depth = f b / d]
+  P -- "no, mono" --&gt; T[two views: H or E, triangulate, scale = 1]
+  S --&gt; M[(local map: points of the last 30 keyframes)]
+  T --&gt; M
+  P -- yes --&gt; G[predict pose: constant velocity]
+  G --&gt; R[project map, match within 15 px]
+  R --&gt; N[PnP in RANSAC, then robust Gauss-Newton]
+  N --&gt; K{keyframe?}
+  K -- yes --&gt; A[new points: stereo, or triangulation against the last keyframe]
+  A --&gt; M
+  K -- no --&gt; O[pose out]
+  A --&gt; O
+</pre>
+</div>
+<p></p><figcaption> The course’s odometry. Stereo starts from one pair; a single camera starts from two views and has a scale of its own. A frame becomes a keyframe by the rule of <a href="#eq-vo-keyframe" class="quarto-xref">Equation&nbsp;<span>9.4</span></a>, and only keyframes add points to the map.</figcaption> </figure><p></p>
+</div>
+</div>
+</div>
+</section>
+<section id="starting-the-map" class="level2 page-columns page-full" data-number="9.2">
+<h2 data-number="9.2" class="anchored" data-anchor-id="starting-the-map"><span class="header-section-number">9.2</span> Starting the map</h2>
+<section id="stereo-one-pair-is-enough" class="level3">
+<h3 class="anchored" data-anchor-id="stereo-one-pair-is-enough">Stereo: one pair is enough</h3>
+<p>A rectified stereo pair gives depth from a single instant. A point seen at column <span class="math inline">\(u_L\)</span> in the left image and <span class="math inline">\(u_R\)</span> in the right, on the same row, has disparity <span class="math inline">\(d = u_L - u_R\)</span> and depth</p>
+<p><span id="eq-vo-stereo-depth"><span class="math display">\[
+z = \frac{f b}{d}, \qquad \sigma_z = \frac{z^2}{f b}\,\sigma_d
+\tag{9.1}\]</span></span></p>
+<p>with <span class="math inline">\(f\)</span> the focal length in pixels and <span class="math inline">\(b\)</span> the baseline. On KITTI <span class="math inline">\(f b\)</span> = 386 m px, so a point at 40 m has a depth sigma of about 2 % per 0.2 px of disparity noise and a point at 190 m is two pixels of disparity. <code>vo.stereo</code> matches ORB features between the two images only within one row (a mask on the brute-force matcher), then refines each right-image position to a fraction of a pixel with Lucas-Kanade on the image patch. The default keeps every match with at least 1 px of disparity; the lab measures what a tighter depth limit does (<a href="#sec-vo-depth-limit" class="quarto-xref"><span>Section 9.4.1</span></a>).</p>
+<p>The check that this is right comes from a second sensor. On 744 stereo matches from ten KITTI frames that have a Velodyne point within 1 px, the course’s disparity minus the lidar’s <span class="math inline">\(f b / z\)</span> has a median of -0.05 px (robust spread 0.52 px), and the median depth ratio is 1.002 (check V1).</p>
+<p>On EuRoC the same code first found no matches at all. After OpenCV’s rectification of the dataset’s calibration the two images of a match still differ in row by -1.62 px, nearly constant over the image, which is outside the 1 px row search. Rectifying a synthetic scene with the same calibration leaves no such offset, so the residual comes from the dataset’s extrinsics (a small rotation about the baseline), not from the code. <code>vo.stereo_row_offset</code> measures the offset on the first pair (KITTI: -0.18 px, check V6) and the row search is shifted by it. The test is in <code>ledger.md</code>.</p>
+</section>
+<section id="a-single-camera-two-views-and-a-choice" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="a-single-camera-two-views-and-a-choice">A single camera: two views, and a choice</h3>
+<p>With one camera, the first map comes from chapter 09’s two-view geometry: match the first frame of a segment with each later frame until a model explains the matches and at least 100 points triangulate with enough parallax. Both a homography <span class="math inline">\(H\)</span> (a plane, or a camera that only rotates) and an essential matrix <span class="math inline">\(E\)</span> are fitted, and ORB-SLAM’s score <span class="math inline">\(R_H = S_H / (S_H + S_F)\)</span> picks <span class="math inline">\(H\)</span> above 0.45 <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 7</a>)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-orbslam3code" class="csl-entry" role="listitem">
+Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, and Juan D. Tardós. 2021. <em><span>ORB-SLAM3</span> V1.0 Source Code, Commit 4452a3c</em>. <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a>.
+</div></div><p>A plane seen from two views has a known trap: its homography decomposes into two physically valid motions that explain the plane equally well <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 7</a>)</span>. The course’s first version picked the solution with the most points in front of both cameras. The unit test with a synthetic road plane caught it: the wrong solution, tens of degrees away in rotation, had more points in front than the right one (<code>ledger.md</code>). <code>two_view_init</code> now does what ORB-SLAM does and refuses to start when the second best decomposition explains at least 75 % as many points as the best (ORB-SLAM3 source, <code>TwoViewReconstruction.cc</code> <span class="citation" data-cites="orbslam3code">(<a href="../../references.html#ref-orbslam3code" role="doc-biblioref">Campos et al. 2021</a>)</span>); the segment then waits for a later frame.</p>
+<p>The translation between the two views is set to length 1. Every distance in the segment is in that unit, and the next section shows that it does not stay fixed.</p>
+</section>
+</section>
+<section id="sec-vo-tracking" class="level2 page-columns page-full" data-number="9.3">
+<h2 data-number="9.3" class="anchored" data-anchor-id="sec-vo-tracking"><span class="header-section-number">9.3</span> Tracking against a local map</h2>
+<p>Each new frame is placed relative to the map, not to the previous frame. The pose is predicted by constant velocity, the points of the local map are projected with that prediction, and each projection is matched to the ORB features within 15 px (Hamming distance at most 64, ratio test 0.9). If fewer than 30 points match this way, the frame is matched against the whole local map without a prior. From these 3D-to-2D matches, PnP inside RANSAC gives a pose that does not depend on the prediction (OpenCV’s AP3P, 300 iterations, 2-sigma threshold); 3D-to-2D is the more accurate choice over aligning two point clouds <span class="citation" data-cites="scaramuzza2011vo">(<a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011, 10</a>)</span>. Then the pose is refined on all inliers by minimising the whitened reprojection error</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-vo-track"><span class="math display">\[
+T^\ast_{CW} = \arg\min_T \sum_j \rho\!\left(\frac{\lVert \pi(K\,T\,X_j) - u_j \rVert}{\sigma_j}\right), \qquad
+\sigma_j = 1.2^{\ell_j}
+\tag{9.2}\]</span></span></p>
+<p>where <span class="math inline">\(\ell_j\)</span> is the pyramid level at which feature <span class="math inline">\(j\)</span> was detected: a corner found in an image shrunk by <span class="math inline">\(1.2^{\ell}\)</span> is located to about a pixel of that image, <span class="math inline">\(1.2^{\ell}\)</span> pixels of the original. The robust kernel <span class="math inline">\(\rho\)</span> limits the pull of the matches that are still wrong <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026, 220</a>)</span>. With the Huber kernel at <span class="math inline">\(k = 2\)</span>, Gauss-Newton becomes iteratively reweighted least squares: each step solves</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-vo-robust"><span class="math display">\[
+\left(\sum_j w_j J_j^\top J_j\right) \delta = -\sum_j w_j J_j^\top r_j, \qquad
+w_j = \min\!\left(1, \frac{k}{\lVert r_j \rVert}\right), \qquad T \leftarrow T\,\mathrm{Exp}(\delta)
+\tag{9.3}\]</span></span></p>
+<p>with <span class="math inline">\(r_j\)</span> the whitened residual and <span class="math inline">\(J_j\)</span> its Jacobian for a perturbation on the right (chapter 09’s PnP Jacobian).</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/vo.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/vo.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> refine_pose(T_cw, X, u, K, sigma<span class="op">=</span><span class="fl">1.0</span>, k<span class="op">=</span><span class="fl">2.0</span>, iters<span class="op">=</span><span class="dv">10</span>):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-vo-robust: Gauss-Newton on the reprojection error, each point's residual divided by its pixel sigma</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    (1.2^level for ORB), with a Huber kernel at k sigma (IRLS, slamkit.opt.solve), from the RANSAC pose.</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns T_CW and the per-point whitened reprojection error at the result."""</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    T, _ <span class="op">=</span> solve(PnP(X, u, K, sigma), T_cw, method<span class="op">=</span><span class="st">"gn"</span>, kernel<span class="op">=</span>huber(k), max_iter<span class="op">=</span>iters, dx_tol<span class="op">=</span><span class="fl">1e-10</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> T, np.linalg.norm(PnP(X, u, K, sigma).residual(T), axis<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The tracker then keeps every matched point whose whitened error at the refined pose is below 2, not only the RANSAC inliers, and gives each tracked map point the descriptor it had in this frame, so the map follows slow changes of appearance. Check V2 compares this refinement with <code>scipy.optimize.least_squares</code> and its Huber loss on the same residuals: on twenty frames the poses differ by at most 2e-05 m and 2e-05°.</p>
+<p>A frame with fewer than 30 inliers is lost. Stereo then keeps the predicted pose for that frame, sets the velocity to zero and makes the frame a keyframe, so the map restarts at the right scale. Without the velocity reset, repeated extrapolation from a failing tracker diverged on EuRoC when the vehicle lands on a mattress (ledger.md). A single camera cannot restart at the same scale, so a lost frame ends the segment.</p>
+</section>
+<section id="sec-vo-keyframes" class="level2 page-columns page-full" data-number="9.4">
+<h2 data-number="9.4" class="anchored" data-anchor-id="sec-vo-keyframes"><span class="header-section-number">9.4</span> Keyframes, and what they do to drift</h2>
+<p>If every frame added its points to the map, the map would fill with points triangulated or measured from nearly the same place, and each frame would be tracked mostly against points from the frame just before it: frame-to-frame odometry with its random walk. The usual remedy is to make a frame a keyframe only when it brings new information <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026, 224</a>)</span>; in Gao’s stereo odometry that is when the number of tracked points falls below a threshold <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021, 321</a>)</span>. ORB-SLAM inserts a keyframe when the current frame tracks fewer than 90 % of the points of its reference keyframe and at least 50 points <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 8</a>)</span>. The course uses</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
+Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
+</div></div><p><span id="eq-vo-keyframe"><span class="math display">\[
+\text{keyframe} \iff n_{\text{inl}} &lt; 50 \;\lor\; n_{\text{inl}} &lt; \tau\, n_{\text{ref}}
+\tag{9.4}\]</span></span></p>
+<p>with <span class="math inline">\(n_{\text{ref}}\)</span> the inliers of the first frame tracked after the last keyframe and <span class="math inline">\(\tau = 0.7\)</span>. Two differences from ORB-SLAM are deliberate. ORB-SLAM refuses a keyframe below 50 tracked points, because its local bundle adjustment and relocalisation handle a weak frame; the course has neither, so a weak frame is the moment it most needs new points. And <span class="math inline">\(\tau\)</span> was set to 0.7 on the development frames, where 0.5, 0.7 and 0.9 gave nearly the same error; the local map mattered more.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/vo.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/vo.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> b_over_z <span class="op">&lt;</span> <span class="fl">0.02</span>:</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">False</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> n_inl <span class="op">&lt;</span> <span class="dv">50</span>:</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> rule <span class="op">==</span> <span class="st">"every"</span>:</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    kind, p <span class="op">=</span> rule</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> n_inl <span class="op">&lt;</span> p <span class="op">*</span> n_ref <span class="cf">if</span> kind <span class="op">==</span> <span class="st">"ratio"</span> <span class="cf">else</span> since <span class="op">&gt;=</span> p</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The first line is for a single camera only, where a keyframe also triangulates new points against the previous keyframe, which needs a baseline. With <span class="math inline">\(\bar z\)</span> the median depth of the tracked points, the baseline-to-depth ratio approximates the parallax angle in radians, and</p>
+<p><span id="eq-vo-parallax"><span class="math display">\[
+\frac{b}{\bar z} \ge 0.02 \quad (\approx 1.1°)
+\tag{9.5}\]</span></span></p>
+<p>must hold before a monocular frame can become a keyframe.</p>
+<p>The local map is the set of points created by the last 30 keyframes, a temporal window as is usual for odometry <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026, 225</a>)</span>. The lab varies the rule and the window on KITTI 00 and scores them on the held-out segments (those starting at frame 1000 or later; the settings were chosen on frames 0 to 999):</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div></div><div id="tbl-vo-keyframes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-vo-keyframes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;9.1: Keyframe rule and local map on KITTI 00, stereo, segments starting at frame 1000 or later. The one-frame RPE is over all frames from 14.
+</figcaption>
+<div aria-describedby="tbl-vo-keyframes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">configuration</th>
+<th style="text-align: right;">keyframes</th>
+<th style="text-align: right;">held-out <span class="math inline">\(t_{\text{err}}\)</span> (%)</th>
+<th style="text-align: right;">held-out <span class="math inline">\(r_{\text{err}}\)</span> (°/100 m)</th>
+<th style="text-align: right;">one-frame RPE (°)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">every frame a keyframe, map of 1 keyframe (frame to frame)</td>
+<td style="text-align: right;"><p>4541</p></td>
+<td style="text-align: right;"><p>2.17</p></td>
+<td style="text-align: right;"><p>0.87</p></td>
+<td style="text-align: right;"><p>0.045</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">ratio 0.7, map of 1 keyframe</td>
+<td style="text-align: right;"><p>1317</p></td>
+<td style="text-align: right;"><p>1.84</p></td>
+<td style="text-align: right;"><p>0.71</p></td>
+<td style="text-align: right;"><p>0.058</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">every frame a keyframe, map of 30 keyframes</td>
+<td style="text-align: right;"><p>4541</p></td>
+<td style="text-align: right;"><p>1.63</p></td>
+<td style="text-align: right;"><p>0.62</p></td>
+<td style="text-align: right;"><p>0.061</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">ratio 0.7, map of 30 keyframes (the course’s)</td>
+<td style="text-align: right;"><p>1254</p></td>
+<td style="text-align: right;"><p>1.59</p></td>
+<td style="text-align: right;"><p>0.58</p></td>
+<td style="text-align: right;"><p>0.072</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">ORB-SLAM3 stereo, loop closure off (median of 3 runs)</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"><p>0.83</p></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Three things show in <a href="#tbl-vo-keyframes" class="quarto-xref">Table&nbsp;<span>9.1</span></a> and <a href="#fig-vo-segment-errors" class="quarto-xref">Figure&nbsp;<span>9.1</span></a>. Frame-to-frame tracking has the smallest one-frame error (0.045° against 0.072°) and the largest drift (2.17 % against 1.59 %). Consecutive frames see the same points from almost the same place, so each step is precise, but every step is measured against new points and its error is added to the previous ones like a random walk. With a map, dozens of frames are measured against the same points, so their errors do not add up between keyframes. Second, the size of the map matters more than the rule: with every frame a keyframe, going from a map of 1 to a map of 30 keyframes lowers the held-out error from 2.17 % to 1.63 %, while with a map of 30 the rule changes it from 1.63 % to 1.59 %, a difference that one sequence and this ground truth cannot resolve. What the rule does buy is a quarter of the keyframes (1254 instead of 4541), which is what makes a bundle adjustment over keyframes affordable later. Third, ORB-SLAM3 in the same mode has about half the error (0.83 %). Its local bundle adjustment refines points and keyframe poses together, which the course does not do: a windowed bundle adjustment is the standard way to reduce this drift <span class="citation" data-cites="fraundorfer2012vo scaramuzza2011vo">(<a href="../../references.html#ref-fraundorfer2012vo" role="doc-biblioref">Fraundorfer and Scaramuzza 2012, 9</a>; <a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011, 4</a>)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-fraundorfer2012vo" class="csl-entry" role="listitem">
+Fraundorfer, Friedrich, and Davide Scaramuzza. 2012. <span>‘Visual Odometry, Part <span>II</span>: Matching, Robustness, Optimization, and Applications’</span>. <em>IEEE Robotics &amp; Automation Magazine</em> 19 (2): 78–90. <a href="https://doi.org/10.1109/MRA.2012.2182810">https://doi.org/10.1109/MRA.2012.2182810</a>.
+</div></div><div id="fig-vo-segment-errors" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-vo-segment-errors-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/segment-errors.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-vo-segment-errors-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.1: KITTI segment error against segment length on the held-out frames. Left: the keyframe rule and the local map; line styles label the configurations and ORB-SLAM3 is the reference. Right: the stereo depth limit.
+</figcaption>
+</figure>
+</div>
+<section id="sec-vo-depth-limit" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-vo-depth-limit">How far to trust stereo depth</h3>
+<p>By <a href="#eq-vo-stereo-depth" class="quarto-xref">Equation&nbsp;<span>9.1</span></a> the depth error grows with the square of the depth, which suggests dropping far points. Far points are also the ones that fix rotation best, since their bearing hardly changes with translation, and a stereo rig looking only at far points behaves like a single camera <span class="citation" data-cites="scaramuzza2011vo">(<a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011, 11</a>)</span>. The lab caps the depth at 20 m and 40 m and compares with the default of 1 px disparity (386 m on KITTI).</p>
+<div class="no-row-height column-margin column-container"></div><p>On the held-out segments the ordering is clear: 5.53 % with a 20 m cap, 2.52 % with 40 m and 1.59 % uncapped, and the rotation error follows (1.77, 1.04 and 0.58°/100 m). The far points that <a href="#eq-vo-stereo-depth" class="quarto-xref">Equation&nbsp;<span>9.1</span></a> calls inaccurate in depth are the ones that hold the heading, and the heading error is what turns into position error over a long segment. The smoke run said the opposite: on frames 0 to 299, whose held-out part is a single stretch about one segment long, the 40 m cap was better on most segments, and two identical runs gave identical poses, so it was not noise. One short stretch can favour a choice that the whole sequence does not, which is why the lab decides such questions only on the full held-out data (<code>ledger.md</code>).</p>
+</section>
+</section>
+<section id="sec-vo-scale" class="level2 page-columns page-full" data-number="9.5">
+<h2 data-number="9.5" class="anchored" data-anchor-id="sec-vo-scale"><span class="header-section-number">9.5</span> Monocular scale</h2>
+<section id="why-one-camera-cannot-see-it" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="why-one-camera-cannot-see-it">Why one camera cannot see it</h3>
+<p>Multiply every point and the translation by the same <span class="math inline">\(s &gt; 0\)</span>:</p>
+<p><span id="eq-vo-scale"><span class="math display">\[
+\pi\big(K (R\,sX + s\,t)\big) = \pi\big(s\,K (R X + t)\big) = \pi\big(K (R X + t)\big)
+\tag{9.6}\]</span></span></p>
+<p>since the projection <span class="math inline">\(\pi\)</span> divides by depth. Every image is unchanged, so no number of images fixes <span class="math inline">\(s\)</span>; the initialisation sets it by declaring the first baseline to be 1 <span class="citation" data-cites="scaramuzza2011vo">(<a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011, 3</a>)</span>. A stereo rig breaks the symmetry with its known baseline, which is why its drift is smaller <span class="citation" data-cites="scaramuzza2011vo">(<a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011, 11</a>)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-scaramuzza2011vo" class="csl-entry" role="listitem">
+Scaramuzza, Davide, and Friedrich Fraundorfer. 2011. <span>‘Visual Odometry, Part <span>I</span>: The First 30 Years and Fundamentals’</span>. <em>IEEE Robotics &amp; Automation Magazine</em> 18 (4): 80–92. <a href="https://doi.org/10.1109/MRA.2011.943233">https://doi.org/10.1109/MRA.2011.943233</a>.
+</div><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
+Mur-Artal, Raúl, J. M. M. Montiel, and Juan D. Tardós. 2015. <span>‘<span>ORB-SLAM</span>: A Versatile and Accurate Monocular <span>SLAM</span> System’</span>. <em>IEEE Transactions on Robotics</em> 31 (5).
+</div></div><p>Once set, the scale is carried from frame to frame by the map: a frame tracked against points at the current scale gets a translation at that scale, and a keyframe triangulates new points from that translation. Any systematic error in the depth of new points therefore changes the scale of everything after them, and the errors multiply. ORB-SLAM corrects the accumulated scale only when it closes a loop, with a similarity transformation <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 9</a>)</span>; with loop closure off, nothing does.</p>
+</section>
+<section id="a-bias-the-parallax-gate-creates" class="level3">
+<h3 class="anchored" data-anchor-id="a-bias-the-parallax-gate-creates">A bias the parallax gate creates</h3>
+<p>New points are kept only if their parallax angle is above a gate (1° in the course, as in many systems), because low-parallax points have huge depth errors. But the gate tests the measured angle <span class="math inline">\(\hat\theta\)</span>, not the true one. With pixel noise <span class="math inline">\(\sigma\)</span> in both images, <span class="math inline">\(\hat\theta \approx \theta + \varepsilon\)</span> with <span class="math inline">\(\varepsilon \sim \mathcal N(0, \sigma_\theta^2)\)</span> and <span class="math inline">\(\sigma_\theta = \sqrt 2\,\sigma / f\)</span>; on KITTI at 1 px that is 0.113°. Depth is inversely proportional to parallax for a given baseline, so among the points that pass the gate <span class="math inline">\(g\)</span>, the median depth relative to the truth is</p>
+<p><span id="eq-vo-gate-bias"><span class="math display">\[
+\frac{\tilde z}{z} = \frac{\theta}{\operatorname{median}\left(\hat\theta \mid \hat\theta \ge g\right)}, \qquad
+\hat\theta \sim \mathcal N(\theta, \sigma_\theta^2)
+\tag{9.7}\]</span></span></p>
+<p>the median of a normal distribution truncated below at <span class="math inline">\(g\)</span>. For <span class="math inline">\(\theta\)</span> well above the gate the ratio is 1. For points whose true parallax is near the gate, only those whose noise pushed the angle up survive, and their depths come out too short: at <span class="math inline">\(\theta = g = 1°\)</span> half the points pass and the median ratio is 0.929. Check S1 compares the prediction with a simulation through <code>triangulate_pair</code> itself:</p>
+<div id="tbl-vo-gate-bias" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-vo-gate-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;9.2: <a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<span>9.7</span></a> against simulation, 20000 points per row, 1 px noise, gate 1°.
+</figcaption>
+<div aria-describedby="tbl-vo-gate-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">true parallax (°)</th>
+<th style="text-align: right;">kept (%)</th>
+<th style="text-align: right;">predicted ratio</th>
+<th style="text-align: right;">simulated ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;"><p>50</p></td>
+<td style="text-align: right;"><p>0.929</p></td>
+<td style="text-align: right;"><p>0.930</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1.1</td>
+<td style="text-align: right;"><p>81</p></td>
+<td style="text-align: right;"><p>0.976</p></td>
+<td style="text-align: right;"><p>0.976</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1.3</td>
+<td style="text-align: right;"><p>100</p></td>
+<td style="text-align: right;"><p>1.000</p></td>
+<td style="text-align: right;"><p>1.001</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<div id="fig-vo-parallax-bias" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-vo-parallax-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/parallax-bias.png" class="img-fluid figure-img" style="width:65.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-vo-parallax-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.2: Median depth ratio of the points a parallax gate keeps, against their true parallax: <a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<span>9.7</span></a> for a 1° gate (solid) and a 0.25° gate (dashed), and the simulation (dots).
+</figcaption>
+</figure>
+</div>
+<p>A forward-moving camera triangulates most of its new points near the gate, because the keyframe rule (<a href="#eq-vo-parallax" class="quarto-xref">Equation&nbsp;<span>9.5</span></a>) fires as soon as the parallax is barely enough. Shortened new points make the next translations shorter, which shortens the next points again: the prediction is that the scale shrinks, faster with a 1° gate than with a 0.25° gate, at a rate per keyframe that compounds with distance. Lowering the gate trades this bias for more noise in the depths; it does not remove the drift.</p>
+</section>
+<section id="measured-on-kitti-00" class="level3">
+<h3 class="anchored" data-anchor-id="measured-on-kitti-00">Measured on KITTI 00</h3>
+<p>With the 1° gate the monocular VO breaks into 79 segments, tracks 78 % of the frames, and its longest segment covers 259 m. The scale collapses within each segment (<a href="#fig-vo-mono-scale" class="quarto-xref">Figure&nbsp;<span>9.3</span></a>) until the map points are so close, in the segment’s own unit, that tracking fails. With the 0.25° gate it needs 5 segments and tracks 100 % of the frames, the longest over 1295 m (frames 1405 to 2987, ATE 165.9 m after Sim(3) alignment), and the scale still shrinks, more slowly. Fitted per segment, the logarithm of the scale changes by -1.86 per 100 m with the 1° gate and by -0.39 with 0.25° (medians over the 5 and 4 held-out segments that run at least 100 m; check S2): the scale falls to a sixth of itself every 100 m with the higher gate and to about two thirds with the lower one. That is the direction <a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<span>9.7</span></a> predicts. The lab measures the direction and the slopes; it does not test a full model of the loop, in which shrinking points also change when the next keyframe passes <a href="#eq-vo-parallax" class="quarto-xref">Equation&nbsp;<span>9.5</span></a> and how close to the gate its new points lie.</p>
+<p>Straight road is where the gate’s bias should act most, since the parallax of a forward-moving camera grows slowly and new points are made close to the gate. KITTI 00 is mostly blocks and turns: only 16 % of its frames lie on stretches whose heading changes by less than 3° over 50 m. Over 20 m windows, the 0.25° gate lost on average -15.3 % of log scale per window on straight road (40 windows) and -9.4 % in turns (134 windows). With the 1° gate the segments rarely last into a straight stretch (14 windows); the means are -35.5 % and -48.9 %. These per-window means are noisy and come from few segments, so they support the direction of the effect on straight road for the lower gate and no more.</p>
+<p>ORB-SLAM3 in monocular mode with loop closure off tracks the whole sequence in 1 map, with an ATE of 79.1 m after Sim(3) alignment. Its scale drifts too, but the other way and slowly: from 0.98 to 4.33 times its starting value over 3.72 km. Its local bundle adjustment re-estimates new points from several keyframes, which should weaken the gate’s selection effect (not tested here), but nothing anchors the scale to the world: with loops off, it is left to drift.</p>
+<div id="fig-vo-mono-scale" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-vo-mono-scale-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/mono-scale.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-vo-mono-scale-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.3: Monocular scale along KITTI 00: the ratio of estimated to true distance over 20 m windows, divided by its value at the start of each segment, for the course with a 1° gate (solid) and a 0.25° gate (dashed), and the median ORB-SLAM3 monocular run (no loops). Each restart is a new segment with a new scale. Shaded: straight road (heading change under 3° over 50 m).
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="sec-vo-lab" class="level2" data-number="9.6">
+<h2 data-number="9.6" class="anchored" data-anchor-id="sec-vo-lab"><span class="header-section-number">9.6</span> The lab</h2>
+<p><code>validate.py</code> runs the course’s stereo VO on all 4541 frames of KITTI 00 (3.72 km) in six configurations, on all of EuRoC V2_01, and the monocular VO on KITTI 00 with two parallax gates, in parallel; the full run takes 14.0 minutes. The stereo VO runs at about 129 ms per frame. <code>run_orbslam3.py</code> runs ORB-SLAM3 v1.0 three times in each mode with loop closure off (stereo KITTI 00, monocular KITTI 00, stereo EuRoC V2_01) and once with it on, for context. The shipped KITTI stereo settings abort in v1.0 (one key is read with the wrong type, and the “Rectified” camera crashes when its settings are printed), so the script writes the same calibration in the older settings format; <code>ledger.md</code> has the details.</p>
+<p>Every trajectory is scored with chapter 02’s tools: the KITTI segment error (<code>eval.kitti_segment_errors</code>, checked against the devkit’s own binary, V3), ATE after SE(3) alignment for stereo and Sim(3) alignment per segment for a single camera, and RPE.</p>
+<p>What the ground truth allows. KITTI 00’s poses are themselves wrong in known places: frames 0 to 13 are a constant-velocity stretch (chapter 24’s ledger), frames 346 to 360 are an interpolation (chapter 25), revisits a kilometre or more apart disagree by up to 225 cm (chapter 25), and chapter 09 found the stereo baseline length inconsistent with the poses. An error of that size over a kilometre or more is at most a fifth of a percent of segment error, well below what the odometries reach, so the M1 comparison is answerable; differences of a tenth of a point between two configurations on one sequence are not. The segment error without the segments touching the bad frames is 1.55 % (course) and 0.84 % (ORB-SLAM3), against 1.53 % and 0.85 % on all segments.</p>
+<div id="tbl-vo-results" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-vo-results-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;9.3: Stereo odometry on KITTI 00 (all 3283 devkit segments) and EuRoC V2_01. ORB-SLAM3’s three KITTI runs gave 0.84, 0.85, 0.85 %, its EuRoC runs 0.038, 0.053, 0.053 m.
+</figcaption>
+<div aria-describedby="tbl-vo-results-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">KITTI 00 <span class="math inline">\(t_{\text{err}}\)</span> (%)</th>
+<th style="text-align: right;"><span class="math inline">\(r_{\text{err}}\)</span> (°/100 m)</th>
+<th style="text-align: right;">ATE (m)</th>
+<th style="text-align: right;">EuRoC V2_01 ATE (m)</th>
+<th style="text-align: right;">EuRoC RPE over 1 s (°)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">course stereo VO</td>
+<td style="text-align: right;"><p>1.53</p></td>
+<td style="text-align: right;"><p>0.58</p></td>
+<td style="text-align: right;"><p>12.85</p></td>
+<td style="text-align: right;"><p>0.118</p></td>
+<td style="text-align: right;"><p>0.28</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">ORB-SLAM3 stereo, loops off (median of 3)</td>
+<td style="text-align: right;"><p>0.85</p></td>
+<td style="text-align: right;"><p>0.30</p></td>
+<td style="text-align: right;"><p>4.33</p></td>
+<td style="text-align: right;"><p>0.053</p></td>
+<td style="text-align: right;"><p>0.24</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">ORB-SLAM3 stereo, loops on (1 run)</td>
+<td style="text-align: right;"><p>0.69</p></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"><p>1.18</p></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>On KITTI 00 the course’s stereo VO reaches 1.53 %, against 0.85 % for ORB-SLAM3 without loops and 0.69 % with them; M1a’s ratio is 1.8. Leaving out the segments that touch the bad ground truth changes neither number by more than a few hundredths (1.55 % and 0.84 %), so on this sequence the known defects of KITTI’s poses do not limit the comparison; they would matter for a method within a few tenths of a percent of another. No frame was lost on KITTI.</p>
+<p>On EuRoC V2_01 the ATE is 0.118 m against ORB-SLAM3’s 0.053 m (ratio 2.2). The course’s tracker loses 109 frames from frame 2171, when the vehicle lands on a mattress and the camera sees mostly blur and fabric; before that the ATE is 0.078 m. Over one second the RPE is 0.014 m and 0.28°, close to ORB-SLAM3’s 0.24°: the course’s single steps are nearly as good, and the difference is in what accumulates. The ORB-SLAM3 runs themselves differ (0.038, 0.053, 0.053 m), which is why each mode was run three times and the median compared.</p>
+<p>M1 is reached by the definition written before the run, but by a margin that should not be oversold. The course is about twice as far off as ORB-SLAM3 on both datasets, and the gap is the part of a visual SLAM front end the course has not built yet: local bundle adjustment and a covisibility map in place of a temporal window.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="403" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 402;"><span id="cb3-403"><a href="#cb3-403" aria-hidden="true" tabindex="-1"></a>vo <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/vo_traj.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb3-404"><a href="#cb3-404" aria-hidden="true" tabindex="-1"></a>viewof method <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(vo<span class="op">.</span><span class="at">traj</span><span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span>)<span class="op">.</span><span class="fu">filter</span>(m <span class="kw">=&gt;</span> m <span class="op">!==</span> <span class="st">"ground truth"</span>)<span class="op">,</span></span>
+<span id="cb3-405"><a href="#cb3-405" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">value</span><span class="op">:</span> <span class="st">"course stereo VO"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"trajectory"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="410" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 409;"><span id="cb4-410"><a href="#cb4-410" aria-hidden="true" tabindex="-1"></a>pts <span class="op">=</span> (m) <span class="kw">=&gt;</span> { <span class="kw">const</span> t <span class="op">=</span> vo<span class="op">.</span><span class="at">traj</span><span class="op">.</span><span class="fu">find</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">===</span> m)<span class="op">;</span> <span class="cf">return</span> t<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> t<span class="op">.</span><span class="at">z</span>[i]})) }</span>
+<span id="cb4-411"><a href="#cb4-411" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb4-412"><a href="#cb4-412" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">520</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span></span>
+<span id="cb4-413"><a href="#cb4-413" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
+<span id="cb4-414"><a href="#cb4-414" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`KITTI 00 from above: ground truth (grey) and </span><span class="sc">${</span>method<span class="sc">}</span><span class="vs">, aligned to it.`</span><span class="op">,</span></span>
+<span id="cb4-415"><a href="#cb4-415" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb4-416"><a href="#cb4-416" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(<span class="fu">pts</span>(<span class="st">"ground truth"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#bbbbbb"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">3</span>})<span class="op">,</span></span>
+<span id="cb4-417"><a href="#cb4-417" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(<span class="fu">pts</span>(method)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})</span>
+<span id="cb4-418"><a href="#cb4-418" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb4-419"><a href="#cb4-419" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="423" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 422;"><span id="cb5-423"><a href="#cb5-423" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-424"><a href="#cb5-424" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">260</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span></span>
+<span id="cb5-425"><a href="#cb5-425" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">190</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"segment length (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"translation error (%)"</span><span class="op">,</span> <span class="dt">zero</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb5-426"><a href="#cb5-426" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="st">"KITTI 00 segment error against segment length, all segments."</span><span class="op">,</span></span>
+<span id="cb5-427"><a href="#cb5-427" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-428"><a href="#cb5-428" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">marker</span><span class="op">:</span> <span class="st">"circle"</span>})<span class="op">,</span></span>
+<span id="cb5-429"><a href="#cb5-429" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> Plot<span class="op">.</span><span class="fu">selectLast</span>({<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">6</span>}))<span class="op">,</span></span>
+<span id="cb5-430"><a href="#cb5-430" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">tip</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> Plot<span class="op">.</span><span class="fu">pointer</span>({<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="op">.</span><span class="at">method</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>d<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> % over </span><span class="sc">${</span>d<span class="op">.</span><span class="at">L</span><span class="sc">}</span><span class="vs"> m`</span>}))</span>
+<span id="cb5-431"><a href="#cb5-431" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb5-432"><a href="#cb5-432" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>The video shows frames 1000 to 1300 of KITTI 00: the map points tracked in each frame (circles) and the trajectory growing against the ground truth.</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="media/vo-kitti.mp4"></video></div>
+<section id="checks" class="level3">
+<h3 class="anchored" data-anchor-id="checks">Checks</h3>
+<p>The checks were written in <code>validate.py</code> before its first run, with the thresholds below.</p>
+<div id="tbl-vo-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-vo-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;9.4: Checks of <code>validate.py</code>, written before the first run except V3b, which was added after V3 failed to record the test that found its cause. Held-out means segments starting at frame 1000 or later.
+</figcaption>
+<div aria-describedby="tbl-vo-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">check</th>
+<th style="text-align: left;">what is compared</th>
+<th style="text-align: left;">independent answer</th>
+<th style="text-align: left;">threshold</th>
+<th style="text-align: left;">outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">V1</td>
+<td style="text-align: left;">stereo disparity and depth on 10 KITTI frames</td>
+<td style="text-align: left;">Velodyne, <span class="math inline">\(f b / z\)</span></td>
+<td style="text-align: left;">median within 0.25 px and 2 %</td>
+<td style="text-align: left;">pass: -0.05 px, ratio 1.002</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">V2</td>
+<td style="text-align: left;">robust Gauss-Newton (<a href="#eq-vo-robust" class="quarto-xref">Equation&nbsp;<span>9.3</span></a>) on 20 frames</td>
+<td style="text-align: left;"><code>scipy.optimize.least_squares</code>, Huber</td>
+<td style="text-align: left;">1e-4 m, 1e-3°</td>
+<td style="text-align: left;">pass: 2e-05 m, 2e-05°</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">V3</td>
+<td style="text-align: left;">course segment error</td>
+<td style="text-align: left;">KITTI devkit’s output file</td>
+<td style="text-align: left;">same count; means within 1e-4 relative</td>
+<td style="text-align: left;">fail: r_err 1.1e-04</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">V3b (post hoc)</td>
+<td style="text-align: left;">the same</td>
+<td style="text-align: left;">the devkit’s in-memory means</td>
+<td style="text-align: left;">1e-4 relative</td>
+<td style="text-align: left;">pass: 4.3e-05</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">V4</td>
+<td style="text-align: left;">every trajectory: one finite pose per frame, orthonormal</td>
+<td style="text-align: left;">accounting</td>
+<td style="text-align: left;">1e-9</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">V5</td>
+<td style="text-align: left;">one-frame RPE, KITTI frames 14 on</td>
+<td style="text-align: left;">ground truth</td>
+<td style="text-align: left;">0.05 m, 0.1°</td>
+<td style="text-align: left;">pass: 0.032 m, 0.072°</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">V6</td>
+<td style="text-align: left;">KITTI stereo row offset</td>
+<td style="text-align: left;">KITTI’s rectification</td>
+<td style="text-align: left;">0.2 px</td>
+<td style="text-align: left;">pass: -0.18 px</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">W1</td>
+<td style="text-align: left;">Python warnings in any VO run</td>
+<td style="text-align: left;">none expected</td>
+<td style="text-align: left;">0</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">R1</td>
+<td style="text-align: left;">ORB-SLAM3 stereo runs, frames paired in the largest map</td>
+<td style="text-align: left;">the input frames</td>
+<td style="text-align: left;">95 %</td>
+<td style="text-align: left;">pass: KITTI 100.0 %, EuRoC 95.8 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">M1a</td>
+<td style="text-align: left;">KITTI 00 stereo segment error</td>
+<td style="text-align: left;">ORB-SLAM3, devkit</td>
+<td style="text-align: left;">2.0 % and 3 times</td>
+<td style="text-align: left;">pass: 1.53 %, ratio 1.8</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">M1b</td>
+<td style="text-align: left;">EuRoC V2_01 stereo ATE</td>
+<td style="text-align: left;">ORB-SLAM3, Vicon</td>
+<td style="text-align: left;">3 times</td>
+<td style="text-align: left;">pass: ratio 2.2</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">K1</td>
+<td style="text-align: left;">frame to frame against the course’s map, held-out</td>
+<td style="text-align: left;">ground truth</td>
+<td style="text-align: left;">larger error</td>
+<td style="text-align: left;">pass: 2.17 % against 1.59 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">D1</td>
+<td style="text-align: left;">depth caps 20 m, 40 m, none, held-out</td>
+<td style="text-align: left;">ground truth</td>
+<td style="text-align: left;">errors in that order</td>
+<td style="text-align: left;">pass (smoke: fail)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">S1</td>
+<td style="text-align: left;"><a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<span>9.7</span></a> at 1.0, 1.1, 1.3°</td>
+<td style="text-align: left;">simulation through <code>triangulate_pair</code></td>
+<td style="text-align: left;">0.01</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">S2</td>
+<td style="text-align: left;">log-scale slope, 1° against 0.25° gate, held-out</td>
+<td style="text-align: left;">ground truth</td>
+<td style="text-align: left;">1° falls faster</td>
+<td style="text-align: left;">pass: -1.86 against -0.39 (smoke: no segment)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>What the failures mean. V3 compared the course’s means with the means of the devkit’s output file. The devkit computes the rotation error in single precision and writes it with six decimals; a rotation error of order 1e-4 rad/m (the table’s 0.58°/100 m) then keeps two or three significant digits per segment, and on this trajectory the file’s own mean differs from the mean the devkit computes in memory by 6.8e-05. The test that showed this ran the devkit on an ORB-SLAM3 trajectory and compared the file, the printed means and a single-precision copy of the devkit’s formula (<code>ledger.md</code>). The course’s metric is the right one to use; the threshold was simply finer than the devkit’s file. The smoke run failed D1 and S2 for a different reason: its held-out part is a single stretch about one segment long, which contains no monocular segment of 100 m and one stretch where a 40 m cap happens to help. Both were tested before the full run, and the full run answered them.</p>
+</section>
+<section id="your-turn-exercise.py" class="level3">
+<h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
+<p>The exercise asks for the two functions this chapter added to a tracker: the robust Gauss-Newton refinement (<a href="#eq-vo-robust" class="quarto-xref">Equation&nbsp;<span>9.3</span></a>) and the keyframe rule (<a href="#eq-vo-keyframe" class="quarto-xref">Equation&nbsp;<span>9.4</span></a>). The harness puts them inside the book’s <code>stereo_vo</code> and runs it on KITTI 00 frames 1000 to 1299 (about 30 s), then scores the trajectory:</p>
+<pre><code>python chapters/10-visual-odometry/exercise.py              # yours
+python chapters/10-visual-odometry/exercise.py --reference  # slamkit's, prints "all agree"</code></pre>
+<p>The book’s numbers are 83 keyframes, 0 lost frames, 17 segments with a mean translation error of 1.079 % and a rotation error of 1.0253°/100 m, and a median one-frame RPE of 33.01 mm. A correct refinement agrees to within 0.05 points; a keyframe count that differs by more than two means the rule’s order is different (the 50-inlier test comes before the ratio). If the keyframes agree and the error does not, look at the Huber weight: it multiplies both rows of a point.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="9.7">
+<h2 data-number="9.7" class="anchored" data-anchor-id="exercises"><span class="header-section-number">9.7</span> Exercises</h2>
+<ol type="1">
+<li>Predict from <a href="#eq-vo-stereo-depth" class="quarto-xref">Equation&nbsp;<span>9.1</span></a> the depth sigma of a KITTI point at 40 m and at 100 m for 0.2 px disparity noise. Then take frame 1000’s stereo matches and the Velodyne (check V1’s code): does the spread of the depth ratio in those two depth bands match your prediction?</li>
+<li>Predict, before looking at <a href="#tbl-vo-keyframes" class="quarto-xref">Table&nbsp;<span>9.1</span></a>, whether the frame-to-frame configuration has a smaller or larger one-frame RPE than the course’s configuration. Why can its segment error still be larger?</li>
+<li>Use <a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<span>9.7</span></a> to predict the median depth ratio for points with a true parallax of 0.5° behind a 0.5° gate. If every keyframe shortened its new points by that ratio and the next keyframe came after 10 m, what would the scale be after 200 m? How does that compare with the two curves of <a href="#fig-vo-mono-scale" class="quarto-xref">Figure&nbsp;<span>9.3</span></a>, and what does the per-keyframe model leave out?</li>
+<li>Set the keyframe rule to <code>("every_n", 5)</code> in the exercise. Before running it, how do you expect the keyframe count and the segment error to change?</li>
+<li>Run the monocular VO on KITTI 00 frames 1000 to 1500 with <code>min_parallax_deg=0.5</code>. Where do you predict its slope of the log scale per 100 m to lie between the two gates of the lab, and where does it lie?</li>
+<li>On EuRoC, set <code>row_offset=0.0</code> and count the stereo matches on the first frame. What does the count say about trusting a dataset’s calibration?</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InZvID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL3ZvX3RyYWouanNvblwiKS5qc29uKClcbnZpZXdvZiBtZXRob2QgPSBJbnB1dHMuc2VsZWN0KHZvLnRyYWoubWFwKGQgPT4gZC5tZXRob2QpLmZpbHRlcihtID0+IG0gIT09IFwiZ3JvdW5kIHRydXRoXCIpLFxuICB7dmFsdWU6IFwiY291cnNlIHN0ZXJlbyBWT1wiLCBsYWJlbDogXCJ0cmFqZWN0b3J5XCJ9KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0yIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoicHRzID0gKG0pID0+IHsgY29uc3QgdCA9IHZvLnRyYWouZmluZChkID0+IGQubWV0aG9kID09PSBtKTsgcmV0dXJuIHQueC5tYXAoKHgsIGkpID0+ICh7eCwgejogdC56W2ldfSkpIH1cblBsb3QucGxvdCh7XG4gIHdpZHRoOiA2ODAsIGhlaWdodDogNTIwLCBhc3BlY3RSYXRpbzogMSwgbWFyZ2luTGVmdDogNTAsXG4gIHg6IHtsYWJlbDogXCJ4IChtKVwifSwgeToge2xhYmVsOiBcInogKG0pXCJ9LFxuICBjYXB0aW9uOiBgS0lUVEkgMDAgZnJvbSBhYm92ZTogZ3JvdW5kIHRydXRoIChncmV5KSBhbmQgJHttZXRob2R9LCBhbGlnbmVkIHRvIGl0LmAsXG4gIG1hcmtzOiBbXG4gICAgUGxvdC5saW5lKHB0cyhcImdyb3VuZCB0cnV0aFwiKSwge3g6IFwieFwiLCB5OiBcInpcIiwgc3Ryb2tlOiBcIiNiYmJiYmJcIiwgc3Ryb2tlV2lkdGg6IDN9KSxcbiAgICBQbG90LmxpbmUocHRzKG1ldGhvZCksIHt4OiBcInhcIiwgeTogXCJ6XCIsIHN0cm9rZTogXCIjMjU3ZGUwXCIsIHN0cm9rZVdpZHRoOiAxLjV9KVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0zIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoiUGxvdC5wbG90KHtcbiAgd2lkdGg6IDY4MCwgaGVpZ2h0OiAyNjAsIG1hcmdpbkxlZnQ6IDUwLFxuICBtYXJnaW5SaWdodDogMTkwLCB4OiB7bGFiZWw6IFwic2VnbWVudCBsZW5ndGggKG0pXCJ9LCB5OiB7bGFiZWw6IFwidHJhbnNsYXRpb24gZXJyb3IgKCUpXCIsIHplcm86IHRydWV9LFxuICBjYXB0aW9uOiBcIktJVFRJIDAwIHNlZ21lbnQgZXJyb3IgYWdhaW5zdCBzZWdtZW50IGxlbmd0aCwgYWxsIHNlZ21lbnRzLlwiLFxuICBtYXJrczogW1xuICAgIFBsb3QubGluZSh2by5zZWcsIHt4OiBcIkxcIiwgeTogXCJ0ZXJyXCIsIHN0cm9rZTogXCJtZXRob2RcIiwgbWFya2VyOiBcImNpcmNsZVwifSksXG4gICAgUGxvdC50ZXh0KHZvLnNlZywgUGxvdC5zZWxlY3RMYXN0KHt4OiBcIkxcIiwgeTogXCJ0ZXJyXCIsIHo6IFwibWV0aG9kXCIsIHRleHQ6IFwibWV0aG9kXCIsIGZpbGw6IFwibWV0aG9kXCIsIHRleHRBbmNob3I6IFwic3RhcnRcIiwgZHg6IDZ9KSksXG4gICAgUGxvdC50aXAodm8uc2VnLCBQbG90LnBvaW50ZXIoe3g6IFwiTFwiLCB5OiBcInRlcnJcIiwgdGl0bGU6IGQgPT4gYCR7ZC5tZXRob2R9OiAke2QudGVycn0gJSBvdmVyICR7ZC5MfSBtYH0pKVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdtZXRob2QnKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/10-visual-odometry";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/09-two-view/index.html" class="pagination-link" aria-label="Two-view geometry">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/18-imu/index.html" class="pagination-link" aria-label="The IMU">
+        <span class="nav-page-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">The IMU</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/10-visual-odometry/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+<script>videojs(video_shortcode_videojs_video1);</script>
+
+
+
+
+</body></html>
