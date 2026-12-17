@@ -1,0 +1,155 @@
+## Chapter 14: outliers and robust back ends
+
+### M2 fails in the smoke run (first smoke run, 2026-12-17)
+
+- What failed: M2 requires the fraction of true loop-closure pairs whose PCM statistic exceeds the 99 % gate to lie
+  in [0.5, 2] % over 20 KITTI noise draws (seeds 1 to 20). The smoke cut (250 keyframes, 13 loop closures, 78 pairs
+  per draw) gave 0.45 % of 1560 pairs, mean statistic 5.68 against 6 expected
+- Test that found the cause: `scratch/ch14-fail/t_m2.py` repeated the measurement on the same cut with 2000 fresh
+  noise draws (seeds 1000 to 2999). Mean statistic 5.98 (6 expected), 1.01 % above the 99 % gate, 9.93 % above the
+  90 % gate; per-pair means 5.82 to 6.21 against a sampling spread of about 0.08. With the noise scaled down ten
+  times the numbers are the same (5.98, 1.00 %), so the first-order covariance is not the cause. Cut into 100
+  independent blocks of 20 draws, M2's own statistic has mean 1.01 % and spread 0.70 %, and 24 % of the blocks fall
+  below 0.5 %. The pairs inside one draw share the same odometry noise, so 1560 pairs carry far less information
+  than 1560 independent samples. The covariance is right; the check, as written, fails about one time in four on
+  this cut
+- Post hoc: none added to validate.py; the 2000-draw numbers above are reported beside M2 in the chapter
+- Status: open (M2 stays failed in the smoke run until the course owner decides)
+
+### P1 fails in the smoke run: switchable constraints on M3500 leave X* at every ratio, 1 % included
+
+- What failed: P1 asks switchable constraints (Xi = 1) on M3500 with random false loop closures up to 30 % to end
+  within 0.1 of X*, the least-squares optimum without false closures. Smoke cut (1000 poses): every seed at every
+  ratio failed, largest deviation 13
+- Test that found the cause: `scratch/ch14-fail/t_p.py` with no false loop closures at all. SC from dead reckoning
+  ends 10.2 from X* with 144 of 405 true loop closures above the gate; from X* itself it moves 4.05 away and rejects
+  63. Its cost there is 139.8 against 264.1 at X*, and Geman-McClure with c^2 = 1 (the same cost, check K2) behaves the
+  same (4.27 from X*, cost 140.3). `ch14-fail/t_p2.py` (c) repeated it in GTSAM: LM with GemanMcClure(1) noise models,
+  started at X*, moves 3.71 and lowers GTSAM's error from 266.3 to 140.8. With Phi = 1 the minimum of the SC cost on
+  this graph is not X*, false closures or not, so P1's threshold measures the kernel's bias on true loop closures. The
+  1 % result equals the 0 % one (10.2, 144 rejected)
+- The 62 solves that stopped at the 300-iteration cap were mostly SC on M3500. `t_p2.py` (b) ran one of them (5 %,
+  seed 2) to convergence: 324 iterations, the same deviation (12.7) and cost to 2e-6 relative. The cap is now 1000
+  for every solve (a runtime setting, no check changed)
+- Post hoc: P1b measures SC's distance from its own answer on the graph without false closures, from the same start
+- Status: open
+
+### P2 fails in the smoke run: GNC-TLS on intel keeps a false loop closure at 1 % and 5 %
+
+- What failed: GNC-TLS from dead reckoning on intel (600 poses) ended more than 0.1 from X* at 1 % (all three seeds),
+  5 % (two), 30 % and 40 % (one each); 10 % and 20 % held
+- Test that found the cause: `ch14-fail/t_p.py` and `t_p2.py` (a). In each failing case one false loop closure is kept
+  at weight 1 and the final cost (76.9 at 1 %, seed 0) is above that at X* (15.0): the continuation, not the cost,
+  went wrong. The first least-squares solve absorbs that closure: its chi2 there is 2.61 (seed 0) and 0.27 (seed 1),
+  below the band where the TLS weight is 1 at the starting mu (5.23 and 6.38), while the solve is 17 m and 10 m from
+  X*. GNC never reconsiders a closure whose weight starts at 1 and whose residual the trajectory has already absorbed.
+  It can absorb it because intel's loop information is weak against its odometry: true loop closures have mean chi2
+  0.03 at X*, a hundredth of what calibrated noise gives, so least squares bends the trajectory to fit a false closure
+  at little cost. Removing the cost-change stop changes nothing: the weights were already 0 or 1
+- Status: open
+
+### A runtime change that was not neutral: GNC with loose inner solves (second smoke run)
+
+- Not a check. To fit the full run in time, GNC's inner least-squares solves were stopped at a step of 1e-4 or 20
+  iterations (then one solve to 1e-6). The second smoke run added a P2 failure (intel, 20 %, seed 0, 12.7 from X*)
+- Test: `ch14-fail/t_p2fast.py` ran GNC-TLS on four intel graphs with both settings. At 20 %, seed 0, the tight solves
+  keep no false closure and end 5e-8 from X*; the loose ones keep one and end 12.7 away. On the other three graphs both
+  agree. Stopping an inner solve early leaves a false closure's residual partly absorbed, which is the failure P2 already
+  shows; Yang et al. solve the variable update to optimality. The setting was reverted (1e-6, 100 iterations)
+- P1b, added after the first smoke run, failed in the second: from dead reckoning, switchable constraints with false
+  closures end up to 6.9 from their own answer without them. So on M3500 the false closures do move SC, on top of the
+  bias that P1's ledger entry describes
+
+### P3 fails in the smoke run: DCS on intel accepts a group of 20 false closures
+
+- What failed: DCS on intel, grouped false closures at 10 %, seed 0: 0.40 from X*
+- Test that found the cause: `ch14-fail/t_p.py`. From dead reckoning and from X* DCS converges to the same answer, which
+  keeps all 20 closures of one group (and rejects no true one). Its DCS cost there is 19.8, against 38.8 at X*. The
+  DCS cost prefers the group: the group is consistent with the odometry and, under intel's weak loop information,
+  outweighs the true closures it contradicts. Not a solver failure
+- Status: open
+
+### Design error found in the full run: the 0.1 threshold assumed that a perfect rejector returns X*
+
+- Not a check by itself, but it bears on every "holds" in the chapter. The answerability note (A0) said a method that
+  drops every false loop closure and keeps every true one returns X* to solver tolerance. On the full KITTI 00 graph
+  2.4 % of the true closures (2 of 82) already exceed chi2_6(0.99) at X*, so the rejection rule drops them under any
+  method, and the fold experiment shows GNC-TLS and PCM rejecting 3 and 4 true closures and ending 0.94 m from X* with
+  the false closure rejected. On this graph, 0.1 m from X* is out of reach for a method that uses the 99 % gate
+- Detectable before the first run: X*'s own loop chi2 is computed in the loading step. The smoke cut (13 closures, none
+  above the gate) could not show it
+- Post hoc: the dev0 distance (from the method's own answer without false closures) and the break table built on it
+- Status: open
+
+### Penalty: P1 was built without its 0 % row
+
+- P1 compares a method's answer with the least-squares optimum. Whether SC's own optimum coincides with it on M3500
+  without false closures was not computed before the check was written, although the answerability note (A0) names
+  the 0 % row as the measure of exactly that bias. One SC solve from X* on the clean graph would have shown it
+
+### Penalty: M2's band was set without computing its false-fail rate
+
+- The answerability rule asks for the instrument floor before a check is built. M2's band was chosen without
+  computing the spread of a 20-draw fraction under correlated pairs. The error was detectable before the first run
+  (the commit-free working copy of validate.py at its first smoke); about 20 minutes of work went into it
+- Credit is for a reviewer to grant, not this ledger
+
+### Continuation by a second writer (2026-12-17, evening): state found, and what was checked
+
+- State found: smoke FAIL (M2, P1, P2, P3, P1b), no results.json, the text with placeholders for the sweep, the
+  initialisation study, the lab narrative and the check outcomes. The scratch tests the entries above cite
+  (`ch14-fail/t_m2.py`, `t_p.py`, `t_p2.py`, `t_p2fast.py`) were in a scratch folder and no longer
+  exist; their numbers cannot be re-run from this folder. Without version control there is no way to confirm that no
+  threshold changed between runs; the docstring's list of changes and the thresholds in `validate.py` agree with the
+  checks table in the text and with the first smoke's `results.smoke.json` names and bands
+- `validate.py` was newer than `results.smoke.json` (13:48 against 13:47), so the smoke was re-run before the full run
+  with no change to the script
+
+### P1b fails in the smoke run: the cause is a flat, many-minimum SC cost on M3500, not accepted false closures
+
+- What failed: P1b (post hoc) asks SC on M3500 from dead reckoning to end within 0.1 of its own answer on the graph
+  without false closures. Second smoke: 14 of 15 (ratio, seed) cases above 0.1, largest 6.9
+- Test that found the cause: `scratch/ch14-fail2/t_p1b.py` on the smoke cut (1000 poses),
+  three failing cases (1 % seed 1, 5 % seed 0, 10 % seed 2), graphs rebuilt with `make()`'s seeds. In all three SC
+  accepts no false closure (smallest false-closure chi2 at the answer 4761, 8254, 22028; gate 11.3). Its final cost is
+  higher than that of its clean answer evaluated on the same graph (143.7 against 141.1; 151.5 against 149.6; 169.7
+  against 161.6), so the cost does not prefer the false closures: the solve from dead reckoning stops in a different
+  stationary point. Started from the clean answer itself, SC on the graph with false closures moves 2.0, 2.6 and 1.4
+  and lowers its cost, with every false closure still rejected. On the clean graph alone, the clean answer is a
+  stationary point when the switches start at s* (no move in 2 iterations), but restarting the same poses with every
+  switch at 1 moves 0.79 to a lower cost (139.12 to 138.52). SC with Xi = 1 on M3500 has many stationary points within
+  a few units of each other, and which one a solve reaches depends on the path; the near-zero gradients of rejected
+  false closures are enough to change it
+- Consequence for the text: on M3500, SC's distance from X* or from its own clean answer measures the start and the
+  path, not outlier rejection; the rejection counts (precision and recall) are the measure that holds
+- Status: open
+
+### Full run (2026-12-17, 45 min on a machine shared with other runs, load average about 44 on 32 cores)
+
+- Smoke re-run first: SMOKE FAIL with the same checks and the same values as the first writer's last smoke (only
+  timings differed). Full run: K1, K2, G1, G2, M1, M2, M2b, P4 pass; P1, P2, P3, P1b fail. M2, which failed the
+  smoke, passes on the full graph (0.78 % of 66420 pairs); its smoke failure is explained above and the full pass does
+  not close it. Seven solves stopped at the 1000-iteration cap (GM and SC on M3500 at 20 to 40 %); the run raised no
+  warning. Over the 20-minute target because of the shared machine; the smoke took 10 min against 15 min earlier
+
+### P3 fails in the full run: DCS on intel at 70 % ends 0.11 from X* without accepting anything
+
+- What failed: DCS on intel, 70 % random seed 1 and 70 % grouped seeds 0 and 2: 0.107 to 0.25 from X* (threshold 0.1)
+- Test that found the cause: `scratch/ch14-fail2/t_full_p2p3.py`. In the two cases run, DCS accepts no false
+  closure and rejects no true one, ends at the same answer from dead reckoning and from X*, and its DCS cost there is
+  below the cost at X* (2770.04 against 2770.05; 2769.44 against 2769.48). The weight of a rejected closure is small
+  but not zero (4 Phi^2 / chi2^2 in the tail), and 1832 of them pull the answer by about 0.1 against intel's weak true
+  closures. The cost's minimum moved, not the decision
+- Status: open
+
+### P2 fails in the full run at 10 %, 30 % and 40 %: two different causes
+
+- What failed: GNC-TLS on intel from dead reckoning, random, (10 %, seed 0), (30 %, seed 1), (40 %, seed 0); largest
+  8.3 from X*. The smoke's failing cases (1 %, 5 %) hold on the full graph
+- Test that found the cause: `t_full_p2p3.py`. At 10 %, seed 0, GNC keeps one false closure whose chi2 after the first
+  least-squares solve is 3.7, above the edge of the weight-1 band at the starting mu (0.25), so the smoke's explanation
+  (absorbed below the band) does not apply. The final truncated cost is lower than at X* (515.2 against 516.0): the TLS
+  cost itself prefers keeping that closure, which intel's weak loop information makes cheap to fit. At 40 %, seed 0,
+  GNC keeps two false closures and ends with a cost above that at X* (2990.8 against 2989.2): there the continuation,
+  not the cost, failed. The 30 % case was not run
+- Status: open

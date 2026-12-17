@@ -16,6 +16,8 @@ PARTS = [("Foundations", 0, 6), ("Visual front end", 7, 11), ("Back end and full
 import sys
 q0 = (ROOT / "_quarto.yml").read_text()
 listed = {ROOT / m for m in re.findall(r"- (chapters/[^/\s]+)/index\.qmd", q0)}
+if len(sys.argv) < 2:
+    sys.exit("usage: python tools/integrate.py chapters/NN-slug [...]   (name the chapters to add; nothing is done without them)")
 new = {(ROOT / a.rstrip("/")).resolve() for a in sys.argv[1:]}
 for d in new:
     assert (d / "index.qmd").exists() and (d / "results.json").exists(), f"{d} is not finished"

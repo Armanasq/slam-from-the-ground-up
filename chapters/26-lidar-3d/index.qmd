@@ -5,12 +5,14 @@
 ## Open checks in this chapter
 
 Status: {{< var ch26.status >}}. K1 compares the course's KITTI metric with the devkit's C++. The rotational means
-differ by more than the bound written before the run; the cause, found by a further test, is in @sec-k1 and `ledger.md`. L1 passed in the full
-run but failed in the smoke run, and neither outcome means much: L1 asked whether gravity from an IMU reduces the tilt
-error, on an IMU synthesised from the ground truth, and a further test showed that the ground truth's own vertical
-disagrees with the scans and with two independent odometries by about a degree within the first two seconds
-(@sec-lio-result). The rule that declared L1 answerable left that reference error out; `ledger.md` has the penalty
-entry, and the LIO work stopped there.
+differ by more than the bound written before the run, because the devkit sums path length in single precision and
+ends a few segments one frame later (@sec-k1).
+
+L1 carries a penalty entry in `ledger.md`. Its answerability check compared the LiDAR-only tilt error with a
+threshold and left out the reference's own error: the KITTI ground truth's vertical disagrees with the raw scans and
+with two independent odometries by about 1° within the first 1.5 s (@sec-lio-result), more than the effect L1 was
+asked to see. L1 failed in the smoke run and passed in the full run, neither outcome is evidence, and the LIO line
+stopped there.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -25,7 +27,13 @@ entry, and the LIO work stopped there.
 - derive the iterated Kalman update of FAST-LIO2 as Gauss-Newton on a MAP cost, and test it with an IMU you built
   from ground truth
 - recognise a de-skew applied in the wrong time direction from what it does to the odometry
+- keep chained rotations on SO(3), and test a reference's vertical before asking an IMU to improve on it
 :::
+
+Prerequisites: @sec-registration for point-to-plane ICP, @eq-deskew and the open question of @sec-skew; @sec-scoring
+for the KITTI segment metric; @sec-lie for $\operatorname{Exp}$, $\operatorname{Log}$ and $J_r$; @sec-imu for the
+strapdown step and the noise model; @sec-probability for the Kalman update. If $\operatorname{Log} R$ as a rotation
+vector is unfamiliar, revisit @sec-lie before @sec-deskew-cv.
 
 Chapter 24 registered pairs of scans. Chapter 25 chained 2D matches into odometry. This chapter builds the 3D LiDAR
 odometry that the rest of the course uses as milestone M4, on all {{< var ch26.frames >}} scans of KITTI 00
@@ -78,6 +86,48 @@ $$ {#eq-deskew-cv}
 $\Delta t$ cancels: the correction needs the fraction of the sweep and the last frame-to-frame motion, nothing else.
 That is why KISS-ICP can de-skew with no extra sensor [@vizzo2023kiss, pdf p. 3, eqs. 2 to 4]. The factor $\alpha$ is $+1$ for
 the correction and $-1$ for the same correction in the wrong time direction, the failure of @sec-wrong-direction.
+
+### One point by hand {#sec-deskew-by-hand}
+
+Let the last frame have moved the sensor 0.8 m forward and turned it by 0.02 rad (1.15°) to the left, so
+$\operatorname{Log} R_\Delta = (0, 0, 0.02)$ and $t_\Delta = (0.8, 0, 0)$. A point is measured at $p = (10, 5, 0)$ m,
+at sweep fraction $s = 0.9$, and the reference is mid-sweep, $s_{\mathrm{ref}} = 0.5$.
+
+1. The fraction of the frame between the two is $0.9 - 0.5 = 0.4$, so the sensor turned by $0.4 \times 0.02 = 0.008$
+   rad and moved $0.4 \times 0.8 = 0.32$ m
+2. $\cos 0.008 = 0.999968$ and $\sin 0.008 = 0.0080$, so $\operatorname{Exp}(0.008\,\hat z)\,p =
+   (10 \times 0.999968 - 5 \times 0.0080,\; 10 \times 0.0080 + 5 \times 0.999968,\; 0) = (9.95968, 5.07984, 0)$
+3. Adding the translation, $p^{\mathrm{ref}} = (10.27968, 5.07984, 0)$: the point moves 0.32 m forward and 8 cm
+   sideways, and the sideways part comes from the turn alone
+
+The screw term that @eq-deskew-cv drops is at most $\tfrac12 |\phi \times \rho|$ times the square of the fraction,
+with $\phi \times \rho = (0, 0.016, 0)$: $\tfrac12 \times 0.016 \times 0.4^2 = 1.3$ mm, small against the 33 cm
+the point moved.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+Apply the same correction with $\alpha = -1$. Where does the point land, and how far apart are the two answers?
+:::
+
+```python
+import numpy as np
+from slamkit import lio, pose
+np.set_printoptions(precision=5, suppress=True)
+
+T_delta = pose.make_T(pose.rotvec_to_R([0.0, 0.0, 0.02]), [0.8, 0.0, 0.0])   # last frame: 0.8 m, 0.02 rad yaw
+p = np.array([[10.0, 5.0, 0.0]])
+print(lio.deskew_cv(p, np.array([0.9]), T_delta))                 # measured at s = 0.9, moved to s_ref = 0.5
+print(lio.deskew_cv(p, np.array([0.9]), T_delta, alpha=-1.0))     # the wrong time direction
+```
+
+```text
+[[10.27968  5.07984  0.     ]]
+[[ 9.71968  4.91984  0.     ]]
+```
+
+The code reproduces the hand result. The wrong direction lands 0.56 m behind and 16 cm to the right of the correct
+one: twice the correction, which is why @sec-wrong-direction finds it worse than no correction at all.
 
 ```{.python filename="slamkit/lio.py"}
 def deskew_cv(P, s, T_delta, alpha=1.0, s_ref=0.5):
@@ -290,6 +340,13 @@ threshold and 20 points per 1 m voxel; the course uses point-to-plane with a fix
 0.5 m voxel. The threshold was fixed before the first run, not tuned on 00.
 
 ### Result
+
+::: {.callout-tip appearance="simple"}
+## Predict before you read the table
+
+Scan-to-scan and scan-to-map share every line of code except the map. From the anchoring argument above, predict
+whether scan-to-scan's one-frame RPE or its 100 to 800 m segment error suffers more.
+:::
 
 | Run on all of 00 | translation (%) | rotation (deg / 100 m) | ATE, SE(3)-aligned (m) | time per frame (ms) |
 |---|---:|---:|---:|---:|
@@ -597,6 +654,42 @@ point residuals per scan, each given 5 cm and treated as independent, outweigh a
 (exercise 5). A real LIO lives or dies by that balance, and this lab cannot set it: the residuals are not
 independent, and nothing here says by how much.
 
+## When your numbers disagree {#sec-lidar3d-disagree}
+
+Every failure of this chapter was found the same way: before changing the estimator, test what it is compared with,
+then swap one part at a time with an independent implementation and see which half carries the fault.
+
+Your metric and the reference tool differ in the fourth digit (K1). Compare per segment, not the means. One segment of
+{{< var ch26.segments >}} carried most of the difference, and its two end frames were one apart because the devkit
+sums path length in single precision. Chapter 10's V3 (@sec-vo-disagree) failed against the same devkit for a third
+reason, its six-decimal output file, and chapter 02's S3 uses the same $10^{-4}$ bound and can fail like K1 on another
+trajectory. A disagreement in a mean has as many causes as there are places where two programs round.
+
+An improvement you expected is within the noise of the reference (L1). Test the reference before the estimator. The
+road normal in the raw scans moved by {{< var ch26.gn_raw_f15_deg >}}° between frames 0 and 15 while the ground truth
+said {{< var ch26.gn_gt_f15_deg >}}°, and two odometries with no code in common agreed with the scans. That test
+takes a minute and needs no filter; it belongs before the answerability rule is written, not after the check fails.
+The ledger records the omission as a penalty entry.
+
+Odometry slips sideways a few dozen frames after any start, and no parameter changes it (D1 to D3). Swap halves with
+a reference implementation: KISS-ICP's registration on the course map, then the course registration on KISS-ICP's
+map. The second aborted inside Sophus on a rotation that was not orthonormal. Then check the invariant directly,
+$\max|RR^\top - I|$, along the run: it grew by {{< var ch26.orth_growth >}} per step. The lesson reaches beyond
+LiDAR: any loop that feeds its own output back through products and transposes of poses must project its rotations
+back onto SO(3), because an inverse taken as $R^\top$ multiplies the error it is given, and the test that guards it
+is one assertion. A note that blames "tiny numeric differences" for a divergence is a hypothesis to test, not an
+explanation: here the differences were tiny once and doubled every frame.
+
+## Where this stops
+
+Constant velocity across a sweep breaks first at the start of a turn, where the yaw rate changes within one frame
+and the de-skew error reaches decimetres at 30 m (@sec-deskew-cv). An IMU removes the assumption, and
+@sec-continuous-time replaces it with a trajectory that is smooth in time rather than constant; neither could be tested
+here on real data, because the KITTI odometry benchmark has no IMU. Vizzo et al. report 0.51 % on sequence 00 for
+KISS-ICP [@vizzo2023kiss, pdf p. 7, Table VI]; this chapter rebuilds a system of the same size from its parts,
+reproduces their number with their own package (K3), and measures two failures on the same scans, a reversed de-skew
+and rotations that leave SO(3).
+
 ## Lab
 
 ```bash
@@ -634,6 +727,38 @@ The values labelled post hoc in @sec-lio-result (tilt at frame 15, the road-norm
 were added after L1 failed in the smoke run and change no outcome. The smoke run used frames 0 to 1199, which were
 also used during development (`ledger.md`), so it is not held out; the full run covers all {{< var ch26.frames >}}
 frames.
+
+### Using the odometry
+
+`Odometry` runs the whole loop of the diagram, one scan per call to `step`. On frames 100 to 159 of 00, the stretch
+`exercise.py` uses, scored per frame against the ground truth:
+
+```python
+from slamkit import datasets
+from slamkit import registration as rg
+
+TC, Tr = datasets.kitti_poses("00"), datasets.kitti_calib("00")["T_cam0_velo"]
+def scan(i):
+    X = datasets.kitti_velodyne(i)[:, :3].astype(float)
+    r = np.linalg.norm(X, axis=1)
+    return lio.kitti_vertical_correction(X[(r > 2.5) & (r < 100)])
+odo = lio.Odometry()                                              # 1.5 m registration voxels, 0.5 m map voxels
+for i in range(100, 160):
+    odo.step(scan(i))
+errs = [rg.pose_error(np.linalg.inv(odo.poses[k - 1]) @ odo.poses[k], rg.kitti_velo_relative(TC, Tr, 99 + k, 100 + k))
+        for k in range(1, 60)]
+e = np.array(errs)
+print(f"{len(odo.poses)} poses, median {np.median(odo.iters):.0f} iterations; median one-frame error "
+      f"{100 * np.median(e[:, 0]):.2f} cm, {np.degrees(np.median(e[:, 1])):.3f} deg")
+```
+
+```text
+60 poses, median 9 iterations; median one-frame error 2.33 cm, 0.064 deg
+```
+
+The poses are in the frame of the first scan. On the first 20 of these frames alone the median is about twice as
+large, and chapter 24's pairwise ICP, started at the ground truth and sharing no map, shows the same against the same
+reference there; a short window scores the reference as much as the odometry.
 
 ### Why K1 failed {#sec-k1}
 
