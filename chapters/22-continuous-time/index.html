@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>9&nbsp; Continuous-time trajectories – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/23-wheels-legs-gnss/index.html" rel="next">
+<link href="../../chapters/19-preintegration/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/18-imu/index.html">Inertial and proprioceptive sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/22-continuous-time/index.html"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#why-one-pose-per-measurement-is-not-enough" id="toc-why-one-pose-per-measurement-is-not-enough" class="nav-link active" data-scroll-target="#why-one-pose-per-measurement-is-not-enough"><span class="header-section-number">9.1</span> Why one pose per measurement is not enough</a></li>
+  <li><a href="#b-splines-and-why-split-so3-from-r³" id="toc-b-splines-and-why-split-so3-from-r³" class="nav-link" data-scroll-target="#b-splines-and-why-split-so3-from-r³"><span class="header-section-number">9.2</span> B-splines, and why split SO(3) from R³</a></li>
+  <li><a href="#derivatives-by-recursion" id="toc-derivatives-by-recursion" class="nav-link" data-scroll-target="#derivatives-by-recursion"><span class="header-section-number">9.3</span> Derivatives by recursion</a></li>
+  <li><a href="#how-the-residual-should-depend-on-the-knot-spacing" id="toc-how-the-residual-should-depend-on-the-knot-spacing" class="nav-link" data-scroll-target="#how-the-residual-should-depend-on-the-knot-spacing"><span class="header-section-number">9.4</span> How the residual should depend on the knot spacing</a></li>
+  <li><a href="#the-lab-a-spline-through-the-vicon-checked-by-the-imu" id="toc-the-lab-a-spline-through-the-vicon-checked-by-the-imu" class="nav-link" data-scroll-target="#the-lab-a-spline-through-the-vicon-checked-by-the-imu"><span class="header-section-number">9.5</span> The lab: a spline through the Vicon, checked by the IMU</a></li>
+  <li><a href="#gaussian-process-trajectories" id="toc-gaussian-process-trajectories" class="nav-link" data-scroll-target="#gaussian-process-trajectories"><span class="header-section-number">9.6</span> Gaussian-process trajectories</a></li>
+  <li><a href="#sec-ct-lab" id="toc-sec-ct-lab" class="nav-link" data-scroll-target="#sec-ct-lab"><span class="header-section-number">9.7</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">9.8</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/22-continuous-time/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/18-imu/index.html">Inertial and proprioceptive sensors</a></li><li class="breadcrumb-item"><a href="../../chapters/22-continuous-time/index.html"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-continuous-time" class="quarto-section-identifier"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Checks: open failed checks: L2, L5, L6, L7. See the lab section and <code>ledger.md</code>. Most of each failure traces to one cause, found by a test: below 5 Hz the Vicon record and the ground truth disagree by a few milliradians, and the success level was written assuming that error was white. Part of the accelerometer residual has no cause found yet. The clock offset, both biases and the gyro residual at the chosen knot spacing came out as predicted.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>say when a trajectory stored as one pose per measurement stops being enough, with a number for each case</li>
+<li>derive the cumulative basis matrix of a uniform B-spline and show why its first row is <span class="math inline">\((1, 0, \ldots, 0)\)</span></li>
+<li>evaluate a rotation spline’s angular velocity and angular acceleration with two short recursions</li>
+<li>fit a spline to motion-capture poses and predict what the gyroscope and accelerometer should read</li>
+<li>find the clock offset and the frame rotation between two sensors from that prediction</li>
+<li>choose a knot spacing from a residual curve and explain both sides of its minimum</li>
+</ul>
+</div>
+</div>
+<section id="why-one-pose-per-measurement-is-not-enough" class="level2 page-columns page-full" data-number="9.1">
+<h2 data-number="9.1" class="anchored" data-anchor-id="why-one-pose-per-measurement-is-not-enough"><span class="header-section-number">9.1</span> Why one pose per measurement is not enough</h2>
+<p>Every estimator so far in this course stored the trajectory as a list of poses, one per measurement time. That works while every measurement belongs to one instant and the instants are the ones we chose to store. Three common cases break it, and the course data puts a size on each.</p>
+<p>Sensors that are not synchronised. In EuRoC V2_01 the Vicon runs at 100 Hz and the IMU at 200 Hz, on different clocks. The median gap between a Vicon sample and the nearest IMU sample is 0.85 ms and 0.0 % of Vicon samples fall on an IMU time; the camera lands on an IMU time for 100.0 % of its frames. On top of the sampling there is the clock offset of <a href="../02-scoring/index.html#sec-euroc-clock" class="quarto-xref"><span>Section 2.6</span></a>, +0.215 s. During this flight the body turns at up to 0.65 rad/s and moves at up to 0.62 m/s (95th percentiles), so pairing samples across that offset puts the orientation off by 7.9° and the position by 13 cm. A discrete trajectory can hold the offset only as an index shift; a continuous one makes it a real number to estimate.</p>
+<p>Cameras that read out row by row. Take cam0’s focal length, 458.654 px, and the same 95th-percentile rate. A rolling-shutter sensor whose rows were read over the whole frame period at 20 Hz would see the image move 0.30 px for every millisecond of readout, 15 px between the first row and the last. Each row needs its own pose.</p>
+<p>LiDAR sweeps. A spinning scanner takes a tenth of a second to cover the scene, and every point is measured from a different pose. In KITTI, at a median speed of 8.8 m/s, one sweep of de-skewing moves points by up to 0.49 m (<a href="../24-registration/index.html#sec-skew" class="quarto-xref"><span>Section 11.8</span></a>).</p>
+<p>In all three, the fix is a trajectory that can be asked for its pose, and its derivatives, at any time. The obvious way to get derivatives from stored poses, differencing neighbours, fails on noise: the Vicon rotations scatter by 2.1, 2.7, 1.8 mrad per sample, and differencing samples 10 ms apart turns that into 0.55 rad/s of angular-rate noise, larger than most of the motion. The trajectory has to be smooth, and the question this chapter answers with data is how smooth.</p>
+<p>Furgale, Barfoot and Sibley put the case for continuous time in estimation terms: a batch solution over 1639 images and 14211 IMU readings would need a state at every measurement time, 190200 variables, while a spline with a few hundred knots represented the same trajectory <span class="citation" data-cites="furgale2012continuous">(<a href="../../references.html#ref-furgale2012continuous" role="doc-biblioref">Furgale et al. 2012</a>, pdf p.&nbsp;7)</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="b-splines-and-why-split-so3-from-r³" class="level2 page-columns page-full" data-number="9.2">
+<h2 data-number="9.2" class="anchored" data-anchor-id="b-splines-and-why-split-so3-from-r³"><span class="header-section-number">9.2</span> B-splines, and why split SO(3) from R³</h2>
+<p>A uniform B-spline of order <span class="math inline">\(k\)</span> (degree <span class="math inline">\(k-1\)</span>) writes the trajectory in segment <span class="math inline">\(i\)</span>, <span class="math inline">\(t \in [t_0 + i\Delta,\;
+t_0 + (i+1)\Delta)\)</span>, as a weighted sum of <span class="math inline">\(k\)</span> control points. With <span class="math inline">\(u = (t - t_0)/\Delta - i \in [0, 1)\)</span> and <span class="math inline">\(\mathbf{u} = (1, u, \ldots, u^{k-1})^T\)</span>,</p>
+<p><span id="eq-blend"><span class="math display">\[
+\mathbf{p}(u) = \begin{bmatrix}\mathbf{p}_i &amp; \cdots &amp; \mathbf{p}_{i+k-1}\end{bmatrix} M^{(k)} \mathbf{u},
+\qquad
+m^{(k)}_{s,n} = \frac{C^n_{k-1}}{(k-1)!} \sum_{l=s}^{k-1} (-1)^{l-s} C^{l-s}_k (k-1-l)^{k-1-n}
+\tag{9.1}\]</span></span></p>
+<p>where <span class="math inline">\(C\)</span> are binomial coefficients <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;4, eq. 18)</span>. Each control point affects only <span class="math inline">\(k\)</span> segments, so a measurement at time <span class="math inline">\(t\)</span> touches <span class="math inline">\(k\)</span> unknowns and the normal equations stay banded however long the trajectory is. For <span class="math inline">\(k = 4\)</span> the rows of <span class="math inline">\(M\)</span> are the four cubic pieces <span class="math inline">\(B_0 = (1-u)^3/6\)</span>, <span class="math inline">\(B_1 = (4 - 6u^2 + 3u^3)/6\)</span>, <span class="math inline">\(B_2 = (1 + 3u + 3u^2 - 3u^3)/6\)</span> and <span class="math inline">\(B_3 = u^3/6\)</span> (<a href="#fig-basis" class="quarto-xref">Figure&nbsp;<span>9.1</span></a>, left).</p>
+<div class="no-row-height column-margin column-container"></div><p>A weighted sum of rotations is not a rotation, so this form cannot be used on SO(3) directly. The cumulative form can. Write the sum as the first control point plus weighted differences: <span class="math inline">\(\mathbf{p}(u) = \lambda_0 \mathbf{p}_i + \sum_{j=1}^{k-1} \lambda_j (\mathbf{p}_{i+j} - \mathbf{p}_{i+j-1})\)</span>. Collecting the coefficient of each <span class="math inline">\(\mathbf{p}_{i+s}\)</span> shows that <span class="math inline">\(\lambda_j\)</span> is the sum of the ordinary weights from <span class="math inline">\(j\)</span> to <span class="math inline">\(k-1\)</span>, so the cumulative matrix is the ordinary one summed from the bottom row up:</p>
+<p><span id="eq-cumulative"><span class="math display">\[
+\tilde m^{(k)}_{j,n} = \sum_{s=j}^{k-1} m^{(k)}_{s,n},
+\qquad
+\boldsymbol{\lambda}(u) = \tilde M^{(k)} \mathbf{u},
+\qquad
+\tilde M^{(4)} = \frac{1}{6}\begin{bmatrix} 6 &amp; 0 &amp; 0 &amp; 0\\ 5 &amp; 3 &amp; -3 &amp; 1\\ 1 &amp; 3 &amp; 3 &amp; -2\\ 0 &amp; 0 &amp; 0 &amp; 1
+\end{bmatrix}
+\tag{9.2}\]</span></span></p>
+<p>The first row is <span class="math inline">\((1, 0, \ldots, 0)\)</span> for every <span class="math inline">\(k\)</span>, which Sommer et al.&nbsp;prove in their appendix <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;4, eq. 20)</span>. There is a one-line reason: the first row of <span class="math inline">\(\tilde M\)</span> sums all rows of <span class="math inline">\(M\)</span>, the B-spline weights add to one for every <span class="math inline">\(u\)</span>, so the column sums of <span class="math inline">\(M\)</span> are those of the constant polynomial 1. Hence <span class="math inline">\(\lambda_0 \equiv 1\)</span>, and with the cubic rows written out,</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-lambda"><span class="math display">\[
+\lambda_1 = \tfrac{1}{6}(5 + 3u - 3u^2 + u^3), \qquad
+\lambda_2 = \tfrac{1}{6}(1 + 3u + 3u^2 - 2u^3), \qquad
+\lambda_3 = \tfrac{1}{6}u^3
+\tag{9.3}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/spline.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lambdas(u, k<span class="op">=</span><span class="dv">4</span>):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Cumulative basis lambda_j(u) and its first and second derivatives with respect to u, each (n, k). # eq-lambda"""</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.asarray(u, <span class="bu">float</span>)[:, <span class="va">None</span>]</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> np.arange(k)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    U <span class="op">=</span> u <span class="op">**</span> n</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    dU <span class="op">=</span> n <span class="op">*</span> u <span class="op">**</span> np.maximum(n <span class="op">-</span> <span class="dv">1</span>, <span class="dv">0</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    ddU <span class="op">=</span> n <span class="op">*</span> (n <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> u <span class="op">**</span> np.maximum(n <span class="op">-</span> <span class="dv">2</span>, <span class="dv">0</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    Mt <span class="op">=</span> cumulative_matrix(k)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> U <span class="op">@</span> Mt.T, dU <span class="op">@</span> Mt.T, ddU <span class="op">@</span> Mt.T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Now the sum of differences has a group version. Replace each difference by <span class="math inline">\(\mathbf{d}_j = \mathrm{Log}(R_{i+j-1}^T
+R_{i+j})\)</span>, scale it in the tangent space and compose:</p>
+<p><span id="eq-so3-spline"><span class="math display">\[
+R(u) = R_i \prod_{j=1}^{k-1} \mathrm{Exp}\big(\lambda_j(u)\, \mathbf{d}_j\big)
+\tag{9.4}\]</span></span></p>
+<p>which is Sommer et al.’s definition <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;4, eq. 23)</span>. Because <span class="math inline">\(\lambda_0 = 1\)</span> there is no weight on <span class="math inline">\(R_i\)</span> to worry about, and each factor stays on the group.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-basis" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-basis-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/basis.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-basis-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.1: Left: the four cubic B-spline weights over one segment; each control point’s weight rises and falls over four segments. Right: the cumulative weights. <span class="math inline">\(\lambda_0\)</span> is 1 everywhere, which is what lets the rotation spline start from <span class="math inline">\(R_i\)</span> itself.
+</figcaption>
+</figure>
+</div>
+<p>The pose could also be one spline on SE(3). The course uses two splines, SO(3) for the orientation and R³ for the position, for three reasons. Sommer et al.&nbsp;report that earlier comparisons found the split representation better on average, in how well it represents trajectories and in computation time <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;2)</span>. In their own camera-IMU calibration both representations reach the same estimates, and the SE(3) one costs more because the accelerometer residual then needs the second time derivative of the group spline <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;8)</span>. And with the split form the accelerometer prediction needs only <span class="math inline">\(\ddot{\mathbf p}\)</span> of an ordinary vector spline, which <code>scipy</code> can check exactly (check D2 below).</p>
+<div class="no-row-height column-margin column-container"></div><section id="which-side-the-derivative-lives-on" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="which-side-the-derivative-lives-on">Which side the derivative lives on</h3>
+<p>The sources write the same spline on different sides. The Handbook builds its Lie-group splines with perturbations on the left and explains why: its poses are <span class="math inline">\(T_{sw}\)</span>, world to sensor, and the spline is applied in the sensor frame <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;87, footnote 3)</span>. Barfoot writes the kinematics and the local variables of his GP prior with left perturbations too <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;476)</span>. Sommer et al.&nbsp;multiply on the right, as in <a href="#eq-so3-spline" class="quarto-xref">Equation&nbsp;<span>9.4</span></a>, but take Jacobians with respect to the control points on the left <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;3)</span>. The course stores <span class="math inline">\(R_{WB}\)</span> (body in world) and perturbs on the right (<a href="../03-lie-groups/index.html#sec-conventions" class="quarto-xref"><span>Section 3.3</span></a>), so <span class="math inline">\(R^T\dot R =
+\boldsymbol\omega^\wedge\)</span> gives the body-frame rate, which is what a gyroscope measures. A spline written in the Handbook’s convention gives the same curve but a rate in the other frame; mixing the two silently rotates the gyro residual by the attitude.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+</section>
+<section id="derivatives-by-recursion" class="level2 page-columns page-full" data-number="9.3">
+<h2 data-number="9.3" class="anchored" data-anchor-id="derivatives-by-recursion"><span class="header-section-number">9.3</span> Derivatives by recursion</h2>
+<p>Let <span class="math inline">\(R^{(j)} = R_i A_1 \cdots A_j\)</span> with <span class="math inline">\(A_j = \mathrm{Exp}(\lambda_j \mathbf d_j)\)</span>, and <span class="math inline">\(\boldsymbol\omega^{(j)}\)</span> its body rate with respect to <span class="math inline">\(u\)</span>, <span class="math inline">\((R^{(j)})^T \tfrac{d}{du} R^{(j)} = (\boldsymbol\omega^{(j)})^\wedge\)</span>. Since <span class="math inline">\(\mathbf d_j\)</span> is fixed inside a segment, <span class="math inline">\(\tfrac{d}{du}A_j = A_j\, (\dot\lambda_j \mathbf d_j)^\wedge\)</span>. Then</p>
+<p><span id="eq-omega-rec"><span class="math display">\[
+(\boldsymbol\omega^{(j)})^\wedge = A_j^T (\boldsymbol\omega^{(j-1)})^\wedge A_j + \dot\lambda_j \mathbf d_j^\wedge
+\quad\Longrightarrow\quad
+\boldsymbol\omega^{(j)} = A_j^T \boldsymbol\omega^{(j-1)} + \dot\lambda_j \mathbf d_j,
+\qquad \boldsymbol\omega^{(0)} = \mathbf 0
+\tag{9.5}\]</span></span></p>
+<p>using <span class="math inline">\(A^T \mathbf x^\wedge A = (A^T\mathbf x)^\wedge\)</span>. This is Sommer et al.’s recursion for SO(3), with their index shifted by one <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;5, eq. 38)</span>. Differentiating once more, with <span class="math inline">\(\tfrac{d}{du}A_j^T = -\dot\lambda_j \mathbf d_j^\wedge A_j^T\)</span>, and writing the result in terms of the already updated <span class="math inline">\(\boldsymbol\omega^{(j)}\)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-alpha-rec"><span class="math display">\[
+\boldsymbol\alpha^{(j)} = \dot\lambda_j\, \boldsymbol\omega^{(j)} \times \mathbf d_j + A_j^T \boldsymbol\alpha^{(j-1)}
++ \ddot\lambda_j \mathbf d_j,
+\qquad \boldsymbol\alpha^{(0)} = \mathbf 0
+\tag{9.6}\]</span></span></p>
+<p><span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;5, eq. 46)</span>. Both are derivatives with respect to <span class="math inline">\(u\)</span>; divide by <span class="math inline">\(\Delta\)</span> and <span class="math inline">\(\Delta^2\)</span> for time. The cost is linear in <span class="math inline">\(k\)</span>, where the product rule on <a href="#eq-so3-spline" class="quarto-xref">Equation&nbsp;<span>9.4</span></a> needs <span class="math inline">\((k-1)^2 + 1\)</span> matrix products <span class="citation" data-cites="sommer2020efficient">(<a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">Sommer et al. 2020</a>, pdf p.&nbsp;4)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-sommer2020efficient" class="csl-entry" role="listitem">
+Sommer, Christiane, Vladyslav Usenko, David Schubert, Nikolaus Demmel, and Daniel Cremers. 2020. <span>‘Efficient Derivative Computation for Cumulative <span>B</span>-Splines on <span>Lie</span> Groups’</span>. <em>IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)</em>.
+</div></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/spline.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> log_so3_batch(np.swapaxes(R[:<span class="op">-</span><span class="dv">1</span>], <span class="dv">1</span>, <span class="dv">2</span>) <span class="op">@</span> R[<span class="dv">1</span>:])        <span class="co"># d for every pair of neighbours</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    Rt <span class="op">=</span> R[i].copy()</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.zeros((<span class="bu">len</span>(u), <span class="dv">3</span>))</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.zeros((<span class="bu">len</span>(u), <span class="dv">3</span>))</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, k):</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> D[i <span class="op">+</span> j <span class="op">-</span> <span class="dv">1</span>]</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> exp_so3(lam[:, j, <span class="va">None</span>] <span class="op">*</span> d)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        Rt <span class="op">=</span> Rt <span class="op">@</span> A</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> np.einsum(<span class="st">"nji,nj-&gt;ni"</span>, A, w) <span class="op">+</span> dlam[:, j, <span class="va">None</span>] <span class="op">*</span> d                     <span class="co"># eq-omega-rec</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> (dlam[:, j, <span class="va">None</span>] <span class="op">*</span> np.cross(w, d) <span class="op">+</span> np.einsum(<span class="st">"nji,nj-&gt;ni"</span>, A, a)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>             <span class="op">+</span> ddlam[:, j, <span class="va">None</span>] <span class="op">*</span> d)                                               <span class="co"># eq-alpha-rec</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Rt, w <span class="op">/</span> dt, a <span class="op">/</span> dt <span class="op">**</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With the position spline’s second derivative <span class="math inline">\(\ddot{\mathbf p}\)</span> in the world frame and gravity <span class="math inline">\(\mathbf g_W = (0, 0, -g)\)</span>, the readings an ideal IMU on this trajectory would give are</p>
+<p><span id="eq-imu-pred"><span class="math display">\[
+\boldsymbol\omega_B(t) = \boldsymbol\omega^{(k-1)}/\Delta,
+\qquad
+\mathbf f_B(t) = R(t)^T\big(\ddot{\mathbf p}(t) - \mathbf g_W\big)
+\tag{9.7}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/spline.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict_imu(s, t, g<span class="op">=</span>GRAVITY):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gyroscope and accelerometer readings the trajectory implies, without bias or noise, in the body frame:</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    omega_B, and specific force R^T (a_W - g_W) with g_W = (0, 0, -g), as in slamkit.imu. # eq-imu-pred"""</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    R, w, _, _, _, a <span class="op">=</span> evaluate(s, t)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> w, np.einsum(<span class="st">"nji,nj-&gt;ni"</span>, R, a <span class="op">+</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>, g]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The fit itself is least squares on the Vicon poses: linear for the position control points, Gauss-Newton on right perturbations for the rotations. Control points <span class="math inline">\(c, c+k, c+2k, \ldots\)</span> never share a sample, so one pair of evaluations gives <span class="math inline">\(k\)</span> Jacobian columns at once and the banded normal equations are solved directly (<code>slamkit.spline.fit_so3</code>). On V2_01 it converges in about three iterations.</p>
+</section>
+<section id="how-the-residual-should-depend-on-the-knot-spacing" class="level2" data-number="9.4">
+<h2 data-number="9.4" class="anchored" data-anchor-id="how-the-residual-should-depend-on-the-knot-spacing"><span class="header-section-number">9.4</span> How the residual should depend on the knot spacing</h2>
+<p>The knot spacing <span class="math inline">\(\Delta\)</span> is the one design choice, and the error has two parts that pull in opposite directions.</p>
+<p>Short spacing follows the Vicon noise. Each control point is fitted to about <span class="math inline">\(f_v \Delta\)</span> samples at the Vicon rate <span class="math inline">\(f_v\)</span>, so its noise is about <span class="math inline">\(\sigma/\sqrt{f_v\Delta}\)</span>, and the rate is a difference of control points divided by <span class="math inline">\(\Delta\)</span>. The noise in the predicted rate therefore grows like <span class="math inline">\(\sigma f_v^{-1/2} \Delta^{-3/2}\)</span>.</p>
+<p>Long spacing cannot follow the motion. A cubic spline with spacing <span class="math inline">\(\Delta\)</span> passes slow motion and smooths away everything much faster than about <span class="math inline">\(1/(2\Delta)\)</span>. Anything the gyroscope measures above that, including rotor vibration, stays in the residual.</p>
+<p>Before any spline was fitted to the data, the lab measured both ingredients from the raw files and predicted the residual: the gyroscope’s spectrum weighted by how much of each frequency a least-squares cubic spline from <code>scipy</code> loses, plus the Vicon noise carried through the same fit by Monte Carlo. The prediction put the minimum near <span class="math inline">\(\Delta = 0.1\)</span> s. It also showed that the success level the course outline asked for, a residual at the level of the datasheet noise, is out of reach on this data: in flight the gyroscope carries 41, 65, 43 mrad/s (x, y, z) that no smooth trajectory follows, against a white noise of 2.40e-03 rad/s per sample (<a href="../18-imu/index.html" class="quarto-xref"><span>Chapter 7</span></a>). The checks therefore compare the residual with the predicted floor, not with the datasheet.</p>
+</section>
+<section id="the-lab-a-spline-through-the-vicon-checked-by-the-imu" class="level2 page-columns page-full" data-number="9.5">
+<h2 data-number="9.5" class="anchored" data-anchor-id="the-lab-a-spline-through-the-vicon-checked-by-the-imu"><span class="header-section-number">9.5</span> The lab: a spline through the Vicon, checked by the IMU</h2>
+<p>The spline is fitted to the V2_01 Vicon poses, converted to the body frame with <code>vicon0/sensor.yaml</code> as in <a href="../02-scoring/index.html#sec-euroc-clock" class="quarto-xref"><span>Section 2.6</span></a>. The IMU is never used in the fit. The comparison runs over the 105 s of flight (20907 IMU samples); at <span class="math inline">\(\Delta = 0.1\)</span> s the rotation spline has 1143 control points. Three things are unknown between the spline and the gyroscope: the clock offset <span class="math inline">\(\delta\)</span> in <span class="math inline">\(t_{\text{imu}} = t_{\text{vicon}} + \delta\)</span>, the rotation <span class="math inline">\(Q\)</span> between the Vicon body frame and the IMU, and the gyro bias. For each <span class="math inline">\(\delta\)</span> on a 1 ms grid the lab fits <span class="math inline">\(\boldsymbol\omega_{\text{gyro}} = Q\,\boldsymbol\omega_B(t - \delta) +
+\mathbf b_g\)</span> with Umeyama’s method without scale (<a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a>) and keeps the <span class="math inline">\(\delta\)</span> with the smallest residual.</p>
+<section id="clock-offset" class="level3">
+<h3 class="anchored" data-anchor-id="clock-offset">Clock offset</h3>
+<p>The residual drops from 295 mrad/s at <span class="math inline">\(\delta = 0\)</span> to 106 mrad/s at <span class="math inline">\(\delta =\)</span> 0.2140 s (<a href="#fig-offset" class="quarto-xref">Figure&nbsp;<span>9.2</span></a>). Chapter 02 found +0.215 s between the Vicon and the ground-truth file on a 5 ms grid. The two measurements share the Vicon but not the other side: here it is the raw IMU, there the ground truth, whose timestamps follow the IMU clock. They agree within that grid.</p>
+<div id="fig-offset" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-offset-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/offset.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-offset-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.2: Gyro residual against the assumed clock offset, spline at 0.1 s spacing. The minimum is sharp and sits on chapter 02’s offset (dashed).
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="frame-rotation-and-gyro-bias" class="level3">
+<h3 class="anchored" data-anchor-id="frame-rotation-and-gyro-bias">Frame rotation and gyro bias</h3>
+<p>The fitted <span class="math inline">\(Q\)</span> says that <code>vicon0/sensor.yaml</code> is wrong by 3.68°. An independent estimate of the same quantity is the constant rotation between the converted Vicon orientation and the ground-truth orientation, 3.33° from the yaml. This is the open 3.35° difference of <a href="../02-scoring/index.html#sec-euroc-clock" class="quarto-xref"><span>Section 2.6</span></a>: the yaml’s marker-to-body rotation is off by about that much. The two estimates of <span class="math inline">\(Q\)</span> differ by 0.76°, more than the 0.5° the check allowed (L2 below). Split into five 20 s pieces, the ground-truth estimate stays within 0.03° while the gyro estimate moves 0.40 to 1.54° from it, so the scatter is on the gyro side. An unconstrained linear fit <span class="math inline">\(\boldsymbol\omega_{\text{gyro}} = A\boldsymbol\omega_B + \mathbf b\)</span> has singular values 0.994, 0.981, 0.910: one direction is shrunk by about 9 %. That is errors-in-variables attenuation. The regressor, the spline’s rate, carries the low-frequency Vicon error described below, and least squares shrinks the fitted map along the axis where that error is largest relative to the signal.</p>
+<p>The bias comes out at (-2.3, 25.0, 81.6) mrad/s against (-2.3, 24.9, 81.6) in the ground-truth file, a largest difference of 0.1 mrad/s.</p>
+</section>
+<section id="gyroscope" class="level3">
+<h3 class="anchored" data-anchor-id="gyroscope">Gyroscope</h3>
+<p>At <span class="math inline">\(\Delta = 0.1\)</span> s the residual per axis is 51, 79, 50 mrad/s against the predicted 42, 66, 44, on a signal of 341 mrad/s. <a href="#fig-gyro-window" class="quarto-xref">Figure&nbsp;<span>9.3</span></a> shows the 4 s of flight where the residual is largest: the 0.1 s spline follows the turns and leaves the vibration, the 1 s spline cuts the peaks.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="281" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 280;"><span id="cb4-281"><a href="#cb4-281" aria-hidden="true" tabindex="-1"></a>gk <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/gyro_knots.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb4-282"><a href="#cb4-282" aria-hidden="true" tabindex="-1"></a>dts <span class="op">=</span> gk<span class="op">.</span><span class="at">curve</span><span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">dt</span>)</span>
+<span id="cb4-283"><a href="#cb4-283" aria-hidden="true" tabindex="-1"></a>viewof kdt <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> dts<span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> dts<span class="op">.</span><span class="fu">indexOf</span>(<span class="fl">0.1</span>)<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"knot spacing (s)"</span><span class="op">,</span> <span class="dt">format</span><span class="op">:</span> i <span class="kw">=&gt;</span> dts[i]})</span>
+<span id="cb4-284"><a href="#cb4-284" aria-hidden="true" tabindex="-1"></a>sel <span class="op">=</span> gk<span class="op">.</span><span class="at">curve</span>[kdt]</span>
+<span id="cb4-285"><a href="#cb4-285" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`Knot spacing **</span><span class="sc">${</span>sel<span class="op">.</span><span class="at">dt</span><span class="sc">}</span><span class="vs"> s**. Gyro residual over the whole flight, 3-axis RMS: measured </span><span class="sc">${</span>sel<span class="op">.</span><span class="at">meas</span><span class="sc">}</span><span class="vs"> mrad/s,</span></span>
+<span id="cb4-286"><a href="#cb4-286" aria-hidden="true" tabindex="-1"></a><span class="vs">predicted before the run </span><span class="sc">${</span>sel<span class="op">.</span><span class="at">pred</span><span class="sc">}</span><span class="vs"> mrad/s.`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="290" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 289;"><span id="cb5-290"><a href="#cb5-290" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb5-291"><a href="#cb5-291" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> key <span class="op">=</span> <span class="bu">String</span>(sel<span class="op">.</span><span class="at">dt</span>)<span class="op">;</span></span>
+<span id="cb5-292"><a href="#cb5-292" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> rows <span class="op">=</span> [<span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span>]<span class="op">.</span><span class="fu">flatMap</span>(a <span class="kw">=&gt;</span> gk<span class="op">.</span><span class="at">t</span><span class="op">.</span><span class="fu">flatMap</span>((t<span class="op">,</span> n) <span class="kw">=&gt;</span> [</span>
+<span id="cb5-293"><a href="#cb5-293" aria-hidden="true" tabindex="-1"></a>    {t<span class="op">,</span> <span class="dt">axis</span><span class="op">:</span> <span class="st">"xyz"</span>[a]<span class="op">,</span> <span class="dt">v</span><span class="op">:</span> gk<span class="op">.</span><span class="at">meas</span>[a][n]<span class="op">,</span> <span class="dt">s</span><span class="op">:</span> <span class="st">"gyroscope minus bias"</span>}<span class="op">,</span></span>
+<span id="cb5-294"><a href="#cb5-294" aria-hidden="true" tabindex="-1"></a>    {t<span class="op">,</span> <span class="dt">axis</span><span class="op">:</span> <span class="st">"xyz"</span>[a]<span class="op">,</span> <span class="dt">v</span><span class="op">:</span> gk<span class="op">.</span><span class="at">pred</span>[key][a][n]<span class="op">,</span> <span class="dt">s</span><span class="op">:</span> <span class="st">"spline"</span>}]))<span class="op">;</span></span>
+<span id="cb5-295"><a href="#cb5-295" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-296"><a href="#cb5-296" aria-hidden="true" tabindex="-1"></a>    <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">420</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb5-297"><a href="#cb5-297" aria-hidden="true" tabindex="-1"></a>    <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"time (s)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"rad/s"</span>}<span class="op">,</span></span>
+<span id="cb5-298"><a href="#cb5-298" aria-hidden="true" tabindex="-1"></a>    <span class="dt">fy</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"axis"</span>}<span class="op">,</span></span>
+<span id="cb5-299"><a href="#cb5-299" aria-hidden="true" tabindex="-1"></a>    <span class="dt">color</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="st">"gyroscope minus bias"</span><span class="op">,</span> <span class="st">"spline"</span>]<span class="op">,</span> <span class="dt">range</span><span class="op">:</span> [<span class="st">"#9a9a9a"</span><span class="op">,</span> <span class="st">"#257de0"</span>]<span class="op">,</span> <span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb5-300"><a href="#cb5-300" aria-hidden="true" tabindex="-1"></a>    <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-301"><a href="#cb5-301" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">line</span>(rows<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"v"</span><span class="op">,</span> <span class="dt">fy</span><span class="op">:</span> <span class="st">"axis"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"s"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"s"</span><span class="op">,</span></span>
+<span id="cb5-302"><a href="#cb5-302" aria-hidden="true" tabindex="-1"></a>                       <span class="dt">strokeWidth</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">s</span> <span class="op">===</span> <span class="st">"spline"</span> <span class="op">?</span> <span class="fl">1.8</span> <span class="op">:</span> <span class="fl">0.8</span>})</span>
+<span id="cb5-303"><a href="#cb5-303" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb5-304"><a href="#cb5-304" aria-hidden="true" tabindex="-1"></a>  })<span class="op">;</span></span>
+<span id="cb5-305"><a href="#cb5-305" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="310" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 309;"><span id="cb6-310"><a href="#cb6-310" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-311"><a href="#cb6-311" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">260</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb6-312"><a href="#cb6-312" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"knot spacing (s)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"gyro residual, 3-axis RMS (mrad/s)"</span>}<span class="op">,</span></span>
+<span id="cb6-313"><a href="#cb6-313" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb6-314"><a href="#cb6-314" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(gk<span class="op">.</span><span class="at">curve</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"dt"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"pred"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span>})<span class="op">,</span></span>
+<span id="cb6-315"><a href="#cb6-315" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(gk<span class="op">.</span><span class="at">curve</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"dt"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"meas"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">3</span>})<span class="op">,</span></span>
+<span id="cb6-316"><a href="#cb6-316" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>([sel]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"dt"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"meas"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">8</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb6-317"><a href="#cb6-317" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>([sel]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"dt"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"meas"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="op">.</span><span class="at">dt</span><span class="sc">}</span><span class="vs"> s`</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">14</span>})</span>
+<span id="cb6-318"><a href="#cb6-318" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb6-319"><a href="#cb6-319" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div id="fig-gyro-window" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-gyro-window-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/gyro-window.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gyro-window-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.3: Gyroscope minus bias (grey) and the rate predicted from the Vicon spline (solid: knots 0.1 s apart; dashed: 1 s apart) over the 4 s of flight with the largest residual. The fast oscillation that neither spline follows is rotor vibration.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-knee-and-the-check-that-failed" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="the-knee-and-the-check-that-failed">The knee, and the check that failed</h3>
+<p><a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>9.4</span></a> is the residual against the knot spacing. Measured and predicted minima are both at 0.1 s. Below it the measured curve climbs like the dashed line, the Vicon noise pushed through ever shorter segments; at 0.02 s the residual is 399 mrad/s. Above it the dash-dotted line takes over: by 0.3 s the residual is a quarter above its minimum, and at 1 s it is 222 mrad/s, almost all of it gyro content the spline cannot follow. Furgale et al.&nbsp;report that adding knots did not overfit in their experiment because their cost carried a motion-model term <span class="citation" data-cites="furgale2012continuous">(<a href="../../references.html#ref-furgale2012continuous" role="doc-biblioref">Furgale et al. 2012</a>, pdf p.&nbsp;7)</span>; the fit here has only the Vicon poses, so nothing stops the short side rising.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-knee" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-knee-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/knee.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-knee-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.4: Gyro residual against knot spacing: measured (dots) and predicted before the run (solid), with its two parts. The dotted vertical line is the spacing used for calibration.
+</figcaption>
+</figure>
+</div>
+<p>The shape is right but the level is not, and the check that said it would be failed. Measured over predicted runs from 1.00 to 1.55, above the 1.5 the check allowed at the shortest spacings (L5), and below 5 Hz the gyro residual is 47.0 mrad/s against a predicted 24.1 (L6). The prediction modelled the Vicon error as white, measured from fourth differences. A test then compared the Vicon orientation with the ground truth. Above 5 Hz their difference is white at the expected level; between 0.2 and 5 Hz it is 2.9, 3.9, 1.7 mrad on the three axes, against 0.9 mrad if it were white. Differentiated, <span class="math inline">\(2\pi f\)</span> times that difference gives 26, 38, 20 mrad/s, and the gyro residual in the same band is 27, 39, 19 mrad/s. The extra residual is a slow error in one of the two references. This data does not say which: the gyroscope agrees with the ground truth, but the ground truth was estimated from this gyroscope. The Vicon noise is also heavy-tailed (kurtosis 5.5, 6.3, 10.2 against 3 for a Gaussian), which explains a smaller part. The thresholds were not changed; the entries are in <code>ledger.md</code>.</p>
+</section>
+<section id="accelerometer" class="level3">
+<h3 class="anchored" data-anchor-id="accelerometer">Accelerometer</h3>
+<p>The accelerometer needs gravity and the attitude, so it checks the rotation and position splines together. Below 5 Hz the residual at 0.1 s spacing is 0.229 m/s² on a signal of 0.66 m/s²; the spline explains 88 % of its variance (<a href="#fig-accel" class="quarto-xref">Figure&nbsp;<span>9.5</span></a>). Over all frequencies the residual is 1.65 m/s², mostly vibration. The bias comes out at (-0.023, 0.183, 0.078) m/s² against (-0.021, 0.122, 0.079) in the ground-truth file. The predicted low-band level was 0.119 m/s² and the check (L7) failed for the same reason as the gyro: the Vicon-minus-ground-truth position carries 0.7, 0.7, 0.8 mm between 0.2 and 5 Hz against 0.05 mm if white, and twice differentiated that is 0.20 m/s². What remains, about 0.13 to 0.16 m/s² that also appears when the spline is fitted to the ground truth instead, has no cause found yet.</p>
+<div id="fig-accel" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-accel-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/accel.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-accel-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.5: Accelerometer (grey) and the specific force predicted from the spline (dashed), both low-passed at 5 Hz, over 20 s around the window of <a href="#fig-gyro-window" class="quarto-xref">Figure&nbsp;<span>9.3</span></a>.
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="gaussian-process-trajectories" class="level2 page-columns page-full" data-number="9.6">
+<h2 data-number="9.6" class="anchored" data-anchor-id="gaussian-process-trajectories"><span class="header-section-number">9.6</span> Gaussian-process trajectories</h2>
+<p>A spline is a parametric model: the number and spacing of knots is chosen up front, and the Handbook names that as its main difficulty, too many basis functions overfit, too few cannot follow the motion <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;81)</span>. <a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>9.4</span></a> is that sentence measured. The alternative is to put a prior on the trajectory and let the data decide its detail.</p>
+<div class="no-row-height column-margin column-container"></div><p>A Gaussian-process trajectory starts from a linear stochastic differential equation driven by white noise. The common choice is white noise on acceleration, the “constant-velocity” prior, <span class="math inline">\(\dot{\mathbf p} = \mathbf v\)</span>, <span class="math inline">\(\dot{\mathbf v} = \mathbf w(t)\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;84)</span>. Its assumptions are worth stating because they are what the method buys its speed with:</p>
+<ul>
+<li>the state is Markov: velocity is part of it, so the inverse kernel matrix is block-tridiagonal and the prior is a chain of factors between neighbouring times <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;84)</span></li>
+<li>the motion is smooth at the level the noise power <span class="math inline">\(Q\)</span> says; <span class="math inline">\(Q\)</span> is a hyperparameter to tune, the analogue of the knot spacing</li>
+<li>on SE(3) the SDE acts on a local variable between neighbouring control poses, and the nonlinear kinematics are handled by keeping that local variable small <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;476)</span></li>
+<li>between estimation times the trajectory is the GP interpolant; a query costs <span class="math inline">\(O(1)\)</span> because it involves only the two bracketing states <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;487)</span></li>
+</ul>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
+Barfoot, Timothy D. 2026. <em>State Estimation for Robotics</em>. 2nd edn. Cambridge University Press.
+</div><div id="ref-furgale2012continuous" class="csl-entry" role="listitem">
+Furgale, Paul, Timothy D. Barfoot, and Gabe Sibley. 2012. <span>‘Continuous-Time Batch Estimation Using Temporal Basis Functions’</span>. <em>IEEE International Conference on Robotics and Automation (ICRA)</em>, 2088–95. <a href="https://doi.org/10.1109/ICRA.2012.6225005">https://doi.org/10.1109/ICRA.2012.6225005</a>.
+</div></div><p>The prior fixes the interpolation. A random-walk prior on the local variable gives linear interpolation between control poses, “indirectly from our choice of SDE” rather than chosen <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;89)</span>, and higher-order SDEs give higher-order curves. The difference that matters in practice is regularisation: the GP’s motion-prior terms keep the solution sensible however many estimation times are used, while a spline has no such term <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;85, 90)</span>. The two are closer than this suggests. Furgale et al.&nbsp;show that their spline estimate is itself a Gaussian process with a kernel built from the basis functions <span class="citation" data-cites="furgale2012continuous">(<a href="../../references.html#ref-furgale2012continuous" role="doc-biblioref">Furgale et al. 2012</a>, pdf p.&nbsp;4)</span>, and Barfoot develops the GP version, called STEAM when landmarks are estimated with it, at length <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf pp.&nbsp;482-485)</span>. This chapter does not implement a GP trajectory; the knee curve is the experiment to repeat with one, varying <span class="math inline">\(Q\)</span> instead of <span class="math inline">\(\Delta\)</span>.</p>
+</section>
+<section id="sec-ct-lab" class="level2" data-number="9.7">
+<h2 data-number="9.7" class="anchored" data-anchor-id="sec-ct-lab"><span class="header-section-number">9.7</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a<span class="kw">;</span> <span class="bu">source</span> .venv/bin/activate</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_spline.py                        <span class="co"># basis, scipy, central differences, knot placement</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/22-continuous-time/validate.py <span class="at">--smoke</span>          <span class="co"># the first 40 s of the Vicon record</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/22-continuous-time/validate.py                  <span class="co"># the full flight, a few minutes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>validate.py</code> fits the spline at eleven knot spacings from 0.02 to 1 s, scans the clock offset at 0.1 s spacing, freezes the offset, rotation and bias found there, and compares every spacing with the prediction. Status: open failed checks: L2, L5, L6, L7. The checks were written in the script’s docstring before the first run; P1 and P2 were added after L4 to L7 failed and are labelled post hoc. The smoke run on the first 40 s failed L4 to L7 and work stopped until tests found the cause (<code>ledger.md</code>).</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">check</th>
+<th style="text-align: left;">compared</th>
+<th style="text-align: left;">independent answer</th>
+<th style="text-align: left;">threshold</th>
+<th style="text-align: left;">result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">D1</td>
+<td style="text-align: left;">cumulative matrix, <span class="math inline">\(k = 4\)</span>; first row for <span class="math inline">\(k = 2..6\)</span></td>
+<td style="text-align: left;">hand derivation, <a href="#eq-cumulative" class="quarto-xref">Equation&nbsp;<span>9.2</span></a></td>
+<td style="text-align: left;"><span class="math inline">\(10^{-15}\)</span></td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">D2</td>
+<td style="text-align: left;">R³ spline value, velocity, acceleration</td>
+<td style="text-align: left;"><code>scipy.interpolate.BSpline</code> on the same control points</td>
+<td style="text-align: left;"><span class="math inline">\(10^{-9}\)</span> relative</td>
+<td style="text-align: left;">pass, 2e-13</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">D3</td>
+<td style="text-align: left;"><span class="math inline">\(\boldsymbol\omega\)</span>, <span class="math inline">\(\boldsymbol\alpha\)</span> from the recursions</td>
+<td style="text-align: left;">central differences of the spline, <span class="math inline">\(h = 10^{-5}\)</span> s</td>
+<td style="text-align: left;"><span class="math inline">\(10^{-6}\)</span> rad/s, <span class="math inline">\(10^{-3}\)</span> rad/s²</td>
+<td style="text-align: left;">pass, 6e-09, 9e-09</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">L1</td>
+<td style="text-align: left;">clock offset from the gyro</td>
+<td style="text-align: left;">chapter 02, from the ground truth</td>
+<td style="text-align: left;">5 ms</td>
+<td style="text-align: left;">pass, 0.2140 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">L2</td>
+<td style="text-align: left;">rotation <span class="math inline">\(Q\)</span> from the gyro</td>
+<td style="text-align: left;">Vicon-to-ground-truth rotation</td>
+<td style="text-align: left;">0.5°</td>
+<td style="text-align: left;">fail, 0.76°</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">L3</td>
+<td style="text-align: left;">gyro bias</td>
+<td style="text-align: left;">ground-truth bias</td>
+<td style="text-align: left;">3 mrad/s</td>
+<td style="text-align: left;">pass, 0.1 mrad/s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">L4</td>
+<td style="text-align: left;">gyro residual at 0.1 s, per axis</td>
+<td style="text-align: left;">predicted floor</td>
+<td style="text-align: left;">ratio 0.8 to 1.25</td>
+<td style="text-align: left;">pass, 1.21, 1.19, 1.13</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">L5</td>
+<td style="text-align: left;">gyro residual at every spacing</td>
+<td style="text-align: left;">predicted curve</td>
+<td style="text-align: left;">ratio 0.67 to 1.5</td>
+<td style="text-align: left;">fail, 1.00 to 1.55</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">L6</td>
+<td style="text-align: left;">gyro residual below 5 Hz (mrad/s)</td>
+<td style="text-align: left;">predicted floor</td>
+<td style="text-align: left;">1.5 × prediction</td>
+<td style="text-align: left;">fail, 47.0 vs 24.1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">L7</td>
+<td style="text-align: left;">accelerometer residual below 5 Hz (m/s²)</td>
+<td style="text-align: left;">predicted floor</td>
+<td style="text-align: left;">1.5 × prediction</td>
+<td style="text-align: left;">fail, 0.229 vs 0.119</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">L8</td>
+<td style="text-align: left;">accelerometer bias</td>
+<td style="text-align: left;">ground-truth bias</td>
+<td style="text-align: left;">0.2 m/s²</td>
+<td style="text-align: left;">pass, 0.062 m/s²</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P1 (post hoc)</td>
+<td style="text-align: left;">0.2 to 5 Hz gyro residual (mrad/s)</td>
+<td style="text-align: left;"><span class="math inline">\(2\pi f\)</span> × Vicon-minus-ground-truth orientation</td>
+<td style="text-align: left;">ratio 0.67 to 1.5</td>
+<td style="text-align: left;">pass, 27, 39, 19 vs 26, 38, 20</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">P2 (post hoc)</td>
+<td style="text-align: left;">accelerometer residual below 5 Hz</td>
+<td style="text-align: left;">Vicon-minus-ground-truth position, twice differentiated</td>
+<td style="text-align: left;">ratio 0.5 to 1.5</td>
+<td style="text-align: left;">pass, 0.20 m/s²</td>
+</tr>
+</tbody>
+</table>
+<section id="your-turn-exercise.py" class="level3">
+<h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
+<p>The exercise fits the rotation spline to 20 s of the Vicon record with <code>slamkit</code>, then evaluates the angular velocity with your code at the IMU times, fits the rotation and bias, and prints your residual beside the book’s. Write two functions:</p>
+<ul>
+<li><code>cumulative_basis(u)</code>: <span class="math inline">\(\lambda_0 \ldots \lambda_3\)</span> from <a href="#eq-lambda" class="quarto-xref">Equation&nbsp;<span>9.3</span></a></li>
+<li><code>angular_velocity(R, t0, dt, t)</code>: <a href="#eq-omega-rec" class="quarto-xref">Equation&nbsp;<span>9.5</span></a>, divided by <span class="math inline">\(\Delta\)</span></li>
+</ul>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/22-continuous-time/exercise.py              <span class="co"># your functions</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/22-continuous-time/exercise.py <span class="at">--reference</span>  <span class="co"># the library's; must print "all agree"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Agreement looks like <span class="math inline">\(\lambda(0.3) = (\)</span> 1.000000, 0.942833, 0.352667, 0.004500 <span class="math inline">\()\)</span> to <span class="math inline">\(10^{-6}\)</span>, and a residual of 67.76, 85.77, 56.02 mrad/s to 0.02 mrad/s.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="9.8">
+<h2 data-number="9.8" class="anchored" data-anchor-id="exercises"><span class="header-section-number">9.8</span> Exercises</h2>
+<ol type="1">
+<li>Before computing: what is <span class="math inline">\(\tilde M^{(3)}\)</span>, the cumulative matrix of the quadratic B-spline? Check it against <code>spline.cumulative_matrix(3)</code></li>
+<li>The Vicon noise term in <a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>9.4</span></a> should grow like <span class="math inline">\(\Delta^{-3/2}\)</span>. Read its slope off the figure between 0.02 and 0.05 s. What would the slope be if the noise were the low-frequency error found by P1 instead of white?</li>
+<li>Predict the gyro residual at <span class="math inline">\(\Delta = 0.1\)</span> s if the clock offset were left at zero, then set it to zero in <code>exercise.py</code> and measure</li>
+<li>The fit leaves <span class="math inline">\(Q\)</span> about 9 % short along one axis (L2). Fit the rotation with the ground-truth poses as the regressor instead of the Vicon spline. By how much should the shrinkage fall, given the signal-to-error ratio on that axis?</li>
+<li>Replace <code>knots_for</code>’s centring with knots that start at the first sample and fit <span class="math inline">\(\Delta = 0.02\)</span> s to the full flight. What happens, and why does the last control point carry the blame?</li>
+<li>Sketch what <a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>9.4</span></a> would look like for a GP trajectory with a white-noise-on-acceleration prior, plotted against the noise power <span class="math inline">\(Q\)</span> instead of <span class="math inline">\(\Delta\)</span>. Which side of the curve should flatten, and why?</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImdrID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL2d5cm9fa25vdHMuanNvblwiKS5qc29uKClcbmR0cyA9IGdrLmN1cnZlLm1hcChkID0+IGQuZHQpXG52aWV3b2Yga2R0ID0gSW5wdXRzLnJhbmdlKFswLCBkdHMubGVuZ3RoIC0gMV0sIHtzdGVwOiAxLCB2YWx1ZTogZHRzLmluZGV4T2YoMC4xKSwgbGFiZWw6IFwia25vdCBzcGFjaW5nIChzKVwiLCBmb3JtYXQ6IGkgPT4gZHRzW2ldfSlcbnNlbCA9IGdrLmN1cnZlW2tkdF1cbm1kYEtub3Qgc3BhY2luZyAqKiR7c2VsLmR0fSBzKiouIEd5cm8gcmVzaWR1YWwgb3ZlciB0aGUgd2hvbGUgZmxpZ2h0LCAzLWF4aXMgUk1TOiBtZWFzdXJlZCAke3NlbC5tZWFzfSBtcmFkL3MsXG5wcmVkaWN0ZWQgYmVmb3JlIHRoZSBydW4gJHtzZWwucHJlZH0gbXJhZC9zLmBcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMiIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6IntcbiAgY29uc3Qga2V5ID0gU3RyaW5nKHNlbC5kdCk7XG4gIGNvbnN0IHJvd3MgPSBbMCwgMSwgMl0uZmxhdE1hcChhID0+IGdrLnQuZmxhdE1hcCgodCwgbikgPT4gW1xuICAgIHt0LCBheGlzOiBcInh5elwiW2FdLCB2OiBnay5tZWFzW2FdW25dLCBzOiBcImd5cm9zY29wZSBtaW51cyBiaWFzXCJ9LFxuICAgIHt0LCBheGlzOiBcInh5elwiW2FdLCB2OiBnay5wcmVkW2tleV1bYV1bbl0sIHM6IFwic3BsaW5lXCJ9XSkpO1xuICByZXR1cm4gUGxvdC5wbG90KHtcbiAgICB3aWR0aDogNjgwLCBoZWlnaHQ6IDQyMCwgZ3JpZDogdHJ1ZSxcbiAgICB4OiB7bGFiZWw6IFwidGltZSAocylcIn0sIHk6IHtsYWJlbDogXCJyYWQvc1wifSxcbiAgICBmeToge2xhYmVsOiBcImF4aXNcIn0sXG4gICAgY29sb3I6IHtkb21haW46IFtcImd5cm9zY29wZSBtaW51cyBiaWFzXCIsIFwic3BsaW5lXCJdLCByYW5nZTogW1wiIzlhOWE5YVwiLCBcIiMyNTdkZTBcIl0sIGxlZ2VuZDogdHJ1ZX0sXG4gICAgbWFya3M6IFtcbiAgICAgIFBsb3QubGluZShyb3dzLCB7eDogXCJ0XCIsIHk6IFwidlwiLCBmeTogXCJheGlzXCIsIHo6IFwic1wiLCBzdHJva2U6IFwic1wiLFxuICAgICAgICAgICAgICAgICAgICAgICBzdHJva2VXaWR0aDogZCA9PiBkLnMgPT09IFwic3BsaW5lXCIgPyAxLjggOiAwLjh9KVxuICAgIF1cbiAgfSk7XG59XG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTMiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJQbG90LnBsb3Qoe1xuICB3aWR0aDogNjgwLCBoZWlnaHQ6IDI2MCwgZ3JpZDogdHJ1ZSxcbiAgeDoge3R5cGU6IFwibG9nXCIsIGxhYmVsOiBcImtub3Qgc3BhY2luZyAocylcIn0sIHk6IHt0eXBlOiBcImxvZ1wiLCBsYWJlbDogXCJneXJvIHJlc2lkdWFsLCAzLWF4aXMgUk1TIChtcmFkL3MpXCJ9LFxuICBtYXJrczogW1xuICAgIFBsb3QubGluZShnay5jdXJ2ZSwge3g6IFwiZHRcIiwgeTogXCJwcmVkXCIsIHN0cm9rZTogXCIjMjU3ZGUwXCJ9KSxcbiAgICBQbG90LmRvdChnay5jdXJ2ZSwge3g6IFwiZHRcIiwgeTogXCJtZWFzXCIsIGZpbGw6IFwiIzE5MTkxOVwiLCByOiAzfSksXG4gICAgUGxvdC5kb3QoW3NlbF0sIHt4OiBcImR0XCIsIHk6IFwibWVhc1wiLCByOiA4LCBzdHJva2U6IFwiI2Y0NzIzMFwiLCBzdHJva2VXaWR0aDogMn0pLFxuICAgIFBsb3QudGV4dChbc2VsXSwge3g6IFwiZHRcIiwgeTogXCJtZWFzXCIsIHRleHQ6IGQgPT4gYCR7ZC5kdH0gc2AsIGR5OiAtMTR9KVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdrZHQnKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/22-continuous-time";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/19-preintegration/index.html" class="pagination-link" aria-label="Preintegration">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Preintegration</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/23-wheels-legs-gnss/index.html" class="pagination-link" aria-label="Wheels, legs and GNSS">
+        <span class="nav-page-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/22-continuous-time/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

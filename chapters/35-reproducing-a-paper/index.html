@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>15&nbsp; Reading and reproducing a paper – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../references.html" rel="next">
+<link href="../../chapters/30-semantic-maps/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/35-reproducing-a-paper/index.html">Trust and independence</a></li><li class="breadcrumb-item"><a href="../../chapters/35-reproducing-a-paper/index.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#a-number-is-the-end-of-a-pipeline" id="toc-a-number-is-the-end-of-a-pipeline" class="nav-link active" data-scroll-target="#a-number-is-the-end-of-a-pipeline"><span class="header-section-number">15.1</span> A number is the end of a pipeline</a></li>
+  <li><a href="#sec-orbslam3-protocol" id="toc-sec-orbslam3-protocol" class="nav-link" data-scroll-target="#sec-orbslam3-protocol"><span class="header-section-number">15.2</span> The protocol applied to ORB-SLAM3</a></li>
+  <li><a href="#what-the-code-says-that-the-paper-does-not" id="toc-what-the-code-says-that-the-paper-does-not" class="nav-link" data-scroll-target="#what-the-code-says-that-the-paper-does-not"><span class="header-section-number">15.3</span> What the code says that the paper does not</a></li>
+  <li><a href="#getting-the-code-to-run" id="toc-getting-the-code-to-run" class="nav-link" data-scroll-target="#getting-the-code-to-run"><span class="header-section-number">15.4</span> Getting the code to run</a></li>
+  <li><a href="#the-runs" id="toc-the-runs" class="nav-link" data-scroll-target="#the-runs"><span class="header-section-number">15.5</span> The runs</a></li>
+  <li><a href="#scoring-as-the-paper-did" id="toc-scoring-as-the-paper-did" class="nav-link" data-scroll-target="#scoring-as-the-paper-did"><span class="header-section-number">15.6</span> Scoring as the paper did</a></li>
+  <li><a href="#the-reproduction" id="toc-the-reproduction" class="nav-link" data-scroll-target="#the-reproduction"><span class="header-section-number">15.7</span> The reproduction</a></li>
+  <li><a href="#reproduction-report" id="toc-reproduction-report" class="nav-link" data-scroll-target="#reproduction-report"><span class="header-section-number">15.8</span> Reproduction report</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">15.9</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">15.10</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/35-reproducing-a-paper/index.html">Trust and independence</a></li><li class="breadcrumb-item"><a href="../../chapters/35-reproducing-a-paper/index.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-reproducing" class="quarto-section-identifier"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: G2, F1, E1, P-YAW, R-si_v203, R-st_v202, R-st_v203, R-mi_v201. The smoke run also left checks open (G2, RS si_v201, RS mi_v201). Each failure is explained where it occurs and listed in <code>ledger.md</code>.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>read the evaluation of a SLAM paper against a fixed protocol, with a page for every item and a list of what the paper leaves unsaid</li>
+<li>run the authors’ code several times on the paper’s data and report the spread, not one number</li>
+<li>score the runs with the paper’s own alignment and check the scorer against an independent one</li>
+<li>write a reproduction report that names the cause of every mismatch, and say what a reader should believe</li>
+</ul>
+</div>
+</div>
+<section id="a-number-is-the-end-of-a-pipeline" class="level2 page-columns page-full" data-number="15.1">
+<h2 data-number="15.1" class="anchored" data-anchor-id="a-number-is-the-end-of-a-pipeline"><span class="header-section-number">15.1</span> A number is the end of a pipeline</h2>
+<p>A row of a results table looks like a property of a method. It is the last output of a pipeline with many settings: a code version, a configuration file, a subset of the data, a ground truth, a rule for pairing samples, an alignment, a statistic over several runs, and a machine. Change any of them and the number moves. Reading a paper well means reading that pipeline back out of the text, and noticing which settings the text does not give.</p>
+<p>This chapter does it once, in full, on a number that many SLAM papers compare against: the accuracy of ORB-SLAM3 on the EuRoC sequences V2_01, V2_02 and V2_03 <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;12)</span>. The authors published their code <span class="citation" data-cites="orbslam3code">(<a href="../../references.html#ref-orbslam3code" role="doc-biblioref">Campos et al. 2021a</a>)</span>, the data are public, and chapter 02 gave us a scorer we have already checked. If a number can be reproduced anywhere, it is here.</p>
+<div class="no-row-height column-margin column-container"></div><p>The protocol is fixed before reading, so that the reader looks for each item rather than for whatever the paper chooses to show:</p>
+<ol type="1">
+<li>Problem: what the method claims to solve, in one sentence</li>
+<li>Assumptions: what must hold for it to work (sensors, calibration, motion, initialisation)</li>
+<li>Data: which sequences, which part of each, which ground truth</li>
+<li>Metric and alignment: the error measure, how samples are paired, which transform is removed before scoring</li>
+<li>Baseline: what the number is compared with, and whether the comparison used the same protocol</li>
+<li>Claimed number: the value, its unit, and whether it is one run, a mean or a median</li>
+<li>Runs: how many, and what happens to a run that fails</li>
+<li>Hardware: the machine, because a real-time system does different work on a slower one</li>
+<li>Failure condition: where the authors say the method breaks</li>
+</ol>
+</section>
+<section id="sec-orbslam3-protocol" class="level2 page-columns page-full" data-number="15.2">
+<h2 data-number="15.2" class="anchored" data-anchor-id="sec-orbslam3-protocol"><span class="header-section-number">15.2</span> The protocol applied to ORB-SLAM3</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>What the paper says</th>
+<th>What it leaves open</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Problem</td>
+<td>Visual, visual-inertial and multi-map SLAM with monocular, stereo and RGB-D cameras; stereo-inertial reaches 3.5 cm on EuRoC on average <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;2)</span></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Assumptions</td>
+<td>A stereo rig is two cameras with a constant SE(3) between them <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;6)</span>; IMU biases follow a random walk and IMU data are preintegrated between frames (pdf p.&nbsp;6); stereo-inertial initialisation fixes the scale to one, and visual-inertial BA runs 5 and 15 s after it (pdf p.&nbsp;8)</td>
+<td>What the system does before it initialises</td>
+</tr>
+<tr class="odd">
+<td>Data</td>
+<td>All 11 EuRoC sequences, single session, four sensor configurations (pdf p.&nbsp;11)</td>
+<td>Whether any frames are cut; the code’s timestamp files answer it</td>
+</tr>
+<tr class="even">
+<td>Metric and alignment</td>
+<td>RMS ATE as in [81], which is Sturm et al.&nbsp;(pdf pp.&nbsp;11, 17); SE(3) alignment in every configuration except pure monocular, which uses Sim(3); scale error as the distance of the Sim(3) scale from 1 (pdf p.&nbsp;11); all frames, against the processed ground truth (pdf p.&nbsp;12)</td>
+<td>The maximum time difference for pairing; how lost frames count</td>
+</tr>
+<tr class="odd">
+<td>Baseline</td>
+<td>VINS-Fusion, BASALT and Kimera for stereo-inertial (pdf p.&nbsp;12)</td>
+<td>Footnotes mark numbers taken with raw ground truth, with keyframes only, from a third paper, or run by the authors themselves (pdf p.&nbsp;12): one table, several protocols</td>
+</tr>
+<tr class="even">
+<td>Claimed number</td>
+<td>0.032, 0.014, 0.024 m on V2_01, V2_02, V2_03, stereo-inertial; scale error 1.1, 0.2, 0.2 % (pdf p.&nbsp;12)</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Runs</td>
+<td>Median of 10 executions (pdf p.&nbsp;11), each shown as a coloured square in their Fig. 4</td>
+<td>How a failed execution enters the median</td>
+</tr>
+<tr class="even">
+<td>Hardware</td>
+<td>Intel Core i7-7700, 3.6 GHz, 32 GB, CPU only (pdf p.&nbsp;11)</td>
+<td>Operating system, compiler, library versions</td>
+</tr>
+<tr class="odd">
+<td>Failure condition</td>
+<td>Low-texture scenes are the main failure case (pdf p.&nbsp;15); after 5 s without visual tracking a new map is started (pdf p.&nbsp;8); BASALT could not finish V2_03, where frames of one camera are missing (pdf p.&nbsp;11)</td>
+<td>Which map the saved trajectory contains when there is more than one</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"></div><p>Two entries deserve a closer look before any code runs.</p>
+<p>The alignment is SE(3) for the visual-inertial runs. <a href="../../chapters/02-scoring/index.html">Chapter 02</a> argued that a camera with an IMU observes roll and pitch, so only yaw and translation should be removed. SE(3) removes two more degrees of freedom and can only lower the error. The paper’s choice is stated plainly, so the reproduction uses it, and the lab also reports the 4-DoF number to show what the choice is worth.</p>
+<p>The code that produced Table II is not the code one downloads. The arXiv version of the paper is dated 23 April 2021; the repository’s first stable release, V1.0, is dated 22 December 2021, and its changelog lists a new calibration file format, a switch from OpenCV to Eigen matrices that made tracking 16 % faster “w.r.t. times reported in the ORB-SLAM3 paper”, and “several bugs” fixed <span class="citation" data-cites="orbslam3code">(<a href="../../references.html#ref-orbslam3code" role="doc-biblioref">Campos et al. 2021a</a>)</span>. A reproduction with V1.0 tests a close relative of the published system.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-orbslam3code" class="csl-entry" role="listitem">
+Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, and Juan D. Tardós. 2021a. <em><span>ORB-SLAM3</span> V1.0 Source Code, Commit 4452a3c</em>. <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a>.
+</div></div></section>
+<section id="what-the-code-says-that-the-paper-does-not" class="level2" data-number="15.3">
+<h2 data-number="15.3" class="anchored" data-anchor-id="what-the-code-says-that-the-paper-does-not"><span class="header-section-number">15.3</span> What the code says that the paper does not</h2>
+<p>Reading the authors’ code is part of reading the paper. Four things in ORB-SLAM3 V1.0 (commit 4452a3c) change how the number should be read.</p>
+<p>The saved trajectory holds only one map. <code>System::SaveTrajectoryEuRoC</code> finds the map with the most keyframes and writes every frame whose reference keyframe belongs to it, skipping frames marked lost. If a run loses tracking and starts a second map that is never merged, the frames of the smaller map are not in the file, and an ATE over “all the frames in the trajectory” quietly becomes an ATE over the frames that survived. The lab therefore counts the pairs against the frames given and treats a run with fewer than 90 % of them as failed.</p>
+<p>The stereo-inertial system waits for motion. Before it creates a map, <code>Tracking::StereoInitialization</code> requires the mean acceleration between two frames to change by 0.5 m/s² (<code>src/Tracking.cc</code>, line 2347), and it prints “not enough acceleration” for every frame it skips. On V2_01 the vehicle sits still for 4.3 s, and those frames have no estimate. The paper does not mention this.</p>
+<p>The file’s frame is not the estimator’s frame. <code>SaveTrajectoryEuRoC</code> writes each pose relative to the IMU body frame of the first keyframe, so the first pose in the file is the identity and the gravity direction the estimator knew is gone. The keyframe file, written by a different function, keeps the gravity-aligned world. This decides which alignments are even possible, as the lab shows in <a href="#sec-yaw-trap" class="quarto-xref"><span>Section 15.6.2</span></a>.</p>
+<p>The evaluation script in the repository (<code>evaluation/evaluate_ate_scale.py</code>) is Python 2. It aligns with Horn’s method, prints the SE(3) ATE, the scale and the Sim(3) ATE, and pairs samples within 20 ms by default, while its own help text says 10 ms. Its ground-truth file <code>evaluation/Ground_truth/EuRoC_imu/V2_GT.txt</code> is the three <code>state_groundtruth_estimate0</code> files of the V2 sequences one after another, which settles what “processed GT” means.</p>
+</section>
+<section id="getting-the-code-to-run" class="level2" data-number="15.4">
+<h2 data-number="15.4" class="anchored" data-anchor-id="getting-the-code-to-run"><span class="header-section-number">15.4</span> Getting the code to run</h2>
+<p>The authors’ build did not work on this machine, and the way it failed is worth knowing, because the same thing will happen to any reader with a current Linux. The copy of the repository on disk had never been built: its <code>lib/</code> was empty. Run unchanged on a copy, the authors’ <code>build.sh</code> stopped in a Pangolin 0.9.3 header that needs C++14, because ORB-SLAM3’s <code>CMakeLists.txt</code> forces C++11. Compiling as C++17 failed in <code>LoopClosing.cc</code>, which increments a <code>bool</code>. Compiling ORB-SLAM3 as C++14 built, and every run then aborted at the first map with “double free or corruption”.</p>
+<p>A backtrace put the abort in g2o, freeing an edge inside <code>Optimizer::PoseOptimization</code>. The cause was in the build flags: g2o’s own CMake file sets no language standard, so g++ 11 compiled it as C++17, its default, while ORB-SLAM3 was C++14. Eigen allocates its aligned objects differently under the two standards, and an object allocated by one library was freed by the other. On the authors’ Ubuntu 18.04 the compiler’s default was C++14 and the two sides agreed. With every part built as C++14 the runs complete. No source file was changed; the build script with the history of each attempt is in <code>$SLAM_EXTRA/orbslam3_runs/src/build_ch35.sh</code>, and <code>ledger.md</code> keeps the record.</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>A reproduction starts with an audit of what you inherit
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The brief for this chapter said a built ORB-SLAM3 and an earlier KITTI 00 run were on disk. Neither held up. The build had never produced a library, and the KITTI “trajectory” had the same rotation at every pose and one constant step between poses, nothing like a car’s drive; <code>ledger.md</code> has the numbers. Ten seconds with <code>ls</code> and one plot found both.</p>
+</div>
+</div>
+</section>
+<section id="the-runs" class="level2 page-columns page-full" data-number="15.5">
+<h2 data-number="15.5" class="anchored" data-anchor-id="the-runs"><span class="header-section-number">15.5</span> The runs</h2>
+<p><code>run_orbslam3.py</code> runs the authors’ example binary <code>stereo_inertial_euroc</code> with their <code>Examples/Stereo-Inertial/EuRoC.yaml</code> and their timestamp files, 10 times per sequence, three runs at a time. The settings file asks for 1,200 ORB features per image, which matches the paper’s timing table for stereo-inertial V2_02 <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;15)</span>. The example sleeps between frames so that it never runs faster than the camera, so a run takes about as long as the sequence. The machine is a 13th Gen Intel(R) Core(TM) i9-13980HX shared with other work: the one-minute load average during the runs had a median of 24 on 32 hardware threads. For a few minutes near the end of the stereo-inertial set, the smoke runs of the other two modes ran beside them. The paper used a 4-core desktop, and says nothing about what else ran on it.</p>
+<div class="no-row-height column-margin column-container"></div><p>The smoke test came first: the same binary and settings, 10 runs on the first 600 frames of V2_01, scored by the same <code>validate.py</code>. Its criteria were written before the first run. The first attempt failed outright (every run aborted, the build problem above). The second left one check failed: every run “failed” the 90 % coverage rule with 89.4 % of the frames. A test found why. Each file starts exactly at the first frame after the initialisation wait and is complete from there. A 4.3 s wait is a large share of a 30 s prefix and a small one of a whole sequence, where the coverage of V2_01 was 97.3 %. The rule was not changed. The smoke result keeps check RS open, and a post hoc check records what the test found. The median smoke ATE over the scored frames was 14.1 mm.</p>
+</section>
+<section id="scoring-as-the-paper-did" class="level2 page-columns page-full" data-number="15.6">
+<h2 data-number="15.6" class="anchored" data-anchor-id="scoring-as-the-paper-did"><span class="header-section-number">15.6</span> Scoring as the paper did</h2>
+<p><code>slamkit.repro</code> adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a per-run score, and the verdict rule.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/repro.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score(t_gt, T_gt, t_est, T_est, mode<span class="op">=</span><span class="st">"se3"</span>, max_dt<span class="op">=</span><span class="fl">0.01</span>, offset<span class="op">=</span><span class="fl">0.0</span>):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""ATE RMSE of one run after pairing by time and aligning with `mode` (see slamkit.eval.align).</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns a dict: ate (m), pairs, scale (the Sim(3) scale c, also when mode is not sim3), errors, indices."""</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> ev.associate(t_gt, t_est, max_dt, offset)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    A, _ <span class="op">=</span> ev.align(T_gt[i], T_est[j], mode)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    e, rmse <span class="op">=</span> ev.ate(T_gt[i], A)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> ev.umeyama(T_est[j, :<span class="dv">3</span>, <span class="dv">3</span>], T_gt[i, :<span class="dv">3</span>, <span class="dv">3</span>])[<span class="dv">0</span>]</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"ate"</span>: rmse, <span class="st">"pairs"</span>: <span class="bu">len</span>(i), <span class="st">"scale"</span>: c, <span class="st">"errors"</span>: e, <span class="st">"i_gt"</span>: i, <span class="st">"i_est"</span>: j}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The reader has one trap. ORB-SLAM3 writes the quaternion scalar-last, <code>qx qy qz qw</code>, the order of the TUM tools; EuRoC’s own csv files put <code>w</code> first. Read in the wrong order, every rotation is wrong and ATE does not notice at all, because it uses positions only; a rotation error does, and <code>exercise.py</code> prints one. <code>tests/test_repro.py</code> checks the reader on a quaternion whose matrix is known by hand.</p>
+<p>Each item of the protocol becomes a check in <code>validate.py</code>:</p>
+<ul>
+<li>the ground truth <code>slamkit</code> reads is the authors’ own: all 60 runs are scored against <code>state_groundtruth_estimate0</code>, and every row of it matches a row of the repository’s <code>V2_GT.txt</code> exactly</li>
+<li>evo, a scorer written independently of <code>slamkit</code>, reads the same files with its own readers, pairs within 10 ms and aligns with its own Umeyama; on the 50 of 60 files without repeated timestamps the largest difference in ATE is 1e-15 m with the same number of pairs, and on the other files the two disagree by up to 6e-02 m, for a reason found below</li>
+<li>pairing within 10 ms cannot change the result: the camera runs at 20 Hz and the ground truth at 200 Hz, so every frame has a ground-truth sample within 2.5 ms</li>
+</ul>
+<section id="sec-clock-35" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-clock-35">The clock offset from chapter 02</h3>
+<p><a href="../../chapters/02-scoring/index.html#sec-euroc-clock">Chapter 02</a> found the raw Vicon timestamps of V2_01 about 0.2 s away from the ground-truth file. That finding predicts two things here. Against the processed ground truth, which shares the IMU’s clock, the best pairing offset should be near zero; the check allowed ±10 ms. Against the raw Vicon poses, the ATE should grow.</p>
+<p>Both held. Scanning the offset from −100 to +100 ms in 5 ms steps puts the minimum at -10, -5 and -10 ms for the three sequences (<a href="#fig-clock" class="quarto-xref">Figure&nbsp;<span>15.1</span></a>). All three lean the same way, which hints at a small offset between the camera and the IMU clock, but it buys little: on V2_03 the ATE goes from 36.6 mm at zero to 35.7 mm at the minimum, and the scan’s resolution is the ground truth’s 5 ms spacing, the same lesson as chapter 02’s plateau. The paper’s number does not depend on this.</p>
+<p>The choice of ground truth does. Scored against the raw Vicon poses moved to the body frame, the median V2_01 run has an ATE of 84.1 mm instead of 37.0 mm. Table II marks two rows, the older ORB-SLAM and ORB-SLAM-VI, as scored against raw ground truth <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;12)</span>. A shift of 47 mm is larger than the whole spread of the four stereo-inertial systems on V2_01 in that table, 30 to 70 mm.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-clock" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-clock-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/clock-scan.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-clock-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.1: RMS ATE of the median stereo-inertial run of each sequence against the offset added to its timestamps before pairing. The minimum is near zero on all three; the steps are 5 ms, the ground truth’s sample spacing.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-yaw-trap" class="level3">
+<h3 class="anchored" data-anchor-id="sec-yaw-trap">The alignment the file allows</h3>
+<p>The paper’s SE(3) alignment for stereo-inertial runs turns out to be forced by the file, not only chosen. Aligned with yaw and translation alone, as chapter 02 recommends for a camera with an IMU, the median V2_02 run scores 2879.3 mm instead of 13.9 mm. Nothing is wrong with the estimate. Its first pose in <code>f_traj.txt</code> is the identity, because the file is written in the IMU body frame of the first keyframe, and in EuRoC that frame’s z axis is 109.5° from the vertical, according to the ground truth. The SE(3) alignment rotation has a tilt of 110.0°: it is undoing the body’s tilt, which no rotation about the vertical can do.</p>
+<p>The keyframe file of the same run, <code>kf_traj.txt</code>, keeps the gravity-aligned world, and there the 4-DoF alignment works: 17.4 mm with yaw only against 12.9 mm with SE(3), over 117 keyframes. That difference is what SE(3) removes beyond what the sensor allows, and it is of the same order as the differences Table II is used to rank.</p>
+<div id="tbl-align" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-align-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;15.1: The same runs under other alignments. The first row is the median over runs; the others are for the median run. Sim(3) is lower than SE(3) because it also absorbs the scale error, which on V2_01 is above 1 %.
+</figcaption>
+<div aria-describedby="tbl-align-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 26%">
+<col style="width: 26%">
+<col style="width: 26%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Median run, stereo-inertial</th>
+<th style="text-align: right;">V2_01</th>
+<th style="text-align: right;">V2_02</th>
+<th style="text-align: right;">V2_03</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SE(3), the paper’s choice (mm)</td>
+<td style="text-align: right;"><p>37.4</p></td>
+<td style="text-align: right;"><p>13.9</p></td>
+<td style="text-align: right;"><p>37.1</p></td>
+</tr>
+<tr class="even">
+<td>Sim(3) (mm)</td>
+<td style="text-align: right;"><p>25.9</p></td>
+<td style="text-align: right;"><p>13.0</p></td>
+<td style="text-align: right;"><p>36.6</p></td>
+</tr>
+<tr class="odd">
+<td>keyframe file, SE(3) (mm)</td>
+<td style="text-align: right;"><p>36.2</p></td>
+<td style="text-align: right;"><p>12.9</p></td>
+<td style="text-align: right;"><p>38.6</p></td>
+</tr>
+<tr class="even">
+<td>keyframe file, yaw only (mm)</td>
+<td style="text-align: right;"><p>44.1</p></td>
+<td style="text-align: right;"><p>17.4</p></td>
+<td style="text-align: right;"><p>40.6</p></td>
+</tr>
+<tr class="odd">
+<td>frame file, yaw only (mm)</td>
+<td style="text-align: right;"><p>2717.5</p></td>
+<td style="text-align: right;"><p>2879.3</p></td>
+<td style="text-align: right;"><p>2637.0</p></td>
+</tr>
+<tr class="even">
+<td>scale error, ours, median of runs (%)</td>
+<td style="text-align: right;"><p>1.18</p></td>
+<td style="text-align: right;"><p>0.23</p></td>
+<td style="text-align: right;"><p>0.13</p></td>
+</tr>
+<tr class="odd">
+<td>scale error, Table II (%)</td>
+<td style="text-align: right;"><p>1.1</p></td>
+<td style="text-align: right;"><p>0.2</p></td>
+<td style="text-align: right;"><p>0.2</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Our median scale errors differ from Table II’s by at most 0.08 percentage points, on values the table rounds to 0.1, so the stereo-inertial scale reproduces.</p>
+</section>
+</section>
+<section id="the-reproduction" class="level2 page-columns page-full" data-number="15.7">
+<h2 data-number="15.7" class="anchored" data-anchor-id="the-reproduction"><span class="header-section-number">15.7</span> The reproduction</h2>
+<p><a href="#fig-per-run" class="quarto-xref">Figure&nbsp;<span>15.2</span></a> shows every run against the paper’s value, and <a href="#tbl-verdict" class="quarto-xref">Table&nbsp;<span>15.2</span></a> applies the rule written in <code>validate.py</code> before the first run: the paper’s value must lie inside the range of our runs, and our median must be within a factor 1.5 of it. With 10 runs, the chance that all of them fall on one side of their own true median is 0.2 %, so a paper value outside the range is evidence of a different distribution; the factor asks whether the difference matters.</p>
+<div id="fig-per-run" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-per-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/per-run-ate.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-per-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.2: RMS ATE of every run after SE(3) alignment, against the value in Table II (dashed). The solid tick is our median. Stereo-inertial has 10 runs per sequence, the other two modes 5.
+</figcaption>
+</figure>
+</div>
+<div id="tbl-verdict" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-verdict-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;15.2: The pre-registered verdict for every mode and sequence that was run. Ratio is our median over the paper’s value.
+</figcaption>
+<div aria-describedby="tbl-verdict-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Mode</th>
+<th>Sequence</th>
+<th style="text-align: right;">Table II (mm)</th>
+<th style="text-align: right;">our median (mm)</th>
+<th style="text-align: right;">our range (mm)</th>
+<th style="text-align: right;">ratio</th>
+<th style="text-align: center;">paper inside range</th>
+<th style="text-align: center;">within 1.5×</th>
+<th>verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>stereo-inertial</td>
+<td>V2_01</td>
+<td style="text-align: right;"><p>32</p></td>
+<td style="text-align: right;"><p>37.4</p></td>
+<td style="text-align: right;">28.1 to 40.3</td>
+<td style="text-align: right;"><p>1.17</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td><p>reproduced</p></td>
+</tr>
+<tr class="even">
+<td>stereo-inertial</td>
+<td>V2_02</td>
+<td style="text-align: right;"><p>14</p></td>
+<td style="text-align: right;"><p>13.9</p></td>
+<td style="text-align: right;">11.7 to 43.6</td>
+<td style="text-align: right;"><p>0.99</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td><p>reproduced</p></td>
+</tr>
+<tr class="odd">
+<td>stereo-inertial</td>
+<td>V2_03</td>
+<td style="text-align: right;"><p>24</p></td>
+<td style="text-align: right;"><p>37.1</p></td>
+<td style="text-align: right;">18.8 to 258.6</td>
+<td style="text-align: right;"><p>1.55</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td><p>not reproduced</p></td>
+</tr>
+<tr class="even">
+<td>monocular-inertial</td>
+<td>V2_01</td>
+<td style="text-align: right;"><p>42</p></td>
+<td style="text-align: right;"><p>51.1</p></td>
+<td style="text-align: right;">43.9 to 59.8</td>
+<td style="text-align: right;"><p>1.22</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td><p>not reproduced</p></td>
+</tr>
+<tr class="odd">
+<td>monocular-inertial</td>
+<td>V2_02</td>
+<td style="text-align: right;"><p>21</p></td>
+<td style="text-align: right;"><p>20.1</p></td>
+<td style="text-align: right;">18.0 to 20.2</td>
+<td style="text-align: right;"><p>0.96</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td><p>reproduced</p></td>
+</tr>
+<tr class="even">
+<td>monocular-inertial</td>
+<td>V2_03</td>
+<td style="text-align: right;"><p>27</p></td>
+<td style="text-align: right;"><p>32.4</p></td>
+<td style="text-align: right;">18.6 to 127.0</td>
+<td style="text-align: right;"><p>1.20</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td><p>reproduced</p></td>
+</tr>
+<tr class="odd">
+<td>stereo</td>
+<td>V2_01</td>
+<td style="text-align: right;"><p>41</p></td>
+<td style="text-align: right;"><p>57.4</p></td>
+<td style="text-align: right;">31.9 to 72.3</td>
+<td style="text-align: right;"><p>1.40</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td style="text-align: center;"><p>yes</p></td>
+<td><p>reproduced</p></td>
+</tr>
+<tr class="even">
+<td>stereo</td>
+<td>V2_02</td>
+<td style="text-align: right;"><p>28</p></td>
+<td style="text-align: right;"><p>63.6</p></td>
+<td style="text-align: right;">42.0 to 123.4</td>
+<td style="text-align: right;"><p>2.27</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td><p>not reproduced</p></td>
+</tr>
+<tr class="odd">
+<td>stereo</td>
+<td>V2_03</td>
+<td style="text-align: right;"><p>521</p></td>
+<td style="text-align: right;"><p>failed</p></td>
+<td style="text-align: right;">- to -</td>
+<td style="text-align: right;"><p>-</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td><p>not reproduced</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The individual runs are in <a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>15.3</span></a>, with two quantities from the logs: how many loop closures each run accepted, and the largest position error in its first 15 s, before the visual-inertial BAs the paper schedules at 5 and 15 s after initialisation have run <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;8)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><div id="tbl-runs" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-runs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;15.3: The stereo-inertial runs. Every stereo-inertial run kept a single map.
+</figcaption>
+<div aria-describedby="tbl-runs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sequence</th>
+<th>ATE of each run, in run order (mm)</th>
+<th>loops accepted</th>
+<th>largest error in the first 15 s (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V2_01</td>
+<td><p>37.9, 38.1, 33.0, 28.1, 40.3, 37.8, 38.1, 34.9, 32.3, 37.0</p></td>
+<td><p>0, 0, 0, 0, 0, 0, 0, 0, 0, 0</p></td>
+<td><p>82, 76, 67, 48, 85, 75, 86, 67, 68, 78</p></td>
+</tr>
+<tr class="even">
+<td>V2_02</td>
+<td><p>12.8, 13.1, 14.6, 13.7, 14.8, 23.5, 43.6, 12.9, 14.1, 11.7</p></td>
+<td><p>1, 1, 1, 1, 1, 1, 1, 1, 1, 1</p></td>
+<td><p>39, 50, 45, 35, 53, 88, 158, 46, 57, 41</p></td>
+</tr>
+<tr class="odd">
+<td>V2_03</td>
+<td><p>42.9, 19.8, 18.8, 23.9, 46.1, 36.6, 258.6, 97.8, 34.3, 37.6</p></td>
+<td><p>1, 1, 1, 1, 1, 1, 1, 1, 1, 1</p></td>
+<td><p>61, 62, 48, 57, 82, 87, 558, 228, 65, 70</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>V2_02 reproduces as closely as Table II’s 1 mm rounding allows (<a href="#fig-overlay" class="quarto-xref">Figure&nbsp;<span>15.3</span></a>). V2_01 reproduces under the rule, with our median 1.17 times the paper’s; every one of our runs lies between 28.1 and 40.3 mm. Part of the excess comes from the start: with the first 15 s of each run left out of the score, the V2_01 median is 28.8 mm.</p>
+<div id="fig-overlay" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-overlay-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/overlay.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-overlay-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.3: The median stereo-inertial V2_02 run (run 3, the file <code>exercise.py</code> reads) after SE(3) alignment. Left: seen from above, over the ground truth. Right: its position error over time; the largest errors come in the first 30 s.
+</figcaption>
+</figure>
+</div>
+<p>V2_03 does not reproduce: our median is 1.55 times the paper’s 24 mm, just past the factor 1.5. The paper’s value is inside our range, but the range runs from 18.8 to 258.6 mm, and that width is itself a finding. Three causes were tested.</p>
+<p>The two worst runs went wrong early: their largest errors come within the first 15 s (<a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>15.3</span></a>). The damage stays in the map. With the first 15 s of every run left out of the score, the runs score 42.7, 19.6, 18.0, 24.2, 46.2, 35.6, 220.2, 82.9, 35.3, 36.9 mm, and the median barely moves, to 36.3 mm. A poor start explains the tail, not the median. Loop closure does not separate the runs either: every V2_03 run accepted exactly one loop and rejected a varying number. Those rejections come from a test the paper describes as “pitch and roll angles below a threshold” <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;9)</span>; the code sets it at 0.008 rad, under half a degree (<code>src/LoopClosing.cc</code>, line 240), a number the paper does not give.</p>
+<div class="no-row-height column-margin column-container"></div><p>The third test asked whether running three copies at a time on a shared machine was the cause. Five more V2_03 runs, one at a time, were scored with the rule written before they ran: their median falls to 36 mm or less (22.6 mm; runs 19.1, 36.9, 26.5, 20.8, 22.6), below the paper’s factor 1.5 and close to its 24 mm. That points at load, but it does not settle it. Five runs can only show which of the two clusters of <a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>15.3</span></a> is the majority, as <code>validate.py</code> states beside the rule, and a rank test of the five serial runs against the ten parallel ones gives a one-sided p of 0.08, a test chosen after the result was seen. The verdict on V2_03 stays the one the pre-registered rule gave to the ten runs. What the result does show is that “hardware” in a real-time system includes what else the machine is doing, and the paper reports only the processor <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;11)</span>.</p>
+<p>The causes that were not tested are the code version, the machine, and the timestamp file. The repository has two for V2_03, <code>V203.txt</code> and <code>V203_2.txt</code>, the second starting later in the sequence, and nothing in the paper or the repository says which one Table II used. The <code>euroc_examples.sh</code> script the README tells the reader to run, which would answer it, is not in commit 4452a3c.</p>
+<section id="monocular-inertial-and-stereo" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="monocular-inertial-and-stereo">Monocular-inertial and stereo</h3>
+<p>Both modes ran 5 times per sequence with the authors’ settings, through copies of their example programs that differ in one argument, the viewer switched off (the stereo-inertial example already has it off). Five runs make the range condition stricter than it looks: with a tight spread, the paper’s value can fall just outside it while our median agrees within a few millimetres.</p>
+<p>Monocular-inertial reproduces on V2_02 and V2_03 and fails on V2_01, where the paper’s 42 mm lies below all five of our runs (53.3, 43.9, 59.8, 51.1, 50.5 mm). One V2_02 run discarded its first map and initialised again later, which left too few frames in the file; it counts as failed, as the worst of the five, and the median still reproduces.</p>
+<p>Pure stereo is the weakest. On V2_01 it passes the rule with a ratio of 1.40. On V2_02 our median is 2.27 times the paper’s and every run lies above it. On V2_03 every run lost tracking and started new maps (up to 3), and no file kept 90 % of the frames (median coverage 85.0 %), so all five count as failed. Scored over the frames that are in the files, their ATEs are 1008, 574, 888, 341, 349 mm, a range that contains the paper’s 521 mm. The paper says the stereo system solves V2_03 “in most executions” by starting new maps <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;11)</span>; its number is most likely an ATE over a partial trajectory too, which our rule refuses to count as a success.</p>
+<div class="no-row-height column-margin column-container"></div><p>The stereo files also broke two of our own checks. When stereo tracking fails, ORB-SLAM3 repeats the last pose with the last timestamp for each untracked frame (<code>src/Tracking.cc</code>, lines 2313 to 2317), up to 130 repeated rows in one file. Check F1 caught them. evo pairs every copy and <code>slamkit</code> pairs each ground-truth sample once, so the two scorers disagreed (check E1). The test of that cause: with the repeated rows dropped from those files, evo and <code>slamkit</code> differ by at most 7e-16 m with the same number of pairs, and the authors’ own script, which reads the file into a dictionary keyed by time, keeps one copy as <code>slamkit</code> does. The left-camera ground truth in the repository has its own surprise: its positions match ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera’s position in the world (check G2). ATE never looks at rotations, so the authors’ numbers are unaffected; a reader computing rotation errors from that file would not be.</p>
+</section>
+</section>
+<section id="reproduction-report" class="level2 page-columns page-full" data-number="15.8">
+<h2 data-number="15.8" class="anchored" data-anchor-id="reproduction-report"><span class="header-section-number">15.8</span> Reproduction report</h2>
+<p>This is the report a reader would file, in the order a reader of the paper needs it.</p>
+<p>What was reproduced. With the authors’ V1.0 code, their settings files and timestamp files, their alignment and their ground truth, the stereo-inertial accuracy on V2_01 and V2_02 matches Table II under a rule written before the runs, and so does the scale error on all three sequences. The scorer agrees with evo to 1e-15 m wherever the file has no repeated rows, and the ground truth is byte-for-byte the authors’ evaluation file.</p>
+<p>What was not. The stereo-inertial V2_03 median is 1.55 times the paper’s, outside the pre-registered factor, with a tail of runs far worse than the table suggests; five runs made one at a time had a median of 22.6 mm, which points at machine load without proving it. Monocular-inertial V2_01 and stereo V2_02 do not reproduce, for causes not tested here. Stereo V2_03 cannot be reproduced under a rule that requires a run to cover 90 % of its frames, because no run did.</p>
+<p>What the paper does not let a reader check. How a failed or partial run enters the median; that the file holds only the largest map and starts after a motion-triggered wait of several seconds; the pairing tolerance; the loop-closure gravity threshold; which of two timestamp files was used on V2_03; and the compiler, which on a current Linux decides whether the program runs at all.</p>
+<p>What a reader should believe afterwards. The V2_01 and V2_02 stereo-inertial numbers describe what the released code does, within a few millimetres, on a different machine. The V2_03 number is a median of a wide distribution whose tail reaches 7 times the median; 2 of our 10 runs scored more than twice the paper’s value, and the table gives no hint of such runs (its Fig. 4 shows the ten runs only as colours on a 0 to 0.5 m scale, <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;11)</span>). Differences of a few millimetres between systems in Table II are below what this protocol can resolve: the alignment choice alone moves the V2_02 keyframes from 12.9 to 17.4 mm, and the ground-truth choice moves V2_01 by 47 mm.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-campos2021orbslam3" class="csl-entry" role="listitem">
+Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, and Juan D. Tardós. 2021b. <span>‘<span>ORB-SLAM3</span>: An Accurate Open-Source Library for Visual, Visual-Inertial and Multi-Map <span>SLAM</span>’</span>. <em>IEEE Transactions on Robotics</em> 37 (6): 1874–90. <a href="https://doi.org/10.1109/TRO.2021.3075644">https://doi.org/10.1109/TRO.2021.3075644</a>.
+</div></div></section>
+<section id="lab" class="level2" data-number="15.9">
+<h2 data-number="15.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">15.9</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/run_orbslam3.py <span class="at">--mode</span> si <span class="at">--runs</span> 10 <span class="at">--jobs</span> 3 <span class="at">--smoke</span>   <span class="co"># about 3 minutes</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/validate.py <span class="at">--smoke</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/run_orbslam3.py <span class="at">--mode</span> si <span class="at">--runs</span> 10 <span class="at">--jobs</span> 3           <span class="co"># about 25 minutes</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/validate.py</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_repro.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The runs need an ORB-SLAM3 build; <code>ORBSLAM3_DIR</code> points to it (default <code>$SLAM_EXTRA/orbslam3_runs/src/ORB_SLAM3</code>). <code>validate.py</code> only scores, so once the runs exist it finishes in about a minute. Status: open failed checks: G2, F1, E1, P-YAW, R-si_v203, R-st_v202, R-st_v203, R-mi_v201.</p>
+<p>Every check was written in <code>validate.py</code> before the run it tests; the ones marked post hoc were written after a smoke result and say so in their names.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>What is compared</th>
+<th>Independent answer</th>
+<th>Threshold</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>G1</td>
+<td>ground truth read by <code>slamkit</code></td>
+<td>the authors’ <code>V2_GT.txt</code></td>
+<td>every row, 1e-6</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>F1</td>
+<td>rows, columns and timestamps of every file</td>
+<td>the timestamp files given to the program</td>
+<td>8 columns, 1 µs, increasing</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="odd">
+<td>E1</td>
+<td>SE(3) ATE of every run</td>
+<td>evo 1.38 on the same files</td>
+<td>1e-6 m, same pairs</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="even">
+<td>A1</td>
+<td>ATE under sim3, se3, yaw, none</td>
+<td>nesting of the four models</td>
+<td>non-decreasing</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>T1</td>
+<td>best pairing offset, median run</td>
+<td>chapter 02: shared clock</td>
+<td>within ±10 ms</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>V1</td>
+<td>ATE against raw Vicon</td>
+<td>chapter 02: Vicon is 72.0 mm off</td>
+<td>more than 1.5 ×</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>G2</td>
+<td>left-camera ground truth for stereo</td>
+<td>the authors’ <code>EuRoC_left_cam</code> files</td>
+<td>1 mm, 0.1°</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="even">
+<td>P-YAW (post hoc)</td>
+<td>alignment tilt and first pose</td>
+<td>ground-truth body tilt</td>
+<td>2°, identity to 1e-6</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="odd">
+<td>R</td>
+<td>median and range of runs per mode and sequence</td>
+<td>Table II</td>
+<td>inside range, factor 1.5</td>
+<td>see <a href="#tbl-verdict" class="quarto-xref">Table&nbsp;<span>15.2</span></a></td>
+</tr>
+</tbody>
+</table>
+<p>The smoke run (10 stereo-inertial and 5 runs of each other mode on the first 600 frames of V2_01) left G2, RS si_v201, RS mi_v201 open, each explained where it occurs; <code>ledger.md</code> has every entry.</p>
+<section id="your-turn-exercise.py" class="level3">
+<h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
+<p><code>data/orbslam3_si_V2_02.txt</code> is run 3 of the stereo-inertial V2_02 runs, the median one, exactly as ORB-SLAM3 wrote it. <code>exercise.py</code> has three functions to fill in, one per protocol item that touches the file: reading it (units and quaternion order), pairing it with the ground truth, and aligning it the way the paper says. Run it and it prints your numbers beside the book’s: 2262 pairs, an ATE of 0.013668 m, a Sim(3) scale of 1.001990, and a median rotation error of 0.832° after alignment. If your ATE is near 2.879279 m you chose the 4-DoF alignment; if your pairs are zero, look at the time unit; if only the rotation error is off, look at the quaternion order.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="15.10">
+<h2 data-number="15.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">15.10</span> Exercises</h2>
+<ol type="1">
+<li>Before running anything: the paper’s V2_02 number is 14 mm, reported to 1 mm. How large a difference between two medians of 10 runs could Table II resolve, and how large a difference could your own 10 runs resolve, given their spread?</li>
+<li>Score the keyframe file <code>kf_traj.txt</code> of the same V2_02 run with SE(3) and with yaw-only alignment. Predict both numbers from <a href="#sec-yaw-trap" class="quarto-xref"><span>Section 15.6.2</span></a> first. Table II’s footnote 3 marks rows scored on keyframes: which way does that bias them?</li>
+<li>Pick one baseline row of Table II with a footnote. Write the protocol items its number was produced under, and decide whether it can be compared with the ORB-SLAM3 row at all</li>
+<li>Run one sequence with three runs at a time and with one run at a time. Does the median move by more than the spread? What does that say about “hardware” as a protocol item for a real-time system?</li>
+<li>Apply the protocol of <a href="#sec-orbslam3-protocol" class="quarto-xref"><span>Section 15.2</span></a> to the KITTI odometry table of a paper you use. Which item is missing most often?</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/30-semantic-maps/index.html" class="pagination-link" aria-label="Semantic maps and spatial AI">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../references.html" class="pagination-link" aria-label="References">
+        <span class="nav-page-text">References</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

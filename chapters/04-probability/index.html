@@ -451,6 +451,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -462,13 +468,25 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
   </div>
 </li>
       </ul>
@@ -482,13 +500,13 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
   </div>
 </li>
       </ul>
@@ -502,13 +520,27 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
       </ul>
@@ -747,7 +779,7 @@ Table&nbsp;4.1: The EKF and the UKF on one strongly nonlinear update.
 <h2 data-number="4.7" class="anchored" data-anchor-id="the-particle-filter"><span class="header-section-number">4.7</span> The particle filter</h2>
 <p>When the posterior is not close to any Gaussian, the particle filter keeps a set of samples instead. The bootstrap version draws each particle through the motion model, weights it by the likelihood of the measurement, and resamples in proportion to the weights <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf pp.&nbsp;150-151)</span>. Weights multiply from step to step, and without resampling one particle soon holds almost all the weight. The effective sample size</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-ess"><span class="math display">\[
-N_\text{eff} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
+N_{\text{eff}} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
 \tag{4.8}\]</span></span></p>
 <p>is <span class="math inline">\(N\)</span> for equal weights and 1 when one particle carries everything; the lab resamples when it falls below <span class="math inline">\(N/2\)</span>. <code>slamkit</code> resamples with Madow’s systematic method as Barfoot describes it: one uniform draw and <span class="math inline">\(M\)</span> equally spaced pointers into the cumulative weights, so a particle of weight <span class="math inline">\(w\)</span> gets <span class="math inline">\(\lfloor Mw \rfloor\)</span> or <span class="math inline">\(\lceil Mw \rceil\)</span> copies <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;152)</span>. The test suite checks that property on random weights.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
@@ -781,7 +813,7 @@ Figure&nbsp;4.3: Effective sample size of the 1D particle filter (2,000 particle
 <p>The rest of the chapter runs a filter on real data: attitude from the gyroscope and accelerometer of EuRoC V2_01, scored against the ground-truth attitude in <code>state_groundtruth_estimate0</code>.</p>
 <section id="why-an-error-state" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="why-an-error-state">Why an error state</h3>
-<p>A rotation has three degrees of freedom and no global three-number parameterisation without singularities. The error-state filter splits the state into a nominal part, here the rotation <span class="math inline">\(R\)</span> and the biases, integrated without noise at the IMU rate, and a small error <span class="math inline">\(\delta\theta\)</span> defined by <span class="math inline">\(R_\text{true} = R\,\operatorname{Exp}(\delta\theta)\)</span>, which is what the Kalman filter estimates. Solà lists what that buys: the error is minimal (three numbers for three degrees of freedom), it always operates near zero, far from any singularity, and because it is small, its Jacobians are simple <span class="citation" data-cites="sola2017quaternion">(<a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf p.&nbsp;52)</span>. After each correction the estimated error is injected into the nominal state and reset to zero <span class="citation" data-cites="sola2017quaternion">(<a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf pp.&nbsp;53, 64-65)</span>.</p>
+<p>A rotation has three degrees of freedom and no global three-number parameterisation without singularities. The error-state filter splits the state into a nominal part, here the rotation <span class="math inline">\(R\)</span> and the biases, integrated without noise at the IMU rate, and a small error <span class="math inline">\(\delta\theta\)</span> defined by <span class="math inline">\(R_{\text{true}} = R\,\operatorname{Exp}(\delta\theta)\)</span>, which is what the Kalman filter estimates. Solà lists what that buys: the error is minimal (three numbers for three degrees of freedom), it always operates near zero, far from any singularity, and because it is small, its Jacobians are simple <span class="citation" data-cites="sola2017quaternion">(<a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf p.&nbsp;52)</span>. After each correction the estimated error is injected into the nominal state and reset to zero <span class="citation" data-cites="sola2017quaternion">(<a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf pp.&nbsp;53, 64-65)</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
@@ -848,7 +880,7 @@ H = \begin{bmatrix} [R^\top g]_\times &amp; 0 &amp; I \end{bmatrix}.
 <p>The filter starts from the ground-truth attitude at the first sample (yaw cannot be found from gravity), with the gyroscope bias set to the mean of the first 2 s, while the vehicle stands on the ground: (-0.0023, 0.0231, 0.0834) rad/s. The prior standard deviations are 2° per attitude axis, 0.005 rad/s for the gyroscope bias and 0.2 m/s² for the accelerometer bias. These three were my choices, not derived; the last one matters, because the ground truth’s own accelerometer bias across gravity is 0.14 m/s², which tilts the gravity direction by 0.8° and cannot be told apart from a tilt error while the vehicle does not rotate.</p>
 <p>The noise levels decide everything else. <code>imu0/sensor.yaml</code> gives noise densities that convert to per-sample standard deviations of 0.0024 rad/s for the gyroscope and 0.028 m/s² for the accelerometer. Those describe the sensor at rest on a bench. In flight the rotors shake it: the high-pass part of the signals (each sample minus its 0.1 s moving mean) has a spread of 0.050 rad/s and 0.87 m/s². The accelerometer has a second error, the vehicle’s own acceleration, which the measurement model treats as noise. It is not white: the 0.1 s mean of <span class="math inline">\(|f|\)</span> varies by 0.615 m/s² with a correlation time <span class="math inline">\(\tau\)</span> of 0.09 s. A correlated error of size <span class="math inline">\(s\)</span> over <span class="math inline">\(\tau\)</span> carries about as much information as white noise of size <span class="math inline">\(s\sqrt{2\tau f_s}\)</span> per sample at rate <span class="math inline">\(f_s\)</span>, so</p>
 <p><span id="eq-sigma-f"><span class="math display">\[
-\sigma_f = \sqrt{\sigma_\text{vib}^2 + s^2\, 2\tau f_s} ,
+\sigma_f = \sqrt{\sigma_{\text{vib}}^2 + s^2\, 2\tau f_s} ,
 \tag{4.12}\]</span></span></p>
 <p>which is 3.79 m/s². All of these come from the IMU itself, with no ground truth, so the score below is not tuned to the answer. The lab runs both: tuning A with the <code>sensor.yaml</code> values, tuning B with the in-flight values.</p>
 </section>
@@ -944,7 +976,7 @@ Figure&nbsp;4.4: The attitude filter on EuRoC V2_01. Top: tilt error (angle betw
 </section>
 <section id="nees-and-nis-is-the-covariance-honest" class="level2 page-columns page-full" data-number="4.9">
 <h2 data-number="4.9" class="anchored" data-anchor-id="nees-and-nis-is-the-covariance-honest"><span class="header-section-number">4.9</span> NEES and NIS: is the covariance honest?</h2>
-<p>The normalised estimation error squared compares the actual error with the filter’s covariance, <span class="math inline">\(\epsilon_k = \hat e_k^\top \hat P_k^{-1} \hat e_k\)</span>, and its expectation is the dimension of the state; a larger mean means overconfidence, a smaller one underconfidence <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, eqs. 5.11, 5.12)</span>. Here <span class="math inline">\(\hat e\)</span> is <span class="math inline">\(\delta\theta\)</span> with <span class="math inline">\(R_\text{true} = \hat R\operatorname{Exp}(\delta\theta)\)</span>, the same local error the filter estimates, so <span class="math inline">\(\hat P\)</span> is the filter’s own attitude block. Over <span class="math inline">\(K\)</span> independent samples, the sum of the NEES should lie between the quantiles of <span class="math inline">\(\chi^2_{3K}\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, eq. 5.13)</span>. The normalised innovation squared does the same with the innovation and <span class="math inline">\(S\)</span>, needs no ground truth, and for an EKF uses the prediction before each update <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf pp.&nbsp;195-196, eqs. 5.14 to 5.19)</span>.</p>
+<p>The normalised estimation error squared compares the actual error with the filter’s covariance, <span class="math inline">\(\epsilon_k = \hat e_k^\top \hat P_k^{-1} \hat e_k\)</span>, and its expectation is the dimension of the state; a larger mean means overconfidence, a smaller one underconfidence <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, eqs. 5.11, 5.12)</span>. Here <span class="math inline">\(\hat e\)</span> is <span class="math inline">\(\delta\theta\)</span> with <span class="math inline">\(R_{\text{true}} = \hat R\operatorname{Exp}(\delta\theta)\)</span>, the same local error the filter estimates, so <span class="math inline">\(\hat P\)</span> is the filter’s own attitude block. Over <span class="math inline">\(K\)</span> independent samples, the sum of the NEES should lie between the quantiles of <span class="math inline">\(\chi^2_{3K}\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, eq. 5.13)</span>. The normalised innovation squared does the same with the innovation and <span class="math inline">\(S\)</span>, needs no ground truth, and for an EKF uses the prediction before each update <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf pp.&nbsp;195-196, eqs. 5.14 to 5.19)</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
 Barfoot, Timothy D. 2026. <em>State Estimation for Robotics</em>. 2nd edn. Cambridge University Press.
 </div></div><p>Barfoot adds the warning that decides how to use these tests here: estimates at different times are usually correlated, and the bounds assume they are not <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195)</span>. For 22,401 samples the run-average band is 2.968 to 3.032. That width assumes 22,401 independent errors; the attitude error of this filter changes over seconds, not over 5 ms, so the band is far narrower than the data can support, and I did not use it as a check. The pre-registered check uses the per-sample 95 % band, [0.216, 9.35], and asks that at least 80 % of samples fall inside it.</p>
