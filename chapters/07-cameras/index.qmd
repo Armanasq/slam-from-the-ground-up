@@ -130,7 +130,7 @@ ORB-SLAM3's `EuRoC.yaml` carries the same eight numbers for its `PinHole` camera
 The sources disagree on how much of this model a camera needs. Zhang models only $k_1$ and $k_2$, and cites earlier
 work finding that more elaborate models "would not help" and "would cause numerical instability"
 [@zhang1998flexible, pdf p. 8]. Gao, the Handbook and the ORB-SLAM3 tutorial all carry the tangential terms
-[@gomez2021orbslam3calib, pdf p. 3]. On EuRoC cam0 the question has a number. Over every pixel of the image, the
+[@gao2021slam, pdf p. 100; @carlone2026handbook, pdf p. 214; @gomez2021orbslam3calib, pdf p. 3]. On EuRoC cam0 the question has a number. Over every pixel of the image, the
 tangential terms move a point by at most {{< var ch07.eu_tangential_max_px >}} px, while dropping $k_2$ alone moves the
 image corners by up to {{< var ch07.eu_k2_max_px >}} px. For this lens Zhang's position holds in substance: the
 tangential part is below a pixel. This course still uses the full model, because the published calibration was
@@ -597,7 +597,7 @@ assumes.](figures/kitti-depth-error.png){#fig-kitti-depth-error}
 An RGB-D camera returns a depth for every pixel from active sensing, either a projected infrared pattern or the time
 of flight of emitted light [@gao2021slam, pdf p. 103]. A structured-light sensor triangulates between its projector
 and its camera, so @eq-depth-disparity applies with the projector-camera baseline, and its depth error grows as $z^2$
-for the same reason. Three limits come with the principle: sunlight swamps the infrared, transparent and dark
+for the same reason. Three limits come with the principle: sunlight swamps the infrared, transparent
 surfaces return nothing, and two sensors can disturb each other [@gao2021slam, pdf pp. 103--104]. The Handbook is not
 consistent on the first: one chapter says newer sensors with texture projectors or time of flight support outdoor use
 [@carlone2026handbook, pdf p. 137], another that RGB-D cameras are limited to indoor use and to about 5 m

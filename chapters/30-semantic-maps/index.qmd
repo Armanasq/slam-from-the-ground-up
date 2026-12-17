@@ -44,19 +44,19 @@ representations differ in what they compare:
 | triangle mesh | segmentation mask | inverse IoU of the rendered mesh and the mask, through a differentiable rasteriser | pdf pp. 477–478 |
 | signed distance function from a decoder with a per-object shape code | range points near the object | predicted against measured distance | pdf pp. 480–482 |
 
-All four assume a category-level prior learned offline: a mean shape and its modes, or a decoder trained on many
-instances of the category, with only the pose, scale and shape code estimated online [@carlone2026handbook,
-pdf p. 482]. An object outside the trained categories has no model to fit.
+Three of the four assume a category-level prior: an average shape for keypoints and meshes [@carlone2026handbook,
+pdf pp. 473, 478], or a decoder trained offline on many instances of the category, with only the shape code of a new
+instance estimated online [@carlone2026handbook, pdf p. 482]. The ellipsoid carries no learned shape
+[@carlone2026handbook, pdf pp. 474–475]. An object outside the trained categories has no model to fit.
 
 The cost is in the discrete variables. Once the class of each landmark and the association of each detection are
 unknowns, the MAP problem is non-convex as before and also combinatorial: in the worst case one continuous problem per
 assignment of the discrete states [@carlone2026handbook, pdf pp. 483–484]. The practical answers trade optimality for
 time. DC-SAM alternates between the discrete and the continuous variables; Bowman et al. run expectation maximisation
 with soft associations; multi-hypothesis solvers prune a search tree [@carlone2026handbook, pdf p. 486]. Each can
-converge to a wrong association with confidence, and none comes with a certificate. What the sparse map buys is size,
-a pose, a scale and a shape vector per object, and an interface that suits manipulation, where dense maps suit
-free space and traversability
-[@carlone2026handbook, pdf p. 498].
+converge to a wrong association with confidence, and none comes with a certificate. What the sparse map stores is a
+pose, a scale and a shape vector per object [@carlone2026handbook, pdf p. 472], and it offers an interface that suits
+manipulation, where dense maps suit free space and traversability [@carlone2026handbook, pdf p. 498].
 
 ## Dense metric-semantic maps {#sec-semantic-dense}
 
@@ -95,8 +95,8 @@ A scene graph stores symbols once instead of in every voxel. The Handbook makes 
 $O(L\,V/\delta^3)$ for $L$ symbols stored in voxels of size $\delta$ over a volume $V$, against
 $O(V/\delta^3 + N_{\text{objects}} + N_{\text{rooms}} + \dots)$ when objects, rooms and buildings become nodes of a graph
 whose edges record containment [@carlone2026handbook, pdf p. 500]. A graph whose layers satisfy three conditions
-(one parent per node, edges only between adjacent layers, disjoint children) has a treewidth bounded by that of its
-largest set of siblings, which is what makes inference on it tractable [@carlone2026handbook, pdf p. 501].
+(one parent per node, edges only between adjacent layers, disjoint children) has a treewidth bounded by one more than
+that of its largest set of siblings, which is what makes inference on it tractable [@carlone2026handbook, pdf p. 501].
 
 Armeni et al. introduced the layered form with four layers: building, rooms, objects and cameras
 [@armeni2019scenegraph, pdf p. 4]. Hydra builds one online: objects come from Euclidean clustering of the labelled
@@ -104,7 +104,7 @@ mesh vertices of each class, and places are obstacle-free nodes sparsified from 
 distance field, later grouped into rooms [@hughes2022hydra, pdf pp. 3–4].
 
 What a scene graph assumes is a layer structure written by a person. The Handbook says so: the layers are usually
-hard-coded, and outdoors they are hard to define at all [@carlone2026handbook, pdf p. 504]. A road has no rooms. The
+hard-coded, and in generic outdoor environments they are harder to define and build [@carlone2026handbook, pdf p. 504]. A road has no rooms. The
 lab below builds the two lowest layers outdoors and says what is missing.
 
 ## Open-vocabulary maps
@@ -122,11 +122,10 @@ queried while the map is built does not make the map open: the vocabulary is fix
 [@carlone2026handbook, pdf p. 510]. And the right object granularity depends on the task, a piano being one object
 to move and ninety to play [@carlone2026handbook, pdf pp. 527–528].
 
-The costs are memory and evaluation. A CLIP ViT-L/14 embedding has 768 numbers, which is why LangSplat trains a
-per-scene autoencoder down to 3 and object maps keep one feature per object [@carlone2026handbook, pdf pp. 520,
-526–527]. Evaluation is the deeper problem: with no fixed label set there is no confusion matrix, and queries with
-negation ("something to drink other than a soda can") still score the soda can highest [@carlone2026handbook,
-pdf p. 522].
+The costs are memory and query semantics. Language embeddings are long (768 numbers in the Handbook's example), so
+LangSplat trains a per-scene autoencoder that takes its 512-number CLIP vectors down to 3, and object maps keep one
+feature per object [@carlone2026handbook, pdf pp. 520, 526–527]. Negation is lost: "something
+to drink other than a soda can" will likely still match the soda can's features [@carlone2026handbook, pdf p. 522].
 
 | representation | per element | assumes | memory | the hard part |
 |---|---|---|---|---|
@@ -176,7 +175,7 @@ on a car driving down a street.
 The lab builds the dense kind of map of @sec-semantic-dense and checks it against labels that came from somewhere else.
 A camera network labels the images, the labels are carried onto the Velodyne points with chapter 1's calibration,
 the points go into a voxel map with the ground-truth poses, and the labels are fused per voxel. SemanticKITTI gives
-every Velodyne point of KITTI's odometry sequences a label drawn by hand in 3D [@behley2019semantickitti, pdf p. 1],
+every Velodyne point of KITTI's odometry sequences a label drawn by hand in 3D [@behley2019semantickitti, pdf pp. 1, 3–4],
 so every point can be scored before and after fusion. Its labels are distributed separately from KITTI, under CC
 BY-NC-SA, without registration; `slamkit.semantic.fetch_semantickitti` pulls only sequence 00's files out of the
 179 MB archive with HTTP range requests, into `$SLAM_EXTRA`.
