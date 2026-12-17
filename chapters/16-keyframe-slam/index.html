@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>16&nbsp; A keyframe SLAM system (milestone M2) – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/18-imu/index.html" rel="next">
+<link href="../../chapters/15-loop-closure/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+<meta name="mermaid-theme" content="neutral">
+<script src="../../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/12-bundle-adjustment/index.html">Back end and full SLAM</a></li><li class="breadcrumb-item"><a href="../../chapters/16-keyframe-slam/index.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-slam-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-direct-methods/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Direct and semi-direct methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Back end and full SLAM</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-bundle-adjustment/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Bundle adjustment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-factor-graphs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-robust-backends/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-loop-closure/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Place recognition, loop closure, relocalisation and multi-session maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-keyframe-slam/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-visual-inertial/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Visual-inertial estimation (milestone M3)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-calibration-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Calibration and time offset</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-consistency/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-certificates/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-sys-loops" id="toc-sec-sys-loops" class="nav-link active" data-scroll-target="#sec-sys-loops"><span class="header-section-number">16.1</span> Three loops, run one after the other</a></li>
+  <li><a href="#sec-sys-covis" id="toc-sec-sys-covis" class="nav-link" data-scroll-target="#sec-sys-covis"><span class="header-section-number">16.2</span> Covisibility and the essential graph</a></li>
+  <li><a href="#sec-sys-culling" id="toc-sec-sys-culling" class="nav-link" data-scroll-target="#sec-sys-culling"><span class="header-section-number">16.3</span> Which keyframes and points leave the map</a></li>
+  <li><a href="#sec-sys-detect" id="toc-sec-sys-detect" class="nav-link" data-scroll-target="#sec-sys-detect"><span class="header-section-number">16.4</span> Detecting a loop</a></li>
+  <li><a href="#sec-sys-correct" id="toc-sec-sys-correct" class="nav-link" data-scroll-target="#sec-sys-correct"><span class="header-section-number">16.5</span> Correcting a loop</a></li>
+  <li><a href="#sec-sys-callsite" id="toc-sec-sys-callsite" class="nav-link" data-scroll-target="#sec-sys-callsite"><span class="header-section-number">16.6</span> Using the module</a></li>
+  <li><a href="#sec-sys-sim3" id="toc-sec-sys-sim3" class="nav-link" data-scroll-target="#sec-sys-sim3"><span class="header-section-number">16.7</span> Stereo needs SE(3), monocular needs Sim(3)</a></li>
+  <li><a href="#sec-sys-source" id="toc-sec-sys-source" class="nav-link" data-scroll-target="#sec-sys-source"><span class="header-section-number">16.8</span> Where each piece lives in ORB-SLAM3</a></li>
+  <li><a href="#sec-sys-answer" id="toc-sec-sys-answer" class="nav-link" data-scroll-target="#sec-sys-answer"><span class="header-section-number">16.9</span> What one run per configuration can resolve</a></li>
+  <li><a href="#sec-sys-m2" id="toc-sec-sys-m2" class="nav-link" data-scroll-target="#sec-sys-m2"><span class="header-section-number">16.10</span> M2 on KITTI 00 and EuRoC V2_01</a></li>
+  <li><a href="#sec-sys-ablations" id="toc-sec-sys-ablations" class="nav-link" data-scroll-target="#sec-sys-ablations"><span class="header-section-number">16.11</span> Ablations</a></li>
+  <li><a href="#sec-sys-loss" id="toc-sec-sys-loss" class="nav-link" data-scroll-target="#sec-sys-loss"><span class="header-section-number">16.12</span> A tracking loss on a fast turn</a></li>
+  <li><a href="#sec-sys-lab" id="toc-sec-sys-lab" class="nav-link" data-scroll-target="#sec-sys-lab"><span class="header-section-number">16.13</span> Lab</a></li>
+  <li><a href="#sec-sys-disagree" id="toc-sec-sys-disagree" class="nav-link" data-scroll-target="#sec-sys-disagree"><span class="header-section-number">16.14</span> When your numbers disagree</a></li>
+  <li><a href="#sec-sys-stops" id="toc-sec-sys-stops" class="nav-link" data-scroll-target="#sec-sys-stops"><span class="header-section-number">16.15</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">16.16</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/16-keyframe-slam/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/12-bundle-adjustment/index.html">Back end and full SLAM</a></li><li class="breadcrumb-item"><a href="../../chapters/16-keyframe-slam/index.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-sys" class="quarto-section-identifier"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Checks: open failed checks: A3, F1. See the lab section (<a href="#sec-sys-lab" class="quarto-xref"><span>Section 16.13</span></a>) and <code>ledger.md</code>; each failure has a test that found its cause. A3 expected keyframe culling to remove at least 10 % of the keyframes, and it removed none: in this map a close point is seen by a median of one other keyframe, and the rule asks for four (<a href="#sec-sys-ablations" class="quarto-xref"><span>Section 16.11</span></a>). F1 asked for the pose across an induced tracking loss to be within 1° after relocalisation, and it was 1.04°; the tracker’s own error over the same frames without the loss is about half that, so the threshold was set without measuring that floor (<a href="#sec-sys-loss" class="quarto-xref"><span>Section 16.12</span></a>). M2 is reached.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>put chapter 12’s tracking and local bundle adjustment, chapter 15’s place recognition and a pose graph together into one system that closes loops on KITTI 00 and EuRoC V2_01, and say what each of its three loops does with a frame</li>
+<li>decide which keyframes and map points a map can drop, with ORB-SLAM3’s rules, and say where the paper and the code disagree</li>
+<li>build the covisibility graph from observation rows, extract its spanning tree and essential graph, and read both on a real run</li>
+<li>correct a loop by hand on four keyframes, derive the pose graph that spreads the correction, and say why a monocular system needs Sim(3) where a stereo one needs SE(3)</li>
+<li>find each of these pieces in ORB-SLAM3’s source, and say what running them in threads changes</li>
+<li>remove one piece at a time and say which differences one run per configuration can resolve</li>
+</ul>
+</div>
+</div>
+<p>Prerequisites: keyframes and tracking against a local map (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>, <a href="../10-visual-odometry/index.html#sec-vo-keyframes" class="quarto-xref"><span>Section 10.4</span></a>), local bundle adjustment (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a>), the pose graph and its between factor (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>, <a href="../13-factor-graphs/index.html#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a>), the Sim(3) exponential (<a href="../03-lie-groups/index.html#eq-exp-sim3" class="quarto-xref">Equation&nbsp;<span>3.4</span></a>), and the bag of words, geometric verification and relocalisation of chapter 15 (<a href="../15-loop-closure/index.html#sec-place-bow" class="quarto-xref"><span>Section 15.2</span></a>, <a href="../15-loop-closure/index.html#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a>, <a href="../15-loop-closure/index.html#sec-place-reloc" class="quarto-xref"><span>Section 15.9</span></a>). If the pose graph is shaky, redo the hand example of <a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a> first, because the loop correction here is the same problem with one more edge.</p>
+<p>Milestone M2 is the course’s first complete visual SLAM system. Its definition was written into <code>validate.py</code> before the first run: on KITTI 00 stereo, an ATE at most three times ORB-SLAM3’s and a mean segment error at most twice ORB-SLAM3’s; on EuRoC V2_01 stereo, an ATE at most three times ORB-SLAM3’s. ORB-SLAM3 runs with loop closing on, in the same configuration as chapter 10, three times per sequence, and the median counts. The system is <code>slamkit/system.py</code>. It reuses chapter 10’s tracker and keyframe rule, chapter 12’s local bundle adjustment, chapter 15’s vocabulary, verification and relocalisation, and chapter 13’s pose graph solver. What is new is the bookkeeping that lets a map be revisited: the covisibility graph, culling, loop detection against the map rather than against images, and the correction that moves a whole map when a loop closes.</p>
+<section id="sec-sys-loops" class="level2 page-columns page-full" data-number="16.1">
+<h2 data-number="16.1" class="anchored" data-anchor-id="sec-sys-loops"><span class="header-section-number">16.1</span> Three loops, run one after the other</h2>
+<p>ORB-SLAM runs three threads: tracking, local mapping and loop closing <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 4</a>)</span>. ORB-SLAM2 adds a fourth for a full bundle adjustment after each loop <span class="citation" data-cites="murartal2017orbslam2">(<a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">Mur-Artal and Tardós 2017, 5</a>)</span>, and ORB-SLAM3 keeps that structure (<code>System.cc</code> lines 197 and 214 start the local mapping and loop closing threads). This chapter runs the same three loops in one Python loop, in a fixed order, for every frame:</p>
+<div class="no-row-height column-margin column-container"></div><div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  F[stereo frame] --&gt; T[track against the local map]
+  T --&gt;|"fewer than 30 inliers"| RL[relocalise: bag of words, PnP]
+  T --&gt; D{keyframe?}
+  RL --&gt; D
+  D --&gt;|no| F
+  D --&gt;|yes| M[new keyframe: stereo points, covisibility row, parent]
+  M --&gt; PC[cull recent map points]
+  PC --&gt; BA[local BA, last 10 keyframes]
+  BA --&gt; KC[cull redundant keyframes]
+  KC --&gt; LD[detect a loop: bag of words, PnP, 3 in a row]
+  LD --&gt;|closed| LC[correct: propagate, essential graph, move points]
+  LD --&gt;|not closed| F
+  LC --&gt; F
+</pre>
+</div>
+<p></p><figcaption> One frame through the system. Every box runs to completion before the next starts; ORB-SLAM3 runs the three columns as threads.</figcaption> </figure><p></p>
+</div>
+</div>
+</div>
+<p>Tracking (chapter 10) predicts the pose with constant velocity, matches the points of the last 30 keyframes and solves PnP. When it has fewer than 30 inliers, the frame is lost, and relocalisation (chapter 15) looks for the three keyframes with the most similar bag of words and accepts the first that gives 50 PnP inliers; ORB-SLAM3 uses the same count (<code>Tracking.cc</code> line 3757). The keyframe rule is chapter 10’s: a new keyframe when the inliers fall below 0.7 of those of the frame after the last keyframe. Local mapping (chapter 12) triangulates the new keyframe’s stereo points, updates the covisibility graph, culls points and keyframes, and runs five Levenberg-Marquardt iterations of local bundle adjustment over the last ten keyframes. Loop closing looks for an earlier keyframe that sees the same place and, when it finds one three times in a row, corrects the map.</p>
+<p>Threads change three things, and each is a reason the numbers of this chapter differ from ORB-SLAM3’s in more than the algorithms. First, tracking stops waiting. ORB-SLAM’s keyframe rule asks whether local mapping is idle <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 8</a>)</span>; in ORB-SLAM3 a busy local mapper either takes the keyframe anyway, with a signal that interrupts its bundle adjustment, or refuses it (<code>Tracking.cc</code> lines 3103, 3158 and 3191 to 3197). Which keyframes exist then depends on how fast the computer is, and two runs on the same images differ: the three ORB-SLAM3 runs below give ATEs of 1.19, 1.23, 1.16 m on KITTI 00. Here every keyframe is processed completely before the next frame, so the system is deterministic, and it is slow: 271 ms per frame on KITTI 00, of which tracking takes 50 ms, local mapping 178 ms and loop closing 32 ms. Second, a loop correction runs while tracking continues on the uncorrected map, so ORB-SLAM stops local mapping during the correction and has to merge the keyframes made meanwhile; here nothing moves while the correction runs. Third, ORB-SLAM2’s full bundle adjustment after each loop runs in its own thread, is aborted when a new loop arrives, and its result is merged by propagating each keyframe’s correction through the spanning tree <span class="citation" data-cites="murartal2017orbslam2">(<a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">Mur-Artal and Tardós 2017, 5</a>)</span>. This system does not run a full bundle adjustment at all; the loop correction ends with the pose graph.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-sys-covis" class="level2 page-columns page-full" data-number="16.2">
+<h2 data-number="16.2" class="anchored" data-anchor-id="sec-sys-covis"><span class="header-section-number">16.2</span> Covisibility and the essential graph</h2>
+<p>Two keyframes are covisible when they observe the same map points. ORB-SLAM keeps a graph with one node per keyframe and an edge weighted by the number of shared points, kept when there are at least 15 <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 5</a>)</span> (<code>KeyFrame.cc</code> line 421). The graph decides which keyframes local mapping and loop correction touch, so it has to be right. With the observation rows of chapter 12 (keyframe <span class="math inline">\(a\)</span> sees point <span class="math inline">\(p\)</span>) as an incidence matrix <span class="math inline">\(A_{ap} \in \{0, 1\}\)</span>, the weights are one sparse product:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-sys-covis"><span class="math display">\[
+W = A A^\top, \qquad W_{ab} = \sum_p A_{ap} A_{bp} = \left|\,\mathcal{P}_a \cap \mathcal{P}_b\,\right|, \qquad W_{aa} := 0.
+\tag{16.1}\]</span></span></p>
+<section id="sec-sys-covis-hand" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-sys-covis-hand">Three keyframes by hand</h3>
+<p>Keyframe 0 sees points 1 to 6, keyframe 1 sees points 4 to 9, keyframe 2 sees points 6 to 10. Keyframes 0 and 1 share 4, 5 and 6, so <span class="math inline">\(W_{01} = 3\)</span>; keyframes 0 and 2 share only point 6, <span class="math inline">\(W_{02} = 1\)</span>; keyframes 1 and 2 share 6 to 9, <span class="math inline">\(W_{12} = 4\)</span>. Each new keyframe’s parent in the spanning tree is the earlier keyframe it shares most points with <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 6</a>)</span>, so keyframe 1’s parent is 0 and keyframe 2’s is 1, not 0. <code>system.covisibility</code> gives 3, 1 and 4 (check H1).</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/system.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/system.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> covisibility(kf, pt, n_kf, n_pts):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Covisibility weights: W[a, b] = number of map points observed by both keyframes a and b (a != b), from the</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    observation rows (keyframe kf[r] sees point pt[r]). W = A A^T with A the keyframe-by-point incidence matrix."""</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> sp.csr_matrix((np.ones(<span class="bu">len</span>(kf)), (kf, pt)), shape<span class="op">=</span>(n_kf, n_pts))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    A.data[:] <span class="op">=</span> <span class="fl">1.0</span>                                                            <span class="co"># one observation per pair counts once</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> (A <span class="op">@</span> A.T).tolil()</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    W.setdiag(<span class="dv">0</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> W.tocsr()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The line <code>A.data[:] = 1.0</code> matters: a stereo observation of one point by one keyframe can appear twice in the rows, and <code>csr_matrix</code> sums duplicates, which would count that point twice. Check C1 compares <span class="math inline">\(W\)</span> with Python set intersections on 200 pairs of the full run’s keyframes.</p>
+<p>On the full KITTI 00 run the map ends with 1243 keyframes and 11917 covisibility edges of weight 15 or more. A loop correction over all of them would be slow and would be dominated by the strong local edges. ORB-SLAM therefore optimises the essential graph: the spanning tree, the covisibility edges of weight at least <span class="math inline">\(\theta_{\min} = 100\)</span>, and the loop edges <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 6</a>)</span> (<code>Optimizer.cc</code> line 1530). On the same map that is 1242 tree edges and 2896 covisibility edges of weight 100 or more; at weight 200 there are 947 and at 50 there are 5683.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-sys-covis" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sys-covis-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/covisibility.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sys-covis-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.1: The covisibility graph (left, every edge of weight 15 or more) and the essential graph (right: spanning tree, edges of weight 100 or more, loop edges) of the full KITTI 00 run, keyframes at their final positions after SE(3) alignment. Most covisibility edges join keyframes a few metres apart on the same pass; the loop edges are the only ones that join two passes.
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="sec-sys-culling" class="level2 page-columns page-full" data-number="16.3">
+<h2 data-number="16.3" class="anchored" data-anchor-id="sec-sys-culling"><span class="header-section-number">16.3</span> Which keyframes and points leave the map</h2>
+<p>ORB-SLAM inserts keyframes generously and removes redundant ones later, because a keyframe inserted too late cannot be added afterwards and a redundant one costs only time <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 8</a>)</span>. Two rules do the removing.</p>
+<div class="no-row-height column-margin column-container"></div><p>A new map point has to prove itself during the three keyframes after its creation: the tracker must find it in more than 25 % of the frames where it should be visible, and once more than one keyframe has passed it must be seen from at least three keyframes <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 8</a>)</span>. ORB-SLAM3’s code is close to the text, with one detail the text does not give: a stereo observation counts twice (<code>MapPoint.cc</code> line 163), so a point seen by one stereo keyframe and one monocular one has three observations and survives (<code>LocalMapping.cc</code> lines 356 and 367). <code>system.cull_points</code> follows the code.</p>
+<p>A keyframe is redundant when 90 % of its map points have been seen in at least three other keyframes at the same or a finer scale <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 9</a>)</span>. ORB-SLAM3 differs from that sentence in three ways. It counts only close stereo points, those nearer than <code>ThDepth</code> baselines (35 in the KITTI settings, 60 in the EuRoC ones). It asks for more than three other keyframes, <code>nObs &gt; thObs</code> with <code>thObs = 3</code> (<code>LocalMapping.cc</code> line 997), so four. And it accepts a level one coarser than the point’s own, <code>scaleLeveli &lt;= scaleLevel + 1</code> (line 994). With <span class="math inline">\(l_p\)</span> the level at which the keyframe sees point <span class="math inline">\(p\)</span>, <span class="math inline">\(\mathcal{C}\)</span> its close points and <span class="math inline">\(l_p^{(j)}\)</span> the level in keyframe <span class="math inline">\(j\)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-sys-cull"><span class="math display">\[
+\text{redundant} \iff \#\Big\{ p \in \mathcal{C} : \#\{ j \ne i : l_p^{(j)} \le l_p + 1 \} &gt; 3 \Big\} &gt; 0.9\,|\mathcal{C}|.
+\tag{16.2}\]</span></span></p>
+<p>This system follows the code, with <code>th_depth = 35</code> on both datasets. A culled keyframe is not deleted. Its pose relative to its parent <span class="math inline">\(p\)</span> is frozen at the moment of culling, <span class="math inline">\(T_{pc} = T_p^{-1} T_c\)</span>, and from then on</p>
+<p><span id="eq-sys-cull-pose"><span class="math display">\[
+T_c = T_p\, T_{pc},
+\tag{16.3}\]</span></span></p>
+<p>so the frames that were tracked against it still have a pose when the map moves. ORB-SLAM3 does the same when it writes the trajectory (<code>System.cc</code> line 741 walks the parents).</p>
+<p>Four cases, each a keyframe with ten close points at level 0, test <a href="#eq-sys-cull" class="quarto-xref">Equation&nbsp;<span>16.2</span></a>. If nine points are seen by four other keyframes at level 0 and the tenth by four at level 2, then 9 of 10 points count, which is not more than 90 %: the keyframe stays. If all ten are seen by four others at level 0, it goes. If all ten are seen by three others, none counts, by the code’s “more than three”. If all ten are seen by four others at level 1, it goes, because level 1 is at most <span class="math inline">\(0 + 1\)</span>; by the paper’s “same or finer scale” it would stay. <code>exercise.py</code> asks for this function and checks these four cases.</p>
+</section>
+<section id="sec-sys-detect" class="level2 page-columns page-full" data-number="16.4">
+<h2 data-number="16.4" class="anchored" data-anchor-id="sec-sys-detect"><span class="header-section-number">16.4</span> Detecting a loop</h2>
+<p>Chapter 15 detected loops by comparing images. Here the query is the new keyframe and the database is the map’s other keyframes, and the map supplies two things the images alone do not. ORB-SLAM first computes the lowest bag-of-words score <span class="math inline">\(s_{\min}\)</span> between the new keyframe and its covisible neighbours of weight 30 or more, and discards every keyframe scoring lower, so the threshold adapts to how distinctive the place is <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 9</a>)</span>. It then discards keyframes connected to the new one, since those are the current pass, not a revisit. ORB-SLAM3 keeps the three best remaining candidates (<code>LoopClosing.cc</code> line 491), verifies each against the new keyframe and, to accept a loop, wants the same place confirmed by three keyframes, restarting after two failures <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021, 9</a>)</span> (<code>LoopClosing.cc</code> line 396). This system uses <span class="math inline">\(s_{\min}\)</span>, excludes covisible keyframes and the tracker’s last 30, takes the three best, verifies by PnP with 50 inliers as in relocalisation, and closes when three keyframes in a row point at the same place. After a closure, the next ten keyframes do not look for loops.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-campos2021orbslam3" class="csl-entry" role="listitem">
+Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, and Juan D. Tardós. 2021. <span>‘<span>ORB-SLAM3</span>: An Accurate Open-Source Library for Visual, Visual-Inertial and Multi-Map <span>SLAM</span>’</span>. <em>IEEE Transactions on Robotics</em> 37 (6): 1874–90. <a href="https://doi.org/10.1109/TRO.2021.3075644">https://doi.org/10.1109/TRO.2021.3075644</a>.
+</div></div><p>Geometric verification here is chapter 15’s PnP between the new keyframe’s features and the candidate keyframe’s map points, in the candidate’s world frame. It yields the new keyframe’s pose as the old map sees it, <span class="math inline">\(T_k^{\text{new}}\)</span>, which is the loop measurement. ORB-SLAM3 instead aligns the two sets of 3D points with Horn’s method and refines the SE(3) or Sim(3) by guided matching <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021, 9</a>)</span>; for stereo the two give the same quantity.</p>
+</section>
+<section id="sec-sys-correct" class="level2 page-columns page-full" data-number="16.5">
+<h2 data-number="16.5" class="anchored" data-anchor-id="sec-sys-correct"><span class="header-section-number">16.5</span> Correcting a loop</h2>
+<p>When a loop closes, keyframe <span class="math inline">\(k\)</span> has two poses: <span class="math inline">\(T_k\)</span>, where drift put it, and <span class="math inline">\(T_k^{\text{new}}\)</span>, where the old map says it is. The correction has three steps.</p>
+<p>First, <span class="math inline">\(k\)</span> and its covisible neighbours <span class="math inline">\(\mathcal{N}_k\)</span> move rigidly to the new pose. With poses as camera-in-world <span class="math inline">\(T^{WC}\)</span>, the correction of <span class="math inline">\(k\)</span> is <span class="math inline">\(D = T_k^{\text{new}} T_k^{-1}\)</span>, and it is applied on the left so that each neighbour keeps its pose relative to <span class="math inline">\(k\)</span>:</p>
+<p><span id="eq-sys-propagate"><span class="math display">\[
+T_i' = D\, T_i = T_k^{\text{new}}\, T_k^{-1}\, T_i, \qquad i \in \mathcal{N}_k \cup \{k\}.
+\tag{16.4}\]</span></span></p>
+<p>Applied on the right, <span class="math inline">\(T_i D\)</span>, the correction would be expressed in each keyframe’s own frame and would rotate the neighbours about themselves instead of about <span class="math inline">\(k\)</span>. ORB-SLAM3 computes the same corrected poses for the connected keyframes (<code>LoopClosing.cc</code> line 1054), there as Sim(3) and world-to-camera.</p>
+<p>Second, the rest of the map takes up the error through the essential graph. Every edge <span class="math inline">\((i, j)\)</span> of the essential graph keeps the relative pose it had before the correction, <span class="math inline">\(Z_{ij} = T_i^{-1} T_j\)</span>, and the loop edge measures <span class="math inline">\(Z_{lk} = T_l^{-1} T_k^{\text{new}}\)</span>. The poses then minimise the sum over all edges of the residual of <a href="../13-factor-graphs/index.html#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a> with identity information and the loop keyframe <span class="math inline">\(l\)</span> held fixed <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 17</a>)</span>, by twenty Levenberg-Marquardt iterations starting from <a href="#eq-sys-propagate" class="quarto-xref">Equation&nbsp;<span>16.4</span></a> (<code>Optimizer.cc</code> lines 1558, 1573 and 1731):</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-sys-graph"><span class="math display">\[
+\{T_i\} = \arg\min \sum_{(i,j)} \left\| \operatorname{Log}\!\left(Z_{ij}^{-1}\, T_i^{-1}\, T_j\right) \right\|^2,
+\qquad T_l \text{ fixed}.
+\tag{16.5}\]</span></span></p>
+<p>The edges measured before the correction hold what local bundle adjustment estimated: the shape of the trajectory between its keyframes. The loop edge disagrees with that shape by the accumulated drift, and the least-squares solution spreads the disagreement over every edge of the cycle. If a keyframe has no edge at all, as a culled one or the first keyframe of a map started after a failed relocalisation, its part of the graph is not connected to <span class="math inline">\(l\)</span> and has a free gauge; the code fixes one keyframe of every such part.</p>
+<p>Third, every map point moves with the correction of the keyframe that created it, <span class="math inline">\(X' = T_r' T_r^{-1} X\)</span>. ORB-SLAM3 also fuses the points the two passes now share (<code>LoopClosing.cc</code> line 1140) and starts a full bundle adjustment (line 1206). This system does neither, so after a loop the map holds duplicate points of the revisited place, and the trajectory is as good as the pose graph makes it.</p>
+<section id="sec-sys-correct-hand" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sys-correct-hand">Four keyframes by hand</h3>
+<p>Four keyframes lie on a straight line at 0, 10, 20 and 30 m, all with the same orientation. Keyframe 3 closes a loop with keyframe 0, and the PnP against keyframe 0’s map says keyframe 3 is at 28 m: 2 m of drift over three edges. Keyframe 2 is keyframe 3’s only covisible neighbour.</p>
+<p>The propagation gives <span class="math inline">\(D\)</span> a translation of <span class="math inline">\(28 - 30 = -2\)</span> m, so keyframe 3 starts at 28 m and keyframe 2 at 18 m. The graph has four edges: three of 10 m from before the correction and the loop edge of 28 m from keyframe 0 to 3. With no rotation, the residuals of <a href="#eq-sys-graph" class="quarto-xref">Equation&nbsp;<span>16.5</span></a> are linear in the positions <span class="math inline">\(x_1, x_2, x_3\)</span>:</p>
+<p><span class="math display">\[
+(x_1 - 10)^2 + (x_2 - x_1 - 10)^2 + (x_3 - x_2 - 10)^2 + (x_3 - 28)^2 .
+\]</span></p>
+<p>The three odometry edges say <span class="math inline">\(x_3 = 30\)</span> and the loop says 28. Equal weights share the 2 m equally among the four edges of the cycle, <span class="math inline">\(-0.5\)</span> m each: <span class="math inline">\(x_1 = 9.5\)</span>, <span class="math inline">\(x_2 = 19\)</span>, <span class="math inline">\(x_3 = 28.5\)</span> m. Setting the three derivatives to zero gives the same. A point created by keyframe 3, 1 m in front of it at 31 m, moves with keyframe 3’s correction of <span class="math inline">\(-1.5\)</span> m to 29.5 m. <code>system.correct_loop</code> returns 9.5, 19 and 28.5 m and the point at 29.5 m after 4 iterations (check H1). Notice that keyframe 3 does not end at 28 m, where the loop measured it: the loop edge is one measurement among four with the same weight, and the system believes it no more than any odometry edge. ORB-SLAM makes the same choice with its identity information.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/system.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/system.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    X0 <span class="op">=</span> Twc.copy()</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> T_k_new <span class="op">@</span> inv_T(Twc[k])</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">list</span>(neighbours) <span class="op">+</span> [k]:</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        X0[i] <span class="op">=</span> D <span class="op">@</span> Twc[i]</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    meas <span class="op">=</span> [(i, j, inv_T(Twc_meas[i]) <span class="op">@</span> Twc_meas[j]) <span class="cf">for</span> i, j <span class="kw">in</span> edges]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+<section id="sec-sys-callsite" class="level2" data-number="16.6">
+<h2 data-number="16.6" class="anchored" data-anchor-id="sec-sys-callsite"><span class="header-section-number">16.6</span> Using the module</h2>
+<p><code>system.run</code> takes an iterable of rectified stereo pairs, the camera matrix, the baseline in metres, a vocabulary and the settings, and returns every frame’s pose <span class="math inline">\(T^{WC}\)</span> and the statistics. The vocabulary is chapter 15’s; <code>validate.py</code> builds it once from EuRoC images and keeps it in <code>$SLAM_EXTRA/ch16_cache</code>, and <code>vocabulary("euroc")</code> below is the loader from <code>validate.py</code>. The frames are a jump: KITTI 00 frames 0 to 199, then 4400 to 4540. The jump is a tracking loss, and frames from 4440 on drive through the place of frames 0 to 81 again.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>At the jump, relocalisation fails, since frame 4400 is a place the map has not seen, and the system starts a second map with no edge to the first. When the car reaches frame 4440’s street, the loop closure has to put the whole second map where it belongs. Guess how far the first closure moves keyframe <span class="math inline">\(k\)</span>, and what the ATE of the 341 frames will be with and without loop closing. The jump in the output below is <span class="math inline">\(\|t_k^{\text{new}} - t_k\|\)</span>.</p>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> cv2</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> datasets, system</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> camera <span class="im">as</span> cam</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> <span class="bu">eval</span> <span class="im">as</span> ev</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>d, cal <span class="op">=</span> datasets.kitti_dir(<span class="st">"00"</span>), datasets.kitti_calib(<span class="st">"00"</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>K <span class="op">=</span> cal[<span class="st">"P0"</span>][:, :<span class="dv">3</span>]</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>f, b <span class="op">=</span> cam.stereo_from_P(cal[<span class="st">"P0"</span>], cal[<span class="st">"P1"</span>])</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>ix <span class="op">=</span> <span class="bu">list</span>(<span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">200</span>)) <span class="op">+</span> <span class="bu">list</span>(<span class="bu">range</span>(<span class="dv">4400</span>, <span class="dv">4541</span>))</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>frames <span class="op">=</span> ((cv2.imread(<span class="bu">str</span>(d <span class="op">/</span> <span class="st">"image_0"</span> <span class="op">/</span> <span class="ss">f"</span><span class="sc">{</span>i<span class="sc">:06d}</span><span class="ss">.png"</span>), <span class="dv">0</span>),</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>           cv2.imread(<span class="bu">str</span>(d <span class="op">/</span> <span class="st">"image_1"</span> <span class="op">/</span> <span class="ss">f"</span><span class="sc">{</span>i<span class="sc">:06d}</span><span class="ss">.png"</span>), <span class="dv">0</span>)) <span class="cf">for</span> i <span class="kw">in</span> ix)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>T, st <span class="op">=</span> system.run(frames, K, b, vocabulary(<span class="st">"euroc"</span>), system.Settings(), log<span class="op">=</span><span class="bu">print</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>G <span class="op">=</span> datasets.kitti_poses(<span class="st">"00"</span>)[ix]</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>ate <span class="op">=</span> ev.ate(G, ev.align(G, T, <span class="st">"se3"</span>)[<span class="dv">0</span>])[<span class="dv">1</span>]</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(st[<span class="st">'kf_frame'</span>])<span class="sc">}</span><span class="ss"> keyframes, </span><span class="sc">{</span><span class="bu">int</span>(st[<span class="st">'lost'</span>].<span class="bu">sum</span>())<span class="sc">}</span><span class="ss"> lost, "</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(st[<span class="st">'closures'</span>])<span class="sc">}</span><span class="ss"> loops, ATE </span><span class="sc">{</span>ate<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre><code>frame 0: 0 inliers, 1 keyframes, 0 lost, 0 loops
+loop closed: keyframe 66 (frame 266) to 5 (frame 19), 62 inliers, jump 120.10 m, 174 edges, 0.1 s
+loop closed: keyframe 78 (frame 304) to 17 (frame 59), 110 inliers, jump 0.16 m, 205 edges, 0.1 s
+90 keyframes, 1 lost, 2 loops, ATE 0.42 m</code></pre>
+<p>The log counts frames from the start of the run, so frame 266 is KITTI frame 4466. The first closure moved the second map by 120 m: that is not drift, it is where the second map’s arbitrary origin lay relative to the first. The second closure, forty frames later, found the map already in place and moved keyframe <span class="math inline">\(k\)</span> by 16 cm. The smoke run of the lab is this run, with the same output. Its check SM1 also runs the same frames without loop closing, where the two maps never meet, and asked for an ATE above 20 m there; it got one.</p>
+</section>
+<section id="sec-sys-sim3" class="level2 page-columns page-full" data-number="16.7">
+<h2 data-number="16.7" class="anchored" data-anchor-id="sec-sys-sim3"><span class="header-section-number">16.7</span> Stereo needs SE(3), monocular needs Sim(3)</h2>
+<p>A stereo rig measures depth in metres from its baseline, so every keyframe’s map has the true scale and a loop correction only has to fix position and orientation. ORB-SLAM2 says exactly this: with stereo, scale is observable and verification and pose graph work with rigid-body transformations instead of similarities <span class="citation" data-cites="murartal2017orbslam2">(<a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">Mur-Artal and Tardós 2017, 5</a>)</span>. A single camera does not observe scale, and its map has seven gauge freedoms, not six <span class="citation" data-cites="strasdat2010scaledrift">(<a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">Strasdat et al. 2010, 2</a>)</span>. Worse, the scale is not even constant: each new triangulation inherits the scale of the points it was tracked against, small errors accumulate, and after a long loop the map’s scale at the end differs from that at the start.</p>
+<div class="no-row-height column-margin column-container"></div><p>The drift has a form the SE(3) graph cannot express. Write the estimate of keyframe <span class="math inline">\(k\)</span> as the truth with its translation scaled by <span class="math inline">\(\sigma_k\)</span>, the map’s scale there. The odometry edge from <span class="math inline">\(k\)</span> to <span class="math inline">\(k+1\)</span> then carries a translation scaled by <span class="math inline">\(\sigma_{k+1}\)</span>, while the loop edge, measured against keyframe 0’s map, carries one scaled by <span class="math inline">\(\sigma_0\)</span>. In SE(3) every edge has only a rotation and a translation, and the graph can only bend the chain to make those lengths meet. Strasdat and co-authors put each keyframe in Sim(3), <span class="math inline">\(S = \begin{bmatrix} sR &amp; t \\ 0 &amp; 1
+\end{bmatrix}\)</span>, and write the same between-residual with the Sim(3) logarithm, which has a seventh coordinate for the log of the scale <span class="citation" data-cites="strasdat2010scaledrift">(<a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">Strasdat et al. 2010, 6</a>, eqs. 21 and 23)</span>:</p>
+<p><span id="eq-sys-sim3"><span class="math display">\[
+r_{ij} = \operatorname{Log}_{\mathrm{Sim}(3)}\!\left(Z_{ij}^{-1}\, S_i^{-1}\, S_j\right) \in \mathbb{R}^7 .
+\tag{16.6}\]</span></span></p>
+<p>The loop edge now carries a scale ratio <span class="math inline">\(\sigma_0 / \sigma_k\)</span> as well, and the optimum shares that ratio among the edges as small scale changes, which is what the drift was. ORB-SLAM’s essential-graph optimisation is this graph <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 17</a>, eq. 8)</span>, and the map points are corrected with the Sim(3) of their keyframe, which rescales them <span class="citation" data-cites="strasdat2010scaledrift">(<a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">Strasdat et al. 2010, 6</a>)</span>. ORB-SLAM3 runs the same code for stereo with the scale held at 1 (<code>bFixedScale</code>, <code>LoopClosing.cc</code> line 1183).</p>
+<div class="no-row-height column-margin column-container"><div id="ref-strasdat2010scaledrift" class="csl-entry" role="listitem">
+Strasdat, Hauke, J. M. M. Montiel, and Andrew J. Davison. 2010. <span>‘Scale Drift-Aware Large Scale Monocular <span>SLAM</span>’</span>. <em>Robotics: Science and Systems VI</em>.
+</div></div><p><code>system.Sim3Graph</code> implements <a href="#eq-sys-sim3" class="quarto-xref">Equation&nbsp;<span>16.6</span></a> with the Jacobians of <code>slamkit.graph.between</code> on <code>lie.Sim3</code>. Check S1 builds a monocular loop: 40 keyframes on a circle of 30 m radius, the scale shrinking by 1 % per keyframe so that it ends at 0.68, and a loop edge from the last keyframe to the first. Before correction the keyframe ATE after a Sim(3) alignment is 2.89 m. The SE(3) graph leaves 2.22 m; the Sim(3) graph leaves 0.04 m (<a href="#fig-sys-sim3" class="quarto-xref">Figure&nbsp;<span>16.2</span></a>).</p>
+<div id="fig-sys-sim3" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sys-sim3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/sim3.png" class="img-fluid figure-img" style="width:55.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sys-sim3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.2: A synthetic monocular loop with 1 % scale drift per keyframe, corrected by an SE(3) pose graph (dashed) and by a Sim(3) pose graph (solid), each aligned to the truth by a similarity. The SE(3) graph closes the gap by bending the circle; the Sim(3) graph restores its size.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-sys-source" class="level2 page-columns page-full" data-number="16.8">
+<h2 data-number="16.8" class="anchored" data-anchor-id="sec-sys-source"><span class="header-section-number">16.8</span> Where each piece lives in ORB-SLAM3</h2>
+<p>The line numbers are those of the ORB-SLAM3 build of chapter 35, commit <code>4452a3c</code>, files under <code>src/</code>.</p>
+<div id="tbl-sys-source" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sys-source-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;16.1: Each piece of the system and where ORB-SLAM3 implements it.
+</figcaption>
+<div aria-describedby="tbl-sys-source-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>piece</th>
+<th>this chapter</th>
+<th>ORB-SLAM3</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>the threads</td>
+<td>one loop, <code>KeyframeSLAM.step</code></td>
+<td><code>System.cc</code> 197, 214</td>
+</tr>
+<tr class="even">
+<td>keyframe decision</td>
+<td>chapter 10’s ratio 0.7</td>
+<td><code>Tracking.cc</code> <code>NeedNewKeyFrame</code> 3064; stereo ratio 0.75 at 3130, close points at 3127</td>
+</tr>
+<tr class="odd">
+<td>relocalisation, 50 inliers</td>
+<td><code>KeyframeSLAM.relocalise</code></td>
+<td><code>Tracking.cc</code> <code>Relocalization</code> 3609, 3757</td>
+</tr>
+<tr class="even">
+<td>covisibility edge, 15 points</td>
+<td><code>covisibility</code>, <code>theta_conn</code></td>
+<td><code>KeyFrame.cc</code> 421</td>
+</tr>
+<tr class="odd">
+<td>spanning tree parent</td>
+<td>most shared points</td>
+<td><code>KeyFrame.cc</code> 468</td>
+</tr>
+<tr class="even">
+<td>map-point culling</td>
+<td><code>cull_points</code></td>
+<td><code>LocalMapping.cc</code> <code>MapPointCulling</code> 346, 356, 367; <code>MapPoint.cc</code> 163</td>
+</tr>
+<tr class="odd">
+<td>keyframe culling</td>
+<td><code>redundant_keyframe</code></td>
+<td><code>LocalMapping.cc</code> <code>KeyFrameCulling</code> 902, 914, 994, 997</td>
+</tr>
+<tr class="even">
+<td>loop candidates, three best</td>
+<td><code>KeyframeSLAM._loop</code></td>
+<td><code>LoopClosing.cc</code> 491</td>
+</tr>
+<tr class="odd">
+<td>verification, 50 matches</td>
+<td><code>KeyframeSLAM._verify</code> (PnP)</td>
+<td><code>LoopClosing.cc</code> 584 (Sim(3) and guided matching)</td>
+</tr>
+<tr class="even">
+<td>three consistent detections</td>
+<td><code>n_consistent</code></td>
+<td><code>LoopClosing.cc</code> 396</td>
+</tr>
+<tr class="odd">
+<td>correction propagation</td>
+<td><code>correct_loop</code></td>
+<td><code>LoopClosing.cc</code> <code>CorrectLoop</code> 969, 1054</td>
+</tr>
+<tr class="even">
+<td>point fusion</td>
+<td>not done</td>
+<td><code>LoopClosing.cc</code> 1140</td>
+</tr>
+<tr class="odd">
+<td>essential graph</td>
+<td><code>essential_edges</code>, <code>pose_graph</code></td>
+<td><code>Optimizer.cc</code> 1530 (<span class="math inline">\(\theta_{\min}\)</span>), 1558, 1573, 1731; called at <code>LoopClosing.cc</code> 1183</td>
+</tr>
+<tr class="even">
+<td>full bundle adjustment</td>
+<td>not done</td>
+<td><code>LoopClosing.cc</code> 1206</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Two of this system’s choices are not ORB-SLAM3’s. The loop threshold <span class="math inline">\(s_{\min}\)</span> is ORB-SLAM’s <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 9</a>)</span>; ORB-SLAM3’s <code>DetectNBestCandidates</code> ranks candidates by accumulated score over covisible groups without it. And the keyframe rule, <code>th_depth</code> and the feature count stay those of chapters 10 and 12, so that the base configuration of this system reproduces chapter 12 exactly (check B0).</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-sys-answer" class="level2" data-number="16.9">
+<h2 data-number="16.9" class="anchored" data-anchor-id="sec-sys-answer"><span class="header-section-number">16.9</span> What one run per configuration can resolve</h2>
+<p>Before any run of the system, <code>validate.py</code> counts what KITTI 00 can show. By chapter 15’s labels (a frame within 4 m of one at least 100 frames earlier) it has 4 stretches of revisits, frames 1562 to 1640, 2434 to 2469, 3276 to 3850, 4440 to 4540, so at most four distinct places to close a loop. ORB-SLAM3’s logs report 4, 4, 4 loop detections in its three runs. The ground truth itself disagrees with itself by up to 2.25 m at revisits (median 0.71 m; chapter 25 measured it with the Velodyne), so an ATE difference below about 1 m between two loop-closed runs is not evidence about either.</p>
+<p>Each configuration runs once. The system is deterministic, but a small change of input changes later keyframe decisions, and through them every loop. The run “jitter”, the full system started at frame 1 instead of frame 0, measures that spread: its ATE differs from the full run’s by 0.07 m and its segment error by 0.01 points. The rule written before the runs counts a difference between two configurations as resolved only when it exceeds the larger of 1 m and twice the jitter difference in ATE, here 1.00 m, and the larger of 0.2 points and twice the jitter difference in segment error, here 0.20 points. Anything smaller is reported as unresolved, whatever its sign.</p>
+</section>
+<section id="sec-sys-m2" class="level2 page-columns page-full" data-number="16.10">
+<h2 data-number="16.10" class="anchored" data-anchor-id="sec-sys-m2"><span class="header-section-number">16.10</span> M2 on KITTI 00 and EuRoC V2_01</h2>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Chapter 12’s system, local bundle adjustment without loops, reached an ATE of 8.74 m and a segment error of 1.12 % on KITTI 00. Loop closing corrects positions at the revisits. Guess both numbers for the full system before reading <a href="#tbl-sys-m2" class="quarto-xref">Table&nbsp;<span>16.2</span></a>, and say which of the two you expect to move more.</p>
+</div>
+</div>
+<div id="tbl-sys-m2" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sys-m2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;16.2: Milestone M2. ATE after an SE(3) alignment, segment error as in chapter 02; ORB-SLAM3’s runs in the order they ran.
+</figcaption>
+<div aria-describedby="tbl-sys-m2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>KITTI 00 ATE (m)</th>
+<th>KITTI 00 segment error (%)</th>
+<th>EuRoC V2_01 ATE (m)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ORB-SLAM3, loops on, three runs</td>
+<td><p>1.19, 1.23, 1.16</p></td>
+<td><p>0.68, 0.69, 0.66</p></td>
+<td><p>0.026, 0.102, 0.078</p></td>
+</tr>
+<tr class="even">
+<td>ORB-SLAM2 as published <span class="citation" data-cites="murartal2017orbslam2">(<a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">Mur-Artal and Tardós 2017, 6</a>)</span></td>
+<td>1.3</td>
+<td>0.70</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>this system</td>
+<td><p>1.77</p></td>
+<td><p>0.90</p></td>
+<td><p>0.050</p></td>
+</tr>
+<tr class="even">
+<td>ratio to ORB-SLAM3’s median</td>
+<td><p>1.5</p></td>
+<td><p>1.3</p></td>
+<td><p>0.6</p></td>
+</tr>
+<tr class="odd">
+<td>M2 bound</td>
+<td>3</td>
+<td>2</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td>chapter 12 (no loops, no culling)</td>
+<td><p>8.74</p></td>
+<td><p>1.12</p></td>
+<td><p>0.049</p></td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"></div></div>
+</figure>
+</div>
+<p>M2 is reached. On KITTI 00 the system closes 18 loops, at frames 1582, 1629, 2449, 3301, 3343, 3395, 3443, 3490, 3555, 3592, 3628, 3674, 3715, 3764, 3802, 3840, 4466, 4504, in all 4 revisit stretches, and every one is real: the worst disagrees with the ground truth’s relative pose by 1.11 m and 1.42° (check L1), inside the ground truth’s own inconsistency at revisits. The ATE falls from 8.74 m to 1.77 m, and the segment error, which measures drift over 100 to 800 m, from 1.12 % to 0.90 %. ORB-SLAM3 remains better on both, by the factors in the table. Part of the gap is what this system leaves out after a loop, point fusion and the full bundle adjustment; the ablations below do not separate those from the differences in tracking.</p>
+<p>EuRoC V2_01 says less. The system closes no loop there, and its ATE of 0.050 m is chapter 12’s. ORB-SLAM3’s three runs spread from 0.026, 0.102, 0.078 m, so the ratio of 0.6 compares with a median of three numbers that differ by a factor of four. Every configuration here loses tracking for 109 frames near the end of the sequence, as chapters 10 and 12 did, and relocalisation never succeeds there; the frames carry the constant-velocity prediction.</p>
+<div id="fig-sys-traj" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sys-traj-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/trajectories.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sys-traj-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.3: The full system on KITTI 00 (left) and EuRoC V2_01 (right) against the ground truth, each aligned by SE(3). On KITTI the dashed line is the same system without loop closing and the dotted line ORB-SLAM3’s median run; circles mark where the system closed a loop.
+</figcaption>
+</figure>
+</div>
+<div id="fig-sys-error" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sys-error-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/error-along.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sys-error-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.4: Position error along KITTI 00 after SE(3) alignment, with and without loop closing. Dotted lines mark the loop closures. Without loops, the error at the revisits is what the drift left; with loops, it drops each time a stretch of closures begins.
+</figcaption>
+</figure>
+</div>
+<p>Each closure moves the map. The largest correction of a keyframe at a closure was 9.2 m, and the largest essential-graph solve took 0.9 s. <a href="#fig-sys-moves" class="quarto-xref">Figure&nbsp;<span>16.5</span></a> shows, for the last closure, how far each keyframe moved: the correction is spread along the cycle, not applied at its end.</p>
+<div id="fig-sys-moves" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sys-moves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/loop-moves.png" class="img-fluid figure-img" style="width:75.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sys-moves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.5: How far each keyframe moved in the last loop correction of the KITTI 00 run, against the frame at which it was created.
+</figcaption>
+</figure>
+</div>
+<p>The video shows the keyframes of the full run every 20 frames, in one fixed alignment to the ground truth (grey). The red dot is the newest keyframe; watch the map jump into place at each loop closure.</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="media/map-growing.mp4"></video></div>
+</section>
+<section id="sec-sys-ablations" class="level2 page-columns page-full" data-number="16.11">
+<h2 data-number="16.11" class="anchored" data-anchor-id="sec-sys-ablations"><span class="header-section-number">16.11</span> Ablations</h2>
+<p>Each ablation removes one piece from the full system and runs KITTI 00 once. The expected sign and size were written before the runs (<a href="#sec-sys-answer" class="quarto-xref"><span>Section 16.9</span></a>), and <a href="#tbl-sys-ablate" class="quarto-xref">Table&nbsp;<span>16.3</span></a> keeps all of them, including the one that did not happen.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Removing loop closing should hurt the ATE most. Before reading the table, guess whether removing local bundle adjustment from a system that closes loops costs more or less than the 0.45 points of segment error it saved in chapter 12, where there were no loops to hide drift.</p>
+</div>
+</div>
+<div id="tbl-sys-ablate" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sys-ablate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;16.3: Ablations on KITTI 00, one run each. “Resolved” means the change exceeds 1.00 m in ATE or 0.20 points in segment error (<a href="#sec-sys-answer" class="quarto-xref"><span>Section 16.9</span></a>).
+</figcaption>
+<div aria-describedby="tbl-sys-ablate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>removed</th>
+<th>expected</th>
+<th>ATE (m)</th>
+<th>change</th>
+<th>segment error (%)</th>
+<th>change</th>
+<th>keyframes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>nothing (full system)</td>
+<td></td>
+<td><p>1.77</p></td>
+<td></td>
+<td><p>0.90</p></td>
+<td></td>
+<td><p>1243</p></td>
+</tr>
+<tr class="even">
+<td>full system from frame 1 (jitter)</td>
+<td>no change</td>
+<td><p>1.70</p></td>
+<td></td>
+<td><p>0.91</p></td>
+<td></td>
+<td><p>1247</p></td>
+</tr>
+<tr class="odd">
+<td>local BA (A1)</td>
+<td>segment error +0.2 or more</td>
+<td><p>2.50</p></td>
+<td>+0.72, unresolved</td>
+<td><p>1.24</p></td>
+<td>+0.34, resolved</td>
+<td><p>1280</p></td>
+</tr>
+<tr class="even">
+<td>loop closing (A2)</td>
+<td>ATE +3 m or more</td>
+<td><p>7.28</p></td>
+<td>+5.51, resolved</td>
+<td><p>1.13</p></td>
+<td>+0.22, resolved</td>
+<td><p>1241</p></td>
+</tr>
+<tr class="odd">
+<td>culling (A3)</td>
+<td>10 % more keyframes, accuracy unresolved</td>
+<td><p>1.77</p></td>
+<td>-0.01, unresolved</td>
+<td><p>0.96</p></td>
+<td>+0.05, unresolved</td>
+<td><p>1220</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The jitter run differs from the full one by 0.07 m and 0.01 points, so the floors stay at their minimums of 1 m and 0.2 points, set by the ground truth rather than by the system. Loop closing is the piece that matters most for the ATE, as expected (A2 passes). Local bundle adjustment still matters with loops closed: its removal raises the segment error by +0.34 points, resolved (A1 passes), while its ATE change is not resolved. On EuRoC V2_01, where no loop closes, removing local bundle adjustment raises the ATE from 0.050 m to 0.111 m.</p>
+<p>Culling did not do what A3 expected: the run without it has 1220 keyframes against the full system’s 1243, -2 %, and the full system culled no keyframe at all. A probe of the culling test on the first 300 frames (<code>ledger.md</code>, A3) found why: a close point of a keyframe is seen by a median of one other keyframe, and the most redundant keyframe had 37 % of its close points seen by more than three others, against the 90 % the rule asks. In ORB-SLAM, local mapping searches every new keyframe’s neighbours for the points they share and fuses duplicates, so a point collects observations from many keyframes. This system matches points only while tracking, through chapter 10’s descriptor matching, so points stay thinly observed and no keyframe looks redundant. The difference that remains between the two runs comes from map-point culling, which did run: points failing the 25 % test leave the tracking map, tracking finds fewer inliers, and the keyframe rule fires a little more often.</p>
+<p>The essential graph’s threshold was swept at every one of the 18 closures, solving the same loop from the same state with each graph and keeping only the <span class="math inline">\(\theta = 100\)</span> result. At the last closure (1232 keyframes):</p>
+<div id="tbl-sys-theta" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sys-theta-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;16.4: The essential graph at the last loop closure of KITTI 00 (frame 4504); before the correction the keyframe ATE was 1.81 m.
+</figcaption>
+<div aria-describedby="tbl-sys-theta-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>graph</th>
+<th>edges</th>
+<th>keyframe ATE after the closure (m)</th>
+<th>solve time (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>spanning tree and loops only</td>
+<td><p>1231</p></td>
+<td><p>1.83</p></td>
+<td><p>316</p></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\theta_{\min} = 200\)</span></td>
+<td><p>1425</p></td>
+<td><p>1.83</p></td>
+<td><p>355</p></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\theta_{\min} = 100\)</span> (used)</td>
+<td><p>2914</p></td>
+<td><p>1.80</p></td>
+<td><p>614</p></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\theta_{\min} = 50\)</span></td>
+<td><p>5640</p></td>
+<td><p>1.81</p></td>
+<td><p>1092</p></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\theta_{\min} = 15\)</span> (whole covisibility graph)</td>
+<td><p>11813</p></td>
+<td><p>1.81</p></td>
+<td><p>2004</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Over all closures the largest difference from <span class="math inline">\(\theta = 100\)</span> was 0.24 m, inside the 1 m of A4. The edge count grows tenfold from the tree to the whole graph and the solve time with it, while the result does not move. ORB-SLAM’s own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for <span class="math inline">\(\theta_{\min}\)</span> from 200 to 15, with edges from 890 to 6663 <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 15</a>)</span>. In the smoke run the tree alone did differ, by 30 m, at a loop that joined a second map 120 m away; there the sparse graphs had not converged in twenty iterations, and with two hundred they reached the same answer (<code>ledger.md</code>).</p>
+<div class="no-row-height column-margin column-container"></div><p>The interactive figure overlays any of the runs on the ground truth.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="528" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 527;"><span id="cb5-528"><a href="#cb5-528" aria-hidden="true" tabindex="-1"></a>abl <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/ablation.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb5-529"><a href="#cb5-529" aria-hidden="true" tabindex="-1"></a>viewof which <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(<span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(abl<span class="op">.</span><span class="at">runs</span>)<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"full system"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"configuration"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="534" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 533;"><span id="cb6-534"><a href="#cb6-534" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> abl<span class="op">.</span><span class="at">runs</span>[which]</span>
+<span id="cb6-535"><a href="#cb6-535" aria-hidden="true" tabindex="-1"></a>gt <span class="op">=</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">z</span>[i]}))</span>
+<span id="cb6-536"><a href="#cb6-536" aria-hidden="true" tabindex="-1"></a>est <span class="op">=</span> run<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> run<span class="op">.</span><span class="at">z</span>[i]}))</span>
+<span id="cb6-537"><a href="#cb6-537" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-538"><a href="#cb6-538" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">560</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
+<span id="cb6-539"><a href="#cb6-539" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>which<span class="sc">}</span><span class="vs">: ATE </span><span class="sc">${</span>run<span class="op">.</span><span class="at">ate</span><span class="sc">}</span><span class="vs"> m, segment error </span><span class="sc">${</span>run<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> %, </span><span class="sc">${</span>run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> loop closures (circles)`</span><span class="op">,</span></span>
+<span id="cb6-540"><a href="#cb6-540" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb6-541"><a href="#cb6-541" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(gt<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
+<span id="cb6-542"><a href="#cb6-542" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(est<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span>})<span class="op">,</span></span>
+<span id="cb6-543"><a href="#cb6-543" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="fu">map</span>(q <span class="kw">=&gt;</span> ({<span class="dt">x</span><span class="op">:</span> q[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> q[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">f</span><span class="op">:</span> q[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">l</span><span class="op">:</span> q[<span class="dv">3</span>]}))<span class="op">,</span></span>
+<span id="cb6-544"><a href="#cb6-544" aria-hidden="true" tabindex="-1"></a>             {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"white"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`frame </span><span class="sc">${</span>d<span class="op">.</span><span class="at">f</span><span class="sc">}</span><span class="vs"> to </span><span class="sc">${</span>d<span class="op">.</span><span class="at">l</span><span class="sc">}</span><span class="vs">`</span>})</span>
+<span id="cb6-545"><a href="#cb6-545" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb6-546"><a href="#cb6-546" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-4" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="sec-sys-loss" class="level2" data-number="16.12">
+<h2 data-number="16.12" class="anchored" data-anchor-id="sec-sys-loss"><span class="header-section-number">16.12</span> A tracking loss on a fast turn</h2>
+<p>The failure here is induced, and chosen. On the full run the tracker never lost KITTI 00, so <code>validate.py</code> drops frames 3545 to 3559, 1.5 s in the turn at frame 3542, to make it. The gap was chosen on development runs before any relocalisation had run: ten dropped frames left 32 inliers, still tracked, and fifteen lost the track. Both runs use frames 0 to 3699 without the gap; one has relocalisation, the other keeps chapter 12’s behaviour, the constant-velocity prediction.</p>
+<p>Without relocalisation, frame 3560 is predicted from the velocity before the turn, the prediction is wrong, tracking fails, and the system continues from a pose 8.02 m and 34.96° from where it should be relative to frame 3544. With relocalisation, frame 3560 finds the map in an earlier keyframe and its pose relative to 3544 is off by 0.25 m and 1.04°. The check asked for 0.5 m and 1°, and fails on the angle. A test on frames 3400 to 3699 without the gap found that the tracker’s own error over the same pair of frames is 0.58°, so the 1° bound left less than a factor of two over what the tracker does with every frame present; the bound was written without measuring that (<code>ledger.md</code>, F1). The same short run with the gap did not relocalise at all: its map held only the keyframes made since frame 3400, and none of them matched frame 3560 with 50 inliers. Relocalisation succeeds only when the map already holds a keyframe that saw the place, which is also why the 109 lost frames of EuRoC stayed lost.</p>
+<p>Loop closing later hides most of the difference: the gap runs end with ATEs of 1.43 m with relocalisation and 1.83 m without, because the loops after frame 3560 pull the wrong segment back. A system without loops would carry the 34.96° heading error to the end.</p>
+<div id="fig-sys-gap" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sys-gap-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/gap.png" class="img-fluid figure-img" style="width:60.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sys-gap-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.6: The induced loss: frames 3545 to 3559 dropped (crosses), both runs anchored at frame 3544. With relocalisation the trajectory continues along the ground truth; without it, the constant-velocity prediction sends it off at the wrong heading.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-sys-lab" class="level2 page-columns page-full" data-number="16.13">
+<h2 data-number="16.13" class="anchored" data-anchor-id="sec-sys-lab"><span class="header-section-number">16.13</span> Lab</h2>
+<p><code>validate.py</code> runs thirteen configurations in parallel, eight on all of KITTI 00 or its first 3700 frames and five on EuRoC V2_01, each once; the longest took 22 min and the whole script 21.8 min, over the course’s budget of about ten, because the system runs at 271 ms per frame. It raised 0 warnings. ORB-SLAM3 runs separately through <code>run_orbslam3.py</code>, three times per sequence, from the chapter 35 build without changes. The smoke run uses the jump of <a href="#sec-sys-callsite" class="quarto-xref"><span>Section 16.6</span></a>, EuRoC frames 0 to 299 and 300-frame ORB-SLAM3 runs. Checks: open failed checks: A3, F1. The checks were written in <code>validate.py</code> before the first run; after the first smoke run one line of L1 changed to read the ground truth at the right frame (<code>ledger.md</code>), and nothing else.</p>
+<div id="tbl-sys-checks" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sys-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;16.5: Checks of the chapter 16 lab, outcomes of the full run.
+</figcaption>
+<div aria-describedby="tbl-sys-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>compared</th>
+<th>independent answer</th>
+<th>threshold</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>B0</td>
+<td>base configuration</td>
+<td>chapter 12’s <code>results.json</code></td>
+<td>equal keyframes, 0.005 points, 0.5 mm</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>H1</td>
+<td>four-keyframe correction, covisibility</td>
+<td>hand calculation</td>
+<td><span class="math inline">\(10^{-9}\)</span></td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>C1</td>
+<td><span class="math inline">\(W = AA^\top\)</span></td>
+<td>Python set intersections</td>
+<td>exact</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>O1</td>
+<td>ORB-SLAM3 on KITTI 00</td>
+<td>ORB-SLAM2’s Table I <span class="citation" data-cites="murartal2017orbslam2">(<a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">Mur-Artal and Tardós 2017, 6</a>)</span></td>
+<td>0.15 points, factor 1.5</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>L1</td>
+<td>every closed loop</td>
+<td>ground-truth relative pose</td>
+<td>2 m, 2° (KITTI)</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>L2</td>
+<td>loops per revisit stretch</td>
+<td>ground-truth revisit labels</td>
+<td>3 of 4</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>M2a</td>
+<td>KITTI ATE</td>
+<td>ORB-SLAM3, loops on</td>
+<td>3 times</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>M2b</td>
+<td>KITTI segment error</td>
+<td>ORB-SLAM3, loops on</td>
+<td>2 times</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>M2c</td>
+<td>EuRoC ATE</td>
+<td>ORB-SLAM3, loops on</td>
+<td>3 times</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>A1</td>
+<td>no local BA</td>
+<td>ground truth</td>
+<td>+0.2 points</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>A2</td>
+<td>no loop closing</td>
+<td>ground truth</td>
+<td>+3 m</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>A3</td>
+<td>no culling</td>
+<td>ground truth</td>
+<td>10 % more keyframes</td>
+<td>fail</td>
+</tr>
+<tr class="odd">
+<td>A4</td>
+<td>essential graph <span class="math inline">\(\theta\)</span></td>
+<td>ORB-SLAM’s Table VI <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 15</a>)</span></td>
+<td>1 m</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>F1</td>
+<td>induced loss</td>
+<td>ground-truth relative pose</td>
+<td>0.5 m, 1°</td>
+<td>fail</td>
+</tr>
+<tr class="odd">
+<td>S1</td>
+<td>Sim(3) against SE(3)</td>
+<td>synthetic truth</td>
+<td>a third</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>W1</td>
+<td>warnings</td>
+<td>none</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-murartal2017orbslam2" class="csl-entry" role="listitem">
+Mur-Artal, Raúl, and Juan D. Tardós. 2017. <span>‘<span>ORB-SLAM2</span>: An Open-Source <span>SLAM</span> System for Monocular, Stereo, and <span>RGB-D</span> Cameras’</span>. <em>IEEE Transactions on Robotics</em> 33 (5): 1255–62. <a href="https://doi.org/10.1109/TRO.2017.2705103">https://doi.org/10.1109/TRO.2017.2705103</a>.
+</div></div></div>
+</figure>
+</div>
+<p><code>exercise.py</code> holds two functions with their bodies removed: <code>redundant_keyframe</code> (<a href="#eq-sys-cull" class="quarto-xref">Equation&nbsp;<span>16.2</span></a>) and <code>propagate</code> (<a href="#eq-sys-propagate" class="quarto-xref">Equation&nbsp;<span>16.4</span></a>). It runs your culling rule on the four cases of <a href="#sec-sys-culling" class="quarto-xref"><span>Section 16.3</span></a> (the book’s answer: two redundant), then corrects the four-keyframe loop of <a href="#sec-sys-correct-hand" class="quarto-xref"><span>Section 16.5.1</span></a> and the last loop of the KITTI 00 run, from <code>data/ex_loop.json</code>, using your propagation as the start of the essential-graph solve. It prints your keyframes at 9.5000 and 28.5000 m, your point at 29.5000 m and your keyframe ATE after the real loop, 1.801 m in the book, beside the book’s. With <code>--reference</code> it prints “all agree”. If the hand loop is right and the real one is not, the correction is probably applied on the right of each pose instead of the left: in the hand example all orientations are equal and both orders give the same answer.</p>
+</section>
+<section id="sec-sys-disagree" class="level2" data-number="16.14">
+<h2 data-number="16.14" class="anchored" data-anchor-id="sec-sys-disagree"><span class="header-section-number">16.14</span> When your numbers disagree</h2>
+<p>The failures of this chapter were not in the system’s arithmetic. Each time, the test that found the cause printed the quantity the check rests on, next to an independent value of it, before anything was changed.</p>
+<p>A loop that should be real comes out 100 m wrong while the trajectory is good. Print the ground-truth distance between the two frames the loop names, using the run’s frame index and the dataset’s: they are not the same when a run skips frames. L1 read the ground truth at the run’s row index; on the jump run, rows 19 and 266 are 133 m apart and KITTI frames 19 and 4466 are 1.9 m apart. A check that is only ever run where rows and frames coincide cannot find this.</p>
+<p>A rule that should fire never does. Count, on the real map, the quantity the rule thresholds, and look at its distribution. Keyframe culling wants close points seen by more than three other keyframes; here the median was one, and no keyframe came within half of the 90 % share. The rule is ORB-SLAM’s, but the observation counts it was written for come from a local mapping that fuses points across neighbours, which this system does not have. When a rule from one system is moved into another, measure the input it assumes first.</p>
+<p>A pose after a recovery is just outside its bound. Run the same frames without the failure and measure the same quantity; that is the floor of the check. Across frames 3544 to 3560 of the turn the tracker alone is 0.58° off, so a 1° bound after a recovery was never far from failing. Set bounds from such a run before using them.</p>
+<p>Two graphs that should agree differ by tens of metres. Rerun the solve with ten times the iterations. The tree-only graph, sparse and with no shortcuts, needs many more iterations to carry a large correction along a chain; at the smoke run’s merge of two maps it stopped at twenty with a cost of 82 and reached the dense graphs’ answer at two hundred. Before blaming a graph, check that its solver finished.</p>
+<p>A configuration seems to beat another by a little. Compare the difference with the jitter run, which changes nothing but the first frame. Here that spread was 0.07 m, smaller than the ground truth’s own inconsistency at revisits, so the floor of 1 m came from the reference, not from the system.</p>
+</section>
+<section id="sec-sys-stops" class="level2 page-columns page-full" data-number="16.15">
+<h2 data-number="16.15" class="anchored" data-anchor-id="sec-sys-stops"><span class="header-section-number">16.15</span> Where this stops</h2>
+<p>The first assumption to break is time. This system takes 271 ms per KITTI frame, and the camera delivers one every 100 ms; it gives each frame all the time it needs because nothing runs beside it. Chapter 17 runs the same loops at camera rate, where the keyframe decision starts to depend on whether local mapping is busy and the results on the machine. The second is the map’s density: without point fusion and a full bundle adjustment after each loop, points stay thinly observed, culling does not fire, and the map carries duplicates of every revisited place. The closest source read for this chapter is ORB-SLAM <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015, 4</a> to 9 and 17)</span>, which builds the covisibility graph, culling, loop detection and the essential graph and evaluates them as one threaded system. This chapter runs the same pieces one after the other, removes them one at a time against a resolution floor measured before the runs, and finds that ORB-SLAM’s keyframe culling rule depends on point observations that its own local mapping, not the rule, provides.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
+Mur-Artal, Raúl, J. M. M. Montiel, and Juan D. Tardós. 2015. <span>‘<span>ORB-SLAM</span>: A Versatile and Accurate Monocular <span>SLAM</span> System’</span>. <em>IEEE Transactions on Robotics</em> 31 (5).
+</div></div></section>
+<section id="exercises" class="level2" data-number="16.16">
+<h2 data-number="16.16" class="anchored" data-anchor-id="exercises"><span class="header-section-number">16.16</span> Exercises</h2>
+<ol type="1">
+<li>Before running: with <code>th_depth = 60</code> (ORB-SLAM3’s EuRoC setting) instead of 35 on KITTI 00, will keyframe culling fire? Count first how many more points become “close”, then measure the median number of other keyframes that see a close point</li>
+<li>Set <code>cull_obs = 0</code>, so that one other keyframe suffices. Predict how many keyframes are culled and whether the ATE moves by more than the resolution floor of 1.00 m, then run it</li>
+<li>Replace identity information in <a href="#eq-sys-graph" class="quarto-xref">Equation&nbsp;<span>16.5</span></a> by giving the loop edge ten times the weight of the others. Predict where keyframe 3 of the hand example ends, then check it with <code>system.correct_loop</code></li>
+<li>Rerun the induced loss with frames 3545 to 3554 dropped (ten frames). Predict whether tracking is lost and what the error across the gap is, then compare with the 0.58° the tracker makes without a gap</li>
+<li>In S1, double the scale drift to 2 % per keyframe. Predict how the SE(3) and Sim(3) graphs’ ATEs change; then give the loop edge a scale of exactly 1 and say what the Sim(3) graph can still correct</li>
+<li>Run the system on KITTI 00 with <code>n_consistent = 1</code>. Predict how many more loops close and whether any is false by check L1’s 2 m bound</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImFibCA9IEZpbGVBdHRhY2htZW50KFwiZGF0YS9hYmxhdGlvbi5qc29uXCIpLmpzb24oKVxudmlld29mIHdoaWNoID0gSW5wdXRzLnNlbGVjdChPYmplY3Qua2V5cyhhYmwucnVucyksIHt2YWx1ZTogXCJmdWxsIHN5c3RlbVwiLCBsYWJlbDogXCJjb25maWd1cmF0aW9uXCJ9KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0yIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoicnVuID0gYWJsLnJ1bnNbd2hpY2hdXG5ndCA9IGFibC5ndC54Lm1hcCgoeCwgaSkgPT4gKHt4LCB6OiBhYmwuZ3QueltpXX0pKVxuZXN0ID0gcnVuLngubWFwKCh4LCBpKSA9PiAoe3gsIHo6IHJ1bi56W2ldfSkpXG5QbG90LnBsb3Qoe1xuICB3aWR0aDogNjQwLCBoZWlnaHQ6IDU2MCwgYXNwZWN0UmF0aW86IDEsIHg6IHtsYWJlbDogXCJ4IChtKVwifSwgeToge2xhYmVsOiBcInogKG0pXCJ9LFxuICBjYXB0aW9uOiBgJHt3aGljaH06IEFURSAke3J1bi5hdGV9IG0sIHNlZ21lbnQgZXJyb3IgJHtydW4udGVycn0gJSwgJHtydW4ubG9vcHMubGVuZ3RofSBsb29wIGNsb3N1cmVzIChjaXJjbGVzKWAsXG4gIG1hcmtzOiBbXG4gICAgUGxvdC5saW5lKGd0LCB7eDogXCJ4XCIsIHk6IFwielwiLCBzdHJva2U6IFwiIzE5MTkxOVwiLCBzdHJva2VXaWR0aDogMi41fSksXG4gICAgUGxvdC5saW5lKGVzdCwge3g6IFwieFwiLCB5OiBcInpcIiwgc3Ryb2tlOiBcIiMxZjc3YjRcIiwgc3Ryb2tlV2lkdGg6IDEuMn0pLFxuICAgIFBsb3QuZG90KHJ1bi5sb29wcy5tYXAocSA9PiAoe3g6IHFbMF0sIHo6IHFbMV0sIGY6IHFbMl0sIGw6IHFbM119KSksXG4gICAgICAgICAgICAge3g6IFwieFwiLCB5OiBcInpcIiwgcjogNCwgc3Ryb2tlOiBcIiMxZjc3YjRcIiwgZmlsbDogXCJ3aGl0ZVwiLCB0aXRsZTogZCA9PiBgZnJhbWUgJHtkLmZ9IHRvICR7ZC5sfWB9KVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCd3aGljaCcpIn1dfQ==
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/16-keyframe-slam";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/15-loop-closure/index.html" class="pagination-link" aria-label="Place recognition, loop closure, relocalisation and multi-session maps">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Place recognition, loop closure, relocalisation and multi-session maps</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/18-imu/index.html" class="pagination-link" aria-label="The IMU">
+        <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">The IMU</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/16-keyframe-slam/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+<script>videojs(video_shortcode_videojs_video1);</script>
+
+
+
+
+</body></html>

@@ -1,0 +1,1954 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>29&nbsp; Consistency and uncertainty – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/33-certificates/index.html" rel="next">
+<link href="../../chapters/30-semantic-maps/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/32-consistency/index.html">Trust and independence</a></li><li class="breadcrumb-item"><a href="../../chapters/32-consistency/index.html"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-slam-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-direct-methods/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Direct and semi-direct methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Back end and full SLAM</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-bundle-adjustment/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Bundle adjustment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-factor-graphs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-robust-backends/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-loop-closure/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Place recognition, loop closure, relocalisation and multi-session maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-keyframe-slam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-visual-inertial/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Visual-inertial estimation (milestone M3)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-calibration-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Calibration and time offset</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-consistency/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-certificates/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-consistency-claim" id="toc-sec-consistency-claim" class="nav-link active" data-scroll-target="#sec-consistency-claim"><span class="header-section-number">29.1</span> What a covariance claims</a></li>
+  <li><a href="#sec-consistency-hand" id="toc-sec-consistency-hand" class="nav-link" data-scroll-target="#sec-consistency-hand"><span class="header-section-number">29.2</span> NEES, by hand first</a></li>
+  <li><a href="#sec-consistency-power" id="toc-sec-consistency-power" class="nav-link" data-scroll-target="#sec-consistency-power"><span class="header-section-number">29.3</span> What a test can detect, and with which samples</a></li>
+  <li><a href="#sec-consistency-recovery" id="toc-sec-consistency-recovery" class="nav-link" data-scroll-target="#sec-consistency-recovery"><span class="header-section-number">29.4</span> Marginal covariances from a solved graph</a></li>
+  <li><a href="#sec-consistency-causes" id="toc-sec-consistency-causes" class="nav-link" data-scroll-target="#sec-consistency-causes"><span class="header-section-number">29.5</span> Why a covariance goes wrong</a></li>
+  <li><a href="#sec-consistency-fix" id="toc-sec-consistency-fix" class="nav-link" data-scroll-target="#sec-consistency-fix"><span class="header-section-number">29.6</span> Inflate, tune or fix</a></li>
+  <li><a href="#sec-consistency-sim" id="toc-sec-consistency-sim" class="nav-link" data-scroll-target="#sec-consistency-sim"><span class="header-section-number">29.7</span> NEES of the MSCKF on the simulator</a></li>
+  <li><a href="#sec-consistency-euroc" id="toc-sec-consistency-euroc" class="nav-link" data-scroll-target="#sec-consistency-euroc"><span class="header-section-number">29.8</span> NEES on EuRoC V2_01</a></li>
+  <li><a href="#sec-consistency-disagree" id="toc-sec-consistency-disagree" class="nav-link" data-scroll-target="#sec-consistency-disagree"><span class="header-section-number">29.9</span> When your numbers disagree</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">29.10</span> Where this stops</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">29.11</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">29.12</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/32-consistency/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/32-consistency/index.html">Trust and independence</a></li><li class="breadcrumb-item"><a href="../../chapters/32-consistency/index.html"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-consistency" class="quarto-section-identifier"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: H1, L4, E2. Two checks failed on numbers written into them before the run, an arithmetic slip in H1 and a missing prior in the algebra of L4; both are explained where their topic is taught (<a href="#sec-consistency-disagree" class="quarto-xref"><span>Section 29.9</span></a>), and both stay failed until the owner decides.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>compute NEES and NIS, write their <span class="math inline">\(\chi^2\)</span> bounds before a run, and say how large an error in a covariance a given number of runs can detect</li>
+<li>get independent samples out of one long run on real data, and test that they are independent</li>
+<li>recover marginal covariances from a solved factor graph three ways (dense inverse, column solves, the Cholesky factor) and check them against GTSAM</li>
+<li>name the cause of an overconfident or over-conservative covariance, and use the test that tells inflating, tuning and fixing the model apart</li>
+</ul>
+</div>
+</div>
+<p>Prerequisites: NEES and its band from <a href="../04-probability/index.html#sec-nees-hand" class="quarto-xref"><span>Section 4.9.1</span></a>, the Monte Carlo NEES and its power from <a href="../06-slam-2d/index.html#sec-ekfslam-nees" class="quarto-xref"><span>Section 6.2.3</span></a>, the inverse Hessian as a covariance from <a href="../05-batch-estimation/index.html#sec-covariance" class="quarto-xref"><span>Section 5.6</span></a>, GTSAM’s Jacobian approximation from <a href="../05-batch-estimation/index.html#sec-gtsam" class="quarto-xref"><span>Section 5.7</span></a>, sparse elimination from <a href="../13-factor-graphs/index.html#sec-graph-elimination" class="quarto-xref"><span>Section 13.4</span></a>, and the MSCKF of <a href="../20-visual-inertial/index.html#sec-vio-msckf" class="quarto-xref"><span>Section 19.5</span></a>. If the <span class="math inline">\(\chi^2\)</span> band is shaky, redo the five values of <a href="../04-probability/index.html#sec-nees-hand" class="quarto-xref"><span>Section 4.9.1</span></a> by hand first: every claim in this chapter is a mean NEES set against such a band.</p>
+<section id="sec-consistency-claim" class="level2 page-columns page-full" data-number="29.1">
+<h2 data-number="29.1" class="anchored" data-anchor-id="sec-consistency-claim"><span class="header-section-number">29.1</span> What a covariance claims</h2>
+<p>An estimator that reports <span class="math inline">\(\hat x_k\)</span> and <span class="math inline">\(\hat P_k\)</span> makes two claims about the error <span class="math inline">\(\hat e_k = \hat x_k - x_k\)</span>: its mean is zero, and its covariance is <span class="math inline">\(\hat P_k\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;193, eqs. 5.2 and 5.3)</span>. The second claim is what a planner, a data-association gate or a sensor-fusion weight uses, and it can fail in two directions. If the true error covariance is larger than <span class="math inline">\(\hat P\)</span>, the estimator is overconfident; if smaller, underconfident or, in this chapter’s words, over-conservative <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195)</span>. Overconfidence makes a gate reject the right measurement and makes a fusion stage trust the wrong source. Over-conservatism costs less visibly: gates admit wrong measurements, and a downstream consumer gives the estimate less weight than it deserves.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-asgharpoor2026go2estimator" class="csl-entry" role="listitem">
+Asgharpoor, Arman. 2026. <em>Go2-Estimator-Policy: Does a Model-Based State Estimator Limit a Trained Legged-Robot Policy?</em> <a href="https://armanasq.github.io/go2-estimator-policy/" class="uri">Https://armanasq.github.io/go2-estimator-policy/</a>.
+</div></div><p>The case that motivated this chapter is the second kind. In a study of a legged robot’s velocity estimate, the course’s author measured a mean velocity NEES per degree of freedom of 0.33 to 0.56 across four walking policies, which the report reads as a velocity covariance two to three times too large in variance <span class="citation" data-cites="asgharpoor2026go2estimator">(<a href="../../references.html#ref-asgharpoor2026go2estimator" role="doc-biblioref">Asgharpoor 2026</a>, REPORT.md, table “EKF on the PPO gait”)</span>. That run needs MuJoCo, trained policies and a separate environment, and it is not reproduced here; its record is cited exactly, and the over-conservative and the overconfident cases this chapter measures are its own. One detail of that record matters for what follows: the same table lists a mean velocity error of up to 0.029 m/s along the vertical axis. An error with a nonzero mean adds to the NEES, so a covariance that still produces NEES below the dimension around a biased error is too large by more than the NEES alone suggests.</p>
+</section>
+<section id="sec-consistency-hand" class="level2 page-columns page-full" data-number="29.2">
+<h2 data-number="29.2" class="anchored" data-anchor-id="sec-consistency-hand"><span class="header-section-number">29.2</span> NEES, by hand first</h2>
+<p>The normalised estimation error squared is the squared Mahalanobis length of the error under the estimator’s own covariance <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, eq. 5.11)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-cons-nees"><span class="math display">\[
+\epsilon_k = \hat e_k^\top \hat P_k^{-1} \hat e_k .
+\tag{29.1}\]</span></span></p>
+<p>If the error is Gaussian with zero mean and covariance <span class="math inline">\(\hat P_k\)</span>, then <span class="math inline">\(\hat P_k^{-1/2}\hat e_k\)</span> is a vector of <span class="math inline">\(d\)</span> independent standard normals and <span class="math inline">\(\epsilon_k\)</span> is their sum of squares, <span class="math inline">\(\chi^2_d\)</span>, with mean <span class="math inline">\(d\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, eq. 5.12)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Take a planar position error <span class="math inline">\(\hat e = (0.3, -0.15)\)</span> m against <span class="math inline">\(\hat P = \begin{bmatrix} 0.04 &amp; 0.02 \\ 0.02 &amp; 0.09 \end{bmatrix}\)</span> m², standard deviations 0.2 m and 0.3 m with correlation <span class="math inline">\(0.02 / (0.2 \cdot 0.3) = 1/3\)</span>.</p>
+<ol type="1">
+<li><span class="math inline">\(\det \hat P = 0.04 \cdot 0.09 - 0.02^2 = 0.0032\)</span>, so <span class="math inline">\(\hat P^{-1} = \frac{1}{0.0032}\begin{bmatrix} 0.09 &amp; -0.02 \\ -0.02 &amp; 0.04 \end{bmatrix} = \begin{bmatrix} 28.125 &amp; -6.25 \\ -6.25 &amp; 12.5 \end{bmatrix}\)</span></li>
+<li><span class="math inline">\(\epsilon = 28.125 \cdot 0.3^2 + 2 \cdot (-6.25) \cdot 0.3 \cdot (-0.15) + 12.5 \cdot 0.15^2 = 2.531 + 0.563 + 0.281 = 3.375\)</span></li>
+<li>With the correlation dropped, <span class="math inline">\(\epsilon = 0.3^2/0.04 + 0.15^2/0.09 = 2.25 + 0.25 = 2.5\)</span>. The covariance says the two errors tend to share a sign; this one has opposite signs, so it is less likely than the diagonal alone admits, and its NEES is 35 % larger</li>
+<li>For <span class="math inline">\(d = 2\)</span> the <span class="math inline">\(\chi^2\)</span> distribution function is <span class="math inline">\(1 - e^{-x/2}\)</span>, so the 95 % band of one value is <span class="math inline">\([-2\ln 0.975,\ -2\ln 0.025] = [0.0506,\ 7.378]\)</span>. One error of NEES 3.375 says nothing against <span class="math inline">\(\hat P\)</span></li>
+</ol>
+<p>Two more runs give errors <span class="math inline">\((-0.1, -0.2)\)</span> and <span class="math inline">\((0.1, 0.1)\)</span>, with NEES <span class="math inline">\(0.281 - 0.250 + 0.500 = 0.531\)</span> and <span class="math inline">\(0.281 - 0.125 + 0.125 = 0.281\)</span>. The mean of the three is 1.396. The sum of three independent <span class="math inline">\(\chi^2_2\)</span> values is <span class="math inline">\(\chi^2_6\)</span> <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, eq. 5.13)</span>, whose distribution function for an even number of degrees of freedom has the closed form <span class="math inline">\(F(x) = 1 - e^{-x/2}(1 + x/2 + x^2/8)\)</span>. At <span class="math inline">\(x = 1.2373\)</span> it gives <span class="math inline">\(1 - 0.53867 \cdot 1.81002 = 0.0250\)</span>, and at <span class="math inline">\(x = 14.449\)</span> it gives <span class="math inline">\(1 - 0.0007285 \cdot 34.321 = 0.9750\)</span>, so the band on the mean of three runs is <span class="math inline">\([1.2373/3,\ 14.449/3] = [0.4124,\ 4.816]\)</span>. The mean, 1.396, is inside.</p>
+<div class="no-row-height column-margin column-container"></div><div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Suppose the true error covariance is <span class="math inline">\(\lambda \hat P\)</span>. How large must <span class="math inline">\(\lambda\)</span> be before three runs notice, four times out of five? Write a number before reading the next paragraph. Then do the same for 32 runs.</p>
+</div>
+</div>
+<p>The check H1 compared the code with these numbers. It asked for a lower end of 0.4122, from a division done too quickly (<span class="math inline">\(1.2373/3 = 0.41245\)</span>), and failed; the post hoc H1b evaluates the closed-form <span class="math inline">\(F\)</span> at the code’s band ends and finds 0.025 and 0.975 to 2e-16. The code reproduces the NEES of all three runs exactly:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> consistency <span class="im">as</span> cs</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>P <span class="op">=</span> np.array([[<span class="fl">0.04</span>, <span class="fl">0.02</span>], [<span class="fl">0.02</span>, <span class="fl">0.09</span>]])</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>E <span class="op">=</span> np.array([[<span class="fl">0.3</span>, <span class="op">-</span><span class="fl">0.15</span>], [<span class="op">-</span><span class="fl">0.1</span>, <span class="op">-</span><span class="fl">0.2</span>], [<span class="fl">0.1</span>, <span class="fl">0.1</span>]])      <span class="co"># three runs, metres</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> cs.nees(E, P)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(n, n.mean())</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"band, 3 runs:"</span>, np.<span class="bu">round</span>(cs.band(<span class="dv">3</span>, <span class="dv">2</span>), <span class="dv">4</span>), <span class="st">" detectable:"</span>, np.<span class="bu">round</span>(cs.mde(<span class="dv">3</span>, <span class="dv">2</span>), <span class="dv">2</span>))</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"band, 32 runs of velocity:"</span>, np.<span class="bu">round</span>(cs.band(<span class="dv">32</span>, <span class="dv">3</span>), <span class="dv">3</span>), <span class="st">" detectable:"</span>, np.<span class="bu">round</span>(cs.mde(<span class="dv">32</span>, <span class="dv">3</span>), <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>[3.375   0.53125 0.28125] 1.3958333333333333
+band, 3 runs: [0.4124 4.8165]  detectable: [4.71 0.14]
+band, 32 runs of velocity: [2.212 3.906]  detectable: [1.48 0.66]</code></pre>
+<p>Three runs detect a covariance that is 4.7 times too small, or about 7 times too large, with probability 0.8. Thirty-two runs of a 3-dimensional error bring that to 1.48 and 0.66.</p>
+</section>
+<section id="sec-consistency-power" class="level2 page-columns page-full" data-number="29.3">
+<h2 data-number="29.3" class="anchored" data-anchor-id="sec-consistency-power"><span class="header-section-number">29.3</span> What a test can detect, and with which samples</h2>
+<p>The numbers behind <code>cs.mde</code> take one line each. If the true error covariance is <span class="math inline">\(\lambda\hat P\)</span>, then <span class="math inline">\(\hat e = \sqrt{\lambda}\,\hat P^{1/2} u\)</span> with <span class="math inline">\(u\)</span> standard normal, each NEES is <span class="math inline">\(\lambda\chi^2_d\)</span>, and the mean of <span class="math inline">\(n\)</span> independent ones is <span class="math inline">\(\lambda\chi^2_{nd}/n\)</span>. With the band of probability <span class="math inline">\(p\)</span> on that mean,</p>
+<p><span id="eq-cons-band"><span class="math display">\[
+\bar\epsilon \in \frac{1}{n}\left[\,Q_{\chi^2_{nd}}\!\left(\tfrac{1-p}{2}\right),\ Q_{\chi^2_{nd}}\!\left(\tfrac{1+p}{2}\right)\right],
+\tag{29.2}\]</span></span></p>
+<p>the test rejects with probability <span class="math inline">\(\beta\)</span> once</p>
+<p><span id="eq-cons-mde"><span class="math display">\[
+\lambda \ \ge\ \frac{Q_{\chi^2_{nd}}\!\left(\tfrac{1+p}{2}\right)}{Q_{\chi^2_{nd}}(1-\beta)}
+\qquad\text{or}\qquad
+\lambda \ \le\ \frac{Q_{\chi^2_{nd}}\!\left(\tfrac{1-p}{2}\right)}{Q_{\chi^2_{nd}}(\beta)} .
+\tag{29.3}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/consistency.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/consistency.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mde(n, d, p<span class="op">=</span><span class="fl">0.95</span>, power<span class="op">=</span><span class="fl">0.8</span>):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Smallest variance factor lambda the band of `band(n, d, p)` detects with the given power, when the true error</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    covariance is lambda P: the mean NEES is then lambda chi2(n d) / n, so it leaves the top of the band with</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">    probability `power` once lambda &gt;= hi / chi2.ppf(1 - power, n d), and the bottom once</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">    lambda &lt;= lo / chi2.ppf(power, n d). Returns (overconfident factor &gt; 1, over-conservative factor &lt; 1). # eq-nees-mde"""</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> (<span class="dv">1</span> <span class="op">-</span> p) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> n <span class="op">*</span> d</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> chi2.ppf(<span class="dv">1</span> <span class="op">-</span> a, k) <span class="op">/</span> chi2.ppf(<span class="dv">1</span> <span class="op">-</span> power, k), chi2.ppf(a, k) <span class="op">/</span> chi2.ppf(power, k)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Check A1 draws 20000 tests of 32 runs at each limit and rejects 0.797 and 0.797 of them, against the 0.8 the formula promises. With 50 runs and <span class="math inline">\(d = 3\)</span> the formula gives the 1.37 of <a href="../06-slam-2d/index.html#sec-ekfslam-nees" class="quarto-xref"><span>Section 6.2.3</span></a>.</p>
+<p>Everything above assumes the <span class="math inline">\(n\)</span> values are independent. Monte Carlo runs are, because each draws its own noise. The samples of one run are not: Barfoot warns that averaging over time “can be problematic” because the estimates at different times are usually correlated and the bounds assume independence <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195)</span>. Chapter 04 met exactly this and declined to use its run-average band (<a href="../04-probability/index.html#sec-nees-hand" class="quarto-xref"><span>Section 4.9.1</span></a>). Two ways out exist. One is Barfoot’s aggregate NEES of the whole trajectory against its full joint covariance, a single <span class="math inline">\(\chi^2_{NK}\)</span> draw <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195, footnote 1)</span>, which needs the cross-covariances between times that a filter discards. The other, used here on EuRoC, is to keep only samples far enough apart that their errors have forgotten each other, and to test that they have. For each sample the error is whitened, <span class="math inline">\(w_k = L_k^{-1}\hat e_k\)</span> with <span class="math inline">\(L_k L_k^\top = \hat P_k\)</span>, and the correlation of <span class="math inline">\(w\)</span> with itself at the chosen spacing is measured. For Gaussian components a correlation <span class="math inline">\(\rho\)</span> between samples becomes <span class="math inline">\(\rho^2\)</span> between their squares, so the pre-registered limit <span class="math inline">\(|\rho| &lt; 0.3\)</span> allows at most about 9 % extra spread in the sum.</p>
+<div class="no-row-height column-margin column-container"></div><p>Before the lab was built, the arithmetic for its two data sets was:</p>
+<div id="tbl-cons-mde" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cons-mde-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;29.1: What each test can see at 80 % power. <span class="math inline">\(\lambda\)</span> is the true error covariance over the reported one.
+</figcaption>
+<div aria-describedby="tbl-cons-mde-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>test</th>
+<th>independent samples</th>
+<th><span class="math inline">\(d\)</span></th>
+<th>95 % band on the mean</th>
+<th>detects <span class="math inline">\(\lambda \ge\)</span></th>
+<th>detects <span class="math inline">\(\lambda \le\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>simulator, pose</td>
+<td>32 runs</td>
+<td>6</td>
+<td>[4.86, 7.26]</td>
+<td><p>1.32</p></td>
+<td><p>0.75</p></td>
+</tr>
+<tr class="even">
+<td>simulator, velocity</td>
+<td>32 runs</td>
+<td>3</td>
+<td>[2.21, 3.91]</td>
+<td><p>1.48</p></td>
+<td><p>0.66</p></td>
+</tr>
+<tr class="odd">
+<td>EuRoC V2_01, velocity</td>
+<td>23 samples 5 s apart</td>
+<td>3</td>
+<td>[2.08, 4.08]</td>
+<td><p>1.59</p></td>
+<td><p>0.61</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The legged-robot covariance of <a href="#sec-consistency-claim" class="quarto-xref"><span>Section 29.1</span></a>, at a mean NEES per degree of freedom of 0.33 to 0.56, lies below the over-conservative limit of both, so either test would catch an error of that size four times in five. An error of 20 % in variance would pass both unseen.</p>
+<section id="nis-when-there-is-no-ground-truth" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="nis-when-there-is-no-ground-truth">NIS, when there is no ground truth</h3>
+<p>The normalised innovation squared applies <a href="#eq-cons-nees" class="quarto-xref">Equation&nbsp;<span>29.1</span></a> to the innovation <span class="math inline">\(e_y = y - g(\check x)\)</span> and its predicted covariance <span class="math inline">\(S = G\check P G^\top + R\)</span>, and needs no ground truth <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf pp.&nbsp;195 and 196, eqs. 5.14 to 5.19)</span>. For a filter the prediction has not yet seen <span class="math inline">\(y\)</span>, so the test applies online. For a smoother or a batch solution it does not, because the estimate has already used every measurement; Barfoot asks for measurements held out of the estimate <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;196)</span>. The batch analogue that uses all of them is the cost at the minimum, a <span class="math inline">\(\chi^2\)</span> with as many degrees of freedom as residuals minus unknowns. Chapter 05’s KITTI graph ended at twice the cost of 57 over 36 degrees of freedom, probability 0.014, and 1000 redraws showed that seed to be a draw from the tail with the noise model right (<a href="../05-batch-estimation/index.html#sec-covariance" class="quarto-xref"><span>Section 5.6</span></a>). NIS cannot say which noise is wrong, only that the innovations disagree with <span class="math inline">\(S\)</span>; <a href="#sec-consistency-fix" class="quarto-xref"><span>Section 29.6</span></a> uses it for what it can say.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+</section>
+<section id="sec-consistency-recovery" class="level2 page-columns page-full" data-number="29.4">
+<h2 data-number="29.4" class="anchored" data-anchor-id="sec-consistency-recovery"><span class="header-section-number">29.4</span> Marginal covariances from a solved graph</h2>
+<p>A filter carries its covariance. A graph solver carries the information matrix <span class="math inline">\(H = J^\top W J\)</span> at the solution, and its inverse is the covariance under the same linearisation that defined the step <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;191, eq. 6.45)</span>. A data-association gate or a NEES test needs only small blocks of <span class="math inline">\(H^{-1}\)</span>: the <span class="math inline">\(6 \times 6\)</span> marginal of one pose, or the joint block of a pose and a landmark. There are three ways to get them.</p>
+<div class="no-row-height column-margin column-container"></div><p>The dense inverse costs <span class="math inline">\(O(n^3)\)</span> time and <span class="math inline">\(n^2\)</span> memory and is the reference the other two are checked against. Column solves, <code>opt.marginal_cov</code> from chapter 05, factor <span class="math inline">\(H\)</span> once and solve <span class="math inline">\(HX = E\)</span> for the columns of the wanted blocks; the cost grows with the number of blocks wanted. The third works on the factor itself. With <span class="math inline">\(H = R^\top R\)</span> and <span class="math inline">\(R\)</span> upper triangular, <span class="math inline">\(R^\top R\Sigma = I\)</span> gives a recursion over the rows of <span class="math inline">\(R\)</span> from the last to the first <span class="citation" data-cites="kaess2009covariance">(<a href="../../references.html#ref-kaess2009covariance" role="doc-biblioref">Kaess and Dellaert 2009</a>, pdf p.&nbsp;3, eqs. 4 to 7)</span>:</p>
+<p><span id="eq-cons-recursion"><span class="math display">\[
+\sigma_{il} = -\frac{1}{r_{ii}}\sum_{j &gt; i,\ r_{ij}\neq 0} r_{ij}\,\sigma_{jl}\quad (l &gt; i),
+\qquad
+\sigma_{ii} = \frac{1}{r_{ii}}\Big(\frac{1}{r_{ii}} - \sum_{j &gt; i,\ r_{ij}\neq 0} r_{ij}\,\sigma_{ji}\Big).
+\tag{29.4}\]</span></span></p>
+<p>Row <span class="math inline">\(i\)</span> needs <span class="math inline">\(\sigma\)</span> only on <span class="math inline">\(J \times J\)</span>, where <span class="math inline">\(J\)</span> is the set of columns right of the diagonal where row <span class="math inline">\(i\)</span> of <span class="math inline">\(R\)</span> is nonzero. Elimination makes <span class="math inline">\(J\)</span> a clique of the filled graph, so every entry of <span class="math inline">\(J \times J\)</span> is itself a nonzero of <span class="math inline">\(R\)</span> and was computed when its own row came up. Computing only the entries on <span class="math inline">\(R\)</span>’s pattern is therefore closed, and the diagonal blocks of <span class="math inline">\(H^{-1}\)</span> are on it whenever the blocks of <span class="math inline">\(H\)</span> are dense <span class="citation" data-cites="kaess2009covariance">(<a href="../../references.html#ref-kaess2009covariance" role="doc-biblioref">Kaess and Dellaert 2009</a>, pdf p.&nbsp;3)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/consistency.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/consistency.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n <span class="op">-</span> <span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        cols, vals <span class="op">=</span> R.indices[R.indptr[i]:R.indptr[i <span class="op">+</span> <span class="dv">1</span>]], R.data[R.indptr[i]:R.indptr[i <span class="op">+</span> <span class="dv">1</span>]]</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        rii <span class="op">=</span> vals[cols <span class="op">==</span> i][<span class="dv">0</span>]</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        J, r <span class="op">=</span> cols[cols <span class="op">&gt;</span> i], vals[cols <span class="op">&gt;</span> i]</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(J):</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>            B <span class="op">=</span> Sg[np.ix_(J, J)]</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> np.isnan(B).<span class="bu">any</span>():</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>                <span class="co"># the closure holds for the symbolic fill; an exact zero in H or in R (both are stored without</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>                <span class="co"># their zeros) leaves holes, which the same recursion fills (chapter 32 ledger, smoke run 2)</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> a, c <span class="kw">in</span> <span class="bu">zip</span>(<span class="op">*</span>np.nonzero(np.isnan(B))):</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>                    off_pattern(Sg, R, J[a], J[c])</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>                B <span class="op">=</span> Sg[np.ix_(J, J)]</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>            off <span class="op">=</span> <span class="op">-</span>(r <span class="op">@</span> B) <span class="op">/</span> rii</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>            Sg[i, J] <span class="op">=</span> off</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>            Sg[J, i] <span class="op">=</span> off</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>            Sg[i, i] <span class="op">=</span> (<span class="fl">1.0</span> <span class="op">/</span> rii <span class="op">-</span> r <span class="op">@</span> off) <span class="op">/</span> rii</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>            Sg[i, i] <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> rii <span class="op">**</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The comment in the middle is there because the closure argument failed twice in the smoke runs, and both failures teach something about sparse code. The closure holds for the symbolic pattern of <span class="math inline">\(R\)</span>, the entries elimination could make nonzero. SciPy’s SuperLU and the assembly of <span class="math inline">\(H\)</span> store only the entries that are nonzero in value. The last keyframe of the KITTI graph is seen by one odometry factor with a diagonal noise model, and its block of <span class="math inline">\(H\)</span> holds exact zeros, so entries of its own marginal lie off the stored pattern; the exact Hessian has 10 such zeros inside its diagonal blocks. With GTSAM’s Jacobian (<span class="math inline">\(-\operatorname{Ad}\)</span> and <span class="math inline">\(I\)</span>) it has 404, and the factor’s pattern loses entries the recursion needs. Kaess and Dellaert note that entries where <span class="math inline">\(R\)</span> is zero “can easily be calculated” by the same recursion <span class="citation" data-cites="kaess2009covariance">(<a href="../../references.html#ref-kaess2009covariance" role="doc-biblioref">Kaess and Dellaert 2009</a>, pdf p.&nbsp;3)</span>, and <code>off_pattern</code> does that; on chapter 05’s graph it fills 4 entries of the exact Hessian’s marginals.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-kaess2009covariance" class="csl-entry" role="listitem">
+Kaess, Michael, and Frank Dellaert. 2009. <span>‘Covariance Recovery from a Square Root Information Matrix for Data Association’</span>. <em>Robotics and Autonomous Systems</em> 57 (12): 1198–210.
+</div></div><p>On that graph, 455 keyframes and <span class="math inline">\(n\)</span> = 2730 unknowns, the factor has 42133 entries and the recursion computes 81536 entries of <span class="math inline">\(\Sigma\)</span>, 1.1 % of <span class="math inline">\(n^2\)</span>. Every keyframe’s marginal from the recursion and from the column solves equals the dense inverse to 8e-12 and 5e-12 relative, and every recovered entry agrees to 9e-12 of the largest (G1). GTSAM’s <code>Marginals</code> on the same graph equal the inverse of the Hessian built with GTSAM’s Jacobian to 1e-11, and differ from the exact one by 8e-05, the difference chapter 05 traced to the missing <span class="math inline">\(J_r^{-1}\)</span> (G2). At the last keyframe, the far end of the route from the anchor, the marginal gives a position standard deviation of 0.915 m.</p>
+<div id="fig-cons-pattern" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cons-pattern-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/factor-pattern.png" class="img-fluid figure-img" style="width:55.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cons-pattern-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.1: Pattern of the Cholesky factor of chapter 05’s KITTI 00 pose graph in the fill-reducing order. The recursion of <a href="#eq-cons-recursion" class="quarto-xref">Equation&nbsp;<span>29.4</span></a> computes <span class="math inline">\(\Sigma\)</span> only where this pattern is nonzero.
+</figcaption>
+</figure>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>A graph where the covariance is exact
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A marginal agreeing with GTSAM says the inverse was computed correctly, not that it describes the error. For that the lab needs a problem in which <span class="math inline">\(H^{-1}\)</span> is the exact covariance, which a linear Gaussian problem gives. With the rotations of KITTI 00’s keyframes known, the positions enter every odometry and loop measurement linearly. The Handbook writes the information matrix of this problem as the weighted graph Laplacian times <span class="math inline">\(I_3\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;193, eq. 6.52)</span>. The lab builds it from the Jacobian and from the Laplacian and finds them equal to 0e+00 (L1), and GTSAM’s <code>Marginals</code> on <code>BetweenFactorPoint3</code> factors equal the dense inverse to 1e-13 (L2). Over 2000 noise draws the mean NEES of the last keyframe is 2.930 in [2.894, 3.108], and the joint NEES of all 1365 coordinates averages 1365.9 in [1362.7, 1367.3] (L3). This is the case the rest of the chapter departs from.</p>
+</div>
+</div>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-consistency-causes" class="level2 page-columns page-full" data-number="29.5">
+<h2 data-number="29.5" class="anchored" data-anchor-id="sec-consistency-causes"><span class="header-section-number">29.5</span> Why a covariance goes wrong</h2>
+<section id="overconfident" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="overconfident">Overconfident</h3>
+<p>Three causes recur in this course, each measured in its own chapter.</p>
+<p>Linearisation. The covariance from a Jacobian describes the spread only while the model is close to linear over that spread. Chapter 04’s attitude filter, started 120° from the truth, shrank its covariance while its error grew (<a href="../04-probability/index.html#sec-bad-start" class="quarto-xref"><span>Section 4.10</span></a>). Chapter 05’s bearing-only point at 20 mrad spread 3.59 times further along the range than the inverse Hessian allowed (<a href="../05-batch-estimation/index.html#sec-covariance" class="quarto-xref"><span>Section 5.6</span></a>). Chapter 33’s certified optimum at intel’s real noise had a NEES per degree of freedom of 1.82 against a band of [0.86, 1.15], and the same Monte Carlo at a hundredth of the noise variance gave 1.07 (<a href="../33-certificates/index.html#sec-certify-accuracy" class="quarto-xref"><span>Section 30.7</span></a>): the maximum-likelihood estimate reaches the Cramér-Rao bound only asymptotically <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;190 and 191)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+</div></div><p>Unmodelled noise and bias. A filter told that the process noise is a quarter of its true value is overconfident by construction, and <a href="#sec-consistency-fix" class="quarto-xref"><span>Section 29.6</span></a> measures by how much. A bias the model does not contain is worse: Barfoot shows that the covariance a Kalman filter reports is then the true second moment minus the outer product of the bias effect, overconfident “regardless of the sign of the bias” <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;199, eqs. 5.34 to 5.36)</span>.</p>
+<p>Wrong observability. A standard EKF evaluates its Jacobians at estimates that change from step to step, and its linearised model then has an observable subspace larger than the real system’s, so the covariance shrinks in directions no measurement informs <span class="citation" data-cites="huang2008analysis">(<a href="../../references.html#ref-huang2008analysis" role="doc-biblioref">Huang et al. 2008, 1</a>)</span>. Chapter 06 measured the EKF-SLAM pose NEES peaking at 11.5 just after a loop closure (<a href="../06-slam-2d/index.html#sec-ekfslam-nees" class="quarto-xref"><span>Section 6.2.3</span></a>). Chapter 20 found the same spurious direction in the MSCKF’s observability matrix, but over 16 simulated runs the mean pose NEES was 5.50 for the standard filter and 5.92 with first-estimates Jacobians (FEJ), both inside the band (<a href="../20-visual-inertial/index.html#sec-vio-obs" class="quarto-xref"><span>Section 19.6</span></a>). The mechanism is real and, at that noise and duration, smaller than 16 runs can resolve.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-huang2008analysis" class="csl-entry" role="listitem">
+Huang, Guoquan P., Anastasios I. Mourikis, and Stergios I. Roumeliotis. 2008. <span>‘Analysis and Improvement of the Consistency of Extended <span>Kalman</span> Filter Based <span>SLAM</span>’</span>. <em>IEEE International Conference on Robotics and Automation (ICRA)</em>.
+</div></div><p>Double counting belongs here too. Information used twice shrinks the covariance without moving the estimate. Chapter 20’s sliding window re-creates continuing tracks as new landmarks after marginalisation, so their later observations are counted again, an approximation that ledger names. In the linear graph above, entering every measurement and the prior twice leaves the estimate within 3e-11 m and doubles every NEES exactly (L4b). The pre-registered L4 had entered the prior only once, and the NEES ratio came out 1.999942: the 1 mm prior’s share of the last keyframe’s variance is small but not zero, so <span class="math inline">\(H\)</span> did not double.</p>
+</section>
+<section id="over-conservative" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="over-conservative">Over-conservative</h3>
+<p>A model noise larger than the truth, a noise counted twice in the model (a white term and a random walk describing the same drift), and a robust kernel all make the reported covariance larger than the error. The kernel’s case is explicit in Barfoot: iteratively reweighted least squares with a Cauchy cost acts as a Gaussian whose covariance is inflated by <span class="math inline">\(1 + e^\top W^{-1} e\)</span> for each large residual <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;211, eq. 5.77)</span>. The legged-robot filter of <a href="#sec-consistency-claim" class="quarto-xref"><span>Section 29.1</span></a> is a measured instance whose cause its report leaves open.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+</section>
+<section id="sec-consistency-fix" class="level2 page-columns page-full" data-number="29.6">
+<h2 data-number="29.6" class="anchored" data-anchor-id="sec-consistency-fix"><span class="header-section-number">29.6</span> Inflate, tune or fix</h2>
+<p>Three responses to a failed NEES test are on the table. Inflating multiplies the reported covariance by a factor and leaves the estimate alone. Tuning changes a noise parameter of the model, which changes the gain and therefore the estimate. Fixing changes the model’s structure, for example by adding a bias to the state, which Barfoot shows makes the biased Kalman filter consistent again when the bias is observable <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;200, eq. 5.38)</span>. Each can bring the mean NEES to <span class="math inline">\(d\)</span>, so the mean NEES cannot choose between them. Something else has to.</p>
+<div class="no-row-height column-margin column-container"></div><p>A linear filter lets that question be answered exactly. A filter with model <span class="math inline">\((F, H, Q, R, \hat P_0)\)</span> runs on a truth with <span class="math inline">\((A, C, Q_t, R_t)\)</span>; the gain comes from the model, so the stacked vector <span class="math inline">\(s = (\hat x, y)\)</span> of estimate and truth evolves linearly:</p>
+<p><span class="math display">\[
+s \leftarrow \begin{bmatrix} F &amp; 0 \\ 0 &amp; A\end{bmatrix} s + \begin{bmatrix} 0 \\ w\end{bmatrix},
+\qquad
+\hat x \leftarrow (I - KH)\,\hat x + K C\, y + K n ,
+\]</span></p>
+<p>and its mean and covariance propagate without approximation. The error <span class="math inline">\(\hat e = \hat x - Ty\)</span> then has a mean <span class="math inline">\(m_k\)</span> and covariance <span class="math inline">\(\Sigma_k\)</span>, and since <span class="math inline">\(\mathbb E[\hat e^\top \hat P^{-1}\hat e] = \operatorname{tr}(\hat P^{-1}\mathbb E[\hat e\hat e^\top])\)</span>,</p>
+<p><span id="eq-cons-expected"><span class="math display">\[
+\mathbb E[\epsilon_k] = \operatorname{tr}\!\big(\hat P_k^{-1}\Sigma_k\big) + m_k^\top \hat P_k^{-1} m_k .
+\tag{29.5}\]</span></span></p>
+<p>This is the step past the textbook statement “the mean NEES should be <span class="math inline">\(d\)</span>”: it gives the mean NEES of a wrong model at every step, so the profile a test will see can be predicted before any Monte Carlo run. The lab’s case is a constant-velocity model in one axis, steps of 0.1 s, a position fix of standard deviation 0.5 m every 3 s, and white acceleration noise of density <span class="math inline">\(q\)</span> = 0.2 m²/s³. Monte Carlo with 20000 runs agrees with <a href="#eq-cons-expected" class="quarto-xref">Equation&nbsp;<span>29.5</span></a> to within 1.8 % at every step in all six cases (K2), and with the model equal to the truth the expected NEES is 2 at every step to rounding (K1).</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The filter assumes <span class="math inline">\(q/4\)</span>. Between two fixes the position error grows from the acceleration noise; at a fix it is pulled back. Will the NEES be too large by a constant factor of 4, or will its excess change between fixes? Then the covariance is inflated by the single factor that makes the average right: which part of each 3 s cycle will now be over-conservative?</p>
+</div>
+</div>
+<div id="fig-cons-kf" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cons-kf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/kf-mismatch.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cons-kf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.2: Expected NEES per degree of freedom of the linear filter, from <a href="#eq-cons-expected" class="quarto-xref">Equation&nbsp;<span>29.5</span></a> (lines) and 20000 Monte Carlo runs (dots, left), against the band of a 32-run test (grey). Left: process noise in the model a quarter of the truth, four times the truth, equal to it, and the quarter case inflated by one factor. Right: an acceleration bias of standard deviation 0.5 m/s² drawn per run, ignored, absorbed by a tuned <span class="math inline">\(q\)</span>, and added to the state.
+</figcaption>
+</figure>
+</div>
+<p>With <span class="math inline">\(q/4\)</span> the last step’s NEES is 6.11 and with <span class="math inline">\(4q\)</span> it is 0.64, against a 32-run band of [1.37, 2.75] (K3). The excess is not constant. Right after a fix the position error is set by the fix, which the model has right, so the NEES drops toward 2; the deficit in <span class="math inline">\(Q\)</span> shows only as dead reckoning accumulates. A single factor <span class="math inline">\(c\)</span> = 2.66 chosen to make the average 2 therefore leaves a sawtooth from 0.75 to 2.31, and the part just after each fix falls below the band (K4). The separating test for inflation is the profile: NEES per step, or per direction, against the band at each step. A scalar can match a mean and not a shape.</p>
+<p>Tuning is harder to catch. Add an acceleration bias of standard deviation 0.5 m/s², drawn once per run, to the truth and leave it out of the model. Its last-step NEES is 7.21. Tuning <span class="math inline">\(q\)</span> so that the mean NEES over the second half is 2 gives <span class="math inline">\(q\)</span> = 0.640, 3.20 times the true white noise, and a NEES profile between 1.52 and 2.31, inside the band everywhere. On NEES alone the tuned filter passes. It is still wrong, and the innovations show it. For the optimal filter the innovation at a fix is uncorrelated with every earlier measurement, because the prediction is the conditional mean given them, so successive innovations are uncorrelated and their normalised variance, the NIS, is 1. The tuned filter’s normalised innovations at consecutive fixes have a correlation of 0.69 and a mean NIS of 1.52; the filter with the bias in its state gives 0.001 and 0.995, and its expected NEES is exactly 3 at every step (K5). A bias treated as white noise leaves its signature in time, where a white model cannot put it.</p>
+<p>So the order of tests is: NEES against the band for the size of the problem, the NEES profile over time and per direction for its shape, then the innovations’ whiteness and NIS for its structure. Barfoot’s supervised covariance estimation, which fits <span class="math inline">\(Q\)</span> and <span class="math inline">\(R\)</span> from residuals evaluated at the ground truth, ends with the same advice: validate the estimated covariances with the consistency tests on a separate data set <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf pp.&nbsp;192 and 193, eqs. 5.80 and 5.81)</span>. His adaptive estimation, which fits the noise to a trailing window of innovations, is in his words an attempt to make the filter consistent according to the NIS test <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;195)</span>, so it inherits NIS’s blindness to which noise is wrong.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-consistency-sim" class="level2" data-number="29.7">
+<h2 data-number="29.7" class="anchored" data-anchor-id="sec-consistency-sim"><span class="header-section-number">29.7</span> NEES of the MSCKF on the simulator</h2>
+<p>Chapter 20’s FEJ MSCKF runs on its figure-eight simulation, 32 runs of 30 s, each with its own noise and an initial error drawn from the initial covariance. The simulator’s noise is fixed; the filter’s model of it (the four IMU densities and the pixel standard deviation) is scaled by a factor from 0.5 to 2. The <code>vio.run_msckf</code> of chapter 20 returns only the <span class="math inline">\(6 \times 6\)</span> pose block of the covariance, so the lab uses <code>consistency.run_msckf_cov</code>, the same loop keeping the <span class="math inline">\(15 \times 15\)</span> IMU-state block, for the velocity NEES.</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you move the slider
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>If every noise in the model is scaled by <span class="math inline">\(s\)</span>, and the initial covariance is not, what mean NEES do you expect for the velocity at <span class="math inline">\(s = 2\)</span>? At <span class="math inline">\(s = 0.5\)</span>? The initial covariance is small, and the camera’s information is scaled with the IMU’s.</p>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="403" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 402;"><span id="cb5-403"><a href="#cb5-403" aria-hidden="true" tabindex="-1"></a>ms <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/msckf-nees-scale.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb5-404"><a href="#cb5-404" aria-hidden="true" tabindex="-1"></a>viewof sIdx <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> ms<span class="op">.</span><span class="at">scales</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">2</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"model noise scale, step"</span>})</span>
+<span id="cb5-405"><a href="#cb5-405" aria-hidden="true" tabindex="-1"></a>viewof which <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>(<span class="kw">new</span> <span class="bu">Map</span>([[<span class="st">"velocity (3 dof)"</span><span class="op">,</span> <span class="st">"vel"</span>]<span class="op">,</span> [<span class="st">"pose (6 dof)"</span><span class="op">,</span> <span class="st">"pose"</span>]])<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"vel"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"error"</span>})</span>
+<span id="cb5-406"><a href="#cb5-406" aria-hidden="true" tabindex="-1"></a>msSel <span class="op">=</span> {</span>
+<span id="cb5-407"><a href="#cb5-407" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> s <span class="op">=</span> ms<span class="op">.</span><span class="at">scales</span>[sIdx]<span class="op">,</span> d <span class="op">=</span> which <span class="op">===</span> <span class="st">"vel"</span> <span class="op">?</span> <span class="dv">3</span> <span class="op">:</span> <span class="dv">6</span><span class="op">;</span></span>
+<span id="cb5-408"><a href="#cb5-408" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> pts <span class="op">=</span> ms<span class="op">.</span><span class="at">t</span><span class="op">.</span><span class="fu">map</span>((t<span class="op">,</span> i) <span class="kw">=&gt;</span> ({t<span class="op">,</span> <span class="dt">n</span><span class="op">:</span> ms[which][<span class="bu">String</span>(s)][i]}))<span class="op">;</span></span>
+<span id="cb5-409"><a href="#cb5-409" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> {s<span class="op">,</span> d<span class="op">,</span> pts<span class="op">,</span> <span class="dt">lo</span><span class="op">:</span> ms<span class="op">.</span><span class="at">band</span>[which][<span class="dv">0</span>]<span class="op">,</span> <span class="dt">hi</span><span class="op">:</span> ms<span class="op">.</span><span class="at">band</span>[which][<span class="dv">1</span>]<span class="op">,</span> <span class="dt">last</span><span class="op">:</span> pts[pts<span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">.</span><span class="at">n</span>}<span class="op">;</span></span>
+<span id="cb5-410"><a href="#cb5-410" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-411"><a href="#cb5-411" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`Model noise **× </span><span class="sc">${</span>msSel<span class="op">.</span><span class="at">s</span><span class="sc">}</span><span class="vs">**: mean </span><span class="sc">${</span>which <span class="op">===</span> <span class="st">"vel"</span> <span class="op">?</span> <span class="st">"velocity"</span> <span class="op">:</span> <span class="st">"pose"</span><span class="sc">}</span><span class="vs"> NEES over </span><span class="sc">${</span>ms<span class="op">.</span><span class="at">runs</span><span class="sc">}</span><span class="vs"> runs at the last</span></span>
+<span id="cb5-412"><a href="#cb5-412" aria-hidden="true" tabindex="-1"></a><span class="vs">frame **</span><span class="sc">${</span>msSel<span class="op">.</span><span class="at">last</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs">**, against </span><span class="sc">${</span>msSel<span class="op">.</span><span class="at">d</span><span class="sc">}</span><span class="vs"> and a 95 % band of [</span><span class="sc">${</span>msSel<span class="op">.</span><span class="at">lo</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs">, </span><span class="sc">${</span>msSel<span class="op">.</span><span class="at">hi</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs">].`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="413" data-source-offset="-770"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 412;"><span id="cb6-413"><a href="#cb6-413" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-414"><a href="#cb6-414" aria-hidden="true" tabindex="-1"></a>  <span class="dt">height</span><span class="op">:</span> <span class="dv">320</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">55</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"time (s)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="vs">`mean NEES, </span><span class="sc">${</span>ms<span class="op">.</span><span class="at">runs</span><span class="sc">}</span><span class="vs"> runs`</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">0.3</span><span class="op">,</span> <span class="dv">60</span>]}<span class="op">,</span></span>
+<span id="cb6-415"><a href="#cb6-415" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb6-416"><a href="#cb6-416" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">rect</span>([msSel]<span class="op">,</span> {<span class="dt">x1</span><span class="op">:</span> ms<span class="op">.</span><span class="at">t</span>[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">x2</span><span class="op">:</span> ms<span class="op">.</span><span class="at">t</span>[ms<span class="op">.</span><span class="at">t</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> <span class="dt">y1</span><span class="op">:</span> <span class="st">"lo"</span><span class="op">,</span> <span class="dt">y2</span><span class="op">:</span> <span class="st">"hi"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#dddddd"</span>})<span class="op">,</span></span>
+<span id="cb6-417"><a href="#cb6-417" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleY</span>([msSel<span class="op">.</span><span class="at">d</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#777777"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"4,3"</span>})<span class="op">,</span></span>
+<span id="cb6-418"><a href="#cb6-418" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(msSel<span class="op">.</span><span class="at">pts</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"n"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.6</span>})<span class="op">,</span></span>
+<span id="cb6-419"><a href="#cb6-419" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>([msSel<span class="op">.</span><span class="at">pts</span>[msSel<span class="op">.</span><span class="at">pts</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"n"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="vs">`× </span><span class="sc">${</span>msSel<span class="op">.</span><span class="at">s</span><span class="sc">}</span><span class="vs">`</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="op">-</span><span class="dv">20</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">10</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#257de0"</span>})</span>
+<span id="cb6-420"><a href="#cb6-420" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb6-421"><a href="#cb6-421" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>The grey band is the 95 % band on the mean of 32 runs; the dashed line is the dimension.</p>
+<p>With the model equal to the simulator, the mean NEES at the last frame is 6.42 for the pose and 2.65 for the velocity, inside [4.86, 7.26] and [2.21, 3.91] (M1). Halving every noise of the model gives 82.81 and 38.66, above both bands (M2); doubling them gives 1.80 and 0.72, below (M3).</p>
+<div id="tbl-cons-msckf" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cons-msckf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;29.2: Mean NEES of the FEJ MSCKF over 32 simulated runs of 30 s, with every noise of the model scaled. A linear filter whose noises and initial covariance were all scaled by <span class="math inline">\(s\)</span> would give <span class="math inline">\(d/s^2\)</span>.
+</figcaption>
+<div aria-describedby="tbl-cons-msckf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>model noise ×</th>
+<th>0.5</th>
+<th>0.71</th>
+<th>1</th>
+<th>1.41</th>
+<th>2</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>pose NEES, last frame (6 dof)</td>
+<td><p>82.81</p></td>
+<td><p>16.90</p></td>
+<td><p>6.42</p></td>
+<td><p>3.24</p></td>
+<td><p>1.80</p></td>
+</tr>
+<tr class="even">
+<td>velocity NEES, last frame (3 dof)</td>
+<td><p>38.66</p></td>
+<td><p>7.10</p></td>
+<td><p>2.65</p></td>
+<td><p>1.32</p></td>
+<td><p>0.72</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>On the over-conservative side the answer to the tip holds closely: at <span class="math inline">\(s = 2\)</span> the velocity NEES is 0.72 against the <span class="math inline">\(3/4\)</span> a linear model predicts. On the overconfident side it does not. At <span class="math inline">\(s = 0.5\)</span> the prediction is 12 for the velocity and the measurement is 38.66. A filter that underrates its noise also mislinearises and, through its 95 % <span class="math inline">\(\chi^2\)</span> gate on each feature track, rejects innovations that its too-small <span class="math inline">\(S\)</span> calls outliers; the lab does not separate these two, and either makes the error grow faster than the shrinking covariance alone would. The practical reading is asymmetric: a model noise set too low costs more consistency than the same factor set too high.</p>
+</section>
+<section id="sec-consistency-euroc" class="level2" data-number="29.8">
+<h2 data-number="29.8" class="anchored" data-anchor-id="sec-consistency-euroc"><span class="header-section-number">29.8</span> NEES on EuRoC V2_01</h2>
+<p>The same filter runs on EuRoC V2_01 with chapter 20’s front end, initialisation and noise model (the densities of the dataset’s <code>sensor.yaml</code>, a pixel standard deviation of 1, the first-keyframe prior of <a href="../20-visual-inertial/index.html#sec-vio-lab" class="quarto-xref"><span>Section 19.8</span></a>). The copy in this chapter reproduces chapter 20’s ATE, 118.4 mm (R1). The filter’s world and the ground truth’s differ by a rotation, fixed once from the orientations over the first 2 s; the velocity error is then the ground-truth velocity rotated into the filter’s world minus the estimate. Samples are taken every 5 s from 2 s after the start, 23 of them, and the lag-5 s correlations of the whitened error are -0.02, +0.08, -0.06 for the three axes, inside the pre-registered 0.3 (E1).</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The MSCKF on this sequence scores 118.4 mm of ATE, a good result for an open-loop filter. Before looking at <a href="#fig-cons-euroc" class="quarto-xref">Figure&nbsp;<span>29.3</span></a>, guess the velocity NEES: inside the band, a few times the dimension, or ten times more?</p>
+</div>
+</div>
+<div id="fig-cons-euroc" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cons-euroc-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/euroc-nees.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cons-euroc-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.3: Velocity NEES of the FEJ MSCKF on EuRoC V2_01. Left: every frame (line) and the 23 samples 5 s apart (dots), with the per-sample 95 % band of <span class="math inline">\(\chi^2_3\)</span> (grey) and the dimension (dashed). Right: correlation of the whitened error with itself against the lag; the vertical line is the 5 s spacing, the dashed lines the limit ±0.3.
+</figcaption>
+</figure>
+</div>
+<p>The mean NEES of the samples is 131.86, against a band of [2.08, 4.08] (E2 fails). The velocity covariance is overconfident by a factor of about 44 in variance: the median standard deviation the filter reports is 3.6 mm/s per axis, and the error RMS is 27.8 mm/s. Per axis the errors are 16.8, 22.3, 39.2 mm/s against standard deviations of 3.8, 4.0, 2.6 mm/s, and the vertical axis carries most of the excess (NEES per axis 14.92, 19.97 and 92.65 against 1).</p>
+<p><a href="#sec-consistency-disagree" class="quarto-xref"><span>Section 29.9</span></a> gives the tests that located the cause. In short: not the pairing, not a clock offset, and only partly the reference, whose own velocity disagrees with the derivative of its own positions by 4.2, 3.2, 2.8 mm/s RMS per axis. Re-running the smoke’s 600 frames with one noise of the model scaled at a time moved the covariance much more than the error, and the bias random walks moved it most. A post hoc run of the whole sequence with both bias random-walk densities ten times larger, which no check reads, gives a mean NEES of 9.84 at the same samples, an error RMS of 17.0 mm/s and a median standard deviation of 7.1 mm/s. That is tuning on the test sequence, so it says where the model is short, not what the right densities are; <a href="#sec-consistency-fix" class="quarto-xref"><span>Section 29.6</span></a> showed that a tuned noise can pass NEES and still be wrong, and the run is still above the band. Chapter 20 already called its accelerometer-bias prior provisional, and this is the measurement that says by how much the covariance it produces is off.</p>
+<p>The legged robot of <a href="#sec-consistency-claim" class="quarto-xref"><span>Section 29.1</span></a> and this filter fail in opposite directions on the same quantity, a 3-dimensional velocity, by a factor of 2 to 3 one way and about 44 the other. Neither number generalises beyond its filter, its noise model and its data; both were detectable with the samples at hand, which is what <a href="#tbl-cons-mde" class="quarto-xref">Table&nbsp;<span>29.1</span></a> was computed to know before either was looked at.</p>
+</section>
+<section id="sec-consistency-disagree" class="level2" data-number="29.9">
+<h2 data-number="29.9" class="anchored" data-anchor-id="sec-consistency-disagree"><span class="header-section-number">29.9</span> When your numbers disagree</h2>
+<p>A consistency test compares three things: the estimator’s covariance, its error, and the reference that defines the error. When the test fails, suspect them in the reverse of the order you would like to: the reference and the arithmetic of the test first, because they are cheapest to check, the estimator last. Every failure in this chapter’s ledger was traced that way, and none was answered by changing a bound.</p>
+<section id="a-bound-that-misses-by-a-digit" class="level3">
+<h3 class="anchored" data-anchor-id="a-bound-that-misses-by-a-digit">A bound that misses by a digit</h3>
+<p>H1 asked for 0.4122 and the code gave 0.4124. Before reading the code, evaluate the independent answer at both numbers: the closed-form <span class="math inline">\(\chi^2_6\)</span> distribution function is 0.02496 at <span class="math inline">\(3 \times 0.4122\)</span> and 0.02499 at <span class="math inline">\(3 \times 0.4124\)</span>, so the check held the slip. L4 is the same lesson in algebra. “Every factor twice doubles <span class="math inline">\(H\)</span>” is false when one factor, the gauge prior, is entered once; computing the variance ratio of the last keyframe with the prior once and twice (1.999942 and 2) separated a wrong expectation from a wrong graph in two lines of code.</p>
+</section>
+<section id="a-crash-inside-code-that-was-right" class="level3">
+<h3 class="anchored" data-anchor-id="a-crash-inside-code-that-was-right">A crash inside code that was right</h3>
+<p><code>cov_from_factor</code> stopped twice with an entry missing from the factor’s pattern. The recursion’s proof assumes the symbolic pattern, and sparse libraries store values. The test that found it counted exact zeros: 10 inside the diagonal blocks of the exact Hessian, 404 with GTSAM’s Jacobian, and a factor with exactly as many entries as the nonzeros of a dense Cholesky factor. When sparse code fails on one problem and not another, count the exact zeros in the input before suspecting the algorithm.</p>
+</section>
+<section id="nees-far-above-the-band-on-real-data" class="level3">
+<h3 class="anchored" data-anchor-id="nees-far-above-the-band-on-real-data">NEES far above the band on real data</h3>
+<p>On EuRoC the velocity NEES was 131.86 where the band ends at 4.08. Four suspects, cheapest first:</p>
+<ol type="1">
+<li>Pairing. Print the largest time gap between each estimate and its reference sample. Here the ground truth starts 1.23 s after the camera, which touched only the alignment, and aligning without those frames changed nothing</li>
+<li>The reference clock. Scan an offset and look for a minimum away from zero; this one sits at zero</li>
+<li>The reference itself. Difference the reference’s positions and compare with its velocities: EuRoC’s disagree by 4.2, 3.2, 2.8 mm/s RMS per axis, against a filter standard deviation of 3.8, 4.0, 2.6 mm/s. A reference as noisy as the claimed covariance can at most double the NEES</li>
+<li>The estimator. Change one noise of its model at a time on the same data and watch whether the error or the covariance moves. Here the covariance moved and the error did not, and the bias random walks moved it most</li>
+</ol>
+</section>
+<section id="a-correlation-test-on-too-short-a-record" class="level3">
+<h3 class="anchored" data-anchor-id="a-correlation-test-on-too-short-a-record">A correlation test on too short a record</h3>
+<p>E1 failed in the smoke run, on 28 s of V2_01, with the vertical axis at the limit, and passed on the full record (-0.02, +0.08, -0.06). The first test of that failure was itself wrong: it blamed nearest-sample pairing of the ground truth, but it had used a lag of 100 frames, which is 10 s at the tracks’ 10 Hz, and every camera time on this sequence falls on a ground-truth sample, so there was nothing to interpolate. The ledger records the correction. The test that held cut the full record into 28 s pieces: the same statistic ranges over about ±0.3 from piece to piece. Before trusting a correlation estimated from a record, compute it on several pieces of that length; if the pieces disagree by as much as the threshold, the record is too short for the question. And print the lag in seconds, not in samples, because the sample rate of a pipeline’s output need not be the sensor’s.</p>
+</section>
+</section>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="29.10">
+<h2 data-number="29.10" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">29.10</span> Where this stops</h2>
+<p>Every test here treats the reference as exact. On the simulator it is; on EuRoC the ground-truth velocity disagrees with its own positions by 4.2, 3.2, 2.8 mm/s RMS per axis, about the filter’s own standard deviation, so a velocity covariance tighter than a few mm/s cannot be tested against it at all, and a NEES near the band would need the reference’s covariance added to <span class="math inline">\(\hat P\)</span> before it meant anything. That assumption breaks first. A reference with an error model of its own is the fix; <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 21</span></a> fits a spline to the Vicon poses, whose derivative is a velocity reference with a known fit residual. The second assumption, independent samples, is met here by spacing and a correlation test that needs a long record to say anything. The closest source read for this chapter is Barfoot’s chapter on non-idealities, which defines NEES and NIS with their <span class="math inline">\(\chi^2\)</span> bounds, warns about correlated samples and derives supervised, adaptive and MAP covariance estimation <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf pp.&nbsp;192 to 197 and 211 to 217)</span> without running a test on data; this chapter adds the variance factor a given number of samples can detect, the exact expected NEES of a wrong linear model, the innovation test that tells tuning from fixing, and a real visual-inertial run on which the covariance fails by a measured factor with its largest cause located.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
+Barfoot, Timothy D. 2026. <em>State Estimation for Robotics</em>. 2nd edn. Cambridge University Press.
+</div></div></section>
+<section id="lab" class="level2" data-number="29.11">
+<h2 data-number="29.11" class="anchored" data-anchor-id="lab"><span class="header-section-number">29.11</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_consistency.py      <span class="co"># hand example, closed-form chi2, dense inverse, Monte Carlo</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py <span class="at">--smoke</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py      <span class="co"># about 6.0 min on 30 processes</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/exercise.py      <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The script needs KITTI 00’s poses and EuRoC V2_01 (<code>SLAM_KITTI</code>, <code>SLAM_EUROC</code> in <code>.env.local</code>) and GTSAM 4.2. It writes <code>data/msckf-nees-scale.json</code> for the figure in <a href="#sec-consistency-sim" class="quarto-xref"><span>Section 29.7</span></a>. Status: open failed checks: H1, L4, E2. The checks marked “post hoc” were written after a failure and record what its test found; they are not pre-registered. The answerability arithmetic of <a href="#tbl-cons-mde" class="quarto-xref">Table&nbsp;<span>29.1</span></a> is in the script’s header and was done before any of it was built.</p>
+<div id="tbl-cons-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cons-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;29.3: The lab’s checks, all written before the first run except those marked post hoc.
+</figcaption>
+<div aria-describedby="tbl-cons-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>what is compared</th>
+<th>independent answer</th>
+<th>threshold</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>H1</td>
+<td>NEES and 3-run band of the hand example</td>
+<td>hand arithmetic</td>
+<td><span class="math inline">\(10^{-12}\)</span>; <span class="math inline">\(10^{-4}\)</span></td>
+<td>fails (the bound held a slip)</td>
+</tr>
+<tr class="even">
+<td>H1b (post hoc)</td>
+<td>band ends</td>
+<td>closed-form <span class="math inline">\(\chi^2_6\)</span> CDF</td>
+<td><span class="math inline">\(10^{-9}\)</span></td>
+<td><p>2e-16</p></td>
+</tr>
+<tr class="odd">
+<td>A1</td>
+<td>rejection rate at the detectable factors</td>
+<td>20000 <span class="math inline">\(\chi^2\)</span> draws</td>
+<td>0.8 ± 0.015</td>
+<td>0.797, 0.797</td>
+</tr>
+<tr class="even">
+<td>L1</td>
+<td>information of the linear graph</td>
+<td>Handbook eq. 6.52</td>
+<td><span class="math inline">\(10^{-9}\)</span></td>
+<td><p>0e+00</p></td>
+</tr>
+<tr class="odd">
+<td>L2</td>
+<td>marginals, linear graph</td>
+<td>GTSAM <code>Marginals</code></td>
+<td><span class="math inline">\(10^{-9}\)</span></td>
+<td><p>1e-13</p></td>
+</tr>
+<tr class="even">
+<td>L3</td>
+<td>mean NEES over 2000 draws</td>
+<td><span class="math inline">\(\chi^2\)</span> band</td>
+<td>95 %</td>
+<td>2.930; 1365.9</td>
+</tr>
+<tr class="odd">
+<td>L4</td>
+<td>NEES with every edge twice</td>
+<td>algebra</td>
+<td><span class="math inline">\(10^{-6}\)</span></td>
+<td>fails (1.999942)</td>
+</tr>
+<tr class="even">
+<td>L4b (post hoc)</td>
+<td>NEES with everything twice</td>
+<td>algebra</td>
+<td><span class="math inline">\(10^{-6}\)</span></td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td>G1</td>
+<td>marginals by recursion and column solves</td>
+<td>dense inverse</td>
+<td><span class="math inline">\(10^{-6}\)</span> per block</td>
+<td>8e-12, 5e-12</td>
+</tr>
+<tr class="even">
+<td>G2</td>
+<td>marginals, KITTI pose graph</td>
+<td>GTSAM <code>Marginals</code></td>
+<td><span class="math inline">\(10^{-6}\)</span></td>
+<td><p>1e-11</p></td>
+</tr>
+<tr class="odd">
+<td>K1</td>
+<td>expected NEES, matched model</td>
+<td><span class="math inline">\(d\)</span></td>
+<td><span class="math inline">\(10^{-9}\)</span></td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>K2</td>
+<td>expected NEES against 20000 runs</td>
+<td>Monte Carlo</td>
+<td>5 %</td>
+<td>1.8 %</td>
+</tr>
+<tr class="odd">
+<td>K3</td>
+<td><span class="math inline">\(q/4\)</span> and <span class="math inline">\(4q\)</span> at the last step</td>
+<td>32-run band</td>
+<td>outside</td>
+<td>6.11, 0.64</td>
+</tr>
+<tr class="even">
+<td>K4</td>
+<td>scalar inflation, every step</td>
+<td>32-run band</td>
+<td>some step outside</td>
+<td>0.75 to 2.31</td>
+</tr>
+<tr class="odd">
+<td>K5</td>
+<td>innovations, tuned and augmented</td>
+<td>uncorrelated, unit NIS</td>
+<td>0.3, 1.2; 0.05</td>
+<td>0.69, 1.52; 0.001, 0.995</td>
+</tr>
+<tr class="even">
+<td>M1 to M3</td>
+<td>MSCKF NEES at noise × 1, 0.5, 2</td>
+<td>32-run bands</td>
+<td>inside, above, below</td>
+<td><a href="#tbl-cons-msckf" class="quarto-xref">Table&nbsp;<span>29.2</span></a></td>
+</tr>
+<tr class="odd">
+<td>R1</td>
+<td>EuRoC ATE of the copied filter</td>
+<td>chapter 20’s value</td>
+<td>0.1 mm</td>
+<td>118.4 mm</td>
+</tr>
+<tr class="even">
+<td>E1</td>
+<td>lag-5 s correlation</td>
+<td>independence</td>
+<td>0.3</td>
+<td><p>-0.02, +0.08, -0.06</p></td>
+</tr>
+<tr class="odd">
+<td>E2</td>
+<td>EuRoC velocity NEES, 23 samples</td>
+<td><span class="math inline">\(\chi^2\)</span> band</td>
+<td>95 %</td>
+<td>fails (131.86)</td>
+</tr>
+<tr class="even">
+<td>W1</td>
+<td>warnings in any run</td>
+<td>none</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p><code>exercise.py</code> holds two functions with their bodies removed: the band of <a href="#eq-cons-band" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> and the recursion of <a href="#eq-cons-recursion" class="quarto-xref">Equation&nbsp;<span>29.4</span></a>. It prints your band for the hand example and for the simulator’s 32 runs, then recovers the covariance of the linear position graph from its Cholesky factor with your recursion and prints the variance of the last keyframe’s <span class="math inline">\(x\)</span> coordinate beside the book’s. With <code>--reference</code> it uses <code>slamkit.consistency</code> and prints “all agree”. A lower band end near 0.4122 for three runs means the division was rounded early, as in H1; a last-keyframe variance that is too small by a large factor usually means the sum over <span class="math inline">\(J\)</span> was dropped from the diagonal formula.</p>
+</section>
+<section id="exercises" class="level2" data-number="29.12">
+<h2 data-number="29.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">29.12</span> Exercises</h2>
+<ol type="1">
+<li>Before computing: ten Monte Carlo runs of a 6-dimensional pose error. How large a variance factor <span class="math inline">\(\lambda\)</span> can they detect four times in five, and how small? Then evaluate <a href="#eq-cons-mde" class="quarto-xref">Equation&nbsp;<span>29.3</span></a> with <code>cs.mde(10, 6)</code></li>
+<li>By hand, with the <span class="math inline">\(\hat P\)</span> of <a href="#sec-consistency-hand" class="quarto-xref"><span>Section 29.2</span></a>: the NEES of <span class="math inline">\(\hat e = (0.2, 0.2)\)</span> m, with and without the correlation. Which is larger this time, and why does the sign of the error’s components decide it?</li>
+<li>In the linear filter of <a href="#sec-consistency-fix" class="quarto-xref"><span>Section 29.6</span></a>, shorten the interval between position fixes from 3 s to 0.5 s and predict whether the scalar inflation of K4 can now stay inside the band at every step, then compute it with <code>cs.expected_nees</code></li>
+<li>Write the aggregate NEES of Barfoot’s footnote for the linear position graph: one value for the whole trajectory against the full <span class="math inline">\(H^{-1}\)</span>. What is its distribution, and how does its mean over the 2000 draws relate to L3’s joint NEES?</li>
+<li>Fill in <code>exercise.py</code> and run it until every row agrees. Then replace the recursion’s diagonal formula with <span class="math inline">\(1/r_{ii}^2\)</span> only. Which printed number changes, and by roughly how much on a graph with loop closures?</li>
+<li>The post hoc EuRoC run with bias random walks ten times larger changed the velocity NEES and barely moved the error. Write down what you would need, and from which data, to decide between that model and a larger accelerometer-bias prior, without testing on the sequence you tuned on</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6Im1zID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL21zY2tmLW5lZXMtc2NhbGUuanNvblwiKS5qc29uKClcbnZpZXdvZiBzSWR4ID0gSW5wdXRzLnJhbmdlKFswLCBtcy5zY2FsZXMubGVuZ3RoIC0gMV0sIHt2YWx1ZTogMiwgc3RlcDogMSwgbGFiZWw6IFwibW9kZWwgbm9pc2Ugc2NhbGUsIHN0ZXBcIn0pXG52aWV3b2Ygd2hpY2ggPSBJbnB1dHMucmFkaW8obmV3IE1hcChbW1widmVsb2NpdHkgKDMgZG9mKVwiLCBcInZlbFwiXSwgW1wicG9zZSAoNiBkb2YpXCIsIFwicG9zZVwiXV0pLCB7dmFsdWU6IFwidmVsXCIsIGxhYmVsOiBcImVycm9yXCJ9KVxubXNTZWwgPSB7XG4gIGNvbnN0IHMgPSBtcy5zY2FsZXNbc0lkeF0sIGQgPSB3aGljaCA9PT0gXCJ2ZWxcIiA/IDMgOiA2O1xuICBjb25zdCBwdHMgPSBtcy50Lm1hcCgodCwgaSkgPT4gKHt0LCBuOiBtc1t3aGljaF1bU3RyaW5nKHMpXVtpXX0pKTtcbiAgcmV0dXJuIHtzLCBkLCBwdHMsIGxvOiBtcy5iYW5kW3doaWNoXVswXSwgaGk6IG1zLmJhbmRbd2hpY2hdWzFdLCBsYXN0OiBwdHNbcHRzLmxlbmd0aCAtIDFdLm59O1xufVxubWRgTW9kZWwgbm9pc2UgKirDlyAke21zU2VsLnN9Kio6IG1lYW4gJHt3aGljaCA9PT0gXCJ2ZWxcIiA/IFwidmVsb2NpdHlcIiA6IFwicG9zZVwifSBORUVTIG92ZXIgJHttcy5ydW5zfSBydW5zIGF0IHRoZSBsYXN0XG5mcmFtZSAqKiR7bXNTZWwubGFzdC50b0ZpeGVkKDIpfSoqLCBhZ2FpbnN0ICR7bXNTZWwuZH0gYW5kIGEgOTUgJSBiYW5kIG9mIFske21zU2VsLmxvLnRvRml4ZWQoMil9LCAke21zU2VsLmhpLnRvRml4ZWQoMil9XS5gXG5QbG90LnBsb3Qoe1xuICBoZWlnaHQ6IDMyMCwgbWFyZ2luTGVmdDogNTUsIHg6IHtsYWJlbDogXCJ0aW1lIChzKVwifSwgeToge3R5cGU6IFwibG9nXCIsIGxhYmVsOiBgbWVhbiBORUVTLCAke21zLnJ1bnN9IHJ1bnNgLCBkb21haW46IFswLjMsIDYwXX0sXG4gIG1hcmtzOiBbXG4gICAgUGxvdC5yZWN0KFttc1NlbF0sIHt4MTogbXMudFswXSwgeDI6IG1zLnRbbXMudC5sZW5ndGggLSAxXSwgeTE6IFwibG9cIiwgeTI6IFwiaGlcIiwgZmlsbDogXCIjZGRkZGRkXCJ9KSxcbiAgICBQbG90LnJ1bGVZKFttc1NlbC5kXSwge3N0cm9rZTogXCIjNzc3Nzc3XCIsIHN0cm9rZURhc2hhcnJheTogXCI0LDNcIn0pLFxuICAgIFBsb3QubGluZShtc1NlbC5wdHMsIHt4OiBcInRcIiwgeTogXCJuXCIsIHN0cm9rZTogXCIjMjU3ZGUwXCIsIHN0cm9rZVdpZHRoOiAxLjZ9KSxcbiAgICBQbG90LnRleHQoW21zU2VsLnB0c1ttc1NlbC5wdHMubGVuZ3RoIC0gMV1dLCB7eDogXCJ0XCIsIHk6IFwiblwiLCB0ZXh0OiAoKSA9PiBgw5cgJHttc1NlbC5zfWAsIGR4OiAtMjAsIGR5OiAtMTAsIGZpbGw6IFwiIzI1N2RlMFwifSlcbiAgXVxufSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnc0lkeCcpIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCd3aGljaCcpIn1dfQ==
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/32-consistency";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/30-semantic-maps/index.html" class="pagination-link" aria-label="Semantic maps and spatial AI">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/33-certificates/index.html" class="pagination-link" aria-label="Initialisation, global optimality and certificates">
+        <span class="nav-page-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/32-consistency/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
