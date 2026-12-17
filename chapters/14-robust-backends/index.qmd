@@ -253,7 +253,7 @@ up for truncated least squares until the weights are 0 or 1.
 ```
 
 Yang et al. solve the variable update with a certifiably optimal solver, SE-Sync for pose graphs, and use the
-previous solution as the start [@yang2020gnc, pdf p. 3]. `robust.gnc` solves it with Levenberg-Marquardt, a local
+previous solution as the start [@yang2020gnc, pdf pp. 3, 4, 6]. `robust.gnc` solves it with Levenberg-Marquardt, a local
 method, from the previous answer. GTSAM 4.2's `GncOptimizer` makes two different choices: every variable update
 starts from the initial values rather than the previous answer, and $\mu$ is set from the residuals at the initial
 values rather than after the first solve (`GncOptimizer.h`, lines 188 to 190, 239, 285 and 299 [@gtsam42gnc]). With
@@ -335,8 +335,10 @@ E_{ab} = Z_a \,\big(X_{a_1}^{-1} X_{b_1}\big)\, Z_b^{-1}\, \big(X_{b_0}^{-1} X_{
 q_{ab} = \operatorname{Log}(E_{ab})^\top \Sigma_{ab}^{-1} \operatorname{Log}(E_{ab}) ,
 $$ {#eq-robust-pcm}
 
-with $X$ the dead-reckoned poses. The pair is consistent when $q_{ab} \le \chi^2_d(0.99)$ [@mangelson2018pcm, pdf
-p. 3, eq. 4; @carlone2026handbook, pdf p. 99, eq. 3.6]. The consistent pairs form the edges of a consistency graph,
+with $X$ the dead-reckoned poses. The pair is consistent when $q_{ab}$ is below a threshold
+[@carlone2026handbook, pdf p. 99, eq. 3.6]. Mangelson et al. note that $q_{ab}$ follows a chi-square distribution and
+set the threshold from it [@mangelson2018pcm, pdf p. 3, eq. 4]; the course uses $\chi^2_d(0.99)$. The consistent pairs
+form the edges of a consistency graph,
 and PCM accepts its largest clique: the largest set of loop closures that agree pairwise. Finding a maximum clique is
 NP-hard; Mangelson et al. use an exact solver for small graphs and Pattabiraman et al.'s heuristic for large ones
 [@mangelson2018pcm, pdf p. 4]. `robust.max_clique` is a greedy heuristic in that manner, and check M1 compares the
@@ -712,7 +714,7 @@ Every method here trusts the odometry and solves locally from dead reckoning. Th
 broke first in this lab: the redescending kernels reject everything from a start that is metres off, GNC with a local
 inner solver keeps a closure that the first solve absorbed, and switchable constraints land in whichever of many
 nearby stationary points the path reaches. Yang et al. avoid the first two by solving each GNC stage to global
-optimality with SE-Sync [@yang2020gnc, pdf p. 3], and @sec-certify builds the chordal start and the certificate that
+optimality with SE-Sync [@yang2020gnc, pdf pp. 4, 6], and @sec-certify builds the chordal start and the certificate that
 make a local answer checkable. Trusted odometry is the next to go: wheel slip or a failed lidar alignment puts the
 outlier in the backbone that PCM and every kernel here use to judge loop closures. With two corrupted odometry
 measurements, the Handbook's GNC, PCM and PCM followed by GNC all fail on M3500 [@carlone2026handbook, pdf pp. 112

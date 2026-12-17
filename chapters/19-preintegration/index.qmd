@@ -485,7 +485,7 @@ and the 9 × 9 one does not, adds {{< var ch19.walk_pos_pct >}} % to the positio
 ## A sign error in the paper
 
 Forster et al. print the inverse right Jacobian with $+\frac{1+\cos\|\phi\|}{2\|\phi\|\sin\|\phi\|}$ in the
-coefficient of $(\phi^\wedge)^2$ [@forster2017preintegration, pdf p. 5, eq. 9]. Solà et al. have a minus there
+coefficient of $(\phi^\wedge)^2$ [@forster2017preintegration, pdf p. 5, below eq. 9]. Solà et al. have a minus there
 [@sola2018micro, p. 15, eq. 144], as does `slamkit.lie`. With the printed sign, $J_r^{-1}(\phi)J_r(\phi)$ differs from
 the identity by {{< var ch19.forster_sign_err >}} in its largest element at 0.5 rad; with the minus, by
 {{< var ch19.course_sign_err >}}. The error is in the text only: GTSAM's `ImuFactor`, whose authors include Carlone and Dellaert, passes G1 and G4.
@@ -667,7 +667,7 @@ default initial-bias covariance inflates the position standard deviation {{< var
 times.
 
 A Jacobian from a paper fails a test that the code's own Jacobian passes. Multiply it by its claimed inverse at a
-moderate angle and compare with the identity. That is how the sign error in Forster et al.'s eq. 9 [@forster2017preintegration, pdf p. 5] showed itself:
+moderate angle and compare with the identity. That is how the sign error in the $J_r^{-1}$ Forster et al. print below their eq. 9 [@forster2017preintegration, pdf p. 5] showed itself:
 {{< var ch19.forster_sign_err >}} off at 0.5 rad, against {{< var ch19.course_sign_err >}} for the course's
 $J_r^{-1}$. A second printed source (Solà's eq. 144 [@sola2018micro, p. 15]) and a library that passes an independent check (GTSAM) then
 decided which side was wrong. A printed equation is a claim like any other, and a known answer is what tests it.

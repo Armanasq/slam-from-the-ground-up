@@ -40,8 +40,8 @@ with the distance travelled, faster than linearly when heading errors are integr
 [@scaramuzza2011vo, p. 3]. The uncertainty of a pose computed this way only ever grows
 [@fraundorfer2012vo, p. 8]. What an odometry can do is make each step small in error and avoid steps that depend only
 on the last frame. The two ideas that do most of that work are tracking against a map of points kept from several
-earlier frames instead of only the last one, and keyframes: a subset of frames that create the map, so the map is not
-rebuilt from noisy short baselines at every frame [@carlone2026handbook, p. 224].
+earlier frames instead of only the last one, and keyframes: a subset of frames that create the map, so the costly
+map update runs at keyframe rate instead of at every frame [@carlone2026handbook, p. 224].
 
 This chapter builds that system in `slamkit/vo.py`, about 400 lines of Python, for a stereo camera and for a single
 camera. It has no bundle adjustment and no loop closure; later chapters add them. It is milestone M1 of the course,
@@ -313,7 +313,7 @@ styles label the configurations and ORB-SLAM3 is the reference. Right: the stere
 ### How far to trust stereo depth {#sec-vo-depth-limit}
 
 By @eq-vo-stereo-depth the depth error grows with the square of the depth, which suggests dropping far points. Far
-points are also the ones that fix rotation best, since their bearing hardly changes with translation, and a stereo rig
+points are also the ones that fix rotation best, since their bearing hardly changes with translation. A stereo rig
 looking only at far points behaves like a single camera [@scaramuzza2011vo, p. 11]. The lab caps the depth at 20 m and
 40 m and compares with the default of 1 px disparity (386 m on KITTI).
 
@@ -347,7 +347,7 @@ $$ {#eq-vo-scale}
 
 since the projection $\pi$ divides by depth. Every image is unchanged, so no number of images fixes $s$; the
 initialisation sets it by declaring the first baseline to be 1 [@scaramuzza2011vo, p. 3]. A stereo rig breaks the
-symmetry with its known baseline, which is why its drift is smaller [@scaramuzza2011vo, p. 11].
+symmetry with its known baseline, which is why its drift is smaller for small motions [@scaramuzza2011vo, p. 11].
 
 Once set, the scale is carried from frame to frame by the map: a frame tracked against points at the current scale
 gets a translation at that scale, and a keyframe triangulates new points from that translation. Any systematic error
@@ -453,7 +453,8 @@ driver with nine decimals. The course's metric is {{< var ch10.v3b_rel_r >}} fro
 file is {{< var ch10.v3_file_rel_r >}} from them: it writes each segment's rotation error, of order $10^{-4}$ rad/m,
 with six decimals, which keeps two or three significant digits. The cause is the file, and V3 stays failed because
 its threshold was finer than the file can carry. Compare at the deepest point two programs share, not at what one of
-them prints. Chapter 02 does exactly that, calling the devkit's function in memory. Chapter 26's comparison of the same
+them prints. Chapter 02's S3 reads the same file and passes, because its errors are larger and its drift is constant
+(@sec-scoring explains both effects with each chapter's numbers). Chapter 26's comparison of the same
 metric with the same devkit failed for a second reason, segment ends one frame apart where the devkit's
 single-precision path length differs from the course's (@sec-k1), so the in-memory comparison does not clear every
 cause either: compare per segment when the means disagree.

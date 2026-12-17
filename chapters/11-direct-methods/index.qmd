@@ -211,7 +211,8 @@ Both forms reach the known warp. Started at the identity warp, whose corners lie
 pyramid level, the median corner error is
 {{< var ch11.l1_fa_med >}} px for forwards additive and {{< var ch11.l1_ic_med >}} px for inverse compositional,
 and the largest of the 20 is {{< var ch11.l1_ic_max >}} px. Corner error is the RMS distance between where the
-estimated and the true warp send the template's four corners [@baker2004lk, p. 20]. OpenCV's `findTransformECC`
+estimated and the true warp send the template's four corners; Baker and Matthews use the same measure on three
+canonical points for affine warps and on the four corners for homographies [@baker2004lk, p. 21]. OpenCV's `findTransformECC`
 reaches {{< var ch11.l1_ecc_med >}} px with its default settings, which smooth both images with a 5 × 5 Gaussian
 before aligning; with the smoothing switched off it reaches {{< var ch11.l1_ecc1_med >}} px and lies
 {{< var ch11.l2b_ecc_ic >}} px from the course's result.
@@ -537,8 +538,8 @@ more of the 20 pairs within 10 cm and 0.3°, and is the difference one pair or t
 
 Blur. A Gaussian blur of the tracked image removes the corners ORB needs before it removes the gradients the direct
 cost uses. At a blur of 5 px the direct alignment succeeds on {{< var ch11.x_blur5_dir >}} % of pairs and the feature
-pipeline on {{< var ch11.x_blur5_feat >}} %. SVO and DSO name motion blur among the conditions where direct methods
-hold up better [@forster2014svo, p. 1; @engel2018dso, p. 4].
+pipeline on {{< var ch11.x_blur5_feat >}} %. SVO names motion blur among the conditions where direct methods
+hold up better [@forster2014svo, p. 1].
 
 Low contrast. Cutting the tracked image's contrast to 0.12 and adding noise of 2 grey levels leaves the direct
 alignment at {{< var ch11.x_con0p12_dir >}} % and features at {{< var ch11.x_con0p12_feat >}} %, so the prediction
@@ -557,7 +558,7 @@ method loses to features, and with it the two are level. Rolling shutter, the fi
 
 ## Semi-direct: SVO {#sec-direct-svo}
 
-SVO splits the tracking of a frame into three steps, each solving a smaller problem than the last
+SVO splits the tracking of a frame into three steps
 [@forster2014svo, p. 3 to 5; @forster2017svo, p. 4].
 
 ```{mermaid}
@@ -572,7 +573,7 @@ solved in inverse-compositional form against the previous frame and without warp
 small motions between frames [@forster2014svo, p. 4]. The second step gives up the epipolar constraint on purpose:
 each point's pixel is refined on its own, by Lucas-Kanade on an 8 × 8 patch against the keyframe where the point was
 first seen, with the reference patch warped by an affine map computed from the relative pose
-[@forster2014svo, eq. 13, p. 4]. A corner moves in two dimensions; an edgelet is allowed to move only along its
+[@forster2014svo, eq. 13, p. 4; @forster2017svo, p. 4]. A corner moves in two dimensions; an edgelet is allowed to move only along its
 normal, because along the edge the photometric error is flat [@forster2017svo, p. 4]. The third step minimizes the
 reprojection error of the refined pixels, which is the motion-only bundle adjustment of chapter 10 with
 correspondences that came out of the alignment instead of a descriptor match. Depths come from a probabilistic

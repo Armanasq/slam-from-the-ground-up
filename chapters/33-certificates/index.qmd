@@ -330,8 +330,9 @@ F(R) - p^\star_{\mathrm{MLE}} \;\le\; F(R) - p^\star_{\mathrm{SDP}} \;\le\; -\,d
 $$ {#eq-certify-gap}
 
 The step $\sum_i \operatorname{tr}\Lambda_i = F(R)$ holds for any rotations, so @eq-certify-gap bounds the
-suboptimality of any candidate, critical or not; it is the same bound as the handbook's duality gap
-[@carlone2026handbook, pdf p. 180, eqs. 6.26 and 6.27] and SE-Sync's [@rosen2019sesync, pdf p. 19, eqs. 50 and 51].
+suboptimality of any candidate, critical or not. Its left inequality is the handbook's bound on suboptimality
+[@carlone2026handbook, pdf p. 180, eqs. 6.26 and 6.27] and SE-Sync's [@rosen2019sesync, pdf p. 19, eqs. 50 and 51];
+the $\lambda_{\min}$ term is the step derived above.
 The bound is tight only when $\lambda_{\min} \ge 0$: then the candidate is optimal and the gap is zero.
 
 The triangle of @sec-certify-hand has no translations, so $\tilde Q$ is its connection Laplacian, in complex form a
@@ -581,9 +582,9 @@ Then the certificate says "not proven", and the staircase's bound says by how mu
 A certified optimum is the maximum-likelihood estimate, not the truth. How far it is from the truth is a separate
 question, answered by the Cramér-Rao bound: for an unbiased estimator, the covariance is at least the inverse of the
 Fisher information $\mathcal I = J^\top \Sigma^{-1} J$, with $J$ the Jacobian of the measurement model at the truth
-[@carlone2026handbook, pdf pp. 190 to 191, eqs. 6.41 and 6.45]. The maximum-likelihood estimate reaches the bound as
-the noise goes to zero [@carlone2026handbook, pdf pp. 190 to 191], which is the property worth checking at the noise
-levels of a real graph.
+[@carlone2026handbook, pdf pp. 190 to 191, eqs. 6.41 and 6.45]. The maximum-likelihood estimate reaches the bound
+asymptotically, as the number of measurements grows [@carlone2026handbook, pdf pp. 190 to 191]; a real graph has a
+fixed number of measurements, so whether it reaches the bound at its noise level is worth checking.
 
 With known rotations, the translation part of the information is the weighted graph Laplacian:
 $\mathcal I_t = L_\tau \otimes I_d$ [@carlone2026handbook, pdf p. 193, eq. 6.52]. Accuracy is then a property
@@ -607,9 +608,9 @@ outside the 99 % band [{{< var ch33.h1_lo >}}, {{< var ch33.h1_hi >}}] of an eff
 error of that size swings the position along an arc, and the bound, a linearisation, describes the spread with an
 ellipse. Two tests decide between a wrong harness and a real effect (`ledger.md`). The draws with the largest errors
 are all certified global optima, so they are not wrong local minima. And with the noise σ divided by 10, the same
-Monte Carlo gives {{< var ch33.h1b_nees >}}, inside the band (H1b, post hoc). The maximum-likelihood estimate reaches
-the bound only as the noise shrinks [@carlone2026handbook, pdf pp. 190 to 191], and intel's far end is not in that
-regime. Over all poses jointly the normalised error is {{< var ch33.h1_nees_all >}} per degree of freedom, close to
+Monte Carlo gives {{< var ch33.h1b_nees >}}, inside the band (H1b, post hoc). The Handbook promises
+the bound only asymptotically, as the number of measurements grows [@carlone2026handbook, pdf pp. 190 to 191], so
+a miss at intel's real noise does not contradict it. Over all poses jointly the normalised error is {{< var ch33.h1_nees_all >}} per degree of freedom, close to
 one because most poses are near pose 0 or close to a loop closure.
 
 Knowing the rotations would shrink the farthest pose's position σ to {{< var ch33.h1_sig_xy_known >}} cm: most of the
@@ -677,20 +678,20 @@ error (a wrong Fisher information, tangent frame or noise model) stays when the 
 only asymptotically efficient converges to the band. With the noise σ divided by 10 the same Monte Carlo gives
 {{< var ch33.h1b_nees >}}, inside the band (H1b, post hoc). The third candidate, wrong local minima in the tail,
 predicts that the worst draws fail the certificate, and they all pass. What failed is the expectation: the
-maximum-likelihood estimate reaches the bound only as the noise goes to zero [@carlone2026handbook, pdf pp. 190 to
-191], and intel's far end is not in that regime.
+maximum-likelihood estimate is guaranteed to reach the bound only asymptotically, as the number of measurements grows
+[@carlone2026handbook, pdf pp. 190 to 191], and at its real noise intel's far end does not.
 
 ## Where this stops {#sec-certify-stops}
 
 The assumption that breaks first is that every edge is an inlier drawn from the noise its weight claims. The
-relaxation is exact only below a noise level that depends on the graph [@rosen2019sesync, pdf p. 13, Proposition 2],
+relaxation is guaranteed exact only below a noise level that depends on the graph [@rosen2019sesync, pdf p. 13, Proposition 2],
 and in the cube it stopped being tight at about 12 degrees of rotation noise; one false loop closure is an error of
 tens of degrees or metres on a single edge. The certificate then fails because the relaxation is no longer tight, or
 it certifies the global optimum of a cost whose optimum is the wrong map, and in neither case does it say which edge
 is to blame. @sec-robust-backends injects false closures into KITTI 00, intel and M3500 and measures which kernels and
 consistency tests remove them. The closest source read for this chapter is Rosen et al.'s SE-Sync paper, which
 derives the relaxation, the certificate and the staircase and reports the cube experiment [@rosen2019sesync, pdf
-pp. 13 to 22]. This chapter rebuilds them on sparse matrices, checks them against brute force, LAPACK and GTSAM, and
+pp. 8 to 22 and 37 to 38]. This chapter rebuilds them on sparse matrices, checks them against brute force, LAPACK and GTSAM, and
 shows that the cube's published suboptimality depends by more than two orders of magnitude on a loop-closure rule
 the paper leaves undefined.
 

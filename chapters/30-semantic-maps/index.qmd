@@ -650,7 +650,7 @@ the correlation, and a model of the correlation would have to know which views s
 occluder. The other assumptions the lab leaves standing are the ground-truth poses, so nothing here is corrected after
 a loop closure (@sec-double-wall shows what that costs a map), and a closed set of five classes. The closest source
 read for this chapter is SemanticFusion, whose recursive update is @eq-fuse-logprob. It calls the independence
-assumption naive and answers it with a CRF over neighbouring surfels [@mccormac2017semanticfusion, pdf p. 3], which
+assumption naive and answers it with a fully connected CRF over the surfels, weighted by the map geometry [@mccormac2017semanticfusion, pdf p. 3], which
 regularises in space, and reports the gain from fusion on two indoor datasets [@mccormac2017semanticfusion, pdf
 pp. 4-5]. This chapter measures what the assumption costs across views, against labels with simulated independent
 errors and the voxel oracle, and separates the errors fusion removes from those it cannot.

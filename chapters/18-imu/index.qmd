@@ -47,8 +47,9 @@ $$ {#eq-imu-model}
 
 $R_{WB}$ is the orientation of the body in a $z$-up world, $a_W$ the acceleration of the body in the world, and
 $\omega_B$ its angular rate in the body frame. The biases $b_a$ and $b_g$ change slowly and are modelled as random
-walks; $\eta_a$ and $\eta_g$ are white. The Handbook treats the world as inertial, which ignores the Earth's rotation of
-$7.3\times10^{-5}$ rad/s [@carlone2026handbook, pdf p. 321]; for the IMU in this chapter that is a thousandth of the
+walks; $\eta_a$ and $\eta_g$ are white. The Handbook treats the world as inertial, since the Earth's rotation is negligible
+against the measurement noise [@carlone2026handbook, pdf p. 321]. One turn per sidereal day of 86164 s is
+$7.3\times10^{-5}$ rad/s; for the IMU in this chapter that is a thousandth of the
 gyroscope bias, and the lab carries it only as a bound. It also lists what @eq-imu-model leaves out: scale factors,
 misalignment between the axes, and the gyroscope's sensitivity to acceleration [@carlone2026handbook, pdf p. 322].
 
@@ -169,8 +170,8 @@ $$
 \sigma^2(\tau) = \frac{1}{2}\,\mathrm E\!\left[\left(\bar\Omega_{k+m}(\tau) - \bar\Omega_k(\tau)\right)^2\right].
 $$ {#eq-avar}
 
-The overlapping version uses every start sample $k$, not only multiples of $m$, which gives a smaller estimation error
-from the same data [@hou2004allan, pdf p. 96]. On a log-log plot each noise process has its own slope. White noise of
+The overlapping version uses every start sample $k$, not only multiples of $m$
+[@hou2004allan, pdf p. 96]. On a log-log plot each noise process has its own slope. White noise of
 density $N$ gives $\sigma = N/\sqrt\tau$, slope $-\tfrac12$, read at $\tau = 1$ s [@hou2004allan, pdf p. 105]. A bias
 random walk of density $K$ gives $\sigma = K\sqrt{\tau/3}$, slope $+\tfrac12$, read at $\tau = 3$ s
 [@hou2004allan, pdf p. 109]. Between them, bias instability gives a flat region.
