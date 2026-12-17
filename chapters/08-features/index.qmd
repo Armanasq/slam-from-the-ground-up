@@ -349,8 +349,8 @@ The matrix on the left is the structure tensor of @eq-structure-tensor, which is
 this tracker belong together [@shi1993good, pdf pp. 7--10]. Gao derives the one-step version from the optical-flow
 constraint and implements the iterated one, noting that the gradient may be taken from the first image so that the
 matrix is computed once (the inverse formulation) [@gao2021slam, pdf pp. 194--195, 198]. slamkit and OpenCV both do that.
-A step is only valid while the linearisation holds, roughly within a pixel or two, so the tracker runs coarse to fine
-on an image pyramid, each level starting from twice the previous level's answer [@gao2021slam, pdf pp. 198--199].
+A step is only valid while the start is close to the answer (Gao's example: a 20 px motion easily traps the
+optimisation, a 5 px one gives a clearly better result), so the tracker runs coarse to fine on an image pyramid, each level starting from twice the previous level's answer [@gao2021slam, pdf pp. 198--199].
 
 ```{.python filename="slamkit/features.py"}
             r = _bilinear(P2[L], X[a] + d[a, :1], Y[a] + d[a, 1:]) - T[a]       # residual I2(x + d) - I1(x)
@@ -654,8 +654,9 @@ EuRoC gap-1 pairs (bottom). Medians over the pairs that keep at least one accept
 ![Correct matches per pair under the same degradations.](figures/degrade-count.png){#fig-degrade-count}
 
 ![Repeatability of the three detectors under the same degradations, applied to the first image itself so that the
-geometry is exactly the identity: one-to-one detections within 1.5 px times the keypoint scale, over the smaller of
-the two counts [@mikolajczyk2005comparison, pdf p. 16].](figures/repeat.png){#fig-repeat}
+geometry is exactly the identity: correspondences over the smaller of the two counts
+[@mikolajczyk2005comparison, pdf p. 16], where this chapter counts one-to-one detections within 1.5 px times the
+keypoint scale in place of the paper's region-overlap test.](figures/repeat.png){#fig-repeat}
 
 ## When your numbers disagree {#sec-features-disagree}
 

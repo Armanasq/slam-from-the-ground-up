@@ -34,11 +34,11 @@ starting position and the rotation about gravity, because neither sensor sees an
 [@carlone2026handbook, pdf p. 340, eq. 11.51]. The tilt is observable because the accelerometer measures gravity;
 the scale is observable from a monocular camera only when the body accelerates, which is where initialisation fails.
 
-Two families do the estimation. A sliding-window smoother keeps the last ten keyframes and their landmarks as
-unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a
-Gaussian prior [@qin2018vinsmono, pdf p. 8]. The multi-state constraint Kalman filter (MSCKF) keeps only past body
-poses in its state and uses each feature track once, when it ends, without ever estimating the point
-[@mourikis2007msckf, pdf p. 4]. This chapter builds both in `slamkit/vio.py` on the same front end, the same IMU
+Two families do the estimation. A sliding-window smoother keeps a fixed number of recent keyframes (ten in this
+course) and their landmarks as unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a
+Gaussian prior [@qin2018vinsmono, pdf p. 8]. The multi-state constraint Kalman filter (MSCKF) keeps the current IMU state and
+a window of past camera poses in its state, and uses a feature track when it ends or when old poses are pruned; it
+triangulates the point only to linearise and never adds it to the state [@mourikis2007msckf, pdf pp. 2 and 4 to 5]. This chapter builds both in `slamkit/vio.py` on the same front end, the same IMU
 model and the same keyframes, so their differences come from the estimators.
 
 The two systems this chapter would naturally compare with, OpenVINS (an MSCKF) and VINS-Mono (a window), are not
@@ -52,7 +52,8 @@ same two flights [@geneva2020openvins, pdf p. 6, Table II] are above ORB-SLAM3's
 ## Initialisation from vision {#sec-vio-init}
 
 Before either estimator can run it needs a velocity, the direction of gravity and the biases. VINS-Mono's recipe
-gets them from a short visual trajectory in three linear steps [@qin2018vinsmono, pdf pp. 6 to 7]. The course runs
+gets the gyroscope bias, velocity, gravity and scale from a short visual trajectory in three linear steps and
+leaves the accelerometer bias at zero [@qin2018vinsmono, pdf pp. 6 to 7]. The course runs
 the stereo-only window on the first 2 s (21 keyframes at 10 Hz), which gives body rotations
 $R_i$ and camera positions $\bar p_i$, metric for stereo and up to a scale $s$ for a monocular camera.
 
@@ -165,9 +166,9 @@ near 0 (the figure below); a scale near 0 means the visual trajectory moved far 
 than the IMU says, which points at the stereo-only front end in those windows rather than at excitation, the same
 weakness as in @sec-vio-m3. This was not tested further. The protocol is the one Campos et al. used on EuRoC, an
 initialisation launched every 0.5 s along each sequence, and they report the same direction: before visual-inertial
-bundle adjustment every method they test underestimates the scale, worst VINS-Mono's initialisation, whose mean scale
-error is 22.05 %, against 5.29 % for their inertial-only optimisation, which initialises in under 4 s
-[@campos2020inertial, pdf pp. 5 to 6]. ORB-SLAM3 builds on that and still runs
+bundle adjustment every method they test underestimates the scale, worst VINS-Mono's initialisation. On the same trajectories of about 1.3 s, VINS-Mono's
+initialisation ends with a mean scale error of 22.05 % against 9.09 % for their inertial-only optimisation; on longer
+trajectories at 4 Hz theirs reaches 5.29 % and initialises in under 4 s [@campos2020inertial, pdf pp. 5 to 6]. ORB-SLAM3 builds on that and still runs
 visual-inertial bundle adjustment 5 and 15 s after initialisation, plus a scale refinement for the case where slow
 motion leaves the scale poorly observed; its stereo-inertial mode fixes the scale to one [@campos2021orbslam3, pdf
 p. 8]. The course's estimators are stereo and fix $s = 1$ the same way.
@@ -234,9 +235,9 @@ $$
 H_0' = H_{rr} - H_{rm} H_{mm}^{-1} H_{mr},\qquad g_0' = g_r - H_{rm} H_{mm}^{-1} g_m ,
 $$ {#eq-schur-marg}
 
-linearised at the current estimate and never again [@qin2018vinsmono, pdf p. 8; @carlone2026handbook, pdf p. 343].
-VINS-Mono fixes the linearisation points of the marginalised factors at that moment, early, because changing them
-later would add information the data never gave [@qin2018vinsmono, pdf p. 9]. The course window makes one further
+linearised at the current estimate and never again [@qin2018vinsmono, pdf p. 9; @carlone2026handbook, pdf p. 343].
+Marginalisation fixes the linearisation points of those factors early; VINS-Mono notes that this may make the
+estimate suboptimal and argues that the effect is not critical for VIO [@qin2018vinsmono, pdf p. 9]. The course window makes one further
 approximation, stated here because check W1 points at it: a track that the remaining keyframes still see continues as
 a new landmark with the same position, so its later observations are counted twice, once inside $H_0'$ and once as
 factors. Two cleaner policies were tried first and failed: deleting those observations left new keyframes with too
@@ -298,8 +299,9 @@ $$ {#eq-nullspace}
 
 which leaves $2M - 3$ rows for a mono track and no feature [@mourikis2007msckf, pdf p. 4, eq. 23]. Because $Q_2$ has
 orthonormal columns the noise stays white with the same $\sigma$. The rows of all tracks that end at one image are
-stacked, gated with a $\chi^2$ test at 95 %, compressed by a QR of $H$ and applied with the Joseph form
-[@mourikis2007msckf, pdf p. 5].
+stacked, compressed by a QR of $H$ and applied with the Joseph form [@mourikis2007msckf, pdf p. 5]. Before that, the
+course gates them with a $\chi^2$ test at 95 %, where the paper only names a Mahalanobis distance test
+[@mourikis2007msckf, pdf p. 7].
 
 ```{.python filename="slamkit/vio.py"}
 def nullspace_project(Hx, Hf, r):
@@ -358,8 +360,9 @@ The standard filter's third zero instead of a fourth is what Huang et al. predic
 step and the measurement Jacobian of the next are evaluated at different estimates of the same state, so their
 product no longer annihilates the yaw direction, and the filter gains information about the global orientation that
 no sensor provided [@huang2014towards, pdf p. 4; @huang2010observability, pdf p. 9]. FEJ evaluates every Jacobian
-that involves a state at the first estimate of that state. In the propagation, the velocity and position blocks
-use the first estimates of $p$ and $v$ instead of the specific force [@huang2010observability, pdf p. 2]:
+that involves a state at the first estimate of that state [@huang2010observability, pdf p. 2]. In the propagation,
+the velocity and position blocks use the propagated (first) estimates of $p$ and $v$ instead of the specific force,
+as in the construction of Huang, Kaess and Leonard [@huang2014towards, pdf p. 4]:
 
 $$
 \Phi_{v\theta} = -\big[v_{k+1} - v_k^{\text{fe}} - g\,\Delta t\big]_\times,\qquad
@@ -547,7 +550,8 @@ should make its covariance overconfident, which the NEES of @sec-vio-obs, run on
 test. Time
 offsets and extrinsics are held at their calibrated values here; @sec-continuous-time estimates them. The closest
 source read for this chapter is Huang, Kaess and Leonard [@huang2014towards, pdf pp. 1 to 4], who derive the
-observability matrix and the FEJ fix for VIO; this chapter computes the null space numerically from the filter's own
+observability matrix of VIO and its four-direction null space and propose STOC-VINS, an observability-constrained
+relative of FEJ; this chapter computes the null space numerically from the filter's own
 recorded Jacobians, measures the spurious singular value against the weakest real one, and shows on Monte Carlo runs
 that at EuRoC-grade noise and a minute of flight the inconsistency it predicts does not reach the NEES.
 

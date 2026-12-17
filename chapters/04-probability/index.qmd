@@ -56,8 +56,8 @@ $$
 \hat x = \check x + K(z - H\check x), \qquad \hat P = (I - KH)\check P.
 $$ {#eq-kf-update}
 
-Barfoot derives the filter this way as the shortest of three routes [@barfoot2026state, pdf p. 97, eqs. 3.137 to
-3.139]. The prediction is the same Gaussian pushed through the linear motion model $x_k = Fx_{k-1} + u_k + w_k$,
+Barfoot derives the filter this way and calls it cleaner and simpler than his MAP derivation [@barfoot2026state,
+pdf pp. 96 to 97, eqs. 3.137 to 3.139]. The prediction is the same Gaussian pushed through the linear motion model $x_k = Fx_{k-1} + u_k + w_k$,
 $w_k \sim \mathcal N(0, Q)$ [@barfoot2026state, pdf p. 97, eq. 3.134]:
 
 $$
@@ -245,7 +245,7 @@ posterior [@gao2021slam, pdf p. 221].
 A one-dimensional example shows both effects with numbers. Barfoot passes $x \sim \mathcal N(5, 1.5^2)$ through
 $y = x^2$: the exact mean and variance are $\mu^2 + \sigma^2 = 27.25$ and $4\mu^2\sigma^2 + 2\sigma^4 = 235.125$,
 while linearisation gives $25$ and $225$, a biased mean and a variance that is too small [@barfoot2026state,
-pdf p. 147, eqs. 4.55 to 4.59]. Now use $y = x^2 + n$, $n \sim \mathcal N(0, 1)$, as a measurement of $x$ with that
+pdf pp. 146 to 149, eqs. 4.55 to 4.59 and Fig. 4.12]. Now use $y = x^2 + n$, $n \sim \mathcal N(0, 1)$, as a measurement of $x$ with that
 prior, and take the analysis one step further than the transform. Write $d = x - \mu$. The EKF gain is
 $K = 2\mu\sigma^2/(4\mu^2\sigma^2 + r)$ and its error is
 
@@ -299,8 +299,9 @@ N_{\text{eff}} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
 $$ {#eq-ess}
 
 is $N$ for equal weights and 1 when one particle carries everything; the lab resamples when it falls below $N/2$. `slamkit` resamples with Madow's systematic method as Barfoot describes it: one uniform draw and $M$
-equally spaced pointers into the cumulative weights, so a particle of weight $w$ gets $\lfloor Mw \rfloor$ or
-$\lceil Mw \rceil$ copies [@barfoot2026state, pdf p. 152]. The test suite checks that property on random weights.
+equally spaced pointers into the cumulative weights, which guarantees a copy to every particle of weight above
+$1/M$ [@barfoot2026state, pdf p. 152]. The same construction gives a particle of weight $w$ either
+$\lfloor Mw \rfloor$ or $\lceil Mw \rceil$ copies, and the test suite checks that property on random weights.
 
 ```{.python filename="slamkit/filters.py"}
 def systematic_resample(w, rng):

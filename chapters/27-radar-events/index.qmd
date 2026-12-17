@@ -297,8 +297,8 @@ Kubelka et al. ran the two halves of that choice against each other on two 3+1D 
 test of @eq-doppler and @eq-yaw. The simplest pipeline, Doppler velocity rotated by an IMU's attitude and integrated,
 drifted 0.3 % over 4.5 km in a mine and 1.8 km on a forest road, better than any scan matcher they tried
 [@kubelka2023radar, pdf pp. 1, 6], and the errors that remained were mainly attitude errors [@kubelka2023radar, pdf
-p. 6]: Doppler supplied the translation well, and the IMU, which held heading drift to about 3° per hour with
-magnetometer help [@kubelka2023radar, pdf p. 5], supplied the rotation Doppler cannot. On a second radar in a public
+p. 6]: Doppler supplied the translation well, and the IMU, which held heading drift to about 3° per hour in
+ideal conditions with magnetometer help [@kubelka2023radar, pdf p. 5], supplied the rotation Doppler cannot. On a second radar in a public
 car-park sequence the order reversed and the scan matchers won. The authors put it down to the sensor's internal
 point enhancement, which they suspect degrades its Doppler values, and to a weaker IMU [@kubelka2023radar, pdf p. 6],
 which are the two inputs the Doppler pipeline depends on. The ranking belongs to a radar and IMU pair, not to the
@@ -492,7 +492,8 @@ of fixed count or duration, which buys back enough data per update at the price 
 offered. Indirect methods first turn events into features such as corners or lines and then run geometric SLAM;
 direct methods fit motion and scene to the events themselves, through @eq-event or its linearisation @eq-event-rate.
 
-Most front ends turn a packet into something image-like first [@carlone2026handbook, pdf p. 306; @gallego2020event,
+A front end typically turns a packet into a more familiar representation first, often an image
+[@carlone2026handbook, pdf p. 306; @gallego2020event,
 pdf p. 7], and each representation throws away part of what @eq-event-rate put into the stream. An event frame counts
 or sums polarities over a window, as the interactive figure above does; it quantises time, and its appearance depends
 on how many events go into it, which by @eq-event-rate depends on the speed. A time surface stores the latest timestamp
@@ -517,7 +518,7 @@ Both fields are young enough that results are rarely comparable across papers. B
   truth at all [@carlone2026handbook, pdf p. 296]. Kubelka et al. evaluate against LiDAR SLAM and say so, and do not
   report errors over single frames because the reference is not accurate enough there [@kubelka2023radar, pdf pp. 5-6]
 - What does the result owe to another sensor? Doppler odometry takes its rotation from an IMU, and the 0.3 % result
-  above used an IMU whose magnetometer held heading drift to about 3° per hour [@kubelka2023radar, pdf p. 5]; with a
+  above used an IMU whose magnetometer held heading drift to about 3° per hour in ideal conditions [@kubelka2023radar, pdf p. 5]; with a
   different IMU the same method drifted [@kubelka2023radar, pdf p. 6]
 - Which radar, and what does its firmware do? Point extraction in 3+1D radars happens on the sensor with
   manufacturer thresholds [@carlone2026handbook, pdf pp. 283-284], and Kubelka et al. suspect one sensor's internal
