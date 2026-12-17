@@ -20,6 +20,12 @@ labels and the tracker's precision passes.
 - measure a matcher by precision and recall, and find where it fails on your own data
 :::
 
+Prerequisites: the pose convention $T_{12}$ and its composition (@eq-compose), the Gauss-Newton step (@eq-gn-step) and
+the covariance from the inverse of its matrix (@sec-covariance), and the radial-tangential model with its inversion
+(@eq-radtan, @eq-undistort-newton), used here to undistort EuRoC pixels. If the Gauss-Newton step is shaky, rework
+Gao's curve in @sec-gn-fails first: Lucas-Kanade tracking below is the same iteration with image brightness as the
+residual.
+
 ## What a good feature is, and who decides
 
 Every visual front end from chapter 09 on starts from pairs of pixels that are claimed to show the same point. Gao
@@ -35,8 +41,7 @@ Both need an answer that does not come from the matcher itself. Tutorials usuall
 the inliers RANSAC keeps, which is the matcher's own geometry grading itself. Here every match is labelled right or
 wrong by known geometry: the rectified KITTI calibration, KITTI's ground-truth poses, and EuRoC's ground-truth poses
 with the camera extrinsics from `sensor.yaml`. @sec-labels builds the labels and, before using them, tests the ground
-truth they rest on. That test turned out to matter more than expected: on KITTI it limits which image pairs can be
-scored at all.
+truth they rest on. On KITTI that test, and not any matcher, sets the largest frame gap that can be scored at all.
 
 ## Corners from the structure tensor
 
@@ -126,7 +131,8 @@ $2g/(\text{block} \cdot 255)$ and its eigenvalues are those of @eq-structure-ten
 {{< var ch08.opencv_scale_3 >}} for a block of 3. With that factor slamkit's responses equal OpenCV's to
 {{< var ch08.h1_err >}} of the largest response on both test images (check H1), and slamkit's Shi-Tomasi selection
 returns the same corners as `goodFeaturesToTrack`, {{< var ch08.h2_same_pct >}}% at the same pixel (H2). The factor
-is worth knowing: a threshold copied from an OpenCV example is in OpenCV's units, not in grey levels.
+matters when a threshold is copied from an OpenCV example: it is in OpenCV's units, and in grey levels² per pixel² it is
+{{< var ch08.opencv_scale_3 >}} times larger for a block of 3.
 
 ## FAST and ORB
 
@@ -154,24 +160,79 @@ FAST gives no response to rank by, so ORB orders its FAST points by the Harris m
 ### Orientation by the intensity centroid
 
 BRIEF compares pixel pairs at fixed offsets, so it changes when the image rotates. ORB gives each keypoint an angle
-from the centroid of brightness in a disc around it, with moments $m_{pq} = \sum u^p v^q I(u, v)$:
+from the centroid of brightness in a disc around it, with moments $m_{pq} = \sum u^p v^q I(u, v)$ and $(u, v)$
+measured from the keypoint:
 
 $$
 \theta = \operatorname{atan2}(m_{01}, m_{10})
 $$ {#eq-ic-angle}
 
 [@rublee2011orb, pdf p. 2; @gao2021slam, pdf p. 150]. In image coordinates ($v$ down) the angle grows clockwise on the
-screen, as OpenCV's `KeyPoint.angle` does. slamkit's version agrees with OpenCV's angle for {{< var ch08.o1_pct >}}%
-of level-0 ORB keypoints to within 0.5° (check O1; OpenCV uses an approximate arctangent).
+screen, as OpenCV's `KeyPoint.angle` does.
 
-Gao and Zhang's from-scratch ORB listing computes the two moments under each other's names: it accumulates
-$\sum u\,I$ into `m01` and $\sum v\,I$ into `m10` [@gao2021slam, pdf p. 155], while the text two pages earlier defines
-them the usual way [@gao2021slam, pdf p. 150]. The book's errata file records the swap and the repository's code is
-fixed [@slambook2errata]. The consequence is easy to miss because the descriptor still matches between two unrotated
-images: the swapped angle is $90° - \theta$, which turns the wrong way. Rotating the test images by 30°
-counter-clockwise changes the angle of the same keypoints by {{< var ch08.o2_rublee >}}° with @eq-ic-angle and by
-{{< var ch08.o2_gao >}}° with the printed listing (check O2), so a pattern steered by the printed angle is off by twice
-the rotation.
+ORB's disc has radius 15, too many pixels for a page, but radius 2 shows every step. Here is the disc around the ORB
+keypoint at $(924, 121)$ of KITTI 00 frame 1000, grey levels as stored; the four corners of the 5 × 5 square lie
+outside the disc and are left out:
+
+$$
+\begin{array}{r|ccccc|c}
+ & u = -2 & -1 & 0 & 1 & 2 & \text{row sum} \\ \hline
+v = -2 & \cdot & 73 & 72 & 83 & \cdot & 228 \\
+-1 & 185 & 93 & 165 & 238 & 146 & 827 \\
+0 & 199 & 182 & 255 & 255 & 158 & 1049 \\
+1 & 223 & 252 & 255 & 255 & 127 & 1112 \\
+2 & \cdot & 238 & 185 & 102 & \cdot & 525 \\ \hline
+\text{column sum} & 607 & 838 & 932 & 933 & 431 &
+\end{array}
+$$
+
+Since $m_{10} = \sum_u u \cdot (\text{column sum})$ and $m_{01} = \sum_v v \cdot (\text{row sum})$,
+
+$$
+\begin{aligned}
+m_{10} &= -2(607) - 838 + 933 + 2(431) = -257, \\
+m_{01} &= -2(228) - 827 + 1112 + 2(525) = 879, \\
+\theta &= \operatorname{atan2}(879, -257) = 180° - \arctan(879/257) = 106.30° .
+\end{aligned}
+$$
+
+The bright pixels sit below the keypoint and slightly to its left, and an angle a little past 90° (clockwise from $+u$)
+points there. slamkit's `ic_angle(img, [(924, 121)], r=2)` returns 106.30° as well, and at ORB's radius of 15 it
+returns 104.74°, within 0.01° of OpenCV's angle for this keypoint. The moments are two dot products:
+
+```{.python filename="slamkit/features.py"}
+    m10, m01 = vals @ du, vals @ dv
+    if swap:
+        m10, m01 = m01, m10
+    return np.degrees(np.arctan2(m01, m10)) % 360
+```
+
+Over all level-0 ORB keypoints of the test images, slamkit's angle agrees with OpenCV's for {{< var ch08.o1_pct >}}% to
+within 0.5° (check O1; OpenCV uses an approximate arctangent).
+
+::: {.callout-tip}
+## Predict before you run
+
+Rotate the 5 × 5 patch by 90° counter-clockwise on the screen (`np.rot90`, exact, no interpolation), so that the
+bright pixels below the keypoint move to its right. What angle does @eq-ic-angle give now? What does it give if
+$m_{10}$ and $m_{01}$ are exchanged, before and after the rotation?
+:::
+
+The rotated patch gives $16.30°$: the angle fell by 90°, as a counter-clockwise turn must in a clockwise-positive
+convention. With the moments exchanged the formula computes $\operatorname{atan2}(m_{10}, m_{01}) = 90° - \theta$,
+which is $343.70°$ before the rotation and $73.70°$ after it: a change of $+90°$, the wrong way.
+
+That exchange is in print. Gao and Zhang's from-scratch ORB listing accumulates $\sum u\,I$ into a variable named
+`m01` and $\sum v\,I$ into `m10` [@gao2021slam, pdf p. 155], while their text five pages earlier defines the moments
+the usual way [@gao2021slam, pdf p. 150]. The book's errata file records the swap and the repository's code is fixed
+[@slambook2errata]. The listing's own demonstration could not show the error: it reports timings and a picture of
+the matches [@gao2021slam, pdf pp. 156--157], and when two images differ by little rotation, the same point gets
+nearly the same wrong angle in both, so both patterns are steered alike and the descriptors still match. Two habits find it. Read the listing
+against the equation it claims to implement, variable by variable. Then run it on an input
+whose answer you know without the code: an exact 90° rotation of a patch, as above, or a rotation of the whole test
+image by 30° counter-clockwise, which changes the angle of the same keypoints by {{< var ch08.o2_rublee >}}° with
+@eq-ic-angle and by {{< var ch08.o2_gao >}}° with the printed listing (check O2). A pattern steered by the printed
+angle is off by twice the rotation.
 
 ### rBRIEF
 
@@ -198,7 +259,7 @@ second best of every cell, and so on. On trusted KITTI gap-1 pairs the share of 
 {{< var ch08.cov_g_euroc >}}%. The cost is in match quality: the inlier rate of the accepted matches goes from
 {{< var ch08.grate_p_kitti >}}% to {{< var ch08.grate_g_kitti >}}% on KITTI and from {{< var ch08.grate_p_euroc >}}% to
 {{< var ch08.grate_g_euroc >}}% on EuRoC, with {{< var ch08.ginl_p_kitti >}} and {{< var ch08.ginl_g_kitti >}} correct
-matches per KITTI pair. The weak keypoints the grid admits are weaker for a reason.
+matches per KITTI pair.
 
 ![ORB keypoints on KITTI 00 frame 1000: the 2000 strongest (top), and 2000 chosen cell by cell from 10,000 detections
 (bottom).](figures/grid.png){#fig-grid}
@@ -228,6 +289,41 @@ def ratio_test(dist, r=0.8):
     return dist[:, 0] < r * dist[:, 1]
 ```
 
+A call site with real arguments: ORB on KITTI 00 frames 1000 and 1001, the orientation of three level-0 keypoints
+beside OpenCV's, then the Hamming matcher and the ratio test.
+
+```python
+import cv2, numpy as np
+from slamkit import datasets, features as ft
+
+read = lambda i: cv2.imread(str(datasets.kitti_dir() / "image_0" / f"{i:06d}.png"), cv2.IMREAD_GRAYSCALE)
+img1, img2 = read(1000), read(1001)
+orb = cv2.ORB_create(2000)
+k1, d1 = orb.detectAndCompute(img1, None)
+k2, d2 = orb.detectAndCompute(img2, None)
+
+lvl0 = [k for k in k1 if k.octave == 0][:3]
+pts = np.array([k.pt for k in lvl0])
+print(ft.ic_angle(img1, pts).round(2), [round(k.angle, 2) for k in lvl0])
+print(ft.ic_angle(img1, pts, swap=True).round(2))
+
+idx, dist = ft.knn(ft.hamming(d1, d2), 2)   # two nearest in image 2
+keep = ft.ratio_test(dist, 0.8)
+print(dist[:3], keep.sum(), "of", len(keep))
+```
+
+```
+[51.61 46.23 76.99] [51.61, 46.23, 76.99]
+[38.39 43.77 13.01]
+[[73 74]
+ [66 71]
+ [39 39]] 776 of 2000
+```
+
+The swapped angles are $90° - \theta$, as in the hand example. The third query's two nearest descriptors are both 39
+bits away, a tie that integer distances make common, and the ratio test rejects it at any $r \le 1$. These matches are
+not yet labelled: 776 accepted says nothing about how many are right, which is what @sec-labels is for.
+
 Lowe reports that rejecting ratios above 0.8 "eliminates 90% of the false matches while discarding less than 5% of
 the correct matches" [@lowe2004sift, pdf p. 20]. That figure came from matching against a database of 40,000
 keypoints. @sec-ratio measures what the same threshold does between two frames of the course data.
@@ -241,7 +337,7 @@ $$
 \hat d = \arg\min_d \sum_{x \in W} r_x(d)^2, \qquad r_x(d) = I_2(x + d) - I_1(x) .
 $$
 
-This is a nonlinear least-squares problem of the kind the batch-estimation chapter solves by Gauss-Newton. Linearise the residual,
+This is the least-squares problem of @eq-gn-step with a state of two numbers, solved the same way. Linearise the residual,
 $r_x(d + \delta) \approx r_x(d) + g_x^\top \delta$ with $g_x$ the image gradient, and set the derivative of the
 summed squares to zero:
 
@@ -394,7 +490,7 @@ OpenCV's pyramidal Lucas-Kanade frame by frame through the gap, keeping a track 
 numbers at the foot of the top panels are trusted pairs over pairs tried. Open markers at the left of the KITTI panels
 are the stereo pair.](figures/gap.png){#fig-gap}
 
-Within the pairs the labels can score, no method collapses. At gap 1 every method keeps at least
+At gap 1, within the pairs the labels can score, every method keeps at least
 {{< var ch08.inl_SIFT_euroc_1 >}}% correct matches among those it accepts. Before the run, the answerability estimate in
 `validate.py` put the floor of these labels at about 3 points of inlier rate, so most differences between the rates
 are below what the labels can resolve: on KITTI the three lie within {{< var ch08.inl_SIFT_kitti_1 >}}% to
@@ -407,21 +503,20 @@ goes from {{< var ch08.ninl_SIFT_euroc_1 >}} correct matches at gap 1 to {{< var
 {{< var ch08.ninl_ORB_kitti_1 >}} at gap 1 to {{< var ch08.ninl_ORB_kitti_4 >}} at gap 4. In this range the limit on what can be said is
 the ground truth, not the matchers: KITTI's labels stop at a gap of 4 frames, before any matcher has failed.
 
-The labels are not fragile at this threshold. Halving $\tau$ changes the median SIFT inlier rate at EuRoC gap 1 from
+The choice of $\tau$ moves these rates by a few points. Halving it changes the median SIFT inlier rate at EuRoC gap 1 from
 {{< var ch08.inl_SIFT_euroc_1 >}}% to {{< var ch08.inlhalf_SIFT_euroc_1 >}}%, and doubling it gives
 {{< var ch08.inldouble_SIFT_euroc_1 >}}%; for ORB the three are {{< var ch08.inlhalf_ORB_euroc_1 >}}%,
 {{< var ch08.inl_ORB_euroc_1 >}}% and {{< var ch08.inldouble_ORB_euroc_1 >}}%.
 
 ### When tracking beats matching
 
-Two things separate tracking from matching on these data. The first is accuracy. The median epipolar
-distance of correct matches at gap 1 is {{< var ch08.res_KLT_kitti >}} px for the tracker and {{< var ch08.res_SIFT_kitti >}} px for SIFT
+The tracker and SIFT place their points more precisely than ORB. The median epipolar distance of correct matches at gap 1 is {{< var ch08.res_KLT_kitti >}} px for the tracker and {{< var ch08.res_SIFT_kitti >}} px for SIFT
 on KITTI, against {{< var ch08.res_ORB_kitti >}} px for ORB; on EuRoC the three are {{< var ch08.res_KLT_euroc >}}, {{< var ch08.res_SIFT_euroc >}}
 and {{< var ch08.res_ORB_euroc >}} px. These distances include the ground truth's own error, so they are upper bounds. ORB
 keypoints sit on the integer grid of their pyramid level, while the tracker and SIFT refine to subpixel positions,
 and a pose estimated from them inherits that difference.
 
-The second is what each one assumes. The tracker assumes brightness constancy, and @fig-degrade shows what happens
+The tracker pays for that precision with an assumption, brightness constancy, and @fig-degrade shows what happens
 when it is broken: halving or doubling the brightness of one image leaves the tracker {{< var ch08.dc_kitti_gain_0p5_KLT >}} and
 {{< var ch08.dc_kitti_gain_2_KLT >}} correct matches per KITTI pair, against {{< var ch08.dc_kitti_gain_0p5_ORB >}} and
 {{< var ch08.dc_kitti_gain_2_ORB >}} for ORB, whose binary tests compare pixels with each other and do not see a gain until the image clips. The
@@ -437,6 +532,14 @@ Every candidate match (the nearest neighbour of every keypoint) gets a label, so
 classifier. Precision is the share of accepted matches that are correct; recall is the share of correct candidates
 that are accepted. Move the threshold below and watch the two trade. The data are the trusted KITTI stereo and gap-1
 pairs, and the trusted EuRoC gap-1 pairs.
+
+::: {.callout-tip}
+## Predict before you run
+
+A Hamming distance between 256-bit descriptors is an integer, and the nearest and second-nearest are often a few bits
+apart, as in the call site above (73 and 74). A SIFT distance is a real number. At $r = 0.8$, which of the two loses the larger share of its
+correct candidates? Write down a guess for each, then set the slider to 0.8.
+:::
 
 ::: {.content-visible when-format="html"}
 ```{ojs}
@@ -481,10 +584,11 @@ The matchers' first guesses are much worse than what they accept. Of the nearest
 {{< var ch08.cand_inl_ORB_euroc >}}% and {{< var ch08.cand_inl_SIFT_euroc >}}% on EuRoC. The ratio test at 0.8 lifts the precision to
 {{< var ch08.p08_ORB_kitti >}}% and {{< var ch08.p08_SIFT_kitti >}}% on KITTI, {{< var ch08.p08_ORB_euroc >}}% and {{< var ch08.p08_SIFT_euroc >}}% on EuRoC.
 
-Lowe's sentence can now be checked on this data. The threshold rejects {{< var ch08.lowe_rej_false_SIFT_kitti >}}% (KITTI) and
+At 0.8 the ratio test rejects {{< var ch08.lowe_rej_false_SIFT_kitti >}}% (KITTI) and
 {{< var ch08.lowe_rej_false_SIFT_euroc >}}% (EuRoC) of SIFT's wrong candidates, against Lowe's 90%, and discards
 {{< var ch08.lowe_drop_true_SIFT_kitti >}}% and {{< var ch08.lowe_drop_true_SIFT_euroc >}}% of the correct ones, against Lowe's "less than
-5%". On EuRoC that reproduces; on KITTI the cost is well above it. For ORB the cost is larger still:
+5%". On EuRoC that comes close, slightly fewer wrong candidates rejected and the same share of correct ones lost;
+on KITTI the share of correct ones lost is well above Lowe's. For ORB the cost is larger still:
 {{< var ch08.lowe_drop_true_ORB_kitti >}}% of correct ORB candidates on KITTI and {{< var ch08.lowe_drop_true_ORB_euroc >}}% on EuRoC fall
 above 0.8, so ORB's recall at 0.8 is {{< var ch08.r08_ORB_kitti >}}% and {{< var ch08.r08_ORB_euroc >}}%. A 256-bit Hamming distance takes
 few values and its second neighbour is often close, so the threshold that suits SIFT is strict for ORB. The figure
@@ -530,7 +634,7 @@ The second image of a trusted pair is degraded and matched again: {{< var ch08.d
 0.25 to 4 with clipping to 8 bits, and resolution lowered by 1.5 to 4 times and resampled back to full size (a loss of
 detail with the geometry unchanged, not a change of scale).
 
-Each degradation picks out one assumption. Blur hurts SIFT first: its inlier rate on KITTI falls from
+Blur hurts SIFT first: its inlier rate on KITTI falls from
 {{< var ch08.dr_kitti_blur_0_SIFT >}}% to {{< var ch08.dr_kitti_blur_2_SIFT >}}% at a blur of 2 px, while ORB keeps
 {{< var ch08.dr_kitti_blur_2_ORB >}}% and the tracker {{< var ch08.dr_kitti_blur_2_KLT >}}%. Noise of 32 grey levels leaves ORB and the
 tracker almost untouched ({{< var ch08.dr_kitti_noise_32_ORB >}}% and {{< var ch08.dr_kitti_noise_32_KLT >}}%) and SIFT at
@@ -541,7 +645,7 @@ tracker almost untouched ({{< var ch08.dr_kitti_noise_32_ORB >}}% and {{< var ch
 Lower resolution costs SIFT most ({{< var ch08.dr_kitti_resolution_4_SIFT >}}% at 4 times) and the tracker least
 ({{< var ch08.dr_kitti_resolution_4_KLT >}}%).
 
-Repeatability tells a different story (@fig-repeat), and the difference is the lesson. Under a blur of 3 px only
+Repeatability ranks the detectors differently (@fig-repeat). Under a blur of 3 px only
 {{< var ch08.rep_kitti_blur_3_KLT >}}% of Shi-Tomasi corners are found again in the blurred KITTI image, fewer than for either
 other detector, yet the tracker's inlier rate is still {{< var ch08.dr_kitti_blur_3_KLT >}}%. The tracker never detects in the
 second image: it follows the corners of the first, so a corner that the detector would no longer pick can still be
@@ -555,6 +659,53 @@ EuRoC gap-1 pairs (bottom). Medians over the pairs that keep at least one accept
 ![Repeatability of the three detectors under the same degradations, applied to the first image itself so that the
 geometry is exactly the identity: one-to-one detections within 1.5 px times the keypoint scale, over the smaller of
 the two counts [@mikolajczyk2005comparison, pdf p. 16].](figures/repeat.png){#fig-repeat}
+
+## When your numbers disagree {#sec-features-disagree}
+
+Feature code fails quietly: it returns keypoints, angles and matches whether or not they are right, and a picture of
+the matches looks plausible either way. Each failure below was met while building this chapter. The method is the same
+each time: state the symptom as a number, list the causes that could produce it, and run the smallest test whose
+answer differs between them.
+
+### The tracker agrees with OpenCV but misses a known shift
+
+This is check K2, still open. The tracker matched
+OpenCV's to a median of {{< var ch08.k1_median >}} px (K1), yet returned a Fourier shift of (2.3, −1.6) px to a median
+of {{< var ch08.k2_median >}} px instead of the 0.02 px asked. Three causes fit: the iteration stops too early, the
+arithmetic or the pyramid is wrong, or the tracker's model of the image is not the image. Tightening the stopping rule a
+thousandfold left the median at {{< var ch08.k2_tight_median >}} px, so it had converged. An integer shift, where
+interpolation is exact, came back to {{< var ch08.k2_int_max >}} px, so the arithmetic is right. At a half-pixel shift
+the signed error almost vanished, as an interpolation error symmetric about the pixel centre would make it, and the
+bilinear image differed from the Fourier-shifted one by more than a cubic one did (`ledger.md` has the numbers). The cause is the bilinear image model, which OpenCV shares; nothing was fixed, because the 0.02 px bound was
+a guess and not derived from the interpolation error. The lesson reaches beyond trackers: agreement with a reference
+library proves the same algorithm, and only an input with a known answer can expose a bias both carry.
+
+### A detector scored against an identical image is not at 100%
+
+In the first full run SIFT's repeatability of an
+image against itself came out below 100%, while ORB's and Shi-Tomasi's were exact. The identity case has one right
+answer, so any shortfall is in the scoring, not the detector. Counting keypoints that share an exact location found
+it: OpenCV's SIFT returns one keypoint per dominant orientation, and the one-to-one pairing kept only one of each group.
+Counting each location once, Mikolajczyk et al.'s unit of a region [@mikolajczyk2005comparison, pdf p. 16], gives 100%. Score the identity before any real pair.
+
+### A rate of 0% where a method returned nothing
+
+The degradation summary first showed the tracker at 0% inliers at
+gains of 0.25 and 4. Every track had been rejected by the forward-backward test, and an empty set had been scored as a
+rate of zero. A rate and a count disagree in exactly this case, so print both: the rate is now a median over pairs with
+at least one accepted match, "n/a" when there is none, and the count keeps the zeros.
+
+### Your exercise disagrees with the book by a handful of matches
+
+If precision and recall differ from the book's in
+the third or fourth digit while the Harris rows agree, check `<` against `<=` in the ratio test. Hamming distances are
+integers, so a pair such as 40 and 50 sits exactly on $r = 0.8$, and the two comparisons decide it differently.
+
+### The lab hangs at 0% CPU
+
+The first smoke run of `validate.py` forked its worker pool after OpenCV had started its
+own threads in the parent, and the children never ran. A process listing that shows idle workers and an idle parent
+separates this from slow work. Starting the pool with the "spawn" method fixed it.
 
 ## Lab
 
@@ -613,3 +764,14 @@ one Lowe meant is ambiguous on the page.
    it cost in recall?
 6. Add the cross-check to the KITTI stereo pairs and explain, from the geometry of the label, why it cannot remove a
    wrong match on a horizontally repeating facade
+
+## Where this stops
+
+The first assumption to fail in a running system is that a match the ratio test accepts is correct. On repeated
+texture (@sec-repeated) wrong matches pass with a clear margin, and outside this lab there is no ground truth to label
+them. @sec-ransac replaces the ground-truth epipolar geometry with one fitted to the matches themselves
+by RANSAC, which rejects a wrong match only when it disagrees with the geometry most matches support. The closest source read for this
+chapter is Gao and Zhang's first lecture on visual odometry, which builds the same ORB, brute-force matcher and
+twice-the-minimum rule and shows its result as timings and a picture [@gao2021slam, pdf pp. 147--157]; this chapter
+labels every candidate by ground truth, so each rule gets a precision and a recall, and it found the swapped moments in
+the printed listing by a rotation whose answer was known.

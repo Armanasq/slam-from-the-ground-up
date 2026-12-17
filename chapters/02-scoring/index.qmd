@@ -12,10 +12,16 @@ and it became the most useful section of the chapter (@sec-euroc-clock).
 ## After this chapter you can
 
 - pair the samples of two trajectories by time and notice when the pairing is wrong
-- align an estimate to ground truth in SE(3), Sim(3) or yaw-only, and choose the right one
-- compute ATE, RPE and the KITTI segment metric, and say what each hides
+- align an estimate to ground truth in SE(3), Sim(3) or yaw-only, by hand on a few points and in code, and choose
+  the right one
+- compute ATE, RPE and the KITTI segment metric, say what each hides, and explain why they disagree
 - check a scorer against an independent one before believing it
 :::
+
+Prerequisites: @sec-frames for the transform notation, `inv_T` and composition on the right side; [the introduction](../00-slam-problem/index.qmd)
+for why a small error per step becomes a large one at the end. You also need the singular value decomposition as a
+fact ($M = UDV^\top$ with $U, V$ orthogonal and $D$ diagonal and non-negative), not its algorithm; the example in
+@sec-umeyama-by-hand is built so that the decomposition can be read off.
 
 ## Why evaluation comes before any estimator
 
@@ -32,6 +38,21 @@ An estimate and its ground truth rarely share timestamps. Sturm et al. assume eq
 and note that in practice "an additional data association and interpolation step is required"
 [@sturm2012benchmark, pdf p. 6]. `slamkit.eval.associate` uses the simplest rule: pair each estimate with the
 nearest ground-truth time, accept the pair if the gap is below `max_dt`, and use each ground-truth sample once.
+
+```{.python filename="slamkit/eval.py"}
+def associate(t_ref, t_est, max_dt, offset=0.0):
+    """Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
+    Each reference time is used at most once; returns index arrays (i_ref, i_est), in increasing time.
+    Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark]."""
+    t_est = np.asarray(t_est) + offset
+    j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)
+    left, right = t_ref[j - 1], t_ref[j]
+    j = np.where(np.abs(t_est - left) <= np.abs(right - t_est), j - 1, j)
+    ok = np.abs(t_ref[j] - t_est) <= max_dt
+    i_ref, i_est = j[ok], np.nonzero(ok)[0]
+    _, first = np.unique(i_ref, return_index=True)   # one estimate per reference sample
+    return i_ref[first], i_est[first]
+```
 
 KITTI's timestamps already show why the gap matters. The KITTI paper gives the camera rate as 10 Hz
 [@geiger2012kitti, pdf p. 2], but the median spacing in `times.txt` is {{< var ch02.kitti_dt_median_s >}} s, between
@@ -76,6 +97,88 @@ for which the best orthogonal fit is a reflection with zero error; the constrain
 $R_{11} = 0.832$, $c = 0.721$ and error 0.533 [@umeyama1991, pdf p. 4]. `tests/test_eval.py` reproduces those printed
 numbers to three decimals, which is a check against the paper, not against our own code.
 
+### Umeyama on four points, by hand {#sec-umeyama-by-hand}
+
+Let the ground truth be four points on the unit circle, $y = (1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0)$, and the
+estimate the same square at half size, turned by $-90°$ about $z$ and moved by $(3, 1, 0)$:
+$x = (3, 0.5, 0), (3.5, 1, 0), (3, 1.5, 0), (2.5, 1, 0)$.
+
+1. The means are $\mu_y = 0$ and $\mu_x = (3, 1, 0)$. The centred estimate is $(0, -0.5, 0), (0.5, 0, 0), (0, 0.5, 0),
+   (-0.5, 0, 0)$, and its variance is $\sigma_x^2 = 0.25$
+2. $\Sigma_{xy}$ sums $y_i (x_i - \mu_x)^\top$. The first pair puts $1 \cdot (-0.5)$ in entry $(1, 2)$, the second
+   $1 \cdot 0.5$ in entry $(2, 1)$, and the other two repeat them, so after dividing by four
+   $\Sigma_{xy} = \begin{bmatrix} 0 & -0.25 & 0 \\ 0.25 & 0 & 0 \\ 0 & 0 & 0 \end{bmatrix}$
+3. That is $0.25$ times a rotation by $+90°$ with its third row zeroed, so $U = R_z(90°)$, $D = \operatorname{diag}(0.25,
+   0.25, 0)$ and $V = I$. Both determinants are $+1$, so $S = I$ and $R = UV^\top = R_z(90°)$, which turns the
+   estimate back
+4. $c = \operatorname{tr}(D)/\sigma_x^2 = 0.5/0.25 = 2$, which undoes the half scale
+5. $t = \mu_y - cR\mu_x = -2\,R_z(90°)(3, 1, 0) = -2\,(-1, 3, 0) = (2, -6, 0)$, and every residual is zero
+
+Now forbid the scale, as SE(3) alignment does. $R$ does not depend on $c$ in @eq-umeyama, so it stays the same, and
+$t = \mu_y - R\mu_x = (1, -3, 0)$. Each residual is $y_i - R(x_i - \mu_x) = y_i - 0.5\,y_i$, of length 0.5, so the
+ATE is 0.5: half the RMS distance of the ground-truth points from their mean. The full-sized version of this
+argument gives the SE(3) number for a half-scale KITTI trajectory below.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+Before running the code, write down $c$, $R$ and $t$ for both alignments, and the four residuals of each.
+:::
+
+```{.python filename="slamkit/eval.py"}
+def umeyama(X, Y, with_scale=True):
+    """Least-squares (c, R, t) minimising sum ||y_i - (c R x_i + t)||^2 for point sets X, Y of shape (n, m).
+    Equations (34) to (43) of Umeyama [@umeyama1991]. The sign matrix S keeps R a rotation, never a reflection."""
+    X, Y = np.asarray(X, float), np.asarray(Y, float)
+    if len(X) < X.shape[1] or X.shape != Y.shape:
+        raise ValueError(f"umeyama needs matching point sets of at least {X.shape[1]} points, got {X.shape} and {Y.shape}")
+    mx, my = X.mean(0), Y.mean(0)
+    Xc, Yc = X - mx, Y - my
+    sx2 = (Xc ** 2).sum(1).mean()
+    Sxy = Yc.T @ Xc / len(X)
+    U, D, Vt = np.linalg.svd(Sxy)
+    S = np.eye(X.shape[1])
+    if np.linalg.det(U) * np.linalg.det(Vt) < 0:
+        S[-1, -1] = -1
+    R = U @ S @ Vt
+    c = np.trace(np.diag(D) @ S) / sx2 if with_scale else 1.0
+    t = my - c * R @ mx
+    return c, R, t
+```
+
+```python
+import numpy as np
+from slamkit import pose
+from slamkit import eval as ev
+np.set_printoptions(precision=4, suppress=True)
+
+Y = np.array([[1.0, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]])   # ground truth
+# -90 degrees about z
+R0 = pose.rotvec_to_R([0.0, 0.0, -np.pi / 2])
+X = 0.5 * Y @ R0.T + [3.0, 1.0, 0.0]                            # the estimate
+for scale in (True, False):
+    c, R, t = ev.umeyama(X, Y, with_scale=scale)
+    res = np.linalg.norm(Y - (c * X @ R.T + t), axis=1)
+    print(f"{'Sim(3)' if scale else 'SE(3)'}: c = {c:.3f}, t = {t}, residuals {res}\nR =\n{R}")
+```
+
+```text
+Sim(3): c = 2.000, t = [ 2. -6.  0.], residuals [0. 0. 0. 0.]
+R =
+[[ 0. -1.  0.]
+ [ 1.  0.  0.]
+ [ 0.  0.  1.]]
+SE(3): c = 1.000, t = [ 1. -3.  0.], residuals [0.5 0.5 0.5 0.5]
+R =
+[[ 0. -1.  0.]
+ [ 1.  0.  0.]
+ [ 0.  0.  1.]]
+```
+
+The code reproduces every number of the hand calculation.
+
+### Which alignment
+
 Which alignment to use depends on what the sensor can observe. For a camera with an IMU, the Handbook shows that
 global position and yaw are unobservable while roll and pitch are fixed by gravity [@carlone2026handbook, pdf p. 341];
 the other two rows follow from the same reasoning:
@@ -89,9 +192,10 @@ the other two rows follow from the same reasoning:
 Aligning with more freedom than the sensor allows hides real error. The lab shows the opposite case: an estimate at
 half scale, which a single camera could produce, scored with SE(3) alignment (@fig-scale). Sim(3) recovers the scale
 exactly and leaves no error; SE(3) cannot absorb the scale and leaves an ATE of {{< var ch02.s1_ate_se3_m >}} m. The
-pre-registered check demanded more than 100 m, a number I guessed rather than derived. It is derivable: when the
-scale is 0.5, the best SE(3) fit leaves exactly half the RMS distance of the ground-truth positions from their mean,
-which is the value the lab measures to six digits. The check failed on my guess and stays recorded as failed.
+pre-registered check demanded more than 100 m, a number I guessed rather than derived. It is derivable, exactly as in
+@sec-umeyama-by-hand: when the scale is 0.5, the best SE(3) fit leaves half the RMS distance of the ground-truth
+positions from their mean, which is the value the lab measures to six digits. The check failed on my guess and stays
+recorded as failed.
 
 ![KITTI 00 and a copy at half scale with a rotation and offset, aligned with SE(3) (left) and Sim(3) (right).](figures/scale-alignment.png){#fig-scale}
 
@@ -106,12 +210,79 @@ E_i = \left(Q_i^{-1} Q_{i+\Delta}\right)^{-1} \left(P_i^{-1} P_{i+\Delta}\right)
 $$ {#eq-rpe}
 
 [@sturm2012benchmark, eq. 1]. RPE needs no alignment, because a change of world frame cancels in $P_i^{-1}P_{i+\Delta}$.
-ATE measures global consistency; RPE measures drift over $\Delta$.
+ATE measures global consistency; RPE measures drift over $\Delta$. In `slamkit` both are a few lines:
 
-The two answer different questions, and each hides something the other shows. The lab injects a heading drift of
-0.01° into every relative motion of KITTI 00. The one-frame RPE rotation error equals 0.01° at every frame, to
-$10^{-16}$ rad, while the ATE after SE(3) alignment is {{< var ch02.s2_ate_se3_m >}} m: a small constant error per step
-becomes a large global one after {{< var ch02.s2_heading_total_deg >}}° of accumulated heading.
+```{.python filename="slamkit/eval.py"}
+def ate(T_ref, T_est):
+    """Absolute trajectory error: per-pose position error (m) after alignment, and its RMSE."""
+    e = np.linalg.norm(T_ref[:, :3, 3] - T_est[:, :3, 3], axis=1)
+    return e, float(np.sqrt((e ** 2).mean()))
+
+
+def rpe(T_ref, T_est, delta=1):
+    """Relative pose error over a fixed frame gap: E_i = (Q_i^-1 Q_{i+d})^-1 (P_i^-1 P_{i+d}).
+    Returns translation errors (m) and rotation errors (rad). Independent of any global alignment."""
+    dQ = inv_T(T_ref[:-delta]) @ T_ref[delta:]
+    dP = inv_T(T_est[:-delta]) @ T_est[delta:]
+    E = inv_T(dQ) @ dP
+    return np.linalg.norm(E[:, :3, 3], axis=1), np.array([rotation_angle(R) for R in E[:, :3, :3]])
+```
+
+### Why ATE and RPE disagree, by hand {#sec-ate-rpe-by-hand}
+
+The ground truth drives five poses along $x$, 1 m apart, without turning. The estimate measures every 1 m step
+correctly and then turns 0.1 rad too far, a heading drift made large so that the numbers are readable. Its positions
+are $p_0 = (0, 0)$, $p_1 = (1, 0)$, $p_2 = p_1 + (\cos 0.1, \sin 0.1) = (1.995, 0.100)$,
+$p_3 = p_2 + (\cos 0.2, \sin 0.2) = (2.975, 0.299)$ and $p_4 = p_3 + (\cos 0.3, \sin 0.3) = (3.930, 0.594)$.
+
+RPE over one step compares one estimated step with one true step. Both move 1 m forward; the estimate then turns. The
+translation error is zero and the rotation error 0.1 rad, at every step. Over two steps the estimate moves
+$(1, 0) + (\cos 0.1, \sin 0.1) = (1.995, 0.100)$ in the frame where the pair starts, against $(2, 0)$: a translation
+error of 0.100 m. Sturm et al. note that rotation errors show up as translation errors once the camera moves
+[@sturm2012benchmark, pdf p. 7]; here they need one more step to do so.
+
+ATE compares positions. Without alignment the errors are 0, 0, 0.100, 0.300 and 0.598 m, and their RMSE is
+$\sqrt{(0.100^2 + 0.300^2 + 0.598^2)/5} = 0.302$ m. The one-step RPE says the estimate's translation is perfect; the
+ATE says it is 0.3 m off and getting worse. Both are right. RPE scores each step, and the steps are right; ATE scores
+the sum of the steps, which inherits every earlier turn. A small, constant error per step is invisible at a short gap
+and dominant in the ATE, and a single bad pose (below) is the reverse.
+
+```python
+Q, P = [np.eye(4)], [np.eye(4)]
+for k in range(4):
+    # 1 m straight on
+    Q.append(Q[-1] @ pose.make_T(np.eye(3), [1.0, 0, 0]))
+    # 1 m, then turn 0.1 rad
+    P.append(P[-1] @ pose.make_T(pose.rotvec_to_R([0, 0, 0.1]), [1.0, 0, 0]))
+Q, P = np.array(Q), np.array(P)
+print("estimate x, y:", P[:, :2, 3].round(4).tolist())
+for d in (1, 2, 3):
+    rt, rr = ev.rpe(Q, P, d)
+    print(f"RPE gap {d}: translation {rt}, rotation {rr}")
+for mode in ("none", "se3"):
+    e, rmse = ev.ate(Q, ev.align(Q, P, mode)[0])
+    print(f"ATE {mode}: per pose {e}, RMSE {rmse:.4f}")
+```
+
+```text
+estimate x, y: [[0.0, 0.0], [1.0, 0.0], [1.995, 0.0998], [2.9751, 0.2985], [3.9304, 0.594]]
+RPE gap 1: translation [0. 0. 0. 0.], rotation [0.1 0.1 0.1 0.1]
+RPE gap 2: translation [0.1 0.1 0.1], rotation [0.2 0.2 0.2]
+RPE gap 3: translation [0.2995 0.2995], rotation [0.3 0.3]
+ATE none: per pose [0.     0.     0.1    0.2995 0.5981], RMSE 0.3025
+ATE se3: per pose [0.1004 0.0498 0.0998 0.0498 0.1004], RMSE 0.0838
+```
+
+The code reproduces the hand values. Its last line adds one the hand calculation skipped: SE(3) alignment cuts the
+ATE to less than a third, by tilting the estimate so that its error is shared out between the start and the end. An
+aligned ATE is always the smallest error any rigid placement allows, never the error at a given time.
+
+### The same disagreement on KITTI
+
+The lab injects a heading drift of 0.01° into every relative motion of KITTI 00. The one-frame RPE rotation error
+equals 0.01° at every frame, to $10^{-16}$ rad, while the ATE after SE(3) alignment is
+{{< var ch02.s2_ate_se3_m >}} m: a small constant error per step becomes a large global one after
+{{< var ch02.s2_heading_total_deg >}}° of accumulated heading.
 
 The first run of this check failed at $2 \times 10^{-9}$ rad against a $10^{-9}$ bound. The cause was in
 `slamkit`: `rotation_angle` computed $\arccos\!\big((\operatorname{tr} R - 1)/2\big)$, and near zero the arccos turns a
@@ -125,6 +296,76 @@ produces an ATE RMSE of {{< var ch02.s5_rmse_m >}} m, a median of {{< var ch02.s
 outliers less influence [@sturm2012benchmark, pdf pp. 6–7]. A reader needs all three, and the plot.
 
 ![One pose displaced by 5 m. ATE shows it once; the one-frame RPE shows it twice, entering and leaving.](figures/one-outlier.png){#fig-outlier}
+
+### The gap and the alignment, moved by hand {#sec-scoring-explorer}
+
+Sturm et al. leave the gap $\Delta$ to the user: one frame gives the drift per frame for odometry that matches
+consecutive frames, and $\Delta$ equal to the whole sequence compares only the start with the end, which "penalizes
+rotational errors in the beginning of a trajectory more than towards the end" [@sturm2012benchmark, pdf p. 7]. The
+figure below holds the three damaged copies of KITTI 00 from the lab: the heading drift above, the half-scale copy of
+@fig-scale and the single displaced pose of @fig-outlier.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you move the slider
+
+For the heading drift, the one-frame RPE translation error is zero, as in @sec-ate-rpe-by-hand. How fast should it
+grow with $\Delta$: in proportion, or faster? For the displaced pose, should it grow at all? And which of the three
+ATE numbers can the alignment drive to zero?
+:::
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+xp = FileAttachment("data/rpe-ate-explorer.json").json()
+viewof caseKey = Inputs.radio(new Map([["heading drift (S2)", "drift"], ["half scale (S1)", "scale"], ["one pose 5 m off (S5)", "outlier"]]), {value: "drift", label: "damage"})
+viewof alignMode = Inputs.radio(new Map([["none", "none"], ["SE(3)", "se3"], ["Sim(3)", "sim3"]]), {value: "se3", label: "alignment"})
+viewof gapIndex = Inputs.range([0, 9], {value: 3, step: 1, label: "RPE gap, step 0 to 9"})
+explorer = {
+  const c = xp.cases[caseKey], k = Math.min(gapIndex, xp.deltas.length - 1);
+  const gt = xp.gt.x.map((x, i) => ({x, z: xp.gt.z[i]}));
+  const est = c.xz[alignMode].x.map((x, i) => ({x, z: c.xz[alignMode].z[i]}));
+  const rpe = xp.deltas.map((d, i) => ({d, r: Math.max(c.rpe_t[i], 1e-6)}));
+  return {c, k, gt, est, rpe, d: xp.deltas[k], seg: xp.seg_m[k]};
+}
+md`Gap **${explorer.d}** frames, a median of ${explorer.seg} m driven: RPE translation RMSE **${explorer.c.rpe_t[explorer.k].toPrecision(3)} m**,
+mean rotation error **${explorer.c.rpe_r_deg[explorer.k].toPrecision(3)}°**. ATE RMSE with this alignment:
+**${explorer.c.ate[alignMode].toPrecision(3)} m**. The RPE does not change when you change the alignment.`
+Plot.plot({
+  height: 360, marginLeft: 50, aspectRatio: 1, x: {label: "x (m)"}, y: {label: "z (m)"},
+  marks: [
+    Plot.line(explorer.gt, {x: "x", y: "z", stroke: "#191919", strokeWidth: 2}),
+    Plot.line(explorer.est, {x: "x", y: "z", stroke: "#257de0", strokeWidth: 1.4, strokeDasharray: "5,3"}),
+    Plot.text([explorer.gt[0]], {x: "x", y: "z", text: () => "start", dx: 18, fill: "#191919"})
+  ]
+})
+Plot.plot({
+  height: 240, marginLeft: 60, x: {type: "log", label: "RPE gap Δ (frames)"},
+  y: {type: "log", label: "RPE translation RMSE (m), floor 1e-6"},
+  marks: [
+    Plot.line(explorer.rpe, {x: "d", y: "r", stroke: "#257de0"}),
+    Plot.dot(explorer.rpe, {x: "d", y: "r", r: 2.5, fill: "#257de0"}),
+    Plot.dot([explorer.rpe[explorer.k]], {x: "d", y: "r", r: 7, stroke: "#191919", strokeWidth: 2})
+  ]
+})
+```
+
+The top view shows the ground truth as a solid black line and the aligned estimate as a dashed blue one; the lower
+plot marks the chosen gap with a black ring.
+:::
+
+::: {.content-visible when-format="pdf"}
+![The three damaged copies of KITTI 00. Left: RPE translation RMSE against the gap $\Delta$. The heading drift's
+error is zero at one frame and grows as $\Delta^2$ while $\Delta$ is short; the half-scale copy's is half the distance
+driven; the displaced pose gives the same error at every gap. Right: ATE under each alignment. Only Sim(3) removes the
+half scale; nothing removes the drift.](figures/rpe-ate-explorer-static.png){#fig-scoring-explorer}
+:::
+
+The heading drift's RPE grows as $\Delta^2$ for short gaps, because a gap of $\Delta$ steps of length $v$ collects
+turns of $\delta, 2\delta, \ldots$ and a sideways error of $v\delta\,\Delta(\Delta - 1)/2$; its rotation error grows as
+$\Delta$. The half-scale copy has no rotation error at all, and its RPE is half the distance covered by the gap. The
+displaced pose enters two relative motions whatever the gap, so its RPE stays nearly constant, rising a little at long
+gaps only because fewer segments share the two bad ones. No single $\Delta$ ranks these three the way the ATE does, which is why
+@sec-scoring-report asks for both.
 
 ## The KITTI segment metric
 
@@ -157,20 +398,107 @@ transform implied by the data was not constant, so a wrong extrinsic alone could
 offsets from $-300$ to $+300$ ms found a sharp minimum at {{< var ch02.p6_offset_s >}} s, where the ATE is
 {{< var ch02.p6_ate_mm >}} mm after SE(3) alignment and {{< var ch02.p6_ate_unaligned_mm >}} mm with no alignment at
 all (@fig-time-offset, right). The ground-truth file describes itself as a batch solution over the Vicon and IMU
-measurements "including time offset estimation". That suggests its timestamps follow the IMU clock and that the raw Vicon
-timestamps sit about 0.2 s away from it; the dataset files do not state this directly. A median rotation difference of {{< var ch02.p6_rot_median_deg >}}° remains, which this chapter does
-not explain. The Handbook's warning that every sensor has its own clock and must be synchronised
-[@carlone2026handbook, pdf p. 207] is the general form of this result.
+measurements "including time offset estimation". That suggests its timestamps follow the IMU clock and that the raw
+Vicon timestamps sit about 0.2 s away from it; the dataset files do not state this directly. A median rotation
+difference of {{< var ch02.p6_rot_median_deg >}}° remains, which this chapter does not explain. The Handbook's
+warning that every sensor has its own clock and must be synchronised [@carlone2026handbook, pdf p. 207] is the
+general form of this result.
 
 ![Position error of the Vicon record against the ground truth after SE(3) alignment: in the marker frame, converted
 to the body frame, and converted and shifted by the offset found by the scan.](figures/lever-arm.png){#fig-lever}
 
-## What to report with every score
+## Scoring an estimate, start to finish
+
+The functions above in the order a reader uses them, on the first 500 frames of KITTI 00 and an odometer that turns
+0.05° too far at every frame:
+
+```python
+from slamkit import datasets
+# the first 500 frames
+T, t = datasets.kitti_poses("00")[:500], datasets.kitti_times("00")[:500]
+dT = pose.inv_T(T[:-1]) @ T[1:]
+E = T.copy()
+# an odometer that turns 0.05 degrees too far at every frame
+for k in range(len(dT)):
+    E[k + 1] = E[k] @ pose.make_T(pose.rotvec_to_R([0.0, np.radians(0.05), 0.0]) @ dT[k][:3, :3], dT[k][:3, 3])
+i, j = ev.associate(t, t, max_dt=0.03)
+print(f"{len(i)} of {len(t)} estimates paired; driven {ev.path_length(T)[-1]:.0f} m")
+for mode in ("none", "se3", "sim3"):
+    A, (c, R, tt) = ev.align(T[i], E[j], mode)
+    e, rmse = ev.ate(T[i], A)
+    print(f"ATE {mode:<4}: RMSE {rmse:6.2f} m, median {np.median(e):6.2f} m, max {e.max():6.2f} m, scale {c:.3f}")
+for d in (1, 10, 100):
+    rt, rr = ev.rpe(T, E, d)
+    print(f"RPE gap {d:3d}: translation RMSE {np.sqrt((rt ** 2).mean()):.4f} m, rotation mean {np.degrees(rr.mean()):.3f} deg")
+```
+
+```text
+500 of 500 estimates paired; driven 359 m
+ATE none: RMSE  26.69 m, median  13.30 m, max  48.65 m, scale 1.000
+ATE se3 : RMSE   5.18 m, median   4.14 m, max  12.49 m, scale 1.000
+ATE sim3: RMSE   4.79 m, median   3.87 m, max  13.04 m, scale 0.976
+RPE gap   1: translation RMSE 0.0000 m, rotation mean 0.050 deg
+RPE gap  10: translation RMSE 0.0289 m, rotation mean 0.500 deg
+RPE gap 100: translation RMSE 2.8012 m, rotation mean 4.999 deg
+```
+
+The Sim(3) line is the trap named under the alignment table. The estimate has the right scale, yet Sim(3)
+alignment shrinks it by 2.4 % and reports a lower ATE, because a smaller copy of a curved-off trajectory fits the
+truth better. A stereo odometer scored this way would be credited for an error it made.
+
+## What to report with every score {#sec-scoring-report}
 
 - the alignment used, and why the sensor allows it
 - how samples were paired: `max_dt`, any offset, and the number of pairs against the number of estimates
 - RMSE together with the median and the maximum, and a plot of error over time
+- the RPE gap, in frames and in metres or seconds
 - the scorer, and the check that it agrees with an independent one
+
+## When your numbers disagree {#sec-scoring-disagree}
+
+A score that disagrees with what you expected has three suspects: the expectation, the scorer, and the data. Test
+them in order of cost. Derive the expected number exactly; compute the same quantity by an independent route; then
+scan the data for the parameter you assumed. Each of this chapter's four failures was traced this way, and none was
+answered by changing a bound.
+
+### A bound missed by a margin
+
+S1 asked for more than 100 m and got {{< var ch02.s1_ate_se3_m >}} m. Before suspecting the scorer, derive the
+number: @sec-umeyama-by-hand gives the SE(3) residual of a half-scale copy as half the RMS radius, and the lab's
+value equals that derivation to six digits (check P1). The scorer was right and the bound was a guess.
+
+### A tiny error where zero was expected
+
+S2 found $2 \times 10^{-9}$ rad where the injected drift should be matched to $10^{-9}$. The separating test is a
+second formula for the same quantity: the chained poses stayed orthogonal to $3 \times 10^{-13}$, and atan2 gave an
+error of $10^{-16}$ where arccos gave $10^{-9}$. An error of that size, from a function evaluated near the flat end of
+its domain, is conditioning, not a convention. The fix went into the library, with a regression test.
+
+### A minimum next to the answer, not on it
+
+S4 searched for the clock offset and returned −0.27 s for an injected −0.30 s. Plot the whole curve, not its
+argmin: a flat bottom $2\,$`max_dt` wide means the search cannot resolve the offset better than `max_dt`, and the
+number of pairs at each end of it says how much of the data the score rests on (check P4).
+
+### A correction that helps less than it should
+
+S6b expected the lever-arm correction to bring the Vicon record within 10 mm of the ground truth, and it removed only
+a fifth of the error. Three tests in @sec-euroc-clock separated the candidates: applying the transform both ways (no
+difference, so not its direction), checking whether the implied marker-to-body transform is constant (it is not, so
+not the extrinsic alone), and scanning the clock (a sharp minimum at {{< var ch02.p6_offset_s >}} s). The remaining
+{{< var ch02.p6_rot_median_deg >}}° of rotation is still open. @sec-continuous-time later fits a spline to the Vicon
+poses and finds that the rotation in `vicon0/sensor.yaml` may be off by about that much; S6b stays open until that is
+tested on this chapter's data.
+
+## Where this stops
+
+ATE and RPE treat the ground truth as exact and its clock as the estimate's. On KITTI the first breaks first. The
+reference is a GPS/IMU solution that contains a constant-velocity stretch the car did not drive
+(@sec-registration) and disagrees with itself by up to about a metre at one revisit (@sec-gt-revisit). An estimator
+better than the reference is scored partly against the reference's own error. The clock assumption is relaxed in @sec-continuous-time,
+which estimates an offset between two sensors from the data. Sturm et al. define ATE and RPE, the choice of $\Delta$ and the summary statistics
+[@sturm2012benchmark, pdf pp. 6–7]; this chapter checks its scorer against the KITTI devkit's own C++ and Umeyama's
+printed example, and uses it to find a clock offset inside a dataset's own files.
 
 ## Lab
 
@@ -181,15 +509,20 @@ python chapters/02-scoring/validate.py
 ```
 
 The KITTI comparison needs the devkit source (`KITTI_DEVKIT` in `.env.local`); the script compiles the driver in
-`tools/kitti_devkit/` on first use. Status: {{< var ch02.status >}}. The checks marked "post hoc" in `results.json`
-were written after the failures above and are records of what the tests found, not pre-registered checks.
+`tools/kitti_devkit/` on first use. It also writes `data/rpe-ate-explorer.json` for the figure in
+@sec-scoring-explorer, which no check reads. Status: {{< var ch02.status >}}. The checks marked "post hoc" in
+`results.json` were written after the failures above and are records of what the tests found, not pre-registered
+checks.
 
 ## Exercises
 
 1. Before running anything: KITTI 00 shifted by 0.15 s with `max_dt = 0.03` s. How many frames will pair with no
    offset correction, and with which frames?
-2. Derive why the SE(3) residual of a half-scale copy is half the RMS radius of the centred positions
+2. Derive why the SE(3) residual of a half-scale copy is half the RMS radius of the centred positions, for any set
+   of points, following @sec-umeyama-by-hand
 3. A visual-inertial system reports a better ATE with Sim(3) alignment than with 4-DoF alignment. What has the
    scale freedom absorbed, and which number would you publish?
 4. Compute the one-frame RPE translation error of the 5 m outlier by hand and compare it with @fig-outlier
 5. Find the EuRoC clock offset with RPE instead of ATE. Does the minimum move, and why might it?
+6. In @sec-ate-rpe-by-hand, put the 0.1 rad turn before each step instead of after it. Which of the printed numbers
+   change, and to what?

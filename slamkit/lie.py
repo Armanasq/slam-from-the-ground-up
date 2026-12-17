@@ -17,7 +17,7 @@ from .pose import inv_T
 
 # Below this angle every coefficient uses its Taylor series to theta^8. The closed forms lose about eps / theta^2 to
 # rounding (worst in the SE(3) Jacobian, whose coefficient D has a 1/theta^4); the series' truncation error is below
-# 1e-16 here. A threshold of 1e-8, right for exp_so3, is wrong for the SE(3) Jacobian (chapter 03, the failure shown).
+# 3e-15 here (2.6e-15 for sin(th)/th at th = 0.2, measured against mpmath). A threshold of 1e-8, right for exp_so3, is wrong for the SE(3) Jacobian (chapter 03, the failure shown).
 SERIES_BELOW = 0.2
 
 # xi_gtsam = GTSAM_PERM @ xi_course for SE(3); a 6x6 matrix converts as GTSAM_PERM @ J @ GTSAM_PERM.T

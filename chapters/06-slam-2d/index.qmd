@@ -27,9 +27,16 @@ until the course owner decides on them.
 - write the same data as a factor graph and solve it with `slamkit.opt`
 :::
 
+Prerequisites: the Kalman update @eq-kf-update and the Joseph form (@sec-joseph), NEES and its band
+(@sec-nees-hand), the effective sample size @eq-ess and systematic resampling from @sec-probability, and
+Levenberg-Marquardt and the Cauchy kernel of @sec-damping and @sec-robust. If NEES is shaky, redo the five values by
+hand in @sec-nees-hand before @sec-ekfslam-nees: every consistency claim in this chapter is a mean NEES compared with a
+band.
+
 A robot that builds a map while it locates itself in that map has to estimate both at once, because each landmark is
-placed from wherever the robot believed it was. This chapter does that for the simplest case that keeps every
-difficulty: a planar robot measuring range and bearing to point landmarks. It builds `slamkit/assoc.py`: a simulator,
+placed from wherever the robot believed it was. This chapter does that for a planar robot measuring range and bearing
+to point landmarks, a problem small enough to keep the true error at every step and still large enough to show the
+three failures measured here: overconfidence from linearisation, particle depletion and wrong association. It builds `slamkit/assoc.py`: a simulator,
 EKF-SLAM, FastSLAM 1.0, three ways to decide which landmark a measurement belongs to, and the same problem as a factor
 graph for the solver of @sec-batch-estimation.
 
@@ -88,9 +95,17 @@ set (T1).
 
 ### What the cross-correlations carry {#sec-slam2d-decorrelate}
 
-The quickest way to see what the off-diagonal blocks do is to delete them. After every step the lab keeps the
-robot's $3 \times 3$ block and each landmark's $2 \times 2$ block and sets everything else to zero, on the same data as
-the full filter, at the smallest heading noise, where the full filter is consistent:
+To see what the off-diagonal blocks do, the lab deletes them. After every step it keeps the robot's $3 \times 3$
+block and each landmark's $2 \times 2$ block and sets everything else to zero, on the same data as the full filter, at
+the smallest heading noise, where the full filter is consistent.
+
+::: {.callout-tip}
+## Predict before you read the table
+
+Deleting entries of $P$ looks like throwing information away, which would make the filter less sure of itself. Will
+the pose NEES of the filter without correlations be below the band, inside it, or above it, and by roughly what factor?
+Will its map be more accurate, the same, or worse? The hand example in @sec-ekfslam-hand gives the sign.
+:::
 
 | filter | mean pose NEES | mean map NEES | median map RMS error (m) |
 |---|---|---|---|
@@ -217,6 +232,85 @@ $$ {#eq-ekfslam-augment}
 so the new landmark starts correlated with the robot and, through it, with every landmark already in the map
 [@julier2001counter, p. 3].
 
+### One landmark by hand {#sec-ekfslam-hand}
+
+Put the robot at the origin facing along $x$, known to 0.1 m in each position axis and 0.05 rad (2.9°) in heading,
+$P_{xx} = \operatorname{diag}(0.01, 0.01, 0.0025)$, with the chapter's sensor,
+$R = \operatorname{diag}(0.1^2, (1°)^2) = \operatorname{diag}(0.01, 3.046 \times 10^{-4})$. It sees a new landmark at
+$z = (4\ \text{m}, 0)$, so $l = (4, 0)$. With $r = 4$ and the angle $\theta + \phi = 0$, the Jacobians of the inverse
+observation are
+
+$$
+G_x = \begin{pmatrix} 1 & 0 & -r\sin 0 \\ 0 & 1 & r\cos 0 \end{pmatrix} = \begin{pmatrix} 1 & 0 & 0 \\ 0 & 1 & 4 \end{pmatrix},
+\qquad
+G_z = \begin{pmatrix} \cos 0 & -r\sin 0 \\ \sin 0 & r\cos 0 \end{pmatrix} = \begin{pmatrix} 1 & 0 \\ 0 & 4 \end{pmatrix}.
+$$
+
+@eq-ekfslam-augment gives
+
+$$
+P_{ll} = \begin{pmatrix} 0.01 & 0 \\ 0 & 0.01 + 16 \cdot 0.0025 \end{pmatrix}
+       + \begin{pmatrix} 0.01 & 0 \\ 0 & 16 \cdot 3.046 \times 10^{-4} \end{pmatrix}
+       = \begin{pmatrix} 0.02 & 0 \\ 0 & 0.05487 \end{pmatrix}
+$$
+
+and
+
+$$
+P_{lx} = G_x P_{xx} = \begin{pmatrix} 0.01 & 0 & 0 \\ 0 & 0.01 & 0.01 \end{pmatrix}.
+$$
+
+The landmark's lateral σ is $\sqrt{0.05487}$ = 0.23 m, and 0.04 m² of its 0.05487 m² is the robot's heading variance
+times $r^2 = 16$. The same heading error is in $P_{lx}$: the correlation of $l_y$ with $\theta$ is
+$0.01 / \sqrt{0.05487 \cdot 0.0025}$ = 0.85.
+
+Now the robot, without moving, measures the landmark again at $z' = (4.1\ \text{m}, 0.08\ \text{rad})$, a 4.6° jump in
+bearing. From @eq-slam2d-obs at the robot and $l$,
+
+$$
+H_x = \begin{pmatrix} -1 & 0 & 0 \\ 0 & -1/4 & -1 \end{pmatrix}, \qquad
+H_l = \begin{pmatrix} 1 & 0 \\ 0 & 1/4 \end{pmatrix}.
+$$
+
+Because $H_l G_x = -H_x$ and $H_l G_z = I$, every term carrying
+$P_{xx}$ cancels in $S = H P H^\top + R$ and only the two sensor noises remain:
+$S = 2R = \operatorname{diag}(0.02, 6.09 \times 10^{-4})$. The landmark was placed from this pose, so the robot's
+error moves the prediction and the measurement together. The gate statistic of @eq-assoc-gate is
+
+$$
+D^2 = \frac{0.1^2}{0.02} + \frac{0.08^2}{6.09 \times 10^{-4}} = 0.50 + 10.50 = 11.0 > \chi^2_{2,0.99} = 9.21,
+$$
+
+so the full filter rejects the measurement. Delete the correlations, keeping $P_{xx}$ and $P_{ll}$, and the robot's
+heading variance enters $S$ twice instead of cancelling:
+
+$$
+S_{11} = 0.01 + 0.02 + 0.01 = 0.04, \qquad
+S_{22} = 0.0025 + \frac{0.01}{16} + \frac{0.05487}{16} + 3.046 \times 10^{-4} = 0.00686,
+$$
+
+and $D^2 = 0.25 + 0.93 = 1.18$, well inside the gate. A filter without correlations accepts a bearing jump that only sensor
+noise could explain, and when it accepts one, it treats the landmark's inherited heading error as new information
+about the robot. That is the overconfidence of @tbl-ekfslam-decorrelate, in one measurement.
+
+`slamkit` reproduces every number above to $10^{-12}$:
+
+```python
+import numpy as np
+from slamkit import assoc
+R = np.diag([0.1**2, np.radians(1.0)**2])
+Pxx, z, z2 = np.diag([0.01, 0.01, 0.05**2]), np.array([4.0, 0.0]), np.array([4.1, 0.08])
+mu, P = assoc.ekf_augment(np.zeros(3), Pxx, z, R)
+print(mu, P[4, 4].round(5))     # [0. 0. 0. 4. 0.] 0.05487
+_, _, nu, S = assoc.ekf_update(mu, P, z2, 0, R)
+print(assoc.gate(nu, S))        # (11.004980320037598, False)
+_, _, nu, S = assoc.ekf_update(mu, assoc.decorrelate(P), z2, 0, R)
+print(assoc.gate(nu, S))        # (1.1830486781231155, True)
+```
+
+`ekf_update` returns the innovation and its covariance taken before the update, so the same call that would apply a
+measurement also gates it.
+
 ### What a step costs {#sec-ekfslam-cost}
 
 The quadratic cost of the update is the reason EKF-SLAM is usually limited to a few hundred landmarks
@@ -230,8 +324,7 @@ landmarks its time is Python overhead. At {{< var ch06.q_n_max >}} landmarks one
 The update can cost more than $O(n^2)$ if it is written as in chapter 04. That `kf_update` forms
 $(I - KH)P(I - KH)^\top + KRK^\top$ with a dense $H$, the Joseph form, which is right for a small filter and $O(n^3)$
 here: slope {{< var ch06.q_slope_joseph >}} (Q1c), and {{< var ch06.q_t_joseph_s >}} s per update at
-{{< var ch06.q_nj_max >}} landmarks against {{< var ch06.q_t_update_nj_ms >}} ms for @eq-ekfslam-update. Which form to
-use is a decision with a factor behind it that grows with the map. The simple form $P - KSK^\top$ gives up the
+{{< var ch06.q_nj_max >}} landmarks against {{< var ch06.q_t_update_nj_ms >}} ms for @eq-ekfslam-update. The simple form $P - KSK^\top$ gives up the
 Joseph form's guarantee of a positive semi-definite result; the lab symmetrises $P$ after each update and none of its
 runs lost definiteness.
 
@@ -324,15 +417,15 @@ of re-observation has repaired what the closure did.
 
 A post hoc check on {{< var ch06.nmc >}} fresh runs looked two poses after the closure, pose
 {{< var ch06.kc_main >}} + 2: the EKF's mean NEES is {{< var ch06.ph_ekf_kc2 >}} and the ideal EKF's
-{{< var ch06.ph_ideal_kc2 >}}, inside the band (E1e). The ideal EKF is not clean either: at the closure pose itself
+{{< var ch06.ph_ideal_kc2 >}}, inside the band (E1e, post hoc). The ideal EKF is not clean either: at the closure pose itself
 its mean NEES reaches {{< var ch06.e1_ideal_peak >}}, because its mean update, a large correction through a nonlinear
 $h$, is still first order. Its covariance never gains the false heading information, and it recovers within two
 poses where the EKF needs dozens.
 
-So in this world the EKF's inconsistency is real, it appears when the heading is least certain, and it is short:
-with a heading σ of a few degrees at most, the peak mean NEES is {{< var ch06.e1_peak_nees >}} and it lasts a few dozen
-poses. Julier and Uhlmann show the same effect on a moving vehicle [@julier2001counter, p. 6]. A robot that loses
-sight of its landmarks for longer builds up more heading uncertainty, which is where the linearisation error grows.
+Julier and Uhlmann show the same effect on a moving vehicle [@julier2001counter, p. 6]. Here it is short because the
+robot sees landmarks at every pose. A robot that loses
+sight of its landmarks for longer builds up more heading uncertainty before the closure, and the linearisation error
+of the closing update grows with it.
 
 ### Against batch least squares on the same data {#sec-slam2d-batch}
 
@@ -347,9 +440,9 @@ The batch NEES failed its check at 1.6° (E1d), with a mean of {{< var ch06.e_1p
 reckoning ends {{< var ch06.g_bad_dr_head >}}° off in heading, and Levenberg-Marquardt from there stops in a wrong
 minimum with a pose NEES of {{< var ch06.g_bad_nees >}}; the other runs average {{< var ch06.g_rest_nees >}}. The size of
 the heading error alone does not predict it: another run's dead reckoning ends {{< var ch06.dr_head_max >}}° off and
-LM from there reaches the right minimum. Started
-from the EKF's estimate (its filtered poses and final map), LM reaches the same minimum as from the truth in every
-run at every level (G1b), and the batch NEES is inside the band everywhere (E1f). G1 also failed on its gradient
+LM from there reaches the right minimum. Two post hoc checks, written after the first smoke run, started LM from the
+EKF's estimate (its filtered poses and final map) instead: it reaches the same minimum as from the truth in every run
+at every level (G1b, post hoc), and the batch NEES is inside the band everywhere (E1f, post hoc). G1 also failed on its gradient
 tolerance: the largest gradient entry when LM stops is up to {{< var ch06.e_1p6_g_grad >}}, above the $10^{-6}$ I
 asked for, and ten more Gauss-Newton steps from there change the cost by less than its rounding (`ledger.md`). In
 these runs a filter was a reliable initialiser for a batch solver, and dead reckoning over a lap with 1.6° per step
@@ -389,7 +482,17 @@ The weakness is in the resampling. Durrant-Whyte and Bailey put it as FastSLAM's
 depends on the whole path, and resampling replaces old path hypotheses with copies of the surviving ones
 [@durrantwhyte2006slam, p. 7]. The lab runs $M$ = 100 particles at 0.4° per step, resampling (systematic, chapter 04)
 when the effective sample size falls below 50. The median ESS over all poses and runs is {{< var ch06.f_ess_med >}},
-and the filter resamples at {{< var ch06.f_nres_med >}} of the 236 poses (median). Following each final particle back
+and the filter resamples at {{< var ch06.f_nres_med >}} of the 236 poses (median).
+
+::: {.callout-tip}
+## Predict before you run
+
+Each resampling keeps only the particles that are drawn, so some lines of descent end every time. Follow the 100
+final particles back to pose 0: from how many distinct particles there do they descend? Write a number, then compare
+it with F1a below and with the middle panel of @fig-fastslam-depletion.
+:::
+
+Following each final particle back
 through the resampling steps gives the number of distinct particles at an earlier pose from which the final set
 descends. At pose 0 it is {{< var ch06.f_anc0_med >}} (median over runs, at most {{< var ch06.f_anc0_max >}}), and
 halfway round the lap {{< var ch06.f_anc_half >}} (F1a). I predicted at most 10.
@@ -482,6 +585,14 @@ first measures a landmark it mapped in the first 20 poses, $k_c$, and asks neare
 pose's measurements against the predicted map, {{< var ch06.na >}} times per spacing. With 200 trials a rate of 0.2 is
 known to ±0.055 (95 %), so halving it is detectable. A scan is wrong if any measurement goes to a landmark other than
 its own; for a landmark not yet in the map the right answer is "new".
+
+::: {.callout-tip}
+## Predict before you read the table
+
+Write down nearest neighbour's wrong-scan rate at 2.0 m and at 0.35 m, and how much JCBB should reduce it. Before you
+do, list every kind of measurement that can fall inside a gate at the loop closure: a mapped landmark's twin is one,
+but it is not the only one. The predictions written into `validate.py` missed one kind.
+:::
 
 | twin spacing $d$ (m) | 2.0 | 1.4 | 1.0 | 0.7 | 0.5 | 0.35 |
 |---|---|---|---|---|---|---|
@@ -578,6 +689,54 @@ filters. Chapter 13 builds on the graph view.
 ![Left: non-zero pattern of the batch normal matrix, poses first and landmarks last. Middle: the EKF's final
 covariance, normalised to correlations, on a log scale. Right: its inverse, normalised the same way.](figures/slam2d-graph.png){#fig-slam2d-graph}
 
+## When your numbers disagree {#sec-slam2d-disagree}
+
+Ten checks of this chapter failed, and none of the failures was a bug in `slamkit`. Each time the code was right and
+the prediction had assumed something about the data that the data did not do. The habit that found every cause was
+the same: before changing anything, write down what each candidate cause predicts for one more measurement, then make
+that measurement.
+
+Your number misses a value printed in a paper (J1b). Either your implementation differs from theirs, or the printed
+value is one draw from a wide distribution. Run the property the paper proves before the number it prints: the ideal
+EKF kept the heading variance exactly (J1a), so the setup matched. Then plot the distribution over runs and find the
+printed value in it: {{< var ch06.j1_n_below >}} of {{< var ch06.nmc >}} runs ended below 6 %, the 10th percentile was
+{{< var ch06.j1_p10 >}}. Julier and Uhlmann's figure is one run, and the check had compared it with a median. Compare a
+single printed run with a percentile range, never with a mean or median.
+
+An effect you expected is absent at the moment you chose to look (E1b). Plot the statistic over the whole run rather
+than at one instant. The EKF's NEES peaked at {{< var ch06.e1_peak_nees >}} at pose {{< var ch06.e1_peak_pose >}} and
+was back inside the band before the last pose. A second test is to compute, from the filter's own covariance, whether
+the conditions for the effect ever arose: the heading σ never passed {{< var ch06.e1_sth_max >}}°, because landmarks
+were in view at every pose.
+
+A mean over Monte Carlo runs is far outside its band while most runs look fine (E1d). Print the per-run values before
+the mean: one run of {{< var ch06.nmc >}} had a pose NEES of {{< var ch06.g_bad_nees >}}, the rest averaged
+{{< var ch06.g_rest_nees >}}. Then restart the solver on that run from two other points, the truth and the EKF's
+estimate. Both reached a lower cost than the start from dead reckoning, so LM had stopped in a wrong minimum rather
+than at a different optimum of a different cost. The same run explains G1's {{< var ch06.e_1p6_g_same >}} of {{< var ch06.nmc >}} at 1.6°.
+
+A solver misses a gradient tolerance by a small factor (G1). Take ten more Gauss-Newton steps from where it stopped.
+If the cost changes by less than its own rounding, the tolerance asked for more than the stopping rule can resolve,
+the same lesson as chapter 05's G1b (@sec-batch-disagree).
+
+A timing slope is off (Q1a). Time the simplest operation that touches the same memory, a plain copy of $P$, at the same
+sizes and under the same machine load. Its cost per entry jumped where $P$ outgrew the last-level cache, and ten repeats of
+the full run's timing all gave slopes above the band, so the measured slope belongs to the memory hierarchy and the other
+jobs on the machine, not to the algorithm. Compare the matrix sizes with the cache sizes before choosing the sizes to
+time.
+
+Error rates do not follow the predicted trend (A1a to A1c). Classify every error by its kind before counting them. At
+2 m most of nearest neighbour's errors paired a first sighting with a mapped twin, where the prediction had assumed
+swaps between two mapped landmarks. Then count what the method needs: JCBB needs two old landmarks in view to check one
+pairing against the other, and the loop-closure pose had one in every trial. A2 (post hoc) moved the closure to a pose
+with two and JCBB's rate fell to a fifth of nearest neighbour's or less.
+
+A corruption you injected leaves no trace in the metric (X1, X2). Run the corrupted and clean versions side by side and
+difference them pose by pose: the wrong update moved the robot by about twice its σ, and a quarter lap of correct
+measurements pulled the map back. When association stays in the loop the damage is real but takes a form the metric
+does not count: {{< var ch06.x2_nn_slots >}} map slots for 60 landmarks. Check that a metric can see the failure by
+computing it on a hand-made failure before trusting a zero.
+
 ## Lab {#sec-slam2d-lab}
 
 ```bash
@@ -646,3 +805,16 @@ is far too large, look for an unwrapped bearing in the innovation.
    measure it against the EKF and the ideal EKF
 6. Solve X2's nearest-neighbour associations in batch with the Cauchy kernel of chapter 05. Does a robust kernel help
    when the error is a duplicate landmark rather than a wrong pairing?
+
+## Where this stops
+
+The assumption that breaks first is that a landmark carries no identity beyond its position. Every association in this
+chapter rests on geometry alone, and with twins 0.7 m apart nearest neighbour in the loop left
+{{< var ch06.x2_nn_slots >}} map slots for 60 landmarks. Real landmarks also look different from different viewpoints
+[@durrantwhyte2006slam, p. 5]. @sec-features gives each point a descriptor that can separate twins that geometry
+cannot, and chapter 14 tests loop closures for consistency with each other when descriptors fail too. The
+closest source read for this chapter is Durrant-Whyte and Bailey's tutorial, which names convergence, computational
+cost, data association and non-linearity as the four key issues of EKF-SLAM in a paragraph each, and calls the filter
+especially fragile to incorrect association [@durrantwhyte2006slam, p. 5]. This chapter measures three of them, the cost, the association
+errors and the inconsistency that non-linearity causes, on one simulated world against a detection floor computed
+before the runs, and finds the fragility to one wrong association only when association stays in the loop.

@@ -28,7 +28,8 @@ teaches, not what it found.
 Read the chapter as a reviewer who did not write it. Replace sentences
 that could appear unchanged in another book with the specific fact, or cut them. Cut paragraph openers that announce a
 topic and closers that summarise. Where a paragraph is a string of facts, add the "because" and "so" that connect them.
-Keep the voice of a senior engineer at a whiteboard. Do not pad: a section gets longer only when it gains content.
+Keep the voice of a senior engineer at a whiteboard, impersonal (no "I"; "the chapter", "the lab", or "we" for a step the reader
+and the book take together). Do not pad: a section gets longer only when it gains content.
 
 ## What must not change
 

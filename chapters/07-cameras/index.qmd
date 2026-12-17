@@ -18,10 +18,17 @@ accuracy as printed. Every check on the camera models, the calibration and the K
 - turn a disparity into a depth with an error bar, and test that error bar against a second sensor
 :::
 
+Prerequisites: KITTI's projection matrices $P_i$ and the Velodyne-to-camera transform $T_{C_0V}$ from "Reading KITTI"
+in @sec-frames, rotation vectors from the same chapter, Levenberg-Marquardt (@sec-damping), covariance from the inverse
+Hessian (@sec-covariance) and gauge freedom (@sec-gauge). If the last is shaky, reread @sec-gauge before
+@sec-parallel: a focal length that parallel views cannot fix is a null direction of $J$, the same object as the six
+free directions of a pose graph.
+
 ## From a point to a pixel
 
-A camera answers one question for the rest of the course: where in the image does a point in front of it appear? The
-answer is a function $\pi$ from a point $X = (X, Y, Z)$ in the camera frame to a pixel $(u, v)$, written
+Every feature residual from @sec-features on compares a measured pixel with $\pi(X)$, and the direct methods of
+@sec-direct sample an image at $\pi(X)$. It is a function from a point $X = (X, Y, Z)$ in the camera frame to a pixel $(u, v)$,
+written
 $z = \pi(x_c, \xi)$ in the SLAM Handbook with $\xi$ the intrinsic parameters [@carlone2026handbook, pdf p. 214]. The
 camera frame here is the one KITTI, EuRoC and ORB-SLAM3 use: $z$ along the optical axis, $x$ right, $y$ down, so that
 $x$ and $y$ point along the image's $u$ and $v$ [@gomez2021orbslam3calib, pdf p. 1; @gao2021slam, pdf p. 96].
@@ -57,9 +64,9 @@ projects perfectly well. The test is $Z > 0$.
 
 ### Radial-tangential
 
-Real lenses bend rays, most strongly far from the axis. The model EuRoC, ORB-SLAM3 and OpenCV share is
-radial-tangential: a polynomial in $r^2 = x^2 + y^2$ scales the point along its radius, and two terms model a lens
-not quite parallel to the sensor [@gao2021slam, pdf p. 100; @carlone2026handbook, pdf p. 215]:
+The lens model EuRoC, ORB-SLAM3 and OpenCV share is radial-tangential: a polynomial in $r^2 = x^2 + y^2$ scales the
+point along its radius, and two terms model a lens not quite parallel to the sensor [@gao2021slam, pdf p. 100;
+@carlone2026handbook, pdf p. 215]:
 
 $$
 \begin{aligned}
@@ -67,6 +74,41 @@ x_d &= x\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + 2 p_1 x y + p_2 (r^2 + 2x^2) \\
 y_d &= y\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + p_1 (r^2 + 2y^2) + 2 p_2 x y
 \end{aligned}
 $$ {#eq-radtan}
+
+Work one point by hand before reading the code. Take one return of the first Velodyne scan of KITTI 00, moved into camera 0 with $T_{C_0V}$ and rounded to the
+millimetre: $X = (2.992, 0.104, 8.155)$ m, a point on the right of the road about 8 m ahead. Dividing by depth,
+
+$$
+x = 2.992 / 8.155 = 0.366891, \qquad y = 0.104 / 8.155 = 0.012753 .
+$$
+
+KITTI's odometry images are already rectified, so for camera 0 the lens step is the identity and $K$ comes straight
+from $P_0$ ($f_x = f_y = 718.856$, $c_x = 607.1928$, $c_y = 185.2157$):
+
+$$
+u = 718.856 \times 0.366891 + 607.1928 = 870.935, \qquad v = 718.856 \times 0.012753 + 185.2157 = 194.383,
+$$
+
+inside the 1241 × 376 image, and equal to $P_0 (X, 1)^\top$ after the homogeneous division.
+
+Now send the same ray through a real lens, EuRoC cam0's, with the coefficients listed below. The radius is
+$r^2 = 0.366891^2 + 0.012753^2 = 0.134772$, so $r^4 = 0.018163$ and the radial factor is
+
+$$
+1 + k_1 r^2 + k_2 r^4 = 1 - 0.283408 \times 0.134772 + 0.073959 \times 0.018163 = 1 - 0.038195 + 0.001343 = 0.963148 .
+$$
+
+The tangential terms are $2p_1xy + p_2(r^2 + 2x^2) = 8.9 \times 10^{-6}$ and $p_1(r^2 + 2y^2) + 2p_2xy = 2.6 \times 10^{-5}$,
+0.004 px and 0.012 px once multiplied by $f$. So $x_d = 0.366891 \times 0.963148 + 0.000009 = 0.35338$ and
+$y_d = 0.012753 \times 0.963148 + 0.000026 = 0.012309$, and with EuRoC's $K$
+
+$$
+u = 458.654 \times 0.35338 + 367.215 = 529.294, \qquad v = 457.296 \times 0.012309 + 248.375 = 254.004 .
+$$
+
+A pinhole with the same $K$ would put the point at $(535.491, 254.207)$: the lens moved it 6.2 px toward the centre,
+almost all of it through $k_1$. `distort` and `project` below reproduce both pixels to $10^{-9}$ px, and OpenCV's
+`projectPoints` gives the same EuRoC pixel to $10^{-6}$ px.
 
 ```{.python filename="slamkit/camera.py"}
 def distort(xn, dist, model="radtan"):
@@ -157,9 +199,11 @@ meaningless. The equidistant (Kannala-Brandt) model works with the angle $\theta
 instead of $\tan\theta$, and maps it to an image radius by an odd polynomial [@carlone2026handbook, pdf p. 215]:
 
 $$
-\theta = \operatorname{atan2}\!\left(\sqrt{X^2 + Y^2},\, Z\right), \qquad
-\theta_d = \theta\,(1 + k_1\theta^2 + k_2\theta^4 + k_3\theta^6 + k_4\theta^8), \qquad
-(x_d, y_d) = \frac{\theta_d}{\sqrt{X^2+Y^2}}\,(X, Y).
+\begin{aligned}
+\theta &= \operatorname{atan2}\!\left(\sqrt{X^2 + Y^2},\, Z\right), \qquad
+\theta_d = \theta\,(1 + k_1\theta^2 + k_2\theta^4 + k_3\theta^6 + k_4\theta^8), \\
+(x_d, y_d) &= \frac{\theta_d}{\sqrt{X^2+Y^2}}\,(X, Y).
+\end{aligned}
 $$ {#eq-equidistant}
 
 ORB-SLAM3 calls it `KannalaBrandt8` and does not rectify such cameras, to keep their field of view
@@ -228,6 +272,40 @@ plain `undistortPoints` is a different matter: its documentation says the defaul
 the same size as a good corner detector's noise, so a feature pipeline that undistorts with the default call adds an
 error it never sees.
 
+Called on the point worked by hand, the projection, its Jacobian and the undistortion print:
+
+```python
+import numpy as np
+from slamkit import camera as cam
+
+K, D, size, model = cam.euroc_camera()   # EuRoC V2_01 cam0
+X = np.array([[2.992, 0.104, 8.155]])    # the hand example (m)
+uv = cam.project(X, K, D)
+print(uv)
+print(cam.project_jacobian(X, K, D)[0])
+xn, res = cam.undistort(cam.pixel_to_normalised(uv, K), D, iters=4)
+print(xn, res)
+```
+
+```
+[[529.29400278 254.00397482]]
+[[ 50.1825276   -0.1306527  -18.4098755 ]
+ [ -0.13026586  54.00578392  -0.64093759]]
+[[0.36689148 0.01275291]] 0.0
+```
+
+The pixel is the hand result. The Jacobian's diagonal, about 50 px/m, is $f/Z$ shrunk by the lens: $f/Z$ alone would be 56 px/m, and
+a point 8 m away moves 2 cm sideways for each pixel. Four Newton steps return the normalised point of the hand example, $(x, y)$ before
+the lens, with a residual that rounds to zero.
+
+::: {.callout-tip}
+## Predict before you read @fig-euroc-shift
+
+Near the centre the lens moves a point by about $f\,|k_1|\,r^3$ pixels, since $k_2 r^5$ is far smaller there. Set that
+to 1 px with EuRoC's $f$ and $k_1$ and solve for the radius in pixels, $f r$. Write the number down, then compare it
+with the radius of the 1 px contour in the figure.
+:::
+
 ![EuRoC V2_01 cam0, one frame as recorded and undistorted with the `sensor.yaml` model. The undistortion map comes
 from `slamkit.camera.undistort_map` and equals OpenCV's `initUndistortRectifyMap` at every pixel. The two frames differ
 most at the borders: the wooden post on the right and the radiator on the lower left move furthest, as
@@ -237,7 +315,8 @@ How much does the distortion matter, and where? @fig-euroc-shift gives the dista
 undistorted position. It exceeds 1 px everywhere except within {{< var ch07.eu_r_at_1px >}} px of the principal point,
 which leaves {{< var ch07.eu_shift_gt1_pct >}}% of the image above 1 px and {{< var ch07.eu_shift_gt10_pct >}}% above
 10 px, up to {{< var ch07.eu_shift_max_px >}} px at the corners. For this camera there is no region where the pinhole
-alone would do.
+alone would do. The tip's estimate, $f r = 458.654 \times (1/(458.654 \times 0.283408))^{1/3} = 90.5$ px, against
+the measured {{< var ch07.eu_r_at_1px >}} px: near the centre $k_1$ alone describes this lens.
 
 ![Shift between raw and undistorted pixel positions over the EuRoC cam0 image, with contours at 1, 5, 10, 20 and
 40 px.](figures/euroc-shift.png){#fig-euroc-shift}
@@ -274,8 +353,9 @@ $$
 \Sigma = \hat\sigma^2 \left(J^\top J\right)^{-1}, \qquad \hat\sigma^2 = \frac{\|r\|^2}{m - n},
 $$ {#eq-calib-cov}
 
-with $J$ the Jacobian of the residuals $r$ at the solution, $m$ residuals and $n$ parameters. This is the number that
-says whether the views were good enough, and it is what this section tests hardest.
+with $J$ the Jacobian of the residuals $r$ at the solution, $m$ residuals and $n$ parameters. Of everything a
+calibration returns, only this says whether the views fixed the parameters; the reprojection error does not
+(@sec-parallel).
 
 ### A camera whose answer is known
 
@@ -321,7 +401,7 @@ same geometry fails the same way. With every $t_z$ divided by ten the pattern co
 {{< var ch07.z10_extent_px >}} px, and slamkit gives {{< var ch07.z10_alpha_pct >}}% and
 {{< var ch07.z10_beta_pct >}}% in $\alpha$ and $\beta$ and {{< var ch07.z10_u0_px >}} px and
 {{< var ch07.z10_v0_px >}} px in $u_0, v_0$. That second check (Z2, written after Z1 failed) also misses the 0.3% by
-a few hundredths, and a further test explains it: @eq-calib-cov at the truth predicts a mean absolute error of 0.33%
+a few hundredths, and a further test explains it: @eq-calib-cov at the truth predicts a mean absolute error of {{< var ch07.z10_alpha_pct >}}%
 for this geometry, so the estimator is at its noise floor and no unbiased estimator gets below 0.3% there. Zhang's
 setup is not printed completely enough to reproduce their numbers to that precision. Both checks stay failed in
 `results.json`.
@@ -348,7 +428,14 @@ singular value of the column-scaled Jacobian is {{< var ch07.sv_parallel >}} of 
 the RMS reprojection error of the parallel views by {{< var ch07.prof_par_ratio >}}%, and raises the tilted views'
 at least {{< var ch07.prof_tilt_ratio >}} times (@fig-calib-observability, left).
 
-What a calibration tool does with such data is worth seeing. Zhang's closed form {{< var ch07.zhang_parallel >}} on
+::: {.callout-tip}
+## Predict before you read on
+
+Refit the 15 parallel views starting from the true camera. Will the RMS reprojection error come out above, below or
+equal to the tilted views' {{< var ch07.cal_rms_px >}} px, and will $f_x$ stay near 458.654 px? Commit to both.
+:::
+
+Zhang's closed form {{< var ch07.zhang_parallel >}} on
 the parallel views. A refinement started at the truth drifts to $f_x =$ {{< var ch07.free_par_fx >}} px with an RMS
 error of {{< var ch07.free_par_rms >}} px, as good a fit as the truth's, and slamkit's covariance reports a standard
 deviation of {{< var ch07.free_par_fx_sd >}} px for it. OpenCV's `calibrateCamera` returns $f_x =$
@@ -420,6 +507,33 @@ $$ {#eq-depth-sigma}
 to first order. The relative error grows linearly with depth, so a stereo pair has a range at which its depth is
 good to 10%: $z_{10\%} = 0.1\,f b/\sigma_d$. That number needs $\sigma_d$, which only a measurement can give.
 
+In use, with the disparity the point worked by hand in the first section would have, $f b / Z = 386.14 / 8.155 =
+47.35$ px, and with a disparity half a pixel larger:
+
+```python
+from slamkit import camera as cam, datasets
+
+cal = datasets.kitti_calib("00")
+f, b = cam.stereo_from_P(cal["P0"], cal["P1"])
+print(f, b)
+print(cam.depth_from_disparity([47.35, 47.85, 0.0], f, b))
+```
+
+```
+718.856 0.5371657188644179
+[8.15511721 8.06990178        nan]
+```
+
+Half a pixel of disparity is 8.5 cm of depth at 8 m, as @eq-depth-sigma gives ($8.155^2 \times 0.5 / 386.14 = 0.086$
+m), and a disparity of zero comes back as NaN rather than infinity.
+
+::: {.callout-tip}
+## Predict before you read @tbl-stereo
+
+If the matcher's disparity error does not depend on range, by what factor is the spread of the depth error at 40 m
+larger than at 10 m? And what should the column of disparity spreads look like down the table?
+:::
+
 ### Measuring it with the Velodyne
 
 The Velodyne is an independent sensor that measures the same depths. KITTI's own stereo ground truth is made by
@@ -452,7 +566,7 @@ the image, coloured by depth.](figures/kitti-stereo.png){#fig-kitti-stereo}
 equals the standard deviation for Gaussian errors and ignores the gross mismatches counted in the last column. The
 prediction uses $\sigma_d$ = {{< var ch07.k_sigma_d >}} px, measured at 10 to 20 m. {#tbl-stereo}
 
-The derivation holds where it should. Before the lab was built, its answerability was checked: the Velodyne puts
+The answer to the tip is 16, and a constant disparity column. Before the lab was built, its answerability was checked: the Velodyne puts
 between {{< var ch07.k_nall_min >}} and {{< var ch07.k_nall_max >}} points into each bin from 10 to 40 m, enough to measure a spread to a few percent while
 @eq-depth-sigma predicts a sixteen-fold rise. Fitting $\sigma_z \propto z^p$ over those bins gives
 $p =$ {{< var ch07.k_p >}} against the predicted 2 (check K3), and in disparity units the spread stays between
@@ -498,12 +612,54 @@ $1/\cos$ of the ray's angle off axis. Check which one a sensor stores before con
 `RGBD.DepthMapFactor` is the other number to get right: the scale from stored integers to metres
 [@gomez2021orbslam3calib, pdf p. 9].
 
-## Rolling shutter
+## When your numbers disagree
 
-Most consumer cameras expose the rows of an image one after another, so a moving camera images each row from a
-different pose [@carlone2026handbook, pdf p. 216]. The Handbook's advice is to use a global-shutter camera or to
-give each row its own pose, which an IMU makes practical [@carlone2026handbook, pdf p. 216]. Every model in this
-chapter assumes one pose per image. Chapter 22, on continuous-time trajectories, adds the row time.
+Five things went wrong while this chapter was built; two are open checks. Each paragraph below is a symptom you may
+meet on your own data, the test that split its causes, the cause and the fix.
+
+A reproduction misses by a factor of a hundred. Z1 rebuilt Zhang's simulation and got {{< var ch07.z_alpha_pct >}}% in
+$\alpha$ where Zhang prints under 0.3%. The causes are your code or the input you gave it, and the separating test is
+a second implementation written by someone else, on the same input. OpenCV's `calibrateCamera` failed the same way, so
+the code was cleared and the input became the suspect. Then compute what the input implies before trusting it: the
+printed planes at $t_z \approx 500$ put the pattern on {{< var ch07.z_extent_px >}} px of the image, far too small to
+calibrate from. A cheaper suspect, poor conditioning of Zhang's linear system, was tested first by pre-scaling the
+pixel coordinates; it changed nothing, and was dropped. The fix was not to the check: Z1 stays failed, and Z2 states a
+different reading of the geometry and is labelled post hoc.
+
+A reproduction misses by a little. Z2 gave {{< var ch07.z10_alpha_pct >}}% against 0.3%. Before suspecting anything,
+ask what a perfect implementation would get. @eq-calib-cov at the true parameters gives the error any unbiased
+estimator has on that geometry and noise, and here it predicts a mean absolute error of {{< var ch07.z10_alpha_pct >}}%. The estimator is at its
+floor, so the threshold cannot be met, and C4 had already shown that slamkit's spread equals its covariance. When the
+floor sits above the threshold, the source is underspecified, and no amount of debugging will close the gap.
+
+A standard deviation is too good to be true. On the parallel views the first slamkit covariance reported 0 px for a
+focal length that had drifted to {{< var ch07.free_par_fx >}} px, and OpenCV still reports
+{{< var ch07.cv_parallel_fx_sd >}} px. A small uncertainty on a parameter that moved far is a contradiction, and the
+test is the condition number of $J^\top J$: above $10^{16}$ the pseudo-inverse discards the near-null direction and
+its variance with it. Scaling the columns of $J$ to unit norm before inverting fixed it (@sec-parallel). Test a
+covariance routine on the degenerate case it exists to expose.
+
+A round trip fails on a few inputs only. Newton undistortion of TUM-VI fisheye pixels re-distorted to $10^{-12}$
+everywhere but a small set of pixels. The test was to solve for $\theta$ by bisection, an independent method, and look at
+where the failing pixels sit: every one was at or beyond 90° from the axis. Locating failures in the input space found
+the cause, a representation (normalised coordinates on $z = 1$) that cannot hold those rays, and the fix was `unproject`,
+not a tolerance.
+
+A solver returns a slightly wrong answer without complaint. The first calibration stopped at its evaluation limit
+with $\alpha$ off in the third decimal. Printing the number of evaluations and the exit status of each solve showed it;
+a dense Jacobian and MINPACK's Levenberg-Marquardt converge in a handful of evaluations. Always print why an
+optimiser stopped.
+
+## Where this stops
+
+Every model in this chapter gives an image one pose, and that is the assumption a consumer camera breaks first: most
+use a rolling shutter that exposes rows one after another, so a moving camera images each row from a different pose.
+The Handbook's advice is to use a global-shutter camera or to give each row its own pose, which an IMU makes practical
+[@carlone2026handbook, pdf p. 216]. @sec-continuous-time adds the row time. The closest source read for
+this chapter is Gao's lecture on cameras [@gao2021slam, pdf pp. 96--104], which gives the pinhole, the
+radial-tangential model and $z = fb/d$, bounds stereo depth by $f b$, and leaves calibration out. This chapter
+measures what that bound leaves open, the disparity error against a second sensor and the range at which KITTI depth
+is good to 10%, and shows the direction in which a calibration from square-on views has no focal length.
 
 ## Lab
 

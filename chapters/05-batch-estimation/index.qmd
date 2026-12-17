@@ -11,6 +11,10 @@ check of that explanation, fails by slamkit's own stopping accuracy. D1 tested a
 about damping rules that the source never made (@sec-damping). R1 shows a redescending kernel started too far from the
 answer (@sec-robust). The checks stay failed until
 the course owner decides on them.
+
+R3 passes, but on a changed harness: after R3 failed in the first smoke run the chapter's writer raised its iteration cap from 300 to
+5000, with the criterion and bands unchanged. A harness change made after a failure needs the owner's acceptance, and
+the owner has not given it, so read R3's pass as provisional (@sec-robust).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -25,10 +29,16 @@ the course owner decides on them.
 - turn a robust kernel into iteratively reweighted least squares, and predict how far one outlier moves the answer
 :::
 
+Prerequisites: the right retraction $T\operatorname{Exp}(\delta)$ and the tangent order $(\rho, \theta)$ of
+@sec-conventions, the adjoint (@eq-ad-se3) and the right Jacobian of @eq-jacobians-so3 and @eq-jl-se3, and from
+@sec-probability the Gaussian conditioning of @eq-kf-update, the batch view of @sec-batch and NEES. If the right
+Jacobian is shaky, redo the central-difference check of chapter 03's lab before reading @eq-between; if NEES is, reread
+chapter 04's section on it, because @sec-covariance scores a covariance the same way.
+
 The filter of @sec-probability keeps only the newest state and pays for it: every linearisation it made is frozen into
 its covariance. A batch estimator keeps all the states and all the measurements and relinearises every one of them on
-each iteration. That is the idea behind every modern SLAM back end. This chapter builds one, `slamkit/opt.py`, and runs it on a
-KITTI 00 pose graph against GTSAM.
+each iteration, so an early linearisation error is corrected at the next one instead of carried forward. This chapter
+builds one, `slamkit/opt.py`, and runs it on a KITTI 00 pose graph against GTSAM.
 
 ## From MAP to weighted least squares
 
@@ -79,6 +89,71 @@ $$ {#eq-gn-step}
 $H$ is not the Hessian of $F$: it drops the term $\sum_i r_i \nabla^2 r_i$. Near a solution with small residuals that
 term is small, and Gauss-Newton converges almost quadratically; far from it the dropped term can dominate, and a full
 step can raise the cost [@carlone2026handbook, pdf p. 50; @gao2021slam, pdf p. 124].
+
+### One step by hand {#sec-batch-hand-gn}
+
+Three rounded points of $y = e^x$, $x = (0, 1, 2)$ and $y = (1.0, 2.7, 7.4)$, and the model $y = \exp(ax + b)$ with
+$\sigma = 1$ give a two-parameter problem with $r_i = \exp(a x_i + b) - y_i$. Start at $(a, b) = (0, 0)$. Every
+prediction is $e^0 = 1$, so $r = (0, -1.7, -6.4)$ and $F = \tfrac12(0 + 2.89 + 40.96) = 21.925$. The derivatives
+are $\partial r_i/\partial a = x_i e^{a x_i + b}$ and $\partial r_i/\partial b = e^{a x_i + b}$, which at the start
+are $x_i$ and 1:
+
+$$
+J = \begin{bmatrix} 0 & 1 \\ 1 & 1 \\ 2 & 1 \end{bmatrix}, \qquad
+H = J^\top J = \begin{bmatrix} 5 & 3 \\ 3 & 3 \end{bmatrix}, \qquad
+g = J^\top r = \begin{bmatrix} -14.5 \\ -8.1 \end{bmatrix}.
+$$
+
+$\det H = 6$, so @eq-gn-step gives
+$\delta = -H^{-1}g = \tfrac16\,(3 \cdot 14.5 - 3 \cdot 8.1,\; -3 \cdot 14.5 + 5 \cdot 8.1) = (3.2, -0.5)$.
+The quadratic model @eq-model promises $L(\delta) = F + g^\top\delta + \tfrac12\delta^\top H\delta = 21.925 - 42.35 +
+21.175 = 0.75$, almost a perfect fit.
+
+::: {.callout-tip}
+## Predict before you read on
+
+The step lands at $(a, b) = (3.2, -0.5)$. Is the true cost there above or below the 21.925 of the start, and by
+roughly how much?
+:::
+
+At $(3.2, -0.5)$ the predictions are $e^{-0.5} = 0.61$, $e^{2.7} = 14.9$ and $e^{5.9} = 365$, the residuals
+$(-0.39, 12.2, 357.6)$, and $F = 6.4 \times 10^4$, about 3000 times the start. The model predicted a third residual of
+$-6.4 + 2 \cdot 3.2 - 0.5 = -0.5$; the exponential made it 357.6. The gain ratio of @eq-gain with $\mu = 0$ is
+$(21.925 - 64027)/(21.925 - 0.75) \approx -3000$, so Levenberg-Marquardt would reject this step and damp the next
+one. From $(1, 0)$, where the model is close to linear over the step, the same arithmetic lands at
+$(1.00544, -0.00957)$, within $5 \times 10^{-5}$ of the minimum $(1.00546, -0.00962)$.
+
+`slamkit.opt.solve` reproduces both: one Gauss-Newton step from $(0, 0)$ ends at $(3.2, -0.5)$ with the cost above,
+and a full solve reaches the minimum, which scipy's `least_squares` confirms to $6 \times 10^{-12}$. A problem is a
+residual function and a Jacobian; `solve` returns the estimate and a history:
+
+```python
+import numpy as np
+from slamkit import opt
+
+x, y = np.array([0.0, 1.0, 2.0]), np.array([1.0, 2.7, 7.4])
+prob = opt.VectorProblem(
+    lambda p: np.exp(p[0] * x + p[1]) - y,                               # r_i, sigma = 1
+    lambda p: np.exp(p[0] * x + p[1])[:, None] * np.c_[x, np.ones(3)])   # J, one row per point
+p1, h1 = opt.solve(prob, np.zeros(2), method="gn", max_iter=1)
+print(p1, h1["cost"])
+for method in ("gn", "lm"):
+    p, h = opt.solve(prob, np.zeros(2), method=method)
+    print(method, p, h["factorisations"], " ".join(f"{c:.3g}" for c in h["cost"][:6]))
+```
+
+```
+[ 3.2 -0.5] [21.925000000000004, 64026.52955206789]
+gn [ 1.00546358 -0.00962037] 11 21.9 6.4e+04 8.41e+03 1.05e+03 114 8.44
+lm [ 1.00546358 -0.00962037] 19 21.9 19.9 14.3 5.25 1.37 0.783
+```
+
+The last two lines end with the first six costs of each run. Gauss-Newton recovers here after its jump to $6.4 \times
+10^4$: once a prediction $e^u$ is far above its measurement, a Gauss-Newton step lowers $u$ by almost exactly 1, so the
+exponent of the third point falls 5.9, 4.9, 4.0, 3.1, 2.4 and the run converges in 11 steps. From starts where the
+exponent is much larger, or the curve nearly flat, the overshoot is too large to walk back from, and @sec-gn-fails
+maps those starts on Gao's curve.
+Levenberg-Marquardt's cost never rises, and it pays with 19 factorisations for 14 accepted steps.
 
 The Jacobians of @eq-between-res follow from two identities of @sec-lie. Perturbing $T_j$ turns
 $E = Z^{-1}T_i^{-1}T_j$ into $E\operatorname{Exp}(\delta)$, and $\operatorname{Log}(E\operatorname{Exp}(\delta))
@@ -141,7 +216,7 @@ The update of $\mu$ after each trial is a heuristic, and the sources give differ
 
 : Damping rules in four sources. {#tbl-damping}
 
-Two entries in that table are not what they appear to be. The Handbook's $L(\delta)$ in eq. 1.39 is the gradient of the
+The Handbook's $L(\delta)$ in eq. 1.39 is the gradient of the
 linearised cost, a vector, where the ratio needs the value of the model; I read it as a misprint and use @eq-gain.
 Gao's ratio is written with the residual vector $f$ where the cost belongs, and with the decrease in the order that
 makes $\varrho$ negative for a good step. The course follows Madsen et al., whose definition is explicit and whose
@@ -336,12 +411,40 @@ and {{< var ch05.n_loops >}} loop closures (revisits within 5 m, at least 50 key
 this start, with every loop closure correct, damping is not needed. The remaining error is what the noise allows: the
 Monte Carlo check of @sec-covariance confirms that the inverse Hessian predicts it.
 
+The whole solve is four calls. This is the main run of the lab, from dead reckoning:
+
+```python
+from slamkit import datasets, opt
+
+G = opt.kitti_pose_graph(datasets.kitti_poses("00"), seed=0)   # every 10th pose, noisy odometry, loop closures
+graph = opt.PoseGraph(len(G["X"]), G["factors"], fixed=[0])    # keyframe 0 held: the gauge
+X, hist = opt.solve(graph, G["X0"], method="lm", g_tol=1e-12)  # from dead reckoning
+print(len(G["X"]), len(G["factors"]), len(hist["cost"]) - 1, hist["factorisations"], hist["converged"])
+print(f'cost {hist["cost"][0]:.1f} -> {hist["cost"][-1]:.6f}')
+```
+
+```
+455 460 16 22 True
+cost 34115.2 -> 28.511032
+```
+
+The first line reads keyframes, factors, iterations, factorisations and the convergence flag. Every iteration ended
+in an accepted step, so the {{< var ch05.main_lm_fact >}} factorisations against {{< var ch05.main_lm_it >}}
+iterations count the trial steps the gain ratio rejected and retried with more damping.
+
 ![Left: the KITTI 00 ground truth, the dead-reckoning start and the LM solution, with the loop closures as thick
 segments. Middle: the non-zero $6 \times 6$ blocks of $H$, a band from the odometry and a few off-diagonal pairs from
 the loop closures. Right: the time of one linear solve against the number of unknowns for a dense Cholesky
 factorisation and a sparse one.](figures/pose-graph.png){#fig-pose-graph}
 
 ### Sparsity
+
+::: {.callout-tip}
+## Predict before you read on
+
+$H$ for {{< var ch05.n_kf >}} keyframes and {{< var ch05.n_loops >}} loop closures is a grid of $6 \times 6$ blocks.
+Count, from which poses each factor touches, how many blocks are non-zero.
+:::
 
 Each odometry factor touches two consecutive poses, so it fills the two diagonal blocks and one block pair just off the
 diagonal; each loop closure adds one more pair far from it. With $N$ keyframes and $L$ loop closures the normal matrix
@@ -436,10 +539,9 @@ approximation is close, but not exact. Two post hoc checks test this explanation
   from it, so G1b fails: the last step either run would need changes the cost by less than its rounding, and
   `ledger.md` has the test
 
-On a clean graph the difference is {{< var ch05.g1_dp >}} m. With a large residual it is not small, as @sec-robust
-shows.
-GTSAM is the reference most readers will use, so the lesson is to know which Jacobian a library linearises with before
-using it as the answer.
+On a clean graph the difference is {{< var ch05.g1_dp >}} m; with the large residual of the Huber solve in @sec-robust it is {{< var ch05.r2_huber_m >}} m.
+Before taking any library as the answer, linearise one of its factors at a residual of a few tenths of a radian and
+compare its Jacobian with yours, which is the test that found this.
 
 ## Robust kernels {#sec-robust}
 
@@ -476,7 +578,14 @@ closure causes should follow the same power of its offset $m$: slope 0, $-1$ and
 $+1$ for least squares.
 
 The lab adds a false loop closure (identity measurement between two keyframes {{< var ch05.r_false_d_m >}} m apart) to
-the graph and solves it with each kernel, $k = c = \sqrt{\chi^2_6(0.95)}$ = {{< var ch05.r_c >}}, from dead reckoning:
+the graph and solves it with each kernel, $k = c = \sqrt{\chi^2_6(0.95)}$ = {{< var ch05.r_c >}}, from dead reckoning.
+
+::: {.callout-tip}
+## Predict before you look at the table
+
+Geman-McClure gives a large residual the least pull of the three kernels. Will it end closest to the clean answer?
+Write down your ranking of the three before reading on.
+:::
 
 | kernel | ATE (m) |
 |---|---|
@@ -517,16 +626,63 @@ prediction counted only the outlier's own influence. On the full graph, with six
 graph moves less and the true closure stays below $k$. Cauchy and Geman-McClure move the graph so little that this
 never happens to them.
 
-Before that, the first smoke run had capped the solves at 300 iterations, and Huber's were still moving. IRLS with
+R3's pass rests on a harness change made after it failed, and the course owner has not accepted that change. The
+first smoke run capped the R3 solves at 300 iterations, and Huber's were still moving when they hit the cap: IRLS with
 Huber's weight converges linearly, and on the smoke graph, where two loop closures hold the pair
-{{< var ch05.r3_gap >}} keyframes apart, it converged too slowly for 300 iterations (the ledger
-has the trace). The cap is now 5000. On the full graph each cost decrease is {{< var ch05.r3_huber_rate >}} times the
-previous one, Huber needs {{< var ch05.r3_it_huber_5 >}} iterations at $m$ = 5 m, and every solve converged:
-{{< var ch05.r3_conv >}}.
+{{< var ch05.r3_gap >}} keyframes apart, it converged too slowly for 300 iterations (the ledger has the trace).
+The cap went to 5000, and R3 now reports whether every solve converged; the criterion and its bands did not change.
+The raised cap did not rescue the smoke run, which still failed on Huber for the reason above. On the full graph each
+cost decrease is {{< var ch05.r3_huber_rate >}} times the previous one, Huber needs {{< var ch05.r3_it_huber_5 >}}
+iterations at $m$ = 5 m, and every solve converged: {{< var ch05.r3_conv >}}. Until the owner decides, R3 counts as a
+pass on a harness changed after its failure, and the R3 entry in `ledger.md` stays open.
 
 ![Left: the IRLS weight of each kernel. Middle: the trajectory with one false loop closure (thick segment) under each
 kernel. Right: the largest keyframe shift caused by an offset loop closure against the offset, with the fitted
 slopes.](figures/robust.png){#fig-robust}
+
+## When your numbers disagree {#sec-batch-disagree}
+
+Every failure in this chapter's ledger had two or more plausible causes, and in each case one small test told them
+apart before anything was changed.
+
+Your solver and a reference library stop at different points (G1, G2). Three causes fit: your solver stopped early,
+the library did, or the two minimise different costs. Evaluate the exact gradient at each answer: at GTSAM's it is {{< var ch05.g1b_grad >}}, thousands of times
+larger than at slamkit's, so GTSAM stopped somewhere that is not a minimum of the exact cost. Then linearise one of the library's factors at a residual of a few tenths of a radian and
+compare its Jacobian block by block with yours. GTSAM's came out as $(-\operatorname{Ad}, I)$, @eq-between without
+$J_r^{-1}$. The confirmation is to reproduce the library from your own code with its approximation switched on: with
+`exact=False` the marginals agree to {{< var ch05.g2b_max >}} (G2b). Nothing in either library was fixed; what
+changed is knowing which cost each one minimises.
+
+A post hoc check fails by a hair: G1b confirmed the gradient at GTSAM's answer but found slamkit's two end points a
+little more than $10^{-6}$ m apart. Before doubting the explanation, ask what the stopping rule can resolve. The step Levenberg-Marquardt refused at the
+end predicted a cost decrease a few units of rounding on a cost of {{< var ch05.main_cost >}}, so the gain ratio
+could not tell it from zero; three plain Gauss-Newton steps from both end points brought them together. A tolerance
+in position is meaningful only if the cost change it implies is above the cost's rounding.
+
+A method is slower than the source led you to expect (D1). Split each run into the approach and the end game at the
+first iterate within $10^{-3}$ of the minimum: the end game took {{< var ch05.d_end_nielsen >}} iterations under both
+rules, so the difference is all in the approach, where Nielsen's rule arrives with $\mu$ at
+{{< var ch05.d_mu_nielsen >}} against {{< var ch05.d_mu_x10 >}}. Then reread what the source compared: Madsen et al.
+compare Nielsen's rule with eq. 2.20, not with the $\times 10$ rule [@madsen2004methods, pdf p. 8]. On the way, the
+same symptom in a sharper form (Levenberg-Marquardt slower than Gauss-Newton on an easy problem) had a different
+cause, a starting damping scaled by $\max_i H_{ii}$ twice; the test was to read eq. 3.14 against the $D$ the code
+uses. The two causes were separated by rerunning D1 after the fix: the gap stayed.
+
+A robust solve lands far from the clean answer (R1). Compute the Mahalanobis norm $u$ of every block at the start, not
+only the outlier's: the true loop closures sat at up to {{< var ch05.r1_u_true_max >}}, where Geman-McClure's weight
+is {{< var ch05.r1_w_gm_true >}}. Then restart the same kernel from the clean solution; it reaches
+{{< var ch05.r1_ate_gm_from_clean_m >}} m. A kernel that ends well from a good start and badly from a poor one has a
+basin problem, not a bug, and the fix is a better start or a kernel that is sharpened gradually (chapter 14).
+
+Two robust solvers disagree, and the factor test explains only part of it (R2). Replace $J_r^{-1}$ by $I$ in your
+solver: Cauchy and Geman-McClure then match GTSAM, Huber does not. For the remainder, start your exact solver from
+the library's answer. It went on to its own answer, at cost {{< var ch05.r2_cost_slamkit_huber >}} against GTSAM's
+{{< var ch05.r2_cost_gtsam_huber >}} (R2b), so the library stalled rather than found another minimum.
+
+A warning in a run is a finding. The second smoke run printed one `RuntimeWarning` in a multiplication inside the
+damping update. Rerunning that solve with warnings raised as errors and $\mu$ printed showed $\mu$ divided by 3 on
+every accepted step until it was exactly 0; the next rejection multiplied 0 by an overflowing $\nu$ and produced NaN.
+The fix was a floor on $\mu$, the `mu_min` line in the code of @sec-damping.
 
 ## Lab {#sec-lab-checks}
 
@@ -567,7 +723,7 @@ far outside that band.
 | R1 | one false loop closure | clean least-squares ATE | Cauchy and GM within 1.2×, Huber below L2 | fail |
 | R2 | robust kernels | GTSAM robust noise models | $10^{-5}$ m | fail |
 | R2b (post hoc) | GTSAM's robust answers | slamkit started there | ends at slamkit's answer, cost not higher | pass |
-| R3 | shift against outlier offset | influence function $\psi(u)$ | slopes $0, -1, -3$ within 0.15, 0.15, 0.3 | pass (smoke: fail) |
+| R3 | shift against outlier offset | influence function $\psi(u)$ | slopes $0, -1, -3$ within 0.15, 0.15, 0.3 | pass, iteration cap raised after the smoke failure, not accepted by the owner |
 
 : Checks of the chapter 5 lab. The outcome column is that of the full run; the status line above is generated from it.
 {#tbl-batch-checks}
@@ -597,3 +753,15 @@ is wrong; if neither agrees, check the sign of the step and the order of the tan
 6. Start Geman-McClure from dead reckoning with $c$ ten times larger, then shrink $c$ by a factor of 2 after each solve
    until it reaches the chapter's value (graduated non-convexity in its simplest form). Does it now find the clean
    answer with the false loop closure present?
+
+## Where this stops
+
+The assumption that breaks first is that every factor is a correct measurement with Gaussian noise: one false loop
+closure moved the least-squares answer from {{< var ch05.r_ate_clean_m >}} m to {{< var ch05.r_ate_l2_m >}} m RMS. Of
+the kernels in @sec-robust, Huber only bounded its pull and Geman-McClure needed a start inside its basin. Chapter 14 replaces the
+fixed kernel with graduated non-convexity and consistency tests, and @sec-graph-factor-graphs stops re-solving the
+whole graph on every new measurement. The closest source is Madsen et al., who derive the gain ratio and state that
+Nielsen's damping update in general outperforms Marquardt's [@madsen2004methods, pdf p. 8]; this chapter runs that
+solver on SE(3) with the exact Jacobian, measures the case where the coarser $\times 10$ rule converges in fewer
+iterations, and shows a widely used library stopping short because its between factor drops $J_r^{-1}$.
+
