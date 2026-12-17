@@ -21,6 +21,12 @@ offset, both biases and the gyro residual at the chosen knot spacing came out as
 - choose a knot spacing from a residual curve and explain both sides of its minimum
 :::
 
+Prerequisites: $\mathrm{Exp}$, $\mathrm{Log}$ and right perturbations on SO(3) (@sec-conventions), Gauss-Newton on a
+manifold (@sec-batch-hand-gn), the IMU measurement model (@eq-imu-model), Umeyama alignment
+(@sec-umeyama-by-hand), and the Vicon clock offset and marker-to-body transform of EuRoC (@sec-euroc-clock). If
+$R^T\dot R = \boldsymbol\omega^\wedge$ does not read as "the body-frame rate", reread @sec-conventions first: every
+recursion below depends on which side the rate lives.
+
 ## Why one pose per measurement is not enough
 
 Every estimator so far in this course stored the trajectory as a list of poses, one per measurement time. That works
@@ -133,6 +139,40 @@ accelerometer residual then needs the second time derivative of the group spline
 And with the split form the accelerometer prediction needs only $\ddot{\mathbf p}$ of an ordinary vector spline, which
 `scipy` can check exactly (check D2 below).
 
+### One evaluation by hand {#sec-ct-hand}
+
+Take four rotation control points about the same axis $z$, with yaw angles 0, 0.1, 0.3 and 0.6 rad, knots
+$\Delta = 0.1$ s apart, and ask for the pose at $t = 0.03$ s, so $u = 0.3$. The differences are
+$\mathbf d_1 = (0, 0, 0.1)$, $\mathbf d_2 = (0, 0, 0.2)$ and $\mathbf d_3 = (0, 0, 0.3)$ rad. The ordinary weights
+at $u = 0.3$ are $B_0 = 0.7^3/6 = 0.0571667$, $B_1 = (4 - 0.54 + 0.081)/6 = 0.5901667$,
+$B_2 = (1 + 0.9 + 0.27 - 0.081)/6 = 0.3481667$ and $B_3 = 0.027/6 = 0.0045$; they add to 1. Summed from the bottom,
+as @eq-cumulative says, $\lambda = (1,\ 0.9428333,\ 0.3526667,\ 0.0045)$, which @eq-lambda gives directly.
+
+Rotations about one axis commute, so the product in @eq-so3-spline is a sum of angles:
+
+$$
+\theta(0.3) = 0 + 0.9428333 \times 0.1 + 0.3526667 \times 0.2 + 0.0045 \times 0.3 = 0.1661667\ \text{rad}.
+$$
+
+The rate needs $\dot\lambda_j = d\lambda_j/du$: $\dot\lambda_1 = (3 - 6u + 3u^2)/6 = 0.245$,
+$\dot\lambda_2 = (3 + 6u - 6u^2)/6 = 0.71$ and $\dot\lambda_3 = u^2/2 = 0.045$, so
+$\omega_z = (0.245 \times 0.1 + 0.71 \times 0.2 + 0.045 \times 0.3)/\Delta = 0.18/0.1 = 1.8$ rad/s. Once more,
+$\ddot\lambda = (-0.7,\ 0.4,\ 0.3)$ and $\alpha_z = (-0.07 + 0.08 + 0.09)/\Delta^2 = 10$ rad/s². The spline does not
+pass through any control point: at $u = 0$, $\lambda = (1, 5/6, 1/6, 0)$ and $\theta = 0.1 \times 5/6 + 0.2/6 = 0.1167$ rad,
+not 0 or 0.1. The same four numbers used as $x$ coordinates of an R³ spline give $x = 0.1661667$ m, 1.8 m/s and 10 m/s²,
+because along one axis the two splines are the same polynomial.
+
+`spline.so3_eval` and `spline.r3_eval` reproduce all six values to $10^{-9}$ (the call site under @eq-imu-pred shows
+the library on real data). The one-axis case hides what the general case needs: with $\mathbf d_j$ in different
+directions the factors do not commute, which is why the derivatives below need a recursion and not a sum.
+
+::: {.callout-tip}
+## Predict before you run
+
+The yaw differences 0.1, 0.2, 0.3 rad grow by the same 0.1 rad each knot. Before computing, write down $\alpha_z$ at
+$u = 0.9$ and $\omega_z$ at $u = 1$. Then evaluate `spline.so3_eval` at $t = 0.09$ and $t = 0.1$ s and compare.
+:::
+
 ### Which side the derivative lives on
 
 The sources write the same spline on different sides. The Handbook builds its Lie-group splines with perturbations on
@@ -158,7 +198,8 @@ $$
 \qquad \boldsymbol\omega^{(0)} = \mathbf 0
 $$ {#eq-omega-rec}
 
-using $A^T \mathbf x^\wedge A = (A^T\mathbf x)^\wedge$. This is Sommer et al.'s recursion for SO(3), with their index
+using $A^T \mathbf x^\wedge A = (A^T\mathbf x)^\wedge$. When every $\mathbf d_j$ points along one axis,
+$A_j^T\mathbf d = \mathbf d$ and the recursion collapses to the sum of @sec-ct-hand. This is Sommer et al.'s recursion for SO(3), with their index
 shifted by one [@sommer2020efficient, pdf p. 5, eq. 38]. Differentiating once more, with
 $\tfrac{d}{du}A_j^T = -\dot\lambda_j \mathbf d_j^\wedge A_j^T$, and writing the result in terms of the already
 updated $\boldsymbol\omega^{(j)}$:
@@ -205,6 +246,38 @@ def predict_imu(s, t, g=GRAVITY):
     return w, np.einsum("nji,nj->ni", R, a + np.array([0.0, 0.0, g]))
 ```
 
+A call site: fit the spline to 20 s of V2_01 Vicon poses, converted to the body frame as in @sec-euroc-clock, and ask
+it what the IMU should read at one sample, with the IMU clock shifted by the offset of @sec-ct-lab-offset. Each
+printed line is $\boldsymbol\omega_B$ (rad/s) then $\mathbf f_B$ (m/s²).
+
+```python
+import numpy as np
+from slamkit import datasets, pose, spline
+tv, Tv, T_BS = datasets.euroc_vicon()            # V2_01
+ti, gyro, acc = datasets.euroc_imu()
+T_RB = Tv @ pose.inv_T(T_BS)                     # marker to body
+ti, tv = ti - tv[0], tv - tv[0]
+k = (tv >= 20.0) & (tv <= 40.0)
+s = spline.fit(tv[k], T_RB[k], 0.1)              # knots 0.1 s apart
+print(len(s.R), "control points,", round(s.t0, 4), "to", round(s.t_end, 4), "s")
+n = np.searchsorted(ti, 30.0)                    # one IMU sample
+w, f = spline.predict_imu(s, ti[n:n + 1] - 0.2140)   # clock offset
+print("spline", w[0].round(3), f[0].round(2))
+print("IMU   ", gyro[n].round(3), acc[n].round(2))
+```
+
+```text
+203 control points, 20.0 to 40.0 s
+spline [ 0.045  0.192 -0.011] [ 9.18 -0.3  -3.63]
+IMU    [0.086 0.172 0.055] [ 8.36  1.38 -2.99]
+```
+
+Twenty seconds at 0.1 s is 200 segments, and a cubic needs three more control points than segments. The gyro
+differs from the prediction by 0.02 to 0.07 rad/s, of which the $z$ component is mostly the bias the lab finds
+({{< var ch22.bg_mrads >}} mrad/s); the rest is vibration and the frame rotation of @sec-ct-extrinsic. The
+accelerometer differs by up to 1.7 m/s² on one sample, inside the {{< var ch22.a_raw >}} m/s² of vibration it
+carries over the flight, which is why the lab compares the accelerometer only below 5 Hz.
+
 The fit itself is least squares on the Vicon poses: linear for the position control points, Gauss-Newton on right
 perturbations for the rotations. Control points $c, c+k, c+2k, \ldots$ never share a sample, so one pair of
 evaluations gives $k$ Jacobian columns at once and the banded normal equations are solved directly
@@ -230,6 +303,14 @@ datasheet noise, is out of reach on this data: in flight the gyroscope carries {
 (x, y, z) that no smooth trajectory follows, against a white noise of {{< var ch18.noise_sigma_d_gyro >}} rad/s per
 sample (@sec-imu). The checks therefore compare the residual with the predicted floor, not with the datasheet.
 
+::: {.callout-tip}
+## Predict before you run
+
+The Vicon term grows like $\Delta^{-3/2}$, so going from 0.1 s to 0.02 s multiplies it by $5^{3/2} \approx 11$; the
+motion term grows with $\Delta$ until it holds everything the gyroscope measured. Before opening @fig-knee, write down
+which end of the range, 0.02 s or 1 s, gives the larger residual, and by what factor over the minimum.
+:::
+
 ## The lab: a spline through the Vicon, checked by the IMU
 
 The spline is fitted to the V2_01 Vicon poses, converted to the body frame with `vicon0/sensor.yaml` as in
@@ -240,7 +321,7 @@ $t_{\text{imu}} = t_{\text{vicon}} + \delta$, the rotation $Q$ between the Vicon
 For each $\delta$ on a 1 ms grid the lab fits $\boldsymbol\omega_{\text{gyro}} = Q\,\boldsymbol\omega_B(t - \delta) +
 \mathbf b_g$ with Umeyama's method without scale (@sec-scoring) and keeps the $\delta$ with the smallest residual.
 
-### Clock offset
+### Clock offset {#sec-ct-lab-offset}
 
 The residual drops from {{< var ch22.scan_rms_at_0 >}} mrad/s at $\delta = 0$ to {{< var ch22.scan_rms_min >}}
 mrad/s at $\delta =$ {{< var ch22.offset_s >}} s (@fig-offset). Chapter 02 found {{< var ch02.p6_offset_s >}} s between
@@ -250,7 +331,7 @@ it is the raw IMU, there the ground truth, whose timestamps follow the IMU clock
 ![Gyro residual against the assumed clock offset, spline at 0.1 s spacing. The minimum is sharp and sits on chapter
 02's offset (dashed).](figures/offset.png){#fig-offset}
 
-### Frame rotation and gyro bias
+### Frame rotation and gyro bias {#sec-ct-extrinsic}
 
 The fitted $Q$ says that `vicon0/sensor.yaml` is wrong by {{< var ch22.extr_deg >}}°. An independent estimate of the
 same quantity is the constant rotation between the converted Vicon orientation and the ground-truth orientation,
@@ -380,8 +461,8 @@ trajectory and let the data decide its detail.
 
 A Gaussian-process trajectory starts from a linear stochastic differential equation driven by white noise. The common
 choice is white noise on acceleration, the "constant-velocity" prior, $\dot{\mathbf p} = \mathbf v$,
-$\dot{\mathbf v} = \mathbf w(t)$ [@carlone2026handbook, pdf p. 84]. Its assumptions are worth stating because they
-are what the method buys its speed with:
+$\dot{\mathbf v} = \mathbf w(t)$ [@carlone2026handbook, pdf p. 84]. The method buys its speed with four
+assumptions:
 
 - the state is Markov: velocity is part of it, so the inverse kernel matrix is block-tridiagonal and the prior is a
   chain of factors between neighbouring times [@carlone2026handbook, pdf p. 84]
@@ -450,6 +531,71 @@ python chapters/22-continuous-time/exercise.py --reference  # the library's; mus
 Agreement looks like $\lambda(0.3) = ($ {{< var ch22.ex_lam0 >}}, {{< var ch22.ex_lam1 >}},
 {{< var ch22.ex_lam2 >}}, {{< var ch22.ex_lam3 >}} $)$ to $10^{-6}$, and a residual of
 {{< var ch22.ex_rms_x >}}, {{< var ch22.ex_rms_y >}}, {{< var ch22.ex_rms_z >}} mrad/s to 0.02 mrad/s.
+
+## When your numbers disagree {#sec-ct-disagree}
+
+Every failure in this chapter came down to one question: which of the two signals being compared carries the error?
+A spline fitted to one reference and checked against a sensor has three places to be wrong (the reference, the fit,
+the sensor), and the test that separates them is the same each time: swap one of the three for an independent copy,
+hold the other two, and see which swap moves the number. The entries are from `ledger.md`.
+
+The residual has the predicted shape but not the predicted level, and the gap is largest at short knot spacings or low
+frequencies (L5, L6). Refit with a second reference in place of the first. Fitted to the ground-truth poses instead of
+the Vicon, the same pipeline leaves a small fraction of the low-band gyro residual (`ledger.md`, T6), so the extra is
+on the reference side. Then take the spectrum of the difference between the two references: above 5 Hz it is white
+at the expected level, between 0.2 and 5 Hz it is {{< var ch22.p1_e_band >}} mrad against
+{{< var ch22.p1_white_band >}} mrad if white, and $2\pi f$ times it accounts for the gyro residual in that band
+(P1). The cause is a noise model measured from fourth differences, which see only the high frequencies: they reported
+the Vicon as white because they could not see anything else. The fix is to estimate a reference's error from its
+difference with a second reference, over the band the check covers, before writing the threshold. The ledger records
+that this was detectable before the first run.
+
+Part of a residual stays after the reference is changed (L7). The Vicon-minus-ground-truth position,
+differentiated twice, accounts for {{< var ch22.p2_a_from_p >}} of the {{< var ch22.a_lo >}} m/s² below 5 Hz (P2),
+but fitted to the ground truth the spline still leaves part of the accelerometer residual (`ledger.md`, T8). A linear regression of that remainder on the predicted specific force
+removes little of it, so an error proportional to the specific force is not the main part. The cause is open; the
+chapter shows the number instead of a bound widened to hide it.
+
+An extrinsic estimated from rates disagrees with one estimated from poses, and the full run fails where the 40 s
+smoke passed (L2). Split the record into pieces and estimate both on each: on {{< var ch22.l2_chunks >}} pieces of 20 s the pose-side
+rotation is constant to {{< var ch22.l2_chunk_gt_deg >}}° while the rate-side one moves
+{{< var ch22.l2_chunk_diff_deg >}}° from it, so the scatter is on the rate side. Then drop the constraint that the
+map is a rotation and fit a general $3 \times 3$ matrix. Its singular values, {{< var ch22.l2_scale_sv >}}, should all
+be 1; the smallest is errors-in-variables attenuation, a noisy regressor shrinking the fit along the axis where its
+error is largest relative to its signal. With the ground-truth poses as regressor the same estimator recovers the
+rotation inside the 0.5° bound (`ledger.md`, T11). The general lesson: least squares assumes the regressor is exact, and a rotation fitted between
+two noisy rate signals inherits the noise of whichever one is on the right of the equation.
+
+A calibration file leaves a constant error after conversion. @sec-euroc-clock left a median
+{{< var ch02.p6_rot_median_deg >}}° between the converted Vicon orientation and the ground truth. Estimate the
+suspected quantity from two routes that share as little as possible: the gyro-side fit puts the marker-to-body
+rotation {{< var ch22.extr_deg >}}° from `vicon0/sensor.yaml`, the pose-side one {{< var ch22.extr_gt_deg >}}°, and
+the two agree with each other far better than either agrees with the file. Both routes use the Vicon, so the test
+does not clear the Vicon. It does say that the file's rotation, not the clock or the lever arm, carries the
+{{< var ch02.p6_rot_median_deg >}}° left open in @sec-euroc-clock, to within the L2 disagreement above.
+
+The fit fails at one knot spacing only, with a singular normal matrix. Count the samples each control point sees and
+where in its segment they fall. Started at the first sample, the knots left the last segment with samples only near
+$u = 0$, where the last control point's weight $u^3/6$ vanishes; the smoke record's length happened to avoid it.
+Centring the knots on the data fixed it, and `tests/test_spline.py` has the case that failed.
+
+Your code and the book's disagree in the fourth digit of a rate and agree elsewhere. Find the input that was rounded.
+`exercise.py` read the clock offset rounded to 0.1 ms from `results.json` while `validate.py` had used the unrounded
+value, and at that point of the flight a few hundredths of a millisecond of offset move $\boldsymbol\omega$ in its
+fourth digit. Scanning the offset across the rounding step reproduced both answers.
+
+## Where this stops {#sec-ct-stops}
+
+The assumption that breaks first is that the reference the spline is fitted to is better than the sensor it checks.
+Every failed check here traces to error in the Vicon or the ground truth between 0.2 and 5 Hz, at the level a
+consumer IMU resolves; a check of a better gyroscope against this reference would measure the reference. An
+estimator fits the spline to the sensors themselves, with the IMU and the cameras as measurements, and
+@sec-lio takes the motion inside a LiDAR sweep from an IMU instead of from a reference. The second assumption is
+one knot spacing for the whole flight, which @fig-knee chose for the median motion; a GP prior replaces it with a
+noise power, as above. The closest source read for this chapter is Sommer et al., who derive the recursions used here
+and run a camera-IMU calibration with knots fixed at 10 ms and order 5 [@sommer2020efficient, pdf p. 7]; this chapter
+predicts how the residual depends on that spacing before fitting, measures it on EuRoC, and finds the dataset's own
+marker-to-body rotation off by several degrees.
 
 ## Exercises
 
