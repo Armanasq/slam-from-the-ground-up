@@ -22,13 +22,19 @@ I2b test those explanations. The failed checks stay failed until the course owne
 - run a fixed-lag smoother and measure what it loses when a loop closure falls outside the window
 :::
 
-@sec-batch-estimation solved a pose graph in one batch: build $J$, form $H = J^\top J$, factor it, step, repeat. That
-chapter treated the sparse factorisation as a black box with a good ordering inside. This chapter opens the box. The
-graph that describes the problem also describes the factorisation: the order in which unknowns are eliminated decides
-how much memory and time the factor needs, marginalising unknowns is the same operation stopped halfway, and an
-incremental solver rests on the observation that a new measurement changes only a small part of the factor. Each of
-these is measured on KITTI 00 and on four public pose-graph benchmarks, with GTSAM 4.2 and SE-Sync's certified optima
-as the independent answers. The code is `slamkit/graph.py`, built on `slamkit/opt.py` from @sec-batch-estimation.
+Prerequisites: Gauss-Newton on the manifold and the KITTI 00 pose graph (@sec-batch-estimation), the gauge
+(@sec-gauge), GTSAM as a second opinion (@sec-gtsam), right perturbations and the adjoint (@sec-conventions), and
+covariance propagation along a chain (@sec-banana). If $H = J^\top J$ for a sparse $J$ is not yet a matrix you can
+sketch by eye, redo the KITTI 00 solve of @sec-batch-estimation first: everything below is about the pattern of that
+matrix.
+
+@sec-batch-estimation solved a pose graph in one batch: build $J$, form $H = J^\top J$, factor it, step, repeat. It
+left the factorisation to SuperLU and its column ordering. Here the factorisation is done on the graph. The order in
+which unknowns are eliminated decides how much memory and time the factor needs, marginalising unknowns is the same
+operation stopped halfway, and an incremental solver keeps the factor from one measurement to the next because a new
+measurement changes only a small part of it. Each of these is measured on KITTI 00 and on four public pose-graph
+benchmarks, with GTSAM 4.2 and SE-Sync's certified optima as the independent answers. The code is
+`slamkit/graph.py`, built on `slamkit/opt.py` from @sec-batch-estimation.
 
 ## The factor graph is a picture of the MAP problem {#sec-graph-picture}
 
@@ -126,8 +132,8 @@ relative pose and the upper triangle of its information matrix, in the tangent o
 [@gao2021slam, pdf p. 250]. For SE(3) that order is (translation, rotation), the course's own, so the file's
 $\Omega$ is used as it stands. GTSAM orders its Pose3 tangent (rotation, translation) and its reader swaps the blocks
 to match. R1 compares `slamkit.graph.read_g2o` with `gtsam.readG2o` on every file; the poses and measurements agree to
-{{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on an
-expectation of mine: manhattan has no vertices, I required GTSAM's reader to return none, and it returns 3500, made
+{{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on a wrong
+expectation: manhattan has no vertices, the check required GTSAM's reader to return none, and it returns 3500, made
 by composing the odometry from the identity [@gtsam42between, dataset.cpp lines 536 to 541]. They equal
 `graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). The four files are the versions in the SE-Sync repository, whose authors computed certified global optima for them
 [@rosen2019sesync, pdf p. 24]: intel and manhattan (M3500) are planar, sphere2500 and parking-garage are SE(3).
@@ -170,8 +176,8 @@ so $J_r^{-1}(r) \neq I$ there, and Barfoot keeps the full Jacobian for exactly t
 $J_r^{-1}(e)$ to first order and notes that setting it to $I$ loses accuracy because the residuals stay non-zero
 [@gao2021slam, pdf pp. 247 to 248].
 
-I expected `graph.PoseGraph(..., exact=False)`, which drops the same term, to reach GTSAM's Gauss-Newton answer from
-the same start (B3). It does on KITTI 00 graph A, to {{< var ch13.b3_kitti_dp >}} m, but not on the benchmarks: on
+B3 expected `graph.PoseGraph(..., exact=False)`, which drops the same term, to reach GTSAM's Gauss-Newton answer from
+the same start. It does on KITTI 00 graph A, to {{< var ch13.b3_kitti_dp >}} m, but not on the benchmarks: on
 manhattan the two differ by {{< var ch13.b3_manha_dp >}} m and on sphere2500 by {{< var ch13.b3_spher_dp >}}, and the
 check fails. Two tests found why. GTSAM's optimizer stops as soon as an iteration raises the error, and from the exact
 optimum the approximate step always raises it, so GTSAM ran a single iteration. And on SE(2) GTSAM's between residual
@@ -186,8 +192,8 @@ it on sphere2500 and {{< var ch13.b4_parki_dp >}} m on parking-garage, where the
 difference, and the cost there is higher by {{< var ch13.b4_spher_dcost >}} and {{< var ch13.b4_parki_dcost >}}. On
 intel and manhattan, where the residual differs as well, the distance is {{< var ch13.b4_intel_dp >}} m and
 {{< var ch13.b4_manha_dp >}} m. The difference grows with the residuals, so it matters most on an inconsistent graph,
-which is also where a robust kernel is at work. A reader comparing a solver with GTSAM on planar data should know that
-the two may not be minimising the same function.
+which is also where a robust kernel is at work. A comparison with GTSAM on planar data therefore has to give both
+sides the same residual before it compares their answers, as B3b does.
 
 ## The gauge is the null space of the Jacobian {#sec-graph-gauge}
 
@@ -232,8 +238,43 @@ The row of the factor that belongs to $v$ has non-zero blocks exactly at $S$, an
 In graph terms, eliminating $v$ removes it and joins its remaining neighbours into a clique; in probability terms it
 turns the factors on $v$ into a conditional $p(x_v \mid x_S)$ and one new factor on $S$
 [@carlone2026handbook, pdf pp. 56 to 57]. The new edges are the fill-in [@dellaert2017factor, pdf pp. 56 to 57]. The
-answer does not depend on the order; the fill does [@carlone2026handbook, pdf p. 54]. `graph.eliminate` plays this
-game on bitsets and counts the off-diagonal blocks of the factor:
+answer does not depend on the order; the fill does [@carlone2026handbook, pdf p. 54].
+
+### Four poses by hand {#sec-graph-hand-elim}
+
+Take four poses on a line, scalar positions $x_0, \dots, x_3$, with a prior on $x_0$, odometry between consecutive
+poses and one loop closure from $x_3$ back to $x_1$, every factor with unit information. An odometry factor
+$x_j - x_i - z$ adds $\begin{bmatrix}1 & -1\\ -1 & 1\end{bmatrix}$ to the rows and columns of $i$ and $j$, and the prior
+adds 1 at $(0, 0)$, so
+
+$$
+H = \begin{bmatrix} 2 & -1 & 0 & 0 \\ -1 & 3 & -1 & -1 \\ 0 & -1 & 2 & -1 \\ 0 & -1 & -1 & 2 \end{bmatrix}.
+$$
+
+The graph has four edges: $(0,1)$, $(1,2)$, $(2,3)$ and the loop $(1,3)$. Order A eliminates $x_0, x_1, x_2, x_3$.
+Eliminating $x_0$ (neighbour $x_1$) by @eq-graph-elim leaves $H_{11} = 3 - 1 \cdot 1/2 = 2.5$ and creates nothing.
+Eliminating $x_1$ (neighbours $x_2, x_3$) gives $H_{22} = 2 - 1/2.5 = 1.6$, $H_{23} = -1 - 1/2.5 = -1.4$ and
+$H_{33} = 1.6$; the entry $(2, 3)$ was already non-zero, because odometry joins those two poses. The factor has
+$1 + 2 + 1 + 0 = 4$ off-diagonal entries, one per edge, and no fill.
+
+::: {.callout-tip}
+## Predict before you run
+
+Order B starts with $x_1$, the pose with three neighbours, then $x_0, x_2, x_3$. How many entries of $H$ that were
+zero become non-zero, and does the matrix left on $(x_2, x_3)$ change?
+:::
+
+Eliminating $x_1$ first joins $x_0$, $x_2$ and $x_3$. The update gives $H_{00} = 2 - 1/3 = 5/3$,
+$H_{02} = H_{03} = 0 - (-1)(-1)/3 = -1/3$, two new entries, and $H_{22} = H_{33} = 5/3$, $H_{23} = -4/3$. Eliminating
+$x_0$ next subtracts $(1/9)/(5/3) = 1/15$ from each of $H_{22}$, $H_{23}$ and $H_{33}$, which leaves $1.6$, $-1.4$ and
+$1.6$ again. The factor now has $3 + 2 + 1 + 0 = 6$ off-diagonal entries: the four edges and two fill-ins, the
+entries $(-1/3)/\sqrt{5/3} = -0.258$ of $L$ in the column of $x_0$. The matrix left on $(x_2, x_3)$ is the
+information of their marginal, and it is the same in both orders; only the work to reach it changed. Minimum degree
+picks order A, since $x_0$ has one neighbour, and picking the most neighbours first gives order B. On four poses the
+difference is two entries; on intel, below, pose order fills {{< var ch13.o_intel_ratio_nat >}} times as much as minimum
+degree.
+
+`graph.eliminate` plays the same game on bitsets and counts the off-diagonal blocks of the factor:
 
 ```{.python filename="slamkit/graph.py"}
     adj = list(adj)
@@ -283,6 +324,31 @@ most neighbours first, a deliberately bad order:
     return order
 ```
 
+On the four poses of @sec-graph-hand-elim the library reproduces the hand result, with pose indices for names:
+
+```python
+import numpy as np
+from slamkit import graph
+
+adj = graph.adjacency(4, [(0, 1), (1, 2), (2, 3), (3, 1)])   # odometry x0-x1-x2-x3, loop closure x3-x1
+print(graph.min_degree_order(adj), graph.min_degree_order(adj, largest=True))
+print(graph.eliminate(adj, [0, 1, 2, 3]), graph.eliminate(adj, [1, 0, 2, 3]))
+H = np.array([[2., -1, 0, 0], [-1, 3, -1, -1], [0, -1, 2, -1], [0, -1, -1, 2]])
+Hk, bk, keep = graph.marginalize(H, np.zeros(4), [0, 1])         # drop x0 and x1
+print(keep, Hk.round(12).tolist())
+```
+
+```
+[0, 1, 2, 3] [1, 0, 2, 3]
+(4, [1, 2, 1, 0]) (6, [3, 2, 1, 0])
+[2 3] [[1.6, -1.4], [-1.4, 1.6]]
+```
+
+The second list in each pair is the separator size of each pose in elimination order, the number of off-diagonal
+entries in its row of the factor. `numpy.linalg.cholesky` of $H$ in the two orders has 4 and 6 non-zero entries below
+the diagonal, the same count by an independent route. `graph.marginalize` is the subject of @sec-graph-schur; here it
+returns the matrix both hand orders left on $(x_2, x_3)$.
+
 The lab factors $H$ in six orders with SuperLU told to keep the order it is given (`graph.cholesky_factor`), counts
 the non-zero blocks of the factor, and times the factorisation. O1 confirms that the symbolic count equals the factor
 SuperLU produced, block for block, in all twelve cases; O2 confirms that the six orders give the same Gauss-Newton
@@ -301,7 +367,7 @@ step to the rounding the condition number allows.
 : Off-diagonal blocks of the Cholesky factor of $H$ (3×3 on intel, 6×6 on KITTI 00 graph A) and the time to factor
 it, one thread, best of three. {#tbl-graph-orders}
 
-Intel is where the order shows. The robot criss-crosses the same corridors, so its graph is a mesh. In pose-index
+The order matters most on intel, because the robot criss-crosses the same corridors and its graph is a mesh. In pose-index
 order the fill is {{< var ch13.o_intel_ratio_nat >}} times that of minimum degree and the factorisation
 {{< var ch13.o_intel_tratio_nat >}} times slower; the maximum-degree order fills {{< var ch13.o_intel_maxdeg_pct >}} %
 of the dense triangle and is {{< var ch13.o_intel_tratio_max >}} times slower. The KITTI 00 graph is a long chain with
@@ -440,7 +506,10 @@ pose, consecutive poses are joined by odometry with noise 0.02 m and 0.001 rad p
 {{< var ch13.bkit_loops >}} loop closures (0.1 m, 0.005 rad) join frames at least 500 apart and within 5 m, the first
 at frame {{< var ch13.bkit_first_loop >}}. As in @sec-batch-estimation, every measurement is the ground-truth relative
 pose with Gaussian noise added. There is no visual or lidar front end in this chapter: the odometry is synthetic and
-its noise is known.
+its noise is known. So the lab cannot test what a real front end does to a smoother: noise that the information
+matrices misstate, errors correlated from frame to frame or biased in one direction (a wrong scale, a slowly drifting
+yaw), dropped frames, and false loop closures. Each of these changes which estimate wins, and none can appear here
+because every measurement is drawn from exactly the Gaussian its factor assumes.
 
 First, the incremental machinery must not change the answer. With $\beta = 0$, relinearisation on every step and no
 wildfire threshold, iSAM2 after 20 more empty updates equals GTSAM's batch Gauss-Newton on the first
@@ -448,13 +517,21 @@ wildfire threshold, iSAM2 after 20 more empty updates equals GTSAM's batch Gauss
 default thresholds, iSAM2's final estimate on the whole graph is {{< var ch13.i_isam_vs_batch_mm >}} mm from the batch
 answer, the price of not relinearising everything.
 
+::: {.callout-tip}
+## Predict before you run
+
+Graph B grows by one pose per step. On a log-log plot of time per step against step number, a cost that does not
+depend on the size of the graph has slope 0 and one linear in it has slope 1. Write down the slope you expect for an
+iSAM2 step without a loop closure, and for one batch solve of the graph so far.
+:::
+
 Then the cost. With default parameters the median iSAM2 step without a loop closure takes
 {{< var ch13.i2_isam_med_ms >}} ms and the median step with one {{< var ch13.i2_isam_loopmed_ms >}} ms; the slowest
 step takes {{< var ch13.i2_isam_max_ms >}} ms and the whole run {{< var ch13.i2_isam_total_s >}} s. Across the run the
 time of steps without a loop closure grows with slope {{< var ch13.i2_slope_isam >}} on a log-log scale, while a batch
 Levenberg-Marquardt solve of the graph so far, warm-started from iSAM2's estimate, grows with slope
-{{< var ch13.i2_slope_batch >}} and takes {{< var ch13.i2_batch_last_ms >}} ms at the end. I had required at least
-0.7 for the batch solve, and I2 fails. A test found that the measurement timed the wrong thing: on the loop-free
+{{< var ch13.i2_slope_batch >}} and takes {{< var ch13.i2_batch_last_ms >}} ms at the end. I2 required at least 0.7 for the batch solve,
+and fails. A test found that the measurement timed the wrong thing: on the loop-free
 part of the run iSAM2's estimate is already the optimum, so Levenberg-Marquardt finds no step that lowers the cost,
 makes zero iterations at {{< var ch13.i2_lm_zero_it >}} of the 25 steps, and spends its time on rejected trial steps
 while raising its damping. Its time there counts those trials, not the size of the graph. One linearise and
@@ -462,7 +539,7 @@ eliminate of the graph so far, the unit of work of any batch solver, grows with 
 and takes {{< var ch13.i2b_lin_last_ms >}} ms at the end (I2b, post hoc). The right panel of
 @fig-graph-isam2 shows why: a step without a loop closure re-eliminates a median of {{< var ch13.i3_free >}}
 variables, a step with one {{< var ch13.i3_loop >}} (I3). A few steps without a loop closure re-eliminate almost as many.
-I expect these are relinearisations after a large correction, which GTSAM checks every few steps, but the lab does
+They are probably relinearisations after a large correction, which GTSAM checks every few steps, but the lab does
 not separate them.
 
 ![Left: time of each iSAM2 update on KITTI 00 graph B against the step, dots without a loop closure and crosses with
@@ -488,6 +565,14 @@ older pose is still in the window; a loop closure that reaches further back is d
 at frame {{< var ch13.f1_frame >}}, the smoother and the full iSAM2 agree: the newest pose differs by
 {{< var ch13.f1_dp >}} m and its covariance by {{< var ch13.f1_dc >}} relative (F1). Marginalising loses nothing
 while there is nothing to come back to.
+
+::: {.callout-tip}
+## Predict before you run
+
+Every loop closure in graph B joins frames at least 500 apart. Predict the RMS error of the newest pose for the
+100-frame window relative to dead reckoning, and decide whether the full smoother's newest pose must be closer to the
+truth than dead reckoning on a single noise draw.
+:::
 
 Every loop closure in graph B spans at least 500 frames, so a lag of 100 never sees one, and its
 {{< var ch13.f_dropped_lag100 >}} dropped loop closures are all of them. The smoother then reduces to dead reckoning:
@@ -516,12 +601,15 @@ newest pose. The 100-frame window cannot use any loop closure and coincides with
 without bound; the full smoother's
 drops whenever a loop closes.](figures/fixedlag.png){#fig-graph-fixedlag}
 
-The table is one noise draw. Over 20 more seeds of the same graph the mean RMS error is {{< var ch13.f_seeds_dr_m >}} m
-for dead reckoning, {{< var ch13.f_seeds_online_m >}} m for iSAM2 online and {{< var ch13.f_seeds_smoothed_m >}} m
-smoothed, and smoothing beats dead reckoning in {{< var ch13.f_seeds_smoothed_better >}} of 20. A loop closure makes
-the map agree with itself; it makes the present as accurate as the revisited place and no more. In the smoke run's
-cut of seed 0 the dead-reckoned past happened to be further from the truth than the dead-reckoned present at the
-later revisits, and closing those loops moved the newest pose away from the truth (`ledger.md`).
+The table is one noise draw, seed 0, and on it the full smoother's online estimate is worse than dead reckoning while
+its smoothed trajectory is better. Seed 0 is the exception. Over 20 more seeds of the same graph the mean RMS error is
+{{< var ch13.f_seeds_dr_m >}} m for dead reckoning, {{< var ch13.f_seeds_online_m >}} m for iSAM2 online and
+{{< var ch13.f_seeds_smoothed_m >}} m smoothed; the online estimate beats dead reckoning in
+{{< var ch13.f_seeds_online_better >}} of 20 and the smoothed one in {{< var ch13.f_seeds_smoothed_better >}} of 20.
+The reason is what a loop closure promises: it makes the map agree with itself, so it makes the present as accurate
+as the revisited place and no more. In the smoke run's cut of seed 0 the dead-reckoned pose of the revisited frame
+was further from the truth than the dead-reckoned present, and closing the loop pulled the newest pose towards the
+worse of the two (`ledger.md`).
 
 A 1000-frame window costs {{< var ch13.f_ms_lag1000 >}} ms per step in the median against
 {{< var ch13.f_ms_lag100 >}} ms for 100. A lag sized to the longest expected loop recovers what the full smoother
@@ -544,6 +632,14 @@ The KITTI 00 ground truth is itself inconsistent by 1 to 2 m where the route rev
 that ground truth, which is therefore exact for this synthetic problem. It would limit the scoring of a graph whose loop
 closures come from real scan or image matching: there a correct closure can disagree with the ground truth by that
 much, and the error of a back end cannot be scored more finely than the reference.
+
+The same construction limits what the KITTI part of the lab can test. Every factor's noise is zero-mean, independent
+and drawn from exactly the covariance the factor claims, and every loop closure is true. A real front end breaks each
+of these: visual odometry drifts in scale and yaw, so its errors are correlated along the chain; its covariance is a
+guess, so the information matrices are wrong by an unknown factor; and place recognition proposes false closures. None
+of the KITTI numbers here (the iSAM2 timings, the fixed-lag errors, the gap between the online and smoothed estimates)
+says how the back end behaves under those errors. The benchmarks do not fill the gap either: they carry no
+ground-truth trajectory, so they test the solver and not the accuracy of what it returns.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -577,6 +673,59 @@ graph A, and prints the three numbers beside the book's ({{< var ch13.ex_gn_cost
 `slamkit` and prints "all agree". If the cost is close but not equal, look at $J_r^{-1}$: with $J_r^{-1} = I$ the
 iteration converges to a different point, as GTSAM's does. If the fill is close but not equal, look at ties: the book breaks them towards
 the lowest index.
+
+## When your numbers disagree {#sec-graph-disagree}
+
+Three checks of this lab failed, and none of the failures was a bug in slamkit or GTSAM. Each time the first question
+was whether the two sides of the check measure the same quantity, and the smallest test answered it by printing one
+intermediate that the check had folded into a single number. The entries are from `ledger.md`.
+
+A reader comparison fails while every number it compares agrees. R1 failed on manhattan with measurements, keys and
+information matrices agreeing to {{< var ch13.r1_manha_dz >}}. Print the size of each container the two readers return,
+separately: the factor counts matched and the vertex counts did not, 0 against 3500. GTSAM's reader composes vertices
+from the odometry when a file has none [@gtsam42between, dataset.cpp lines 536 to 541], so the expectation was wrong.
+The fix is a check of what the library does (R1b: its vertices equal `graph.odometry_chain` within
+{{< var ch13.r1b_dp >}}), not a change to either reader.
+
+Two solvers from the same start end at different points. B3 put slamkit with GTSAM's simplified Jacobian beside
+GTSAM's Gauss-Newton and found {{< var ch13.b3_manha_dp >}} m on manhattan. Two tests separate the causes a reader
+should suspect. First, count the iterations each solver ran: GTSAM ran one and stopped because the error rose, which
+its convergence test treats as converged, so run it one iteration per call. Second, evaluate both residual functions
+at the same random poses: GTSAM's Pose2 residual is $(x, y, \theta)$ of the error pose, not Log, and the two differ
+whenever the error pose has both a rotation and a translation [@gtsam42pose2, Pose2.cpp lines 111 to 121]. With
+both causes removed the fixed points agree within {{< var ch13.b3b_manha_dp >}} m (B3b). Neither cause shows in the
+final distance, and each showed in a test of a few lines.
+
+A timing slope misses its bound. I2 required the batch solve's per-step time to grow with slope at least 0.7, and it
+grew with {{< var ch13.i2_slope_batch >}}; the smoke run had passed. Before reading the slope, count the iterations
+inside each timed call. Levenberg-Marquardt made zero iterations at {{< var ch13.i2_lm_zero_it >}} of the 25 steps,
+because iSAM2's estimate was already the optimum, and the timer measured its rejected trial steps. Timing the unit of
+work every batch solver repeats, one linearise and eliminate, gives {{< var ch13.i2b_slope_lin >}} (I2b). Repeated
+full runs of I2 gave different slopes, all below the bound, so a slope fitted to 25 timed steps also needs several runs
+before a bound near it means anything.
+
+An estimate that should improve gets worse. On seed 0 the online iSAM2 error exceeds dead reckoning
+(@tbl-graph-fixedlag). Rerun the measurement on other draws before looking for a bug: the same code beats dead
+reckoning on {{< var ch13.f_seeds_online_better >}} of 20 other seeds. Then explain the one draw with the quantity the
+method acts on, here the dead-reckoned error at both ends of each loop closure.
+
+A sentence in the text can fail like a check. The first draft said a 1000-frame lag reaches most loop closures;
+counting the spans of graph B's closures showed that most are longer (@sec-graph-fixedlag), and the text was
+corrected before the full run.
+
+## Where this stops {#sec-graph-stops}
+
+Every factor in this chapter is correct. The odometry and loop closures are drawn from the noise their information
+matrices claim, so least squares is the right cost and the optimum is the right answer. The first assumption to break
+on real data is that every loop closure is true: one false closure folds the KITTI 00 trajectory
+(@sec-batch-estimation), and @sec-robust-backends injects them at known rates into the same graphs and measures which
+back ends survive. The second is that a local solve from the given start finds the global optimum; B2 checked it
+against SE-Sync's published optimum for two graphs, and @sec-certify builds the certificate. The closest source read
+for this chapter is Dellaert and Kaess's monograph, which explains elimination, ordering and fixed-lag
+smoothing on small examples and cites Agarwal and Olson for the ordering comparison on SLAM problems
+[@dellaert2017factor, pdf pp. 66, 75 to 76]. This chapter counts the fill of six orders on real graphs and checks the
+count against the factor SuperLU produces, checks a Schur complement against the dense inverse, and measures what a
+100- and a 1000-frame lag lose on KITTI 00.
 
 ## Exercises
 

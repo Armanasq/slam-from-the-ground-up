@@ -672,7 +672,7 @@ A robust solve lands far from the clean answer (R1). Compute the Mahalanobis nor
 only the outlier's: the true loop closures sat at up to {{< var ch05.r1_u_true_max >}}, where Geman-McClure's weight
 is {{< var ch05.r1_w_gm_true >}}. Then restart the same kernel from the clean solution; it reaches
 {{< var ch05.r1_ate_gm_from_clean_m >}} m. A kernel that ends well from a good start and badly from a poor one has a
-basin problem, not a bug, and the fix is a better start or a kernel that is sharpened gradually (chapter 14).
+basin problem, not a bug, and the fix is a better start or a kernel that is sharpened gradually (@sec-robust-backends).
 
 Two robust solvers disagree, and the factor test explains only part of it (R2). Replace $J_r^{-1}$ by $I$ in your
 solver: Cauchy and Geman-McClure then match GTSAM, Huber does not. For the remainder, start your exact solver from
@@ -758,7 +758,7 @@ is wrong; if neither agrees, check the sign of the step and the order of the tan
 
 The assumption that breaks first is that every factor is a correct measurement with Gaussian noise: one false loop
 closure moved the least-squares answer from {{< var ch05.r_ate_clean_m >}} m to {{< var ch05.r_ate_l2_m >}} m RMS. Of
-the kernels in @sec-robust, Huber only bounded its pull and Geman-McClure needed a start inside its basin. Chapter 14 replaces the
+the kernels in @sec-robust, Huber only bounded its pull and Geman-McClure needed a start inside its basin. @sec-robust-backends replaces the
 fixed kernel with graduated non-convexity and consistency tests, and @sec-graph-factor-graphs stops re-solving the
 whole graph on every new measurement. The closest source is Madsen et al., who derive the gain ratio and state that
 Nielsen's damping update in general outperforms Marquardt's [@madsen2004methods, pdf p. 8]; this chapter runs that
