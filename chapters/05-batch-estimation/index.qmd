@@ -1,0 +1,599 @@
+
+# Batch estimation: least squares on manifolds {#sec-batch-estimation}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status of this chapter's lab: {{< var ch05.status >}}. Each failure has a test that found its cause, in
+`ledger.md` and in the sections below. G1, G2 and R2 are about GTSAM rather than this chapter's solver: GTSAM 4.2 linearises a
+between factor without the inverse right Jacobian, so it stops at a different point (@sec-gtsam). G1b, a post hoc
+check of that explanation, fails by slamkit's own stopping accuracy. D1 tested a claim
+about damping rules that the source never made (@sec-damping). R1 shows a redescending kernel started too far from the
+answer (@sec-robust). The checks stay failed until
+the course owner decides on them.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn a factor graph with Gaussian noise into a weighted nonlinear least-squares problem and write its cost
+- take a Gauss-Newton step on poses with the right retraction of @sec-lie, and derive the between factor's Jacobians
+- implement Levenberg-Marquardt with a gain ratio and a damping update, and say what each damping rule trades
+- predict the sparsity of a pose graph's normal matrix and measure what a sparse factorisation buys
+- explain gauge freedom: find the six-dimensional null space, fix it, and say which covariances depend on the choice
+- check an inverse-Hessian covariance against Monte Carlo, and find a case where it is wrong
+- turn a robust kernel into iteratively reweighted least squares, and predict how far one outlier moves the answer
+:::
+
+The filter of @sec-probability keeps only the newest state and pays for it: every linearisation it made is frozen into
+its covariance. A batch estimator keeps all the states and all the measurements and relinearises every one of them on
+each iteration. That is the idea behind every modern SLAM back end. This chapter builds one, `slamkit/opt.py`, and runs it on a
+KITTI 00 pose graph against GTSAM.
+
+## From MAP to weighted least squares
+
+A factor graph says the posterior factors into one term per measurement. With Gaussian noise each factor is
+$\phi_i(x) \propto \exp(-\tfrac12 \lVert z_i - h_i(x)\rVert^2_{\Sigma_i})$, and the MAP estimate minimises the sum of the
+squared Mahalanobis norms [@carlone2026handbook, pdf p. 45, eqs. 1.17 and 1.18]. Write the covariance as
+$\Sigma_i = C_i C_i^\top$ (Cholesky) and $L_i = C_i^{-1}$, so that $L_i^\top L_i = \Sigma_i^{-1}$. Then
+
+$$
+\hat x = \arg\min_x F(x), \qquad F(x) = \sum_i \tfrac12 \lVert r_i(x) \rVert^2, \qquad r_i(x) = L_i\,e_i(x),
+$$ {#eq-nls}
+
+where $e_i$ is the error of measurement $i$ and $r_i$ its whitened residual. The noise model has not gone anywhere:
+it sits in $L_i$, which scales a 5 cm odometry error and a 2 mrad heading error into the same unit, one standard
+deviation. A residual block whose norm $u_i = \lVert r_i \rVert$ is 3 is three sigma off, whatever its physical units.
+
+The sign of $e_i$ differs between sources. The Handbook writes $z_i - h_i(x)$ [@carlone2026handbook, pdf p. 45, eq.
+1.18] and Gao $y_i - \exp(\cdot)$ [@gao2021slam, pdf p. 128, eq. 5.39]. This course uses prediction minus
+measurement, $e_i = h_i(x) \ominus z_i$, because on a manifold that is what $\operatorname{Log}(Z^{-1} T_i^{-1} T_j)$
+gives, and it keeps the Jacobian equal to the derivative of the prediction. The cost is the same either way; the
+normal equations change sign on the right-hand side, which is where a copied formula goes wrong.
+
+For a pose graph, the measurement $Z$ of the motion from pose $T_i$ to pose $T_j$ gives
+
+$$
+e(T_i, T_j) = \operatorname{Log}\!\left(Z^{-1} T_i^{-1} T_j\right) \in \mathbb R^6,
+$$ {#eq-between-res}
+
+in the tangent order $(\rho, \theta)$ of @sec-lie: zero when the poses agree with the measurement exactly.
+
+## Gauss-Newton on the manifold
+
+Poses are updated through the right retraction of @sec-lie, $T \oplus \delta = T\operatorname{Exp}(\delta)$, applied to
+every free pose at once (`# eq-plus` in the code). Linearise every residual at the current estimate,
+$r_i(x \oplus \delta) \approx r_i + J_i\delta$, where $J_i$ is the derivative with respect to the right perturbation
+$\delta$. The model cost is quadratic in $\delta$:
+
+$$
+L(\delta) = F(x) + g^\top \delta + \tfrac12 \delta^\top H \delta, \qquad g = J^\top r, \quad H = J^\top J,
+$$ {#eq-model}
+
+and setting its gradient to zero gives the Gauss-Newton step
+
+$$
+H\,\delta = -g, \qquad x \leftarrow x \oplus \delta.
+$$ {#eq-gn-step}
+
+$H$ is not the Hessian of $F$: it drops the term $\sum_i r_i \nabla^2 r_i$. Near a solution with small residuals that
+term is small, and Gauss-Newton converges almost quadratically; far from it the dropped term can dominate, and a full
+step can raise the cost [@carlone2026handbook, pdf p. 50; @gao2021slam, pdf p. 124].
+
+The Jacobians of @eq-between-res follow from two identities of @sec-lie. Perturbing $T_j$ turns
+$E = Z^{-1}T_i^{-1}T_j$ into $E\operatorname{Exp}(\delta)$, and $\operatorname{Log}(E\operatorname{Exp}(\delta))
+\approx \operatorname{Log}(E) + J_r^{-1}(e)\,\delta$. Perturbing $T_i$ gives $\operatorname{Exp}(-\delta)$ on the left
+of $T_i^{-1}T_j$, which the adjoint moves to the right:
+
+$$
+\frac{\partial e}{\partial T_j} = J_r^{-1}(e), \qquad
+\frac{\partial e}{\partial T_i} = -J_r^{-1}(e)\,\operatorname{Ad}\!\left(T_j^{-1}T_i\right).
+$$ {#eq-between}
+
+```{.python filename="slamkit/opt.py"}
+def between_residual(Ti, Tj, Z, exact=True):
+    """r = Log(Z^-1 T_i^-1 T_j) and its right Jacobians with respect to T_i and T_j. # eq-between
+    T_j Exp(d) turns E = Z^-1 T_i^-1 T_j into E Exp(d), so dr/dT_j = Jr^-1(r). T_i Exp(d) turns T_i^-1 T_j into
+    Exp(-d) T_i^-1 T_j = T_i^-1 T_j Exp(-Ad(T_j^-1 T_i) d), so dr/dT_i = -Jr^-1(r) Ad(T_j^-1 T_i).
+    exact=False drops Jr^-1(r) (I and -Ad), the approximation GTSAM 4.2's BetweenFactorPose3 uses (measured in ch05)."""
+    E = inv_T(Z) @ inv_T(Ti) @ Tj
+    r = lie.log_se3(E)
+    Jinv = lie.jr_inv_se3(r) if exact else np.eye(6)
+    return r, -Jinv @ lie.Ad_se3(inv_T(Tj) @ Ti), Jinv
+```
+
+`tests/test_opt.py` checks both blocks against central differences taken through the same retraction. The flag
+`exact=False` exists because of what GTSAM does, in @sec-gtsam.
+
+## Levenberg-Marquardt {#sec-damping}
+
+Levenberg-Marquardt adds a damping term to @eq-gn-step and accepts a step only if the true cost falls:
+
+$$
+(H + \mu D)\,\delta = -g, \qquad D = \operatorname{diag}(H).
+$$ {#eq-lm}
+
+With $\mu \to 0$ this is Gauss-Newton; with large $\mu$ it is a short step along the scaled negative gradient.
+Levenberg used $D = I$; Marquardt's $D = \operatorname{diag}(H)$ makes the damping independent of the units of each
+unknown [@carlone2026handbook, pdf p. 50, eqs. 1.37 and 1.38]. Gao writes the same thing as a trust region with
+$D^\top D$ and the square roots of the diagonal of $J^\top J$ [@gao2021slam, pdf pp. 125 and 126, eqs. 5.35 and 5.37].
+
+Whether a step deserves trust is judged by the gain ratio, the actual decrease over the decrease the model predicted
+[@madsen2004methods, pdf p. 8, eq. 2.18]:
+
+$$
+\varrho = \frac{F(x) - F(x \oplus \delta)}{L(0) - L(\delta)}, \qquad L(0) - L(\delta) = \tfrac12\,\delta^\top(\mu D\delta - g).
+$$ {#eq-gain}
+
+The right-hand form follows from @eq-model and @eq-lm: $L(0) - L(\delta) = -g^\top\delta - \tfrac12\delta^\top H\delta$,
+and $H\delta = -g - \mu D\delta$. Both terms are positive for any $\mu > 0$, so a negative $\varrho$ means the cost
+rose. Madsen et al. give the same expression for $D = I$ [@madsen2004methods, pdf p. 14].
+
+The update of $\mu$ after each trial is a heuristic, and the sources give different ones:
+
+| source | gain ratio | after a good step | after a bad step |
+|---|---|---|---|
+| Handbook, LM [@carlone2026handbook, pdf p. 50] | not used; accept if the cost falls | $\mu/10$ | $10\mu$, solve again |
+| Handbook, dogleg [@carlone2026handbook, pdf p. 51, eq. 1.39] | $L(\delta) = A^\top A\delta - A^\top b$ printed as the model | radius up if $\varrho > 0.75$ | radius down if $\varrho < 0.25$ |
+| Gao [@gao2021slam, pdf p. 125, eq. 5.34] | $(f(x+\Delta x) - f(x)) / J^\top \Delta x$, with the residual $f$ | radius $\times 2$ if $\varrho > 3/4$ | radius $\times 0.5$ if $\varrho < 1/4$ |
+| Marquardt, as given by Madsen et al. [@madsen2004methods, pdf p. 8, eq. 2.20] | @eq-gain | $\mu/3$ if $\varrho > 0.75$ | $2\mu$ if $\varrho < 0.25$ |
+| Nielsen [@madsen2004methods, pdf p. 8, eq. 2.21] | @eq-gain | $\mu\max(1/3,\,1 - (2\varrho - 1)^3)$, $\nu = 2$ | $\mu\nu$, then $\nu \leftarrow 2\nu$ |
+
+: Damping rules in four sources. {#tbl-damping}
+
+Two entries in that table are not what they appear to be. The Handbook's $L(\delta)$ in eq. 1.39 is the gradient of the
+linearised cost, a vector, where the ratio needs the value of the model; I read it as a misprint and use @eq-gain.
+Gao's ratio is written with the residual vector $f$ where the cost belongs, and with the decrease in the order that
+makes $\varrho$ negative for a good step. The course follows Madsen et al., whose definition is explicit and whose
+denominator @eq-gain can be computed from quantities the solver already has.
+
+Nielsen's rule, the default in `slamkit.opt`, replaces Marquardt's jumps at 0.25 and 0.75 by a smooth curve, and
+doubles the factor $\nu$ after each consecutive failure so that a run of bad steps raises $\mu$ quickly. Madsen et al.
+report that the jumps can make $\mu$ flutter and that the smooth rule generally does better than eq. 2.20
+[@madsen2004methods, pdf p. 8]. The Handbook's $\times 10$ rule is coarser still.
+
+```{.python filename="slamkit/opt.py"}
+        if mu is None:
+            mu = tau if scaling == "marquardt" else tau * H.diagonal().max()   # eq-mu0
+            mu_min = 1e-20 * mu      # a long run of good steps would otherwise take mu to 0, where a rejection cannot raise it
+        while True:
+            A = H + mu * (sp.diags(d) if sp.issparse(H) else np.diag(d))
+            try:
+                dx = _solve(A, -g)
+            except (np.linalg.LinAlgError, RuntimeError):   # a zero column of J makes diag(H) scaling singular too
+                hist["singular"] = True
+                rho = -1.0
+                break
+            hist["factorisations"] += 1
+            x_new = prob.retract(x, dx)
+            r_new = prob.residual(x_new)
+            c_new = _cost(r_new, kernel)
+            pred = 0.5 * dx @ (mu * d * dx - g)              # L(0) - L(dx), eq-gain
+            rho = (cost - c_new) / pred if np.isfinite(c_new) else -1.0
+            if rho > 0:
+                x, r, cost = x_new, r_new, c_new
+                mu = max(mu * max(1 / 3, 1 - (2 * rho - 1) ** 3) if update == "nielsen" else mu / 10, mu_min)
+                nu = 2.0
+                hist["accepted"] += 1
+                break
+            mu, nu = (mu * nu, 2 * nu) if update == "nielsen" else (mu * 10, nu)
+            if mu > 1e30 or np.linalg.norm(dx) <= dx_tol:
+                break
+```
+
+The starting damping is $\mu_0 = \tau$. Madsen et al. recommend $\mu_0 = \tau \max_i a_{ii}$ with $\tau = 10^{-6}$ for a
+good start and $10^{-3}$ or 1 otherwise [@madsen2004methods, pdf p. 14, eq. 3.14], but that formula is for $D = I$.
+With $D = \operatorname{diag}(H)$ the scale is already inside $D$. My first version multiplied by $\max a_{ii}$ anyway
+and damped far too hard: Levenberg-Marquardt took twice as many iterations as Gauss-Newton on Gao's curve, and in one
+robust test it rejected every step and returned the start. `ledger.md` has the test that found it.
+
+### What I predicted about the two rules, and what happened
+
+Before the first run I wrote check D1: over the grid of starts in @sec-gn-fails, Nielsen's rule converges from at
+least as many starts as the $\times 10$ rule and needs no more iterations. It converges from as many,
+{{< var ch05.d_conv_nielsen >}} against {{< var ch05.d_conv_x10 >}} of 1681, and needs more: median
+{{< var ch05.d_med_nielsen >}} iterations against {{< var ch05.d_med_x10 >}}. A test that split each run at the first
+iterate within $10^{-3}$ of the minimum found the end game as long for one rule as for the other (median
+{{< var ch05.d_end_nielsen >}} and {{< var ch05.d_end_x10 >}} iterations) and the approach longer for Nielsen
+({{< var ch05.d_open_nielsen >}} iterations against {{< var ch05.d_open_x10 >}}), with $\mu$ on arrival
+{{< var ch05.d_mu_nielsen >}} against {{< var ch05.d_mu_x10 >}}. On this surface a Gauss-Newton step from almost
+anywhere along the LM path is a good step, so the rule that divides $\mu$ by 10 per success wins, and Nielsen's floor
+of 1/3 per success keeps it damped for longer. Madsen et al. compare Nielsen's rule with Marquardt's eq. 2.20, not
+with $\times 10$; my criterion tested a claim the source does not make. D1 stays failed as written.
+
+## Gao's curve, and where Gauss-Newton fails {#sec-gn-fails}
+
+Gao fits $y = \exp(ax^2 + bx + c) + w$ to 100 points with $(a, b, c) = (1, 2, 1)$, $\sigma = 1$, from the start
+$(2, -1, 5)$ [@gao2021slam, pdf pp. 128 and 132, eq. 5.38]. Gauss-Newton converges in
+{{< var ch05.c_gn_it >}} iterations and Levenberg-Marquardt in {{< var ch05.c_lm_it >}}, both to scipy's MINPACK
+answer within {{< var ch05.c_diff >}} (relative). The covariance $\sigma^2 (J^\top J)^{-1}$ matches 1000 Monte Carlo
+fits: the three variance ratios lie between {{< var ch05.c_ratio_min >}} and {{< var ch05.c_ratio_max >}}, inside
+the band [{{< var ch05.ratio_lo >}}, {{< var ch05.ratio_hi >}}] that 1000 draws can resolve.
+
+![Gao's curve fit. Left: the data, the true curve and the fit. Right: cost against iteration for Gauss-Newton and
+Levenberg-Marquardt from Gao's start, with scipy's minimum dotted; on this problem the two methods take almost the
+same path.](figures/curve-fit.png){#fig-curve-fit}
+
+To see Gauss-Newton fail, hold $c$ at its fitted value and start the two-parameter problem from each point of a
+$41 \times 41$ grid over $a \in [-9, 11]$, $b \in [-8, 12]$. Gauss-Newton fails from {{< var ch05.f_gn_fail_n >}}
+starts ({{< var ch05.f_gn_fail_pct >}} %); Levenberg-Marquardt with Nielsen's rule converges from
+{{< var ch05.f_lm_rescue_pct >}} % of those. The failures are where $\exp(ax^2 + bx + c)$ is either huge, so one step
+overshoots by orders of magnitude, or flat, so $J^\top J$ is nearly singular and the step is enormous.
+
+![Left and middle: which starts converge (dots) and which fail (crosses) for Gauss-Newton and for Levenberg-Marquardt,
+over contours of $\log_{10}$ cost; the star is the minimum. Right: the steps of both methods from
+{{< var ch05.f_start >}}, the failing Gauss-Newton start nearest the minimum.](figures/gn-lm-basins.png){#fig-basins}
+
+![Cost against iteration from {{< var ch05.f_start >}}. Gauss-Newton's cost jumps by orders of magnitude and never
+settles in {{< var ch05.f_gn_it >}} iterations; Levenberg-Marquardt's never rises, because a step that would raise it
+is rejected and retried with more damping, and it reaches the minimum in {{< var ch05.f_lm_it >}}
+iterations.](figures/gn-lm-cost.png){#fig-gn-lm-cost}
+
+::: {.content-visible when-format="html"}
+Move the start and the damping parameter $\tau$ and watch both methods. The solvers below are a JavaScript copy of
+@eq-gn-step and @eq-lm with Nielsen's rule, on the same data; the contours are $\log_{10}$ of the cost. A large
+$\tau$ makes the first steps short and safe; a small one makes Levenberg-Marquardt start like Gauss-Newton.
+
+```{ojs}
+//| echo: false
+S = FileAttachment("data/surface.json").json()
+viewof a0 = Inputs.range([-9, 11], {value: -1, step: 0.5, label: "start a"})
+viewof b0 = Inputs.range([-8, 12], {value: -1.5, step: 0.5, label: "start b"})
+viewof lt = Inputs.range([-8, 2], {value: -3, step: 0.5, label: "log10 tau"})
+solvers = {
+  const X = S.x, Y = S.y, c = S.c;
+  function lin(a, b) {
+    let F = 0, h11 = 0, h12 = 0, h22 = 0, g1 = 0, g2 = 0;
+    for (let i = 0; i < X.length; i++) {
+      const e = a * X[i] * X[i] + b * X[i] + c;
+      if (e > 300) return {F: Infinity};
+      const f = Math.exp(e), r = f - Y[i], j1 = X[i] * X[i] * f, j2 = X[i] * f;
+      F += 0.5 * r * r; h11 += j1 * j1; h12 += j1 * j2; h22 += j2 * j2; g1 += j1 * r; g2 += j2 * r;
+    }
+    return {F, h11, h12, h22, g1, g2};
+  }
+  function step(L, m1, m2) {
+    const A = L.h11 + m1, B = L.h12, D = L.h22 + m2, det = A * D - B * B;
+    return [(-L.g1 * D + L.g2 * B) / det, (-L.g2 * A + L.g1 * B) / det];
+  }
+  const gn = [[a0, b0]], gnc = [], lm = [[a0, b0]], lmc = [];
+  let p = [a0, b0];
+  for (let k = 0; k < 30; k++) {
+    const L = lin(p[0], p[1]); gnc.push({k, F: L.F});
+    if (!isFinite(L.F)) break;
+    const d = step(L, 0, 0); p = [p[0] + d[0], p[1] + d[1]];
+    if (!isFinite(p[0] + p[1])) break;
+    gn.push(p);
+  }
+  p = [a0, b0];
+  let L = lin(p[0], p[1]), mu = 10 ** lt, nu = 2, fac = 0;
+  lmc.push({k: 0, F: L.F});
+  for (let k = 1; k <= 60 && isFinite(L.F); k++) {
+    let ok = false;
+    while (!ok && mu < 1e30) {
+      const d = step(L, mu * L.h11, mu * L.h22); fac++;
+      const q = [p[0] + d[0], p[1] + d[1]], Ln = lin(q[0], q[1]);
+      const pred = 0.5 * (d[0] * (mu * L.h11 * d[0] - L.g1) + d[1] * (mu * L.h22 * d[1] - L.g2));
+      const rho = isFinite(Ln.F) ? (L.F - Ln.F) / pred : -1;
+      if (rho > 0) { p = q; L = Ln; mu *= Math.max(1 / 3, 1 - (2 * rho - 1) ** 3); nu = 2; ok = true; }
+      else { mu *= nu; nu *= 2; }
+    }
+    lm.push(p); lmc.push({k, F: L.F});
+    if (Math.hypot(L.g1, L.g2) < 1e-9) break;
+  }
+  return {gn, gnc, lm, lmc, fac};
+}
+grid = {
+  const n = S.grid.n, v = new Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) v[j * n + i] = S.grid.logc[i * n + j];
+  return {n, v};
+}
+md`Gauss-Newton ends at cost **${solvers.gnc.at(-1).F.toPrecision(4)}** after ${solvers.gnc.length - 1} steps;
+Levenberg-Marquardt at **${solvers.lmc.at(-1).F.toPrecision(4)}** after ${solvers.lmc.length - 1} steps and
+${solvers.fac} factorisations. The minimum cost is ${S.py.lm_cost.toFixed(2)}.`
+Plot.plot({
+  width: 520, height: 440, x: {domain: [-9, 11], label: "a"}, y: {domain: [-8, 12], label: "b"},
+  color: {scheme: "greys", reverse: true}, clip: true,
+  marks: [
+    Plot.contour(grid.v, {width: grid.n, height: grid.n, x1: -9, x2: 11, y1: -8, y2: 12, stroke: "#999999",
+                          thresholds: d3.range(2, 30, 1), strokeWidth: 0.6}),
+    Plot.line(solvers.gn, {stroke: "#e0472b", strokeDasharray: "5,3", marker: "circle-stroke"}),
+    Plot.line(solvers.lm, {stroke: "#257de0", marker: "dot"}),
+    Plot.dot([S.astar], {symbol: "star", r: 7, fill: "#191919"}),
+    Plot.text([solvers.gn.at(-1)], {text: () => "GN", dx: 10, fill: "#e0472b"}),
+    Plot.text([solvers.lm.at(-1)], {text: () => "LM", dx: -12, dy: -8, fill: "#257de0"})
+  ]
+})
+Plot.plot({
+  width: 520, height: 200, x: {label: "iteration"}, y: {type: "log", label: "cost", ticks: 4, tickFormat: d => d.toExponential(0)},
+  marks: [
+    Plot.line(solvers.gnc.filter(d => isFinite(d.F)), {x: "k", y: "F", stroke: "#e0472b", strokeDasharray: "5,3"}),
+    Plot.line(solvers.lmc, {x: "k", y: "F", stroke: "#257de0"}),
+    Plot.text([solvers.lmc.at(-1)], {x: "k", y: "F", text: () => "LM", dy: -8, fill: "#257de0"})
+  ]
+})
+```
+
+The same failure as a video: Gauss-Newton (dashed, crosses) and Levenberg-Marquardt (solid, dots) from the start of
+@fig-basins, one iteration per half second.
+
+{{< video media/gn-lm.mp4 >}}
+:::
+
+::: {.content-visible when-format="pdf"}
+@fig-basins and @fig-gn-lm-cost show the same comparison as the interactive figure of the web version.
+:::
+
+## A KITTI 00 pose graph
+
+The lab builds a pose graph from the KITTI 00 ground truth: every 10th pose is a keyframe,
+{{< var ch05.n_kf >}} in all, consecutive keyframes are joined by odometry with noise 0.05 m and 0.002 rad per axis,
+and {{< var ch05.n_loops >}} loop closures (revisits within 5 m, at least 50 keyframes apart) have noise 0.1 m and
+0.005 rad. The start is dead reckoning, the odometry chained from the true first pose, which is
+{{< var ch05.ate_init_m >}} m RMS from the truth. Keyframe 0 is held at the truth, which fixes the gauge
+(@sec-gauge). Levenberg-Marquardt brings the RMS position error to {{< var ch05.ate_lm_m >}} m in
+{{< var ch05.main_lm_it >}} iterations and Gauss-Newton reaches the same answer in {{< var ch05.main_gn_it >}}; from
+this start, with every loop closure correct, damping is not needed. The remaining error is what the noise allows: the
+Monte Carlo check of @sec-covariance confirms that the inverse Hessian predicts it.
+
+![Left: the KITTI 00 ground truth, the dead-reckoning start and the LM solution, with the loop closures as thick
+segments. Middle: the non-zero $6 \times 6$ blocks of $H$, a band from the odometry and a few off-diagonal pairs from
+the loop closures. Right: the time of one linear solve against the number of unknowns for a dense Cholesky
+factorisation and a sparse one.](figures/pose-graph.png){#fig-pose-graph}
+
+### Sparsity
+
+Each odometry factor touches two consecutive poses, so it fills the two diagonal blocks and one block pair just off the
+diagonal; each loop closure adds one more pair far from it. With $N$ keyframes and $L$ loop closures the normal matrix
+has exactly $N + 2(N-1) + 2L = 3N - 2 + 2L$ non-zero blocks, {{< var ch05.s1_blocks >}} out of
+{{< var ch05.s1_dense_blocks >}}, which the lab counts (S1). A dense Cholesky factorisation costs $n^3/3$ flops for
+$n$ unknowns [@carlone2026handbook, pdf p. 47]; a sparse one costs what its fill-in costs, and the ordering decides the
+fill. In pose order, each loop closure fills the factor between its two ends; a minimum-degree ordering reduces the
+factor's non-zeros from {{< var ch05.s_nnz_nat >}} to {{< var ch05.s_nnz_mmd >}}, and a dense factor would hold
+{{< var ch05.s_nnz_dense >}}.
+
+The timing in @fig-pose-graph uses keyframe strides of 20, 10, 5, 2 and 1 on the full sequence. The fitted log-log
+slope is {{< var ch05.s2_exp_dense >}} for the dense solve and {{< var ch05.s2_exp_sparse >}} for the sparse one, and at
+$n$ = {{< var ch05.s2_n_big >}} the sparse solve takes {{< var ch05.s2_t_sparse_ms >}} ms against
+{{< var ch05.s2_t_dense_s >}} s, {{< var ch05.s2_speedup >}} times faster. The two solutions agree to
+{{< var ch05.s2_agree >}}. The sparse solver is SuperLU in symmetric mode with no off-diagonal pivoting, which on a
+positive definite matrix produces the factor a sparse Cholesky would; CHOLMOD is not installed in the course's
+environment.
+
+### Gauge freedom {#sec-gauge}
+
+Every factor in the graph is relative: $Z^{-1}T_i^{-1}T_j$ does not change if every pose is multiplied on the left by
+the same rigid transform $G$, since $(GT_i)^{-1}GT_j = T_i^{-1}T_j$. The cost is flat along those six directions, so
+$H$ has a six-dimensional null space. The lab finds exactly six eigenvalues below $10^{-10}\lambda_{\max}$ with nothing
+fixed, and a gap of {{< var ch05.k1_gap >}} to the seventh (K1). Holding keyframe 0 removes its six columns and
+the null space with them.
+
+Without a gauge, Levenberg-Marquardt still works, because the damping makes $H + \mu D$ invertible: it reaches the
+same cost, and its poses equal the fixed-gauge poses after one rigid transform to {{< var ch05.k2_dp >}} m, but the
+whole map has drifted by {{< var ch05.k2_move >}} m (K2). Gauss-Newton has no such protection; Gao notes that a
+singular $J^\top J$ leaves the step undetermined [@gao2021slam, pdf p. 124].
+
+Fixing a pose is a choice of coordinates, and it changes every absolute covariance. The position standard deviation of
+keyframe 1 is {{< var ch05.k3_sa0_m >}} m when keyframe 0 is fixed beside it and {{< var ch05.k3_sa1_m >}} m when the
+last keyframe is fixed instead. The covariance of the relative pose between keyframes 1 and $N-2$ is the same in both
+gauges to {{< var ch05.k3_diff >}} (K3). Only gauge-invariant quantities, relative poses and distances, have an
+uncertainty that means anything without saying which pose was held.
+
+![Left: the 20 smallest eigenvalues of $H$ with nothing fixed and with keyframe 0 fixed. Right: the position standard
+deviation of every keyframe in two gauges; each curve is smallest at the pose that was fixed.](figures/gauge.png){#fig-batch-gauge}
+
+## Covariance from the inverse Hessian {#sec-covariance}
+
+For a linear Gaussian problem the posterior covariance is $(H^\top W^{-1} H)^{-1}$ in Barfoot's notation, the inverse of
+the information matrix, exactly [@barfoot2026state, pdf pp. 76 and 77, eqs. 3.51 to 3.54]. With whitened residuals
+that is $H^{-1}$ in @eq-gn-step's notation:
+
+$$
+\hat P = \left(J^\top J\right)^{-1}\Big|_{\hat x}.
+$$ {#eq-cov-hinv}
+
+For a nonlinear problem it is a first-order approximation, good when the residuals are close to linear over the spread
+of the estimate. `opt.marginal_cov` solves $H X = E$ only for the columns of the blocks asked for, which is how a back
+end gets a marginal without forming $H^{-1}$.
+
+The lab draws all measurement noise 1000 times, solves each graph by Gauss-Newton from the truth, and compares the
+spread of the estimates with @eq-cov-hinv at two keyframes. The six variance ratios lie between
+{{< var ch05.v_ratio_min_0 >}} and {{< var ch05.v_ratio_max_0 >}} at keyframe {{< var ch05.v_kf_0 >}} and between
+{{< var ch05.v_ratio_min_1 >}} and {{< var ch05.v_ratio_max_1 >}} at keyframe {{< var ch05.v_kf_1 >}}, inside the band; each draw's own covariance covers
+the truth {{< var ch05.v_cov_0 >}} and {{< var ch05.v_cov_1 >}} of the time against 0.95, and the mean NEES is
+{{< var ch05.v_nees_0 >}} and {{< var ch05.v_nees_1 >}} against 6 (V1, V2). On this graph the noise is small enough
+that the linearisation holds, and this is all a 1000-draw test can say: deviations below the band of
+@sec-lab-checks would pass unseen.
+
+To see where it does not hold, take a point seen in bearing only from two observers 2 m apart at a range of 20 m. The
+range is then poorly determined: $\sigma_R / R \approx \sqrt 2 R\,\sigma_\theta / b$, 1.4 % at 1 mrad and 28 % at
+20 mrad. At 1 mrad the inverse Hessian holds: coverage {{< var ch05.b_lo_cov >}}, range variance ratio
+{{< var ch05.b_lo_rr >}} (V3). At 20 mrad the spread of the estimate along the range is
+{{< var ch05.b_hi_rr >}} times what the inverse Hessian predicts and the coverage falls to {{< var ch05.b_hi_cov >}}
+(V4). Over a 28 % spread in range the bearing residuals are far from linear in the range, and a covariance taken
+from the curvature at the minimum cannot describe the spread.
+
+![Left: 1000 Monte Carlo errors of one keyframe of the pose graph with the 95 % ellipse of the inverse Hessian. Middle
+and right: the bearing-only point at 1 mrad and at 20 mrad, with the same ellipse, the axes not to the same scale; at 20 mrad
+the errors spill out along the range direction.](figures/covariance.png){#fig-covariance}
+
+## GTSAM as a second opinion {#sec-gtsam}
+
+The same graph with a tight prior on keyframe 0 goes into GTSAM 4.2's `LevenbergMarquardtOptimizer` [@gtsam42], with
+the tangent order swapped to GTSAM's $(\theta, \rho)$. I expected agreement to $10^{-6}$ m (G1). The positions differ
+by {{< var ch05.g1_dp >}} m, and GTSAM's final cost is higher than slamkit's. GTSAM's marginal covariances differ from
+slamkit's inverse Hessian by {{< var ch05.g2_max >}} (G2) where I expected $10^{-6}$.
+
+Linearising one GTSAM `BetweenFactorPose3` with a large residual found the cause. Its Jacobians are $-\operatorname{Ad}$
+and $I$, to machine precision: @eq-between without the factor $J_r^{-1}(e)$. Near the solution $e$ is small and the
+approximation is close, but not exact. Two post hoc checks test this explanation:
+
+- GTSAM's Marginals equal the inverse of slamkit's Hessian built with GTSAM's Jacobian (`exact=False`) to
+  {{< var ch05.g2b_max >}} (G2b)
+- at GTSAM's answer the exact gradient is {{< var ch05.g1b_grad >}}, not zero; the approximate step there is no longer
+  a descent direction, so GTSAM's damping climbs to its limit and it stops, and slamkit's exact solver started from
+  that point moves to slamkit's answer (G1b). On the full graph it ends a little more than the $10^{-6}$ m I allowed
+  from it, so G1b fails: the last step either run would need changes the cost by less than its rounding, and
+  `ledger.md` has the test
+
+On a clean graph the difference is {{< var ch05.g1_dp >}} m. With a large residual it is not small, as @sec-robust
+shows.
+GTSAM is the reference most readers will use, so the lesson is to know which Jacobian a library linearises with before
+using it as the answer.
+
+## Robust kernels {#sec-robust}
+
+One wrong loop closure is enough to bend a whole trajectory, because a quadratic cost gives a residual an influence
+proportional to its size. A robust kernel replaces $\tfrac12 u^2$ by a function $\rho(u)$ of the block's Mahalanobis
+norm that grows more slowly [@barfoot2026state, pdf p. 209, eqs. 5.64 to 5.66]. Its gradient is
+$\sum_i \rho'(u_i)\,\partial u_i/\partial x$, and since $\partial u_i/\partial x = r_i^\top J_i / u_i$, it equals the
+gradient of a weighted least-squares cost with weights
+
+$$
+w(u) = \frac{\rho'(u)}{u}
+$$ {#eq-irls}
+
+held fixed at the current estimate [@barfoot2026state, pdf p. 210, eqs. 5.69 to 5.72]. That is iteratively reweighted
+least squares (IRLS): each Gauss-Newton or LM step scales block $i$ of $r$ and $J$ by $\sqrt{w_i}$. The three kernels
+in `slamkit.opt`, with $k$ and $c$ the scale:
+
+$$
+\begin{aligned}
+\text{Huber:}\quad & \rho = \begin{cases} \tfrac12 u^2 & u \le k \\ k(u - \tfrac k2) & u > k \end{cases}, & w &= \min(1, k/u), \\
+\text{Cauchy:}\quad & \rho = \tfrac{c^2}{2}\ln\!\left(1 + \tfrac{u^2}{c^2}\right), & w &= \frac{1}{1 + u^2/c^2}, \\
+\text{Geman-McClure:}\quad & \rho = \frac{c^2}{2}\,\frac{u^2}{c^2 + u^2}, & w &= \frac{1}{(1 + u^2/c^2)^2}.
+\end{aligned}
+$$ {#eq-kernels}
+
+The weights match GTSAM's `mEstimator` classes to machine precision (`tests/test_opt.py`). Barfoot asks for a bounded
+$\rho$ and then lists Cauchy, which grows like $\ln u$ without bound [@barfoot2026state, pdf p. 209]; only
+Geman-McClure of the three is bounded.
+
+What one outlier does to the answer follows from the influence $\psi(u) = \rho'(u) = u\,w(u)$, the pull it exerts. For
+$u \gg k, c$: Huber's $\psi = k$ is constant, Cauchy's $\psi \approx c^2/u$ falls as $u^{-1}$, and Geman-McClure's
+$\psi \approx c^4/u^3$ as $u^{-3}$. If the rest of the graph responds linearly, the largest shift a false loop
+closure causes should follow the same power of its offset $m$: slope 0, $-1$ and $-3$ on a log-log plot, against
+$+1$ for least squares.
+
+The lab adds a false loop closure (identity measurement between two keyframes {{< var ch05.r_false_d_m >}} m apart) to
+the graph and solves it with each kernel, $k = c = \sqrt{\chi^2_6(0.95)}$ = {{< var ch05.r_c >}}, from dead reckoning:
+
+| kernel | ATE (m) |
+|---|---|
+| no outlier, least squares | {{< var ch05.r_ate_clean_m >}} |
+| least squares | {{< var ch05.r_ate_l2_m >}} |
+| Huber | {{< var ch05.r_ate_huber_m >}} |
+| Cauchy | {{< var ch05.r_ate_cauchy_m >}} |
+| Geman-McClure | {{< var ch05.r_ate_geman_m >}} |
+
+: RMS position error with one false loop closure, solved from dead reckoning. {#tbl-robust}
+
+Cauchy ignores the outlier. Huber limits its pull without removing it. Geman-McClure, the most aggressive kernel,
+fails, and R1, which asked it to match the clean answer within 20 %, fails with it. The test that found why: at dead
+reckoning the true loop closures are themselves far off, the worst at $u$ = {{< var ch05.r1_u_true_max >}} (the false
+one at {{< var ch05.r1_u_false >}}), and Geman-McClure's weight there is {{< var ch05.r1_w_gm_true >}}. It discards the
+true closures along with the false one and settles in a wrong minimum. Started from the clean least-squares solution,
+the same kernel reaches an ATE of {{< var ch05.r1_ate_gm_from_clean_m >}} m. A redescending kernel
+needs a start inside its basin; Barfoot points to graduated non-convexity, which starts with a nearly quadratic kernel
+and sharpens it [@barfoot2026state, pdf p. 211].
+
+GTSAM's robust noise models on the same problem (R2) end {{< var ch05.r2_huber_m >}} m (Huber),
+{{< var ch05.r2_cauchy_m >}} m (Cauchy) and {{< var ch05.r2_geman_m >}} m (Geman-McClure) from slamkit's answers. The
+false closure's residual is huge, $J_r^{-1}$ is far from the identity, and GTSAM's approximate step stalls: its Huber
+answer has cost {{< var ch05.r2_cost_gtsam_huber >}} against {{< var ch05.r2_cost_slamkit_huber >}} at slamkit's, and
+slamkit's exact solver started from GTSAM's answer goes on to its own (R2b, post hoc).
+
+For the influence test (R3) the outlier is a copy of the true loop closure between keyframes {{< var ch05.r3_pair >}}
+with its translation offset by $m$ = 5, 10, 20 and 50 m. The fitted slopes are {{< var ch05.r3_slope_l2 >}} for least
+squares, {{< var ch05.r3_slope_huber >}} for Huber, {{< var ch05.r3_slope_cauchy >}} for Cauchy and
+{{< var ch05.r3_slope_geman >}} for Geman-McClure; the three robust slopes are within their bands.
+
+The smoke run, on the first 2500
+poses with only two loop closures, failed R3 on Huber: its shift grew with the offset. The test that found why kept
+Huber on the outlier block alone and plain least squares everywhere else, and the shift was then the same at all four
+offsets, as predicted. With Huber on every block, the outlier's pull pushed the true loop closure between the same two
+keyframes past $k$; Huber then down-weighted the true closure too, by $k/u$, which falls as the offset grows. My
+prediction counted only the outlier's own influence. On the full graph, with six loop closures holding the pair, the
+graph moves less and the true closure stays below $k$. Cauchy and Geman-McClure move the graph so little that this
+never happens to them.
+
+Before that, the first smoke run had capped the solves at 300 iterations, and Huber's were still moving. IRLS with
+Huber's weight converges linearly, and on the smoke graph, where two loop closures hold the pair
+{{< var ch05.r3_gap >}} keyframes apart, it converged too slowly for 300 iterations (the ledger
+has the trace). The cap is now 5000. On the full graph each cost decrease is {{< var ch05.r3_huber_rate >}} times the
+previous one, Huber needs {{< var ch05.r3_it_huber_5 >}} iterations at $m$ = 5 m, and every solve converged:
+{{< var ch05.r3_conv >}}.
+
+![Left: the IRLS weight of each kernel. Middle: the trajectory with one false loop closure (thick segment) under each
+kernel. Right: the largest keyframe shift caused by an offset loop closure against the offset, with the fitted
+slopes.](figures/robust.png){#fig-robust}
+
+## Lab {#sec-lab-checks}
+
+```bash
+set -a; source .env.local; set +a
+python -m pytest tests/test_opt.py
+python chapters/05-batch-estimation/validate.py --smoke
+python chapters/05-batch-estimation/validate.py
+python chapters/05-batch-estimation/exercise.py
+```
+
+The full run uses the whole of KITTI 00 ({{< var ch05.n_frames >}} poses, {{< var ch05.n_kf >}} keyframes); the smoke
+run cuts it to the first 2500 poses and keeps every Monte Carlo at 1000 draws. Checks: {{< var ch05.status >}}. The
+thresholds were written in `validate.py` before the first run. With 1000 draws a variance ratio can be told apart from
+1 only outside [{{< var ch05.ratio_lo >}}, {{< var ch05.ratio_hi >}}] and a coverage only outside
+0.95 ± {{< var ch05.cov_band >}} (three standard errors); the bearing case was built so that the failure at 20 mrad is
+far outside that band.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| C1 | curve fit, GN and LM | scipy `least_squares`, MINPACK | $10^{-8}$ relative | pass |
+| C2 | $(J^\top J)^{-1}$ on the curve | 1000 Monte Carlo refits | ratios in band | pass |
+| F1 | GN from a $41 \times 41$ grid | | fails from at least 10 % | pass |
+| F2 | LM where GN fails | | converges from at least 95 % | pass |
+| D1 | Nielsen against $\times 10$ | | as many starts, median iterations not larger | fail |
+| G1 | pose graph, slamkit LM | GTSAM 4.2 LM | $10^{-6}$ m, $10^{-8}$ rad, cost $10^{-12}$ | fail |
+| G2 | inverse-Hessian blocks | GTSAM Marginals | $10^{-6}$ relative | fail |
+| G1b (post hoc) | GTSAM's answer | exact gradient; slamkit from there | gradient above $10^{-6}$, ends within $10^{-6}$ m | fail |
+| G2b (post hoc) | Hessian with GTSAM's Jacobian | GTSAM Marginals | $10^{-6}$ relative | pass |
+| S1 | non-zero blocks of $H$ | hand count $3N - 2 + 2L$ | exact | pass |
+| S2 | sparse and dense solve | each other; time slopes | $10^{-8}$; slopes $\ge 2$ and $\le 1.5$; $\ge 10\times$ | pass |
+| K1 | null space with nothing fixed | rigid-motion invariance | 6 eigenvalues, gap $\ge 10^3$ | pass |
+| K2 | LM with no gauge | fixed-gauge solution | cost $10^{-9}$, $10^{-5}$ m after a rigid fit | pass |
+| K3 | relative covariance in two gauges | each other | $10^{-6}$; absolute σ differs $\ge 2\times$ | pass |
+| V1, V2 | pose-graph covariance | 1000 Monte Carlo solves | ratios, coverage and NEES in band | pass |
+| V3 | bearing at 1 mrad | 1000 Monte Carlo solves | coverage and ratios in band | pass |
+| V4 | bearing at 20 mrad | 1000 Monte Carlo solves | outside the band | pass |
+| R1 | one false loop closure | clean least-squares ATE | Cauchy and GM within 1.2×, Huber below L2 | fail |
+| R2 | robust kernels | GTSAM robust noise models | $10^{-5}$ m | fail |
+| R2b (post hoc) | GTSAM's robust answers | slamkit started there | ends at slamkit's answer, cost not higher | pass |
+| R3 | shift against outlier offset | influence function $\psi(u)$ | slopes $0, -1, -3$ within 0.15, 0.15, 0.3 | pass (smoke: fail) |
+
+: Checks of the chapter 5 lab. The outcome column is that of the full run; the status line above is generated from it.
+{#tbl-batch-checks}
+
+`exercise.py` holds two functions with their bodies removed: one Gauss-Newton step on the manifold (@eq-gn-step with
+@eq-between and the retraction, block weights optional) and the Huber weight of @eq-kernels. It runs ten of your
+steps on the full KITTI 00 graph from dead reckoning, then ten IRLS steps with your Huber weight on the graph with the
+false loop closure, and prints your final cost and both position errors beside the book's
+({{< var ch05.ex_gn_cost >}}, {{< var ch05.ex_gn_ate_m >}} m and {{< var ch05.ex_huber_ate_m >}} m). With
+`--reference` it uses `slamkit` and prints "all agree". If the cost agrees and the Huber error does not, the weight
+is wrong; if neither agrees, check the sign of the step and the order of the tangent $(\rho, \theta)$.
+
+## Exercises
+
+1. Before running anything: Levenberg-Marquardt with $D = I$ and $\mu_0 = 10^{-3}\max_i H_{ii}$ on Gao's curve. Will it
+   need more or fewer iterations than the chapter's $D = \operatorname{diag}(H)$, $\mu_0 = 10^{-3}$? Predict, then
+   change `scaling` in the call and measure
+2. Count the non-zero blocks of $H$ for a graph with $N$ poses where every pose also sees the pose two steps back,
+   then predict how the sparse solve time grows with $N$ and check it with the timing code
+3. Predict the position σ of keyframe 1 when the gauge is fixed by a prior of 1 m on keyframe 0 instead of holding
+   it. Which covariances in @fig-batch-gauge change, and which do not?
+4. The bearing test at 20 mrad: predict whether the mean range error is positive or negative, and why. Run 1000 draws
+   and compare with the printed bias
+5. With Huber and the offset loop closure at $m$ = 5 m, predict from the contraction the lab prints how many IRLS
+   iterations bring the step below $10^{-6}$ m. Then count them. What happens to the count if the loop closure joins
+   keyframes 20 apart instead of {{< var ch05.r3_gap >}}?
+6. Start Geman-McClure from dead reckoning with $c$ ten times larger, then shrink $c$ by a factor of 2 after each solve
+   until it reaches the chapter's value (graduated non-convexity in its simplest form). Does it now find the clean
+   answer with the false loop closure present?

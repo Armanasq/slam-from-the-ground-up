@@ -183,6 +183,145 @@ Status: open
 - Cost: about 15 minutes. Detectable before the run: yes, by computing the first update's sigma for tuning B's
   sigma_f by hand (120 deg prior against a 5.2 / 9.81 rad measurement gives about 28 deg).
 
+### Chapter 05 (batch-estimation)
+
+# Ledger, chapter 05
+
+The first smoke run (2026-12-17, 6.5 min, first 2500 KITTI 00 frames) failed D1, G1, G2, V3, R1, R2 and R3, and raised
+`RuntimeWarning: divide by zero encountered in log` at the R3 slope fit. Work stopped until a test found each cause.
+The tests are in the scratch folder `ch05-tests` (t_gtsam.py, t_robust.py, t_more.py, t_mu0.py, t_huber.py, t_r2.py,
+t_r2b.py); their findings are copied here.
+
+## 2026-12-17 Bug in slamkit.opt: LM's starting damping was scaled twice (D1, R3, the log warning), open
+
+- Symptom: on Gao's curve LM took 27 iterations where GN took 12; in R3 the Geman-McClure solve rejected its first
+  step and stopped by the step-size test with a zero shift (mu ended at 3.6e4 and 1.1e3), so log(0) in the slope fit.
+- Test (t_mu0.py): Madsen et al. 2004, eq. 3.14 (pdf p. 14) sets mu_0 = tau max a_ii for the damping D = I. I used
+  that with D = diag(H), so the scale entered twice. With mu_0 = tau for D = diag(H) the curve fit takes 11 iterations
+  and 17 factorisations instead of 27 and 32 (Nielsen), and Geman-McClure converges in R3 (shift 1.6e-4 m at m = 5,
+  8.9e-8 m at m = 50).
+- Fix: `mu = tau if scaling == "marquardt" else tau * max diag(H)`. Checks unchanged.
+- D1 (Nielsen converges from at least as many starts and needs no more iterations than x10) failed with 1491 starts
+  each and median 18 against 13 iterations. The mu_0 bug is the suspected cause (Nielsen lowers mu by at most 3x per
+  step, so an over-large mu_0 costs it more); the rerun decides it.
+- Cost: about 40 minutes. Detectable before the run: yes, by reading eq. 3.14 against my own D.
+
+## 2026-12-17 D1: Nielsen's update needs more iterations than x10 on the curve surface, open
+
+- Criterion, written before the first run: Nielsen converges from at least as many of the 1681 starts as Marquardt's
+  x10 rule, and its median iteration count over the starts where both converge is not larger.
+- Result (second smoke run, after the mu_0 fix): both converge from all 1681 starts; median 15 against 12 iterations.
+  The mu_0 bug was not the cause.
+- Test (t_d1.py, t_d1b.py): rejected steps are the same (median 5 for both). Splitting each run at the first iterate
+  within 1e-3 of the minimiser: the end game is 4 iterations for both; the approach is 12 iterations for Nielsen and
+  8 for x10, and mu on arrival is 1.5e-5 against 1.0e-7. Gauss-Newton steps along the LM path are mostly good on this
+  surface, so the rule that divides mu by 10 per success reaches undamped steps sooner than Nielsen's, which divides
+  by at most 3.
+- My criterion was wrong, not the code: Madsen et al. (pdf p. 8) compare Nielsen's rule with Marquardt's eq. 2.20
+  (x2 / divide by 3 at 0.25 and 0.75), not with x10. D1 stays failed as written; validate.py now also prints the split
+  (values d_open_*, d_end_*, d_mu_*) so the chapter can show it.
+- Cost: 20 minutes. Detectable before the run: yes, by reading which rule the source compared against.
+
+## 2026-12-17 Bug in the V3 harness: a zeroed eigenvector, open
+
+- Symptom: V3 cross-range variance ratio 0.000.
+- Test: `U * np.sign(U[1])` turns U = I into [[0, 0], [0, 1]]: the bearing problem's covariance is diagonal, so
+  U[1, 0] = 0 exactly and its sign is 0.
+- Fix: multiply by `np.where(U[1] < 0, -1, 1)`. The check is unchanged.
+- Cost: 10 minutes. Detectable before the run: yes, by printing U once.
+
+## 2026-12-17 G1, G2: GTSAM 4.2's BetweenFactorPose3 drops Jr^-1(r), open
+
+- Results: positions 5.7e-5 m apart (criterion 1e-6), costs 11.961113927 (slamkit) and 11.961114224 (GTSAM);
+  marginals 7.7e-5 apart (criterion 1e-6).
+- Test (t_gtsam.py, now `test_exact_false_equals_gtsam_between_jacobian`): GTSAM's linearised factor equals (-Ad, I)
+  to machine precision, while the exact Jacobian is (-Jr^-1(r) Ad, Jr^-1(r)); the two differ by 0.15 for a residual of
+  0.3 m and 0.2 rad. t_r2.py: GTSAM's Marginals equal the inverse of slamkit's Hessian built with GTSAM's Jacobian
+  to 9.5e-12. t_r2b.py: GTSAM's LM stops after 4 iterations with lambda at its bound, where the exact gradient is
+  1.7e-2; slamkit's exact LM from there moves 5.7e-5 m and lowers the cost to its own value.
+- What changed: `PoseGraph(..., exact=False)` reproduces GTSAM's Jacobian. Post hoc checks G1b and G2b test the
+  explanation. G1 and G2 stay failed as written: my criteria assumed GTSAM uses the exact Jacobian.
+- Cost: about 45 minutes. Detectable before the run: yes, by linearising one GTSAM factor with a large residual.
+
+## 2026-12-17 R1: Geman-McClure from dead reckoning lands in a wrong minimum, open
+
+- Result: ATE L2 40.55 m, Huber 8.42 m, Cauchy 4.136 m, Geman-McClure 10.51 m; clean L2 4.134 m. The criterion
+  needed Cauchy and Geman-McClure within 1.2x the clean ATE.
+- Test (t_robust.py): at dead reckoning the two true loop closures have u = 104 and 75 and the false one u = 913.
+  Geman-McClure's weight at u = 104 is 1e-6, so it rejects the true closures too; from dead reckoning it reaches cost
+  18.866 (ATE 10.51 m), from the clean L2 solution cost 18.062 (ATE 4.11 m). A redescending kernel needs a start
+  inside its basin (Barfoot, pdf p. 211, points to graduated non-convexity for this).
+- Huber's 8.42 m is the same from both starts (cost 2888.605): it is Huber's minimum, bounded but non-zero influence.
+- What changed: nothing in R1. It stays failed as written; the text shows it.
+- Cost: 20 minutes. Detectable before the run: yes, by computing u of the true closures at the start.
+
+## 2026-12-17 R2: GTSAM's robust solves stall where the exact gradient is not zero, open
+
+- Result: GTSAM against slamkit, Huber 6.7 m, Cauchy 1.9e-2 m, Geman-McClure 3.2e-3 m (criterion 1e-5 m).
+- Test (t_r2.py): with Jr^-1 replaced by I in slamkit, Cauchy matches GTSAM to 2.3e-10 m and Geman-McClure to
+  4.2e-6 m. Huber stays 4.8 m apart, so t_r2b.py: at GTSAM's Huber answer the exact gradient is 6.1e2 and the cost
+  2917.35; slamkit's exact LM from there reaches cost 2888.61, the same as from dead reckoning. GTSAM's approximate
+  direction stops being a descent direction near the false closure's large residual (u = 913, Jr^-1 far from I).
+  Raising GTSAM's lambda bound from 1e5 to 1e12 does not change it (t_more.py).
+- What changed: post hoc check R2b (slamkit from GTSAM's answer reaches slamkit's answer). R2 stays failed.
+- Cost: 30 minutes. Detectable before the run: partly, by the G1 factor test above.
+
+## 2026-12-17 R3: Huber's IRLS was still moving at the 300-iteration cap, open
+
+- Result: slopes L2 +1.01, Huber +0.19 (criterion 0 +- 0.15), Cauchy -1.02, Geman-McClure nan (the mu_0 bug above).
+- Test (t_huber.py, m = 5 m, after the mu_0 fix): every step is accepted, the false closure's u falls 43.2, 42.0,
+  41.5, 41.3 per 100 iterations and the largest position step per 100 iterations falls 0.64, 0.15, 0.060, 0.023,
+  0.008 m: linear convergence with a ratio of about 0.99 per iteration, so 300 iterations leave the shift about 0.1 m
+  short. The loop pair is 205 keyframes apart, so the rest of the graph holds it weakly against the outlier's
+  stiffness k/u.
+- What changed: the R3 solves get 5000 iterations and report whether every one converged; the criterion and its bands
+  are unchanged. This is a harness change made after a failure, so the owner may reject it; R3's first result stays
+  here.
+- Cost: 25 minutes. Detectable before the run: yes, by checking the converged flag the solver already returned.
+- Third smoke run (cap 5000, mu floor fixed): every solve converged; slopes L2 +1.01, Huber +0.24, Cauchy -1.02,
+  Geman-McClure -3.19. Huber still fails, so the cap was not the cause.
+- Test (t_r3.py): one weighted Gauss-Newton step from the clean solution, which is the linear response to the
+  outlier's pull, gives shifts 0.348, 0.360, 0.366, 0.370 m (slope +0.026), with the exact Jacobian and with Jr^-1 := I
+  alike; the full solve gives 0.88, 1.16, 1.38, 1.53 m. t_r3b.py (Huber threshold k/10 on every block) was
+  confounded, because it changes the clean graph too. t_r3c.py: Huber on the outlier block only and least squares on
+  every other block gives 0.3723 m at all four offsets (slope -0.000); in the all-Huber solve one true block ends with
+  u > k, at m = 5 and at m = 50, against none in the clean solve.
+- Cause: the outlier copies the true loop closure between the same keyframes (39 and 244), so the tug-of-war pushes
+  the true closure itself past k; Huber then down-weights it too, by k/u, which falls as the offset grows, and the
+  graph gives way further. The influence prediction holds for the outlier's own pull; my criterion ignored the kernel
+  on the other blocks. Cauchy and Geman-McClure move the graph by millimetres or less, so their true closure stays
+  below k and their slopes match.
+- Full run (455 keyframes, six loop closures): R3 passes, Huber slope +0.01, every solve converged. The failure was
+  in the smoke graph only; the entry stays for the record.
+- Cost: further 40 minutes. Detectable before the run: partly, by asking which other blocks a 1 m shift pushes past k.
+
+## 2026-12-17 Warning in the second smoke run: LM's damping underflowed to zero, open
+
+- Symptom: `RuntimeWarning: invalid value encountered in scalar multiply` at `mu, nu = mu * nu, 2 * nu` in
+  slamkit/opt.py, during R3 (whose solves now get 5000 iterations).
+- Test (t_warn.py, R3 Huber at m = 5 m on the smoke graph, warnings raised as errors): every step is accepted, so
+  Nielsen's rule divides mu by 3 each time; mu is exactly 0 from iteration 671, a later rejected step multiplies 0 by
+  nu until nu overflows to inf, and 0 * inf = nan. The solve stopped after 1002 iterations, not converged.
+- Fix: mu is floored at 1e-20 mu_0 after every accepted step. No check changed. The warning test is rerun on the
+  fixed code, and the smoke run again.
+- Cost: 15 minutes. Detectable before the run: yes; the R3 trace in t_huber.py already showed mu at 1.9e-51.
+
+## 2026-12-17 G1b (post hoc) fails in the full run by slamkit's own stopping accuracy, open
+
+- Criterion (post hoc, written before it was run): exact gradient at GTSAM's answer above 1e-6, GTSAM's cost above
+  slamkit's, and slamkit LM started from GTSAM's answer within 1e-6 m of slamkit's answer.
+- Result (full run, 455 keyframes): gradient 2.1e-2 and costs 28.511033651 (GTSAM) against 28.511031595 hold;
+  the end points are 1.3e-6 m apart. Smoke: 5.6e-8 m, pass.
+- Test (t_g1b.py, t_g1b2.py): slamkit LM from dead reckoning stops after 13 iterations with an exact gradient of
+  3.4e-6; from GTSAM's answer it stops with 8.1e-10. Three Gauss-Newton steps from each bring both to 6e-10 and to
+  7.4e-13 m of each other, moving the first by 1.4e-6 m. The step LM could not take predicts a cost decrease of
+  9.8e-14 on a cost of 28.5, a few units of rounding: the gain-ratio test cannot tell it from zero, rejects it, raises
+  mu and stops. My 1e-6 m threshold was finer than an LM run on this cost can resolve.
+- What changed: nothing. G1b stays failed as written; the explanation of G1 (GTSAM stops where the exact gradient is
+  2.1e-2) is not affected.
+- Cost: 15 minutes. Detectable before the run: yes, by comparing the predicted decrease of the last step with the
+  rounding of the cost.
+
 ### Chapter 07 (cameras)
 
 # Chapter 07 ledger
