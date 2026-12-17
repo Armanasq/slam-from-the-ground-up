@@ -506,6 +506,7 @@ printed example, and uses it to find a clock offset inside a dataset's own files
 python -m pytest tests/test_eval.py      # Umeyama's printed example, brute-force yaw, and evo
 python chapters/02-scoring/validate.py --smoke
 python chapters/02-scoring/validate.py
+python chapters/02-scoring/exercise.py   # your functions, a few seconds
 ```
 
 The KITTI comparison needs the devkit source (`KITTI_DEVKIT` in `.env.local`); the script compiles the driver in
@@ -513,6 +514,17 @@ The KITTI comparison needs the devkit source (`KITTI_DEVKIT` in `.env.local`); t
 @sec-scoring-explorer, which no check reads. Status: {{< var ch02.status >}}. The checks marked "post hoc" in
 `results.json` were written after the failures above and are records of what the tests found, not pre-registered
 checks.
+
+`exercise.py` holds two functions with their bodies removed: the alignment of @eq-umeyama and the relative pose error
+of @eq-rpe. It scores the lab's damaged copies of KITTI 00 with them: the half-scale copy under SE(3) alignment
+({{< var ch02.s1_ate_se3_m >}} m in the book), the heading-drift copy ({{< var ch02.s2_ate_se3_m >}} m, and a one-frame
+RPE rotation equal to the injected 0.01° to within $10^{-9}$ rad, the bound of S2), and the copy with one pose 5 m off
+(ATE RMSE {{< var ch02.s5_rmse_m >}} m, median {{< var ch02.s5_median_m >}} m, and exactly two one-frame RPE
+translation errors above 1 m). On EuRoC it scores the Vicon marker poses before and after the lever-arm correction
+({{< var ch02.s6_ate_raw_mm >}} mm and {{< var ch02.s6_ate_cor_mm >}} mm). Each number is printed beside the book's;
+with `--reference` the script uses `slamkit.eval` and prints "all agree". A rotation deviation near $10^{-9}$ rad
+means the angle was taken with the arccos of the trace (@sec-scoring-disagree); ATE values far above the book's (207 m instead of
+97 m for the half-scale copy) mean a transposed $R$.
 
 ## Exercises
 
@@ -524,5 +536,7 @@ checks.
    scale freedom absorbed, and which number would you publish?
 4. Compute the one-frame RPE translation error of the 5 m outlier by hand and compare it with @fig-outlier
 5. Find the EuRoC clock offset with RPE instead of ATE. Does the minimum move, and why might it?
-6. In @sec-ate-rpe-by-hand, put the 0.1 rad turn before each step instead of after it. Which of the printed numbers
+6. Fill in `exercise.py` and run it until every row agrees. Then drop the matrix $S$ from your alignment: which
+   rows change on these trajectories, if any, and why?
+7. In @sec-ate-rpe-by-hand, put the 0.1 rad turn before each step instead of after it. Which of the printed numbers
    change, and to what?
