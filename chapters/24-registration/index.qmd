@@ -5,9 +5,9 @@
 ## Open checks in this chapter
 
 Status of this chapter's lab: {{< var ch24.status >}}. R1 and R6 failed in the smoke run and were traced to their
-causes by further tests before the full run. R1 was a bound I guessed for NDT. R6 was an uncertainty prediction that
+causes by further tests before the full run. R1 was a bound for NDT that was guessed, not derived. R6 was an uncertainty prediction that
 holds for the Gauss-Newton step and not for ICP as a whole; P6, a post hoc check written while looking for the
-cause, failed in the smoke run and passed narrowly in the full run. Both are taught in @sec-degeneracy and in the section on checking the implementation.
+cause, failed in the smoke run and passed narrowly in the full run. Both are taught in @sec-degeneracy and in @sec-registration-disagree.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -18,7 +18,13 @@ cause, failed in the smoke run and passed narrowly in the full run. Both are tau
 - measure the basin of convergence of a registration method instead of assuming one
 - read degeneracy from the point-to-plane Hessian and predict how far an estimate can slide
 - test from the data whether a LiDAR dataset is already motion-compensated
+- tell an error of the registration from an error of the ground truth it is scored against
 :::
+
+Prerequisites: @sec-umeyama-by-hand for the closed-form alignment this chapter reuses; @sec-frames for $T_{AB}$ and
+the KITTI calibration chain; @sec-batch-hand-gn for one Gauss-Newton step; @sec-lie for $\operatorname{Exp}$ and the
+cross-product matrix $[p]_\times$. If the SVD solution feels opaque, redo chapter 02's four-point example first:
+@sec-kabsch-by-hand below is the same calculation with the scale removed.
 
 ## What registration answers
 
@@ -60,8 +66,57 @@ when the points are many and well spread, because $\det W > 0$ there, which is t
 [@gao2021slam, pdf p. 187]; it fails on the few-point, near-symmetric sets that RANSAC feeds a solver.
 
 Gao also points out that with correspondences known the problem has a closed-form global answer, so the initial
-value can be chosen arbitrarily [@gao2021slam, pdf p. 186]. Everything that follows exists because LiDAR scans do
-not come with correspondences.
+value can be chosen arbitrarily [@gao2021slam, pdf p. 186]. Everything after the next example exists because LiDAR
+scans do not come with correspondences.
+
+### Three pairs by hand {#sec-kabsch-by-hand}
+
+Take the source points $p = (2, 0, 0), (-1, 2, 0), (-1, -2, 0)$, whose mean is zero, and the target points
+$q = (1, 4, 0), (-1, 1, 0), (3, 1, 0)$, which are the source turned by $90°$ about $z$ and moved by $(1, 2, 0)$.
+
+1. The means are $\mu_p = 0$ and $\mu_q = (1, 2, 0)$, so the centred targets are $(0, 2, 0), (-2, -1, 0), (2, -1, 0)$
+2. Three points always lie in a plane, so $\Sigma_{qp} = \tfrac13 \sum_i (q_i - \mu_q)(p_i - \mu_p)^\top$ has rank 2,
+   the case Barfoot lists as having a unique answer [@barfoot2026state, pdf p. 410]. For points in the $xy$ plane the
+   answer is a turn about $z$ by the angle $\theta$ that maximises $\operatorname{tr}(R^\top \Sigma_{qp})$, which is
+   $\theta = \operatorname{atan2}\big(\sum_i (p_i \times q_i)_z,\; \sum_i p_i \cdot q_i\big)$ on centred points
+3. Pair by pair, $(p \times q)_z = p_x q_y - p_y q_x$ is $4$, $1 + 4 = 5$ and $1 + 4 = 5$, a sum of 14; the dot
+   products are $0$, $2 - 2 = 0$ and $-2 + 2 = 0$. So $\theta = \operatorname{atan2}(14, 0) = 90°$
+4. $t = \mu_q - R\mu_p = (1, 2, 0)$, and every residual is zero
+
+Now move one target point by 0.3 m, $q_3 = (3, 1.3, 0)$. The target mean becomes $(1, 2.1, 0)$ and the centred
+targets $(0, 1.9, 0), (-2, -1.1, 0), (2, -0.8, 0)$. The cross products sum to $3.8 + 5.1 + 4.8 = 13.7$ and the dot
+products to $0 - 0.2 - 0.4 = -0.6$, so $\theta = 90° + \arctan(0.6/13.7) = 92.51°$ and $t = (1, 2.1, 0)$. One bad
+pair turned the whole answer by 2.5°.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+After the 0.3 m move, which of the three residuals is largest, and is the moved point's residual close to 0.3 m?
+:::
+
+`eval.umeyama` without scale is the solver that point-to-point ICP calls at every iteration:
+
+```python
+import numpy as np
+from slamkit import eval as ev
+np.set_printoptions(precision=4, suppress=True)
+
+P = np.array([[2.0, 0, 0], [-1, 2, 0], [-1, -2, 0]])
+Q = np.array([[1.0, 4, 0], [-1, 1, 0], [3, 1.3, 0]])            # q_3 moved by 0.3 m
+_, R, t = ev.umeyama(P, Q, with_scale=False)
+print("angle", np.degrees(np.arctan2(R[1, 0], R[0, 0])), "t", t)
+print("residuals", np.linalg.norm(Q - (P @ R.T + t), axis=1))
+```
+
+```text
+angle 92.50770172706625 t [1.  2.1 0. ]
+residuals [0.1314 0.0476 0.1191]
+```
+
+The code reproduces the hand angle and translation, and with $q_3 = (3, 1, 0)$ it returns $90°$ and zero residuals.
+The residuals are the lesson: least squares spreads the one bad pair over all three, and the largest residual sits on
+a point that was measured correctly. A residual cannot name the wrong correspondence, and ICP's association step
+makes wrong correspondences at every iteration.
 
 ## Three costs for the alignment step
 
@@ -162,17 +217,15 @@ $$
 w_i = \exp\!\left(-\tfrac12 (p_i' - \mu_i)^\top \Sigma_i^{-1} (p_i' - \mu_i)\right), \qquad M_i = \Sigma_i^{-1}.
 $$ {#eq-ndt-irls}
 
-This is my own choice of optimiser. I did not find an open copy of Biber and Straßer's paper [@biber2003ndt] and have
-not checked how the published method optimises the score. The NDT numbers
-below are for this implementation with 2 m cells.
+This optimiser is the course's choice. No open copy of Biber and Straßer's paper [@biber2003ndt] was found, so how
+the published method optimises the score was not checked, and the NDT numbers below are for this implementation with
+2 m cells.
 
 ## Checking the implementation
 
-Before KITTI pairs, two checks with answers known independently of the code.
-
-The first moves scan 0 ({{< var ch24.r1_points >}} points after a 1 m voxel grid) by a transform we choose, so that
+Two checks come before any KITTI pair, each with an answer known independently of the code. The first moves scan 0 ({{< var ch24.r1_points >}} points after a 1 m voxel grid) by a transform we choose, so that
 exact correspondences exist. Point-to-point, point-to-plane and GICP recover the transform to $10^{-14}$ m. NDT stops
-{{< var ch24.r1_ndt_cm >}} cm away, above the 2 cm bound I wrote before the run, so the check failed. A test found
+{{< var ch24.r1_ndt_cm >}} cm away, above the 2 cm bound written before the run, so the check failed. A test found
 why: with ten times the iterations the answer does not move, and the NDT score is lower at the answer
 ({{< var ch24.p1_score_res >}}) than at the true pose ({{< var ch24.p1_score_true >}}). The minimum of the NDT cost
 itself is displaced from the truth, because each point is scored against cell Gaussians and not against the surface
@@ -217,6 +270,33 @@ grid, targets 0.5 m. A pair counts as converged when its error is below 0.5 m an
 At one frame, point-to-plane has a median error of {{< var ch24.g1_p2pl_med_cm >}} cm and
 {{< var ch24.g1_p2pl_med_deg >}}°, inside the 10 cm and 0.2° written before the run. The failures at larger gaps
 are not inaccuracy; they are starts outside the basin (@fig-gaps).
+
+The module's entry point is `register`, which takes two `Cloud`s (points, k-d tree, PCA normals) and returns
+$T_{AB}$ with the last Hessian:
+
+```python
+from slamkit import datasets
+from slamkit import registration as rg
+
+TC, Tr = datasets.kitti_poses("00"), datasets.kitti_calib("00")["T_cam0_velo"]
+def cloud(i, voxel):
+    X = datasets.kitti_velodyne(i)[:, :3].astype(float)
+    return rg.Cloud(rg.voxel_downsample(X[np.linalg.norm(X, axis=1) > 2.5], voxel))
+tgt, src = cloud(1000, 0.5), cloud(1001, 1.0)
+T, info = rg.register(src, tgt, method="point_to_plane", max_dist=2.0)
+te, re = rg.pose_error(T, rg.kitti_velo_relative(TC, Tr, 1000, 1001))      # eq-kitti-velo
+lam, U = rg.translation_information(info["H"])                              # eq-schur
+print(f"{info['iterations']} iterations, {info['inliers']} pairs; error {100 * te:.1f} cm, {np.degrees(re):.3f} deg")
+print(f"lambda_min(S)/N = {lam[0] / info['inliers']:.3f} along {U[:, 0]}")
+```
+
+```text
+60 iterations, 2547 pairs; error 2.0 cm, 0.501 deg
+lambda_min(S)/N = 0.188 along [ 0.9996 -0.0269 -0.0025]
+```
+
+This pair is the one @sec-basin studies, and both numbers return there: the run stopped at the 60-iteration cap, and
+its half-degree rotation error is the shared minimum that every successful start reaches.
 
 ![Translation error of every pair against ground truth, by method and frame gap, from the identity. Points above the
 dashed line did not converge.](figures/pairs-gap.png){#fig-gaps}
@@ -274,7 +354,7 @@ are {{< var ch24.basin_point_to_plane_rate_pct >}} %, {{< var ch24.basin_point_t
 {{< var ch24.basin_fail_at_cap_pct >}} % stopped at the 60-iteration cap rather than at a wrong minimum, so part of
 each basin's edge is a budget, not a property of the cost.
 
-Three things in this plot are rarely stated. Yaw, not translation, sets the edge: a 20° yaw error moves a point 30 m
+Yaw, not translation, sets the edge: a 20° yaw error moves a point 30 m
 away by about 10 m, far beyond $d_{\max}$, while a 6 m translation moves every point by 6 m. The NDT basin is the
 smallest here, although the Handbook describes NDT's cost surface as smoother [@carlone2026handbook, pdf p. 246];
 with a single 2 m grid, a point more than one cell from its cell's mean sees nothing, and coarse-to-fine grids exist
@@ -328,8 +408,8 @@ $\lambda_{\min}/N$ is the share of the normals' weight that points along the wea
 ### Along KITTI 00
 
 The lab computes $\lambda_{\min}(S)/N$ at the ground-truth pose for every tenth frame
-({{< var ch24.deg_frames >}} pairs, gap 1). Before the run I declared a frame clearly degenerate if this falls below
-0.01. None does ({{< var ch24.deg_below_001 >}} frames). The median is {{< var ch24.deg_lmed >}}, the weakest frame is
+({{< var ch24.deg_frames >}} pairs, gap 1). The threshold declared before the run calls a frame clearly degenerate
+below 0.01. None does ({{< var ch24.deg_below_001 >}} frames). The median is {{< var ch24.deg_lmed >}}, the weakest frame is
 {{< var ch24.deg_fmin >}} with {{< var ch24.deg_lmin >}}, and its weakest direction in the Velodyne frame is
 ({{< var ch24.deg_umin >}}), along the road, as the corridor argument predicts (@fig-degeneracy). KITTI 00 is a
 residential area with parked cars, kerbs, gaps between houses and trees; even its weakest frame keeps a tenth of
@@ -398,6 +478,13 @@ seam, where a sweep starts, is tried at 0° (forward) and 180°. In the files ea
 {{< var ch24.order_first_az_deg >}}° and {{< var ch24.order_pos_steps_pct >}} % of steps between neighbours increase
 the azimuth, which is the storage order; it need not be the order of measurement.
 
+::: {.callout-tip appearance="simple"}
+## Predict before you look
+
+Sketch the residual against $\alpha$ from $-1$ to $2$ for raw scans and for compensated ones. Then mark where the
+curve of compensated scans moves after one sweep of skew is added to them.
+:::
+
 The lab registers {{< var ch24.skew_pairs >}} pairs five frames apart at a median speed of
 {{< var ch24.skew_speed >}} m/s, with both scans de-skewed by the same $\alpha$, and records the median
 point-to-plane residual (@fig-skew). The residual is smallest at $\alpha^* =$ {{< var ch24.skew_a180 >}} for a seam at
@@ -406,7 +493,7 @@ point-to-plane residual (@fig-skew). The residual is smallest at $\alpha^* =$ {{
 "{{< var ch24.skew_verdict >}}". The test has the power to see the alternative: after one sweep of skew is
 added to the same scans, $\alpha^*$ moves to {{< var ch24.skew_ainj >}}.
 
-An undecided verdict still rules some things out. If the scans were raw and the model of the sweep were right,
+The undecided verdict still rules out raw sweeps. If the scans were raw and the model of the sweep were right,
 $\alpha = 1$ would lower the residual; instead it raises it, by {{< var ch24.skew_res_a1_180_pct >}} % with the seam at
 180° and {{< var ch24.skew_res_a1_0_pct >}} % with the seam at 0°. So the scans are not raw sweeps that start at either
 of these azimuths. What the data cannot say is that they are compensated: the minimum of the mean curve is shallow, and
@@ -424,6 +511,49 @@ What skew does, at these speeds: with the reference at mid-sweep, one sweep of d
 still match each other. Applied to only one of them, which is what happens when a pipeline de-skews live scans and
 matches them against a map built from scans treated differently, the error becomes {{< var ch24.skew_g1_one_cm >}} cm.
 Consistency between the two scans matters more than the correction itself.
+
+## When your numbers disagree {#sec-registration-disagree}
+
+A registration error has three suspects: the expectation, the estimator and the reference. Test the cheapest first,
+and test the reference before the estimator, because it is the one nobody thinks to suspect. Each failure of this
+chapter was traced that way.
+
+The answer misses a known transform by a little, and more iterations do not move it (R1). Before calling it a bug,
+evaluate the cost at the true answer. NDT scored {{< var ch24.p1_score_true >}} at the true pose and
+{{< var ch24.p1_score_res >}} at its own result, so the solver had found the minimum of its cost and the minimum
+itself sits {{< var ch24.r1_ndt_cm >}} cm from the truth. A displaced minimum is a property of the cost; a bound on it
+has to come from a derivation, and this one was a guess.
+
+A predicted spread is too small by a factor of two (R6). Split the algorithm into its steps and measure the spread
+after each. With the associations held fixed, the measured spread matched @eq-crlb (ratio {{< var ch24.p6b_ratio >}});
+with re-association it was {{< var ch24.crlb_ratio >}}. A larger effective noise alone did not settle it (P6 passed
+in one run and failed in the other), so the cause is the step that the formula leaves out, not the noise level.
+
+A pair you expected to be easy lands decimetres from the ground truth from every start (the exercise below, scans 1
+and 2 against scan 0, {{< var ch24.ex_g1_terr_m >}} m and {{< var ch24.ex_g2_terr_m >}} m against a median of
+{{< var ch24.g1_p2pl_med_cm >}} cm). Look at the reference's own motion before the estimator's. Over frames 0 to 13
+of sequence 00 the ground truth moves at a constant speed and turn rate, steadier than almost anywhere else in the
+sequence; a constant-velocity stretch is what an interpolated or smoothed reference looks like. Then bring in a
+second sensor that shares no data with the first: a stereo visual odometry from the cameras alone, checked first on
+frames where the ground truth varies, agrees with ICP to a few centimetres on frames 0 to 13, and both see the car
+still accelerating. Only then rule out the estimator's own suspects one test each: the Velodyne frame conversion,
+the preprocessing, motion distortion. None moved the answer by more than a few centimetres, so the error is in the
+reference, and the ledger has the numbers.
+
+All successful starts share a minimum half a degree off the reference (@sec-basin). The same two tests give the
+opposite verdict here. The visual odometry agrees with the ground truth on this pair, and the offset moves when the
+settings change: run the call site after @tbl-gaps again with `max_dist=0.5` and the rotation error roughly halves
+(the ledger has the values for other voxel sizes and $d_{\max}$). An offset that follows the method's settings belongs to the method.
+
+## Where this stops
+
+Every result here assumes a start inside the basin. At a loop closure the odometry's guess is off by metres
+({{< var ch25.loop_offset_m >}} m in the median on chapter 25's stretch), at the edge of or beyond the basins above, so @sec-lidar-2d searches a whole
+window with a correlative matcher before any local refinement. The second assumption to fail is that a scan is a
+snapshot; @sec-lidar-3d de-skews it with the odometry's own motion and registers it to a map rather than to one other
+scan. Besl and McKay prove that ICP converges to a local minimum and say the region of attraction is hard to
+characterise [@besl1992method, pdf pp. 6, 8]; this chapter measures that region on KITTI for four costs, and shows
+that its smallest meaningful threshold is set by the bias of the cost and by the reference it is scored against.
 
 ## Lab
 
@@ -465,11 +595,7 @@ book's: {{< var ch24.ex_g1_terr_m >}} m and {{< var ch24.ex_g1_rerr_deg >}}° fo
 {{< var ch24.ex_g2_terr_m >}} m and {{< var ch24.ex_g2_rerr_deg >}}° for scan 2, to 1 mm and 0.001°. A sign error in
 the Jacobian usually diverges within a few iterations; a missing $d_{\max}$ usually converges to a worse answer.
 These two scans have larger errors than the median gap-1 pair ({{< var ch24.g1_p2pl_med_cm >}} cm), and the error is
-in the reference, not in your ICP. Over the first frames of sequence 00 the ground-truth poses move at a constant speed
-and turn rate, steadier than almost anywhere else in the sequence, while ICP and a stereo visual odometry built only
-from the cameras agree with each other that the car is still accelerating. The test that showed it is in the ledger.
-A reference is a measurement too; chapter 02 checked the scorer, and this is a case where the ground truth needs
-checking as well.
+in the reference, not in your ICP (@sec-registration-disagree).
 
 ## Exercises
 
