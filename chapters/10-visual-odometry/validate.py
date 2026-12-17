@@ -636,12 +636,11 @@ R.data("vo_traj", {"traj": traj, "seg": segc})
 if not SMOKE:
     from matplotlib.animation import FFMpegWriter
     tr = RES["st_main"]["trace"]
-    (HERE / "media").mkdir(exist_ok=True)
     f = plt.figure(figsize=(8, 4.2), dpi=100)
     a0 = f.add_axes([0.02, 0.45, 0.96, 0.53]); a1 = f.add_axes([0.08, 0.07, 0.9, 0.33])
     w = FFMpegWriter(fps=10, bitrate=1200)
     gx, gz = TG[V0:V1_, 0, 3], TG[V0:V1_, 2, 3]
-    with w.saving(f, str(HERE / "media" / "vo-kitti.mp4"), dpi=100):
+    with w.saving(f, str(R.out("media") / "vo-kitti.mp4"), dpi=100):
         for j, i in enumerate(range(V0, V1_)):
             a0.clear(); a1.clear()
             a0.imshow(cv2.imread(str(KD / "image_0" / f"{i:06d}.png"), 0), cmap="gray"); a0.axis("off")

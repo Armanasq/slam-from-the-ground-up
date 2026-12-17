@@ -443,7 +443,7 @@ if True:                                                # the video is made in t
     rng_meas = np.linalg.norm(truth[:, None] - beacons[None], axis=2) + gv.normal(0, 0.3, (steps, 2))
     init = gv.uniform(-10, 10, (Nv, 2))
     sets = {"resampled": [init.copy(), np.full(Nv, 1.0 / Nv)], "never resampled": [init.copy(), np.full(Nv, 1.0 / Nv)]}
-    (media := HERE / "media").mkdir(exist_ok=True)
+    media = R.out("media")
     fig, axs = plt.subplots(1, 2, figsize=(8, 4.2))
     writer = FFMpegWriter(fps=4, metadata={"title": "particle filter, range to two beacons"})
     ess_log = {k: [] for k in sets}

@@ -828,7 +828,7 @@ R.data("ekfslam-frames", {"L": np.round(L_MAIN, 3).tolist(), "x": np.round(sim0[
 
 if not SMOKE:
     from matplotlib.animation import FFMpegWriter
-    (media := HERE / "media").mkdir(exist_ok=True)
+    media = R.out("media")
     P_, par = ff["poses"], ff["parent"]
     fig, a_ = plt.subplots(figsize=(6.0, 6.0))
     writer = FFMpegWriter(fps=8, metadata={"title": "FastSLAM 1.0: particle lineages"})

@@ -388,10 +388,9 @@ if __name__ == "__main__":
     snaps = runs["lo"]["snaps"]
     if snaps:
         from matplotlib.animation import FFMpegWriter
-        (HERE / "media").mkdir(exist_ok=True)
         f, ax = plt.subplots(figsize=(6, 6))
         w = FFMpegWriter(fps=8, bitrate=900)
-        with w.saving(f, str(HERE / "media" / "local-map.mp4"), dpi=110):
+        with w.saving(f, str(R.out("media") / "local-map.mp4"), dpi=110):
             for i, M, Sc, c, nmap in snaps:
                 ax.clear()
                 ax.scatter(M[:, 0], M[:, 1], s=0.2, c="#9a9a9a")

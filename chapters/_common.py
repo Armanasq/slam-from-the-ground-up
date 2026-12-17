@@ -45,8 +45,14 @@ class Results:
 
     def __init__(self, script):
         self.dir = Path(script).resolve().parent
-        (self.dir / "figures").mkdir(exist_ok=True)
         self.values, self.checks = {}, []
+
+    def out(self, sub):
+        """Folder for figures, data or media. A smoke run writes to smoke/<sub>, so it never overwrites what the full run
+        made and the book shows (chapter 35's page showed smoke figures until this existed)."""
+        d = self.dir / ("smoke" if SMOKE else ".") / sub
+        d.mkdir(parents=True, exist_ok=True)
+        return d
 
     def __setitem__(self, k, v):
         self.values[k] = v
@@ -57,11 +63,10 @@ class Results:
 
     def data(self, name, obj):
         """Small JSON for an interactive (OJS) figure: chapters/NN-*/data/<name>.json, loaded with FileAttachment."""
-        d = self.dir / "data"; d.mkdir(exist_ok=True)
-        (d / f"{name}.json").write_text(json.dumps(obj, separators=(",", ":")))
+        (self.out("data") / f"{name}.json").write_text(json.dumps(obj, separators=(",", ":")))
 
     def fig(self, f, name):
-        f.savefig(self.dir / "figures" / f"{name}.png")
+        f.savefig(self.out("figures") / f"{name}.png")
         plt.close(f)
 
     def write(self):

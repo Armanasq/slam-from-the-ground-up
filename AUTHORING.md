@@ -135,7 +135,8 @@ see; the rules apply to the rest.
 
 Start from chapter 02's script. The checks are written in the script before the first run, each with an independent
 known answer. `--smoke` runs the same code on the same data with fewer frames (never fewer runs of a statistic) and
-writes `results.smoke.json`. Run the smoke first; a smoke FAIL stops the work until a test finds its cause. A full-run
+writes `results.smoke.json`; its figures, data and media go to `smoke/`. Write every output through
+`R.fig`, `R.data` or `R.out("media")`, never to a path of your own, so a smoke run cannot overwrite what the book shows. Run the smoke first; a smoke FAIL stops the work until a test finds its cause. A full-run
 FAIL is never fixed by changing the check or the threshold: it stays in `results.json`, gets an entry in `ledger.md`,
 and the chapter shows it. A check added after seeing results is labelled `(post hoc)` in its name. Warnings during a
 run (NaN, overflow, dtype, convergence) are findings: investigate them.

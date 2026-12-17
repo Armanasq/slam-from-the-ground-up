@@ -803,14 +803,13 @@ R.fig(f, "basin")
 
 # ---------------- video: odometry and pose-graph grids built scan by scan ----------------
 from matplotlib.animation import FFMpegWriter
-(HERE / "media").mkdir(exist_ok=True)
 vidx = gidx[::2]
 fig, axv = plt.subplots(1, 2, figsize=(10, 5))
 writer = FFMpegWriter(fps=8, metadata={"title": "2D occupancy grids of KITTI 00, odometry and pose graph"})
 xlv = (GT[:, 0].min() - 30, GT[:, 0].max() + 30)
 ylv = (GT[:, 1].min() - 30, GT[:, 1].max() + 30)
 gv = {k: gd.Grid(*box, GRES) for k in ("odo", "pg")}
-with writer.saving(fig, str(HERE / "media" / "grid-building.mp4"), dpi=70):
+with writer.saving(fig, str(R.out("media") / "grid-building.mp4"), dpi=70):
     for n, k in enumerate(vidx):
         for name, poses in (("odo", ODO), ("pg", PG)):
             gv[name].integrate(poses[k], scan(frames[k]))
