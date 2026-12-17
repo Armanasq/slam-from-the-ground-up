@@ -683,11 +683,10 @@ R.fig(f, "gnc")
 
 from matplotlib.animation import FFMpegWriter
 from matplotlib.collections import LineCollection
-(R.dir / "media").mkdir(exist_ok=True)
 fig, ax = plt.subplots(figsize=(6, 6))
 writer = FFMpegWriter(fps=3, bitrate=900)
 I_, J_ = np.array([q[0] for q in allm[nom:]]), np.array([q[1] for q in allm[nom:]])
-with writer.saving(fig, str(R.dir / "media" / "gnc.mp4"), dpi=100):
+with writer.saving(fig, str(R.out("media") / "gnc.mp4"), dpi=100):
     for k, (X, w) in enumerate(zip(hgn["X"], hgn["w"])):
         ax.clear()
         P = X[:, :2, 2]

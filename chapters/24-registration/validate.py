@@ -469,7 +469,6 @@ T0v = pose.make_T(pose.euler_zyx_to_R(np.radians(15), 0, 0), [2.0 * np.cos(1.0),
 rg.register(bsrc, btgt, T0v, "point_to_plane", MAXD, history=hist)
 R["video_iters"] = len(hist) - 1
 R["video_err_m"] = f"{rg.pose_error(hist[-1], BT)[0]:.3f}"
-(HERE / "media").mkdir(exist_ok=True)
 keep_t = (np.abs(btgt.P[:, :2]).max(1) < 40) & (btgt.P[:, 2] > -1.3)
 keep_s = (np.abs(bsrc.P[:, :2]).max(1) < 40) & (bsrc.P[:, 2] > -1.3)
 
@@ -488,7 +487,7 @@ def draw(a, T, k, ylabel=True):
 
 fig, a = plt.subplots(figsize=(6, 6))
 writer = FFMpegWriter(fps=3, metadata={"title": "point-to-plane ICP on KITTI 00, scans 1000 and 1001"})
-with writer.saving(fig, str(HERE / "media" / "icp-iterations.mp4"), dpi=90):
+with writer.saving(fig, str(R.out("media") / "icp-iterations.mp4"), dpi=90):
     for k, T in enumerate(hist):
         draw(a, T, k)
         writer.grab_frame()

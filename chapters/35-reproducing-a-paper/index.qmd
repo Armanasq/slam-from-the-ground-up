@@ -18,6 +18,11 @@ Status of this chapter's lab: {{< var ch35.status >}}. The smoke run also left c
 - write a reproduction report that names the cause of every mismatch, and say what a reader should believe
 :::
 
+Prerequisites: ATE, pairing by time and the three alignments of @sec-scoring, in particular what SE(3) and Sim(3)
+remove (@sec-umeyama-by-hand) and the Vicon clock offset of @sec-euroc-clock, which this chapter tests again; the IMU
+preintegration of @sec-preint, which ORB-SLAM3 runs between frames. If the alignments are shaky, redo the four-point example of @sec-umeyama-by-hand before @sec-yaw-trap. The
+statistics needed are a median and the binomial distribution with $p = 1/2$; @sec-repro-median-hand works them out.
+
 ## A number is the end of a pipeline
 
 A row of a results table looks like a property of a method. It is the last output of a pipeline with many settings:
@@ -57,8 +62,6 @@ chooses to show:
 | Hardware | Intel Core i7-7700, 3.6 GHz, 32 GB, CPU only (pdf p. 11) | Operating system, compiler, library versions |
 | Failure condition | Low-texture scenes are the main failure case (pdf p. 15); after 5 s without visual tracking a new map is started (pdf p. 8); BASALT could not finish V2_03, where frames of one camera are missing (pdf p. 11) | Which map the saved trajectory contains when there is more than one |
 
-Two entries deserve a closer look before any code runs.
-
 The alignment is SE(3) for the visual-inertial runs. [Chapter 02](../02-scoring/index.qmd) argued that a camera with
 an IMU observes roll and pitch, so only yaw and translation should be removed. SE(3) removes two more degrees of freedom and
 can only lower the error. The paper's choice is stated plainly, so the reproduction uses it, and the lab also reports
@@ -72,8 +75,8 @@ the published system.
 
 ## What the code says that the paper does not
 
-Reading the authors' code is part of reading the paper. Four things in ORB-SLAM3 V1.0 (commit 4452a3c) change how
-the number should be read.
+Four things in the code of ORB-SLAM3 V1.0 (commit 4452a3c) change how the number should be read, none of
+them given in the paper.
 
 The saved trajectory holds only one map. `System::SaveTrajectoryEuRoC` finds the map with the most keyframes and
 writes every frame whose reference keyframe belongs to it, skipping frames marked lost. If a run loses tracking and
@@ -98,8 +101,8 @@ help text says 10 ms. Its ground-truth file `evaluation/Ground_truth/EuRoC_imu/V
 
 ## Getting the code to run
 
-The authors' build did not work on this machine, and the way it failed is worth knowing, because the same thing will
-happen to any reader with a current Linux. The copy of the repository on disk had never been built: its `lib/` was
+The authors' build did not work on this machine, whose g++ 11 compiles C++17 unless told otherwise, and any
+compiler with that default fails the same way. The copy of the repository on disk had never been built: its `lib/` was
 empty. Run unchanged on a copy, the authors' `build.sh` stopped in a Pangolin 0.9.3 header that needs C++14, because
 ORB-SLAM3's `CMakeLists.txt` forces C++11. Compiling as C++17 failed in `LoopClosing.cc`, which increments a `bool`.
 Compiling ORB-SLAM3 as C++14 built, and every run then aborted at the first map with "double free or corruption".
@@ -131,6 +134,30 @@ one-minute load average during the runs had a median of {{< var ch35.load_1min_m
 For a few minutes near the end of the
 stereo-inertial set, the smoke runs of the other two modes ran beside them. The paper used a 4-core desktop, and
 says nothing about what else ran on it.
+
+Each run is one call of the authors' binary in its own folder, with its output and a record of how it was made:
+
+```{.python filename="chapters/35-reproducing-a-paper/run_orbslam3.py"}
+        cmd = [str(binary), str(orb / "Vocabulary" / "ORBvoc.txt"), str(settings), str(euroc / seq), str(times), "traj"]
+        t0 = time.time()
+        with open(d / "log.txt", "w") as log:
+            p = subprocess.run(cmd, cwd=d, stdout=log, stderr=subprocess.STDOUT)
+        meta.write_text(json.dumps({"exit": p.returncode, "wall_s": round(time.time() - t0, 1), "cmd": cmd,
+                                    "commit": commit, "cpu": cpu, "host": platform.node(), "jobs": a.jobs,
+                                    "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0))}, indent=1))
+```
+
+For one stereo-inertial run of V2_02 the command is, from inside the run folder,
+
+```bash
+$ORBSLAM3_DIR/Examples/Stereo-Inertial/stereo_inertial_euroc $ORBSLAM3_DIR/Vocabulary/ORBvoc.txt \
+    $ORBSLAM3_DIR/Examples/Stereo-Inertial/EuRoC.yaml $SLAM_EUROC/V2_02_medium \
+    $ORBSLAM3_DIR/Examples/Stereo-Inertial/EuRoC_TimeStamps/V202.txt traj
+```
+
+and it leaves `f_traj.txt` (every tracked frame) and `kf_traj.txt` (keyframes) in that folder. The last argument is
+the suffix of those names. `meta.json` holds the commit, the processor, the host, the number of runs sharing the
+machine and the start time, which is what @sec-repro-disagree needed when one sequence did not reproduce.
 
 The smoke test came first: the same binary and settings, 10 runs on the first 600 frames of V2_01, scored by the same
 `validate.py`. Its criteria were written before the first run. The first attempt failed outright (every run
@@ -197,6 +224,14 @@ spacing.](figures/clock-scan.png){#fig-clock}
 
 ### The alignment the file allows {#sec-yaw-trap}
 
+::: {.callout-tip appearance="simple"}
+## Predict before you read on
+
+The first pose in `f_traj.txt` is the identity, and the EuRoC body frame is not level. Predict whether aligning the
+median V2_02 run with yaw and translation only, as chapter 02 recommends for a camera with an IMU, scores near its
+SE(3) number or far above it, and by roughly what factor.
+:::
+
 The paper's SE(3) alignment for stereo-inertial runs turns out to be forced by the file, not only chosen.
 Aligned with yaw and translation alone, as chapter 02 recommends for a camera with an IMU, the median V2_02 run
 scores {{< var ch35.si_v202_med_yaw_mm >}} mm instead of {{< var ch35.si_v202_median_mm >}} mm. Nothing is wrong with
@@ -234,6 +269,65 @@ before the first run: the paper's value must lie inside the range of our runs, a
 factor 1.5 of it. With 10 runs, the chance that all of them fall on one side of their own true median is 0.2 %, so a
 paper value outside the range is evidence of a different distribution; the factor asks whether the difference
 matters.
+
+### What ten runs can resolve, by hand {#sec-repro-median-hand}
+
+The rule rests on one fact about medians that needs no assumption about how ATE is distributed. Sort the $n$ runs,
+$x_{(1)} \le \dots \le x_{(n)}$. If the runs are independent draws from one distribution, each lies below its true
+median $m$ with probability one half, so the number below $m$ is binomial with $p = 1/2$. The interval
+$[x_{(k)}, x_{(n+1-k)}]$ misses $m$ only when fewer than $k$ runs fall on one side of $m$, so it covers $m$ with
+probability
+
+$$
+P_k = 1 - 2 \sum_{j=0}^{k-1} \binom{n}{j} 2^{-n} .
+$$ {#eq-repro-median-ci}
+
+For $n = 10$, the range ($k = 1$) covers with $1 - 2/1024 = 0.998$, the second smallest to the second largest run
+($k = 2$) with $1 - 2\,(1 + 10)/1024 = 0.979$, and the third to the eighth with $1 - 2\,(1 + 10 + 45)/1024 = 0.891$.
+For $n = 5$ the range covers with $1 - 2/32 = 0.938$, and the next interval with only $1 - 2\,(1 + 5)/32 = 0.625$.
+`1 - 2 * sum(comb(n, j) for j in range(k)) / 2 ** n` prints 0.9980, 0.9785, 0.8906 and 0.9375 for these cases, and
+`repro.verdict` applies $k = 1$.
+
+Two consequences follow before any table is read. With five runs, a paper value that is the true median of our runs
+still falls outside their range one time in sixteen, so the five-run verdicts below are stricter than the ten-run
+ones. And the factor condition is only as sharp as the interval around our median: on a sequence where the second
+smallest and second largest runs are far apart, ten runs cannot say whether the true median is within a factor 1.5
+of anything.
+
+`slamkit.repro` scores one file and applies the rule to a list of runs:
+
+```python
+import json
+from pathlib import Path
+from slamkit import datasets, repro
+
+here = Path("chapters/35-reproducing-a-paper")
+t_gt, T_gt, _ = datasets.euroc_groundtruth("V2_02_medium")
+t, T = repro.read_orbslam3_euroc(here / "data" / "orbslam3_si_V2_02.txt")
+s = repro.score(t_gt, T_gt, t, T, mode="se3", max_dt=0.01)
+print(f"V2_02 run {len(t)} rows: {s['pairs']} pairs, ATE {s['ate']:.6f} m, Sim(3) scale {s['scale']:.6f}")
+
+runs = json.loads((here / "results.json").read_text())["values"]["si_v203_runs_mm"]
+print(repro.verdict(24.0, [float(x) for x in runs.split(",")]))
+```
+
+```text
+V2_02 run 2276 rows: 2262 pairs, ATE 0.013668 m, Sim(3) scale 1.001990
+{'median': 37.1, 'min': 18.8, 'max': 258.6, 'inside': True, 'close': False, 'reproduced': False}
+```
+
+The second line is the V2_03 verdict of @tbl-verdict, computed from the ten ATEs in @tbl-runs. The fourteen rows
+of the file that do not pair are its last frames, after the ground truth ends.
+
+### The verdict
+
+::: {.callout-tip appearance="simple"}
+## Predict before you read the table
+
+V2_03 is the sequence EuRoC calls difficult, and its runs spread the widest. Predict which condition of the rule it
+fails, the range or the factor, and whether the second smallest and second largest of its ten runs include the
+paper's 24 mm.
+:::
 
 ![RMS ATE of every run after SE(3) alignment, against the value in Table II (dashed). The solid tick is our median.
 Stereo-inertial has 10 runs per sequence, the other two modes 5.](figures/per-run-ate.png){#fig-per-run}
@@ -276,7 +370,11 @@ come in the first 30 s.](figures/overlay.png){#fig-overlay}
 
 V2_03 does not reproduce: our median is {{< var ch35.si_v203_ratio >}} times the paper's 24 mm, just past the
 factor 1.5. The paper's value is inside our range, but the range runs from {{< var ch35.si_v203_min_mm >}}
-to {{< var ch35.si_v203_max_mm >}} mm, and that width is itself a finding. Three causes were tested.
+to {{< var ch35.si_v203_max_mm >}} mm, and that width is itself a finding. By @eq-repro-median-ci, the 97.9 % interval for the true median runs from
+the second smallest to the second largest run in @tbl-runs, and it holds both 24 mm and values more than twice that.
+The ratio of {{< var ch35.si_v203_ratio >}} is a sample median's, with an uncertainty wider than the factor it is
+compared with; the rule, written before the runs, still reads it as not reproduced, and the chapter keeps that
+verdict. Three causes were tested.
 
 The two worst runs went wrong early: their largest errors come within the first 15 s (@tbl-runs). The damage stays
 in the map. With the first 15 s of every run left out of the score, the runs
@@ -335,8 +433,6 @@ computing rotation errors from that file would not be.
 
 ## Reproduction report
 
-This is the report a reader would file, in the order a reader of the paper needs it.
-
 What was reproduced. With the authors' V1.0 code, their settings files and timestamp files, their alignment and
 their ground truth, the stereo-inertial accuracy on V2_01 and V2_02 matches Table II under a rule written before
 the runs, and so does the scale error on all three sequences. The scorer agrees with evo
@@ -360,6 +456,75 @@ our {{< var ch35.si_v203_n >}} runs scored more than twice the paper's value, an
 [@campos2021orbslam3, pdf p. 11]). Differences of a few millimetres between systems in Table II are below what this
 protocol can resolve: the alignment choice alone moves the V2_02 keyframes from {{< var ch35.kf_v202_se3_mm >}}
 to {{< var ch35.kf_v202_yaw_mm >}} mm, and the ground-truth choice moves V2_01 by {{< var ch35.v1_shift_mm >}} mm.
+
+## When your numbers disagree {#sec-repro-disagree}
+
+In a reproduction a disagreement is the normal outcome, and the method this chapter used for it has three parts: fix
+everything that can be fixed before the first run, vary one thing at a time after a disagreement, and record enough
+with every run that the variation can be chosen later without rerunning blind.
+
+### Fix before the first run
+
+Each item is written down with its value before any run is scored. The reason given is the failure in this chapter
+that the item caught or would have prevented.
+
+- What is inherited: whether the build exists and whether an earlier result is real. A tree with an empty `lib/` and
+  a KITTI `result.json` with the same rotation at every pose were on disk as finished work (`ledger.md`, entry 1)
+- The code: the commit and its date against the paper's, because V1.0 came eight months after the paper with a
+  changelog of fixes
+- The build: the language standard of every library linked into the program, because g2o as C++17 and ORB-SLAM3 as
+  C++14 allocated and freed one object under two rules and aborted every run
+- The inputs: settings, timestamp and ground-truth files, each from the authors' tree, because V2_03 has two
+  timestamp files and the repository's left-camera ground truth pairs a camera position with a world-to-camera
+  rotation (G2)
+- The scorer: pairing tolerance, alignment, the frame the file is written in and the treatment of repeated rows, each
+  checked against an independent scorer, because evo and `slamkit` differed by up to {{< var ch35.e1_max_diff_m >}} m
+  until the repeated rows were found (E1)
+- The failure rule: which runs count as failed, because the file keeps only the largest map and starts after the
+  initialisation wait, so an ATE over the file can be an ATE over part of the sequence without any warning
+- The verdict rule and the number of runs, from @eq-repro-median-ci, because five runs and ten runs make different
+  promises
+
+### Vary one thing at a time
+
+Every run "fails" a coverage rule (RS, smoke). Find the first and last frame each file holds and count what is
+missing between them. The files were complete from one frame on; the gap was the initialisation wait of
+{{< var ch35.si_v201_wait_s >}} s, a large share of a 30 s smoke prefix and a small one of the whole sequence. The rule
+stayed, and a post hoc check recorded the finding.
+
+An alignment that should be the right one makes the error far larger
+({{< var ch35.si_v202_med_yaw_mm >}} mm against {{< var ch35.si_v202_median_mm >}} mm on V2_02; P-YAW). Compare the alignment's rotation with
+the ground truth's attitude at the first frame. A tilt equal to the body's tilt means the file is not in a gravity
+frame, and the 4-DoF alignment cannot work on it (@sec-yaw-trap).
+
+Two scorers disagree on some files only (E1). Find what those files share before reading either scorer's code: all
+were stereo, and all had timestamps that did not increase (F1). With the repeated rows dropped, the scorers agree to
+{{< var ch35.e1_dedup_max_diff_m >}} m.
+
+One sequence misses the paper while its neighbours match (V2_03). Split the error by time first: scoring without the
+first 15 s moves the median only to {{< var ch35.si_v203_mature_median_mm >}} mm, so the start explains the tail and
+not the median. Then change one condition the paper leaves open, with the rule for the new runs written before they
+run: five runs one at a time gave a median of {{< var ch35.d1_median_mm >}} mm. That points at machine load without
+proving it (one-sided p = {{< var ch35.d1_mw_p >}}, from a test chosen after the result). The causes not tested stay
+in the report by name: the code version, the second timestamp file, the machine.
+
+### Record with every run
+
+The command, the commit, the processor and host, the number of runs sharing the machine, the start time, the exit
+code and the wall time go into each run's `meta.json`, and the program's own output into `log.txt`; the machine's
+one-minute load was logged beside the runs. Without the load record, the five serial runs would have had no hypothesis to test. Without
+the logs, the "not enough acceleration" lines that explained RS and the "Fail to track local map" lines that
+explained F1 would have had to be found by running again.
+
+## Where this stops {#sec-repro-stops}
+
+The assumption that breaks first is that the runs are independent draws from one distribution, the premise of
+@eq-repro-median-ci and of the paper's median of ten. Runs three at a time on a shared machine and runs one at a time
+gave different V2_03 medians, so the load on the machine is part of what is being sampled, and neither the paper nor
+this chapter controlled it. No later chapter relaxes it: that needs a machine with nothing else on it and the load
+reported with the result. The closest source read for this chapter is the ORB-SLAM3 paper itself, which reports the median of ten
+executions per sequence and shows their spread only as colours in its Fig. 4 [@campos2021orbslam3, pdf p. 11]. This chapter reports every run, names the protocol items that the paper and the code leave open, and
+measures which of them move the number by more than the differences Table II ranks.
 
 ## Lab
 

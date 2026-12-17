@@ -776,7 +776,7 @@ R.data("surface", {
 
 if not SMOKE:
     from matplotlib.animation import FFMpegWriter
-    (media := HERE / "media").mkdir(exist_ok=True)
+    media = R.out("media")
     fig, a_ = plt.subplots(figsize=(6.4, 5.2))
     writer = FFMpegWriter(fps=2, metadata={"title": "Gauss-Newton and Levenberg-Marquardt steps"})
     nfr = min(max(len(path_gn), len(path_lm)), 30) + 3     # 30 iterations show both; GN's tail adds nothing

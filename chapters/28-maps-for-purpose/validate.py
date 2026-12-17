@@ -636,13 +636,12 @@ R.fig(f, "iou-memory")
 
 # Video: the ground-truth map being built, top view
 from matplotlib.animation import FFMpegWriter
-(HERE / "media").mkdir(exist_ok=True)
 fv, av = plt.subplots(figsize=(6.4, 6.4))
 im = av.imshow(np.zeros((10, 10)), origin="lower", extent=EXT, cmap=CM, vmin=0, vmax=2, interpolation="nearest")
 pt, = av.plot([], [], marker="o", color=C[1], ms=5)
 av.set_aspect("equal"); av.set_xlabel("x (m)"); av.set_ylabel("y (m)")
 writer = FFMpegWriter(fps=12, bitrate=1500)
-with writer.saving(fv, str(HERE / "media" / "map-building.mp4"), dpi=100):
+with writer.saving(fv, str(R.out("media") / "map-building.mp4"), dpi=100):
     def snap(m, n, k):
         if n % (1 if SMOKE else 2) == 0:
             im.set_data(top_view(m, V0, EXT))

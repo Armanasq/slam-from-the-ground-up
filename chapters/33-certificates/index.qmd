@@ -2,10 +2,12 @@
 # Initialisation, global optimality and certificates {#sec-certify}
 
 ::: {.callout-warning appearance="simple"}
-Checks: {{< var ch33.status >}}. See the lab section (@sec-certify-lab) and `ledger.md`. Each failure has a test that
-found its cause. G1: GTSAM's chordal initialiser anchors the first rotation softly, which on an inconsistent graph is
+## Open checks in this chapter
+
+Checks: {{< var ch33.status >}}. Each failure has a test that found its cause, in `ledger.md` and in
+@sec-certify-disagree. G1: GTSAM's chordal initialiser anchors the first rotation softly, which on an inconsistent graph is
 a different estimator (@sec-certify-chordal). K1: the gap of SE-Sync's rounded estimate on the cube depends on how
-many loop closures the cube has, which the paper does not specify (@sec-certify-lab). H1: the maximum-likelihood
+many loop closures the cube has, which the paper does not specify (@sec-certify-sweep). H1: the maximum-likelihood
 estimate does not reach the Cramér-Rao bound at intel's own noise level; it does at a tenth of it
 (@sec-certify-accuracy). The post hoc checks K1b and H1b test those explanations. The failed checks stay failed until
 the course owner decides on them.
@@ -28,12 +30,18 @@ the course owner decides on them.
   the graph's real noise level
 :::
 
+Prerequisites: Gauss-Newton and Levenberg-Marquardt on pose graphs (@sec-batch-estimation, @sec-damping) and where
+they fail (@sec-gn-fails); the g2o benchmarks and SE-Sync's objective from @sec-graph-pose; holding pose 0 to remove
+the gauge (@sec-graph-gauge); rotation matrices and their projection from @sec-lie; NEES and its band
+(@sec-nees-hand) for the last section. The chapter also uses Lagrange multipliers for an equality constraint and the
+fact that $\operatorname{tr}(SZ) \ge \lambda_{\min}(S)\operatorname{tr}Z$ for positive semidefinite $Z$; if the
+multipliers are shaky, the three-pose example of @sec-certify-hand computes them by hand before the general code.
+
 @sec-batch-estimation and @sec-graph-factor-graphs solved pose graphs with Gauss-Newton and Levenberg-Marquardt. Both
-are local methods: they go downhill from where they start and stop where the gradient vanishes. Rotations make the
-cost non-convex, so "where the gradient vanishes" can be the wrong place. This chapter is about the two things a
-back end can do about that. It can start close to the answer, which is what the chordal initialisation does, and it
-can check afterwards whether the answer it found is the global optimum, which is what a certificate does. The second
-is the stronger guarantee, and it costs one sparse eigenvalue computation. The code is `slamkit/certify.py`, built on
+go downhill from where they start and stop where the gradient vanishes, and because rotations make the cost
+non-convex, that point can be the wrong one. A back end can do two things about it: start close to the answer, which
+is what the chordal initialisation does, and check afterwards whether the answer is the global optimum, which is what
+a certificate does. The check is the stronger guarantee, and it costs one sparse eigenvalue computation. The code is `slamkit/certify.py`, built on
 `slamkit/graph.py` and `slamkit/opt.py`; the independent answers are SE-Sync's published optima, a brute-force search,
 LAPACK, and GTSAM's chordal initialiser and Shonan certificate.
 
@@ -141,6 +149,52 @@ $$
 \Pi(A) = U \operatorname{diag}(1, \dots, 1, \det U V^\top) V^\top, \qquad A = U \Sigma V^\top .
 $$ {#eq-certify-project}
 
+### Three rotations by hand {#sec-certify-hand}
+
+Take three planar poses whose relative rotations are each measured as 130°, on the edges $0 \to 1$, $1 \to 2$ and
+$2 \to 0$, all with $\kappa = 1$. Round the loop the measurements add to 390°, so the loop misses closing by
+$\varphi = 30°$ and no set of headings satisfies all three. On $SO(2)$ the answer follows from symmetry: each edge
+absorbs $\varphi / 3 = 10°$, the headings are 0°, 120° and 240°, and since $\lVert R(a) - R(b) \rVert_F^2 = 4(1 -
+\cos(a - b))$ for planar rotations, the optimal cost is $F^\star = 3 \cdot 4\,(1 - \cos 10°) = 0.182307$.
+
+The chordal relaxation does not find this. In the plane a rotation by $\theta$ is the unit complex number
+$e^{i\theta}$, and $R_j = R_i \tilde R_e$ becomes $z_j = z_i w$ with $w = e^{i\,130°}$. The relaxed blocks keep the
+form $\left[\begin{smallmatrix} a & -b \\ b & a \end{smallmatrix}\right]$, because the second row of every block
+solves the same problem as the first, turned by 90°, and a quarter turn commutes with every $\tilde R_e$. So
+@eq-certify-chordal is complex least squares with $z_0 = 1$:
+
+$$
+\min_{z_1, z_2 \in \mathbb C} \; \lvert z_1 - w \rvert^2 + \lvert z_2 - z_1 w \rvert^2 + \lvert 1 - z_2 w \rvert^2 .
+$$
+
+Setting the derivatives with respect to $\bar z_1$ and $\bar z_2$ to zero gives $2 z_1 - \bar w z_2 = w$ and
+$2 z_2 - w z_1 = \bar w$. Eliminating $z_2$ and using $w^3 = e^{i\varphi}$,
+
+$$
+z_1 = w\,\frac{2 + e^{-i\varphi}}{3}, \qquad z_2 = w^2\,\frac{1 + 2 e^{-i\varphi}}{3} .
+$$
+
+With $\varphi = 30°$, $2 + e^{-i30°} = 2.8660 - 0.5000\,i$, of modulus 2.9093 and angle $-9.896°$, and
+$1 + 2e^{-i30°} = 2.7321 - 1.0000\,i$, of the same modulus and angle $-20.104°$. Both relaxed blocks therefore have
+modulus $2.9093 / 3 = 0.9698$: dropping the constraint let them shrink, and shrinking pays part of the loop error
+that a rotation would have to pay by turning. @eq-certify-project only rescales each block to modulus one, so the
+chordal headings are 0°, $130° - 9.896° = 120.104°$ and $260° - 20.104° = 239.896°$. The loop error is split
+9.896°, 10.208° and 9.896° instead of 10° each, and the cost is $4\,(2 (1 - \cos 9.896°) + 1 - \cos 10.208°) =
+0.182346$, an excess of $3.9 \times 10^{-5}$ over $F^\star$. `chordal_rotations` on this triangle returns
+120.10391° and 239.89609°, the hand values to the digits shown.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you read on
+
+The excess is small because $\varphi$ is small. Write $z_1$ for $\varphi = 120°$ and predict, before computing it,
+whether the chordal headings move further from the symmetric split, and whether the modulus of the relaxed block
+grows or shrinks.
+:::
+
+### On a real graph
+
+The same solve on $n$ poses has $d$ right-hand sides and one factorisation:
+
 ```{.python filename="slamkit/certify.py"}
     d, n = e["d"], e["n"]
     rot = measurement_matrix(e)[np.arange(len(e["I"]) * (d + 1)) % (d + 1) < d][:, n:]     # rotation rows only
@@ -151,11 +205,11 @@ $$ {#eq-certify-project}
     return project_so(R.reshape(d, n, d).transpose(1, 0, 2))
 ```
 
-What it gives up: the relaxed problem and the projection are two separate steps, and the projected answer is not the
-minimiser of the rotation cost over $SO(d)$, let alone of @eq-certify-problem [@hartley2013rotation, pdf p. 26,
-sec. 7.2]. It is a start, and its value is that it does not depend on the order in which poses were visited. GTSAM
-implements the same relaxation in `InitializePose3`, weighting each edge by the first entry of its whitened unit
-vector. I expected its rotations to equal these given the same weights (G1). They agree within
+The relaxed problem and the projection are two separate steps, so the projected answer is not the minimiser of the
+rotation cost over $SO(d)$, let alone of @eq-certify-problem [@hartley2013rotation, pdf p. 26, sec. 7.2]; on the
+triangle it was 0.1° off. It is a start, and its value is that it does not depend on the order in which poses were
+visited. GTSAM implements the same relaxation in `InitializePose3`, weighting each edge by the first entry of its
+whitened unit vector, so given the same weights its rotations should equal these (G1). They agree within
 {{< var ch33.g1_parki_ang >}} rad on parking-garage but differ by up to {{< var ch33.g1_spher_ang >}} rad on
 sphere2500, and the cause is the anchor. GTSAM does not fix $R_0 = I$; it ties pose 0 to an extra anchor variable,
 and the anchor to the identity, with a prior of unit precision written into the source. Because the relaxed problem is
@@ -198,8 +252,8 @@ optima, {{< var ch33.b1_spher_fstar >}} and {{< var ch33.b1_parki_fstar >}} [@ro
 (B1). On these four graphs the odometry start reaches the same certified optimum: the benchmarks are well
 conditioned, and the chordal start's advantage shows in the iteration count rather than in where LM ends. Random
 rotations do not work at all: within 300 iterations LM stops far above the optimum, and the certificate fails there
-by a wide margin. The interesting cases are between those two, on graphs with more noise, in
-@sec-certify-sweep.
+by a wide margin. Odometry and chordal separate only on graphs with more rotation noise, which
+@sec-certify-sweep generates.
 
 ## The semidefinite relaxation and why it is tight {#sec-certify-sdp}
 
@@ -280,6 +334,27 @@ suboptimality of any candidate, critical or not; it is the same bound as the han
 [@carlone2026handbook, pdf p. 180, eqs. 6.26 and 6.27] and SE-Sync's [@rosen2019sesync, pdf p. 19, eqs. 50 and 51].
 The bound is tight only when $\lambda_{\min} \ge 0$: then the candidate is optimal and the gap is zero.
 
+The triangle of @sec-certify-hand has no translations, so $\tilde Q$ is its connection Laplacian, in complex form a
+$3 \times 3$ Hermitian matrix. For one loop with unit weights and loop error $\varphi$ its eigenvalues are
+$2 - 2\cos((\varphi + 360° k) / 3)$ for $k = 0, 1, 2$: 0.0304, 3.2856 and 2.6840 at $\varphi = 30°$. The optimum
+(0°, 120°, 240°) is the eigenvector of the smallest, so @eq-certify-lambda gives the same multiplier at every pose,
+$\Lambda_i = 0.0304\, I_2$, and their traces add to $6 \times 0.0304 = 0.1823 = F^\star$, as the proof above requires.
+$\tilde S = \tilde Q - 0.0304\, I$ then has eigenvalues 0, 3.2552 and 2.6537, each twice in the real $6 \times 6$
+form. The smallest is zero, so the optimum is certified, with a margin of 2.6537 to the next eigenvalue. That margin
+is $2\cos(\varphi/3) - 2\cos((360° - \varphi)/3)$, and it closes at $\varphi = 180°$, where spreading the loop error
+as $+60°$ or $-60°$ per edge costs the same.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+The chordal headings of @sec-certify-hand are not a critical point. Predict the sign of $\lambda_{\min}$ there, and
+whether $-dn\lambda_{\min}$ will be larger or smaller than the true excess $3.9 \times 10^{-5}$.
+:::
+
+`min_eigenvalue` on the rotation-only certificate at the chordal headings returns $-6.5 \times 10^{-6}$, twice, so
+@eq-certify-gap bounds the excess by $6 \times 6.5 \times 10^{-6} = 3.9 \times 10^{-5}$, just above the true
+$3.89 \times 10^{-5}$. The bound need not be this close: on intel, in the call below, it is an order of magnitude above the excess.
+
 The code never forms $\tilde Q$. It builds $S = M - \operatorname{Diag}(0_n, \Lambda_0, \dots)$ on the sparse $M$,
 with the multipliers computed from $Y$ with optimal translations, where the rotation columns of $YM$ equal $R\tilde Q$:
 
@@ -309,6 +384,40 @@ positive definite and contributes none). `min_eigenvalue` moves $\sigma$ down by
 zero, then calls ARPACK. The threshold for "zero" is $\eta = 10^{-9}\lambda_{\max}(M)$, three to four decades above
 the eigensolver's rounding floor of about $\varepsilon \lVert S\rVert$: {{< var ch33.b_intel_eta >}} on intel and
 {{< var ch33.b_parki_eta >}} on parking-garage.
+
+The functions above, used in order on intel: read the graph, weigh it as SE-Sync does, start from the chordal
+rotations, finish with Newton, and certify both the start and the end.
+
+```python
+import os
+from pathlib import Path
+from scipy.sparse.linalg import eigsh
+from slamkit import graph, certify as cf
+
+g = graph.read_g2o(Path(os.environ["SLAM_EXTRA"]) / "g2o" / "intel.g2o")
+e = cf.sync_edges(g["factors"], g["info"], 2)                 # kappa, tau as SE-Sync weighs them
+n, d, M = e["n"], e["d"], cf.data_matrix(e)
+eta = 1e-9 * eigsh(M, k=1, which="LA", return_eigenvectors=False)[0]
+R = cf.chordal_rotations(e)
+Y0 = cf.from_rotations(M, R, n)                               # translations optimal for R
+x, _ = cf.newton(e, M, (Y0[:, :n].T.copy(), R), g_abs=1e-10 * abs(M).sum(1).max())
+Y = cf.optimal_translations(M, cf.LiftedSync(e, d).to_Y(x), n)
+for name, Yc in (("chordal start", Y0), ("after Newton", Y)):
+    c = cf.certify(M, Yc, n, d, eta)
+    lam = " ".join(f"{v:.3g}" for v in c["lam"][:3])
+    print(f"{name}: F {c['F']:.6f}, lam {lam}, certified {c['ok']}, gap bound {c['gap']:.3g}")
+print(f"eta {eta:.1e}")
+```
+
+```text
+chordal start: F 53.394944, lam -0.00295 -0.00194 0.0534, certified False, gap bound 10.2
+after Newton: F 52.348227, lam -2.4e-13 -2.86e-14 0.0554, certified True, gap bound 8.29e-10
+eta 5.9e-06
+```
+
+At the start the bound is true and loose: 10.2 against an actual excess of $53.394944 - 52.348227 = 1.05$. After
+Newton the $d = 2$ eigenvalues that $\tilde S R^\top = 0$ forces are zero to rounding, far inside $\eta$, and the third is the
+margin of @sec-certify-sdp.
 
 The certificate agrees with the cost on every row of @tbl-certify-starts: it passes wherever the end cost equals the
 chordal answer's and fails wherever it is higher (C2), and it passes at the chordal answer on all four graphs (C1).
@@ -446,9 +555,9 @@ SE-Sync's figure, on a linear axis, shows zero there. In this cube tightness end
 {{< var ch33.k_12_tight >}} of {{< var ch33.k_nreal >}} realisations are tight at 12 degrees and
 {{< var ch33.k_14_tight >}} at 14, and at the higher levels the staircase climbs to rank {{< var ch33.k_rmax >}}
 before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on its cube
-[@rosen2019sesync, pdf pp. 20 to 21]; the lab section shows why the two cubes need not agree. Above the threshold the rounded estimate is poor: its mean gap at 20 degrees is {{< var ch33.k_20_gap >}},
-several times SE-Sync's published curve (K1 fails; @sec-certify-lab, where the cause turns out to be how many
-loop closures the cube has). Refined by Newton, the same estimate is within
+[@rosen2019sesync, pdf pp. 20 to 21]; @sec-certify-disagree shows why the two cubes need not agree. Above the threshold the rounded estimate is poor: its mean gap at 20 degrees is {{< var ch33.k_20_gap >}},
+several times SE-Sync's published curve (K1 fails; @sec-certify-disagree traces it to how many loop closures the
+cube has). Refined by Newton, the same estimate is within
 {{< var ch33.k_20_gapref >}} of the bound on average.
 
 The starts separate as the noise grows. Random rotations never reach the best answer. Odometry reaches it in
@@ -457,7 +566,7 @@ at 20; the chordal start in {{< var ch33.k_8_succ_chordal >}} and {{< var ch33.k
 start also needs fewer LM iterations: a median of {{< var ch33.k_8_it_chordal >}} against
 {{< var ch33.k_8_it_odometry >}} at 8 degrees.
 
-Here is the failure the chapter set out to show. At {{< var ch33.wr_deg >}} degrees the chordal start, after LM and
+At {{< var ch33.wr_deg >}} degrees the chordal start, after LM and
 Newton, ends at $F$ = {{< var ch33.wr_F >}}, with a gradient that is zero to rounding. The best rank-3 answer for the
 same graph costs {{< var ch33.wr_Fbest >}}, so this one is {{< var ch33.wr_pct >}} % worse. Nothing in the number itself flags it: the best answers of the {{< var ch33.k_nreal >}} realisations
 at the same noise level range from {{< var ch33.wr_range >}}, so the error is of the same size as the spread between
@@ -504,8 +613,86 @@ regime. Over all poses jointly the normalised error is {{< var ch33.h1_nees_all 
 one because most poses are near pose 0 or close to a loop closure.
 
 Knowing the rotations would shrink the farthest pose's position σ to {{< var ch33.h1_sig_xy_known >}} cm: most of the
-position uncertainty on intel comes from the headings, which is why rotations are the hard part of the problem in
-both senses, for the optimiser and for the accuracy.
+position uncertainty on intel comes from the headings, the same unknowns that make the cost non-convex.
+
+## When your numbers disagree {#sec-certify-disagree}
+
+Every failure in this chapter came from one of three places: the instrument (a default or a limit inside a solver),
+the reference (another code, or a paper, that computes something slightly different), or the expectation. The order
+that found each cause was the same. First make sure the number compared is what it is meant to be, with a test that
+needs no reference: a certificate, a dense eigensolver, a uniqueness check. Then rebuild the reference's own
+computation. Only then question the expectation, and when the expectation goes, add a post hoc check that records
+what the test found, labelled as such, and leave the failed check failed.
+
+### The eigensolver crashes on the smallest problem
+
+The first smoke run stopped in `min_eigenvalue` on the three-pose toy with ARPACK error $-9999$, while the same call
+worked on graphs of thousands of poses. A crash that only the small problem triggers points at a default size that
+assumes a large one. The separating test compares ARPACK's default Krylov dimension with the dimension the pencil of
+@eq-certify-mineig actually has: on the toy the pencil is $8 \times 8$ and $B$ has rank $dn = 6$, while the default
+asks for 8 vectors. With the Krylov dimension capped at $dn$ the same call returns the eigenvalues dense LAPACK gives
+for the formed $\tilde S$. The cap is in `min_eigenvalue`.
+
+### A staircase stops without a certificate
+
+In the second smoke run two of ten staircases at 20 degrees ended uncertified, both at rank $6 = d + 3$. A failure
+that lands exactly on a round number of iterations or ranks is usually a limit someone wrote, not a property of the
+problem. The same ten instances, rerun with the limit raised, all ended certified. Algorithm 1 has no such limit
+[@rosen2019sesync, pdf p. 16], so it was removed; in the full run the staircase reaches rank {{< var ch33.k_rmax >}}
+at most, and K2 passes.
+
+### Two implementations of one estimator agree on one graph only (G1)
+
+GTSAM's chordal rotations match `chordal_rotations` to {{< var ch33.g1_parki_ang >}} rad on parking-garage and differ
+by {{< var ch33.g1_spher_ang >}} rad on sphere2500. A difference that grows with the graph's inconsistency (an optimal
+cost of {{< var ch33.b_parki_chordal_F >}} against {{< var ch33.b_spher_chordal_F >}}) points at a setting that is
+harmless when every residual is zero, such as a weight. The smallest test that separates "their bug", "our bug" and
+"a different estimator" is a replica: write the other library's linear system in numpy from its source, confirm that
+the replica reproduces the library's output to rounding, then change one setting at a time until it reproduces yours.
+Here the setting was the anchor's unit precision (@sec-certify-chordal). Neither code is wrong, so G1 stays failed and
+the text names the two estimators.
+
+### A published curve that cannot be matched (K1)
+
+The rounded estimate's mean gap at 20 degrees, {{< var ch33.k_20_gap >}}, is several times the value read off
+SE-Sync's Fig. 2a [@rosen2019sesync, pdf p. 22]. Three tests made sure the number means what K1 assumes. Every
+$p^\star_{\mathrm{SDP}}$ behind it is certified, so it is the relaxation's optimum and not a solver's guess. A
+staircase started from a random point at SE-Sync's rank 5 reaches the same $Z$ to rounding, so the optimum is unique
+and the gap is a property of the data. SE-Sync's published `round_solution.m` does what `round_solution` does. That
+leaves the input. The paper draws loop closures between "nearby nonsequential poses" with probability 0.1
+[@rosen2019sesync, pdf p. 20] and does not say what nearby means. Drawn among all 26 lattice neighbours of a pose
+instead of its 6 face neighbours, the same pipeline's gap at 20 degrees falls by more than two orders of magnitude,
+and SE-Sync's value lies between the two readings. When a reference leaves an input unspecified, run its plausible
+readings: if the reference falls between them, the comparison cannot pass or fail until that input is known. K1b,
+written after this failure and labelled post hoc, applies K1's bands to the Newton-refined estimate,
+{{< var ch33.k_20_gapref >}} at 20 degrees, and passes. SE-Sync's looser stopping rules, a gradient norm of
+$10^{-2}$ or a relative decrease of $10^{-5}$ [@rosen2019sesync, pdf p. 20], are a second possible contribution that
+was not tested.
+
+### A statistic outside its band at the real noise level (H1)
+
+The farthest pose's NEES per degree of freedom is {{< var ch33.h1_nees >}}, outside
+[{{< var ch33.h1_lo >}}, {{< var ch33.h1_hi >}}]. The candidates predict different things for one more run. A harness
+error (a wrong Fisher information, tangent frame or noise model) stays when the noise shrinks; an estimator that is
+only asymptotically efficient converges to the band. With the noise σ divided by 10 the same Monte Carlo gives
+{{< var ch33.h1b_nees >}}, inside the band (H1b, post hoc). The third candidate, wrong local minima in the tail,
+predicts that the worst draws fail the certificate, and they all pass. What failed is the expectation: the
+maximum-likelihood estimate reaches the bound only as the noise goes to zero [@carlone2026handbook, pdf pp. 190 to
+191], and intel's far end is not in that regime.
+
+## Where this stops {#sec-certify-stops}
+
+The assumption that breaks first is that every edge is an inlier drawn from the noise its weight claims. The
+relaxation is exact only below a noise level that depends on the graph [@rosen2019sesync, pdf p. 13, Proposition 2],
+and in the cube it stopped being tight at about 12 degrees of rotation noise; one false loop closure is an error of
+tens of degrees or metres on a single edge. The certificate then fails because the relaxation is no longer tight, or
+it certifies the global optimum of a cost whose optimum is the wrong map, and in neither case does it say which edge
+is to blame. @sec-robust-backends injects false closures into KITTI 00, intel and M3500 and measures which kernels and
+consistency tests remove them. The closest source read for this chapter is Rosen et al.'s SE-Sync paper, which
+derives the relaxation, the certificate and the staircase and reports the cube experiment [@rosen2019sesync, pdf
+pp. 13 to 22]. This chapter rebuilds them on sparse matrices, checks them against brute force, LAPACK and GTSAM, and
+shows that the cube's published suboptimality depends by more than two orders of magnitude on a loop-closure rule
+the paper leaves undefined.
 
 ## Lab {#sec-certify-lab}
 
@@ -537,18 +724,9 @@ on garage and intel and the cube at six noise levels before then, and its number
 : Checks of the chapter 33 lab. The outcome column is that of the full run; the status line above is generated from
 `results.json`. {#tbl-certify-checks}
 
-Three checks fail, and `ledger.md` has the tests behind each. G1 is a difference between two estimators, explained
-in @sec-certify-chordal. K1 compares the rounded estimate's gap at 20 degrees with
-SE-Sync's figure, and ours is several times larger. Every $p^\star_{\mathrm{SDP}}$ behind it is certified; the
-relaxation's optimum is unique (a staircase started at SE-Sync's rank 5 from a random point reaches the same $Z$ to
-rounding); and SE-Sync's published `round_solution.m` does what `round_solution` does. That leaves the data. The
-paper does not say which poses count as nearby for a loop closure, and the answer matters more than anything else
-here: with loop closures drawn among all 26 lattice neighbours of a pose instead of its 6 face neighbours, the same
-pipeline's gap at 20 degrees falls far below SE-Sync's curve, so the published value sits between two readings of
-one sentence. SE-Sync's looser stopping rules are a second possible contribution, not tested. H1 is a wrong expectation about the
-estimator, shown in @sec-certify-accuracy. The smoke run had a third failure: two staircases stopped uncertified at
-a rank cap in `certify.staircase` that Algorithm 1 does not have. The cap was removed, and K2 is evaluated without
-it.
+Three checks fail; @sec-certify-disagree takes each through the test that found its cause, and `ledger.md` has the
+scripts and their numbers. The smoke runs also stopped twice in the instrument rather than in a check, the ARPACK
+crash and the staircase's rank cap; both were fixed in `certify.py` with no check or threshold changed.
 
 `exercise.py` holds two functions to write: `chordal_rotations` (@eq-certify-chordal and @eq-certify-project) and
 `multipliers` (@eq-certify-lambda). It runs them on intel: the cost of the chordal start and the certificate's

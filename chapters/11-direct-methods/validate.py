@@ -689,11 +689,10 @@ if not SMOKE:
     hist = []
     p_start = P_TRUE + np.r_[0, 0, 0, 0, 20.0, 12.0]
     direct.align_affine(IMG_K.astype(float), I_w0, c0, SIZE, p_start, "ic", levels=3, iters=30, history=hist)
-    (HERE / "media").mkdir(exist_ok=True)
     fig, ax = plt.subplots(figsize=(7, 2.6))
     box = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]) * SIZE / 2
     wr = FFMpegWriter(fps=4)
-    with wr.saving(fig, str(HERE / "media" / "direct-pyramid.mp4"), dpi=110):
+    with wr.saving(fig, str(R.out("media") / "direct-pyramid.mp4"), dpi=110):
         for n, (L, p) in enumerate([(3, p_start)] + hist):
             ax.clear()
             ax.imshow(I_w0, cmap="gray", vmin=0, vmax=255)
