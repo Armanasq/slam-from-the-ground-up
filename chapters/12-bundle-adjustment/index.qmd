@@ -346,8 +346,8 @@ poses to {{< var ch12.g1_pose >}} and points to {{< var ch12.g1_pts >}} m (G1).
 
 ## Robust kernels {#sec-ba-robust}
 
-A wrong match gives a residual of tens of pixels, and in least squares its pull grows with its size: the solver bends
-the cameras and points it touches toward it [@gao2021slam, pdf p. 232]. A robust kernel replaces $\frac12 u^2$ by a
+A wrong match gives a large residual, and in least squares its pull grows with its size: the solver bends
+the cameras and points it touches toward it [@gao2021slam, pdf pp. 231--232]. A robust kernel replaces $\frac12 u^2$ by a
 function that grows more slowly, Huber's linearly beyond a width $k$ and Cauchy's logarithmically (@eq-kernels in
 chapter 05). In the IRLS form each observation keeps its rows and gets one weight $\rho'(u)/u$ (@eq-irls). With
 whitened residuals the width has a unit: $u$ is in standard deviations of a 2-dimensional Gaussian, so $u^2$ follows a

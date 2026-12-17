@@ -62,16 +62,11 @@ reports the bin centre, the error is uniform over one bin, with standard deviati
 {{< var ch27.sig_vr_ms >}} m/s. That is the Doppler noise in the lab. A radar that interpolates between bins does
 better; one that loses signal in clutter does worse.
 
-### Why radar sees through fog and dust
+### Radar in smoke
 
-The Handbook shows the effect rather than deriving it: in a smoke-filled tunnel a LiDAR's range collapses while a
-spinning radar still sees the walls in every direction [@carlone2026handbook, pdf p. 267]. The usual explanation is
-the ratio of particle size to wavelength. A particle much smaller than the wavelength scatters weakly, with a
-cross-section that falls as the fourth power of the wavelength (Rayleigh scattering); a particle larger than the
-wavelength blocks light roughly in proportion to its area. Fog droplets and dust grains are micrometres across. For a
-near-infrared LiDAR, whose wavelength is below a micrometre, they are large obstacles. For a millimetre wave they are
-three orders of magnitude smaller than the wavelength, and nearly transparent. Heavy rain, with drops of millimetres,
-is the case where the argument weakens.
+In a smoke-filled tunnel a LiDAR's range collapses while a spinning radar still sees the walls in every direction
+[@carlone2026handbook, pdf p. 267]. The Handbook shows the effect without deriving it, and none of the sources read for
+this chapter derives the scattering behind it, so the chapter takes the effect as measured there.
 
 ### Why the returns are sparse and noisy
 
@@ -262,7 +257,7 @@ So the yaw rate is observable only if the radar sits ahead of or behind the axle
 not help: it mixes $\omega$ into the forward component, where $v_x$ absorbs it. And the yaw-rate error is the lateral
 velocity error divided by the lever arm, so even a well-placed radar gives yaw rate poorly when its lateral velocity is
 poorly known, which @eq-doppler-cov says it is for a forward-looking sensor. This is why Doppler-only radar odometry
-takes its rotation from a gyroscope [@carlone2026handbook, pdf p. 279; @kubelka2023radar, pdf p. 3].
+takes its rotation from a gyroscope [@carlone2026handbook, pdf p. 279; @kubelka2023radar, pdf pp. 2--3].
 
 On KITTI 00 the lab measures both terms of @eq-yaw. Ground truth fixes the lever arm first: regressing the
 Velodyne's lateral velocity on the yaw rate (@fig-radar-yaw, left) gives $r_x =$ {{< var ch27.r_x_m >}} m with a
@@ -293,7 +288,7 @@ Direct methods correlate raw radargrams, with phase correlation or Fourier-Melli
 place stays the same between scans; speckle and moving objects break that. Feature methods treat a spinning radar's
 radargram as an image and match keypoints. Registration methods extract points, often the $k$ strongest per azimuth,
 and run ICP or NDT against a submap of several key frames, because one radar scan is too sparse and noisy to register
-against another [@carlone2026handbook, pdf p. 283]. A spinning radar sweeps at 4 Hz [@carlone2026handbook, pdf p. 275],
+against another [@carlone2026handbook, pdf p. 283]. A common spinning radar, the Navtech CIR 304, sweeps at 4 Hz [@carlone2026handbook, pdf p. 275],
 so its scan is smeared by the motion, and compensating it with a constant-velocity model cut the absolute trajectory error by 29 % in
 one study [@carlone2026handbook, pdf p. 284]. Spinning-radar odometry drifts by about 1 to 2 % of distance travelled
 [@carlone2026handbook, pdf p. 277].
@@ -616,8 +611,8 @@ python chapters/27-radar-events/exercise.py
 
 The radar half reads every {{< var ch27.step >}}th frame of KITTI 00 ({{< var ch27.frames_radar >}} frames). For each
 frame it takes the Velodyne scan as the scene, places a virtual radar at the Velodyne origin looking forward, keeps
-points within ±40° azimuth, ±15° elevation and 1 to 42 m (the short-range geometry of the Sensrad Hugin
-[@kubelka2023radar, pdf p. 5]), and draws {{< var ch27.n_returns >}} returns. The velocity of the Velodyne origin
+points within ±40° azimuth, ±15° elevation and 1 to 42 m (the short-range field of view and maximum range of the
+Sensrad Hugin [@kubelka2023radar, pdf p. 5]; the 1 m lower bound is this course's choice), and draws {{< var ch27.n_returns >}} returns. The velocity of the Velodyne origin
 comes from central differences of KITTI's poses and timestamps, written in the Velodyne frame. Two clusters of
 returns per scan are made into moving objects at 3 to 15 m/s in random directions, 5 % of Doppler values are replaced
 by ghosts uniform over $\pm v_{\max}$, and noise is added: {{< var ch27.sig_vr_ms >}} m/s in Doppler (@eq-doppler-bin),

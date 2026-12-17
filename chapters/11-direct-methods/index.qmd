@@ -360,7 +360,7 @@ def pose_rows(g, X):
 
 ```{.python filename="slamkit/direct.py"}
         if method == "ic":
-            gr = np.stack([_bilinear(g1x, uL[:, 0], uL[:, 1]), _bilinear(g1y, uL[:, 0], uL[:, 1])], 1)
+            gr = np.stack([bilinear(g1x, uL[:, 0], uL[:, 1]), bilinear(g1y, uL[:, 0], uL[:, 1])], 1)
             J_ic = pose_rows(np.einsum("ni,nij->nj", gr, project_jacobian(X, KL)), X)   # eq-direct-jac-ic
 ```
 
@@ -458,8 +458,9 @@ Under an exposure change, the brightness model is what keeps the direct method a
 pairs without one it makes no difference. The median rotation error on the exposure pairs is
 {{< var ch11.e_med_on_deg >}}° with the model, {{< var ch11.e_med_off_deg >}}° without and
 {{< var ch11.e_med_feat_deg >}}° for features (@fig-direct-brightness, middle). The model is not free of risk: DSO
-notes that with few, weak gradients the affine parameters can absorb part of the geometric signal and bias the
-result [@engel2018dso, p. 5], which is one reason to fix them when the exposure times are known.
+notes that the least-squares gain is biased when both images are noisy, so it drifts when left unconstrained, and
+that this may bias the poses when the scene has only few, weak intensity variations [@engel2018dso, p. 5]. That is
+why DSO adds a prior pulling the affine parameters to zero when the exposure times are known [@engel2018dso, p. 5].
 
 ![Left: rotation change of the KITTI alignment when the second image's gain is changed (bias fixed at 15), with the
 brightness model and without it; median of 20 pairs. Middle: rotation error of EuRoC V2_02 frame pairs against the

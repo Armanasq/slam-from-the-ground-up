@@ -202,8 +202,8 @@ only when the map content is replaced by new content. Check S1 of the lab measur
 The map is a plain array of world-frame points with at most `per_voxel` points in each 0.5 m voxel, the oldest kept,
 and nothing farther than 100 m from the current sensor position. After registration the scan, thinned to one point
 per 0.5 m voxel, is added. Keeping the oldest point is a choice: the first point placed in a voxel stays fixed, which
-anchors the map to the early estimate; KISS-ICP does the same with up to 20 points per 1 m voxel
-[@vizzo2023kiss, pdf p. 4]. Registration uses a sparser subsample, one point per 1.5 m voxel.
+anchors the map to the early estimate; KISS-ICP does the same with up to 20 points per voxel of side
+$0.01\,r_{\max}$, 1 m at a 100 m range [@vizzo2023kiss, pdf pp. 4, 6]. Registration uses a sparser subsample, one point per 1.5 m voxel.
 
 ### Point-to-plane with a robust weight
 
@@ -661,9 +661,9 @@ then swap one part at a time with an independent implementation and see which ha
 
 Your metric and the reference tool differ in the fourth digit (K1). Compare per segment, not the means. One segment of
 {{< var ch26.segments >}} carried most of the difference, and its two end frames were one apart because the devkit
-sums path length in single precision. Chapter 10's V3 (@sec-vo-disagree) failed against the same devkit for a third
+sums path length in single precision. Chapter 10's V3 (@sec-vo-disagree) failed against the same devkit for a second
 reason, its six-decimal output file, and chapter 02's S3 uses the same $10^{-4}$ bound and can fail like K1 on another
-trajectory. A disagreement in a mean has as many causes as there are places where two programs round.
+trajectory; @sec-scoring sets the three side by side. A disagreement in a mean has as many causes as there are places where two programs round.
 
 An improvement you expected is within the noise of the reference (L1). Test the reference before the estimator. The
 road normal in the raw scans moved by {{< var ch26.gn_raw_f15_deg >}}° between frames 0 and 15 while the ground truth
