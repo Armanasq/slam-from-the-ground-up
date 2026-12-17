@@ -12,16 +12,24 @@ decides on it.
 ## After this chapter you can
 
 - name transforms so that a wrong composition is visible on the page
+- carry a point from one sensor to the world through a chain of named transforms, by hand and in code
 - convert between rotation matrices, rotation vectors, Euler angles and quaternions, and know where each breaks
 - read the pose and calibration files of KITTI and EuRoC into named transforms
+- tell a transposed rotation, an inverted transform, a step composed on the wrong side and a misread quaternion
+  apart by the symptom each leaves in real data
 - prove a frame convention with a second, independent measurement
 :::
 
+Prerequisites: [the introduction](../00-slam-problem/index.qmd), where relative steps were chained into a trajectory. You need matrix products and
+the transpose. If multiplying a 3×3 matrix by a vector by hand is slow for you, do @sec-frames-chain with a pencil
+before reading the code.
+
 ## Naming transforms
 
-Most frame bugs are not mathematical; they come from losing track of which frame a quantity is in. This course
-writes every rigid transform with two subscripts. $T_{AB}$ is the 4×4 matrix that takes coordinates of a point in
-frame $B$ and returns its coordinates in frame $A$:
+A frame bug rarely raises an error. The code runs, the first hundred frames look right, and the trajectory goes wrong
+at the first turn (@sec-frames-disagree). The defence is a notation in which the bug is visible before anything runs.
+This course writes every rigid transform with two subscripts. $T_{AB}$ is the 4×4 matrix that takes coordinates of a
+point in frame $B$ and returns its coordinates in frame $A$:
 
 $$
 p_A = T_{AB}\, p_B, \qquad
@@ -37,11 +45,24 @@ $$ {#eq-compose}
 
 In a product the inner subscripts must match and cancel. `T_WB @ T_BC` is a camera pose in the world; `T_WB @ T_CB`
 is a bug you can see without running anything. The pose of a robot is $T_{WB}$: body to world. A relative motion
-between two times is $T_{B_i B_j} = T_{WB_i}^{-1} T_{WB_j}$, expressed in the earlier body frame; the [introduction](../00-slam-problem/index.qmd) built its
-odometry from exactly these.
+between two times is $T_{B_i B_j} = T_{WB_i}^{-1} T_{WB_j}$, expressed in the earlier body frame; the
+[introduction](../00-slam-problem/index.qmd) built its odometry from exactly these.
 
-`slamkit.pose.inv_T` uses the closed form in @eq-compose rather than a general matrix inverse. It is exact when the
-rotation part is orthonormal, which is one more reason to keep it so.
+`slamkit.pose.inv_T` implements the closed form in @eq-compose rather than a general matrix inverse, for one matrix or
+a stack of them:
+
+```{.python filename="slamkit/pose.py"}
+def inv_T(T):
+    """Inverse of a rigid transform without a general matrix inverse: (R, t) -> (R^T, -R^T t). Works on (..., 4, 4)."""
+    R, t = T[..., :3, :3], T[..., :3, 3]
+    Ti = np.zeros_like(T)
+    Ti[..., :3, :3] = np.swapaxes(R, -1, -2)
+    Ti[..., :3, 3] = -np.einsum("...ji,...j->...i", R, t)
+    Ti[..., 3, 3] = 1.0
+    return Ti
+```
+
+It is exact only when the rotation part is orthonormal. @sec-frames-chain meets a file where it is not quite.
 
 ## Four ways to write a rotation
 
@@ -64,8 +85,12 @@ $$ {#eq-rodrigues}
 where $[\omega]_\times$ is the skew-symmetric matrix of $\omega$ [@gao2021slam, pdf p. 60]. Two cases need
 care in code. Near $\theta = 0$ the coefficients are $0/0$, and `slamkit` switches to the series
 $I + [\omega]_\times + \tfrac12[\omega]_\times^2$. Near $\theta = \pi$ the inverse map loses the axis, because the
-antisymmetric part of $R$ that carries it goes to zero; `R_to_rotvec` then reads the axis from the symmetric part.
-Chapter 3 returns to both cases.
+antisymmetric part of $R$ that carries it goes to zero. `R_to_rotvec` hands the inverse to `slamkit.lie.log_so3`,
+which takes the angle from atan2 of the antisymmetric and symmetric parts and, beyond 90°, reads the axis from the
+symmetric part. An earlier version of `R_to_rotvec` computed the angle with arccos of the trace and was up to
+{{< var ch03.p1_ch01_max >}} rad wrong just below $\pi$; @sec-log-pi measured it, and `tests/test_pose.py` now checks the
+inverse at $\pi - 10^{-9}$ and at $\pi$. None of this chapter's checks calls `R_to_rotvec`: the gravity check
+(@sec-gravity-check) uses `quat_to_R` only.
 
 ### Euler angles
 
@@ -76,10 +101,10 @@ and the test suite checks that the returned angles still rebuild the same matrix
 
 ### Quaternions
 
-Quaternions use four numbers with unit norm. They compose cheaply and interpolate well, and they are where
-conventions go wrong most often. Solà lists four independent binary choices behind any quaternion formula: the order
-of the components, the sign in the algebra ($ij = k$ or $ij = -k$), the handedness, and whether the quaternion maps
-local to global or the reverse [@sola2017quaternion, pdf p. 34]. The two common sets are:
+Quaternions use four numbers with unit norm. They compose cheaply and interpolate well, and they carry more hidden
+conventions than the other three. Solà lists four independent binary choices behind any quaternion formula: the
+order of the components, the sign in the algebra ($ij = k$ or $ij = -k$), the handedness, and whether the
+quaternion maps local to global or the reverse [@sola2017quaternion, pdf p. 34]. The two common sets are:
 
 | | Hamilton | JPL |
 |---|---|---|
@@ -87,13 +112,13 @@ local to global or the reverse [@sola2017quaternion, pdf p. 34]. The two common 
 | algebra | $ij = k$ | $ij = -k$ |
 | maps | local to global | global to local |
 
-He adds that many works do not describe their quaternion well enough to tell [@sola2017quaternion, pdf p. 34]. This course uses Hamilton,
-scalar first, because EuRoC does; a column header such as `q_RS_w, q_RS_x, q_RS_y, q_RS_z` is the evidence for the
-order, but not for the other three choices. @sec-gravity-check tests them with a second sensor.
+Solà adds that many works do not describe their quaternion well enough to tell [@sola2017quaternion, pdf p. 34]. This
+course uses Hamilton, scalar first, because EuRoC does; a column header such as `q_RS_w, q_RS_x, q_RS_y, q_RS_z` is
+the evidence for the order, but not for the other three choices. @sec-gravity-check tests them with a second sensor.
 
 ## Reading KITTI
 
-The KITTI devkit defines the files precisely, and the definitions are worth reading line by line [@kittidevkit]:
+The KITTI devkit defines the files precisely [@kittidevkit]:
 
 - `poses/00.txt` row $i$ is a 3×4 matrix that "takes a point in the i'th coordinate system and projects it into the
   first (=0th) coordinate system". In this course's notation it is $T_{C_0 C_i}$, the left camera at frame $i$ in the
@@ -102,7 +127,23 @@ The KITTI devkit defines the files precisely, and the definitions are worth read
   point from velodyne coordinates into the left rectified camera coordinate system": $T_{C_0 V}$
 - a Velodyne point $X$ lands in image $i$ at $x = P_i\, T_{C_0 V}\, X$
 
-Each of these statements can be checked against the data without trusting the reader that loaded it.
+Each of these statements can be checked against the data without trusting the reader that loaded it. The calibration
+reader keeps the file's names, and adds `T_cam0_velo` so that code using it reads in this course's notation:
+
+```{.python filename="slamkit/datasets.py"}
+def kitti_calib(seq="00"):
+    """Projection matrices P0..P3 (3x4, rectified) and Tr = T_cam0_velo (4x4) from calib.txt."""
+    out = {}
+    for line in (kitti_dir(seq) / "calib.txt").read_text().splitlines():
+        if ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        out[k.strip()] = np.array(v.split(), float).reshape(3, 4)
+    Tr = np.eye(4)
+    Tr[:3, :] = out.pop("Tr")
+    out["T_cam0_velo"] = Tr
+    return out
+```
 
 ### The forward axis
 
@@ -119,11 +160,95 @@ $b =$ {{< var ch01.baseline_m >}} m. Geiger et al. describe a baseline of "rough
 [@geiger2012kitti, pdf p. 2], and the images are {{< var ch01.img_w >}} × {{< var ch01.img_h >}} pixels against the
 1240 × 376 they report after rectification [@geiger2012kitti, pdf p. 1].
 
+### A point from the camera to the world, by hand {#sec-frames-chain}
+
+Take a point 10 m straight ahead of camera 0 at frame 170, $p_C = (0, 0, 10)$, and carry it to the world through the
+car's LiDAR, which here plays the part of the body frame. KITTI's world is camera 0 at frame 0. The chain is
+
+$$
+p_W = T_{WC}\,p_C = \underbrace{T_{WC}\,T_{CV}}_{T_{WV}}\;\underbrace{T_{VC}\,p_C}_{p_V},
+$$
+
+and every product in it cancels an inner subscript. `Tr` in `calib.txt`, rounded to three decimals, is
+
+$$
+T_{CV} \approx \begin{bmatrix} 0 & -1 & 0 & -0.012 \\ 0 & 0 & -1 & -0.054 \\ 1 & 0 & 0 & -0.292 \\ 0&0&0&1 \end{bmatrix}.
+$$
+
+Read its columns, as @eq-transform says: the Velodyne's $x$ axis (forward) is the camera's $z$, its $y$ axis (left)
+is the camera's $-x$, and its $z$ axis (up) is the camera's $-y$. @eq-compose gives the inverse. $R_{VC} =
+R_{CV}^\top$ has rows $(0, 0, 1)$, $(-1, 0, 0)$, $(0, -1, 0)$, so $R_{CV}^\top t_{CV} = (t_z, -t_x, -t_y) = (-0.292,
+0.012, 0.054)$ and the camera's origin in the Velodyne frame is $t_{VC} = (0.292, -0.012, -0.054)$: 29 cm ahead of the
+LiDAR, 1 cm to its right, 5 cm below it. The point is then
+
+$$
+p_V = R_{VC}\,p_C + t_{VC} = (10, 0, 0) + (0.292, -0.012, -0.054) = (10.292, -0.012, -0.054).
+$$
+
+Row 170 of the pose file, rounded, is
+
+$$
+T_{WC} \approx \begin{bmatrix} -0.004 & 0.018 & 1.000 & 34.32 \\ 0.033 & 0.999 & -0.018 & -4.43 \\ -0.999 & 0.033 &
+-0.005 & 90.56 \\ 0&0&0&1 \end{bmatrix}.
+$$
+
+Its third column is the camera's forward axis in the world, $(1.000, -0.018, -0.005)$: at frame 170 the car faces the
+world's $+x$, so it has turned 90° to the right since frame 0. A point 10 m ahead is the camera's position plus ten
+times that column, $p_W = (34.32 + 10.00,\ -4.43 - 0.18,\ 90.56 - 0.05) = (44.32, -4.61, 90.51)$.
+
+The code below does the same with the unrounded numbers:
+
+```{.python filename="slamkit/pose.py"}
+def transform(T, p):
+    """Apply T to points p of shape (N, 3)."""
+    return p @ T[:3, :3].T + T[:3, 3]
+```
+
+```python
+import numpy as np
+from slamkit import datasets, pose
+np.set_printoptions(precision=4, suppress=True)
+
+cal = datasets.kitti_calib("00")
+# Tr in calib.txt: Velodyne to camera 0
+T_CV = cal["T_cam0_velo"]
+T_VC = pose.inv_T(T_CV)
+# camera 0 at frame 170, in camera 0 at frame 0
+T_WC = datasets.kitti_poses("00")[170]
+p_C = np.array([[0.0, 0.0, 10.0]])           # 10 m straight ahead of the camera
+p_V = pose.transform(T_VC, p_C)
+T_WV = T_WC @ T_CV                           # the inner C cancels
+print("camera origin in the Velodyne frame", T_VC[:3, 3])
+print("p_V                ", p_V[0])
+print("p_W from the camera", pose.transform(T_WC, p_C)[0])
+print("p_W via the body   ", pose.transform(T_WV, p_V)[0])
+print("max |R R^T - I| of Tr", np.abs(T_CV[:3, :3] @ T_CV[:3, :3].T - np.eye(3)).max())
+```
+
+```text
+camera origin in the Velodyne frame [ 0.2918 -0.0114 -0.0562]
+p_V                 [10.2915 -0.0065 -0.1283]
+p_W from the camera [44.3225 -4.6097 90.5143]
+p_W via the body    [44.3225 -4.6097 90.5143]
+max |R R^T - I| of Tr 9.409707002472345e-08
+```
+
+The world point agrees with the hand result to the rounding, and the two routes agree with each other. The camera's
+origin agrees to about 2 mm. $p_V$ differs from the hand value by 7 cm in height, and the cause is in the entries the
+rounding dropped: $R_{CV}$ has 0.99997 where the hand version has 1 and $-0.0072$ where it has 0, a tilt of 0.41°
+between camera and LiDAR. At 10 m that is 7 cm; at 50 m, 36 cm, which is why a LiDAR-to-camera calibration cannot be
+rounded to a permutation.
+
+The last line is a finding about the file rather than about the code. `Tr` is orthonormal only to $10^{-7}$, so
+`inv_T`, which assumes an exact rotation, returns a matrix that undoes `Tr` to the same $10^{-7}$. The two routes to
+$p_W$ above differ by $10^{-6}$ m for that reason. It does not matter at this scale, and `kitti_poses` projects the
+pose rotations for the same reason; `kitti_calib` does not project `Tr`.
+
 ### The LiDAR-to-camera transform
 
 @fig-velodyne projects the first Velodyne scan into the first left image with
-$P_0\, T_{C_0 V}$. Points land on the outlines of the parked cars and on the kerb; a transposed rotation or a
-swapped axis would scatter them across the image. This check is visual only, which is weaker than a number.
+$P_0\, T_{C_0 V}$. Points land on the outlines of the parked cars and on the kerb. A wrong transform would put them
+elsewhere, and @sec-frames-disagree measures where the inverse of `Tr` puts them.
 
 ![The first Velodyne scan of KITTI 00 projected into the left camera, coloured by depth. {{< var ch01.proj_points >}}
 points fall inside the image.](figures/velodyne-on-image.png){#fig-velodyne}
@@ -136,6 +261,78 @@ $q_{RS}$ of the body in the Vicon world frame $R$, then velocity, gyroscope bias
 defines the body frame: its `T_BS` is the identity. The Vicon system tracks a marker body $S$ whose pose relative to
 the IMU is given in `vicon0/sensor.yaml` as $T_{BS}$, "the transformation of the vicon body origin to the body
 frame". @sec-scoring uses that transform and finds that it is not the only thing separating the two records.
+
+The reader turns each row into $T_{RB}$, reading the quaternion scalar first:
+
+```{.python filename="slamkit/datasets.py"}
+def euroc_groundtruth(seq="V2_01_easy"):
+    """Body (IMU) frame poses T_RB in the Vicon world frame R, from state_groundtruth_estimate0.
+    Returns t in seconds, T (N, 4, 4), and the raw table (velocity and biases in columns 8 to 16)."""
+    d = _csv(euroc_dir(seq) / "state_groundtruth_estimate0" / "data.csv")
+    assert d.shape[1] == 17, d.shape
+    T = np.tile(np.eye(4), (len(d), 1, 1))
+    T[:, :3, 3] = d[:, 1:4]
+    T[:, :3, :3] = [quat_to_R(q) for q in d[:, 4:8]]
+    return d[:, 0] * 1e-9, T, d
+```
+
+```{.python filename="slamkit/pose.py"}
+def quat_to_R(q):
+    """Hamilton quaternion (w, x, y, z) to rotation matrix. q need not be unit; it is normalised."""
+    w, x, y, z = np.asarray(q, float) / np.linalg.norm(q)
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+        [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+        [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+    ])
+```
+
+### The first row, by hand {#sec-euroc-first-row}
+
+The first quaternion of V2_01 is $(w, x, y, z) = (0.606, -0.006, -0.795, 0.009)$. With $x$ and $z$ rounded to zero it
+is a rotation about the body's $y$ axis. The world's up axis written in the body frame is $R_{RB}^\top e_z$, the
+third row of $R_{RB}$, and from the last line of `quat_to_R` that row is
+
+$$
+\big(2(xz - wy),\ 2(yz + wx),\ 1 - 2(x^2 + y^2)\big) \approx (2 \cdot 0.606 \cdot 0.795,\ 0,\ 1 - 2 \cdot 0.632) =
+(0.964,\ 0,\ -0.264).
+$$
+
+So the IMU's $x$ axis points within $\arccos 0.964 = 15°$ of up, and an accelerometer at rest should read most of
+9.81 m/s² on $x$, about a quarter of it with a negative sign on $z$, and nothing on $y$.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+The code below also reads the same quaternion as its conjugate and in the order $(x, y, z, w)$. For each, predict
+the sign of the up vector's $x$ component before you look.
+:::
+
+```python
+t, T_RB, raw = datasets.euroc_groundtruth()  # V2_01_easy; t in seconds
+q = raw[0, 4:8]                              # q_RS as stored: w, x, y, z
+print(len(t), "poses over", round(t[-1] - t[0], 1), "s; first quaternion", q)
+print("R_RB at t0\n", T_RB[0, :3, :3])
+z = np.array([0.0, 0.0, 1.0])
+for name, qq in [("w, x, y, z", q), ("conjugate", q * [1, -1, -1, -1]), ("read as x, y, z, w", np.roll(q, -1))]:
+    print(f"{name:<20} up in the body frame {pose.quat_to_R(qq).T @ z}")
+```
+
+```text
+22401 poses over 112.0 s; first quaternion [ 0.6064 -0.0058 -0.7951  0.0088]
+R_RB at t0
+ [[-0.2645 -0.0014 -0.9644]
+ [ 0.0198  0.9998 -0.0069]
+ [ 0.9642 -0.021  -0.2645]]
+w, x, y, z           up in the body frame [ 0.9642 -0.021  -0.2645]
+conjugate            up in the body frame [-0.9644 -0.0069 -0.2645]
+read as x, y, z, w   up in the body frame [-0.9642  0.0198 -0.2645]
+```
+
+The documented reading reproduces the hand result. The bias-corrected accelerometer, averaged over the first still
+samples, reads ({{< var ch01.acc_body >}}) m/s², which points the same way to within a degree or two. Both wrong
+readings put the body's $x$ axis pointing down, so they predict a negative reading on $x$ where the accelerometer
+reads a positive one. That is the test the next section makes over many samples.
 
 ### Testing the quaternion convention with gravity {#sec-gravity-check}
 
@@ -169,17 +366,118 @@ two wrong readings. The documented order misses by {{< var ch01.g_angle_deg >}}�
 readings miss by {{< var ch01.g_conj_deg >}}°.](figures/gravity-convention.png){#fig-gravity}
 
 So the convention is right and the check was badly specified. The check has not been rewritten to pass; a check
-changed after it fails is no longer a test. The lesson for your own work is the one this check taught its author: a
-"still" window on a vehicle with spinning rotors needs more than a threshold on single samples.
+changed after it fails is no longer a test. A "still" window on a vehicle with spinning rotors needs more than a
+threshold on single samples.
 
-## Mistakes that cost days
+## When your numbers disagree {#sec-frames-disagree}
 
-- composing $T_{WB}\,T_{CB}$ instead of $T_{WB}\,T_{BC}$; the subscripts show it
-- using a world-frame increment where a body-frame increment belongs, which looks right on a straight road and fails
-  at the first turn
-- reading a quaternion in the wrong component order; in this chapter's lab that is a {{< var ch01.g_xyzw_deg >}}° error
-- forgetting that a camera's optical frame ($z$ forward, $y$ down) is not a typical vehicle body frame ($x$ forward, $z$ up)
-- trusting a pose file stored with few digits to be exactly orthonormal
+Frame mistakes have few causes and recognisable symptoms, so the method is to name the symptom, run the smallest test
+that separates the candidate causes, and only then change code. The five symptoms below are the ones this chapter's
+lab met or produced on purpose.
+
+### Close, but outside the bound, from very few samples
+
+This is K4 above. Before suspecting the frames,
+count the samples the check used and plot the selection variable (here the gyroscope norm) over the window. Three
+samples from a vibrating vehicle cannot hold a 1° bound; a comparison over the whole flight, with the motion
+predicted, separates a convention error (tens of degrees) from noise (under a degree).
+
+### Four mistakes, made on purpose
+
+The other four symptoms are produced below on the real files, so that you know what each looks like.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+The forward test K3 passes on the right poses. Will it catch rotations stored transposed on the first 100 frames of
+KITTI 00, where the car drives straight? Over the whole sequence? And how many points of the first scan will the
+inverse of `Tr` put inside the image: none, a few, or thousands?
+:::
+
+
+```python
+T = datasets.kitti_poses("00")
+dT = pose.inv_T(T[:-1]) @ T[1:]
+
+
+# the K3 test: median forward share of the steps longer than 0.5 m
+def forward(T):
+    d = (pose.inv_T(T[:-1]) @ T[1:])[:, :3, 3]
+    d = d[np.linalg.norm(d, axis=1) > 0.5]
+    return np.median(d[:, 2] / np.linalg.norm(d, axis=1))
+
+
+Tt = T.copy()
+# mistake: every rotation transposed
+Tt[:, :3, :3] = np.swapaxes(T[:, :3, :3], 1, 2)
+print(f"forward share: right {forward(T):.4f}, transposed {forward(Tt):.4f}, first 100 frames transposed {forward(Tt[:100]):.4f}")
+
+E = T.copy()
+for k in range(len(dT)):
+    # mistake: the step on the wrong side
+    E[k + 1] = dT[k] @ E[k]
+e = np.linalg.norm(E[:, :3, 3] - T[:, :3, 3], axis=1)
+print("wrong side: error (m) at frames 10, 30, 100, 170:", e[[10, 30, 100, 170]], "; first frame over 1 m:", np.argmax(e > 1))
+
+X, P0 = datasets.kitti_velodyne(0)[:, :3], cal["P0"]
+for name, Tx in [("Tr", T_CV), ("inverse of Tr", T_VC)]:
+    Xc = pose.transform(Tx, X)
+    ok = Xc[:, 2] > 1.0                               # in front of the camera
+    uvw = Xc[ok] @ P0[:, :3].T + P0[:, 3]
+    u, v = uvw[:, 0] / uvw[:, 2], uvw[:, 1] / uvw[:, 2]
+    Xin = X[ok][(u >= 0) & (u < 1241) & (v >= 0) & (v < 376)]
+    print(f"{name:<14} {len(Xin):6d} points in the image; behind the car {np.mean(Xin[:, 0] < 0):.2f}, right of it {np.mean(Xin[:, 1] < 0):.2f}")
+```
+
+```text
+forward share: right 0.9998, transposed -0.1069, first 100 frames transposed 0.9923
+wrong side: error (m) at frames 10, 30, 100, 170: [ 0.0008  0.6008 21.809  82.2392] ; first frame over 1 m: 44
+Tr              19362 points in the image; behind the car 0.00, right of it 0.52
+inverse of Tr   11069 points in the image; behind the car 0.53, right of it 1.00
+```
+
+### Right on the first straight, wrong after every turn
+
+Two mistakes produce this, and the
+forward test separates them. Rotations stored transposed (a matrix read in the wrong order, or $R_{CW}$ used as
+$R_{WC}$) pass the test on the first 100 frames, where every rotation is close to the identity, and fail it over the
+whole sequence, where the median step points sideways. A step composed on the wrong side,
+`dT @ T` instead of `T @ dT`, leaves the rotations right and moves each step in the world frame instead of the car's.
+Its error is under a millimetre at frame 10, more than a metre by frame 44 when the heading has changed by a few
+degrees, and tens of metres after the first turn. Write the subscripts out: $T_{WB_i}\,T_{B_iB_{i+1}}$ cancels and
+$T_{B_iB_{i+1}}\,T_{WB_i}$ does not.
+
+### LiDAR points in the image, but on nothing
+
+An inverted extrinsic still projects thousands of points
+(above), so a count does not catch it. The separating test asks where the projected points came from. With `Tr` they
+come from in front of the car and split evenly between its left and right; with its inverse every one comes from the
+right half of the scan and half of them from behind the car. The inverse turns the Velodyne's $-y$ axis into the
+camera's forward axis. Check the direction of any extrinsic by projecting and asking that question, or by
+reproducing the camera position of @sec-frames-chain from the sensor layout.
+
+### Gravity points the wrong way
+
+A quaternion read in the wrong order, or as
+its conjugate, is still a unit quaternion and still a valid rotation, so nothing downstream complains. On EuRoC both
+mistakes miss gravity by {{< var ch01.g_xyzw_deg >}}°, and @sec-euroc-first-row shows why with one row: they flip
+the up axis from the body's $+x$ to its $-x$. The test is the one in @sec-gravity-check. The column header settles the
+order; only a second sensor settles the rest.
+
+### Two routes through a chain differ by a hair
+
+A difference of $10^{-6}$ m at 10 m, as in
+@sec-frames-chain, is a rotation stored with too few digits. Measure $\|RR^\top - I\|$ before suspecting the algebra.
+
+## Where this stops
+
+Every transform in this chapter is rigid, constant and instantaneous: `Tr` does not change while the car drives, and
+a pose and a sensor reading on the same row belong to the same instant. The assumption that breaks first is the
+instant. EuRoC's raw Vicon poses and its ground truth are about 0.2 s apart (@sec-euroc-clock), and a spinning LiDAR
+sweeps while the car moves (@sec-skew). @sec-continuous-time estimates a clock offset and a frame rotation between two
+sensors from the data. Solà's quaternion notes set out the four binary choices and the two common conventions
+[@sola2017quaternion, pdf p. 34]; this chapter tests which one a dataset uses with a second sensor, and measures the
+error each wrong choice leaves in real data.
 
 ## Lab
 
@@ -194,11 +492,13 @@ rotations and on the edge cases: angles of $10^{-12}$, $\pi - 10^{-9}$ and exact
 
 ## Exercises
 
-1. Write $T_{C_0 V}$ for KITTI from `calib.txt` and use it to find the position of camera 0 in the Velodyne frame
-   The lab's answer is ({{< var ch01.velo_in_cam_m >}}) m. Compare it with the sensor layout published on the KITTI
+1. Write $T_{C_0 V}$ for KITTI from `calib.txt` and use it to find the position of camera 0 in the Velodyne frame;
+   the lab's answer is ({{< var ch01.velo_in_cam_m >}}) m. Compare it with the sensor layout published on the KITTI
    website, and say which of the Velodyne's axes you had to assume.
 2. Show that $R_{AB}^\top$ is the inverse of $R_{AB}$, and that @eq-compose gives $T_{AB}T_{BA} = I$
 3. Take $R = R_z(30°)R_y(90°)R_x(10°)$. What does `R_to_euler_zyx` return, and why is that still correct?
 4. Rewrite the KITTI forward-axis check so that it would also catch a camera mounted upside down
-5. Propose a new pre-registered version of the gravity check that would have passed or failed for the right reason
-   State the window, the statistic and the bound before you run anything.
+5. Propose a new pre-registered version of the gravity check that would have passed or failed for the right reason;
+   state the window, the statistic and the bound before you run anything.
+6. Repeat @sec-frames-chain for a point 10 m ahead of the camera at frame 450, by hand from the rounded pose row, and
+   then in code. Which way is the car facing?

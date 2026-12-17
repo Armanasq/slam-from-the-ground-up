@@ -164,6 +164,42 @@ if not SMOKE:
     R["p6_ate_at_zero_mm"] = f"{1000 * cw[int(np.argmin(np.abs(offsw)))]:.1f}"
     offs6, c6 = offsw, np.array(cw)        # the figure shows the wide scan
 
+# ---- interactive figure data (added 2026-12-17 for the revision; no check reads it) ----
+# The three damaged copies of KITTI 00 from S1 (half scale), S2 (heading drift) and S5 (one outlier): ATE under each
+# alignment, the aligned top view every 10th frame, and the RPE translation RMSE (Sturm eq. 2) against the gap.
+deltas = [d for d in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000) if d < len(T)]
+Lgt = ev.path_length(T)
+xp = {"step": 10, "deltas": deltas,
+      "seg_m": [round(float(np.median(Lgt[d:] - Lgt[:-d])), 2) for d in deltas],
+      "gt": {"x": np.round(T[::10, 0, 3], 2).tolist(), "z": np.round(T[::10, 2, 3], 2).tolist()}, "cases": {}}
+for key, label, Ex in [("drift", "heading drift, 0.01° per frame (S2)", E2), ("scale", "half scale, moved (S1)", E1),
+                       ("outlier", "one pose 5 m off (S5)", E5)]:
+    case = {"label": label, "ate": {}, "xz": {}}
+    for mode in ("none", "se3", "sim3"):
+        Am = ev.align(T, Ex, mode)[0]
+        case["ate"][mode] = float(f"{ev.ate(T, Am)[1]:.4g}")
+        case["xz"][mode] = {"x": np.round(Am[::10, 0, 3], 2).tolist(), "z": np.round(Am[::10, 2, 3], 2).tolist()}
+    rp = [ev.rpe(T, Ex, d) for d in deltas]
+    case["rpe_t"] = [float(f"{np.sqrt((a ** 2).mean()):.4g}") for a, _ in rp]
+    case["rpe_r_deg"] = [float(f"{np.degrees(b.mean()):.4g}") for _, b in rp]
+    xp["cases"][key] = case
+R.data("rpe-ate-explorer", xp)
+f, ax = plt.subplots(1, 2, figsize=(9.5, 3.6))
+for n, (key, case) in enumerate(xp["cases"].items()):
+    ax[0].plot(deltas, np.maximum(case["rpe_t"], 1e-6), color=C[n], ls=["-", "--", ":"][n], marker="o", ms=3, label=case["label"])
+    ax[1].plot([0, 1, 2], [max(case["ate"][m], 1e-6) for m in ("none", "se3", "sim3")], color=C[n],
+               ls=["-", "--", ":"][n], marker="o", label=case["label"])
+ax[0].set_xscale("log")
+ax[0].set_yscale("log")
+ax[0].set_xlabel("RPE gap Δ (frames)")
+ax[0].set_ylabel("RPE translation RMSE (m), floor 1e-6")
+ax[1].set_yscale("log")
+ax[1].set_xticks([0, 1, 2], ["none", "SE(3)", "Sim(3)"])
+ax[1].set_xlabel("alignment")
+ax[1].set_ylabel("ATE RMSE (m), floor 1e-6")
+f.legend(*ax[0].get_legend_handles_labels(), loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.13), fontsize=8)
+R.fig(f, "rpe-ate-explorer-static")
+
 # ---- figures ----
 f, ax = plt.subplots(1, 2, figsize=(9.5, 3.4))
 ax[0].plot(offs, curve, color=C[0])

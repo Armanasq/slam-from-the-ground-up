@@ -3,10 +3,15 @@
 ::: {.callout-note appearance="simple"}
 ## After this chapter you can
 
+- compute by hand how far a heading error moves the position after a given distance, and reproduce it in code
 - explain why odometry drifts, and why heading errors hurt more than position errors
 - predict the drift of a dead-reckoned trajectory from the size of its per-step noise
 - say what a SLAM system adds to odometry, and name the parts of a system that later chapters build
 :::
+
+Prerequisites: none from this book. You need the product of two matrices and the variance of a sum of independent
+random variables. The code uses the transform notation $T_{AB}$ of @sec-frames; if a line such as
+`pose.inv_T(T[:-1]) @ T[1:]` is opaque, read the first section of that chapter and come back.
 
 ## A car that only counts its steps
 
@@ -14,23 +19,129 @@ KITTI sequence 00 is {{< var ch00.frames >}} stereo frames recorded by a car ove
 {{< var ch00.length_m >}} m of streets [@geiger2012kitti]. Its ground-truth poses come from a GPS/IMU system with
 RTK corrections, which the devkit describes as accurate to better than 10 cm [@kittidevkit]. This chapter takes them as
 the truth. Later chapters test that description and find two places where it does not hold: the first 13 frames are a
-constant-velocity stretch the car did not drive (chapter 24), and at one revisit the two passes disagree by up to about
-a metre (chapter 28).
+constant-velocity stretch the car did not drive (@sec-registration), and at one revisit the two passes disagree by up
+to about a metre (@sec-gt-revisit).
 
 Suppose the car knew only how it moved between consecutive frames, as wheel encoders or a visual odometry front end
-would tell it. Each step is measured with some error, and the pose at frame $k$ is the product of all the steps
-before it. To see what that does, the lab takes the true relative motion between frames, adds noise of a known
-size, and chains the noisy steps. It does this {{< var ch00.runs >}} times for each of two kinds of noise: a
-translation error of {{< var ch00.sig_t_cm >}} cm per frame in each axis, and a heading error of
+would tell it. The pose at frame $k$ is then the product of all the steps before it, so an error in any step is
+carried into every pose after it. How far it is carried depends on the kind of error, and the simplest case can be
+done by hand.
+
+## One degree of heading, by hand {#sec-heading-by-hand}
+
+Let the first step be measured with the right length but turned 1° too far, and every later step be measured
+exactly. Each later step is right in the car's own frame, so the whole remaining route is the true route turned by 1°
+about the place where the mistake was made. A pose at distance $r$ from that place moves along an arc, and the gap
+between where the car is and where it believes it is equals the chord
+
+$$
+\|e\| = 2r\sin\frac{\theta}{2} \approx r\,\theta ,
+$$ {#eq-heading-chord}
+
+with $r$ measured in the plane perpendicular to the rotation axis. For $\theta = 1°$, $2\sin 0.5° = 0.017452$. After
+100 m of straight road the car is 1.75 m from where it believes it is; after 1 km, 17.5 m. A 1 % error in the length
+of the same first step would cost 1 cm, once, and never grow. Even a 1 % error in the length of every step costs only
+1 m per 100 m, and it lies along the road, where it is harmless until the car has to find a junction.
+
+The heading error grows with $r$, the straight-line distance from the place of the mistake, not with the distance
+driven. A route that comes back towards that place brings the error back down.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+KITTI 00 ends close to where it started, after the whole {{< var ch00.length_m >}} m. Before running the code below,
+decide whether the error at the last frame is larger or smaller than at frame 300, and roughly by how much.
+:::
+
+Two library functions carry the computation. The reader returns every pose as a 4×4 matrix, and projects each
+rotation back onto an exact rotation because the file stores seven significant digits:
+
+```{.python filename="slamkit/datasets.py"}
+def kitti_poses(seq="00"):
+    """Ground-truth poses T_0i of the left camera, (N, 4, 4). The file stores rows of a 3x4 matrix with 7 significant
+    digits, so rotations are projected back onto SO(3) (changes of order 1e-7)."""
+    P = np.loadtxt(kitti_dir(seq) / "poses.txt")
+    assert P.ndim == 2 and P.shape[1] == 12, P.shape
+    T = np.tile(np.eye(4), (len(P), 1, 1))
+    T[:, :3, :] = P.reshape(-1, 3, 4)
+    T[:, :3, :3] = [project_to_SO3(R) for R in T[:, :3, :3]]
+    return T
+```
+
+and the distance driven is the running sum of the step lengths:
+
+```{.python filename="slamkit/eval.py"}
+def path_length(T):
+    d = np.linalg.norm(np.diff(T[:, :3, 3], axis=0), axis=1)
+    return np.concatenate([[0.0], np.cumsum(d)])
+```
+
+The experiment turns the first step by 1° about the camera's $y$ axis, which points down in KITTI's camera frame, and
+chains the true steps after it:
+
+```python
+import numpy as np
+from slamkit import datasets, pose
+from slamkit.eval import path_length
+
+# (4541, 4, 4): left camera at frame i in camera 0 at frame 0
+T = datasets.kitti_poses("00")
+# each step, in the camera frame at its start
+dT = pose.inv_T(T[:-1]) @ T[1:]
+E = T.copy()
+for k in range(len(dT)):
+    step = dT[k].copy()
+    # 1 degree too much turn on the first step; y points down
+    if k == 0:
+        step[:3, :3] = pose.rotvec_to_R([0.0, np.radians(1.0), 0.0]) @ step[:3, :3]
+    E[k + 1] = E[k] @ step
+err = np.linalg.norm(E[:, :3, 3] - T[:, :3, 3], axis=1)
+# ground-plane distance from frame 1
+r = np.linalg.norm((T[:, :3, 3] - T[1, :3, 3])[:, [0, 2]], axis=1)
+L = path_length(T)
+print("frame  driven (m)  r (m)  error (m)  2 r sin(0.5 deg)")
+for k in (30, 120, 300, 4540):
+    print(f"{k:5d} {L[k]:10.1f} {r[k]:7.1f} {err[k]:9.3f} {2 * r[k] * np.sin(np.radians(0.5)):12.3f}")
+```
+
+```text
+frame  driven (m)  r (m)  error (m)  2 r sin(0.5 deg)
+   30       26.6    25.7     0.449        0.449
+  120       92.4    88.2     1.539        1.539
+  300      217.1   172.6     3.012        3.012
+ 4540     3724.2    96.3     1.680        1.680
+```
+
+The code reproduces @eq-heading-chord at every frame from 1 to the last, to $10^{-10}$ m. The agreement is exact
+rather than approximate because the rotation axis is perpendicular to the plane in which $r$ is measured. Up to frame
+30 the road is straight and $r$ is the distance driven less the first step. By frame 300 the car has turned twice and
+$r$ is well below the distance driven; at the last frame it is back near the start, and the error has come down with
+it.
+
+## Random errors at every step
+
+A real odometer errs at every step, not once. To see what that does, the lab takes the true relative motion between
+frames, adds noise of a known size, and chains the noisy steps. It does this {{< var ch00.runs >}} times for each of
+two kinds of noise: a translation error of {{< var ch00.sig_t_cm >}} cm per frame in each axis, and a heading error of
 {{< var ch00.sig_r_deg >}}° per frame about the vertical axis.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you look
+
+At the car's speed of about 0.8 m per frame, a heading error of {{< var ch00.sig_r_deg >}}° moves the next step
+sideways by less than a millimetre, against {{< var ch00.sig_t_cm >}} cm of translation noise. Which of the two leaves
+the larger error after the whole sequence?
+:::
 
 ![Dead reckoning on KITTI 00, three runs of each noise type. Left: translation noise of 2 cm per frame; the runs
 cover the ground truth at this scale. Right: heading noise of 0.057° per frame; the runs leave the road within the
 first few hundred metres.](figures/drift-topview.png){#fig-drift-topview}
 
-@fig-drift-topview shows the result. With translation noise the three runs cannot be told apart from the ground
-truth at this scale; with a heading error smaller than a tenth of a degree per frame, they are visibly off the road.
-At the last frame the RMS position error over all runs is {{< var ch00.rms_t_end_m >}} m for translation noise and
+With translation noise the three runs in @fig-drift-topview cannot be told apart from the ground truth at this scale.
+With heading noise they are visibly off the road, because the heading errors add up: after $k$ frames the heading is
+a random walk with standard deviation $\sigma_r\sqrt{k}$, which at the last frame is
+{{< var ch00.sig_r_deg >}}° × $\sqrt{4540}$ ≈ 3.8°, and @eq-heading-chord turns each degree of it into metres. At the
+last frame the RMS position error over all runs is {{< var ch00.rms_t_end_m >}} m for translation noise and
 {{< var ch00.rms_r_end_m >}} m for heading noise, which is {{< var ch00.rms_r_end_pct >}}% of the distance driven.
 
 ## Why the two kinds of error grow differently
@@ -51,10 +162,10 @@ $\sqrt{3k}\,\sigma_t$. For the full sequence that is {{< var ch00.theory_t_end_m
 A heading error does not cancel in the same way, because it changes the direction of every step that follows. Gao
 and Zhang give the simplest case: a robot that turns left by 90° and right by 90° but estimates the first turn as
 89° will never return to its starting point, however well it measures the rest of the path
-[@gao2021slam, pdf p. 30]. With a random heading error the effect compounds. On a straight road at speed $v$ per
-frame, the heading error after $i$ frames is a random walk with variance $i\sigma_r^2$, and the sideways position
-error is the sum of $v$ times those headings. Its variance grows as $v^2\sigma_r^2 k^3/3$, so the RMS error grows as
-$k^{3/2}$ instead of $k^{1/2}$.
+[@gao2021slam, pdf p. 30]. That is @sec-heading-by-hand with the error made once. With a random heading error at every
+step the effect compounds. On a straight road at speed $v$ per frame, the heading error after $i$ frames is a random
+walk with variance $i\sigma_r^2$, and the sideways position error is the sum of $v$ times those headings. Its
+variance grows as $v^2\sigma_r^2 k^3/3$, so the RMS error grows as $k^{3/2}$ instead of $k^{1/2}$.
 
 ![RMS position error against frame number, on log axes. Translation noise follows the hand-calculated
 $\sqrt{3k}\,\sigma_t$; heading noise grows faster and overtakes it at frame {{< var ch00.cross_frame >}}.](figures/drift-growth.png){#fig-drift-growth}
@@ -63,10 +174,11 @@ $\sqrt{3k}\,\sigma_t$; heading noise grows faster and overtakes it at frame {{< 
 {{< var ch00.slope_t >}} for translation noise and {{< var ch00.slope_r >}} for heading noise. The second is a little
 above 3/2 because the car speeds up over those frames, from {{< var ch00.speed_f0 >}} to
 {{< var ch00.speed_f30 >}} m/s, and the derivation assumed constant speed.^[Both speeds come from the ground-truth
-poses, which this simulation treats as the truth. Chapter 24 finds that the first 13 frames of that ground truth are a
-constant-velocity stretch the real car did not drive: LiDAR and camera odometry agree that it was still accelerating.
-The simulation is unaffected, because its truth is the file, whatever the car did.] Later the heading curve stops rising
-smoothly: once the car turns and comes back, the position error depends on the shape of the route, not only on time.
+poses, which this simulation treats as the truth. @sec-registration finds that the first 13 frames of that ground truth
+are a constant-velocity stretch the real car did not drive: LiDAR and camera odometry agree that it was still
+accelerating. The simulation is unaffected, because its truth is the file, whatever the car did.] Later the heading
+curve stops rising smoothly: once the car turns and comes back, $r$ in @eq-heading-chord stops growing with time and
+the position error depends on the shape of the route.
 
 ::: {.callout-tip appearance="simple"}
 ## Check
@@ -87,7 +199,7 @@ can then be corrected, because the map says where the car must be.
 
 The same authors note that visual-inertial odometry is a reduced SLAM system with place recognition switched off,
 and that it already drifts by less than 0.5% of the distance travelled [@cadena2016past, pdf p. 3]. Odometry is
-therefore part of SLAM, not its rival: chapters 7 to 10 build odometry, and chapters 12 to 16 close the loop.
+therefore a part of SLAM: chapters 7 to 10 build odometry, and chapters 12 to 16 close the loop.
 
 ## The parts of a system
 
@@ -103,6 +215,61 @@ back end estimates the trajectory and the map from those quantities.
 | Back end | bundle adjustment, factor graphs, robust estimation, loop closure | 12 to 16 |
 | Other sensors | IMU, preintegration, visual-inertial estimation, calibration | 18 to 23 |
 
+## When your numbers disagree {#sec-slam-problem-disagree}
+
+A Monte Carlo result that misses its hand calculation has three possible causes: the model behind the hand
+calculation, the code, or the Monte Carlo estimate itself, which may be too noisy for the bound. The cheapest test
+that separates them changes only the third: run many more samples on the same data.
+
+The first smoke run of this lab failed C2 with a ratio of 1.155 against a ±10 % bound. The same 200 frames with
+4,000 runs instead of 20 gave 1.009, so neither the model nor the code was at fault; the bound was. Per run,
+$\|e_k\|^2/\sigma_t^2$ is a chi-square variable with three degrees of freedom, whose variance is 2/3 of its squared
+mean. Averaging $N$ runs divides that by $N$, and taking the square root halves the relative spread, so the RMS of $N$
+runs has a relative standard deviation of $\sqrt{1/(6N)}$: 9.1 % for 20 runs, which a ±10 % bound cannot hold, and
+2.9 % for 200. The smoke mode had cut the number of runs to save time. It now cuts frames and keeps all 200 runs, and
+the bound was not moved. The rule to take away: a smoke run may shrink the data, never the sample a checked statistic
+is computed from.
+
+The second symptom is one you will meet if you write the simulation yourself: the heading-noise runs stay on the road
+in the top view, or the error grows without the runs leaving the road. The noise is then applied about the wrong axis.
+In KITTI's camera frame $y$ points down and $z$ forward, so a turn is a rotation about $y$. The vehicle habit of
+rotating about $z$ turns the car about its own direction of travel, and a rotation about $x$ tilts the route up or
+down, which no top view shows. The separating test is one bad step per axis, with the error split into its ground
+plane and vertical parts:
+
+```python
+for axis in range(3):
+    w = np.zeros(3); w[axis] = np.radians(1.0)
+    E = T.copy()
+    for k in range(len(dT)):
+        step = dT[k].copy()
+        if k == 0:
+            step[:3, :3] = pose.rotvec_to_R(w) @ step[:3, :3]
+        E[k + 1] = E[k] @ step
+    d = E[120, :3, 3] - T[120, :3, 3]
+    print("xyz"[axis], f"ground plane {np.hypot(d[0], d[2]):.3f} m, vertical {abs(d[1]):.3f} m")
+```
+
+```text
+x ground plane 0.068 m, vertical 1.538 m
+y ground plane 1.539 m, vertical 0.000 m
+z ground plane 0.055 m, vertical 0.013 m
+```
+
+Only the rotation about $y$ moves the car across the ground, by the 1.539 m of the hand example. The rotation about
+$x$ moves it as far, but vertically, and the one about $z$ hardly moves it, because the car travels along that axis.
+@sec-frames proves the axes of this file from the data rather than from the documentation.
+
+## Where this stops
+
+The simulated noise is white: independent from step to step, zero-mean, and of one size throughout. Real odometry
+breaks that first, through biases. A scale error stretches every step the same way, so its position error grows in
+proportion to the distance, not as $\sqrt{k}$. A constant gyroscope bias makes @sec-heading-by-hand happen at every
+step in the same direction: the heading error grows linearly in time and the position error as its square.
+@sec-visual-odometry measures the drift of a real stereo front end on this sequence, and @sec-imu models the biases of
+an IMU. Gao and Zhang make this chapter's point with the 89° turn [@gao2021slam, pdf p. 30]; this chapter puts numbers
+on it, derives the $k^{1/2}$ and $k^{3/2}$ growth laws, and checks the first against a simulation on KITTI 00.
+
 ## Lab
 
 ```bash
@@ -112,11 +279,8 @@ python chapters/00-slam-problem/validate.py           # the full sequence, about
 
 The script makes three checks, written before its first run: the sequence has 4,541 poses and timestamps, as the
 KITTI documentation states; the translation-noise drift matches $\sqrt{3k}\,\sigma_t$ within 10 %; no simulated
-trajectory contains a NaN. Status: {{< var ch00.status >}}.
-
-The first smoke run of this script failed the second check, with a ratio of 1.155. The cause was not the model: with
-4,000 runs over the same frames the ratio was 1.009. The smoke run had used 20 runs, and the RMS of 20 runs varies by
-about 9 %, more than the 10 % bound allows. The smoke mode now cuts frames and keeps all 200 runs.
+trajectory contains a NaN. Status: {{< var ch00.status >}}. The first smoke run failed the second check, for the
+reason given in @sec-slam-problem-disagree; the change made then is recorded in `LEDGER.md`.
 
 ## Exercises
 
@@ -126,5 +290,7 @@ about 9 %, more than the 10 % bound allows. The smoke mode now cuts frames and k
 3. The lab adds the translation noise in the body frame. Would adding it in the world frame change the RMS error?
    Answer first, then test it.
 4. Double the heading noise. By what factor should the RMS error grow, and does the simulation agree?
-5. Place each of these in the front end or the back end, and give the reason: feature matching, loop-closure
+5. Put the 1° error of @sec-heading-by-hand on step 300 instead of step 0. Predict the error at the last frame from
+   @eq-heading-chord, then run it.
+6. Place each of these in the front end or the back end, and give the reason: feature matching, loop-closure
    detection, pose-graph optimisation, rejecting a wrong loop closure.

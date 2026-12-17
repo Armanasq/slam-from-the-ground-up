@@ -20,10 +20,17 @@ failure; a post hoc check with a more precise measurement shows it. F1 stays ope
   covariance update, and a particle set that has collapsed onto one particle
 :::
 
-Every filter in this chapter is judged by two things: whether its estimate is close to the truth, and whether its
-covariance says how close. The second is the harder one. A filter that reports 0.04° of tilt uncertainty while it is
-11° wrong is worse than one that reports 1° and is 1° wrong, because everything downstream (gating, data association,
-the weight a back end gives it) trusts the covariance.
+Prerequisites: the rotation vector and $\operatorname{Exp}$ of @sec-frames and @sec-lie, the right perturbation
+$R\operatorname{Exp}(\delta\theta)$ of @sec-conventions, the right Jacobian of @eq-jacobians-so3, and the accelerometer
+read as a gravity sensor in @sec-gravity-check. If the local error $R_{\text{true}} = \hat R\operatorname{Exp}(\delta\theta)$
+is not yet second nature, redo @sec-conventions before the attitude filter; the linear sections need only matrix
+algebra.
+
+A filter reports an estimate and a covariance, and the covariance is the one that goes wrong without anyone noticing.
+Tuning A of the attitude filter below ends its run claiming {{< var ch04.eA_sig_tilt_end_deg >}}° of tilt uncertainty
+while its RMS tilt error is {{< var ch04.eA_tilt_rms_deg >}}°. A filter that reports 1° and is 1° wrong is the better
+of the two, because everything downstream (gating, data association, the weight a back end gives the estimate) trusts
+the covariance.
 
 ## One Gaussian, conditioned
 
@@ -64,6 +71,49 @@ This course follows Barfoot, as does Solà's error-state report, which calls the
 perturbation covariance $Q$ [@sola2017quaternion, pdf pp. 61, 63]. When you port code from one book to another, check
 which matrix sits next to $H$ in $S$.
 
+### One update by hand {#sec-kf-hand}
+
+The lab's linear chain (@sec-batch) is small enough to run by hand. The state is position and velocity, $x = (p, v)$,
+sampled every 0.1 s, so $F = \begin{bmatrix}1 & 0.1\\0 & 1\end{bmatrix}$. Only position is measured,
+$H = [1\ \ 0]$, with $R = 0.04$ m². The prior is $\check x_0 = (0, 1)$ with $\check P_0 = \operatorname{diag}(1, 0.25)$,
+and the simulated run's first two measurements are $z_0 = 0.2538$ m and $z_1 = 0.2937$ m.
+
+Update at step 0: $S = 1 + 0.04 = 1.04$ and $K = (1/1.04,\ 0) = (0.9615,\ 0)$. The second entry is zero because the
+prior has no correlation between position and velocity, so a position measurement cannot move the velocity. Then
+$\hat x_0 = (0.9615 \times 0.2538,\ 1) = (0.2441,\ 1)$ and $\hat P_0 = \operatorname{diag}(0.04/1.04,\ 0.25) =
+\operatorname{diag}(0.03846,\ 0.25)$: a measurement with 25 times less variance than the prior takes 96 % of the
+innovation.
+
+Prediction to step 1: $\check x_1 = (0.2441 + 0.1 \times 1,\ 1) = (0.3441,\ 1)$. $F\hat P_0F^\top$ has
+$0.03846 + 0.01 \times 0.25 = 0.04096$ in the corner, $0.1 \times 0.25 = 0.025$ off the diagonal and 0.25 at the
+bottom. $Q$ adds 0.000167, 0.0025 and 0.05, so
+
+$$
+\check P_1 = \begin{bmatrix} 0.04113 & 0.0275 \\ 0.0275 & 0.30 \end{bmatrix}.
+$$
+
+The prediction has correlated position with velocity, because a vehicle that is faster than estimated is also further
+ahead than estimated.
+
+::: {.callout-tip}
+## Predict before you read on
+
+$z_1$ is 0.0503 m below the predicted position $\check p_1$. Does the update change the velocity, which was never
+measured? In which direction, and by roughly how much?
+:::
+
+Update at step 1: $S = 0.04113 + 0.04 = 0.08113$ and $K = (0.04113,\ 0.0275)/0.08113 = (0.5070,\ 0.3390)$. The
+innovation is $0.29372 - 0.34405 = -0.05033$, so
+
+$$
+\hat x_1 = (0.34405 - 0.5070 \times 0.05033,\ \ 1 - 0.3390 \times 0.05033) = (0.3185,\ 0.9829).
+$$
+
+The velocity drops by 0.017 m/s through the off-diagonal 0.0275 alone. The covariance follows from the short form,
+which is exact here because $K$ is optimal: $\hat P_{11} = (1 - 0.5070) \times 0.04113 = 0.02028$,
+$\hat P_{12} = 0.4930 \times 0.0275 = 0.01356$, and $\hat P_{22} = 0.30 - 0.3390 \times 0.0275 = 0.2907$. One
+position fix halves the position variance and barely touches the velocity variance.
+
 `slamkit.filters.kf_update` implements @eq-kf-gain and @eq-kf-update. It solves for the gain instead of inverting $S$,
 and by default it uses the Joseph form of the covariance update, for the reason measured in @sec-joseph:
 
@@ -77,6 +127,22 @@ def kf_update(x, P, z, H, R, form="joseph"):
     A = np.eye(len(x), dtype=P.dtype) - K @ H
     P = A @ P @ A.T + K @ R @ K.T if form == "joseph" else A @ P
     return x, P
+```
+
+The three steps above, run with `slamkit` on the lab's chain, reproduce the hand numbers to the last digit shown. The
+last number printed is the NEES of $\hat x_1$ against the simulated truth, used in @sec-nees-hand.
+
+```python
+from slamkit import filters as fl
+ch = fl.linear_chain(100, seed=0)                       # the chain of the lab and of exercise.py
+x, P = fl.kf_update(ch["x0"], ch["P0"], ch["zs"][0], ch["H"], ch["R"])
+x, P = fl.kf_predict(x, P, ch["F"], ch["Q"])
+x, P = fl.kf_update(x, P, ch["zs"][1], ch["H"], ch["R"])
+print(x.round(4), P.round(5).tolist(), round(float(fl.nees(ch["xs"][1] - x, P)), 3))
+```
+
+```
+[0.3185 0.9829] [[0.02028, 0.01356], [0.01356, 0.29068]] 0.466
 ```
 
 ## The filter is the batch solution, computed in order {#sec-batch}
@@ -108,7 +174,7 @@ needs $\check P = F Y^{-1} F^\top + Q$ and then its inverse. `info_predict` in `
 inversions, and on the same 100-step chain the information filter agrees with the covariance filter to
 {{< var ch04.l2_d >}}.
 
-Back ends store information because of its structure. In a batch problem each motion residual
+A back end stores information because its sparsity follows the measurements. In a batch problem each motion residual
 links two consecutive states and each measurement one, so the information matrix of a chain of $K$ states has
 non-zero blocks only on the diagonal and next to it. Barfoot calls this block-tridiagonal and solves it with a sparse
 Cholesky factorisation in time linear in $K$ [@barfoot2026state, pdf p. 78, eqs. 3.55 to 3.59]. The covariance of the
@@ -270,8 +336,8 @@ estimate while the cloud around it carries none.
 
 ## An error-state EKF for attitude
 
-The rest of the chapter runs a filter on real data: attitude from the gyroscope and accelerometer of EuRoC V2_01,
-scored against the ground-truth attitude in `state_groundtruth_estimate0`.
+The filter below estimates attitude from the gyroscope and accelerometer of EuRoC V2_01 and is scored against the
+ground-truth attitude in `state_groundtruth_estimate0`, which @sec-euroc-clock showed is given for the IMU body.
 
 ### Why an error state
 
@@ -356,7 +422,8 @@ accelerometer bias. These three were my choices, not derived; the last one matte
 accelerometer bias across gravity is {{< var ch04.ba_gt_horiz >}} m/s², which tilts the gravity direction by
 {{< var ch04.ba_gt_tilt_deg >}}° and cannot be told apart from a tilt error while the vehicle does not rotate.
 
-The noise levels decide everything else. `imu0/sensor.yaml` gives noise densities that convert to per-sample standard
+The noise levels decide whether the filter works at all: the two tunings below differ in nothing else, and one of
+them ends with a worse tilt than the gyroscope alone. `imu0/sensor.yaml` gives noise densities that convert to per-sample standard
 deviations of {{< var ch04.sg_yaml >}} rad/s for the gyroscope and {{< var ch04.sa_yaml >}} m/s² for the
 accelerometer. Those describe the sensor at rest on a bench. In flight the rotors shake it: the high-pass part of the
 signals (each sample minus its 0.1 s moving mean) has a spread of {{< var ch04.sg_B >}} rad/s and
@@ -410,6 +477,27 @@ between the quantiles of $\chi^2_{3K}$ [@barfoot2026state, pdf p. 195, eq. 5.13]
 does the same with the innovation and $S$, needs no ground truth, and for an EKF uses the prediction before each
 update [@barfoot2026state, pdf pp. 195-196, eqs. 5.14 to 5.19].
 
+### Five values by hand {#sec-nees-hand}
+
+The chain of @sec-kf-hand has a known truth, $x_0 = (0.1257,\ 0.9339)$, so the error of $\hat x_0 = (0.2441,\ 1)$ is
+$(-0.1183,\ -0.0661)$ and, with the diagonal $\hat P_0$, its NEES is $0.1183^2/0.03846 + 0.0661^2/0.25 = 0.364 + 0.017
+= 0.381$. The first five updates give 0.381, 0.466, 0.109, 0.125 and 2.808. For two degrees of freedom the
+$\chi^2$ distribution function is $1 - e^{-x/2}$, so the per-sample 95 % band is
+$[-2\ln 0.975,\ -2\ln 0.025] = [0.0506,\ 7.378]$, and all five values fall inside it. Their sum, 3.889, is tested
+against $\chi^2_{10}$, whose 95 % band is $[3.247,\ 20.48]$ (`scipy.stats.chi2.ppf` gives the same, and so does any
+printed $\chi^2$ table): inside, near the bottom.
+
+The mean NEES of the five is 0.78 against 2, which looks underconfident. It is not evidence of anything, because the
+band on the mean of five samples runs from 0.65 to 4.10. A filter whose covariance is twice too large has an expected
+NEES of 1 and would pass as well, so five samples cannot tell it from an honest one. The band on the mean narrows
+roughly as $1/\sqrt{K}$, which is why the attitude filter's {{< var ch04.e_samples >}} samples look decisive; the next
+paragraphs explain why they are not. The same arithmetic for three degrees of freedom uses
+$F(x) = \operatorname{erf}\!\big(\sqrt{x/2}\big) - \sqrt{2x/\pi}\,e^{-x/2}$, which is 0.025 and 0.975 at the ends of
+the lab's band, [{{< var ch04.band_lo >}}, {{< var ch04.band_hi >}}]; evaluate it once and you can check any band the
+lab prints.
+
+### On the attitude filter
+
 Barfoot adds the warning that decides how to use these tests here: estimates at different times are usually
 correlated, and the bounds assume they are not [@barfoot2026state, pdf p. 195]. For {{< var ch04.e_samples >}}
 samples the run-average band is {{< var ch04.e_run_band >}}. That width assumes {{< var ch04.e_samples >}} independent
@@ -432,7 +520,7 @@ overconfidence from the IMU alone. Tuning B's mean of {{< var ch04.eB_nis_mean >
 @eq-sigma-f at work: NIS judges each sample on its own, and the inflation was put there for correlations that a
 per-sample test cannot see.
 
-Two limits on these numbers belong next to them. The ground truth is itself an estimate, and its attitude error is not
+The ground truth is itself an estimate, and its attitude error is not
 published with the dataset; chapter 1 measures a median disagreement of {{< var ch01.diag_median_deg >}}° between the ground-truth gravity
 direction and the accelerometer, so a tilt σ much below that could not be checked this way. And one run is one
 draw: a single flight cannot separate a mistuned filter from an unlucky one.
@@ -441,12 +529,52 @@ draw: a single flight cannot separate a mistuned filter from an unlucky one.
 
 The check written before the first run (F1) started tuning B 120° away from the truth, about a horizontal axis, with
 a prior of 120° per axis so that the starting NEES is exactly 1. It predicted that the first update, made with a
-Jacobian evaluated at the wrong attitude, would shrink the covariance far more than it reduced the error. It failed:
-after one update the error was {{< var ch04.f1_err_after1 >}}° and the smallest σ {{< var ch04.f1_smin_after1 >}}°,
+Jacobian evaluated at the wrong attitude, would shrink the covariance far more than it reduced the error.
+
+::: {.callout-tip}
+## Predict before you run
+
+Near level, the accelerometer measures tilt with a standard deviation of about $\sigma_m/g$ rad, where $\sigma_m$
+combines $\sigma_f$ with the 0.2 m/s² accelerometer bias prior. Combine that with the 120° prior as two independent
+estimates of one angle and write down the smallest σ after one update, once for tuning B's
+$\sigma_f$ = {{< var ch04.sf_B >}} m/s² and once for 0.5 m/s². Which of the two can make the filter overconfident?
+:::
+
+It failed: after one update the error was {{< var ch04.f1_err_after1 >}}° and the smallest σ {{< var ch04.f1_smin_after1 >}}°,
 a NEES of {{< var ch04.f1_nees0 >}}, and within 5 s the filter converged to {{< var ch04.f1_err_5s >}}°
 (@fig-badstart, top).
 
-A trace of error, σ and NEES over the first thousand updates at two values of $\sigma_f$ found the cause. With
+The hand calculation of the tip gives the reason in two lines. With $\sigma_f$ = {{< var ch04.sf_B >}} m/s²,
+$\sigma_m = \sqrt{3.79^2 + 0.2^2} = 3.795$ m/s², so the measurement is worth $3.795/9.81 = 0.387$ rad, and against a
+prior of 120° = 2.094 rad the posterior is $(2.094^{-2} + 0.387^{-2})^{-1/2} = 0.380$ rad, 21.8°. That is no
+collapse: the update moves σ and the error down together. With 0.5 m/s², $\sigma_m = 0.539$ m/s², the measurement
+is worth 0.0549 rad, and the posterior is 3.1°, small enough to lock in a wrong attitude. One call to `att_update`
+with a level truth, an estimate 120° off, and nothing else gives the same two numbers:
+
+```python
+import numpy as np
+from slamkit import filters as fl
+from slamkit.pose import rotvec_to_R
+R = rotvec_to_R(np.radians([120.0, 0, 0]))              # estimate 120 deg from a level truth
+P0 = np.diag([np.radians(120.0) ** 2] * 3 + [0.005**2] * 3 + [0.2**2] * 3)
+f = np.array([0.0, 0.0, 9.81])                          # what a level accelerometer reads
+for sigma_f in (3.79, 0.5):
+    R1, bg, ba, P1, nis = fl.att_update(R, np.zeros(3), np.zeros(3), P0, f, sigma_f)
+    err = np.degrees(np.linalg.norm(fl.attitude_error(R1[None], np.eye(3)[None])))
+    smin = np.degrees(np.sqrt(np.linalg.eigvalsh(P1[:3, :3]).min()))
+    print(f"sigma_f {sigma_f}: error {err:.0f} deg, smallest sigma {smin:.1f} deg, NIS {nis:.2f}")
+```
+
+```
+sigma_f 3.79: error 72 deg, smallest sigma 21.8 deg, NIS 15.20
+sigma_f 0.5: error 70 deg, smallest sigma 3.1 deg, NIS 746.83
+```
+
+The lab's run, which also predicts between updates, records {{< var ch04.f1_smin_after1 >}}° and
+{{< var ch04.pf1_smin_after1 >}}°. This calculation could have been done before the first run, and it would have shown
+that F1 as written paired the bad start with too weak a measurement.
+
+A trace of error, σ and NEES over the first thousand updates at two values of $\sigma_f$ confirmed the cause. With
 tuning B's $\sigma_f$ of {{< var ch04.sf_B >}} m/s², one update is a weak measurement: it moves the attitude part of
 the way and shrinks σ part of the way, the next update relinearises at the improved estimate, and error and σ fall
 together over about ten updates, each linearised at a better estimate than the last. With
@@ -521,6 +649,53 @@ every measurement, and its band is wide enough to stay honest.](figures/kf1d-sta
 
 Only the ratio $q/r$ sets the gain; scaling both by the same factor moves the band and leaves the estimate unchanged.
 The estimate tells you the ratio is wrong through lag or jitter; the band tells you the scale is wrong.
+
+## When your numbers disagree {#sec-prob-disagree}
+
+Run these tests in the order given, cheapest first: each removes a class of causes before the next one costs more.
+
+If the filter differs from batch least squares on the linear chain by more than round-off (L1), the cause is in the
+linear algebra and nowhere else: the system is linear and Gaussian, so noise, data and linearisation cannot produce
+the difference. The usual suspects are $Q$ and $R$ swapped when code comes from Gao and Zhang, a missing transpose in
+$F P F^\top$, and a prediction run before the first update. `exercise.py` prints this comparison first for that
+reason.
+
+If the covariance is smaller than the error a Monte Carlo run measures, or its Cholesky factorisation fails, compute
+the update twice from the same gain, once with the short form and once with @eq-joseph. A difference beyond round-off
+means the gain is not the optimal one for the $P$ being updated (J1 and J2): float32, a badly conditioned $S$, or a gain
+computed from a different $P$. The Joseph form is the fix, and `kf_update` uses it by default.
+
+If the NEES sits far above the state dimension, as tuning A's {{< var ch04.eA_nees_mean >}} does, two causes predict
+it: measurement noise set too small, or an error computed in a different convention from the filter's (left against
+right perturbation, @sec-conventions). NIS separates them, because it needs neither the ground truth nor the error
+definition. Tuning A's NIS of {{< var ch04.eA_nis_mean >}} puts the fault in the noise, and the high-pass spread of the
+flight signal measured how large the noise really is (@eq-sigma-f). A NIS near the measurement dimension with a large
+NEES would have pointed at the error definition instead.
+
+If the per-sample band passes but the mean NEES is well below the dimension, as tuning B's
+{{< var ch04.eB_nees_mean >}} against 3, split the NEES by direction in a frame where the directions mean something.
+Tuning B's tilt NEES is {{< var ch04.eB_nees_tilt_mean >}} against 2 and its yaw NEES {{< var ch04.eB_nees_yaw_mean >}}
+against 1, so the underconfidence lives in the unobservable direction, where the gyroscope bias prior integrates
+without any measurement to correct it. The fix belongs to the prior, not the filter (exercise 4).
+
+If a check written to show a failure does not show it, as F1 did not, do the calculation of @sec-bad-start by hand
+before tracing anything: one update's posterior σ, from the prior and the measurement precision, says whether the
+update was informative enough to show the failure. Then check when your logger samples. `run_attitude` records each
+state after its update, so the "first NEES" in the results is after one update, not the starting NEES, which is 1 by
+construction. F1 stays failed as written; the post hoc PF1 records the failure with a measurement that can show it,
+and the owner decides between them.
+
+## Where this stops
+
+The assumption that breaks first is that one linearisation per measurement is enough. @sec-bad-start measures its
+cost: an informative update linearised 120° from the truth is never revisited, and the error then grows while σ
+shrinks. @sec-batch-estimation keeps every state and relinearises every residual at each Gauss-Newton iteration, and
+the LiDAR-inertial filter of @sec-lidar-3d iterates its update (@eq-iekf). A second assumption fails on this data as well:
+the vehicle's own acceleration is treated as white noise, and @eq-sigma-f inflates $\sigma_f$ to cover an error that
+is correlated over {{< var ch04.tau_B >}} s, which is why NIS cannot judge tuning B. The closest source read for this
+chapter is Solà's error-state report, which derives this filter's kinematics, Jacobians, correction, injection and
+reset [@sola2017quaternion, pdf pp. 52-65] and runs it on no data; this chapter runs the attitude part on EuRoC V2_01
+and measures, with NEES against the ground truth, which noise setting gives a covariance that matches the error.
 
 ## Lab
 
