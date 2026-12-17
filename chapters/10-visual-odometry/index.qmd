@@ -1,0 +1,520 @@
+
+# Visual odometry {#sec-visual-odometry}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status of this chapter's lab: {{< var ch10.status >}}. See the lab section and `ledger.md`.
+Check V3 failed in the full run: the course's KITTI rotation error and the devkit's output file differ by
+{{< var ch10.v3_rel_r >}} of their mean against a limit of 1e-4. A test found the cause in the devkit's output, which
+writes each rotation error (of order 1e-4 rad/m) with six decimals; against the means the devkit computes before writing,
+the difference is {{< var ch10.v3b_rel_r >}} (V3b, post hoc). The smoke run also failed D1 and S2, because its
+300 frames hold no answer to them; both pass in the full run. Nothing in the odometry was changed to pass a check.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- start a stereo odometry from one image pair and check its depths against a lidar
+- start a monocular odometry from two views, choose between $H$ and $E$, and refuse to start when a plane is ambiguous
+- track a frame against a local map with projection-guided matching, PnP inside RANSAC and a robust Gauss-Newton
+  refinement
+- write a keyframe rule and measure what it and the size of the local map do to drift
+- explain why a single camera cannot see scale, derive how a parallax gate makes the scale shrink, and measure that
+  shrinkage on KITTI 00
+- score an odometry with ATE, RPE and the KITTI segment error, against the ground truth and against ORB-SLAM3, and
+  say where the ground truth stops you
+:::
+
+## From two views to a trajectory
+
+Chapter 09 recovered the motion between two images. Visual odometry chains that step over thousands of images, and
+the chain is where the trouble lies: each step's error is carried into every later pose, so the position error grows
+with the distance travelled, faster than linearly when heading errors are integrated
+[@scaramuzza2011vo, p. 3]. The uncertainty of a pose computed this way only ever grows
+[@fraundorfer2012vo, p. 8]. What an odometry can do is make each step small in error and avoid steps that depend only
+on the last frame. The two ideas that do most of that work are tracking against a map of points kept from several
+earlier frames instead of only the last one, and keyframes: a subset of frames that create the map, so the map is not
+rebuilt from noisy short baselines at every frame [@carlone2026handbook, p. 224].
+
+This chapter builds that system in `slamkit/vo.py`, about 400 lines of Python, for a stereo camera and for a single
+camera. It has no bundle adjustment and no loop closure; later chapters add them. It is milestone M1 of the course,
+defined before the first full run in `validate.py`:
+
+- M1a: on KITTI 00, stereo, the devkit's mean translation error over all segments is at most 2.0 % and at most three
+  times that of ORB-SLAM3 in the same mode with loop closure off
+- M1b: on EuRoC V2_01, stereo, the ATE after SE(3) alignment is at most three times that of ORB-SLAM3 with loop
+  closure off
+
+Outcome: M1 {{< var ch10.m1 >}}. The course's stereo VO has {{< var ch10.st_terr >}} % on KITTI 00 against
+ORB-SLAM3's {{< var ch10.orb_st_terr >}} %, and {{< var ch10.eu_ate_m >}} m ATE on EuRoC V2_01 against
+{{< var ch10.orb_eu_ate_m >}} m. The lab section has the details and what the ground truth allows one to conclude.
+
+```{mermaid}
+%%| fig-cap: "The course's odometry. Stereo starts from one pair; a single camera starts from two views and has a scale of its own. A frame becomes a keyframe by the rule of @eq-vo-keyframe, and only keyframes add points to the map."
+flowchart TD
+  I[image or stereo pair] --> F[ORB features, grid]
+  F --> P{map exists?}
+  P -- "no, stereo" --> S[stereo matches: depth = f b / d]
+  P -- "no, mono" --> T[two views: H or E, triangulate, scale = 1]
+  S --> M[(local map: points of the last 30 keyframes)]
+  T --> M
+  P -- yes --> G[predict pose: constant velocity]
+  G --> R[project map, match within 15 px]
+  R --> N[PnP in RANSAC, then robust Gauss-Newton]
+  N --> K{keyframe?}
+  K -- yes --> A[new points: stereo, or triangulation against the last keyframe]
+  A --> M
+  K -- no --> O[pose out]
+  A --> O
+```
+
+## Starting the map
+
+### Stereo: one pair is enough
+
+A rectified stereo pair gives depth from a single instant. A point seen at column $u_L$ in the left image and $u_R$ in
+the right, on the same row, has disparity $d = u_L - u_R$ and depth
+
+$$
+z = \frac{f b}{d}, \qquad \sigma_z = \frac{z^2}{f b}\,\sigma_d
+$$ {#eq-vo-stereo-depth}
+
+with $f$ the focal length in pixels and $b$ the baseline. On KITTI $f b$ = 386 m px, so a point at 40 m has a depth
+sigma of about 2 % per 0.2 px of disparity noise and a point at 190 m is two pixels of disparity. `vo.stereo` matches
+ORB features between the two images only within one row (a mask on the brute-force matcher), then refines each
+right-image position to a fraction of a pixel with Lucas-Kanade on the image patch. The default keeps every match with
+at least 1 px of disparity; the lab measures what a tighter depth limit does (@sec-vo-depth-limit).
+
+The check that this is right comes from a second sensor. On {{< var ch10.v1_n >}} stereo matches from ten KITTI frames
+that have a Velodyne point within 1 px, the course's disparity minus the lidar's $f b / z$ has a median of
+{{< var ch10.v1_dd >}} px (robust spread {{< var ch10.v1_spread_px >}} px), and the median depth ratio is
+{{< var ch10.v1_zr >}} (check V1).
+
+On EuRoC the same code first found no matches at all. After OpenCV's rectification of the dataset's calibration the
+two images of a match still differ in row by {{< var ch10.eu_row_offset >}} px, nearly constant over the image, which
+is outside the 1 px row search. Rectifying a synthetic scene with the same calibration leaves no such offset, so the
+residual comes from the dataset's extrinsics (a small rotation about the baseline), not from the code.
+`vo.stereo_row_offset` measures the offset on the first pair (KITTI: {{< var ch10.kitti_row_offset >}} px, check V6)
+and the row search is shifted by it. The test is in `ledger.md`.
+
+### A single camera: two views, and a choice
+
+With one camera, the first map comes from chapter 09's two-view geometry: match the first frame of a segment with each
+later frame until a model explains the matches and at least 100 points triangulate with enough parallax. Both a
+homography $H$ (a plane, or a camera that only rotates) and an essential matrix $E$ are fitted, and ORB-SLAM's score
+$R_H = S_H / (S_H + S_F)$ picks $H$ above 0.45 [@murartal2015orbslam, p. 7].
+
+A plane seen from two views has a known trap: its homography decomposes into two physically valid motions that explain
+the plane equally well [@murartal2015orbslam, p. 7]. The course's first version picked the solution with the most
+points in front of both cameras. The unit test with a synthetic road plane caught it: the wrong solution, tens of degrees
+away in rotation, had more points in front than the right one (`ledger.md`). `two_view_init` now does what ORB-SLAM does and refuses to
+start when the second best decomposition explains at least 75 % as many points as the best (ORB-SLAM3 source,
+`TwoViewReconstruction.cc` [@orbslam3code]); the segment then waits for a later frame.
+
+The translation between the two views is set to length 1. Every distance in the segment is in that unit, and the next
+section shows that it does not stay fixed.
+
+## Tracking against a local map {#sec-vo-tracking}
+
+Each new frame is placed relative to the map, not to the previous frame. The pose is predicted by constant velocity,
+the points of the local map are projected with that prediction, and each projection is matched to the ORB features
+within 15 px (Hamming distance at most 64, ratio test 0.9). If fewer than 30 points match this way, the frame is matched
+against the whole local map without a prior. From these 3D-to-2D matches, PnP inside RANSAC gives a pose that does not
+depend on the prediction (OpenCV's AP3P, 300 iterations, 2-sigma threshold); 3D-to-2D is the more accurate choice
+over aligning two point clouds [@scaramuzza2011vo, p. 10]. Then the pose is refined on all inliers by minimising the
+whitened reprojection error
+
+$$
+T^\ast_{CW} = \arg\min_T \sum_j \rho\!\left(\frac{\lVert \pi(K\,T\,X_j) - u_j \rVert}{\sigma_j}\right), \qquad
+\sigma_j = 1.2^{\ell_j}
+$$ {#eq-vo-track}
+
+where $\ell_j$ is the pyramid level at which feature $j$ was detected: a corner found in an image shrunk by
+$1.2^{\ell}$ is located to about a pixel of that image, $1.2^{\ell}$ pixels of the original. The robust kernel
+$\rho$ limits the pull of the matches that are still wrong [@carlone2026handbook, p. 220]. With the Huber kernel at
+$k = 2$, Gauss-Newton becomes iteratively reweighted least squares: each step solves
+
+$$
+\left(\sum_j w_j J_j^\top J_j\right) \delta = -\sum_j w_j J_j^\top r_j, \qquad
+w_j = \min\!\left(1, \frac{k}{\lVert r_j \rVert}\right), \qquad T \leftarrow T\,\mathrm{Exp}(\delta)
+$$ {#eq-vo-robust}
+
+with $r_j$ the whitened residual and $J_j$ its Jacobian for a perturbation on the right (chapter 09's PnP Jacobian).
+
+```{.python filename="slamkit/vo.py"}
+def refine_pose(T_cw, X, u, K, sigma=1.0, k=2.0, iters=10):
+    """eq-vo-robust: Gauss-Newton on the reprojection error, each point's residual divided by its pixel sigma
+    (1.2^level for ORB), with a Huber kernel at k sigma (IRLS, slamkit.opt.solve), from the RANSAC pose.
+    Returns T_CW and the per-point whitened reprojection error at the result."""
+    T, _ = solve(PnP(X, u, K, sigma), T_cw, method="gn", kernel=huber(k), max_iter=iters, dx_tol=1e-10)
+    return T, np.linalg.norm(PnP(X, u, K, sigma).residual(T), axis=1)
+```
+
+The tracker then keeps every matched point whose whitened error at the refined pose is below 2, not only the RANSAC
+inliers, and gives each tracked map point the descriptor it had in this frame, so the map follows slow changes of
+appearance. Check V2 compares this refinement with `scipy.optimize.least_squares` and its Huber loss on the same
+residuals: on twenty frames the poses differ by at most {{< var ch10.v2_dt >}} m and {{< var ch10.v2_dr >}}°.
+
+A frame with fewer than 30 inliers is lost. Stereo then keeps the predicted pose for that frame, sets the velocity to
+zero and makes the frame a keyframe, so the map restarts at the right scale. Without the velocity reset, repeated
+extrapolation from a failing tracker diverged on EuRoC when the vehicle lands on a mattress (ledger.md). A single
+camera cannot restart at the same scale, so a lost frame ends the segment.
+
+## Keyframes, and what they do to drift {#sec-vo-keyframes}
+
+If every frame added its points to the map, the map would fill with points triangulated or measured from nearly the
+same place, and each frame would be tracked mostly against points from the frame just before it: frame-to-frame
+odometry with its random walk. The usual remedy is to make a frame a keyframe only when it brings new information
+[@carlone2026handbook, p. 224]; in Gao's stereo odometry that is when the number of tracked points falls below a
+threshold [@gao2021slam, p. 321]. ORB-SLAM inserts a keyframe when the current frame tracks fewer than 90 % of the
+points of its reference keyframe and at least 50 points [@murartal2015orbslam, p. 8]. The course uses
+
+$$
+\text{keyframe} \iff n_{\text{inl}} < 50 \;\lor\; n_{\text{inl}} < \tau\, n_{\text{ref}}
+$$ {#eq-vo-keyframe}
+
+with $n_{\text{ref}}$ the inliers of the first frame tracked after the last keyframe and $\tau = 0.7$. Two differences
+from ORB-SLAM are deliberate. ORB-SLAM refuses a keyframe below 50 tracked points, because its local bundle adjustment
+and relocalisation handle a weak frame; the course has neither, so a weak frame is the moment it most needs new
+points. And $\tau$ was set to 0.7 on the development frames, where 0.5, 0.7 and 0.9 gave nearly the same error; the
+local map mattered more.
+
+```{.python filename="slamkit/vo.py"}
+    if b_over_z < 0.02:
+        return False
+    if n_inl < 50:
+        return True
+    if rule == "every":
+        return True
+    kind, p = rule
+    return n_inl < p * n_ref if kind == "ratio" else since >= p
+```
+
+The first line is for a single camera only, where a keyframe also triangulates new points against the previous
+keyframe, which needs a baseline. With $\bar z$ the median depth of the tracked points, the baseline-to-depth ratio
+approximates the parallax angle in radians, and
+
+$$
+\frac{b}{\bar z} \ge 0.02 \quad (\approx 1.1°)
+$$ {#eq-vo-parallax}
+
+must hold before a monocular frame can become a keyframe.
+
+The local map is the set of points created by the last 30 keyframes, a temporal window as is usual for odometry
+[@carlone2026handbook, p. 225]. The lab varies the rule and the window on KITTI 00 and scores them on the held-out
+segments (those starting at frame {{< var ch10.held_from >}} or later; the settings were chosen on frames 0 to 999):
+
+| configuration | keyframes | held-out $t_{\text{err}}$ (%) | held-out $r_{\text{err}}$ (°/100 m) | one-frame RPE (°) |
+|:--|--:|--:|--:|--:|
+| every frame a keyframe, map of 1 keyframe (frame to frame) | {{< var ch10.st_f2f_kf >}} | {{< var ch10.st_f2f_terr_held >}} | {{< var ch10.st_f2f_rerr_held >}} | {{< var ch10.st_f2f_rpe1_deg >}} |
+| ratio 0.7, map of 1 keyframe | {{< var ch10.st_kf1_kf >}} | {{< var ch10.st_kf1_terr_held >}} | {{< var ch10.st_kf1_rerr_held >}} | {{< var ch10.st_kf1_rpe1_deg >}} |
+| every frame a keyframe, map of 30 keyframes | {{< var ch10.st_every_kf >}} | {{< var ch10.st_every_terr_held >}} | {{< var ch10.st_every_rerr_held >}} | {{< var ch10.st_every_rpe1_deg >}} |
+| ratio 0.7, map of 30 keyframes (the course's) | {{< var ch10.st_main_kf >}} | {{< var ch10.st_main_terr_held >}} | {{< var ch10.st_main_rerr_held >}} | {{< var ch10.st_main_rpe1_deg >}} |
+| ORB-SLAM3 stereo, loop closure off (median of 3 runs) | | {{< var ch10.orb_st_terr_held >}} | | |
+
+: Keyframe rule and local map on KITTI 00, stereo, segments starting at frame {{< var ch10.held_from >}} or later.
+The one-frame RPE is over all frames from 14. {#tbl-vo-keyframes}
+
+Three things show in @tbl-vo-keyframes and @fig-vo-segment-errors. Frame-to-frame tracking has the smallest
+one-frame error ({{< var ch10.st_f2f_rpe1_deg >}}° against {{< var ch10.st_main_rpe1_deg >}}°) and the largest drift
+({{< var ch10.st_f2f_terr_held >}} % against {{< var ch10.st_main_terr_held >}} %). Consecutive frames see the same
+points from almost the same place, so each step is precise, but every step is measured against new points and its
+error is added to the previous ones like a random walk. With a map, dozens of frames are measured against the same
+points, so their errors do not add up between keyframes. Second, the size of the map matters more than the rule:
+with every frame a keyframe, going from a map of 1 to a map of 30 keyframes lowers the held-out error from
+{{< var ch10.st_f2f_terr_held >}} % to {{< var ch10.st_every_terr_held >}} %, while with a map of 30 the rule changes it
+from {{< var ch10.st_every_terr_held >}} % to {{< var ch10.st_main_terr_held >}} %, a difference that one sequence and
+this ground truth cannot resolve. What the rule does buy is a quarter of the keyframes ({{< var ch10.st_main_kf >}}
+instead of {{< var ch10.st_every_kf >}}), which is what makes a bundle adjustment over keyframes affordable later.
+Third, ORB-SLAM3 in the same mode has about half the error ({{< var ch10.orb_st_terr_held >}} %). Its local bundle
+adjustment refines points and keyframe poses together, which the course does not do: a windowed bundle adjustment is
+the standard way to reduce this drift [@fraundorfer2012vo, p. 9; @scaramuzza2011vo, p. 4].
+
+![KITTI segment error against segment length on the held-out frames. Left: the keyframe rule and the local map; line
+styles label the configurations and ORB-SLAM3 is the reference. Right: the stereo depth limit.](figures/segment-errors.png){#fig-vo-segment-errors}
+
+### How far to trust stereo depth {#sec-vo-depth-limit}
+
+By @eq-vo-stereo-depth the depth error grows with the square of the depth, which suggests dropping far points. Far
+points are also the ones that fix rotation best, since their bearing hardly changes with translation, and a stereo rig
+looking only at far points behaves like a single camera [@scaramuzza2011vo, p. 11]. The lab caps the depth at 20 m and
+40 m and compares with the default of 1 px disparity (386 m on KITTI).
+
+On the held-out segments the ordering is clear: {{< var ch10.st_z20_terr_held >}} % with a 20 m cap,
+{{< var ch10.st_z40_terr_held >}} % with 40 m and {{< var ch10.st_main_terr_held >}} % uncapped, and the rotation error
+follows ({{< var ch10.st_z20_rerr_held >}}, {{< var ch10.st_z40_rerr_held >}} and
+{{< var ch10.st_main_rerr_held >}}°/100 m). The far points that @eq-vo-stereo-depth calls inaccurate in depth are the
+ones that hold the heading, and the heading error is what turns into position error over a long segment. The smoke run
+said the opposite: on frames 0 to 299, whose held-out part is a single stretch about one segment long, the 40 m cap
+was better on most segments, and two identical runs gave identical poses, so it was not noise. One short stretch can favour a choice
+that the whole sequence does not, which is why the lab decides such questions only on the full held-out data
+(`ledger.md`).
+
+## Monocular scale {#sec-vo-scale}
+
+### Why one camera cannot see it
+
+Multiply every point and the translation by the same $s > 0$:
+
+$$
+\pi\big(K (R\,sX + s\,t)\big) = \pi\big(s\,K (R X + t)\big) = \pi\big(K (R X + t)\big)
+$$ {#eq-vo-scale}
+
+since the projection $\pi$ divides by depth. Every image is unchanged, so no number of images fixes $s$; the
+initialisation sets it by declaring the first baseline to be 1 [@scaramuzza2011vo, p. 3]. A stereo rig breaks the
+symmetry with its known baseline, which is why its drift is smaller [@scaramuzza2011vo, p. 11].
+
+Once set, the scale is carried from frame to frame by the map: a frame tracked against points at the current scale
+gets a translation at that scale, and a keyframe triangulates new points from that translation. Any systematic error
+in the depth of new points therefore changes the scale of everything after them, and the errors multiply. ORB-SLAM
+corrects the accumulated scale only when it closes a loop, with a similarity transformation [@murartal2015orbslam,
+p. 9]; with loop closure off, nothing does.
+
+### A bias the parallax gate creates
+
+New points are kept only if their parallax angle is above a gate (1° in the course, as in many systems), because
+low-parallax points have huge depth errors. But the gate tests the measured angle $\hat\theta$, not the true one. With
+pixel noise $\sigma$ in both images, $\hat\theta \approx \theta + \varepsilon$ with
+$\varepsilon \sim \mathcal N(0, \sigma_\theta^2)$ and $\sigma_\theta = \sqrt 2\,\sigma / f$; on KITTI at 1 px that is
+{{< var ch10.s1_sig_th_deg >}}°. Depth is inversely proportional to parallax for a given baseline, so among the points
+that pass the gate $g$, the median depth relative to the truth is
+
+$$
+\frac{\tilde z}{z} = \frac{\theta}{\operatorname{median}\left(\hat\theta \mid \hat\theta \ge g\right)}, \qquad
+\hat\theta \sim \mathcal N(\theta, \sigma_\theta^2)
+$$ {#eq-vo-gate-bias}
+
+the median of a normal distribution truncated below at $g$. For $\theta$ well above the gate the ratio is 1. For points
+whose true parallax is near the gate, only those whose noise pushed the angle up survive, and their depths come out
+too short: at $\theta = g = 1°$ half the points pass and the median ratio is {{< var ch10.s1_pred_1p0 >}}. Check S1
+compares the prediction with a simulation through `triangulate_pair` itself:
+
+| true parallax (°) | kept (%) | predicted ratio | simulated ratio |
+|--:|--:|--:|--:|
+| 1.0 | {{< var ch10.s1_kept_1p0 >}} | {{< var ch10.s1_pred_1p0 >}} | {{< var ch10.s1_sim_1p0 >}} |
+| 1.1 | {{< var ch10.s1_kept_1p1 >}} | {{< var ch10.s1_pred_1p1 >}} | {{< var ch10.s1_sim_1p1 >}} |
+| 1.3 | {{< var ch10.s1_kept_1p3 >}} | {{< var ch10.s1_pred_1p3 >}} | {{< var ch10.s1_sim_1p3 >}} |
+
+: @eq-vo-gate-bias against simulation, 20000 points per row, 1 px noise, gate 1°. {#tbl-vo-gate-bias}
+
+![Median depth ratio of the points a parallax gate keeps, against their true parallax: @eq-vo-gate-bias for a 1°
+gate (solid) and a 0.25° gate (dashed), and the simulation (dots).](figures/parallax-bias.png){#fig-vo-parallax-bias width=65%}
+
+A forward-moving camera triangulates most of its new points near the gate, because the keyframe rule
+(@eq-vo-parallax) fires as soon as the parallax is barely enough. Shortened new points make the next translations
+shorter, which shortens the next points again: the prediction is that the scale shrinks, faster with a 1° gate than
+with a 0.25° gate, at a rate per keyframe that compounds with distance. Lowering the gate trades this bias for more
+noise in the depths; it does not remove the drift.
+
+### Measured on KITTI 00
+
+With the 1° gate the monocular VO breaks into {{< var ch10.mo_g1_segments >}} segments, tracks
+{{< var ch10.mo_g1_tracked_pct >}} % of the frames, and its longest segment covers {{< var ch10.mo_g1_longest_m >}} m.
+The scale collapses within each segment (@fig-vo-mono-scale) until the map points are so close, in the
+segment's own unit, that tracking fails. With the 0.25° gate it needs {{< var ch10.mo_g025_segments >}} segments and
+tracks {{< var ch10.mo_g025_tracked_pct >}} % of the frames, the longest over {{< var ch10.mo_g025_longest_m >}} m
+(frames {{< var ch10.mo_g025_longest_frames >}}, ATE {{< var ch10.mo_g025_longest_ate >}} m after Sim(3) alignment),
+and the scale still shrinks, more slowly. Fitted per segment, the logarithm of the scale changes by
+{{< var ch10.mo_g1_slope_held >}} per 100 m with the 1° gate and by {{< var ch10.mo_g025_slope_held >}} with 0.25°
+(medians over the {{< var ch10.mo_g1_n_held >}} and {{< var ch10.mo_g025_n_held >}} held-out segments that run at least
+100 m; check S2): the scale falls to a sixth of itself every 100 m with the higher gate and to about two thirds with
+the lower one. That is the direction @eq-vo-gate-bias predicts. The lab measures the direction and the slopes; it does not test
+a full model of the loop, in which shrinking points also change when the next keyframe passes @eq-vo-parallax and
+how close to the gate its new points lie.
+
+Straight road is where the gate's bias should act most, since the parallax of a forward-moving camera grows slowly and
+new points are made close to the gate. KITTI 00 is mostly blocks and turns: only {{< var ch10.straight_pct >}} % of its
+frames lie on stretches whose heading changes by less than 3° over 50 m. Over 20 m windows, the 0.25° gate lost on
+average {{< var ch10.mo_g025_dlog_straight >}} % of log scale per window on straight road
+({{< var ch10.mo_g025_n_win_straight >}} windows) and {{< var ch10.mo_g025_dlog_turn >}} % in turns
+({{< var ch10.mo_g025_n_win_turn >}} windows). With the 1° gate the segments rarely last into a straight stretch
+({{< var ch10.mo_g1_n_win_straight >}} windows); the means are {{< var ch10.mo_g1_dlog_straight >}} % and
+{{< var ch10.mo_g1_dlog_turn >}} %. These per-window means are noisy and come from few segments, so they support the
+direction of the effect on straight road for the lower gate and no more.
+
+ORB-SLAM3 in monocular mode with loop closure off tracks the whole sequence in {{< var ch10.orb_mo_maps >}} map, with an
+ATE of {{< var ch10.orb_mo_ate_m >}} m after Sim(3) alignment. Its scale drifts too, but the other way and slowly: from
+{{< var ch10.orb_mo_scale_range >}} times its starting value over {{< var ch10.path_km >}} km. Its local bundle adjustment re-estimates new
+points from several keyframes, which should weaken the gate's selection effect (not tested here), but nothing anchors
+the scale to the world: with loops off, it is left to drift.
+
+![Monocular scale along KITTI 00: the ratio of estimated to true distance over 20 m windows, divided by its value at
+the start of each segment, for the course with a 1° gate (solid) and a 0.25° gate (dashed), and the median ORB-SLAM3
+monocular run (no loops). Each restart is a new segment with a new scale. Shaded: straight road (heading change under
+3° over 50 m).](figures/mono-scale.png){#fig-vo-mono-scale}
+
+## The lab {#sec-vo-lab}
+
+`validate.py` runs the course's stereo VO on all {{< var ch10.n_kitti >}} frames of KITTI 00
+({{< var ch10.path_km >}} km) in six configurations, on all of EuRoC V2_01, and the monocular VO on KITTI 00 with two
+parallax gates, in parallel; the full run takes {{< var ch10.run_minutes >}} minutes. The stereo VO runs at about
+{{< var ch10.st_ms_per_frame >}} ms per frame. `run_orbslam3.py` runs ORB-SLAM3 v1.0 three times in each mode with
+loop closure off (stereo KITTI 00, monocular KITTI 00, stereo EuRoC V2_01) and once with it on, for context. The
+shipped KITTI stereo settings abort in v1.0 (one key is read with the wrong type, and the "Rectified" camera crashes
+when its settings are printed), so the script writes the same calibration in the older settings format; `ledger.md`
+has the details.
+
+Every trajectory is scored with chapter 02's tools: the KITTI segment error (`eval.kitti_segment_errors`, checked
+against the devkit's own binary, V3), ATE after SE(3) alignment for stereo and Sim(3) alignment per segment for a
+single camera, and RPE.
+
+What the ground truth allows. KITTI 00's poses are themselves wrong in known places: frames 0 to 13 are a
+constant-velocity stretch (chapter 24's ledger), frames 346 to 360 are an interpolation (chapter 25), revisits a
+kilometre or more apart disagree by up to {{< var ch25.loop_err_max_cm >}} cm (chapter 25), and chapter 09 found the
+stereo baseline length inconsistent with the poses. An error of that size over a kilometre or more is at most a fifth
+of a percent of segment error, well below what the odometries reach, so the M1 comparison is answerable; differences
+of a tenth of a point between two configurations on one sequence are not. The segment error without the segments touching the bad frames is
+{{< var ch10.st_terr_clean >}} % (course) and {{< var ch10.orb_st_terr_clean >}} % (ORB-SLAM3), against
+{{< var ch10.st_terr >}} % and {{< var ch10.orb_st_terr >}} % on all segments.
+
+| | KITTI 00 $t_{\text{err}}$ (%) | $r_{\text{err}}$ (°/100 m) | ATE (m) | EuRoC V2_01 ATE (m) | EuRoC RPE over 1 s (°) |
+|:--|--:|--:|--:|--:|--:|
+| course stereo VO | {{< var ch10.st_terr >}} | {{< var ch10.st_rerr >}} | {{< var ch10.st_ate_m >}} | {{< var ch10.eu_ate_m >}} | {{< var ch10.eu_rpe_deg >}} |
+| ORB-SLAM3 stereo, loops off (median of 3) | {{< var ch10.orb_st_terr >}} | {{< var ch10.orb_st_rerr >}} | {{< var ch10.orb_st_ate_m >}} | {{< var ch10.orb_eu_ate_m >}} | {{< var ch10.orb_eu_rpe_deg >}} |
+| ORB-SLAM3 stereo, loops on (1 run) | {{< var ch10.orb_lc_terr >}} | | {{< var ch10.orb_lc_ate_m >}} | | |
+
+: Stereo odometry on KITTI 00 (all {{< var ch10.n_segments >}} devkit segments) and EuRoC V2_01. ORB-SLAM3's three
+KITTI runs gave {{< var ch10.orb_st_terr_runs >}} %, its EuRoC runs {{< var ch10.orb_eu_ate_runs >}} m.
+{#tbl-vo-results}
+
+On KITTI 00 the course's stereo VO reaches {{< var ch10.st_terr >}} %, against
+{{< var ch10.orb_st_terr >}} % for ORB-SLAM3 without loops and {{< var ch10.orb_lc_terr >}} % with them; M1a's ratio is
+{{< var ch10.m1a_ratio >}}. Leaving out the segments that touch the bad ground truth changes neither number by more
+than a few hundredths ({{< var ch10.st_terr_clean >}} % and {{< var ch10.orb_st_terr_clean >}} %), so on this sequence the
+known defects of KITTI's poses do not limit the comparison; they would matter for a method within a few tenths of a
+percent of another. No frame was lost on KITTI.
+
+On EuRoC V2_01 the ATE is {{< var ch10.eu_ate_m >}} m against ORB-SLAM3's {{< var ch10.orb_eu_ate_m >}} m (ratio
+{{< var ch10.m1b_ratio >}}). The course's tracker loses {{< var ch10.eu_lost >}} frames from frame
+{{< var ch10.eu_first_lost >}}, when the vehicle lands on a mattress and the camera sees mostly blur and fabric; before
+that the ATE is {{< var ch10.eu_ate_prelost_m >}} m. Over one second the RPE is {{< var ch10.eu_rpe_m >}} m and
+{{< var ch10.eu_rpe_deg >}}°, close to ORB-SLAM3's {{< var ch10.orb_eu_rpe_deg >}}°: the course's single steps are
+nearly as good, and the difference is in what accumulates. The ORB-SLAM3 runs themselves differ
+({{< var ch10.orb_eu_ate_runs >}} m), which is why each mode was run three times and the median compared.
+
+M1 is reached by the definition written before the run, but by a margin that should not be oversold. The course is about
+twice as far off as ORB-SLAM3 on both datasets, and the gap is the part of a visual SLAM front end the course has not
+built yet: local bundle adjustment and a covisibility map in place of a temporal window.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+vo = FileAttachment("data/vo_traj.json").json()
+viewof method = Inputs.select(vo.traj.map(d => d.method).filter(m => m !== "ground truth"),
+  {value: "course stereo VO", label: "trajectory"})
+```
+
+```{ojs}
+//| echo: false
+pts = (m) => { const t = vo.traj.find(d => d.method === m); return t.x.map((x, i) => ({x, z: t.z[i]})) }
+Plot.plot({
+  width: 680, height: 520, aspectRatio: 1, marginLeft: 50,
+  x: {label: "x (m)"}, y: {label: "z (m)"},
+  caption: `KITTI 00 from above: ground truth (grey) and ${method}, aligned to it.`,
+  marks: [
+    Plot.line(pts("ground truth"), {x: "x", y: "z", stroke: "#bbbbbb", strokeWidth: 3}),
+    Plot.line(pts(method), {x: "x", y: "z", stroke: "#257de0", strokeWidth: 1.5})
+  ]
+})
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width: 680, height: 260, marginLeft: 50,
+  marginRight: 190, x: {label: "segment length (m)"}, y: {label: "translation error (%)", zero: true},
+  caption: "KITTI 00 segment error against segment length, all segments.",
+  marks: [
+    Plot.line(vo.seg, {x: "L", y: "terr", stroke: "method", marker: "circle"}),
+    Plot.text(vo.seg, Plot.selectLast({x: "L", y: "terr", z: "method", text: "method", fill: "method", textAnchor: "start", dx: 6})),
+    Plot.tip(vo.seg, Plot.pointer({x: "L", y: "terr", title: d => `${d.method}: ${d.terr} % over ${d.L} m`}))
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![KITTI 00 from above (left): ground truth, the course's stereo VO and ORB-SLAM3 stereo without loops, each SE(3)
+aligned. EuRoC V2_01 (right): ground truth and the course's stereo VO. The HTML book lets the reader pick the method,
+including the monocular segment and ORB-SLAM3 with loops, and shows the segment-error curve.](figures/trajectories.png){#fig-vo-trajectories}
+:::
+
+::: {.content-visible when-format="html"}
+The video shows frames {{< var ch10.held_from >}} to 1300 of KITTI 00: the map points tracked in each frame (circles)
+and the trajectory growing against the ground truth.
+
+{{< video media/vo-kitti.mp4 >}}
+:::
+
+### Checks
+
+The checks were written in `validate.py` before its first run, with the thresholds below.
+
+| check | what is compared | independent answer | threshold | outcome |
+|:--|:--|:--|:--|:--|
+| V1 | stereo disparity and depth on 10 KITTI frames | Velodyne, $f b / z$ | median within 0.25 px and 2 % | pass: {{< var ch10.v1_dd >}} px, ratio {{< var ch10.v1_zr >}} |
+| V2 | robust Gauss-Newton (@eq-vo-robust) on 20 frames | `scipy.optimize.least_squares`, Huber | 1e-4 m, 1e-3° | pass: {{< var ch10.v2_dt >}} m, {{< var ch10.v2_dr >}}° |
+| V3 | course segment error | KITTI devkit's output file | same count; means within 1e-4 relative | fail: r_err {{< var ch10.v3_rel_r >}} |
+| V3b (post hoc) | the same | the devkit's in-memory means | 1e-4 relative | pass: {{< var ch10.v3b_rel_r >}} |
+| V4 | every trajectory: one finite pose per frame, orthonormal | accounting | 1e-9 | pass |
+| V5 | one-frame RPE, KITTI frames 14 on | ground truth | 0.05 m, 0.1° | pass: {{< var ch10.st_rpe1_m >}} m, {{< var ch10.st_rpe1_deg >}}° |
+| V6 | KITTI stereo row offset | KITTI's rectification | 0.2 px | pass: {{< var ch10.kitti_row_offset >}} px |
+| W1 | Python warnings in any VO run | none expected | 0 | pass |
+| R1 | ORB-SLAM3 stereo runs, frames paired in the largest map | the input frames | 95 % | pass: KITTI {{< var ch10.orb_st_cov >}} %, EuRoC {{< var ch10.orb_eu_cov >}} % |
+| M1a | KITTI 00 stereo segment error | ORB-SLAM3, devkit | 2.0 % and 3 times | pass: {{< var ch10.st_terr >}} %, ratio {{< var ch10.m1a_ratio >}} |
+| M1b | EuRoC V2_01 stereo ATE | ORB-SLAM3, Vicon | 3 times | pass: ratio {{< var ch10.m1b_ratio >}} |
+| K1 | frame to frame against the course's map, held-out | ground truth | larger error | pass: {{< var ch10.st_f2f_terr_held >}} % against {{< var ch10.st_main_terr_held >}} % |
+| D1 | depth caps 20 m, 40 m, none, held-out | ground truth | errors in that order | pass (smoke: fail) |
+| S1 | @eq-vo-gate-bias at 1.0, 1.1, 1.3° | simulation through `triangulate_pair` | 0.01 | pass |
+| S2 | log-scale slope, 1° against 0.25° gate, held-out | ground truth | 1° falls faster | pass: {{< var ch10.mo_g1_slope_held >}} against {{< var ch10.mo_g025_slope_held >}} (smoke: no segment) |
+
+: Checks of `validate.py`, written before the first run except V3b, which was added after V3 failed to record the
+test that found its cause. Held-out means segments starting at frame {{< var ch10.held_from >}} or later.
+{#tbl-vo-checks}
+
+What the failures mean. V3 compared the course's means with the means of the devkit's output file. The devkit
+computes the rotation error in single precision and writes it with six decimals; a rotation error of order 1e-4
+rad/m (the table's {{< var ch10.st_rerr >}}°/100 m) then keeps two or three significant digits per segment, and on this trajectory the file's own mean differs from the mean the devkit
+computes in memory by {{< var ch10.v3_file_rel_r >}}. The test that showed this ran the devkit on an ORB-SLAM3
+trajectory and compared the file, the printed means and a single-precision copy of the devkit's formula
+(`ledger.md`). The course's metric is the right one to use; the threshold was simply finer than the devkit's file.
+The smoke run failed D1 and S2 for a different reason: its held-out part is a single stretch about one segment long,
+which contains no monocular segment of 100 m and one stretch where a 40 m cap happens to help. Both were tested before the full run,
+and the full run answered them.
+
+### Your turn: `exercise.py`
+
+The exercise asks for the two functions this chapter added to a tracker: the robust Gauss-Newton refinement
+(@eq-vo-robust) and the keyframe rule (@eq-vo-keyframe). The harness puts them inside the book's `stereo_vo` and runs
+it on KITTI 00 frames 1000 to 1299 (about 30 s), then scores the trajectory:
+
+```
+python chapters/10-visual-odometry/exercise.py              # yours
+python chapters/10-visual-odometry/exercise.py --reference  # slamkit's, prints "all agree"
+```
+
+The book's numbers are {{< var ch10.ex_kf >}} keyframes, {{< var ch10.ex_lost >}} lost frames,
+{{< var ch10.ex_segments >}} segments with a mean translation error of {{< var ch10.ex_terr >}} % and a rotation error
+of {{< var ch10.ex_rerr >}}°/100 m, and a median one-frame RPE of {{< var ch10.ex_rpe1_mm >}} mm. A correct
+refinement agrees to within 0.05 points; a keyframe count that differs by more than two means the rule's order is
+different (the 50-inlier test comes before the ratio). If the keyframes agree and the error does not, look at the
+Huber weight: it multiplies both rows of a point.
+
+## Exercises
+
+1. Predict from @eq-vo-stereo-depth the depth sigma of a KITTI point at 40 m and at 100 m for 0.2 px disparity
+   noise. Then take frame 1000's stereo matches and the Velodyne (check V1's code): does the spread of the depth ratio
+   in those two depth bands match your prediction?
+2. Predict, before looking at @tbl-vo-keyframes, whether the frame-to-frame configuration has a smaller or larger
+   one-frame RPE than the course's configuration. Why can its segment error still be larger?
+3. Use @eq-vo-gate-bias to predict the median depth ratio for points with a true parallax of 0.5° behind a 0.5°
+   gate. If every keyframe shortened its new points by that ratio and the next keyframe came after 10 m, what would
+   the scale be after 200 m? How does that compare with the two curves of @fig-vo-mono-scale, and what does the
+   per-keyframe model leave out?
+4. Set the keyframe rule to `("every_n", 5)` in the exercise. Before running it, how do you expect the keyframe count
+   and the segment error to change?
+5. Run the monocular VO on KITTI 00 frames 1000 to 1500 with `min_parallax_deg=0.5`. Where do you predict its slope
+   of the log scale per 100 m to lie between the two gates of the lab, and where does it lie?
+6. On EuRoC, set `row_offset=0.0` and count the stereo matches on the first frame. What does the count say about
+   trusting a dataset's calibration?

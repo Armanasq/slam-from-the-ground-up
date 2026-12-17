@@ -1,0 +1,86 @@
+# Chapter 10 ledger
+
+One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+
+## 2026-12-17 full run 4: same outcome as run 3 (figures only changed)
+
+- Figure changes (parallax range, legend placement, video axes); every check and number as in run 3. 14.5 min in
+  all on the shared machine (load about 35 from other jobs).
+
+## 2026-12-17 full run 3: V3 failed as in run 2; V3b passed (V3 open)
+
+- Every number repeated run 2 exactly (the runs are deterministic). V3 1.1e-4 (fail), V3b 4.3e-5 (pass); the
+  devkit's file against its own in-memory means on the course's trajectory: 6.8e-5. 11.0 min for the parallel jobs,
+  12.2 min in all, on a machine shared with other jobs.
+
+## 2026-12-17 full run 2: V3 failed on the rotation error (open; the check stands as written)
+
+- V3 measured a relative difference of 1.1e-4 between the mean KITTI rotation error of `eval.kitti_segment_errors`
+  and the mean of the devkit's output file, against a limit of 1e-4 (translation 5.5e-6, segment counts equal,
+  3283). Every other check passed, D1 and S2 included; M1 was reached (ratios 1.8 and 2.2).
+- Test (scratch `diag_v3.py`, ORB-SLAM3 stereo run_01 on KITTI 00): the devkit's own output file differs from the
+  means it computes in memory (printed by `tools/kitti_devkit/driver.cpp` with nine decimals) by 9.4e-5. The devkit
+  computes `rotationError` in single precision and writes r_err with `%f`, six decimals, for values of 5e-5 to 1e-4
+  rad/m. slamkit against the in-memory means: 4.9e-5; a single-precision copy of the devkit's formula against
+  slamkit: 1.2e-5. Cause: the output format, not slamkit.
+- Added V3b (post hoc): slamkit against the devkit's in-memory means, 1e-4. V3 unchanged. Full run 3 repeated
+  everything with V3b and two figure changes (legend placement, scale against distance).
+
+## 2026-12-17 full run 1: stopped (no result used)
+
+- Stopped by hand after the unit-test fix to `two_view_init` below, because the forked jobs had loaded the old
+  library. Smoke run 2 was run on the fixed library before full run 2.
+
+## 2026-12-17 smoke runs 1 and 2: D1 and S2 failed (open; the checks stand as written)
+
+- Smoke run 1 (KITTI and EuRoC frames 0 to 299, "held-out" meaning segments from frame 100): D1 measured 2.63 %
+  (20 m cap), 2.00 % (40 m cap), 2.31 % (uncapped) against the ordering 20 m > 40 m > uncapped. S2 gave NaN for both
+  gates. Smoke run 2, after the library fix below, gave the same numbers for every stereo check and the same two
+  failures.
+- Test for D1 (scratch `diag_d1.py`): two runs of the same configuration give identical poses (largest difference
+  0), so there is no run-to-run noise to blame. The held-out part of the smoke set is 132 m of path, six overlapping
+  100 m segments, about one independent segment. On it the 40 m cap is better than no cap on five of the six
+  segments (paired differences +0.02 to -0.61 points), and on the dev segments of the same 300 frames too (0.64 %
+  against 0.95 %). Cause: on frames 0 to 299 capping at 40 m really does help; D1 is a claim about the whole held-out
+  stretch, which the smoke set does not contain.
+- Test for S2 (scratch `diag_s2.py`): with the 1 deg gate the monocular run on frames 0 to 299 has segments 0 to
+  137 (101 m), two of two frames and 235 to 299 (52 m); with 0.25 deg one segment 0 to 299. No segment starts at
+  frame 100 or later and runs 100 m, so the held-out set is empty and the median is NaN.
+- Penalty entry (own error): the smoke subset's held-out stretch was never checked for answerability before the
+  checks were written. Detectable before the first smoke run from the ground truth alone (path length of frames 100
+  to 299). Cost: about 0.3 h, no commits. The checks were not changed; the full run is the test of D1 and S2.
+- Warning found in smoke run 1: "Mean of empty slice" in the segment-error figure, from segment lengths that the
+  300-frame set does not reach. The figure code now writes NaN for an empty length (no check involved).
+
+## 2026-12-17 unit test: the homography branch of the monocular initialisation chose the wrong plane (fixed)
+
+- `tests/test_vo.py::test_two_view_init_picks_e_for_a_scene_and_h_for_a_plane` (synthetic road plane, 400 points,
+  0.3 px noise) returned a rotation 35.2 deg from the truth. Test: of the four decompositions of $H$, the wrong one
+  had 400 points in front of both cameras and the right one 396. Cause: the twofold ambiguity of a plane seen from two
+  views; counting points in front cannot separate the two solutions, which explain the plane equally well
+  (Mur-Artal et al. 2015, pdf p. 7, describe it and refuse to initialise without a clear winner).
+- Fix in `slamkit/vo.py::two_view_init`: count points in front with reprojection error below 2 px and return no pose
+  when the second best count is at least 0.75 of the best (ORB-SLAM3 v1.0, `TwoViewReconstruction.cc` line 725). A
+  first version also required 1 deg parallax in the count; that favoured the wrong solution (its translation is
+  sideways, so it has more parallax) and was removed. The test now expects no initialisation on the plane.
+- Found after the first full run had started; that run was stopped and both smoke and full runs repeated.
+
+## 2026-12-17 prototype (before validate.py): self-found errors and findings
+
+- Seen before M1 was written: prototype scores of the course VO on KITTI frames 0 to 999 and all of EuRoC V2_01
+  (declared in the pre-registration in `validate.py`).
+- EuRoC rectification: zero stereo matches at first. Test: after `cv2.stereoRectify` the rows of matched points
+  differ by a constant -1.6 to -1.7 px (regression dv = -1.698 + 0.00034 u - 0.00198 v px). Rectifying a synthetic
+  scene with the same calibration leaves 0.016 px, so the code is right and the offset comes from the dataset's
+  extrinsics (about 0.22 deg about the baseline). Handled by measuring the offset on the first pair (`row_offset`).
+- EuRoC V2_01: the trajectory diverged, with overflow warnings, after repeated lost frames while the vehicle lands
+  on the mattress (frames from about 2172). Cause: the constant-velocity prediction was extrapolated again and again
+  from a failing tracker. Fix: after a lost frame the velocity is reset; a frame needs 30 inliers to count as tracked.
+- Monocular: $R_H$ was 1 on every pair. Cause: $F$ built as $K^{-1} E K^{-1 T}$ instead of $K^{-T} E K^{-1}$ (a
+  transpose). Fixed; a 20 px flow threshold for initialisation was then dropped because it blocked initialisation on
+  slow stretches (the 100-point triangulation test decides instead).
+- `match()` raised IndexError on an empty set of candidates; guarded.
+- ORB-SLAM3 v1.0 with the shipped `Stereo/KITTI00-02.yaml`: aborts with "Viewer.ViewpointY parameter must be a real
+  number", and after that is fixed, segfaults (exit -11) while printing the settings of a "Rectified" camera
+  (`Settings.cc` line 562, `originalCalib2_` null). Worked around by a settings copy in the legacy format
+  (`run_orbslam3.py::legacy_rectified`); the ORB-SLAM3 tree was not modified.
