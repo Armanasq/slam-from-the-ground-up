@@ -1,0 +1,251 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "H1 hand example",
+   "pass": false,
+   "detail": "NEES 3.375000000000; band [0.4124, 4.8165], closed-form CDF there 0.02500, 0.97500"
+  },
+  {
+   "name": "H1b (post hoc) the band ends are where the closed-form CDF is 0.025 and 0.975",
+   "pass": true,
+   "detail": "largest difference 2.4e-16; lower end 0.41245"
+  },
+  {
+   "name": "A1 the bands have the stated power",
+   "pass": true,
+   "detail": "rejection at lambda_up 0.797, at lambda_dn 0.797"
+  },
+  {
+   "name": "L1 information matrix is the weighted Laplacian",
+   "pass": true,
+   "detail": "largest relative difference 0.0e+00"
+  },
+  {
+   "name": "L2 GTSAM Marginals equal the dense inverse (linear graph)",
+   "pass": true,
+   "detail": "largest relative difference 1.4e-13"
+  },
+  {
+   "name": "L3 linear graph: NEES inside the band",
+   "pass": true,
+   "detail": "last keyframe 2.930 in [2.894, 3.108]; joint 1365.9 in [1362.7, 1367.3]"
+  },
+  {
+   "name": "L4 double counting doubles the NEES",
+   "pass": false,
+   "detail": "estimate moved 4.6e-11 m; NEES ratio 1.999942309099 to 1.999942309998"
+  },
+  {
+   "name": "L4b (post hoc) everything entered twice, the prior too: the NEES doubles",
+   "pass": true,
+   "detail": "estimate moved 2.5e-11 m; NEES ratio 2.000000000 to 2.000000000"
+  },
+  {
+   "name": "G1 three routes to the marginals agree",
+   "pass": true,
+   "detail": "factor recursion 8.4e-12, column solves 4.7e-12, every recovered entry 8.7e-12"
+  },
+  {
+   "name": "G2 GTSAM Marginals equal the inverse of the Hessian with GTSAM's Jacobian",
+   "pass": true,
+   "detail": "largest relative difference 1.2e-11; against the exact Jacobian 8.2e-05"
+  },
+  {
+   "name": "K1 matched model: expected NEES is 2 at every step",
+   "pass": true,
+   "detail": "largest deviation 2.4e-12"
+  },
+  {
+   "name": "K2 Monte Carlo equals the expected NEES",
+   "pass": true,
+   "detail": "largest relative difference 0.018 over 6 cases"
+  },
+  {
+   "name": "K3 q/4 overconfident, 4q over-conservative",
+   "pass": true,
+   "detail": "q/4 6.11, 4q 0.64, band [1.37, 2.75]"
+  },
+  {
+   "name": "K4 a scalar inflation leaves steps outside the band",
+   "pass": true,
+   "detail": "c = 2.66; inflated NEES from 0.75 to 2.31, band [1.37, 2.75]"
+  },
+  {
+   "name": "K5 innovations separate tuning from fixing",
+   "pass": true,
+   "detail": "tuned q = 0.640: rho 0.688, NIS 1.519; bias in the state: rho 0.001, NIS 0.995, NEES max |dev| 1.4e-10"
+  },
+  {
+   "name": "M1 matched model inside the bands",
+   "pass": true,
+   "detail": "pose 6.42 in [4.86, 7.26], velocity 2.65 in [2.21, 3.91]"
+  },
+  {
+   "name": "M2 half the noise: above the bands",
+   "pass": true,
+   "detail": "pose 82.81, velocity 38.66"
+  },
+  {
+   "name": "M3 twice the noise: below the bands",
+   "pass": true,
+   "detail": "pose 1.80, velocity 0.72"
+  },
+  {
+   "name": "R1 the copied MSCKF reproduces chapter 20",
+   "pass": true,
+   "detail": "ATE 118.43 mm against chapter 20's 118.4 mm"
+  },
+  {
+   "name": "E1 samples 5 s apart are close to independent",
+   "pass": true,
+   "detail": "lag-5 s correlation of the whitened velocity error: -0.02, +0.08, -0.06"
+  },
+  {
+   "name": "E2 EuRoC velocity NEES inside the band",
+   "pass": false,
+   "detail": "mean of 23 samples 131.86, band [2.08, 4.08]"
+  },
+  {
+   "name": "W1 no warnings",
+   "pass": true,
+   "detail": "0 warnings"
+  }
+ ],
+ "values": {
+  "a_sim3_up": "1.48",
+  "a_sim3_dn": "0.66",
+  "a_sim3_lo": "2.21",
+  "a_sim3_hi": "3.91",
+  "a_sim6_up": "1.32",
+  "a_sim6_dn": "0.75",
+  "a_sim6_lo": "4.86",
+  "a_sim6_hi": "7.26",
+  "h_nees": "3.375",
+  "h_nees_diag": "2.500",
+  "h_lo3": "0.412",
+  "h_hi3": "4.816",
+  "h1b_dev": "2e-16",
+  "h_up3": "4.71",
+  "h_dn3": "0.14",
+  "h_lo1": "0.051",
+  "h_hi1": "7.378",
+  "a1_up": "0.797",
+  "a1_dn": "0.797",
+  "l2_max": "1e-13",
+  "l1_max": "0e+00",
+  "l_nk": 455,
+  "l_loops": 6,
+  "l3_last": "2.930",
+  "l3_lo": "2.894",
+  "l3_hi": "3.108",
+  "l3_joint": "1365.9",
+  "l3_jlo": "1362.7",
+  "l3_jhi": "1367.3",
+  "l3_d": 1365,
+  "l3_sig_last_m": "0.322",
+  "l4_mean": "5.86",
+  "l4_ratio": "1.999942",
+  "l4b_dx": "3e-11",
+  "g_n": 2730,
+  "g_entries": 81536,
+  "g_frac_pct": "1.1",
+  "g_off": 4,
+  "g_nnz_R": 42133,
+  "g_t_dense_s": "10.35",
+  "g_t_cols_s": "1.26",
+  "g_t_rec_s": "0.20",
+  "g1_rec": "8e-12",
+  "g1_cols": "5e-12",
+  "g1_entry": "9e-12",
+  "g2_max": "1e-11",
+  "g2_exact": "8e-05",
+  "g_zero_exact": 10,
+  "g_zero_apx": 404,
+  "g_last_sig_m": "0.915",
+  "g_last_sig_deg": "0.789",
+  "k2_max_pct": "1.8",
+  "k_band_lo": "1.37",
+  "k_band_hi": "2.75",
+  "k_q4_last": "6.11",
+  "k_4q_last": "0.64",
+  "k_c": "2.66",
+  "k_inf_min": "0.75",
+  "k_inf_max": "2.31",
+  "k_q4_nis": "2.54",
+  "k_4q_nis": "0.34",
+  "k_bias_last": "7.21",
+  "k_q_tuned": "0.640",
+  "k_q_ratio": "3.20",
+  "k_tuned_min": "1.52",
+  "k_tuned_max": "2.31",
+  "k_rho_t": "0.69",
+  "k_nis_t": "1.52",
+  "k_rho_a": "0.001",
+  "k_nis_a": "0.995",
+  "k_rho_bias": "0.78",
+  "k_nis_bias": "4.51",
+  "k_q": 0.2,
+  "k_sb": 0.5,
+  "m_pose_0p50": "82.81",
+  "m_vel_0p50": "38.66",
+  "m_vel_mean_0p50": "31.93",
+  "m_pose_0p71": "16.90",
+  "m_vel_0p71": "7.10",
+  "m_vel_mean_0p71": "7.86",
+  "m_pose_1p00": "6.42",
+  "m_vel_1p00": "2.65",
+  "m_vel_mean_1p00": "2.84",
+  "m_pose_1p41": "3.24",
+  "m_vel_1p41": "1.32",
+  "m_vel_mean_1p41": "1.46",
+  "m_pose_2p00": "1.80",
+  "m_vel_2p00": "0.72",
+  "m_vel_mean_2p00": "0.81",
+  "m_lo6": "4.86",
+  "m_hi6": "7.26",
+  "m_lo3": "2.21",
+  "m_hi3": "3.91",
+  "m_sim_s": "30",
+  "m_runs": 32,
+  "e_ate_mm": "118.4",
+  "e_sec": "70",
+  "e_n": 23,
+  "e_mean": "131.86",
+  "e_lo": "2.08",
+  "e_hi": "4.08",
+  "e_up": "1.59",
+  "e_dn": "0.61",
+  "e_rho_max": "0.08",
+  "e_rho": "-0.02, +0.08, -0.06",
+  "e_all_mean": "129.60",
+  "e_all_median": "52.18",
+  "e_dt_gt_ms": "1225.0",
+  "e_gt_start_s": "1.23",
+  "e_nees_dof": "44",
+  "e_sig_v_med_mms": "3.6",
+  "e_err_v_rms_mms": "27.8",
+  "e_nees_x": "14.92",
+  "e_bias_x_mms": "1.3",
+  "e_nees_y": "19.97",
+  "e_bias_y_mms": "-1.8",
+  "e_nees_z": "92.65",
+  "e_bias_z_mms": "3.5",
+  "e_yaw_align_deg": "88.4",
+  "e_interp_mean": "131.86",
+  "e_interp_rho": "-0.02, +0.08, -0.06",
+  "e_gt_selfdiff_mms": "4.2, 3.2, 2.8",
+  "e_sig_axes_mms": "3.8, 4.0, 2.6",
+  "e_err_axes_mms": "16.8, 22.3, 39.2",
+  "e10_mean": "9.84",
+  "e10_all_mean": "15.41",
+  "e10_nees_dof": "3.3",
+  "e10_err_v_rms_mms": "17.0",
+  "e10_sig_v_med_mms": "7.1",
+  "run_min": "6.0",
+  "ex_last_var_x": "3.466681556e-02",
+  "ex_band32_lo": "2.211963",
+  "ex_band32_hi": "3.906252"
+ }
+}
