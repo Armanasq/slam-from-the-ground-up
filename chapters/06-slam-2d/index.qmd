@@ -313,8 +313,9 @@ measurement also gates it.
 
 ### What a step costs {#sec-ekfslam-cost}
 
-The quadratic cost of the update is the reason EKF-SLAM is usually limited to a few hundred landmarks
-[@durrantwhyte2006slam, p. 5; @carlone2026handbook, pdf p. 30]. The lab times one prediction and one update on maps of
+The update cost grows quadratically with the number of landmarks [@durrantwhyte2006slam, p. 5; @carlone2026handbook,
+pdf p. 30], which Montemerlo et al. give as the reason EKF-SLAM handles only a few hundred landmarks
+[@montemerlo2002fastslam, p. 1]. The lab times one prediction and one update on maps of
 25 to {{< var ch06.q_n_max >}} landmarks, with one BLAS thread. Over the three largest sizes the update time grows with
 slope {{< var ch06.q_slope_update >}} on a log-log plot (Q1a) and the prediction with slope
 {{< var ch06.q_slope_predict >}} (Q1b). A prediction touches three rows and three columns of $P$; below a few hundred
@@ -520,7 +521,7 @@ one trunk a few poses behind the robot.
 ## Data association {#sec-assoc}
 
 Everything above was given the true identity of each measured landmark. A robot is not. The Handbook names incorrect
-data association as the main source of outliers in SLAM [@carlone2026handbook, pdf p. 92] and as the first of three
+data association as a source of outliers in SLAM [@carlone2026handbook, pdf p. 92] and as the first of three
 problems of EKF-SLAM, which "produces grossly incorrect estimates" when they are not handled
 [@carlone2026handbook, pdf p. 29].
 
@@ -624,7 +625,7 @@ old sites, $k_{c2}$ (median pose {{< var ch06.a2_kc2 >}}), and closes the loop t
 {{< var ch06.a2_0p7_nn >}} of scans at 0.7 m. JCBB errs in
 {{< var ch06.a2_0p7_jc >}}, at every spacing at most a fifth of nearest neighbour's rate. That is Neira and Tardós's
 result, and it needs what their experiment had: several features of the old map in view at once
-[@neira2001jcbb, p. 3].
+[@neira2001jcbb, pp. 5 to 6].
 
 ### One wrong association {#sec-assoc-failure}
 
