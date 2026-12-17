@@ -1,0 +1,257 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "J1 Jacobians equal central differences",
+   "pass": true,
+   "detail": "pinhole 6.6e-10, stereo 6.6e-10, BAL 1.6e-09"
+  },
+  {
+   "name": "S2 S^-1 is the camera block of H^-1",
+   "pass": true,
+   "detail": "1.1e-13"
+  },
+  {
+   "name": "S3 cond(S) <= cond(H)",
+   "pass": true,
+   "detail": "2.49e+04 <= 1.99e+06"
+  },
+  {
+   "name": "S4 Schur LM equals opt.solve",
+   "pass": true,
+   "detail": "costs 2.5e-15, iterations 9 and 10, states 1.6e-11"
+  },
+  {
+   "name": "T1 Schur scales linearly in the points, dense does not",
+   "pass": true,
+   "detail": "slopes Schur 1.03, sparse 1.53, dense 2.41; dense/Schur at 2400 points 19"
+  },
+  {
+   "name": "G1 equals GTSAM's projection factors",
+   "pass": true,
+   "detail": "cost 3.3e-16, poses 3.1e-09, points 4.3e-09 m"
+  },
+  {
+   "name": "C1 2F follows chi-square(dof)",
+   "pass": true,
+   "detail": "mean 2549.3, dof 2564, bound +-30.4"
+  },
+  {
+   "name": "C2 NEES follows chi-square(n_free)",
+   "pass": true,
+   "detail": "mean 634.9, n_free 636, bound +-15.1"
+  },
+  {
+   "name": "K1 null space of H is the gauge",
+   "pass": true,
+   "detail": "mono: 7 (want 7), |HG| 8e-16; stereo: 6 (want 6), |HG| 1e-15; BAL: 7 (want 7), |HG| 0e+00"
+  },
+  {
+   "name": "K2 every LM step is D-orthogonal to the gauge",
+   "pass": false,
+   "detail": "worst 1.0e-03 over 17 steps"
+  },
+  {
+   "name": "K3 nothing held: same minimum, the map drifts",
+   "pass": false,
+   "detail": "cost 4e-16 / 3e-15, fit RMS 5e-13 / 2e-13 m, drift Marquardt 0.435 m, Levenberg 0.46 m (ended singular: False, False)"
+  },
+  {
+   "name": "K3b (post hoc) drift from the gauge-fixed map's copy nearest the start: Marquardt > Levenberg",
+   "pass": true,
+   "detail": "Marquardt 63.4 mm, Levenberg 34.2 mm; that copy is 452 mm from the gauge-fixed map"
+  },
+  {
+   "name": "R1 robust kernels with 10 % outliers",
+   "pass": true,
+   "detail": "point RMS clean 33.3 mm; 10 %: L2 287.1, Huber 72.6, Cauchy 37.2 mm"
+  },
+  {
+   "name": "B0 BAL start cost equals GTSAM's",
+   "pass": true,
+   "detail": "4185659.518250 against 4185659.518250 (3e-15)"
+  },
+  {
+   "name": "B1 BAL problem-16-22106: the same minimum as GTSAM",
+   "pass": true,
+   "detail": "slamkit.ba 18033.9035 (30 iterations), GTSAM 18033.9035 (12); relative 2.2e-15; behind a camera 0, 0"
+  },
+  {
+   "name": "K4 (post hoc) BAL with nothing held fails to factorise",
+   "pass": false,
+   "detail": "ended singular: False after 16 iterations at mu 6e+02, cost 18033.9035"
+  },
+  {
+   "name": "KB0 window 0 reproduces chapter 10",
+   "pass": true,
+   "detail": "keyframes 1254 (chapter 10: 1254), t_err 1.529 % (1.53), EuRoC ATE 0.1180 m (0.118)"
+  },
+  {
+   "name": "B1 local BA lowers held-out t_err by 0.2 points or more",
+   "pass": true,
+   "detail": "1.59 % -> 1.14 % (2483 segments), gain 0.45"
+  },
+  {
+   "name": "B2 local BA closes a third of the gap to ORB-SLAM3",
+   "pass": true,
+   "detail": "gap 0.76 points, closed 59 %"
+  },
+  {
+   "name": "E1 EuRoC: local BA lowers the ATE",
+   "pass": true,
+   "detail": "0.118 m -> 0.049 m"
+  },
+  {
+   "name": "S1 Schur step equals the full solve",
+   "pass": true,
+   "detail": "synthetic 2.7e-13, KITTI window 3.1e-13"
+  },
+  {
+   "name": "K5 a KITTI window with nothing held",
+   "pass": false,
+   "detail": "cost 2e-15, map after SE(3) fit 2.54 mm RMS, camera centres moved 14.5 mm (max 14.5); Gauss-Newton singular: True"
+  },
+  {
+   "name": "K5b (post hoc) the same, without the points seen in fewer than 3 rows",
+   "pass": true,
+   "detail": "163 of 4317 points have fewer than 3 rows; without them 1.3e-04 mm RMS"
+  },
+  {
+   "name": "W1 no warnings",
+   "pass": true,
+   "detail": "0 distinct: []"
+  }
+ ],
+ "values": {
+  "j1_pinhole": "7e-10",
+  "j1_stereo": "7e-10",
+  "j1_bal": "2e-09",
+  "s2_rel": "1e-13",
+  "cond_S": "2.5e+04",
+  "cond_H": "2e+06",
+  "s4_cost": "2e-15",
+  "s4_state": "2e-11",
+  "s4_iters": 9,
+  "t1_slope_schur": "1.03",
+  "t1_slope_sparse": "1.53",
+  "t1_slope_dense": "2.41",
+  "t1_ratio": "19",
+  "t1_n": 2400,
+  "t1_ms_schur": "223",
+  "t1_ms_sparse": "604",
+  "t1_ms_dense": "4146",
+  "g1_cost": "3e-16",
+  "g1_pose": "3e-09",
+  "g1_pts": "4e-09",
+  "c1_mean": "2549",
+  "c1_dof": 2564,
+  "c2_mean": "635",
+  "c2_n": 636,
+  "k1_gap_mono": "2e-05",
+  "k1_gap_stereo": "5e-06",
+  "k2_worst": "1e-03",
+  "k2_m_big": "2e-14",
+  "k2_m_last": "2e-05",
+  "k2_m_last_step": "2e-09",
+  "k2_m_last_ratio": "1.000",
+  "k2_l_big": "4e-13",
+  "k2_l_last": "1e-03",
+  "k2_l_last_step": "4e-10",
+  "k2_l_last_ratio": "1.000",
+  "k3_drift_m": "435",
+  "k3_drift_l": "460",
+  "k3_near_m": "63",
+  "k3_near_l": "34",
+  "k3_near_fix": "452",
+  "k3_cost": "3e-15",
+  "k3_fit": "5e-13",
+  "k3_iters_m": 7,
+  "k3_iters_l": 12,
+  "k3_iters_fix": 13,
+  "r1_l2_mm": "287.1",
+  "r1_huber_mm": "72.6",
+  "r1_cauchy_mm": "37.2",
+  "r1_clean_mm": "33.3",
+  "r1_cauchy40_mm": "132.2",
+  "r1_huber40_mm": "277.3",
+  "ex_jac_abs_sum": "3.280377e+05",
+  "ex_gn_step_norm": "5.445697e+00",
+  "ex_cost": "4.214130e+02",
+  "ex_iters": 6,
+  "ex_pt_rms_mm": "59.4988",
+  "main_min": "0.6",
+  "run_minutes": "13.7",
+  "bal_drop_obs": 0,
+  "bal_drop_pts": 0,
+  "bal_name": "problem-16-22106",
+  "bal_cams": 16,
+  "bal_pts": 22106,
+  "bal_obs": 83718,
+  "bal_start": "4185659.5",
+  "bal_mine": "18033.903",
+  "bal_gtsam": "18033.903",
+  "bal_rel": "2e-15",
+  "bal_iters_mine": 30,
+  "bal_iters_gtsam": 12,
+  "bal_px_rms": "0.46",
+  "bal_sec_mine": "65",
+  "bal_sec_gtsam": "18",
+  "b49_behind0": 31,
+  "b49_reader_rel": "4e-08",
+  "b49_default_cost": "2399",
+  "b49_default_behind": 31768,
+  "b49_obs": 31843,
+  "b49_overfix": "13713.2",
+  "b49_gaugefix": "13308.4",
+  "k4_mu": "6e+02",
+  "k4_cost": "18033.903",
+  "kb_w0_terr": "1.53",
+  "kb_ba_terr": "1.12",
+  "kb_w0_held": "1.59",
+  "kb_ba_held": "1.14",
+  "kb_w0_rerr": "0.58",
+  "kb_ba_rerr": "0.39",
+  "kb_w0_kf": 1254,
+  "kb_ba_kf": 1217,
+  "kb_n_held": 2483,
+  "kb_lost": 0,
+  "kb_w0_ate": "12.85",
+  "kb_ba_ate": "8.74",
+  "kb_ba_cams": 27,
+  "kb_ba_pts": 4318,
+  "kb_ba_obs": 8163,
+  "kb_ba_ms": "216",
+  "kb_ba_total_s": "347",
+  "kb_ms_frame_w0": "143",
+  "kb_ms_frame_ba": "181",
+  "eu_w0_ate": "0.118",
+  "eu_ba_ate": "0.049",
+  "eu_lost": 109,
+  "dev_w0": "1.40",
+  "dev_ba": "1.08",
+  "dev_gain": "0.32",
+  "gap_third": "0.25",
+  "kb_gain": "0.45",
+  "kb_closed": "59",
+  "orb_held": "0.83",
+  "snap_cams": 19,
+  "snap_held": 9,
+  "snap_pts": 4317,
+  "snap_obs": 8410,
+  "s1_syn": "3e-13",
+  "s1_real": "3e-13",
+  "snap_ms_schur": "13",
+  "snap_ms_sparse": "76",
+  "snap_dim": 13011,
+  "k5_drift_mm": "14.5",
+  "k5_fit_mm": "2.54",
+  "k5_cost": "2e-15",
+  "k5_weak": 163,
+  "k5_pts": 4317,
+  "k5b_fit_mm": "1e-04",
+  "k5_iters_free": 11,
+  "k5_iters_held": 16,
+  "ojs_max_cams": 40
+ }
+}

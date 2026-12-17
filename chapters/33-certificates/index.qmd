@@ -1,0 +1,576 @@
+
+# Initialisation, global optimality and certificates {#sec-certify}
+
+::: {.callout-warning appearance="simple"}
+Checks: {{< var ch33.status >}}. See the lab section (@sec-certify-lab) and `ledger.md`. Each failure has a test that
+found its cause. G1: GTSAM's chordal initialiser anchors the first rotation softly, which on an inconsistent graph is
+a different estimator (@sec-certify-chordal). K1: the gap of SE-Sync's rounded estimate on the cube depends on how
+many loop closures the cube has, which the paper does not specify (@sec-certify-lab). H1: the maximum-likelihood
+estimate does not reach the Cramér-Rao bound at intel's own noise level; it does at a tenth of it
+(@sec-certify-accuracy). The post hoc checks K1b and H1b test those explanations. The failed checks stay failed until
+the course owner decides on them.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- show that pose-graph optimisation has local minima, find all of them on a small graph by brute force, and say why
+  the cost alone does not tell you which one a solver reached
+- derive the chordal relaxation of rotation averaging, implement it with one sparse factorisation, and say what it
+  gives up
+- write SE-Sync's pose-graph cost as a quadratic form in one matrix, eliminate the translations, and relax the
+  rotations to a semidefinite program
+- build the certificate matrix of a candidate solution, compute its smallest eigenvalue without forming it, and turn
+  that eigenvalue into a bound on how far the candidate is from the global optimum
+- run a Riemannian staircase when the certificate fails, and measure the noise level at which the relaxation stops
+  being tight
+- compute the Cramér-Rao bound of a pose graph, and test by Monte Carlo whether the certified optimum reaches it at
+  the graph's real noise level
+:::
+
+@sec-batch-estimation and @sec-graph-factor-graphs solved pose graphs with Gauss-Newton and Levenberg-Marquardt. Both
+are local methods: they go downhill from where they start and stop where the gradient vanishes. Rotations make the
+cost non-convex, so "where the gradient vanishes" can be the wrong place. This chapter is about the two things a
+back end can do about that. It can start close to the answer, which is what the chordal initialisation does, and it
+can check afterwards whether the answer it found is the global optimum, which is what a certificate does. The second
+is the stronger guarantee, and it costs one sparse eigenvalue computation. The code is `slamkit/certify.py`, built on
+`slamkit/graph.py` and `slamkit/opt.py`; the independent answers are SE-Sync's published optima, a brute-force search,
+LAPACK, and GTSAM's chordal initialiser and Shonan certificate.
+
+## A pose graph with two minima {#sec-certify-toy}
+
+The smallest pose graph that shows the problem has three poses on a triangle with sides 3, 4 and 5 m, each pose
+measuring the next, and the last measuring the first. The measurements carry 0.05 rad and 0.05 m of noise, but the
+weights claim 0.6 rad for the rotations: a front end that is unsure of its headings and sure of its translations. With
+pose 0 held at the origin and the translations eliminated for each choice of headings (@eq-certify-t below), the cost
+depends on two angles only, so a 720 by 720 grid covers every possible answer.
+
+![Left: the toy's cost over the headings of poses 1 and 2, translations eliminated, on a log scale. The small
+markers are the 36 Gauss-Newton starts: filled circles ended at the global minimum, open squares at the other one.
+Each minimum is marked with its cost; the star passes the certificate of @sec-certify-certificate, the cross fails
+it. The basins are not the regions nearest each minimum: Gauss-Newton's full steps jump across the map. Right: the two answers as trajectories. The second one turns the triangle over: each heading is wrong by a large
+angle, and the translations fit the measurements anyway.](figures/toy.png){#fig-certify-toy}
+
+The grid finds {{< var ch33.toy_nmin >}} local minima (@fig-certify-toy). The global one has cost
+{{< var ch33.toy_F0 >}}, and a second one, with headings ({{< var ch33.toy_th1 >}}) degrees for poses 1 and 2, has cost
+{{< var ch33.toy_F1 >}}. Gauss-Newton from the 36 starts reaches the global minimum
+{{< var ch33.toy_gn_global >}} times out of {{< var ch33.toy_gn_n >}}; the other runs stop at the second minimum with a
+gradient that is zero to rounding. The global minimum from Gauss-Newton equals the brute-force one to $10^{-9}$, and
+no grid cell is below it (T1). The mechanism is the weighting. When rotation errors are cheap, a configuration with
+every heading wrong can still be a local minimum: turning any one heading back toward the truth first bends the
+translations, and that costs more than the rotation error it removes.
+
+On this toy the second minimum costs {{< var ch33.toy_mirror_ratio >}} times the first, and a $\chi^2$ test on the
+cost would reject it. The cost here is close to a $\chi^2$ variable with $3m - 3(n-1) = 3$ degrees of
+freedom, whose 95 % point is {{< var ch33.toy_chi2_95 >}}. On a larger graph the net has holes: @sec-certify-sweep shows a wrong minimum whose excess cost is
+as large as the spread between the right answers to different graphs drawn from the same model. Hartley et al.
+give the cleanest example for rotations alone: a single loop whose measured rotations compose to a full turn. The
+identity at every pose is then a local minimum, while the global one spreads the turn along the loop, and the two
+lie in different basins [@hartley2013rotation, pdf pp. 26 to 27]. The cost cannot tell a solver which basin it is
+in. A certificate can.
+
+## The problem as a quadratic form {#sec-certify-quadratic}
+
+The rest of the chapter uses SE-Sync's form of the pose-graph problem [@rosen2019sesync, pdf p. 8, eq. 12;
+@carlone2026handbook, pdf p. 172, eq. 6.9], with isotropic weights $\kappa_e$ for rotations and $\tau_e$ for
+translations:
+
+$$
+F(t, R) = \sum_{e = (i, j)} \kappa_e \lVert R_j - R_i \tilde R_e \rVert_F^2 + \tau_e \lVert t_j - t_i - R_i \tilde t_e \rVert^2 .
+$$ {#eq-certify-problem}
+
+`graph.sync_weights` turns a g2o information matrix into $\kappa_e$ and $\tau_e$ as SE-Sync does
+(@sec-graph-factor-graphs). The point of this form is that every residual is linear in the unknowns once they are
+stacked side by side. Put all of them in one $d \times (n + dn)$ matrix
+
+$$
+Y = \begin{bmatrix} t_0 & \cdots & t_{n-1} & R_0 & \cdots & R_{n-1} \end{bmatrix}.
+$$
+
+The rotation residual of edge $e$ is $Y$ times a column-sparse matrix with $+\sqrt{\kappa_e}$ against $R_j$ and
+$-\sqrt{\kappa_e}\tilde R_e$ against $R_i$, and the translation residual is $Y$ times a vector with $\pm\sqrt{\tau_e}$
+against $t_j, t_i$ and $-\sqrt{\tau_e}\tilde t_e$ against $R_i$. Stack those as the rows of $B$, $d + 1$ rows per edge:
+
+$$
+F(Y) = \lVert Y B^\top \rVert_F^2 = \operatorname{tr}\!\left(Y M Y^\top\right), \qquad M = B^\top B \succeq 0 .
+$$ {#eq-certify-M}
+
+```{.python filename="slamkit/certify.py"}
+def cost(M, Y):
+    """F = tr(Y M Y^T)."""
+    return float(np.sum(Y * (M @ Y.T).T))
+```
+
+$M$ is sparse, with a block per pose pair joined by an edge. Its translation block $M_{tt}$ is the graph Laplacian
+weighted by $\tau$, and its rotation block contains the connection Laplacian weighted by $\kappa$. All the
+non-convexity is in the constraint $R_i \in SO(d)$; the cost is a convex quadratic.
+
+For fixed rotations the cost is quadratic in the translations, so they can be solved for exactly. Setting the gradient
+with respect to $T = [t_0 \cdots t_{n-1}]$ to zero gives $M_{tt} T^\top = -M_{tR} R^\top$. $M_{tt}$ is a Laplacian and
+singular along the all-ones vector (moving every translation together), so pose 0's translation is held at zero and
+the remaining block is factored. Putting the solution back,
+
+$$
+F(R) = \operatorname{tr}\!\left(R\,\tilde Q\,R^\top\right), \qquad
+\tilde Q = M_{RR} - M_{Rt} M_{tt}^{+} M_{tR}
+$$ {#eq-certify-t}
+
+[@rosen2019sesync, pdf p. 10, eq. 20; @carlone2026handbook, pdf p. 175, eq. 6.17]. $\tilde Q$ is dense, so the code
+never forms it: anything it needs is computed on the sparse $M$ with the translation block eliminated inside a
+factorisation. Grounding pose 0 instead of using the pseudo-inverse gives the same $\tilde Q$, because
+$M_{Rt}\mathbf 1 = 0$.
+
+## Chordal initialisation {#sec-certify-chordal}
+
+Odometry composed from the identity is the start every SLAM system has for free, and its error grows with the length
+of the trajectory. The chordal initialisation asks a simpler question first: which rotations best explain the
+rotation measurements alone, if a rotation is allowed to be any $d \times d$ matrix?
+
+$$
+\min_{R_1, \dots, R_{n-1} \in \mathbb R^{d\times d}} \; \sum_e \kappa_e \lVert R_j - R_i \tilde R_e \rVert_F^2,
+\qquad R_0 = I .
+$$ {#eq-certify-chordal}
+
+Without the constraint this is linear least squares [@martinec2007robust, pdf p. 5, eq. 6]. Its normal matrix is the
+connection Laplacian $L$, the rotation block of $M$ with $\tau = 0$. Row $q$ of every $R_i$ appears only in row $q$ of
+every residual, so the $d$ rows decouple and share one factorisation of $L$ with pose 0's block removed; the solve has
+$d$ right-hand sides. The answer is then projected block by block onto $SO(d)$, the nearest rotation in the Frobenius
+norm:
+
+$$
+\Pi(A) = U \operatorname{diag}(1, \dots, 1, \det U V^\top) V^\top, \qquad A = U \Sigma V^\top .
+$$ {#eq-certify-project}
+
+```{.python filename="slamkit/certify.py"}
+    d, n = e["d"], e["n"]
+    rot = measurement_matrix(e)[np.arange(len(e["I"]) * (d + 1)) % (d + 1) < d][:, n:]     # rotation rows only
+    L = (rot.T @ rot).tocsc()                                                                # connection Laplacian
+    lu = splu(L[d:, d:], permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+    Rfree = lu.solve(-(L[d:, :d] @ np.eye(d)))            # the rows of R_1..R_{n-1}, transposed: (d (n-1), d)
+    R = np.concatenate([np.eye(d), Rfree.T], axis=1)      # (d, d n)
+    return project_so(R.reshape(d, n, d).transpose(1, 0, 2))
+```
+
+What it gives up: the relaxed problem and the projection are two separate steps, and the projected answer is not the
+minimiser of the rotation cost over $SO(d)$, let alone of @eq-certify-problem [@hartley2013rotation, pdf p. 26,
+sec. 7.2]. It is a start, and its value is that it does not depend on the order in which poses were visited. GTSAM
+implements the same relaxation in `InitializePose3`, weighting each edge by the first entry of its whitened unit
+vector. I expected its rotations to equal these given the same weights (G1). They agree within
+{{< var ch33.g1_parki_ang >}} rad on parking-garage but differ by up to {{< var ch33.g1_spher_ang >}} rad on
+sphere2500, and the cause is the anchor. GTSAM does not fix $R_0 = I$; it ties pose 0 to an extra anchor variable,
+and the anchor to the identity, with a prior of unit precision written into the source. Because the relaxed problem is
+homogeneous and decouples by rows, its solution with $R_0 = B$ is $B$ times its solution with $R_0 = I$. A soft
+anchor lets $B$ drift away from a multiple of the identity, by an amount that grows with the graph's inconsistency
+(SE-Sync's cost at the optimum is {{< var ch33.b_spher_chordal_F >}} on sphere2500 and
+{{< var ch33.b_parki_chordal_F >}} on garage), and projecting $B R_i$ onto $SO(3)$ does not give the
+projection of $R_i$. A replica of GTSAM's linear system reproduces its output to rounding, and the same replica with
+a stiff anchor reproduces `chordal_rotations` (`ledger.md`). Neither code is wrong; they are two estimators, and the
+hard anchor is the one whose answer does not depend on an arbitrary weight. The chordal start costs
+{{< var ch33.b_intel_tinit_ms >}} ms on intel and {{< var ch33.b_spher_tinit_ms >}} ms on sphere2500.
+
+@tbl-certify-starts runs Levenberg-Marquardt on @eq-certify-problem from three starts on the four benchmarks of
+@sec-graph-factor-graphs: odometry composed from the identity, chordal, and uniformly random rotations. Translations
+start at their optimum for the starting rotations (@eq-certify-t), and every run ends with the Newton method of
+@sec-certify-sweep so that the answer is a critical point to rounding.
+
+| graph | start | $F$ at start | $F$ at end | LM iterations | $\lambda_{\min}$ | certified |
+|---|---|---:|---:|---:|---:|---|
+| intel | odometry | {{< var ch33.b_intel_odometry_F0 >}} | {{< var ch33.b_intel_odometry_F >}} | {{< var ch33.b_intel_odometry_it >}} | {{< var ch33.b_intel_odometry_lam >}} | {{< var ch33.b_intel_odometry_ok >}} |
+| | chordal | {{< var ch33.b_intel_chordal_F0 >}} | {{< var ch33.b_intel_chordal_F >}} | {{< var ch33.b_intel_chordal_it >}} | {{< var ch33.b_intel_chordal_lam >}} | {{< var ch33.b_intel_chordal_ok >}} |
+| | random | {{< var ch33.b_intel_random_F0 >}} | {{< var ch33.b_intel_random_F >}} | {{< var ch33.b_intel_random_it >}} | {{< var ch33.b_intel_random_lam >}} | {{< var ch33.b_intel_random_ok >}} |
+| manhattan | odometry | {{< var ch33.b_manha_odometry_F0 >}} | {{< var ch33.b_manha_odometry_F >}} | {{< var ch33.b_manha_odometry_it >}} | {{< var ch33.b_manha_odometry_lam >}} | {{< var ch33.b_manha_odometry_ok >}} |
+| | chordal | {{< var ch33.b_manha_chordal_F0 >}} | {{< var ch33.b_manha_chordal_F >}} | {{< var ch33.b_manha_chordal_it >}} | {{< var ch33.b_manha_chordal_lam >}} | {{< var ch33.b_manha_chordal_ok >}} |
+| | random | {{< var ch33.b_manha_random_F0 >}} | {{< var ch33.b_manha_random_F >}} | {{< var ch33.b_manha_random_it >}} | {{< var ch33.b_manha_random_lam >}} | {{< var ch33.b_manha_random_ok >}} |
+| sphere2500 | odometry | {{< var ch33.b_spher_odometry_F0 >}} | {{< var ch33.b_spher_odometry_F >}} | {{< var ch33.b_spher_odometry_it >}} | {{< var ch33.b_spher_odometry_lam >}} | {{< var ch33.b_spher_odometry_ok >}} |
+| | chordal | {{< var ch33.b_spher_chordal_F0 >}} | {{< var ch33.b_spher_chordal_F >}} | {{< var ch33.b_spher_chordal_it >}} | {{< var ch33.b_spher_chordal_lam >}} | {{< var ch33.b_spher_chordal_ok >}} |
+| | random | {{< var ch33.b_spher_random_F0 >}} | {{< var ch33.b_spher_random_F >}} | {{< var ch33.b_spher_random_it >}} | {{< var ch33.b_spher_random_lam >}} | {{< var ch33.b_spher_random_ok >}} |
+| parking-garage | odometry | {{< var ch33.b_parki_odometry_F0 >}} | {{< var ch33.b_parki_odometry_F >}} | {{< var ch33.b_parki_odometry_it >}} | {{< var ch33.b_parki_odometry_lam >}} | {{< var ch33.b_parki_odometry_ok >}} |
+| | chordal | {{< var ch33.b_parki_chordal_F0 >}} | {{< var ch33.b_parki_chordal_F >}} | {{< var ch33.b_parki_chordal_it >}} | {{< var ch33.b_parki_chordal_lam >}} | {{< var ch33.b_parki_chordal_ok >}} |
+| | random | {{< var ch33.b_parki_random_F0 >}} | {{< var ch33.b_parki_random_F >}} | {{< var ch33.b_parki_random_it >}} | {{< var ch33.b_parki_random_lam >}} | {{< var ch33.b_parki_random_ok >}} |
+
+: Three starts on four benchmarks, SE-Sync's objective @eq-certify-problem. "LM iterations" counts the iterations
+until the cost is within $10^{-6}$ of its final value (300+: not within 300). $\lambda_{\min}$ is the smallest
+eigenvalue of the certificate of @sec-certify-certificate at the end point; "certified" means
+$\lambda_{\min} \ge -\eta$. {#tbl-certify-starts}
+
+The chordal start begins closest on every graph, and on sphere2500 and parking-garage it ends at SE-Sync's published
+optima, {{< var ch33.b1_spher_fstar >}} and {{< var ch33.b1_parki_fstar >}} [@rosen2019sesync, pdf p. 24, Table 1]
+(B1). On these four graphs the odometry start reaches the same certified optimum: the benchmarks are well
+conditioned, and the chordal start's advantage shows in the iteration count rather than in where LM ends. Random
+rotations do not work at all: within 300 iterations LM stops far above the optimum, and the certificate fails there
+by a wide margin. The interesting cases are between those two, on graphs with more noise, in
+@sec-certify-sweep.
+
+## The semidefinite relaxation and why it is tight {#sec-certify-sdp}
+
+The certificate rests on a convex problem whose optimum is a lower bound on @eq-certify-t. Write $Z = R^\top R$, a
+$dn \times dn$ matrix whose $(i, j)$ block is $R_i^\top R_j$. Then $F = \operatorname{tr}(\tilde Q R^\top R) =
+\operatorname{tr}(\tilde Q Z)$, and every $Z$ built from rotations is positive semidefinite with identity diagonal
+blocks and rank $d$. Dropping the rank constraint (and the determinant) gives Shor's relaxation
+[@carlone2026handbook, pdf pp. 168 to 169]:
+
+$$
+p^\star_{\mathrm{SDP}} = \min_{Z} \; \operatorname{tr}(\tilde Q Z)
+\quad \text{s.t.} \quad Z \succeq 0, \;\; Z_{ii} = I_d, \; i = 0, \dots, n-1
+$$ {#eq-certify-sdp}
+
+[@carlone2026handbook, pdf p. 176, eq. 6.21]. Its feasible set contains every $R^\top R$, so
+$p^\star_{\mathrm{SDP}} \le p^\star_{\mathrm{MLE}}$ always. The relaxation is called tight when its minimiser has
+rank $d$: then it is $R^{\star\top} R^\star$ for some rotations, and solving a convex problem has solved the
+non-convex one.
+
+Why should a relaxation that throws away the rank constraint return a rank-$d$ answer? Take noise-free measurements.
+The true poses make every residual zero, so $F = 0$, the minimum of a positive semidefinite form; and $\tilde Q
+R^{\top}_{\text{true}} = 0$. $\tilde Q$ is then a connection Laplacian with no frustration: its null space is spanned
+by the $d$ rows of $R_{\text{true}}$, as long as the graph is connected, and every other eigenvalue is positive. Any
+feasible $Z$ with $\operatorname{tr}(\tilde Q Z) = 0$ must live in that null space, which forces
+$Z = R^{\top}_{\text{true}} R_{\text{true}}$. Now add a little noise. $\tilde Q$ moves continuously, the $d$ zero
+eigenvalues stay at zero at the new optimum (@sec-certify-certificate shows they are exact at any critical point),
+and the others move by at most the size of the perturbation. As long as that is smaller than the gap to the first
+non-zero eigenvalue, nothing changes qualitatively and the relaxation stays exact. This is the content of the
+theorems: the relaxation is exact when the noise is below a level $\beta$ that depends on the graph
+[@carlone2026handbook, pdf p. 177, Theorem 6.1; @rosen2019sesync, pdf p. 13, Proposition 2]. The handbook's
+version states it in exactly these terms: exact recovery holds when $\lVert \tilde Q - \bar Q \rVert_2 < \beta$, with
+$\bar Q$ built from noise-free measurements. The theorem gives no number for $\beta$, so where tightness ends has to
+be measured, which @sec-certify-sweep does. The margin the argument depends on can be measured too: at the certified optimum, the first eigenvalue of the certificate
+above the $d$ zeros is {{< var ch33.b_intel_lam1 >}} on intel and {{< var ch33.b_parki_lam1 >}} on parking-garage.
+
+## The certificate {#sec-certify-certificate}
+
+Solving @eq-certify-sdp with an interior-point method costs $O((dn)^3)$ per iteration, out of reach for a few thousand
+poses. Duality gives a cheaper route: a candidate $R$ from any local solver, plus one linear-algebra test that proves
+it optimal when it is.
+
+At a critical point of @eq-certify-t on $SO(d)^n$, the Lagrange multiplier of the constraint $R_i^\top R_i = I$ is the
+symmetric $d \times d$ matrix
+
+$$
+\Lambda_i = \operatorname{Sym}\!\left(R_i^\top (R \tilde Q)_i\right), \qquad
+\operatorname{Sym}(A) = \tfrac12 (A + A^\top),
+$$ {#eq-certify-lambda}
+
+where $(R\tilde Q)_i$ are the $d$ columns of $R\tilde Q$ that belong to pose $i$ [@rosen2019sesync, pdf p. 37,
+eq. 119]. The certificate matrix is
+
+$$
+\tilde S = \tilde Q - \operatorname{Diag}(\Lambda_0, \dots, \Lambda_{n-1}) .
+$$ {#eq-certify-S}
+
+If $\tilde S \succeq 0$, the candidate is a global minimiser of @eq-certify-sdp and therefore of the original problem
+[@rosen2019sesync, pdf p. 38, Theorem 7]. The argument is short enough to give whole, and it yields more than a
+yes or no. For any $Z$ feasible in @eq-certify-sdp,
+
+$$
+\operatorname{tr}(\tilde Q Z) = \operatorname{tr}(\tilde S Z) + \sum_i \operatorname{tr}(\Lambda_i Z_{ii})
+= \operatorname{tr}(\tilde S Z) + \sum_i \operatorname{tr}\Lambda_i
+\;\ge\; \lambda_{\min}(\tilde S)\, \operatorname{tr} Z + F(R),
+$$
+
+using $Z_{ii} = I$, $\operatorname{tr}(\tilde S Z) \ge \lambda_{\min}\operatorname{tr}Z$ for $Z \succeq 0$, and
+$\sum_i \operatorname{tr}\Lambda_i = \sum_i \operatorname{tr}(R_i^\top (R\tilde Q)_i) = \operatorname{tr}(R\tilde Q
+R^\top) = F(R)$. Since $\operatorname{tr} Z = dn$, minimising over $Z$ gives
+
+$$
+F(R) - p^\star_{\mathrm{MLE}} \;\le\; F(R) - p^\star_{\mathrm{SDP}} \;\le\; -\,dn\,\lambda_{\min}(\tilde S)
+\quad\text{when } \lambda_{\min} < 0 .
+$$ {#eq-certify-gap}
+
+The step $\sum_i \operatorname{tr}\Lambda_i = F(R)$ holds for any rotations, so @eq-certify-gap bounds the
+suboptimality of any candidate, critical or not; it is the same bound as the handbook's duality gap
+[@carlone2026handbook, pdf p. 180, eqs. 6.26 and 6.27] and SE-Sync's [@rosen2019sesync, pdf p. 19, eqs. 50 and 51].
+The bound is tight only when $\lambda_{\min} \ge 0$: then the candidate is optimal and the gap is zero.
+
+The code never forms $\tilde Q$. It builds $S = M - \operatorname{Diag}(0_n, \Lambda_0, \dots)$ on the sparse $M$,
+with the multipliers computed from $Y$ with optimal translations, where the rotation columns of $YM$ equal $R\tilde Q$:
+
+```{.python filename="slamkit/certify.py"}
+    nt = n if nt is None else nt
+    G = (M @ Y.T).T[:, nt:]                               # (r, d n)
+    r = Y.shape[0]
+    Yi = Y[:, nt:].reshape(r, n, d).transpose(1, 0, 2)    # (n, r, d)
+    Gi = G.reshape(r, n, d).transpose(1, 0, 2)
+    A = np.einsum("nra,nrb->nab", Yi, Gi)
+    return 0.5 * (A + np.swapaxes(A, 1, 2))
+```
+
+At a critical point $\tilde S R^\top = 0$, so $\tilde S$ always has $d$ zero eigenvalues and the test is whether the
+smallest one is zero or negative. $\tilde S$ is the Schur complement of $S$'s translation block, and its eigenvalues
+are the finite eigenvalues of the sparse pencil
+
+$$
+S_g\, v = \lambda\, B\, v, \qquad B = \operatorname{Diag}(0_{n-1}, I_{dn}),
+$$ {#eq-certify-mineig}
+
+with $S_g$ being $S$ with pose 0's translation row and column removed. ARPACK in shift-invert mode finds the
+eigenvalues of the pencil nearest a shift $\sigma$, and the eigenvalues wanted are the smallest, so $\sigma$ must lie
+below all of them. Sylvester's law of inertia gives that without guessing: in an $LDL^\top$ factorisation of
+$S_g - \sigma B$, the number of negative pivots is the number of eigenvalues below $\sigma$ (the translation block is
+positive definite and contributes none). `min_eigenvalue` moves $\sigma$ down by factors of ten until that count is
+zero, then calls ARPACK. The threshold for "zero" is $\eta = 10^{-9}\lambda_{\max}(M)$, three to four decades above
+the eigensolver's rounding floor of about $\varepsilon \lVert S\rVert$: {{< var ch33.b_intel_eta >}} on intel and
+{{< var ch33.b_parki_eta >}} on parking-garage.
+
+The certificate agrees with the cost on every row of @tbl-certify-starts: it passes wherever the end cost equals the
+chordal answer's and fails wherever it is higher (C2), and it passes at the chordal answer on all four graphs (C1).
+LAPACK on the dense $\tilde S$, formed explicitly, gives the same $d + 2$ smallest eigenvalues as the pencil within
+{{< var ch33.c3_intel_chordal_diff >}} on intel and {{< var ch33.c3_parki_chordal_diff >}} on parking-garage, and
+{{< var ch33.c3_intel_random_diff >}} at the random-start answer on intel, where the eigenvalues are large and
+negative (C3). GTSAM's `ShonanAveraging3` implements the rotation-only certificate: its $D - Q$ equals slamkit's
+connection Laplacian to {{< var ch33.s1_dLQ >}} of the largest entry, and at parking-garage's odometry rotations, not a
+critical point, its smallest eigenvalue is {{< var ch33.s1_lam_g >}} against slamkit's {{< var ch33.s1_lam >}}
+(S1). The difference, {{< var ch33.s1_dlam >}}, is inside the $10^{-4}$ tolerance its Lanczos iteration is run to
+[@gtsam43shonan].
+
+A certificate is a statement about a critical point. At the chordal start on intel, before any optimisation,
+$\lambda_{\min}$ is {{< var ch33.ex_lam_chordal >}}, and @eq-certify-gap turns it into a bound that is true and
+useless. Carlone et al. met this in the first verification paper: their tests accepted a candidate when the
+eigenvalue was above $-1$ and the bound within 20 %, and on parking-garage the estimate from odometry, whose cost
+agreed with the optimum to four digits, still failed because the solver had stopped early
+[@carlone2015lagrangian, pdf pp. 5 and 7 to 8, Table I]. Finishing every candidate with Newton's method
+(@sec-certify-sweep) is what lets $\eta$ here be $10^{-9}$ of the matrix's scale instead.
+
+## Newton, the staircase and where tightness ends {#sec-certify-sweep}
+
+Two pieces of machinery turn the test into a solver. The first is a local method that converges to a critical point
+fast enough for the certificate's precision. Differentiating $F$ twice along a curve $R_i(s) = R_i\,\mathrm{Cay}(s
+\Omega_i)$ and using $\tilde S R^\top = 0$ gives, at a critical point,
+
+$$
+\frac{d^2 F}{ds^2}\Big|_{s=0} = 2 \operatorname{tr}\!\left(\dot R\, \tilde S\, \dot R^\top\right),
+\qquad \dot R_i = R_i \Omega_i ,
+$$ {#eq-certify-newton}
+
+so the Riemannian Hessian is the certificate matrix restricted to the tangent space. Gauss-Newton uses
+$2\operatorname{tr}(\dot R \tilde Q \dot R^\top)$, the same expression without the multipliers, which is why it
+converges only linearly on a problem with non-zero residuals. `certify.newton` uses the exact Hessian with
+Levenberg-style damping, and @eq-certify-newton gives the certificate a second reading: a negative eigenvalue with an
+eigenvector in the tangent space means the candidate is a saddle point, while $\tilde S \succeq 0$ on the whole space
+is stronger than the second-order condition a local solver can check.
+
+The second piece handles a failed certificate. If the relaxation is tight, a failure means the candidate is a wrong
+local minimum. If it is not tight, no rank-$d$ answer can pass. The Riemannian staircase covers both
+[@rosen2019sesync, pdf p. 16, Algorithm 1]: it factors $Z = Y^\top Y$ with $Y$ of rank $r > d$ (each $Y_i$ an
+$r \times d$ matrix with orthonormal columns, the Burer-Monteiro form, @rosen2019sesync, pdf p. 15, Problem 9), steps
+from the failed candidate along the eigenvector of $\lambda_{\min}$ in the new dimension, which lowers the cost, and
+solves again at rank $r$. When the certificate passes at rank $r$, $Y^\top Y$ solves @eq-certify-sdp. A rank-$d$
+estimate comes from the top $d$ singular directions of $Y$, each block projected onto $SO(d)$
+[@rosen2019sesync, pdf p. 18, Algorithm 2]:
+
+```{.python filename="slamkit/certify.py"}
+    U, s, Vt = np.linalg.svd(Y[:, n:], full_matrices=False)
+    R = (s[:d, None] * Vt[:d]).reshape(d, n, d).transpose(1, 0, 2)
+    if np.sum(np.linalg.det(R) > 0) < np.ceil(n / 2):
+        R[:, -1, :] *= -1
+    return project_so(R)
+```
+
+If the staircase ends at rank $d$, the relaxation was tight and the rounded estimate is the global optimum. If it ends
+higher, $(F(\hat R) - p^\star_{\mathrm{SDP}}) / p^\star_{\mathrm{SDP}}$ bounds how far the rounded estimate can be
+from optimal.
+
+SE-Sync's cube experiment measures where tightness ends [@rosen2019sesync, pdf pp. 20 to 22]: a robot visits the
+$10^3$ points of a unit lattice, with odometry between consecutive poses and a loop closure between lattice
+neighbours with probability 0.1, rotation noise from the isotropic Langevin distribution and translation noise with
+$\tau = 75$. `certify.cube` builds the same scenario, with its own path and orientations; the Langevin samples follow
+the handbook's recipe [@carlone2026handbook, pdf p. 172]. At each noise level, {{< var ch33.k_nreal >}} realisations
+(about {{< var ch33.k_m_mean >}} edges each) are solved from all three starts, certified, and sent up the staircase
+when the chordal answer fails.
+
+::: {.content-visible when-format="html"}
+Pick a noise level. Each point is one realisation: its relative gap between the rounded estimate and the relaxation's
+optimum (left; a point at $10^{-9}$ means the relaxation was tight and the gap is zero), and the certificate's
+smallest eigenvalue at the chordal answer after LM and Newton (right; a point at $10^{-14}$ means it passed).
+
+```{ojs}
+//| echo: false
+certify_sweep = FileAttachment("data/sweep.json").json()
+viewof certify_deg = Inputs.radio(certify_sweep.levels, {value: certify_sweep.levels[certify_sweep.levels.length - 1],
+                                  label: "RMS rotation noise (deg)", format: d => `${d}`})
+certify_row = certify_sweep.rows.find(r => r.deg === certify_deg)
+md`At ${certify_deg} deg (measured RMS ${certify_row.rms.toFixed(1)} deg): the relaxation is tight in
+${certify_row.tight} of ${certify_sweep.inst.filter(c => c.deg === certify_deg).length} realisations, the chordal
+answer is certified in ${certify_row.chordal_cert}, and its cost is above the best one found in ${certify_row.wrong}.
+Mean relative gap ${certify_row.gap.toExponential(1)}. Starts reaching the best cost: odometry
+${certify_row.succ_odometry}, chordal ${certify_row.succ_chordal}, random ${certify_row.succ_random}.`
+Plot.plot({
+  width: 640, height: 260, marginLeft: 60,
+  x: {label: "realisation", ticks: 10},
+  y: {type: "log", domain: [1e-10, 1], label: "relative gap (1e-9: tight)", grid: true},
+  marks: [Plot.dot(certify_sweep.inst.filter(c => c.deg === certify_deg),
+                   {x: "k", y: c => Math.max(c.gap, 1e-9), r: 4, fill: c => c.rank === 3 ? "#191919" : "#e0472b",
+                    symbol: c => c.rank === 3 ? "circle" : "triangle"}),
+          Plot.ruleY([certify_row.gap > 0 ? certify_row.gap : 1e-9], {stroke: "#999999", strokeDasharray: "4,3"})]
+})
+Plot.plot({
+  width: 640, height: 220, marginLeft: 60,
+  x: {label: "realisation", ticks: 10},
+  y: {type: "log", domain: [1e-15, 10], label: "-lambda_min at chordal answer (1e-14: passes)", grid: true},
+  marks: [Plot.dot(certify_sweep.inst.filter(c => c.deg === certify_deg),
+                   {x: "k", y: c => c.lam < 0 ? -c.lam : 1e-14, r: 4, fill: "#191919"})]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+@fig-certify-sweep shows all noise levels at once; the web version lets the reader step through them.
+:::
+
+![The cube, {{< var ch33.k_nreal >}} realisations per noise level. Left: relative gap between the rounded estimate and
+the relaxation's optimum, one point per realisation (circles: tight, rank 3; other markers: the staircase ended above
+rank 3), with the mean as a line; points at $10^{-9}$ have zero gap. Middle: minus the certificate's smallest
+eigenvalue at the chordal answer after LM and Newton; points at $10^{-14}$ passed. Right: the fraction of
+realisations in which each start reaches the best rank-3 cost found.](figures/sweep.png){#fig-certify-sweep}
+
+| RMS noise (deg) | tight | chordal certified | chordal not best | mean gap, rounded | mean gap, refined | success: odometry | chordal | random |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| {{< var ch33.k_4_rms >}} | {{< var ch33.k_4_tight >}} | {{< var ch33.k_4_cert >}} | {{< var ch33.k_4_wrong >}} | {{< var ch33.k_4_gap >}} | {{< var ch33.k_4_gapref >}} | {{< var ch33.k_4_succ_odometry >}} | {{< var ch33.k_4_succ_chordal >}} | {{< var ch33.k_4_succ_random >}} |
+| {{< var ch33.k_8_rms >}} | {{< var ch33.k_8_tight >}} | {{< var ch33.k_8_cert >}} | {{< var ch33.k_8_wrong >}} | {{< var ch33.k_8_gap >}} | {{< var ch33.k_8_gapref >}} | {{< var ch33.k_8_succ_odometry >}} | {{< var ch33.k_8_succ_chordal >}} | {{< var ch33.k_8_succ_random >}} |
+| {{< var ch33.k_10_rms >}} | {{< var ch33.k_10_tight >}} | {{< var ch33.k_10_cert >}} | {{< var ch33.k_10_wrong >}} | {{< var ch33.k_10_gap >}} | {{< var ch33.k_10_gapref >}} | {{< var ch33.k_10_succ_odometry >}} | {{< var ch33.k_10_succ_chordal >}} | {{< var ch33.k_10_succ_random >}} |
+| {{< var ch33.k_12_rms >}} | {{< var ch33.k_12_tight >}} | {{< var ch33.k_12_cert >}} | {{< var ch33.k_12_wrong >}} | {{< var ch33.k_12_gap >}} | {{< var ch33.k_12_gapref >}} | {{< var ch33.k_12_succ_odometry >}} | {{< var ch33.k_12_succ_chordal >}} | {{< var ch33.k_12_succ_random >}} |
+| {{< var ch33.k_14_rms >}} | {{< var ch33.k_14_tight >}} | {{< var ch33.k_14_cert >}} | {{< var ch33.k_14_wrong >}} | {{< var ch33.k_14_gap >}} | {{< var ch33.k_14_gapref >}} | {{< var ch33.k_14_succ_odometry >}} | {{< var ch33.k_14_succ_chordal >}} | {{< var ch33.k_14_succ_random >}} |
+| {{< var ch33.k_16_rms >}} | {{< var ch33.k_16_tight >}} | {{< var ch33.k_16_cert >}} | {{< var ch33.k_16_wrong >}} | {{< var ch33.k_16_gap >}} | {{< var ch33.k_16_gapref >}} | {{< var ch33.k_16_succ_odometry >}} | {{< var ch33.k_16_succ_chordal >}} | {{< var ch33.k_16_succ_random >}} |
+| {{< var ch33.k_18_rms >}} | {{< var ch33.k_18_tight >}} | {{< var ch33.k_18_cert >}} | {{< var ch33.k_18_wrong >}} | {{< var ch33.k_18_gap >}} | {{< var ch33.k_18_gapref >}} | {{< var ch33.k_18_succ_odometry >}} | {{< var ch33.k_18_succ_chordal >}} | {{< var ch33.k_18_succ_random >}} |
+| {{< var ch33.k_20_rms >}} | {{< var ch33.k_20_tight >}} | {{< var ch33.k_20_cert >}} | {{< var ch33.k_20_wrong >}} | {{< var ch33.k_20_gap >}} | {{< var ch33.k_20_gapref >}} | {{< var ch33.k_20_succ_odometry >}} | {{< var ch33.k_20_succ_chordal >}} | {{< var ch33.k_20_succ_random >}} |
+
+: The cube sweep, counts out of {{< var ch33.k_nreal >}} realisations per level. "Tight": the staircase ended at rank
+3 with a passing certificate. "Chordal not best": the chordal start, after LM and Newton, ended above the lowest
+rank-3 cost any start or the rounded staircase reached. "Mean gap": $(F - p^\star_{\mathrm{SDP}}) /
+p^\star_{\mathrm{SDP}}$ for the rounded estimate as SE-Sync reports it, and for the same estimate refined by Newton.
+"Success": the start reached the lowest cost. The noise is the RMS angle of the rotation noise actually drawn.
+{#tbl-certify-sweep}
+
+Up to 10 degrees the relaxation is tight in most realisations: {{< var ch33.k_4_tight >}},
+{{< var ch33.k_8_tight >}} and {{< var ch33.k_10_tight >}} of {{< var ch33.k_nreal >}} at the three lowest levels.
+Where it is not, the gap is too small to matter ({{< var ch33.k_8_gap >}} on average at 8 degrees), which is why
+SE-Sync's figure, on a linear axis, shows zero there. In this cube tightness ends at about 12 degrees:
+{{< var ch33.k_12_tight >}} of {{< var ch33.k_nreal >}} realisations are tight at 12 degrees and
+{{< var ch33.k_14_tight >}} at 14, and at the higher levels the staircase climbs to rank {{< var ch33.k_rmax >}}
+before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on its cube
+[@rosen2019sesync, pdf pp. 20 to 21]; the lab section shows why the two cubes need not agree. Above the threshold the rounded estimate is poor: its mean gap at 20 degrees is {{< var ch33.k_20_gap >}},
+several times SE-Sync's published curve (K1 fails; @sec-certify-lab, where the cause turns out to be how many
+loop closures the cube has). Refined by Newton, the same estimate is within
+{{< var ch33.k_20_gapref >}} of the bound on average.
+
+The starts separate as the noise grows. Random rotations never reach the best answer. Odometry reaches it in
+{{< var ch33.k_8_succ_odometry >}} of {{< var ch33.k_nreal >}} at 8 degrees and {{< var ch33.k_20_succ_odometry >}}
+at 20; the chordal start in {{< var ch33.k_8_succ_chordal >}} and {{< var ch33.k_20_succ_chordal >}}. The chordal
+start also needs fewer LM iterations: a median of {{< var ch33.k_8_it_chordal >}} against
+{{< var ch33.k_8_it_odometry >}} at 8 degrees.
+
+Here is the failure the chapter set out to show. At {{< var ch33.wr_deg >}} degrees the chordal start, after LM and
+Newton, ends at $F$ = {{< var ch33.wr_F >}}, with a gradient that is zero to rounding. The best rank-3 answer for the
+same graph costs {{< var ch33.wr_Fbest >}}, so this one is {{< var ch33.wr_pct >}} % worse. Nothing in the number itself flags it: the best answers of the {{< var ch33.k_nreal >}} realisations
+at the same noise level range from {{< var ch33.wr_range >}}, so the error is of the same size as the spread between
+correct answers to different graphs from the same model. The certificate
+rejects it with $\lambda_{\min}$ = {{< var ch33.wr_lam >}}. The same table shows the certificate's limit: above
+the tightness threshold it fails at every chordal answer, the right ones included ({{< var ch33.k_20_cert >}} of
+{{< var ch33.k_nreal >}} certified at 20 degrees), because no rank-3 answer can match the relaxation's bound there.
+Then the certificate says "not proven", and the staircase's bound says by how much at most.
+
+## How accurate is the optimum {#sec-certify-accuracy}
+
+A certified optimum is the maximum-likelihood estimate, not the truth. How far it is from the truth is a separate
+question, answered by the Cramér-Rao bound: for an unbiased estimator, the covariance is at least the inverse of the
+Fisher information $\mathcal I = J^\top \Sigma^{-1} J$, with $J$ the Jacobian of the measurement model at the truth
+[@carlone2026handbook, pdf pp. 190 to 191, eqs. 6.41 and 6.45]. The maximum-likelihood estimate reaches the bound as
+the noise goes to zero [@carlone2026handbook, pdf pp. 190 to 191], which is the property worth checking at the noise
+levels of a real graph.
+
+With known rotations, the translation part of the information is the weighted graph Laplacian:
+$\mathcal I_t = L_\tau \otimes I_d$ [@carlone2026handbook, pdf p. 193, eq. 6.52]. Accuracy is then a property
+of the graph alone: the determinant of the reduced Laplacian counts its weighted spanning trees (D-optimality), and
+its smallest eigenvalue is tied to the algebraic connectivity (E-optimality) [@carlone2026handbook, pdf p. 194]. On intel the translation block of $J^\top J$ with the
+rotations held fixed equals the Laplacian built by networkx from the edge weights to {{< var ch33.h0_diff >}} (H0).
+
+![The Cramér-Rao bound on intel, pose 0 held. Left: position σ along the trajectory (every 8th pose), with rotations
+estimated (solid) and known (dashed, the Laplacian bound), and the RMS position error of
+{{< var ch33.h1_nmc >}} Monte Carlo optima (dots). Right: the bound on the map; it grows with the distance from
+pose 0 through the graph.](figures/crlb.png){#fig-certify-crlb}
+
+The Monte Carlo check uses SE-Sync's generative model: the certified intel optimum is taken as the truth, and
+{{< var ch33.h1_nmc >}} graphs are drawn with Langevin rotation noise and Gaussian translation noise at intel's own
+weights (median {{< var ch33.h1_sig_rot_deg >}} degrees and {{< var ch33.h1_sig_t_cm >}} cm per edge), each solved by
+Newton from the truth. At the pose farthest from pose 0 (pose {{< var ch33.h1_far >}}, {{< var ch33.h1_dist >}} m
+away), the bound gives σ = {{< var ch33.h1_sig_xy >}} cm in position and {{< var ch33.h1_sig_th >}} degrees in
+heading; the Monte Carlo optima scatter by {{< var ch33.h1_mc_xy >}} cm and {{< var ch33.h1_mc_th >}} degrees. The
+size is right. The shape is not: the mean normalised error squared per degree of freedom is {{< var ch33.h1_nees >}},
+outside the 99 % band [{{< var ch33.h1_lo >}}, {{< var ch33.h1_hi >}}] of an efficient estimator (H1 fails). A heading
+error of that size swings the position along an arc, and the bound, a linearisation, describes the spread with an
+ellipse. Two tests decide between a wrong harness and a real effect (`ledger.md`). The draws with the largest errors
+are all certified global optima, so they are not wrong local minima. And with the noise σ divided by 10, the same
+Monte Carlo gives {{< var ch33.h1b_nees >}}, inside the band (H1b, post hoc). The maximum-likelihood estimate reaches
+the bound only as the noise shrinks [@carlone2026handbook, pdf pp. 190 to 191], and intel's far end is not in that
+regime. Over all poses jointly the normalised error is {{< var ch33.h1_nees_all >}} per degree of freedom, close to
+one because most poses are near pose 0 or close to a loop closure.
+
+Knowing the rotations would shrink the farthest pose's position σ to {{< var ch33.h1_sig_xy_known >}} cm: most of the
+position uncertainty on intel comes from the headings, which is why rotations are the hard part of the problem in
+both senses, for the optimiser and for the accuracy.
+
+## Lab {#sec-certify-lab}
+
+`validate.py` runs everything above. Data: the four g2o benchmarks of @sec-graph-factor-graphs in
+`$SLAM_EXTRA/g2o`, with their sha256 checked; the toy and the cube are generated with fixed seeds. The smoke run uses
+intel and parking-garage, the cube at two noise levels, and the Monte Carlo unchanged. The full run takes
+{{< var ch33.run_min >}} min on 28 processes. Checks: {{< var ch33.status >}}. The thresholds were written in
+`validate.py` before the first run, with the answerability argument for each; K1b and H1b were added after the second
+smoke run had failed K1 and H1, and are labelled post hoc; a design probe had run the certificate
+on garage and intel and the cube at six noise levels before then, and its numbers set no threshold.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| T1 | lowest Gauss-Newton end, 36 starts, toy | brute force on a 720² grid, polished | $10^{-9}$ relative, no cell below | pass |
+| T2 | certificate at every toy minimum | the brute-force global minimum | passes there only | pass |
+| B1 | chordal start, LM and Newton | SE-Sync's published optima [@rosen2019sesync, pdf p. 24] | half a unit in the last digit | pass |
+| C1 | certificate at the chordal answer, four graphs | Theorem 7 | $\lambda_{\min} \ge -\eta$ | pass |
+| C2 | certificate's decision, 12 runs | the cost against the chordal answer's | agree | pass |
+| C3 | `min_eigenvalue` on the pencil | LAPACK on the dense $\tilde S$ | $10^{-10}\lambda_{\max}(M)$ | pass |
+| G1 | `chordal_rotations` | GTSAM `InitializePose3` | $10^{-8}$ rad | fail |
+| S1 | connection Laplacian and $\lambda_{\min}$ | GTSAM `ShonanAveraging3` | $10^{-12}$; $10^{-4}$ | pass |
+| K1 | mean relative gap, cube | SE-Sync Fig. 2a [@rosen2019sesync, pdf p. 22] | $\le 10^{-4}$ to 10°; $[2\cdot10^{-3}, 5\cdot10^{-2}]$ at 20° | fail |
+| K1b (post hoc) | the same, rounded estimate refined by Newton | SE-Sync Fig. 2a | the same | pass |
+| K2 | every staircase | Theorem 7 at the final rank | certified | pass |
+| H0 | translation information, intel | networkx Laplacian ⊗ $I_2$ | $10^{-12}$ relative | pass |
+| H1 | NEES of the farthest pose, 200 draws | the CRLB | $\chi^2$ 99 % band | fail |
+| H1b (post hoc) | the same, noise σ divided by 10 | the CRLB | $\chi^2$ 99 % band | pass |
+
+: Checks of the chapter 33 lab. The outcome column is that of the full run; the status line above is generated from
+`results.json`. {#tbl-certify-checks}
+
+Three checks fail, and `ledger.md` has the tests behind each. G1 is a difference between two estimators, explained
+in @sec-certify-chordal. K1 compares the rounded estimate's gap at 20 degrees with
+SE-Sync's figure, and ours is several times larger. Every $p^\star_{\mathrm{SDP}}$ behind it is certified; the
+relaxation's optimum is unique (a staircase started at SE-Sync's rank 5 from a random point reaches the same $Z$ to
+rounding); and SE-Sync's published `round_solution.m` does what `round_solution` does. That leaves the data. The
+paper does not say which poses count as nearby for a loop closure, and the answer matters more than anything else
+here: with loop closures drawn among all 26 lattice neighbours of a pose instead of its 6 face neighbours, the same
+pipeline's gap at 20 degrees falls far below SE-Sync's curve, so the published value sits between two readings of
+one sentence. SE-Sync's looser stopping rules are a second possible contribution, not tested. H1 is a wrong expectation about the
+estimator, shown in @sec-certify-accuracy. The smoke run had a third failure: two staircases stopped uncertified at
+a rank cap in `certify.staircase` that Algorithm 1 does not have. The cap was removed, and K2 is evaluated without
+it.
+
+`exercise.py` holds two functions to write: `chordal_rotations` (@eq-certify-chordal and @eq-certify-project) and
+`multipliers` (@eq-certify-lambda). It runs them on intel: the cost of the chordal start and the certificate's
+smallest eigenvalue there, then Newton to the optimum, its cost and the certificate's first non-zero eigenvalue. The
+book's values are {{< var ch33.ex_F_chordal >}}, {{< var ch33.ex_lam_chordal >}}, {{< var ch33.ex_F >}} and
+{{< var ch33.ex_lam3 >}}. A correct implementation agrees to the printed tolerances; a chordal solve that forgets the
+projection, or multipliers without the symmetrisation, does not. `python exercise.py --reference` runs the book's
+functions and must print "all agree".
+
+## Exercises {#sec-certify-exercises}
+
+1. In the toy, change the claimed rotation noise from 0.6 rad to 0.05 rad, the noise actually drawn. Predict before
+   running whether the second minimum survives, and if it does, whether its cost would still pass a $\chi^2$ test
+2. Before running `exercise.py`, predict the sign of $\lambda_{\min}$ at the chordal start on intel and its order of
+   magnitude relative to $\eta$. Then use @eq-certify-gap to turn the measured value into a bound on the start's
+   suboptimality, and compare it with the start's actual excess cost over the optimum
+3. Remove every loop closure from parking-garage except those within 50 poses of each other. Predict what happens to
+   the first non-zero eigenvalue of the certificate at the optimum, and what that means for the noise level the
+   relaxation tolerates
+4. At the random-start answer on intel, compute the gap bound of @eq-certify-gap and the actual excess cost. Which is
+   larger, and by what factor? Explain the factor from $\operatorname{tr} Z = dn$
+5. Double $\tau$ in the cube and predict, before running, whether the noise level at which the relaxation stops
+   being tight moves up, down, or stays put
+6. On intel, compute the D-optimality criterion $\log\det \mathcal I$ with rotations known and with rotations
+   estimated [@carlone2026handbook, pdf p. 191], and predict which loop closure, if removed, would lower it most

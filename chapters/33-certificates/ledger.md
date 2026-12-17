@@ -1,0 +1,91 @@
+## Chapter 33: initialisation, global optimality and certificates
+
+### Smoke run 1 crashed in the toy's certificate (2026-12-17)
+
+- What failed: `certify.min_eigenvalue` raised ARPACK error -9999 ("could not build an Arnoldi factorization") on the
+  3-pose toy, before any check was evaluated
+- Test that found the cause: `scratch/ch33-fail/t_arpack.py`. The pencil (S_g, B) of the toy is 8 x 8 and B has
+  rank d n = 6; ARPACK's default Krylov size is min(8, max(2k + 1, 20)) = 8, more vectors than the 6-dimensional
+  B-inner-product space holds. With ncv = 6 the same call returns the four smallest eigenvalues, equal to dense
+  LAPACK on the formed reduced matrix (-62.11, -13.07, 1.79, 26.56)
+- Fix: `min_eigenvalue` caps ncv at d n. No check or threshold changed
+- Status: fixed (a crash of the instrument, not a failed check)
+
+### H1 fails: the certified optimum is not efficient at intel's noise (smoke run 2, 2026-12-17)
+
+- What failed: the mean NEES per degree of freedom of intel's farthest pose over 200 Monte Carlo optima was 1.82,
+  against the band [0.86, 1.15] of an efficient estimator. The translation part carries it (2.08 per dof; heading
+  1.12)
+- Test that found the cause: `scratch/ch33-fail/t_h1.py` reruns the same Monte Carlo with kappa and tau multiplied
+  by s (noise sigma divided by sqrt(s)) and the CRLB recomputed for the same s. NEES per dof: 1.82 at s = 1, 1.07 at
+  s = 100, 0.91 at s = 10^4; over all poses jointly 1.04, 1.00, 1.00. The harness (Fisher information, tangent
+  frames, noise model) gives an efficient answer once the noise is small, so the excess at s = 1 belongs to the
+  estimator. `scratch/ch33-fail/t_h1b.py` certified the six draws with the largest NEES (27 to 55) and six
+  typical ones: all twelve are certified global optima (lam_min >= -8e-13), so the heavy tail is not wrong local
+  minima. The median NEES is 2.86 against 2.37 for chi2(3): the whole distribution is wider, not only its tail
+- Cause: at intel's own noise (rotation sigma 3.3 deg per edge at the median, 4.2 deg at most) the farthest pose,
+  25.5 m from pose 0, has a CRLB of 16 deg in heading and 5.9 m in position. Heading errors that large enter its
+  position through a map far from linear, and the maximum-likelihood estimate is efficient only in the
+  small-noise limit [@carlone2026handbook, pdf pp. 190 to 191]. H1's expectation, efficiency at the real noise level,
+  was wrong
+- Post hoc: H1b repeats H1 with the noise sigma divided by 10
+- Status: open (H1 stays failed until the course owner decides)
+
+### K2 fails: two staircases stopped at a rank cap (smoke run 2, 2026-12-17)
+
+- What failed: at 20 deg, 2 of 10 staircases ended without a passing certificate, both at rank 6
+- Test that found the cause: `scratch/ch33-fail/t_k.py` reran the ten 20-deg instances with the cap on the
+  staircase's rank raised from d + 3 = 6 to 12. All ten end certified, at ranks 5 (one), 6 (seven) and 7 (two). The
+  two failures were the cap in `certify.staircase`, a limit of the instrument that Algorithm 1
+  [@rosen2019sesync, pdf p. 16] does not have, not a failure of the relaxation or the certificate
+- Fix: `staircase` has no cap below d n + 1. K2 and its threshold are unchanged
+- Status: fixed in the instrument; K2 is re-evaluated by the full run
+
+### K1 fails: the rounded estimate's gap at 20 deg is ten times SE-Sync's (smoke run 2, 2026-12-17)
+
+- What failed: the mean relative gap (F(R^) - p_SDP) / p_SDP of the rounded, unrefined estimate at 20 deg was 1.4e-1
+  against the band [2e-3, 5e-2] around the value read off SE-Sync's Fig. 2a (9.8e-3, pdf p. 22). At 8 deg it passed
+  (3.4e-7 <= 1e-4)
+- Tests:
+  - `scratch/ch33-fail/t_k.py`, per instance at 20 deg: every p_SDP is certified (Theorem 7, so it is the
+    relaxation's optimum, not a solver's guess); the unrefined gaps run from 4.4e-2 to 4.8e-1 (median 9.3e-2), so the
+    mean is not one outlier; the fourth singular value of the relaxation's solution is 10 to 15 against 29 to 31 for
+    the first three, a solution far from rank 3. The same rounded estimate refined by Newton has a mean gap of 1.4e-2
+  - `scratch/ch33-fail/t_k_unique.py`: on two instances the staircase from the chordal answer at rank 3 and from a
+    random point at rank 5 (SE-Sync's r0) reach the same Z = Y^T Y to 1e-11 and the same rounded cost. The optimum is
+    unique, so the rounded gap is a property of the data, not of the solver's path
+  - SE-Sync's own `round_solution.m` and `SE_Sync.m` (GitHub master, read; sha256 e98ba20c..., 51bae677...) do what
+    `certify.round_solution` does and report the rounded estimate without refinement, as K1 assumed. The noise model
+    is the same as the paper's Algorithm 4 (pdf p. 27): angle from vM(0, 2 kappa) about a uniform axis
+- What is left: the instrument reproduces SE-Sync's definition on a certified, unique optimum. The difference must
+  come from the data or from SE-Sync's solver tolerances: the paper does not define "nearby" for loop closures
+  (pdf p. 20) and no generator is published, and SE-Sync stops its local search at a gradient norm of 1e-2 or a
+  relative decrease of 1e-5 and accepts lam_min > -1e-4 (`SE_Sync.m` defaults), so its Y* need not be the exact
+  optimum
+  - `scratch/ch33-fail/t_k_density.py` tests the first: the same pipeline at 20 deg with loop-closure candidates
+    among all 26 lattice neighbours instead of the 6 face neighbours (p_LC = 0.1 in both; 1944 edges against 1172 on
+    average, five realizations each). The mean rounded gap falls from 1.75e-1 to 3.8e-4 and the rank of the relaxation's
+    solution from 5 or 6 to 3 or 4. SE-Sync's 9.8e-3 lies between the two. K1's expected value depends on a detail the paper does
+    not give by more than two orders of magnitude, far more than the check's factor-of-5 band
+- Cause: K1 compared against a curve whose scenario cannot be reproduced from the paper; the gap at 20 deg is set
+  mostly by how many loop closures the cube has. The instrument is not implicated. SE-Sync's solver tolerances are
+  not tested and remain a second possible contribution
+- Post hoc: K1b applies K1's bands to the rounded estimate refined by Newton
+- Status: open (K1 stays failed until the course owner decides)
+
+### G1 fails on sphere2500: GTSAM's chordal relaxation is anchored softly (full run, 2026-12-17)
+
+- What failed: GTSAM's `InitializePose3.computeOrientationsChordal` and `certify.chordal_rotations`, given the same
+  weights, differ by up to 4.3e-3 rad on sphere2500 against a threshold of 1e-8; parking-garage passed at 9.8e-9
+- Test that found the cause: `scratch/ch33-fail/t_g1.py`. GTSAM's `buildLinearOrientationGraph`
+  (`InitializePose3.cpp`, lines 38 to 71, read at 4.3.2) ties pose 0 to an extra anchor key, and the anchor to the
+  identity by a prior of precision 1 written into the code; slamkit holds R_0 = I exactly. A numpy replica of
+  GTSAM's soft-anchored system equals GTSAM's output to 7e-15 rad on sphere2500 (3e-13 on garage), so the replica is
+  GTSAM's system and the 4.2 wheel behaves as the 4.3.2 source reads. The same replica with both anchor weights set
+  to 1e10 equals `chordal_rotations` to 5e-11 rad (5e-14 on garage). A stiffer prior on pose 0 alone (sigma 1e-6)
+  does not help (4.3e-3), because the anchor's own prior stays at precision 1
+- Mechanism: the relaxed problem is homogeneous and decouples by rows, so its solution with R_0 = B is B times the
+  solution with R_0 = I. A soft anchor makes B a general matrix, set by how inconsistent the graph is (SE-Sync's cost is
+  1687 on sphere2500 and 1.26 on garage), and the projection onto SO(3) of B R_i is not that of R_i. The two
+  estimators differ; neither implementation is wrong
+- Status: open (G1 stays failed until the course owner decides)

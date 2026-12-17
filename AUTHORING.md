@@ -90,7 +90,34 @@ The lab section ends the chapter: what `validate.py` runs, its checks in a table
 independent answer, the threshold, written before the first run, outcome), the failure shown, then how the reader runs
 `exercise.py` and what agreement looks like. Then exercises: most ask the reader to predict a number before measuring it.
 
+## Teaching
+
+The reader may start from zero and should leave able to work alone: to build the method, to tell when it is wrong,
+and to find out why. Every chapter carries these, placed where they teach best rather than as a fixed template:
+
+- a prerequisites line under the task list: the sections of earlier chapters it uses, by cross-reference, and one line
+  of what to revisit if those are shaky
+- one worked example small enough to do by hand (two poses, three points, a 2×2 matrix), done on the page with real
+  numbers, before the general code; the code then reproduces the hand result, and the text says so
+- at least two "predict before you run" tips (`callout-tip`): the reader commits to a number or a shape, then the
+  figure or the lab shows it
+- the code a reader needs to use the module, not only its internals: a short call site with real arguments and the
+  output it prints, beside the `slamkit` function it calls
+- a section titled "When your numbers disagree", built from this chapter's ledger and the failures the work met: each
+  entry is a symptom the reader will see, the smallest test that separates the causes, the cause, and the fix. This is
+  where the reader learns diagnosis; write it as a method they can reuse on a problem the book never shows
+- a closing "Where this stops" paragraph: the assumption that breaks first in practice, the chapter that relaxes it,
+  and the closest source actually read for this chapter with one sentence on what this chapter does that the source
+  does not
+
+Inline citations carry the page (`[@key, p. N]`) at the claim, not gathered at the end of a paragraph.
+
 ## Writing
+
+Before handing back, read the chapter sentence by sentence, as a reviewer
+who did not write it: a sentence that could appear unchanged in another book is replaced with the specific fact or
+cut; every claim has a number, a condition or a citation; no paragraph opens by announcing its topic or closes by
+summarising itself. Avoid the opposite mistake too (choppy fact lists with no "because" or "so" between them).
 
 The voice is a senior navigation engineer explaining to a
 capable colleague: plain words, concrete numbers, decisions with their reasons. In particular:

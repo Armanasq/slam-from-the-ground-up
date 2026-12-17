@@ -4,11 +4,15 @@ not sufficient; the \"Writing\" section of AUTHORING.md still applies to everyth
 import re, sys
 from pathlib import Path
 
-BANNED = r"""moreover|furthermore|additionally|in addition,|it is (also )?(important|worth) (to note|noting)|delve|crucial|pivotal|
+BANNED = r"""moreover|furthermore|additionally|in addition(?=,)|it is (also )?(important|worth) (to note|noting)|delve|crucial|pivotal|
 seamless(ly)?|holistic|multifaceted|synerg\w+|tapestry|realm|landscape of|underscore[sd]?|showcase[sd]?|cutting[- ]edge|game[- ]changer|
 unlock(s|ing)?|empower\w*|leverag\w+|at its core|key takeaway|in conclusion|in summary|not only .{1,60} but also|not merely|
 plays a (key|vital|crucial) role|a testament to|ever[- ]evolving|navigat(e|ing) the complexit|dive (deep|into)|let's dive|
-it's worth|robust(ness)? and (scalable|efficient)|state[- ]of[- ]the[- ]art solution|revolutioni[sz]\w*|paradigm shift|fundamentally"""
+it's worth|robust(ness)? and (scalable|efficient)|state[- ]of[- ]the[- ]art solution|revolutioni[sz]\w*|paradigm shift|fundamentally|
+intricate|meticulous\w*|foster\w*|commendable|notably|essentially(?=,)|overall(?=,)|it is clear that|studies have shown|
+has (gained|attracted) (significant |considerable )?attention|may potentially|could potentially|remains? (largely )?underexplored|
+pave[sd]? the way|a (wide|broad) (range|variety) of|a novel|serves as a|stands as|in today's|ensur(e|es|ing) that|
+valuable insights?|deeper understanding|comprehensive (overview|understanding|guide)"""
 RULES = [
     (re.compile(r"—"), "em dash"),
     (re.compile(r"\s–\s"), "spaced en dash used as a dash"),
@@ -16,6 +20,8 @@ RULES = [
     (re.compile(r"^\s*([-*+]|\d+\.)?\s*\*\*[^*]+\*\*\s*[:.—-]"), "bold lead-in"),
     (re.compile(r"\b(" + BANNED.replace("\n", "") + r")\b", re.I), "machine-style phrase"),
     (re.compile(r"!{1}\s|!$"), "exclamation mark"),
+    (re.compile(r",\s(highlighting|underscoring|demonstrating|showcasing|emphasi[sz]ing|illustrating|reflecting|indicating|suggesting|confirming|revealing)\b", re.I),
+     "interpretation in a trailing -ing clause"),
 ]
 
 

@@ -157,7 +157,7 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
         if keep_path:
             hist["x"].append(x)
         if hist["singular"] or rho <= 0 or np.linalg.norm(dx) <= dx_tol:      # no step lowers the cost any more, or the step is negligible
-            hist["converged"] = bool(np.linalg.norm(dx) <= dx_tol)
+            hist["converged"] = bool(not hist["singular"] and np.linalg.norm(dx) <= dx_tol)   # dx is unset if the first factorisation failed
             break
     return x, hist
 
