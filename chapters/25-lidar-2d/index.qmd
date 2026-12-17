@@ -1,0 +1,672 @@
+
+# 2D LiDAR SLAM with occupancy grids {#sec-lidar-2d}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status: {{< var ch25.status >}}. C6 failed because the per-step error of the KITTI ground truth is larger than the
+covariance it was asked to test (@sec-cov-consistency). C8 failed because the ground truth disagrees with the scans at
+both revisits by up to {{< var ch25.loop_icpgt_max_cm >}} cm, which an independent 3D matcher confirms
+(@sec-loop-truth). C9 failed because even perfect loop edges leave most of the drift in place on this route. Each
+cause was found by a further test and is in `ledger.md`.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- cut a 2D scan out of a spinning 3D LiDAR, choosing the rings from the sensor's geometry, and say how it differs from a
+  real 2D scanner
+- derive the log-odds update of an occupancy grid from Bayes' rule and recover the probability without the printed
+  slip that sits in the classic paper
+- write a correlative scan matcher, prove that its coarse level is an upper bound, and check the proof against brute
+  force
+- read a covariance off the score surface and test it against a reference whose own error you have measured
+- build 2D scan-matching odometry, add loop closures in a GTSAM pose graph, and score both against ground truth
+- find the one scan match that went wrong, say why, and measure what it did to the map
+:::
+
+A 2D LiDAR sweeps one plane. On an indoor robot that plane sits at knee height over a flat floor, and the walls it
+cuts are vertical. The methods built for it are still the clearest place to see scan
+matching, occupancy and loop closure working together, because every quantity fits on a page. KITTI has no 2D scanner,
+so this chapter makes one out of the Velodyne and then finds out where the result stops behaving like the real thing.
+
+## A 2D scanner inside a 3D one
+
+The HDL-64E on the KITTI car has 64 lasers fanned vertically and spins at 10 Hz [@geiger2012kitti, pdf p. 2]. A 2D
+scanner is one laser in a horizontal plane. The nearest thing in the Velodyne is the few rings whose beams leave close
+to horizontal, so the task is to find them.
+
+The `.bin` files store one laser after another. Each laser's revolution starts near straight ahead and turns
+counter-clockwise, which puts the ±180° wrap in the middle of every ring, so counting wraps of the raw azimuth splits
+each ring in two. Unwrapping the azimuth from the first point and cutting every full turn gives exactly 64 rings on
+every scan the lab sampled (check G1).
+
+```{.python filename="slamkit/grid.py"}
+    az = np.arctan2(X[:, 1], X[:, 0])
+    cand = np.nonzero(np.diff(az) < -np.pi)[0] + 1
+    starts, last = [], -min_gap
+    for c in cand:
+        if c - last >= min_gap:
+            starts.append(c)
+            last = c
+    wrap = np.zeros(len(X))
+    wrap[starts] = 2 * np.pi
+    u = az + np.cumsum(wrap)
+    return np.floor((u - u[0]) / (2 * np.pi)).astype(int)
+```
+
+A ring's elevation is not quite constant along it: each laser sits a few centimetres off the rotation axis, so the
+apparent angle $\arctan(z/r)$ changes with range. Beyond 20 m that offset no longer matters, and the median there is
+the ring's elevation. The measured fan runs from {{< var ch25.g_el_top >}}° down to {{< var ch25.g_el_bottom >}}°,
+with {{< var ch25.g_el_spacing >}}° between neighbours in the upper block (@fig-rings).
+
+Which rings to keep follows from the geometry. With the sensor 1.73 m above a flat road, a beam $\epsilon$ below
+horizontal meets the road at $1.73/\tan\epsilon$: 132 m for $\epsilon = 0.75°$, 50 m for 2°. A band of ±0.75° therefore
+keeps the road out of the scan to beyond the 80 m range cut, and it holds {{< var ch25.g_rings_med >}} rings. The
+check G1 asks for under 1 % of the scan's points below $z = -1.3$ m (within 0.43 m of the road), and the worst sampled
+scan has {{< var ch25.g_ground_pct >}} %.
+
+![Left: the far-field elevation of each ring in storage order, and the ±0.75° band kept. Right: one scan from above,
+all 64 rings in grey and the 2D scan they leave in blue.](figures/rings.png){#fig-rings}
+
+How this scan compares with a scanner built for the job, the Hokuyo UTM-30LX:
+
+| | KITTI band (measured) | Hokuyo UTM-30LX (specification) |
+|---|---|---|
+| angular step | {{< var ch25.g_az_step_deg >}}° | 0.25° (360°/1440) |
+| field of view | 360° | 270° |
+| range | median {{< var ch25.g_r50 >}} m, 95th percentile {{< var ch25.g_r95 >}} m (cut at 80 m) | 0.1 to 30 m guaranteed, 60 m maximum |
+| scan rate | 10 Hz | 40 Hz (25 ms per scan) |
+| points per scan | {{< var ch25.g_pts >}} from {{< var ch25.g_rings_med >}} rings | 1081 |
+| plane | {{< var ch25.g_zspread_m >}} m between the 5th and 95th percentile of height | one plane |
+
+The Hokuyo figures are from its specification [@hokuyo2012utm30lx, pdf p. 3]. The KITTI band sees farther and finer
+than the indoor scanner; at 30 m its points are {{< var ch25.g_spacing_30m_cm >}} cm apart along a wall. It is also
+not a plane. Its rings leave at different elevations, so they hit a wall at different heights, and the middle 90 % of
+the points spread over {{< var ch25.g_zspread_m >}} m in height; where the ground beside the road rises, the band
+reaches it. Both effects come back later in the chapter.
+
+## Occupancy from Bayes' rule
+
+An occupancy grid stores, for every cell $m$, the probability that something occupies it given the scans so far. Thrun
+writes the problem out in full and then makes the assumption that makes it cheap: each cell is estimated on its own, as
+if a measurement depended on one cell only, which he calls incorrect even in a static world because a beam sweeps
+several cells [@thrun2003occupancy, p. 5]. With that assumption and a static world, Bayes' rule for one cell, divided
+by the same rule for the cell being free, leaves the odds:
+
+$$
+\frac{p(m \mid z_{1:t})}{1 - p(m \mid z_{1:t})}
+= \frac{p(m \mid z_t)}{1 - p(m \mid z_t)}\,\frac{1 - p(m)}{p(m)}\,\frac{p(m \mid z_{1:t-1})}{1 - p(m \mid z_{1:t-1})}.
+$$
+
+The hard terms $p(z_t)$ and $p(z_t \mid z_{1:t-1})$ cancel in the ratio [@thrun2003occupancy, p. 6]. Taking logarithms,
+with $l = \log\frac{p}{1-p}$,
+
+$$
+l_t = l_{t-1} + \log\frac{p(m \mid z_t)}{1 - p(m \mid z_t)} - \log\frac{p(m)}{1 - p(m)}.
+$$ {#eq-logodds-2d}
+
+The middle term is the inverse sensor model, the probability of occupancy given one scan alone. The course uses
+OctoMap's, the same as @sec-maps-for-purpose:
+
+$$
+p(m \mid z_t) = \begin{cases} 0.7 & \text{the beam ended in } m \\ 0.4 & \text{the beam passed through } m \\ 0.5 & \text{otherwise}\end{cases}
+\quad\Rightarrow\quad l_{\text{occ}} = 0.85,\; l_{\text{free}} = -0.4,
+$$ {#eq-ism}
+
+with a prior of 0.5, so the last term of @eq-logodds-2d is zero and a cell starts at $l = 0$. To read the map, invert the
+log-odds: $e^l = p/(1-p)$, so
+
+$$
+p = \frac{e^l}{1 + e^l} = 1 - \frac{1}{1 + e^l}.
+$$ {#eq-recover}
+
+Two sources print this differently. Thrun's eq. (4) and the last line of his Table 1 give $p = 1 - e^{-l}$
+[@thrun2003occupancy, pp. 5, 7], which is 0 at $l = 0$, where the cell is unknown and should read 0.5, and negative for
+every free cell; the "1 +" is missing. The SLAM Handbook's eq. (5.6) writes the update as the previous log-odds plus
+the inverse sensor model, without the prior term [@carlone2026handbook, pdf p. 140]. That is @eq-logodds-2d when the prior
+is 0.5, and wrong otherwise, while Thrun notes that the prior is commonly set between 0.2 and 0.5
+[@thrun2003occupancy, p. 7]. The course follows @eq-logodds-2d and @eq-recover, and `test_grid.py` checks the round trip
+and that the printed form gives 0 at $l = 0$.
+
+The update in `slamkit` reuses chapter 28's beam traversal in the plane $z = 0$:
+
+```{.python filename="slamkit/grid.py"}
+    def integrate(self, pose, P):
+        """eq-logodds-2d with the inverse sensor model eq-ism: l <- clamp(l + l_occ) where a beam ended,
+        clamp(l + l_free) where it passed. Each cell appears once per scan, so plain indexing is enough."""
+        hit, free = self.cells(pose, P)
+        self.l[hit[:, 0], hit[:, 1]] = np.clip(self.l[hit[:, 0], hit[:, 1]] + self.l_occ, self.l_min, self.l_max)
+        self.l[free[:, 0], free[:, 1]] = np.clip(self.l[free[:, 0], free[:, 1]] + self.l_free, self.l_min, self.l_max)
+```
+
+### Why the clamp matters when the world changes
+
+@eq-logodds-2d adds evidence without limit. A cell under a parked car that is hit in 40 scans climbs to $l = 34$, and
+after the car leaves it takes 85 scans through it to bring the cell below zero. Hornung et al. clamp $l$ to $[-2, 3.5]$
+[@hornung2013octomap, pdf p. 10] so that confidence stays bounded and the map can follow changes quickly, and also so
+that neighbouring voxels reach equal values and compress [@hornung2013octomap, pdf p. 6]. Chapter 28 counts what the
+clamp buys: from the upper bound a cell needs
+{{< var ch25.clamp_flip_after_max >}} crossing beams to read free, and from zero it reaches the upper bound in
+{{< var ch25.clamp_hits_to_max >}} hits.
+
+On this stretch, built from ground-truth poses at 0.2 m, the unclamped grid reaches $l$ = {{< var ch25.clamp_l_max_unclamped >}}
+on the most-hit cell and {{< var ch25.clamp_l_min_unclamped >}} on the most-crossed one. Clamping changes the sign of
+{{< var ch25.clamp_changed >}} cells, and {{< var ch25.clamp_occ_to_free >}} of them go from occupied to free, against
+{{< var ch25.clamp_occ_gt >}} occupied cells in the clamped grid. Those are cells hit while something was there and
+crossed many times after: parked and moving cars, and the edges of walls seen from many angles. Without the clamp, a
+cell's state depends on how often it was observed, not on what it is now.
+
+## Correlative scan matching
+
+ICP (@sec-registration) needs a guess close enough that nearest neighbours are the right
+correspondences, and it reports one answer with no measure of how sure it is. Olson's correlative matcher gives up on
+correspondences altogether [@olson2009correlative, p. 2]. It treats each return of the new scan as an independent
+sample, scores a candidate pose by the log-likelihood of all returns under a model built from the reference scan, and
+evaluates that score over a whole window of poses [@olson2009correlative, p. 3]:
+
+$$
+S(x, y, \theta) = \sum_{k} L\big(R(\theta)\,p_k + t\big), \qquad
+L(q) = -\frac{\min(d(q), d_{\max})^2}{2\sigma^2},
+$$ {#eq-csm-score}
+
+where $d(q)$ is the distance from $q$ to the nearest reference point. $L$ is computed once on a raster, a lookup table,
+so scoring a pose costs one memory read per point. The floor at $d_{\max}$ keeps a point with no counterpart, a car that
+moved or a wall seen only now, from dominating the sum. The lab uses 0.1 m cells, $\sigma = 0.2$ m and
+$d_{\max} = 0.6$ m, so a point contributes between $-4.5$ and 0.
+
+```{.python filename="slamkit/grid.py"}
+        d = ndimage.distance_transform_edt(~hit) * res
+        self.floor = -d_max ** 2 / (2 * sigma ** 2)
+        self.L = np.maximum(-d ** 2 / (2 * sigma ** 2), self.floor).astype(np.float32)
+```
+
+Translations step by one table cell. For rotation, Olson evaluates the window in 2D slices: rotate the scan once per
+angle, then slide it over every translation, which costs no trigonometry [@olson2009correlative, p. 3]. The rotation
+step should move the farthest point by about one cell. A point at range $d$ rotated by $\delta\theta$ moves along a
+chord of length $2d\sin(\delta\theta/2)$; setting that to the cell size $r$ and using the law of cosines gives
+
+$$
+\delta\theta = \arccos\!\left(1 - \frac{r^2}{2 d_{\max}^2}\right) \approx \frac{r}{d_{\max}},
+$$ {#eq-dtheta}
+
+which is Hess et al.'s eq. (7) [@hess2016realtime, p. 3]. With returns out to 80 m, $\delta\theta$ =
+{{< var ch25.dth_deg >}}°. A window of ±2 m and ±6° is then 41 × 41 translations times about 170 rotations, close to
+300,000 poses, each summing a few thousand table reads. Brute force takes {{< var ch25.brute_s >}} s per scan pair here.
+
+### A coarse level that cannot miss the best pose
+
+Olson's answer is a second, coarse table: score blocks of translations at once, open the most promising block, and
+stop when no unopened block can beat the best pose found. That is exact only if a block's coarse score is an upper
+bound on every score inside it. Olson builds the coarse table by giving each low-resolution cell the maximum of the
+high-resolution cells it covers, which he says guarantees that no maximum is missed [@olson2009correlative, p. 4]. Hess
+et al. instead precompute, for each cell, the maximum over the $f \times f$ box that starts there, and say that
+lower-resolution grids give worse bounds [@hess2016realtime, pp. 4–5]. Neither paper shows whether the low-resolution
+table is a bound at all, so here is the argument.
+
+Take a block of translations $a \in [a_0, a_0 + f)$, $b \in [b_0, b_0 + f)$ in cells, and let point $k$ fall in cell
+$(i_k, j_k)$ at zero shift. For every translation in the block,
+
+$$
+\begin{aligned}
+S(a, b) &= \sum_k L[i_k + a,\, j_k + b] \\
+&\le \sum_k \max_{0 \le u, v < f} L[i_k + a_0 + u,\, j_k + b_0 + v] = \sum_k M[i_k + a_0,\, j_k + b_0],
+\end{aligned}
+$$ {#eq-bound}
+
+with $M[c]$ the maximum over the $f \times f$ box whose corner is $c$. Each term is bounded separately, so the sum is.
+The fixed-block table instead gives cell $c$ the maximum over the block of the coarse grid that contains $c$. A point
+whose cell $i_k + a_0$ is not at the start of its coarse block slides, as $a$ runs over the block, into the next coarse
+block, whose cells that maximum never saw. The bound then fails for any point not aligned with the coarse grid, which
+is almost every point. Olson's guarantee holds for each point where it lands; the search needs it over every
+translation the block stands for.
+
+```{.python filename="slamkit/grid.py"}
+    if aligned:
+        n0, n1 = (-(-np.array(L.shape) // f)) * f
+        P = np.full((n0, n1), L.min(), L.dtype)
+        P[:L.shape[0], :L.shape[1]] = L
+        B = P.reshape(n0 // f, f, n1 // f, f).max((1, 3))
+        return np.repeat(np.repeat(B, f, 0), f, 1)[:L.shape[0], :L.shape[1]]
+    return ndimage.maximum_filter(L, size=f, origin=-(f // 2), mode="nearest")
+```
+
+`maximum_filter` with `origin=-(f // 2)` places the box at the cell instead of centring it on the cell; getting that
+sign wrong gives a box that ends at the cell, which is again not a bound. The lab tests both tables against brute force
+on {{< var ch25.c1_pairs >}} scan pairs. With the sliding box (C1), the two-level search returns the brute-force pose
+and score on every pair, with no block whose full scores exceed its bound, and it scores {{< var ch25.two_level_frac_pct >}} %
+of the poses, in {{< var ch25.two_level_s >}} s against {{< var ch25.brute_s >}} s. With fixed blocks (C2),
+{{< var ch25.c2_viol >}} opened blocks hold a score above their bound, and the search returns a different pose from
+brute force on {{< var ch25.c2_differ >}} of the pairs, at most {{< var ch25.c2_maxdiff_cm >}} cm and
+{{< var ch25.c2_maxdiff_deg >}}° away. A search built on that table returns a wrong answer on consecutive scans, where
+the best pose stands far above the rest, and gives no sign that it has done so.
+
+### The score surface
+
+::: {.content-visible when-format="html"}
+The figure shows the score of every translation within ±2 m for one rotation slice, relative to the best score in the
+window, for a good scan pair and for the worst match of the stretch (@sec-bad-match). Narrow the window or change the
+block size and watch which blocks the search must open: a block with a solid outline has a bound at or above the best
+score and is opened, a dashed one is skipped. The cross marks the ground-truth pose. Blocks keep the lattice of the full
+±2 m window; the rotation slices are every second step of $\delta\theta$.
+
+```{ojs}
+//| echo: false
+surf = FileAttachment("data/surface.json").json()
+viewof which = Inputs.radio(new Map(surf.map((d, i) => [`${i === 0 ? "good pair" : "worst match"}, frame ${d.frame}`, i])), {label: "scan pair", value: 0})
+viewof slice = Inputs.range([-10, 10], {step: 1, value: 0, label: "rotation slice (2 δθ steps)"})
+viewof half = Inputs.range([0.5, 2.0], {step: 0.1, value: 2.0, label: "window ± (m)"})
+viewof f = Inputs.radio([1, 2, 4, 8, 16], {label: "block size (cells)", value: 8})
+sv = surf[which]
+n = sv.slices[0].S.length
+c0 = (n - 1) / 2
+w = Math.round(half / sv.res)
+inWin = i => Math.abs(i - c0) <= w
+best = d3.max(sv.slices.flatMap(s => s.S.flatMap((row, i) => inWin(i) ? row.filter((v, j) => inWin(j)) : [])))
+sl = sv.slices[slice + 10]
+cells = sl.S.flatMap((row, i) => row.map((v, j) => ({x: (i - c0) * sv.res, y: (j - c0) * sv.res, v: v - best, win: inWin(i) && inWin(j)})))
+blocksOf = s => f === 1 ? [] : s.B[String(f)].flatMap((row, a) => row.map((v, b) => {
+  const i0 = a * f, j0 = b * f, i1 = Math.min(i0 + f, n), j1 = Math.min(j0 + f, n)
+  const inside = Math.max(Math.abs(i0 - c0), Math.abs(i1 - 1 - c0)) >= 0 && [i0, i1 - 1].some(inWin) && [j0, j1 - 1].some(inWin)
+  return {x1: (i0 - c0 - 0.5) * sv.res, x2: (i1 - c0 - 0.5) * sv.res, y1: (j0 - c0 - 0.5) * sv.res, y2: (j1 - c0 - 0.5) * sv.res, open: v >= best, inside}
+})).filter(d => d.inside)
+blocks = blocksOf(sl)
+allBlocks = sv.slices.flatMap(blocksOf)
+html`<p>Best score in the window: ${best.toFixed(0)} over ${sv.n} points (${(best / sv.n).toFixed(2)} per point).
+${f === 1 ? "Brute force: every pose is scored." : `Blocks opened: ${blocks.filter(d => d.open).length} of ${blocks.length} in this slice, ${allBlocks.filter(d => d.open).length} of ${allBlocks.length} over the ${sv.slices.length} slices shown.`}</p>`
+Plot.plot({
+  width: 560, height: 560, x: {label: "x offset (m)"}, y: {label: "y offset (m)"},
+  color: {type: "linear", domain: [-400, 0], scheme: "viridis", clamp: true, legend: true, label: "score − best", marginLeft: 16, width: 320},
+  marks: [
+    Plot.rect(cells, {x1: d => d.x - sv.res / 2, x2: d => d.x + sv.res / 2, y1: d => d.y - sv.res / 2, y2: d => d.y + sv.res / 2, inset: 0, fill: "v", fillOpacity: d => d.win ? 1 : 0.2}),
+    Plot.rect(blocks, {x1: "x1", x2: "x2", y1: "y1", y2: "y2", fill: "none", stroke: d => d.open ? "white" : "black", strokeWidth: d => d.open ? 2 : 0.8, strokeDasharray: d => d.open ? null : "3,3"}),
+    Plot.dot([{x: sv.gt[0], y: sv.gt[1]}], {x: "x", y: "y", symbol: "times", stroke: "red", r: 7, strokeWidth: 2})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![The score of every translation within ±2 m at the best rotation, relative to the maximum, for a good pair (left) and
+for the worst match of the stretch (middle); the cross is ground truth. Right: the sliding-box bound of @eq-bound for
+8 × 8 blocks on the good pair.](figures/surface.png){#fig-surface}
+:::
+
+The peak is a needle. On the good pair, moving one cell (10 cm) from the best pose costs at least {{< var ch25.surf_drop >}}
+log-likelihood units, summed over {{< var ch25.surf_n >}} points. That number decides how to read a covariance off the
+surface.
+
+### A covariance from the score
+
+Olson turns the scores into a covariance by treating $e^{S}$ at the sampled poses as an unnormalised posterior and
+taking its moments [@olson2009correlative, p. 4]:
+
+$$
+\Sigma = \frac{1}{s}K - \frac{1}{s^2}uu^\top, \qquad K = \sum_i x_i x_i^\top e^{S_i},\; u = \sum_i x_i e^{S_i},\; s = \sum_i e^{S_i}.
+$$ {#eq-olson-cov}
+
+This works when the surface is sampled finely compared with the width of its peak; Olson's lattice was 1/32 m
+[@olson2009correlative, p. 6]. On a 0.1 m lattice, the neighbours of the peak carry $e^{-{\mathrm{drop}}}$ of its weight or less,
+with a drop of at least {{< var ch25.surf_drop >}} on the good pair, so @eq-olson-cov returns little more than the peak
+cell and a covariance close to zero. Measured over the
+odometry, its median standard deviation is {{< var ch25.olson_sd_x_cm >}} cm in $x$. The way out is to fit the
+log-density instead of the density. Near the peak, $S(\delta) \approx c + g^\top\delta - \tfrac12\delta^\top H\delta$
+in $\delta = (x, y, \theta)$, and a log-density that is quadratic belongs to a Gaussian with covariance $H^{-1}$
+centred at the stationary point:
+
+$$
+\hat\delta = H^{-1}g, \qquad \Sigma = H^{-1}.
+$$ {#eq-laplace}
+
+`laplace_fit` fits the ten coefficients by least squares to the 27 scores of the 3 × 3 × 3 lattice around the peak.
+The stationary point refines the pose below one cell, and $H^{-1}$ is the covariance:
+
+```{.python filename="slamkit/grid.py"}
+    A = np.c_[np.ones(len(d)), d, (d[:, :, None] * d[:, None, :])[:, iu[0], iu[1]]]
+    coef = np.linalg.lstsq(A, S.ravel(), rcond=None)[0]
+    Q = np.zeros((3, 3))
+    Q[iu] = coef[4:]
+    H = -(Q + Q.T)                                             # score = c + g.d + d^T Q_sym d with Q_sym = (Q+Q^T)/2
+    if np.any(np.linalg.eigvalsh(H) <= 0):
+        return None, None
+    return np.linalg.solve(H, coef[1:4]), np.linalg.inv(H)
+```
+
+The median standard deviations over the odometry are {{< var ch25.c6_sd_x_cm >}} cm in $x$,
+{{< var ch25.c6_sd_y_cm >}} cm in $y$ and {{< var ch25.c6_sd_th_deg >}}° in heading.
+
+### Is that covariance right? {#sec-cov-consistency}
+
+Check C6 compared each odometry step's error against ground truth with this covariance through the normalised
+estimation error squared, $e^\top\Sigma^{-1}e$, whose mean is 3 for a consistent 3-dimensional estimate. The mean is
+{{< var ch25.c6_nees_mean >}} (median {{< var ch25.c6_nees_med >}}), far outside the [1.5, 6] written before the run.
+Taken at face value, the covariance is too small in standard deviation by about the square root of a third of that
+mean, as one might expect from treating thousands of returns as independent. That reading assumes the ground truth is exact at
+the centimetre level between consecutive frames, and nothing so far has measured whether it is.
+
+A third estimate of the same steps can measure it. Chapter 24's 3D point-to-plane ICP on the full scans shares no
+code with the 2D matcher. With three estimates of the same step whose errors are independent, each pairwise
+difference has variance $\sigma_a^2 + \sigma_b^2$, and the three differences solve for the three variances, the
+three-cornered hat:
+
+$$
+\sigma_{\text{gt}}^2 = \tfrac12\left(V_{\text{csm,gt}} + V_{\text{icp,gt}} - V_{\text{csm,icp}}\right),
+$$ {#eq-hat}
+
+and likewise for the other two. On the {{< var ch25.n_pairs >}} test pairs (post hoc):
+
+| Per step, standard deviation | $x$ (cm) | $y$ (cm) | heading (mdeg) |
+|---|--:|--:|--:|
+| ground truth | {{< var ch25.hat_gt_x_cm >}} | {{< var ch25.hat_gt_y_cm >}} | {{< var ch25.hat_gt_th_mdeg >}} |
+| correlative matcher | {{< var ch25.hat_csm_x_cm >}} | {{< var ch25.hat_csm_y_cm >}} | {{< var ch25.hat_csm_th_mdeg >}} |
+| 3D ICP | {{< var ch25.hat_icp_x_cm >}} | {{< var ch25.hat_icp_y_cm >}} | {{< var ch25.hat_icp_th_mdeg >}} |
+| Laplace covariance of the matcher, median | {{< var ch25.c6_sd_x_cm >}} | {{< var ch25.c6_sd_y_cm >}} | |
+
+The ground truth's own step-to-step noise comes out larger than the covariance C6 was testing, so the check could not
+pass however good the covariance was. The matcher's own share is close to its Laplace standard deviation, somewhat
+above it in $x$ (the Laplace heading figure is {{< var ch25.c6_sd_th_deg >}}°, to compare with the matcher's row).
+Against 3D ICP instead of ground truth, the mean NEES on the same pairs falls from {{< var ch25.c6_nees_gt_pairs >}}
+to {{< var ch25.c6_nees_icp_pairs >}}, and that number still contains ICP's own error.
+
+The hat is a rough instrument here. Its 3D ICP variance in $y$ came out negative, shown as zero. Sampling noise in
+{{< var ch25.n_pairs >}} pairs can do that, and so can correlated errors: both matchers read the same scans, so an
+error of the scans themselves is shared and is booked to the ground truth. What the measurement
+supports is this: the covariance is somewhat optimistic, by much less than the factor C6 suggests, and ground truth at
+this level cannot settle by how much. The KITTI paper quotes its GPS/IMU at under 5 cm in open sky
+[@geiger2012kitti, pdf p. 2], an absolute figure that says nothing about the noise between consecutive poses. C6 was
+set without measuring that floor first, and the ledger records it.
+
+The reference has a second flaw, visible in @fig-thinning, where the heading error near frame
+{{< var ch25.gt_flat_from >}} jumps by more than a degree and comes back. For {{< var ch25.gt_flat_n >}} steps, frames
+{{< var ch25.gt_flat_from >}} to {{< var ch25.gt_flat_to >}}, the ground truth advances by the same step every frame,
+{{< var ch25.gt_flat_dyaw_deg >}}° and {{< var ch25.gt_flat_fwd_m >}} m, equal to a thousandth of a degree and two
+millimetres (post hoc). That is an interpolation, not a measurement. Over the stretch it turns
+{{< var ch25.gt_flat_yaw_gt_deg >}}° in total; the correlative matcher measures {{< var ch25.gt_flat_yaw_csm_deg >}}°,
+in steps from {{< var ch25.gt_flat_csm_dyaw_lo >}}° to {{< var ch25.gt_flat_csm_dyaw_hi >}}°, and 3D ICP on the full
+scans {{< var ch25.gt_flat_yaw_icp_deg >}}°. The totals are close; the timing is not. The scans see the car hold its
+heading or drift slightly left and then turn right, while the interpolation spreads the turn evenly, and the difference between the two is the
+transient in the heading error.
+
+### Against ICP and Open3D
+
+On the same 2D points, chapter 24's point-to-point ICP and Open3D 0.19's agree to {{< var ch25.c4_med_um >}} µm in
+the median (check C4): they are the same algorithm, run to convergence. From the identity, ICP's median error against
+ground truth is {{< var ch25.icp_t_cm >}} cm and {{< var ch25.icp_r_deg >}}°, against the correlative matcher's
+{{< var ch25.c3_t_cm >}} cm and {{< var ch25.c3_r_deg >}}° (check C3).
+
+The difference that should matter is the basin. Check C5 started both from {{< var ch25.c5_starts >}} poses displaced by up to
+1.5 m and 5° from ground truth, inside the correlative matcher's window. The correlative matcher ended within 0.1 m and
+0.2° from {{< var ch25.c5_csm_pct >}} % of them, by construction: it searches the whole window. ICP did as well, with
+{{< var ch25.c5_icp_pct >}} %. On consecutive KITTI scans in a street, 1.5 m and 5° are inside ICP's basin, so this test
+has no contrast; the lab's basin figure is two flat lines and is not shown. The window matters at a loop closure,
+where the odometry's guess is off by
+{{< var ch25.loop_offset_m >}} m in the median.
+
+### Two choices that cost accuracy
+
+Thinning keeps one point per cell of the scan, to bound the matching cost. The first version kept the first point met
+in each cell. KITTI's rings turn counter-clockwise, so the first point is in practice the clockwise-most point of its cell,
+and the whole scan is shifted a fraction of a cell clockwise. Both scans of a pair are shifted the same way, which
+looks harmless, but the reference is thinned with 0.1 m cells and the new scan with 0.25 m cells, so the shifts differ
+in size; that is the likely route to a heading bias, though the lab did not isolate it. The odometry with
+first points drifts {{< var ch25.first_heading_drift_deg >}}° in heading over {{< var ch25.first_frames >}} frames,
+against {{< var ch25.centroid_heading_drift_deg >}}° with cell centroids, which do not depend on the order of the
+points (@fig-thinning). On the {{< var ch25.n_pairs >}} test pairs the mean heading error per step is
+{{< var ch25.yawbias_first_mdeg >}} ± {{< var ch25.yawbias_first_sem_mdeg >}} mdeg with first points and
+{{< var ch25.yawbias_base_mdeg >}} ± {{< var ch25.yawbias_base_sem_mdeg >}} mdeg with centroids (± one standard error).
+The test that found it: shuffling the points before thinning removed the bias.
+
+![Heading error of the odometry along the stretch with the first point of each 0.25 m cell and with the cell's
+centroid.](figures/thinning.png){#fig-thinning}
+
+The ring band trades points against flatness. On the test pairs, the single ring nearest the horizontal gives a median
+error of {{< var ch25.band_one_t_cm >}} cm and {{< var ch25.band_one_r_deg >}}°, the ±0.75° band
+{{< var ch25.c3_t_cm >}} cm and {{< var ch25.c3_r_deg >}}°, and a ±2° band {{< var ch25.band_wide_t_cm >}} cm and
+{{< var ch25.band_wide_r_deg >}}°. The differences are within the reference's noise from the table above, so on
+consecutive scans the choice does not matter measurably. It matters where the band meets the ground
+(@sec-bad-match), and a wider band meets it sooner.
+
+## The lab: odometry, loop closures and a pose graph
+
+The lab runs on {{< var ch25.n_frames >}} frames of KITTI 00 starting at frame 100, {{< var ch25.length_m >}} m of driving.
+Frames 0 to 13 are left out because chapter 24 found their ground truth wrong. Ground truth is the Velodyne's pose
+in the frame of scan 100, projected to $(x, y, \text{yaw})$.
+
+```{mermaid}
+flowchart TD
+  A[Velodyne scan] --> B[rings within ±0.75°]
+  B --> C[2D scan, cell centroids]
+  C --> D[match to the previous scan<br/>±2 m, ±6°]
+  D --> E[odometry chain]
+  C --> F[keyframe every 10th scan]
+  F --> G[candidate: earlier keyframe<br/>within 15 m on the odometry]
+  G --> H[match, ±8 m, ±8°]
+  H --> I{score and window edge}
+  E --> J[GTSAM Pose2 graph]
+  I -- accepted --> J
+  J --> K[log-odds grid, 0.2 m]
+```
+
+Odometry matches every scan to the previous one from the identity, with no motion prior. A keyframe every tenth scan
+looks for an earlier keyframe at least 300 frames back and within 15 m of it on the odometry; that pair is matched with
+a ±8 m, ±8° window around the odometry's guess. A match is accepted when its mean log-likelihood per point is above
+$-2.0$ (the floor is $-4.5$) and the best pose is not on the window's edge. Every edge carries its Laplace covariance
+plus the variance of one lattice cell, and loop edges get a Huber kernel. The covariance is in the reference frame's
+axes, while GTSAM's `Pose2` perturbs on the right, in the frame of the second pose, so the translation block is rotated
+by $R(\theta)^\top$ first:
+
+```{.python filename="slamkit/grid.py"}
+    J = np.eye(3)
+    c, s = np.cos(rel[2]), np.sin(rel[2])
+    J[:2, :2] = [[c, s], [-s, c]]
+    return J @ cov @ J.T
+```
+
+Check C7 confirms the graph machinery on its own: a graph of the odometry edges alone returns the dead-reckoned
+trajectory to machine precision. Scores use the functions of @sec-scoring on the 2D poses lifted to $z = 0$,
+with a yaw-only alignment:
+
+| | ATE RMSE (m) | largest error (m) | RPE over 10 frames (cm, °) | KITTI score (%, °/100 m) |
+|---|--:|--:|--:|--:|
+| scan-matching odometry | {{< var ch25.odo_ate_m >}} | {{< var ch25.odo_ate_max_m >}} | {{< var ch25.odo_rpe_t_cm >}}, {{< var ch25.odo_rpe_r_deg >}} | {{< var ch25.odo_kitti_pct >}}, {{< var ch25.odo_kitti_deg >}} |
+| pose graph with loop closures | {{< var ch25.pg_ate_m >}} | {{< var ch25.pg_ate_max_m >}} | {{< var ch25.pg_rpe_t_cm >}}, {{< var ch25.pg_rpe_r_deg >}} | {{< var ch25.pg_kitti_pct >}}, {{< var ch25.pg_kitti_deg >}} |
+| same graph, loop edges from ground truth (post hoc) | {{< var ch25.oracle_ate_m >}} | | | |
+
+![The stretch: ground truth, the odometry and the pose graph. Thick segments join the keyframes of accepted loop
+closures.](figures/trajectories.png){#fig-lidar2d-trajectories}
+
+The odometry's forward steps are {{< var ch25.odo_bias_x_pct >}} % longer than ground truth's on average. 3D ICP on the
+test pairs shows {{< var ch25.icp3d_bias_x_pct >}} % against {{< var ch25.csm_bias_x_pct >}} % for the 2D matcher on the
+same pairs, so the excess is shared by two methods with no code in common and lies in the scans or the reference, not
+in the 2D code. A scale error of this kind is what loop closures cannot remove: they pin the ends of a loop and leave the
+stretch between them too long.
+
+### Loop closures and a reference that disagrees {#sec-loop-truth}
+
+There were {{< var ch25.loops_cand >}} candidates and {{< var ch25.loops_acc >}} were accepted, in
+{{< var ch25.loop_ngroups >}} groups (frames {{< var ch25.loop_groups >}}). Check C8 asked for 90 % of them within
+0.5 m and 1° of the ground-truth relative pose; {{< var ch25.loops_ok >}} were, with errors up to
+{{< var ch25.loop_err_max_cm >}} cm and {{< var ch25.loop_err_max_deg >}}°.
+
+The test of who is wrong uses a matcher that shares nothing with this chapter's: 3D point-to-plane ICP on the full
+Velodyne scans, started from the ground-truth relative pose (post hoc). It lands {{< var ch25.loop_icp_med_cm >}} cm
+from the correlative loop closure in the median and {{< var ch25.loop_icp_max_cm >}} cm at most, and up to
+{{< var ch25.loop_icpgt_max_cm >}} cm and {{< var ch25.loop_icpgt_max_deg >}}° from ground truth. Started at ground
+truth, the 3D scans move away from it to the 2D answer. The ground truth is inconsistent with itself across these
+revisits, as @sec-gt-revisit found at a later revisit of the same sequence. C8 measured the reference,
+not the loop closures.
+
+That also explains part of C9. Loop closures cut the ATE from {{< var ch25.odo_ate_m >}} m to {{< var ch25.pg_ate_m >}} m,
+short of the third asked for. With every loop edge replaced by the ground-truth relative pose, held tight, the same
+graph reaches {{< var ch25.oracle_ate_m >}} m. So the target was out of reach with loops at these two places: the
+graph can only bend the odometry where a loop pins it, and the length error and heading drift between the revisits stay.
+
+### The grids
+
+Each grid integrates every fifth scan at 0.2 m, {{< var ch25.grid_scans >}} scans into {{< var ch25.grid_cells_M >}}
+million cells. Against the grid built from ground-truth poses, the occupied-cell IoU is {{< var ch25.odo_iou >}} for the
+odometry and {{< var ch25.pg_iou >}} for the pose graph (check C10), and the Chamfer distance falls from
+{{< var ch25.odo_chamfer_m >}} m to {{< var ch25.pg_chamfer_m >}} m. IoU at 0.2 m is harsh: a wall shifted by one cell
+shares no cells with the reference, and an ATE of metres shifts most walls by many cells. At the revisit the
+difference is visible as a doubled street in the odometry grid (@fig-grids-revisit).
+
+![The revisit at frames 1560 to 1642, built from ground-truth poses, the odometry and the pose graph. Dark is
+occupied, white free, grey unknown.](figures/grids-revisit.png){#fig-grids-revisit}
+
+![The grid of the whole stretch from the pose-graph poses, with the trajectory.](figures/grid-full.png){#fig-grid-full}
+
+::: {.content-visible when-format="html"}
+The grids grow from every tenth scan, odometry on the left and pose graph on the right. At this size the two look
+alike, which is itself the point of the IoU numbers above: the differences are a few cells wide, and
+@fig-grids-revisit shows them.
+
+{{< video media/grid-building.mp4 >}}
+:::
+
+## One bad match {#sec-bad-match}
+
+The median odometry step is off by {{< var ch25.err_med_cm >}} cm and 99 % are within {{< var ch25.err_p99_cm >}} cm.
+The worst, at frame {{< var ch25.worst_frame >}}, is off by {{< var ch25.worst_err_cm >}} cm, mostly sideways
+({{< var ch25.worst_err_x_cm >}} cm along the direction of travel, {{< var ch25.worst_err_y_cm >}} cm across it), and {{< var ch25.worst_err_deg >}}°
+in heading. Its covariance claims {{< var ch25.worst_cov_sd_cm >}} cm along its longest axis, so the surface around the
+wrong peak was as sharp as around a right one.
+
+Can the matcher see it? The lowest mean score per point on the stretch is at frame {{< var ch25.bad_frame >}},
+{{< var ch25.bad_score >}} against a median of {{< var ch25.score_med >}}, which is the step just before the worst one;
+the two share scan {{< var ch25.worst_frame >}}. That step itself is off by only {{< var ch25.bad_err_cm >}} cm, the
+{{< var ch25.bad_rank >}}th largest error. The score finds the place, not the step (@fig-score-along).
+
+![Top: mean log-likelihood per point of each odometry match. Bottom: its error against ground truth. The circle marks
+the lowest score, the square the largest error.](figures/score-along.png){#fig-score-along}
+
+What went wrong was found by placing the new scan with the true motion and looking at the points that still miss the
+reference by more than 0.4 m (post hoc). At frame {{< var ch25.worst_frame >}} they are {{< var ch25.hz_w_mis_pct >}} %
+of the scan, against {{< var ch25.hz_good_mis_pct >}} % at frame 1000, with a median range of {{< var ch25.hz_w_r_mis >}} m.
+Their surface normals, from the full 3D scan, are nearly vertical: the median $|n_z|$ is {{< var ch25.hz_w_nz_mis >}}
+for the misses against {{< var ch25.hz_w_nz_fit >}} for the points that fit, and {{< var ch25.hz_w_hz_mis_pct >}} % of
+the misses lie on surfaces flatter than about 45°, against {{< var ch25.hz_w_hz_fit_pct >}} % of the fits. The band
+is grazing ground beside the road. Where a ray at grazing incidence meets the ground depends on the sensor's height
+and attitude over that spot and on the shape of the ground: at half a degree of grazing, one centimetre of height moves
+the hit point by more than a metre along the ray ($0.01/\tan 0.5°$). So these points do not move rigidly with the car,
+and the matcher fits them by sliding sideways. Dropping the points on flat surfaces and matching again brings the
+error to {{< var ch25.hz_w_errv_cm >}} cm. The test does not separate height, attitude and the shape of the ground. 3D ICP on the same pair, which sees the ground as a plane rather than as a wall, is off
+by {{< var ch25.hz_w_err3_cm >}} cm. A 2D scanner assumes the world is made of vertical walls, and here it was not.
+
+What the bad step does to the map was measured on the 121 frames around it, every second scan, built three ways: from
+ground truth, from the odometry, and from the odometry with that one step replaced by ground truth. The step moves
+everything after it by {{< var ch25.smear_end_cm >}} cm at the end of the window, and by about
+{{< var ch25.smear_30m_cm >}} cm at a wall 30 m away, more than a cell of the grid. Against the ground-truth grid, the
+IoU is {{< var ch25.smear_iou_bad >}} with the bad step and {{< var ch25.smear_iou_fixed >}} without it, and the
+Chamfer distance {{< var ch25.smear_chamfer_bad_cm >}} cm against {{< var ch25.smear_chamfer_fixed_cm >}} cm
+(@fig-smear). The grid with the step corrected is still far from the ground-truth grid: the window's other 119 steps,
+each a few centimetres off, move the walls more in total than the one bad step does. A failure that the score only
+locates and the map barely shows is still the largest error of the stretch, and in a pose graph it is an edge that
+claims under a centimetre and is off by decimetres.
+
+![The grid around the worst match, built from ground truth, from the odometry, and from the odometry with that one
+step taken from ground truth. The three differ by about one cell at the walls, too little to see at this scale;
+the IoU and Chamfer numbers in the text are the measurement.](figures/smear.png){#fig-smear}
+
+## Two ways to close the loop
+
+This chapter's pipeline estimates the trajectory first and draws the map from it. The two systems that made 2D LiDAR
+SLAM practical put the map in the loop, in different ways.
+
+### Rao-Blackwellised particle filters (GMapping's idea)
+
+Grisetti et al. factor the joint posterior of the trajectory and the map as $p(x_{1:t}, m \mid z, u) = p(m \mid x_{1:t},
+z_{1:t})\,p(x_{1:t} \mid z_{1:t}, u_{1:t-1})$: given the trajectory, the map is the occupancy grid of this chapter,
+computed analytically, so only the trajectory needs particles [@grisetti2007improved, p. 2]. Each particle carries its
+own trajectory and its own map. Two ideas make it work with few particles. The proposal draws each particle's new pose
+from a Gaussian fitted around the scan matcher's result instead of from odometry alone, which assumes the matcher's
+likelihood has a single mode in a limited search area, kept true by updating every 0.5 m or 25°
+[@grisetti2007improved, p. 4]. And resampling happens only when the effective sample size falls below half the
+particles [@grisetti2007improved, p. 5]. Their large dataset needed 30 particles and 150 MB for a 40 m × 40 m map at
+5 cm [@grisetti2007improved, p. 10].
+
+What it assumes: that at a loop closure some particle's trajectory is already close to the truth, since the filter can
+only reweight what it sampled. When none is, the filter fails, which the Handbook calls particle depletion
+[@carlone2026handbook, pdf p. 31]. The map per particle is also its cost. This chapter's grid is
+{{< var ch25.grid_MB >}} MB, so 30 particles would need {{< var ch25.rbpf_30_MB >}} MB. Chapter 06 treats the particle filter
+behind it, FastSLAM, in full.
+
+### Submaps and a pose graph (Cartographer's idea)
+
+Hess et al. avoid particles altogether [@hess2016realtime, p. 1]. Scans are matched against a local submap, a
+probability grid updated with the clamped odds rule of this chapter, using a gradient-based matcher on the
+interpolated grid [@hess2016realtime, p. 2]. Submaps and scan poses are nodes of a pose graph optimised with a Huber
+loss, and loop closures come from matching scans against finished submaps with a branch-and-bound search whose bounds
+are the precomputed sliding-box maxima of @eq-bound [@hess2016realtime, pp. 3–5]. The Handbook lists 2D LiDAR SLAM
+among the places where matching scans to a local map has been used successfully [@carlone2026handbook, pdf p. 251].
+
+What it assumes: that a submap built from a few seconds of scans is accurate enough to match against, which holds
+because the scan matcher is accurate over short periods [@hess2016realtime, p. 1]; that the scan plane is known, which
+on a platform that tilts needs an IMU for gravity [@hess2016realtime, p. 2]; and that a loop closure found by an
+exhaustive search in a window is right when its score passes a threshold [@hess2016realtime, p. 4]. The last is the
+assumption this chapter tested, and the score threshold accepted loops that 3D ICP confirms, while the reference did
+not. The grazing-terrain failure of @sec-bad-match is what the second assumption protects against.
+
+## Lab
+
+```bash
+python -m pytest tests/test_grid.py
+python chapters/25-lidar-2d/validate.py --smoke
+python chapters/25-lidar-2d/validate.py
+```
+
+The tests check the ring split on a synthetic scan, the log-odds round trip, a toy room with walls on known cells, the
+clamp counts, the bound table against a brute-force sliding maximum, the two-level search against brute force, the
+quadratic fit against a known quadratic, @eq-olson-cov against a finely sampled Gaussian, @eq-dtheta, the covariance
+conversion against GTSAM's own `Logmap`, and a pose-graph chain. The full run takes about
+{{< var ch25.runtime_s >}} s on 8 processes.
+
+`validate.py` cuts the 2D scans, tests the matcher on {{< var ch25.n_pairs >}} pairs, runs the odometry, the loop
+closures, the pose graph and the grids, and writes the figures, `data/surface.json` and the video. Its checks, written
+before the first run:
+
+| Check | What is compared | Independent answer | Threshold | Outcome |
+|---|---|---|---|---|
+| G1 | rings per scan, road returns in the band | 64 beams [@geiger2012kitti, pdf p. 2]; road geometry | 64 rings; under 1 % below $z = -1.3$ m | pass |
+| C1 | two-level search, sliding-box bound | brute force | identical on every pair, no violation | pass |
+| C2 | two-level search, fixed-block maxima | the derivation of @eq-bound | at least one violation | pass |
+| C3 | consecutive scans | ground truth | median under 0.05 m and 0.07° | pass |
+| C4 | point-to-point ICP on the 2D points | Open3D 0.19 | median under 0.01 m and 0.05° | pass |
+| C5 | starts up to 1.5 m and 5° off | ground truth | 98 % within 0.1 m and 0.2° | pass |
+| C6 | Laplace covariance, mean NEES | ground truth; $\chi^2_3$ has mean 3 | within [1.5, 6] | fail (@sec-cov-consistency) |
+| C7 | odometry-only graph | dead reckoning | 10⁻⁶ m, 10⁻⁷ rad | pass |
+| C8 | accepted loop closures | ground truth | 90 % within 0.5 m and 1° | fail (@sec-loop-truth) |
+| C9 | ATE of the pose graph | ATE of the odometry | below a third | fail (@sec-loop-truth) |
+| C10 | occupied-cell IoU | grid from ground-truth poses | pose graph above odometry | pass |
+| N1 | trajectories, covariances, grids | | no NaN, no runtime warning | pass |
+
+The post hoc measurements are labelled where they appear: the three-cornered hat and the NEES against 3D ICP, the
+interpolated stretch of ground truth, the loop closures re-estimated by 3D ICP, the oracle graph, and the cause of the
+worst match. None of them changes an outcome
+above.
+
+### The reader's lab
+
+`exercise.py` holds `update`, the clamped form of @eq-logodds-2d for the cells of one scan, and `search`, the brute-force
+form of @eq-csm-score over a window in 2D slices. Fill them in and run it. It builds a 0.4 m grid from 20 scans
+around frame 1000 with ground-truth poses and matches two scan pairs in a ±2 m, ±2° window at 0.1° steps. The book's
+numbers are {{< var ch25.ex_occ >}} occupied and {{< var ch25.ex_free >}} free cells, and for the pair at frame 1000
+the pose ({{< var ch25.ex_1000_x >}} m, {{< var ch25.ex_1000_y >}} m, {{< var ch25.ex_1000_th_deg >}}°) with a score of
+{{< var ch25.ex_1000_score >}}. With `--reference` it uses `slamkit` and prints "all agree", which is how the harness
+itself is checked. If your cell counts differ, check that a cell hit and crossed in the same scan counts once as hit;
+if your pose is off by one cell, check the sign of the shift when you index the table.
+
+## Exercises
+
+1. Before running anything: with $l_{\text{occ}} = 0.85$ and $l_{\text{free}} = -0.4$, a prior of 0.3 instead of 0.5,
+   and Thrun's @eq-logodds-2d, what is $l$ for a cell never observed? What does the Handbook's eq. (5.6) give, and after
+   how many crossings do the two disagree about whether a once-hit cell is free?
+2. Predict $\delta\theta$ from @eq-dtheta for returns cut at 30 m instead of 80 m, and the number of rotation slices in
+   a ±6° window. Then change the range cut and time the brute-force search.
+3. Replace the sliding box by the fixed-block table in the odometry and predict whether the ATE changes. Use C2's
+   numbers to argue, then run it.
+4. The three-cornered hat assumes independent errors. Suppose the two matchers share an error of variance $s^2$ from the
+   scans. Which of the three variances in @eq-hat absorbs it, and with what sign?
+5. Widen the ring band to ±2° and predict the share of road points at 50 m from the geometry. Then find the step with
+   the largest error and compare it with the one at frame {{< var ch25.worst_frame >}}.
+6. Set the loop window to ±4 m and predict how many of the {{< var ch25.loops_acc >}} loop closures survive, given the
+   median offset of {{< var ch25.loop_offset_m >}} m between the odometry's guess and the match.

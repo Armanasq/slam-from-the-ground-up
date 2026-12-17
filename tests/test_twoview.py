@@ -1,0 +1,146 @@
+"""slamkit.twoview against independent answers: the pose that generated the data, OpenCV, Fischler and Bolles'
+printed numbers, and the exact value of ORB-SLAM's score for an exact homography."""
+import numpy as np
+import cv2
+from slamkit import twoview as tv, lie, pose
+
+K = np.array([[718.856, 0, 607.193], [0, 718.856, 185.216], [0, 0, 1.0]])     # KITTI 00 P0
+
+
+def scene(n=60, planar=False, seed=0):
+    rng = np.random.default_rng(seed)
+    T12 = pose.make_T(lie.exp_so3(np.array([0.02, -0.05, 0.01])), np.array([0.3, -0.1, -1.0]))
+    X1 = np.c_[rng.uniform(-6, 6, n), rng.uniform(-2, 2, n), rng.uniform(6, 30, n)]
+    if planar:
+        X1[:, 1] = 1.6                                                      # the road, 1.6 m below the camera
+    X2 = (X1 - T12[:3, 3]) @ T12[:3, :3]
+    return T12, X1, X1[:, :2] / X1[:, 2:], X2[:, :2] / X2[:, 2:]
+
+
+def ang(a, b):
+    return np.degrees(np.arccos(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1, 1)))
+
+
+def test_eight_point_exact():
+    T12, _, x1, x2 = scene()
+    E = tv.eight_point(x1, x2, essential=True)
+    E0 = pose.hat(T12[:3, 3]) @ T12[:3, :3]
+    E0 /= np.linalg.norm(E0)
+    assert min(np.abs(E - E0).max(), np.abs(E + E0).max()) < 1e-10
+    assert np.abs(np.r_[[(np.c_[x1, np.ones(len(x1))][i] @ E @ np.r_[x2[i], 1]) for i in range(len(x1))]]).max() < 1e-12
+
+
+def test_relative_pose_picks_the_true_solution():
+    T12, _, x1, x2 = scene()
+    T, front, counts = tv.relative_pose(tv.eight_point(x1, x2, essential=True), x1, x2)
+    assert sorted(counts)[-1] == len(x1) and sorted(counts)[-2] < len(x1)
+    assert pose.rotation_angle(T[:3, :3].T @ T12[:3, :3]) < 1e-9
+    assert ang(T[:3, 3], T12[:3, 3]) < 1e-7
+
+
+def test_decomposition_four_distinct_and_all_factor_E():
+    T12, _, x1, x2 = scene()
+    E = tv.eight_point(x1, x2, essential=True)
+    sols = tv.decompose_essential(E)
+    for R, t in sols:
+        assert abs(np.linalg.det(R) - 1) < 1e-12
+        M = pose.hat(t) @ R
+        assert min(np.abs(M / np.linalg.norm(M) - E).max(), np.abs(M / np.linalg.norm(M) + E).max()) < 1e-10
+
+
+def test_triangulation_exact_and_equal_to_opencv():
+    T12, X1, x1, x2 = scene()
+    for f in (tv.triangulate_linear, tv.triangulate_midpoint):
+        assert np.abs(f(T12, x1, x2) - X1).max() < 1e-9
+    rng = np.random.default_rng(3)
+    y1, y2 = x1 + rng.normal(0, 1e-3, x1.shape), x2 + rng.normal(0, 1e-3, x2.shape)
+    R, t = T12[:3, :3], T12[:3, 3]
+    Xh = cv2.triangulatePoints(np.eye(3, 4), np.c_[R.T, -R.T @ t], y1.T, y2.T)
+    assert np.abs(tv.triangulate_linear(T12, y1, y2) - (Xh[:3] / Xh[3]).T).max() < 1e-8
+
+
+def test_hartley_T():
+    x = np.random.default_rng(1).uniform(0, 1241, (100, 2))
+    y = (np.c_[x, np.ones(100)] @ tv.hartley_T(x).T)[:, :2]
+    assert np.abs(y.mean(0)).max() < 1e-12 and abs(np.linalg.norm(y, axis=1).mean() - np.sqrt(2)) < 1e-12
+
+
+def test_ransac_iterations_fischler_bolles():
+    # Fischler and Bolles 1981, pdf p. 4: w = 0.5, n = 4, z = 0.9 -> k = log(0.1) / log(15/16) = 35.7; E(k) = 1/b = 16
+    assert abs(tv.ransac_iterations(0.5, 4, 0.9) - 35.7) < 0.05
+    assert tv.ransac_iterations(1.0, 8) == 1.0
+
+
+def test_ransac_finds_inliers():
+    T12, _, x1, x2 = scene(200)
+    rng = np.random.default_rng(5)
+    x2 = x2.copy()
+    bad = rng.choice(200, 60, replace=False)
+    x2[bad] += rng.uniform(-0.05, 0.05, (60, 2))
+    E, inl, k = tv.ransac_essential(x1, x2, K, 1.0, rng=rng)
+    # the answer: matches within 1 px of the true epipolar lines. A displaced match that stays within 1 px of its
+    # line is an inlier by definition and pulls the fit by a fraction of a pixel, so exactness is checked on the
+    # exact matches alone
+    from slamkit.features import epipolar_distance
+    Kx = lambda x: x @ K[:2, :2].T + K[:2, 2]
+    truth = epipolar_distance(np.linalg.inv(K).T @ pose.hat(T12[:3, 3]) @ T12[:3, :3] @ np.linalg.inv(K), Kx(x1), Kx(x2)) <= 1.0
+    assert (inl != truth).sum() <= 2
+    exact = ~np.isin(np.arange(200), bad)
+    T, _, _ = tv.relative_pose(tv.eight_point(x1[exact], x2[exact], essential=True), x1[exact], x2[exact])
+    assert ang(T[:3, 3], T12[:3, 3]) < 1e-6
+
+
+def test_planar_design_matrix_has_rank_six():
+    _, _, x1, x2 = scene(80, planar=True)
+    s = np.linalg.svd(tv.design_matrix(x1, x2), compute_uv=False)
+    assert s[5] / s[0] > 1e-6 and s[6] / s[0] < 1e-12
+
+
+def test_orb_score_exact_homography_is_one_half():
+    rng = np.random.default_rng(2)
+    R = lie.exp_so3(np.array([0.01, 0.05, -0.02]))
+    H = K @ R @ np.linalg.inv(K)
+    u1 = rng.uniform([0, 0], [1241, 376], (100, 2))
+    p = np.c_[u1, np.ones(100)] @ H.T
+    u2 = p[:, :2] / p[:, 2:]
+    F = np.linalg.inv(K).T @ pose.hat([1.0, 0, 0]) @ R.T @ np.linalg.inv(K)      # any t: u1^T F u2 = 0 holds
+    sH, sF, rh = tv.orb_scores(H, F, u1, u2)
+    assert abs(rh - 0.5) < 1e-9 and abs(sH - 2 * 100 * 5.991) < 1e-6
+    assert abs(tv.rh_pure_rotation(1e-6) - 0.5) < 1e-6
+
+
+def test_pnp_gauss_newton_converges_and_matches_opencv():
+    rng = np.random.default_rng(4)
+    X = np.c_[rng.uniform(-5, 5, 50), rng.uniform(-2, 2, 50), rng.uniform(5, 25, 50)]
+    T = pose.make_T(lie.exp_so3(np.array([0.03, 0.1, -0.02])), np.array([0.2, 0.1, -0.8]))
+    from slamkit.camera import project
+    u = project(X @ T[:3, :3].T + T[:3, 3], K)
+    T0 = T @ lie.exp_se3(np.array([0.05, -0.03, 0.1, 0.01, -0.02, 0.015]))
+    Tg, hist = tv.pnp_gauss_newton(T0, X, u, K)
+    assert np.abs(Tg - T).max() < 1e-9
+    un = u + rng.normal(0, 0.5, u.shape)
+    Tg, _ = tv.pnp_gauss_newton(T0, X, un, K)
+    ok, rv, tvec = cv2.solvePnP(X, un, K, None, cv2.Rodrigues(T[:3, :3])[0], T[:3, 3].copy(), True, cv2.SOLVEPNP_ITERATIVE)
+    assert np.abs(cv2.Rodrigues(rv)[0] - Tg[:3, :3]).max() < 1e-6 and np.abs(tvec.ravel() - Tg[:3, 3]).max() < 1e-6
+
+
+def test_ransac_iterations_tiny_inlier_ratio():
+    # found by the first smoke run: w = 1/132, s = 8 gives w^s = 1e-17, and log(1 - w^s) rounded to 0 (k = -inf)
+    k = tv.ransac_iterations(1 / 132, 8, 0.999)
+    assert np.isfinite(k) and k > 1e16
+
+
+def test_ransac_never_returns_fewer_inliers_than_its_best_sample():
+    # found by the full run on KITTI stereo pairs: the refit kept 7 of 316 inliers (chapter 09 ledger)
+    T12 = pose.make_T(np.eye(3), np.array([0.54, 0, 0]))
+    rng = np.random.default_rng(9)
+    X = np.c_[rng.uniform(-8, 8, 300), rng.uniform(-2, 2, 300), rng.uniform(4, 40, 300)]
+    x1 = X[:, :2] / X[:, 2:] + rng.normal(0, 0.4 / 718.856, (300, 2))
+    X2 = X - T12[:3, 3]
+    x2 = X2[:, :2] / X2[:, 2:] + rng.normal(0, 0.4 / 718.856, (300, 2))
+    x2[:, 1] *= 1.004                                                    # a refit-hostile small vertical scale
+    E, inl, k = tv.ransac_essential(x1, x2, K, 1.0, rng=rng)
+    from slamkit.features import epipolar_distance
+    Kx = lambda x: x @ K[:2, :2].T + K[:2, 2]
+    assert inl.sum() == (epipolar_distance(np.linalg.inv(K).T @ E @ np.linalg.inv(K), Kx(x1), Kx(x2)) <= 1.0).sum()
+    assert inl.sum() >= 8

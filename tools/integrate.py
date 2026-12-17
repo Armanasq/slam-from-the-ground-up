@@ -63,3 +63,11 @@ if parts:
     L += f"\n{start}\n## Entries kept with each chapter\n" + "".join(parts) + f"{end}\n"
 led.write_text(L)
 print(f"{len(ready)} chapters in the book; {len(keys)} bibliography keys; {len(parts)} chapter ledgers")
+
+# 4. cross-reference labels must be unique across the book (Quarto resolves @fig-x to one target)
+seen = {}
+for d in ready:
+    for lab in re.findall(r"\{#((?:fig|eq|tbl|sec)-[\w-]+)", (d / "index.qmd").read_text()):
+        if lab in seen and seen[lab] != d.name:
+            print(f"DUPLICATE label {lab}: {seen[lab]} and {d.name}")
+        seen.setdefault(lab, d.name)
