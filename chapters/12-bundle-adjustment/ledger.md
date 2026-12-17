@@ -1,0 +1,79 @@
+# Chapter 12 ledger
+
+One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+
+## 2026-12-17 smoke runs 6 and 7, full runs 3 and 4: figure-only changes (KITTI legend placement)
+
+- The code changed only in the KITTI figure's right panel (legend and y range). Smoke runs 6 and 7: the same
+  outcomes as smoke runs 1 to 4 (K2, K3, K5 failed; causes below). Full run 3: every check and every number other
+  than timings equal to full run 2, except the BAL B1 relative cost difference (2e-16 in run 2, 2e-15 in run 3, both
+  far inside the check). Run 3 took about 18 min against 9.9 min, at a load average near 25 from other jobs.
+  Full run 4 (legend moved to the lower right): every check and number equal to run 3 except timings; about 14 min.
+
+## 2026-12-17 full run 2: K2, K3, K4, K5 failed (open; the checks stand as written)
+
+- Same code as smoke run 5 plus the reporting job on problem 49 (values b49_*, not checked). Every check and every
+  number other than timings equal to full run 1. 9.9 min. Failed: K2, K3, K5 as in the smoke runs, and K4 below.
+  Passed: B1 (BAL problem 16 against GTSAM, 2e-16), KB0, KITTI B1 (held-out 1.59 % to 1.14 %, gain 0.45 points),
+  B2 (59 % of the gap to ORB-SLAM3 closed), E1 (EuRoC 0.118 m to 0.049 m), T1 (Schur slope 1.00).
+
+## 2026-12-17 full run 1: K4 failed (open); superseded by run 2 for the b49_* values only
+
+- K4 (post hoc, written from the prototype on problem 49): on problem 16 the run with nothing held ended by its step
+  test after 16 iterations at mu 6e+02 (the last accepted mu about 1e-9), not with a failed factorisation; cost
+  18033.9035, the gauge-held minimum.
+- Test (scratch `ch12-dbg/k4.py`, `k4b.py`): continued with the stopping tests off, problem 16 still never fails to
+  factorise (mu rises to 2e30 instead). The seven smallest eigenvalues of the damped, Jacobi-scaled S at the free
+  solution are proportional to mu: problem 16 gives 1.5e-11 to 5.5e-11 at mu = 9.8e-12, all positive; problem 49
+  gives -1.2e-9 at mu = 1.7e-11. Cause: the gauge eigenvalues come only from the damping, and whether the
+  factorisation fails depends on how far mu falls before the step test stops the run, relative to the rounding level
+  of S, which differs between the problems. K4's claim does not hold in general; the check stays failed.
+- The other checks: as in full run 2.
+
+## 2026-12-17 smoke run 5: T1 failed under load (open; the check stands as written)
+
+- T1 measured a Schur slope of 1.33 against a limit of 1.3 (dense/Schur ratio 19). This run started while full run 1
+  of the same script was still running, so two copies of the job pool (16 processes) shared the machine with other
+  agents' jobs; one Schur solve at 2400 points took 549 ms against 137 ms in smoke run 3.
+- Test (scratch `ch12-dbg/t1.py`): the same T1 timing repeated three times alone, at a load average of 14: slopes
+  0.99, 0.96, 0.95, and 49 to 53 ms at 2400 points. Cause: timing noise from load on single-shot timings at the two
+  largest sizes. The check is unchanged; full run 2 was started only after full run 1 had finished.
+
+## 2026-12-17 smoke runs 1 to 4: K2, K3 and K5 failed (open; the checks stand as written)
+
+- Smoke run 1 stopped on an index error in the script (the full-solve mask had 9 P entries for the points instead of
+  3 P); no check was affected. Smoke runs 2 to 4 gave the same three failures; runs 3 and 4 added the post hoc checks
+  below and changed figures only.
+- K2 (limit 1e-8): worst |G^T D dx| / (|G| |D dx|) = 1.0e-3 over 17 steps. Test (scratch `ch12-dbg/k2.py`, `k2b.py`):
+  at the start G is exact (|HG| / |H| = 8e-16, |G^T g| / (|G| |g|) = 5e-18). Each step solves (H + mu D) dx = -g to
+  1e-15, and its gauge part equals the gauge part of the computed gradient divided by mu: mu |G^T D dx| / |G^T g| =
+  1.000 at the last steps. The ratio is 1e-14 to 1e-13 while the steps are long and grows as the steps shrink
+  (dx 4e-10 at the last Levenberg step). Cause: the check normalised by |D dx|, which goes to zero while the rounding
+  of g does not; the identity itself holds. Recorded as values k2_*_big and k2_*_last_ratio; no post hoc check.
+- K3 (prediction: Marquardt's map drifts further than Levenberg's from the gauge-fixed map): 435 mm against 460 mm.
+  Test (scratch `ch12-dbg/k3.py`): the gauge-fixed map's own copy nearest the start (similarity fit of it to the start's
+  points) is 452 mm from it, so both free maps are about that far from it whatever they do. From that copy, Levenberg's
+  map is 34 mm away and Marquardt's 63 mm. Cause: the check measured the difference between two gauge choices, not
+  drift. Added K3b (post hoc), the same comparison from the copy nearest the start.
+- K5 (limit 1 mm): the free and held solutions of one KITTI window differ by 2.54 mm RMS after the SE(3) fit, at the
+  same cost (2e-15). Test (scratch `ch12-dbg/k5.py`, `k5b.py`): H with the oldest keyframe held is singular; 163 of the
+  4317 points are seen in the window only once and without a right image (2 rows; their V block has a zero eigenvalue).
+  Their RMS difference is 10.9 mm; refitting on the other points gives 1.3e-7 m. Cause: points with a free depth, a
+  null direction other than the gauge, which the damping fills with different values in the two runs. Added K5b
+  (post hoc), K5 without the points of fewer than 3 rows.
+
+## 2026-12-17 prototype (before validate.py existed): self-found errors
+
+- BAL Jacobian sign: the prototype's derivative of p = -P_xy / P_z with respect to P_z was +P_xy / P_z^2 instead of
+  -p / P_z. A central-difference check of every column (J1's method) showed the rotation columns wrong; fixed in
+  `ba.bal_blocks` before any result was used. J1 now covers the BAL camera.
+- Over-fixed gauge on BAL: holding all 9 parameters of camera 0 (focal length and distortion included) gave a cost of
+  13713.2 on problem 49 against 13308.4 with the pose and one scale coordinate held; the first run against GTSAM was
+  therefore not like for like. `ba.gauge_fix` holds the gauge only. Values b49_overfix and b49_gaugefix.
+- `ba.solve` read the step `dx` before assignment when the first factorisation failed (UnboundLocalError). Fixed in
+  `ba.solve`. The same pattern is in `slamkit.opt.solve` (`hist["converged"] = bool(np.linalg.norm(dx) <= dx_tol)`
+  after a failed first try); not edited here, reported for a fix in one place.
+- GTSAM 4.2 on BAL, found while comparing: its BAL reader parses in single precision (relative differences of 4e-8
+  from the file's doubles), `GeneralSFMFactor` gives a point behind the camera zero error, and its default LM moved
+  points behind the cameras on problem 49. The comparison builds the graph from our doubles, drops the 31
+  behind-camera observations first and checks cheirality (B1).

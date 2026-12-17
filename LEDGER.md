@@ -886,6 +886,88 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - Found on the way: 20 worker processes each started a multi-threaded BLAS (system time 16 min in a 1 min run).
   `validate.py` now sets one BLAS thread per process. No result depends on this.
 
+### Chapter 12 (bundle-adjustment)
+
+# Chapter 12 ledger
+
+One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+
+## 2026-12-17 smoke runs 6 and 7, full runs 3 and 4: figure-only changes (KITTI legend placement)
+
+- The code changed only in the KITTI figure's right panel (legend and y range). Smoke runs 6 and 7: the same
+  outcomes as smoke runs 1 to 4 (K2, K3, K5 failed; causes below). Full run 3: every check and every number other
+  than timings equal to full run 2, except the BAL B1 relative cost difference (2e-16 in run 2, 2e-15 in run 3, both
+  far inside the check). Run 3 took about 18 min against 9.9 min, at a load average near 25 from other jobs.
+  Full run 4 (legend moved to the lower right): every check and number equal to run 3 except timings; about 14 min.
+
+## 2026-12-17 full run 2: K2, K3, K4, K5 failed (open; the checks stand as written)
+
+- Same code as smoke run 5 plus the reporting job on problem 49 (values b49_*, not checked). Every check and every
+  number other than timings equal to full run 1. 9.9 min. Failed: K2, K3, K5 as in the smoke runs, and K4 below.
+  Passed: B1 (BAL problem 16 against GTSAM, 2e-16), KB0, KITTI B1 (held-out 1.59 % to 1.14 %, gain 0.45 points),
+  B2 (59 % of the gap to ORB-SLAM3 closed), E1 (EuRoC 0.118 m to 0.049 m), T1 (Schur slope 1.00).
+
+## 2026-12-17 full run 1: K4 failed (open); superseded by run 2 for the b49_* values only
+
+- K4 (post hoc, written from the prototype on problem 49): on problem 16 the run with nothing held ended by its step
+  test after 16 iterations at mu 6e+02 (the last accepted mu about 1e-9), not with a failed factorisation; cost
+  18033.9035, the gauge-held minimum.
+- Test (scratch `ch12-dbg/k4.py`, `k4b.py`): continued with the stopping tests off, problem 16 still never fails to
+  factorise (mu rises to 2e30 instead). The seven smallest eigenvalues of the damped, Jacobi-scaled S at the free
+  solution are proportional to mu: problem 16 gives 1.5e-11 to 5.5e-11 at mu = 9.8e-12, all positive; problem 49
+  gives -1.2e-9 at mu = 1.7e-11. Cause: the gauge eigenvalues come only from the damping, and whether the
+  factorisation fails depends on how far mu falls before the step test stops the run, relative to the rounding level
+  of S, which differs between the problems. K4's claim does not hold in general; the check stays failed.
+- The other checks: as in full run 2.
+
+## 2026-12-17 smoke run 5: T1 failed under load (open; the check stands as written)
+
+- T1 measured a Schur slope of 1.33 against a limit of 1.3 (dense/Schur ratio 19). This run started while full run 1
+  of the same script was still running, so two copies of the job pool (16 processes) shared the machine with other
+  agents' jobs; one Schur solve at 2400 points took 549 ms against 137 ms in smoke run 3.
+- Test (scratch `ch12-dbg/t1.py`): the same T1 timing repeated three times alone, at a load average of 14: slopes
+  0.99, 0.96, 0.95, and 49 to 53 ms at 2400 points. Cause: timing noise from load on single-shot timings at the two
+  largest sizes. The check is unchanged; full run 2 was started only after full run 1 had finished.
+
+## 2026-12-17 smoke runs 1 to 4: K2, K3 and K5 failed (open; the checks stand as written)
+
+- Smoke run 1 stopped on an index error in the script (the full-solve mask had 9 P entries for the points instead of
+  3 P); no check was affected. Smoke runs 2 to 4 gave the same three failures; runs 3 and 4 added the post hoc checks
+  below and changed figures only.
+- K2 (limit 1e-8): worst |G^T D dx| / (|G| |D dx|) = 1.0e-3 over 17 steps. Test (scratch `ch12-dbg/k2.py`, `k2b.py`):
+  at the start G is exact (|HG| / |H| = 8e-16, |G^T g| / (|G| |g|) = 5e-18). Each step solves (H + mu D) dx = -g to
+  1e-15, and its gauge part equals the gauge part of the computed gradient divided by mu: mu |G^T D dx| / |G^T g| =
+  1.000 at the last steps. The ratio is 1e-14 to 1e-13 while the steps are long and grows as the steps shrink
+  (dx 4e-10 at the last Levenberg step). Cause: the check normalised by |D dx|, which goes to zero while the rounding
+  of g does not; the identity itself holds. Recorded as values k2_*_big and k2_*_last_ratio; no post hoc check.
+- K3 (prediction: Marquardt's map drifts further than Levenberg's from the gauge-fixed map): 435 mm against 460 mm.
+  Test (scratch `ch12-dbg/k3.py`): the gauge-fixed map's own copy nearest the start (similarity fit of it to the start's
+  points) is 452 mm from it, so both free maps are about that far from it whatever they do. From that copy, Levenberg's
+  map is 34 mm away and Marquardt's 63 mm. Cause: the check measured the difference between two gauge choices, not
+  drift. Added K3b (post hoc), the same comparison from the copy nearest the start.
+- K5 (limit 1 mm): the free and held solutions of one KITTI window differ by 2.54 mm RMS after the SE(3) fit, at the
+  same cost (2e-15). Test (scratch `ch12-dbg/k5.py`, `k5b.py`): H with the oldest keyframe held is singular; 163 of the
+  4317 points are seen in the window only once and without a right image (2 rows; their V block has a zero eigenvalue).
+  Their RMS difference is 10.9 mm; refitting on the other points gives 1.3e-7 m. Cause: points with a free depth, a
+  null direction other than the gauge, which the damping fills with different values in the two runs. Added K5b
+  (post hoc), K5 without the points of fewer than 3 rows.
+
+## 2026-12-17 prototype (before validate.py existed): self-found errors
+
+- BAL Jacobian sign: the prototype's derivative of p = -P_xy / P_z with respect to P_z was +P_xy / P_z^2 instead of
+  -p / P_z. A central-difference check of every column (J1's method) showed the rotation columns wrong; fixed in
+  `ba.bal_blocks` before any result was used. J1 now covers the BAL camera.
+- Over-fixed gauge on BAL: holding all 9 parameters of camera 0 (focal length and distortion included) gave a cost of
+  13713.2 on problem 49 against 13308.4 with the pose and one scale coordinate held; the first run against GTSAM was
+  therefore not like for like. `ba.gauge_fix` holds the gauge only. Values b49_overfix and b49_gaugefix.
+- `ba.solve` read the step `dx` before assignment when the first factorisation failed (UnboundLocalError). Fixed in
+  `ba.solve`. The same pattern is in `slamkit.opt.solve` (`hist["converged"] = bool(np.linalg.norm(dx) <= dx_tol)`
+  after a failed first try); not edited here, reported for a fix in one place.
+- GTSAM 4.2 on BAL, found while comparing: its BAL reader parses in single precision (relative differences of 4e-8
+  from the file's doubles), `GeneralSFMFactor` gives a point behind the camera zero error, and its default LM moved
+  points behind the cameras on problem 49. The comparison builds the graph from our doubles, drops the 31
+  behind-camera observations first and checks cheirality (B1).
+
 ### Chapter 13 (factor-graphs)
 
 ## Chapter 13: factor graphs, pose graphs and incremental smoothing
@@ -1477,6 +1559,100 @@ One entry per failed check. Status stays open until the course owner closes it.
 - Second test: also give it the true height (vertical RMS error 1.63 m against 0.05 m for dead reckoning). IoU 0.300,
   Chamfer 0.333 m, in line with dead reckoning (0.295, 0.400 m). The chapter text states this result
 - Both are diagnostics in `validate.py`, not pass/fail checks
+
+### Chapter 33 (certificates)
+
+## Chapter 33: initialisation, global optimality and certificates
+
+### Smoke run 1 crashed in the toy's certificate (2026-12-17)
+
+- What failed: `certify.min_eigenvalue` raised ARPACK error -9999 ("could not build an Arnoldi factorization") on the
+  3-pose toy, before any check was evaluated
+- Test that found the cause: `scratchpad/ch33-fail/t_arpack.py`. The pencil (S_g, B) of the toy is 8 x 8 and B has
+  rank d n = 6; ARPACK's default Krylov size is min(8, max(2k + 1, 20)) = 8, more vectors than the 6-dimensional
+  B-inner-product space holds. With ncv = 6 the same call returns the four smallest eigenvalues, equal to dense
+  LAPACK on the formed reduced matrix (-62.11, -13.07, 1.79, 26.56)
+- Fix: `min_eigenvalue` caps ncv at d n. No check or threshold changed
+- Status: fixed (a crash of the instrument, not a failed check)
+
+### H1 fails: the certified optimum is not efficient at intel's noise (smoke run 2, 2026-12-17)
+
+- What failed: the mean NEES per degree of freedom of intel's farthest pose over 200 Monte Carlo optima was 1.82,
+  against the band [0.86, 1.15] of an efficient estimator. The translation part carries it (2.08 per dof; heading
+  1.12)
+- Test that found the cause: `scratchpad/ch33-fail/t_h1.py` reruns the same Monte Carlo with kappa and tau multiplied
+  by s (noise sigma divided by sqrt(s)) and the CRLB recomputed for the same s. NEES per dof: 1.82 at s = 1, 1.07 at
+  s = 100, 0.91 at s = 10^4; over all poses jointly 1.04, 1.00, 1.00. The harness (Fisher information, tangent
+  frames, noise model) gives an efficient answer once the noise is small, so the excess at s = 1 belongs to the
+  estimator. `scratchpad/ch33-fail/t_h1b.py` certified the six draws with the largest NEES (27 to 55) and six
+  typical ones: all twelve are certified global optima (lam_min >= -8e-13), so the heavy tail is not wrong local
+  minima. The median NEES is 2.86 against 2.37 for chi2(3): the whole distribution is wider, not only its tail
+- Cause: at intel's own noise (rotation sigma 3.3 deg per edge at the median, 4.2 deg at most) the farthest pose,
+  25.5 m from pose 0, has a CRLB of 16 deg in heading and 5.9 m in position. Heading errors that large enter its
+  position through a map far from linear, and the maximum-likelihood estimate is efficient only in the
+  small-noise limit [@carlone2026handbook, pdf pp. 190 to 191]. H1's expectation, efficiency at the real noise level,
+  was wrong
+- Post hoc: H1b repeats H1 with the noise sigma divided by 10
+- Status: open (H1 stays failed until the course owner decides)
+
+### K2 fails: two staircases stopped at a rank cap (smoke run 2, 2026-12-17)
+
+- What failed: at 20 deg, 2 of 10 staircases ended without a passing certificate, both at rank 6
+- Test that found the cause: `scratchpad/ch33-fail/t_k.py` reran the ten 20-deg instances with the cap on the
+  staircase's rank raised from d + 3 = 6 to 12. All ten end certified, at ranks 5 (one), 6 (seven) and 7 (two). The
+  two failures were the cap in `certify.staircase`, a limit of the instrument that Algorithm 1
+  [@rosen2019sesync, pdf p. 16] does not have, not a failure of the relaxation or the certificate
+- Fix: `staircase` has no cap below d n + 1. K2 and its threshold are unchanged
+- Status: fixed in the instrument; K2 is re-evaluated by the full run
+
+### K1 fails: the rounded estimate's gap at 20 deg is ten times SE-Sync's (smoke run 2, 2026-12-17)
+
+- What failed: the mean relative gap (F(R^) - p_SDP) / p_SDP of the rounded, unrefined estimate at 20 deg was 1.4e-1
+  against the band [2e-3, 5e-2] around the value read off SE-Sync's Fig. 2a (9.8e-3, pdf p. 22). At 8 deg it passed
+  (3.4e-7 <= 1e-4)
+- Tests:
+  - `scratchpad/ch33-fail/t_k.py`, per instance at 20 deg: every p_SDP is certified (Theorem 7, so it is the
+    relaxation's optimum, not a solver's guess); the unrefined gaps run from 4.4e-2 to 4.8e-1 (median 9.3e-2), so the
+    mean is not one outlier; the fourth singular value of the relaxation's solution is 10 to 15 against 29 to 31 for
+    the first three, a solution far from rank 3. The same rounded estimate refined by Newton has a mean gap of 1.4e-2
+  - `scratchpad/ch33-fail/t_k_unique.py`: on two instances the staircase from the chordal answer at rank 3 and from a
+    random point at rank 5 (SE-Sync's r0) reach the same Z = Y^T Y to 1e-11 and the same rounded cost. The optimum is
+    unique, so the rounded gap is a property of the data, not of the solver's path
+  - SE-Sync's own `round_solution.m` and `SE_Sync.m` (GitHub master, read; sha256 e98ba20c..., 51bae677...) do what
+    `certify.round_solution` does and report the rounded estimate without refinement, as K1 assumed. The noise model
+    is the same as the paper's Algorithm 4 (pdf p. 27): angle from vM(0, 2 kappa) about a uniform axis
+- What is left: the instrument reproduces SE-Sync's definition on a certified, unique optimum. The difference must
+  come from the data or from SE-Sync's solver tolerances: the paper does not define "nearby" for loop closures
+  (pdf p. 20) and no generator is published, and SE-Sync stops its local search at a gradient norm of 1e-2 or a
+  relative decrease of 1e-5 and accepts lam_min > -1e-4 (`SE_Sync.m` defaults), so its Y* need not be the exact
+  optimum
+  - `scratchpad/ch33-fail/t_k_density.py` tests the first: the same pipeline at 20 deg with loop-closure candidates
+    among all 26 lattice neighbours instead of the 6 face neighbours (p_LC = 0.1 in both; 1944 edges against 1172 on
+    average, five realizations each). The mean rounded gap falls from 1.75e-1 to 3.8e-4 and the rank of the relaxation's
+    solution from 5 or 6 to 3 or 4. SE-Sync's 9.8e-3 lies between the two. K1's expected value depends on a detail the paper does
+    not give by more than two orders of magnitude, far more than the check's factor-of-5 band
+- Cause: K1 compared against a curve whose scenario cannot be reproduced from the paper; the gap at 20 deg is set
+  mostly by how many loop closures the cube has. The instrument is not implicated. SE-Sync's solver tolerances are
+  not tested and remain a second possible contribution
+- Post hoc: K1b applies K1's bands to the rounded estimate refined by Newton
+- Status: open (K1 stays failed until the course owner decides)
+
+### G1 fails on sphere2500: GTSAM's chordal relaxation is anchored softly (full run, 2026-12-17)
+
+- What failed: GTSAM's `InitializePose3.computeOrientationsChordal` and `certify.chordal_rotations`, given the same
+  weights, differ by up to 4.3e-3 rad on sphere2500 against a threshold of 1e-8; parking-garage passed at 9.8e-9
+- Test that found the cause: `scratchpad/ch33-fail/t_g1.py`. GTSAM's `buildLinearOrientationGraph`
+  (`InitializePose3.cpp`, lines 38 to 71, read at 4.3.2) ties pose 0 to an extra anchor key, and the anchor to the
+  identity by a prior of precision 1 written into the code; slamkit holds R_0 = I exactly. A numpy replica of
+  GTSAM's soft-anchored system equals GTSAM's output to 7e-15 rad on sphere2500 (3e-13 on garage), so the replica is
+  GTSAM's system and the 4.2 wheel behaves as the 4.3.2 source reads. The same replica with both anchor weights set
+  to 1e10 equals `chordal_rotations` to 5e-11 rad (5e-14 on garage). A stiffer prior on pose 0 alone (sigma 1e-6)
+  does not help (4.3e-3), because the anchor's own prior stays at precision 1
+- Mechanism: the relaxed problem is homogeneous and decouples by rows, so its solution with R_0 = B is B times the
+  solution with R_0 = I. A soft anchor makes B a general matrix, set by how inconsistent the graph is (SE-Sync's cost is
+  1687 on sphere2500 and 1.26 on garage), and the projection onto SO(3) of B R_i is not that of R_i. The two
+  estimators differ; neither implementation is wrong
+- Status: open (G1 stays failed until the course owner decides)
 
 ### Chapter 35 (reproducing-a-paper)
 

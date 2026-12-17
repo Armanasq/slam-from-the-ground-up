@@ -1,0 +1,518 @@
+"""Bundle adjustment (chapter 12): reprojection residuals and their Jacobians, a Levenberg-Marquardt solver that
+eliminates the points by the Schur complement, robust kernels, gauge fixing, a reader for the BAL problems, and local
+bundle adjustment over the keyframes of chapter 10's stereo odometry.
+
+Conventions (chapters 03, 05, 07, 10):
+- A camera pose is T_CW (world to camera), retracted on the right, T Exp(d), d = (rho, theta). Points are world
+  points, retracted by +. Residuals are prediction minus measurement, divided by the pixel sigma of the observation.
+- Observation k is of point pj[k] by camera ci[k]. Its residual has 2 rows for a pinhole (u, v), 3 for a rectified
+  stereo pair (u_L, v, u_R; a NaN u_R makes it a monocular observation with a zero third row), 2 for BAL.
+- The state is State(T, X, c): T (C, 4, 4), X (P, 3), c (C, 3) the BAL intrinsics (f, k1, k2) or None.
+- The cost is sum_k rho(|r_k|) with the kernels of slamkit.opt; all rows of one observation share one IRLS weight.
+"""
+from typing import NamedTuple, Optional
+import bz2
+import numpy as np
+import scipy.sparse as sp
+from scipy.linalg import cho_factor, cho_solve
+from . import lie, vo
+from .camera import project, project_jacobian
+from .opt import L2, huber
+from .pose import inv_T
+
+
+class State(NamedTuple):
+    T: np.ndarray
+    X: np.ndarray
+    c: Optional[np.ndarray] = None
+
+
+# ---------------------------------------------------------------- residuals and Jacobians
+
+def pinhole_blocks(T, X, K, z, b=None, jac=True):
+    """eq-ba-jac: residuals (N, d), d r / d(rho, theta) (N, d, 6) and d r / d X (N, d, 3), not whitened, for camera
+    poses T (N, 4, 4) = T_CW and world points X (N, 3). The camera point is X_c = R X + t; a right perturbation moves
+    it by R rho - R X^ theta (eq-pnp-jac) and a point perturbation by R dX, and both go through the projection
+    Jacobian of eq-proj-jac. With b and z (N, 3) the third row is the right image's u, the left projection of
+    X_c - (b, 0, 0); where z[:, 2] is NaN that row is zero. jac=False returns the residuals only."""
+    R = T[:, :3, :3]
+    Xc = np.einsum("nij,nj->ni", R, X) + T[:, :3, 3]
+    if not jac:
+        r = project(Xc, K) - z[:, :2]
+        if b is None:
+            return r
+        uR = project(Xc - np.array([b, 0.0, 0.0]), K)[:, 0] - z[:, 2]
+        return np.c_[r, np.where(np.isnan(uR), 0.0, uR)]
+    dXc = np.concatenate([R, -R @ lie.hat(X)], 2)                              # (N, 3, 6), eq-pnp-jac
+    rows, P = [project(Xc, K) - z[:, :2]], [project_jacobian(Xc, K)]
+    if b is not None:
+        Xr = Xc - np.array([b, 0.0, 0.0])
+        mono = np.isnan(z[:, 2])
+        rows.append(np.where(mono, 0.0, project(Xr, K)[:, 0] - np.nan_to_num(z[:, 2]))[:, None])
+        P.append(np.where(mono[:, None, None], 0.0, project_jacobian(Xr, K)[:, :1]))
+    r, P = np.concatenate(rows, 1), np.concatenate(P, 1)
+    return r, P @ dXc, P @ R
+
+
+def bal_blocks(T, X, c, z, jac=True):
+    """BAL's camera (Agarwal et al., project page): P = R X + t, p = -P_xy / P_z, prediction f (1 + k1 |p|^2 +
+    k2 |p|^4) p. Residuals (N, 2), d r / d(rho, theta, f, k1, k2) (N, 2, 9), d r / d X (N, 2, 3)."""
+    R = T[:, :3, :3]
+    P = np.einsum("nij,nj->ni", R, X) + T[:, :3, 3]
+    iz = 1.0 / P[:, 2]
+    p = -P[:, :2] * iz[:, None]
+    f, k1, k2 = c.T
+    r2 = (p * p).sum(1)
+    rad = 1 + k1 * r2 + k2 * r2 * r2
+    if not jac:
+        return f[:, None] * rad[:, None] * p - z
+    dp = np.zeros((len(P), 2, 3))                                           # d p / d P
+    dp[:, 0, 0] = dp[:, 1, 1] = -iz
+    dp[:, :, 2] = -p * iz[:, None]                                          # p = -P_xy / P_z
+    dpred_dp = f[:, None, None] * (rad[:, None, None] * np.eye(2) +
+                                   2 * (k1 + 2 * k2 * r2)[:, None, None] * p[:, :, None] * p[:, None, :])
+    A = dpred_dp @ dp                                                         # d prediction / d P
+    Jc = np.concatenate([A @ np.concatenate([R, -R @ lie.hat(X)], 2),
+                         (rad[:, None] * p)[:, :, None], (f * r2)[:, None, None] * p[:, :, None],
+                         (f * r2 * r2)[:, None, None] * p[:, :, None]], 2)
+    return f[:, None] * rad[:, None] * p - z, Jc, A @ R
+
+
+class BA:
+    """A bundle adjustment problem: observation k of point pj[k] by camera ci[k] at z[k], pixel sigma s[k].
+    K given: pinhole (z (m, 2)) or stereo (z (m, 3), baseline b). K None: BAL cameras with intrinsics in the state."""
+
+    def __init__(self, ci, pj, z, sigma=1.0, K=None, b=None):
+        self.ci, self.pj, self.z = np.asarray(ci), np.asarray(pj), np.asarray(z, float)
+        self.s = np.broadcast_to(np.asarray(sigma, float), (len(self.ci),)).astype(float)
+        self.K, self.b = K, b
+        self.cdim = 9 if K is None else 6
+
+    def blocks(self, s):
+        """Whitened residuals (m, d) and Jacobian blocks (m, d, cdim), (m, d, 3) at state s."""
+        if self.K is None:
+            r, Jc, Jp = bal_blocks(s.T[self.ci], s.X[self.pj], s.c[self.ci], self.z)
+        else:
+            r, Jc, Jp = pinhole_blocks(s.T[self.ci], s.X[self.pj], self.K, self.z, self.b)
+        w = 1.0 / self.s
+        return r * w[:, None], Jc * w[:, None, None], Jp * w[:, None, None]
+
+    def residual(self, s):
+        if self.K is None:
+            r = bal_blocks(s.T[self.ci], s.X[self.pj], s.c[self.ci], self.z, jac=False)
+        else:
+            r = pinhole_blocks(s.T[self.ci], s.X[self.pj], self.K, self.z, self.b, jac=False)
+        return r / self.s[:, None]
+
+    def retract(self, s, dc, dp):
+        """T Exp(rho, theta) for each camera (eq-plus), c + dc for BAL intrinsics, X + dp for points."""
+        dc = dc.reshape(len(s.T), self.cdim)
+        return State(s.T @ lie.exp_se3(dc[:, :6]), s.X + dp.reshape(-1, 3),
+                     None if s.c is None else s.c + dc[:, 6:])
+
+
+def cost(prob, s, kernel=L2):
+    return float(np.sum(kernel.rho(np.linalg.norm(prob.residual(s), axis=1))))
+
+
+# ---------------------------------------------------------------- normal equations and the Schur complement
+
+def normal_blocks(prob, s, kernel=L2, n_cams=None, n_pts=None):
+    """The blocks of H = J^T W J and g = J^T W r: U (C, c, c) per camera, V (P, 3, 3) per point, W (m, c, 3) per
+    observation, gc (C, c), gp (P, 3), with the IRLS weight of each observation (eq-ba-normal)."""
+    r, Jc, Jp = prob.blocks(s)
+    sw = np.sqrt(kernel.weight(np.linalg.norm(r, axis=1)))
+    r, Jc, Jp = r * sw[:, None], Jc * sw[:, None, None], Jp * sw[:, None, None]
+    C, P, c = n_cams or len(s.T), n_pts or len(s.X), prob.cdim
+    U, V, gc, gp = np.zeros((C, c, c)), np.zeros((P, 3, 3)), np.zeros((C, c)), np.zeros((P, 3))
+    JcT = np.swapaxes(Jc, 1, 2)
+    np.add.at(U, prob.ci, JcT @ Jc)
+    np.add.at(V, prob.pj, np.swapaxes(Jp, 1, 2) @ Jp)
+    np.add.at(gc, prob.ci, np.einsum("nid,ni->nd", Jc, r))
+    np.add.at(gp, prob.pj, np.einsum("nid,ni->nd", Jp, r))
+    return U, V, JcT @ Jp, gc, gp
+
+
+def _E(W, ci, pj, C, P):
+    """The camera-point block H_cp (C c, 3 P) as a sparse matrix; observations of the same pair are summed."""
+    m, c, _ = W.shape
+    rows = (ci[:, None, None] * c + np.arange(c)[None, :, None]).repeat(3, 2)
+    cols = (pj[:, None, None] * 3 + np.arange(3)[None, None, :]).repeat(c, 1)
+    return sp.csr_matrix((W.ravel(), (rows.ravel(), cols.ravel())), shape=(C * c, P * 3))
+
+
+def reduced_camera_matrix(U, V, W, ci, pj):
+    """eq-ba-schur: S = H_cc - H_cp H_pp^-1 H_pc (dense, C c square), with H_pp^-1 inverted one 3x3 block at a time.
+    Also returns H_cp H_pp^-1 (sparse) and H_pp^-1 (P, 3, 3) for the right-hand side and the back-substitution."""
+    C, c, P = len(U), U.shape[1], len(V)
+    Vi = np.linalg.inv(V)
+    E = _E(W, ci, pj, C, P)
+    Y = E @ sp.bsr_matrix((Vi, np.arange(P), np.arange(P + 1)), shape=(3 * P, 3 * P))
+    S = -(Y @ E.T).toarray()
+    i = np.arange(C)
+    S.reshape(C, c, C, c)[i, :, i, :] += U
+    return S, Y, E, Vi
+
+
+def schur_solve(U, V, W, ci, pj, gc, gp, free):
+    """Solve [[H_cc, H_cp], [H_pc, H_pp]] (dc, dp) = -(gc, gp) with the camera coordinates outside `free` held at 0:
+    reduce to the cameras (eq-ba-schur), solve by Cholesky, then back-substitute each point (eq-ba-back).
+    The reduced matrix is scaled to a unit diagonal before the factorisation (the same solution; BAL's focal length
+    and distortion differ in scale by many orders). U, V must already carry any damping. Raises LinAlgError when
+    the reduced matrix is not positive definite."""
+    S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
+    rhs = -gc.ravel() + Y @ gp.ravel()                                         # -g_c + H_cp H_pp^-1 g_p
+    dc = np.zeros(len(rhs))
+    Sf = S[np.ix_(free, free)]
+    if not np.all(np.diag(Sf) > 0):
+        raise np.linalg.LinAlgError("reduced camera matrix has a non-positive diagonal")
+    q = 1.0 / np.sqrt(np.diag(Sf))
+    dc[free] = q * cho_solve(cho_factor(Sf * q[:, None] * q[None, :]), q * rhs[free])
+    dp = np.einsum("pij,pj->pi", Vi, -gp - (E.T @ dc).reshape(-1, 3))
+    return dc, dp.ravel()
+
+
+def full_hessian(U, V, W, ci, pj):
+    """H as one sparse matrix (cameras first), for the full solve that the Schur step is checked and timed against."""
+    C, c, P = len(U), U.shape[1], len(V)
+    E = _E(W, ci, pj, C, P)
+    return sp.bmat([[sp.block_diag(list(U)), E], [E.T, sp.block_diag(list(V))]], format="csc")
+
+
+def free_mask(n_cams, cdim, fixed=()):
+    """Boolean (n_cams cdim,): False for the coordinates held. fixed: camera indices, or a (n_cams, cdim) bool mask
+    of held coordinates (to fix one coordinate of one camera, e.g. the scale of a monocular problem)."""
+    fixed = np.asarray(fixed)
+    if fixed.dtype == bool and fixed.shape == (n_cams, cdim):
+        return ~fixed.ravel()
+    m = np.ones((n_cams, cdim), bool)
+    m[fixed.astype(int)] = False
+    return m.ravel()
+
+
+# ---------------------------------------------------------------- the solver
+
+def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",
+          g_tol=1e-10, dx_tol=1e-10, keep_steps=False):
+    """Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
+    The iteration is slamkit.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
+    (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
+    solve differs. fixed: see free_mask. Returns the state and a history like opt.solve's; with keep_steps the
+    accepted steps (dc, dp, D, mu) are kept, for the gauge identity of eq-ba-gauge-step."""
+    C, P, c = len(s.T), len(s.X), prob.cdim
+    free = free_mask(C, c, fixed)
+    r = prob.residual(s)
+    F = float(np.sum(kernel.rho(np.linalg.norm(r, axis=1))))
+    hist = dict(cost=[F], mu=[], accepted=0, factorisations=0, converged=False, singular=False,
+                steps=[] if keep_steps else None)
+    mu, nu, dx = None, 2.0, np.full(1, np.inf)        # dx is read after a failed first factorisation
+    for _ in range(max_iter):
+        U, V, W, gc, gp = normal_blocks(prob, s, kernel, C, P)
+        g = np.r_[gc.ravel()[free], gp.ravel()]
+        if np.abs(g).max() <= g_tol:
+            hist["converged"] = True
+            break
+        hU, hV = np.einsum("cii->ci", U), np.einsum("pii->pi", V)
+        dU, dV = (hU, hV) if scaling == "marquardt" else (np.ones_like(hU), np.ones_like(hV))
+        d = np.r_[dU.ravel()[free], dV.ravel()]
+        if method == "gn":
+            try:
+                dc, dp = schur_solve(U, V, W, prob.ci, prob.pj, gc, gp, free)
+            except np.linalg.LinAlgError:
+                hist["singular"] = True
+                break
+            hist["factorisations"] += 1
+            s = prob.retract(s, dc, dp)
+            F = cost(prob, s, kernel)
+            hist["cost"].append(F)
+            hist["accepted"] += 1
+            if keep_steps:
+                hist["steps"].append((dc, dp, None, 0.0))
+            if not np.isfinite(F) or np.linalg.norm(np.r_[dc, dp]) <= dx_tol:
+                hist["converged"] = bool(np.isfinite(F))
+                break
+            continue
+        if mu is None:
+            mu = tau if scaling == "marquardt" else tau * np.r_[hU.ravel()[free], hV.ravel()].max()   # eq-mu0
+            mu_min = 1e-20 * mu
+        while True:
+            Ud = U + mu * dU[:, :, None] * np.eye(c)
+            Vd = V + mu * dV[:, :, None] * np.eye(3)
+            try:
+                dc, dp = schur_solve(Ud, Vd, W, prob.ci, prob.pj, gc, gp, free)
+            except np.linalg.LinAlgError:
+                hist["singular"] = True
+                rho = -1.0
+                break
+            hist["factorisations"] += 1
+            dx = np.r_[dc[free], dp]
+            s_new = prob.retract(s, dc, dp)
+            F_new = cost(prob, s_new, kernel)
+            pred = 0.5 * dx @ (mu * d * dx - g)                                 # L(0) - L(dx), eq-gain
+            rho = (F - F_new) / pred if np.isfinite(F_new) else -1.0
+            if rho > 0:
+                s, F = s_new, F_new
+                if keep_steps:
+                    hist["steps"].append((dc, dp, np.r_[dU.ravel(), dV.ravel()], mu))
+                mu = max(mu * max(1 / 3, 1 - (2 * rho - 1) ** 3) if update == "nielsen" else mu / 10, mu_min)
+                nu = 2.0
+                hist["accepted"] += 1
+                break
+            mu, nu = (mu * nu, 2 * nu) if update == "nielsen" else (mu * 10, nu)
+            if mu > 1e30 or np.linalg.norm(dx) <= dx_tol:
+                break
+        hist["cost"].append(F)
+        hist["mu"].append(mu)
+        if hist["singular"] or rho <= 0 or np.linalg.norm(dx) <= dx_tol:
+            hist["converged"] = bool(np.linalg.norm(dx) <= dx_tol)
+            break
+    return s, hist
+
+
+class FullProblem:
+    """The same problem for slamkit.opt.solve, which builds the whole sparse Jacobian and factors the whole H:
+    the full solve that check S4 compares the Schur solver with, iteration by iteration."""
+
+    def __init__(self, prob, n_cams, n_pts, fixed=()):
+        self.p, self.C, self.P = prob, n_cams, n_pts
+        self.free = free_mask(n_cams, prob.cdim, fixed)
+        self.cols = np.full(n_cams * prob.cdim, -1)
+        self.cols[self.free] = np.arange(self.free.sum())
+
+    def residual(self, s):
+        return self.p.residual(s)
+
+    def jacobian(self, s):
+        _, Jc, Jp = self.p.blocks(s)
+        m, d, c = Jc.shape
+        nf = int(self.free.sum())
+        cc = self.cols[(self.p.ci[:, None] * c + np.arange(c))]                  # (m, c), -1 where held
+        rows = np.arange(m * d).reshape(m, d)
+        rc = np.broadcast_to(rows[:, :, None], (m, d, c))
+        cc3 = np.broadcast_to(cc[:, None, :], (m, d, c))
+        keep = cc3 >= 0
+        cp = nf + self.p.pj[:, None] * 3 + np.arange(3)
+        rp, cp3 = np.broadcast_to(rows[:, :, None], (m, d, 3)), np.broadcast_to(cp[:, None, :], (m, d, 3))
+        return sp.csr_matrix((np.r_[Jc[keep], Jp.ravel()], (np.r_[rc[keep], rp.ravel()], np.r_[cc3[keep], cp3.ravel()])),
+                             shape=(m * d, nf + 3 * self.P))
+
+    def retract(self, s, dx):
+        dc = np.zeros(self.C * self.p.cdim)
+        nf = int(self.free.sum())
+        dc[self.free] = dx[:nf]
+        return self.p.retract(s, dc, dx[nf:])
+
+
+# ---------------------------------------------------------------- the gauge
+
+def gauge_basis(prob, s, scale=True):
+    """The directions along which every residual is unchanged (eq-ba-gauge): a rigid motion G = Exp(eps) of the
+    world, X -> G X and T_CW -> T_CW G^-1 = T_CW Exp(-eps), and with scale=True a change of scale exp(sigma),
+    X -> e^sigma X and t -> e^sigma t, so rho = sigma R^T t. Columns: 6 or 7, rows: all camera then point coordinates."""
+    C, P, c = len(s.T), len(s.X), prob.cdim
+    G = np.zeros((C * c + 3 * P, 7 if scale else 6))
+    Gc = G[:C * c].reshape(C, c, -1)
+    Gc[:, :6, :6] = -np.eye(6)
+    Gp = G[C * c:].reshape(P, 3, -1)
+    Gp[:, :, :3] = np.eye(3)
+    Gp[:, :, 3:6] = -lie.hat(s.X)
+    if scale:
+        Gc[:, :3, 6] = np.einsum("cji,cj->ci", s.T[:, :3, :3], s.T[:, :3, 3])
+        Gp[:, :, 6] = s.X
+    return G
+
+
+def gauge_fix(prob, s, scale=True):
+    """The smallest hold that removes the gauge (eq-ba-gauge): camera 0's pose (6 coordinates) and, with scale, the
+    one translation coordinate of camera 1 that the scale direction moves most. A (C, cdim) bool mask for solve."""
+    m = np.zeros((len(s.T), prob.cdim), bool)
+    m[0, :6] = True
+    if scale:
+        m[1, np.argmax(np.abs(s.T[1, :3, :3].T @ s.T[1, :3, 3]))] = True       # rho of the scale direction, R^T t
+    return m
+
+
+# ---------------------------------------------------------------- a synthetic scene
+
+def synthetic_scene(n_cams=10, n_pts=400, sigma=1.0, stereo=False, outliers=0.0, seed=0, arc_deg=60.0, radius=20.0,
+                    box=10.0, noise_init=(0.2, 0.02, 0.3)):
+    """Cameras on an arc of the given radius around a cube of points, every camera looking at the cube's centre, all
+    points seen by all cameras, KITTI 00's pinhole (and its 0.54 m baseline when stereo). Pixel noise sigma (sigma=0:
+    noise-free data, whitened with 1 px); a share `outliers` of the observations is replaced by a pixel offset
+    uniform in +-50 px. The start perturbs every camera
+    but the first two by noise_init = (m, rad, -) and every point by noise_init[2] m (Gaussian per axis).
+    Returns dict(prob, truth, init, K, outlier mask)."""
+    rng = np.random.default_rng(seed)
+    K = np.array([[718.856, 0, 607.1928], [0, 718.856, 185.2157], [0, 0, 1.0]])
+    X = rng.uniform(-box / 2, box / 2, (n_pts, 3))
+    a = np.radians(np.linspace(-arc_deg / 2, arc_deg / 2, n_cams))
+    T = np.zeros((n_cams, 4, 4))
+    for k, ak in enumerate(a):
+        cpos = np.array([radius * np.sin(ak), 0.3 * np.sin(3 * ak), -radius * np.cos(ak)])
+        zc = -cpos / np.linalg.norm(cpos)
+        xc = np.cross([0, 1.0, 0], zc); xc /= np.linalg.norm(xc)
+        Rwc = np.c_[xc, np.cross(zc, xc), zc]
+        T[k] = inv_T(np.r_[np.c_[Rwc, cpos], [[0, 0, 0, 1]]])
+    ci, pj = np.repeat(np.arange(n_cams), n_pts), np.tile(np.arange(n_pts), n_cams)
+    Xc = np.einsum("nij,nj->ni", T[ci, :3, :3], X[pj]) + T[ci, :3, 3]
+    z = project(Xc, K)
+    if stereo:
+        z = np.c_[z, project(Xc - [0.54, 0, 0], K)[:, 0]]
+    z = z + rng.normal(0, sigma, z.shape)
+    out = rng.random(len(z)) < outliers
+    z[out, :2] += rng.uniform(-50, 50, (out.sum(), 2))
+    T0 = T.copy()
+    T0[2:] = T[2:] @ lie.exp_se3(np.c_[rng.normal(0, noise_init[0], (n_cams - 2, 3)),
+                                        rng.normal(0, noise_init[1], (n_cams - 2, 3))])
+    X0 = X + rng.normal(0, noise_init[2], X.shape)
+    return dict(prob=BA(ci, pj, z, sigma or 1.0, K, 0.54 if stereo else None), truth=State(T, X), init=State(T0, X0),
+                K=K, outlier=out)
+
+
+# ---------------------------------------------------------------- BAL
+
+def read_bal(path):
+    """A BAL problem (bz2 text): header n_cams n_points n_obs, then (camera, point, x, y) per observation, then 9
+    numbers per camera (Rodrigues r, t, f, k1, k2) and 3 per point. Returns the problem and its start state."""
+    with bz2.open(path, "rt") as fh:
+        nc, npt, no = (int(x) for x in fh.readline().split())
+        obs = np.loadtxt(fh, max_rows=no)
+        par = np.loadtxt(fh).ravel()
+    cam = par[:9 * nc].reshape(nc, 9)
+    T = np.tile(np.eye(4), (nc, 1, 1))
+    T[:, :3, :3] = lie.exp_so3(cam[:, :3])
+    T[:, :3, 3] = cam[:, 3:6]
+    return BA(obs[:, 0].astype(int), obs[:, 1].astype(int), obs[:, 2:4]), State(T, par[9 * nc:].reshape(npt, 3), cam[:, 6:9].copy())
+
+
+# ---------------------------------------------------------------- local BA on stereo VO keyframes
+
+class _Obs:
+    """Observations of map points by keyframes, appended in keyframe order (growable arrays)."""
+
+    def __init__(self):
+        self.n, self.kf, self.pt = 0, np.zeros(1024, int), np.zeros(1024, int)
+        self.z, self.s, self.good = np.zeros((1024, 3)), np.zeros(1024), np.zeros(1024, bool)
+        self.start = []                                                         # first observation of each keyframe
+
+    def add(self, kf, pt, z, s):
+        m = len(pt)
+        while self.n + m > len(self.kf):
+            for a in ("kf", "pt", "z", "s", "good"):
+                v = getattr(self, a)
+                setattr(self, a, np.concatenate([v, np.zeros_like(v)]))
+        sl = slice(self.n, self.n + m)
+        self.kf[sl], self.pt[sl], self.z[sl], self.s[sl], self.good[sl] = kf, pt, z, s, True
+        self.start.append(self.n)
+        self.n += m
+
+
+def local_problem(kfT, X, ob, K, b, window=10, fix_gauge=True, lookback=40):
+    """The local bundle-adjustment problem of eq-ba-local, built from the current map: the last `window` keyframes
+    (the Handbook's K1) and every point they see, plus, with fix_gauge, every other keyframe that sees one of those
+    points (K2, held). With no K2 keyframe the oldest keyframe of the window is held. Without fix_gauge only the
+    window's observations are used and nothing is held. Returns (prob, state, cams, pts, held, idx)."""
+    nk = len(kfT)
+    lo = ob.start[max(0, nk - window - lookback)]      # ponytail: a point leaves the local map after `lookback` keyframes
+    idx = np.arange(lo, ob.n)
+    idx = idx[ob.good[idx]]
+    win0 = max(0, nk - window)
+    pts = np.unique(ob.pt[idx[ob.kf[idx] >= win0]])
+    idx = idx[np.isin(ob.pt[idx], pts)]
+    if not fix_gauge:
+        idx = idx[ob.kf[idx] >= win0]
+    cams = np.unique(ob.kf[idx])
+    held = cams[cams < win0] if fix_gauge else np.zeros(0, int)
+    if fix_gauge and len(held) == 0:
+        held = cams[:1]
+    ci, pj = np.searchsorted(cams, ob.kf[idx]), np.searchsorted(pts, ob.pt[idx])
+    prob = BA(ci, pj, ob.z[idx], ob.s[idx], K, b)
+    s = State(np.array([kfT[c] for c in cams]), X[pts].copy())
+    return prob, s, cams, pts, np.searchsorted(cams, held), idx
+
+
+def local_ba(kfT, X, ob, K, b, window=10, iters=10, k=2.0, fix_gauge=True, lookback=40):
+    """eq-ba-local: solve local_problem with a Huber kernel for `iters` LM iterations. Updates kfT (list of T_CW)
+    and X (map points) in place, marks observations with a whitened error above the 95 % chi-square bound (2 or 3
+    rows) as outliers, and returns (number of keyframes, points, observations, LM iterations, seconds)."""
+    import time
+    t0 = time.time()
+    prob, s, cams, pts, held, idx = local_problem(kfT, X, ob, K, b, window, fix_gauge, lookback)
+    s, h = solve(prob, s, huber(k), held, max_iter=iters)
+    for c, T in zip(cams, s.T):
+        kfT[c] = T
+    X[pts] = s.X
+    e = np.linalg.norm(prob.residual(s), axis=1)
+    dof3 = ~np.isnan(ob.z[idx, 2])
+    ob.good[idx[e > np.where(dof3, np.sqrt(7.815), np.sqrt(5.991))]] = False
+    return len(cams), len(pts), len(idx), len(h["cost"]) - 1, time.time() - t0
+
+
+def stereo_vo_ba(frames, K, b, window=10, iters=10, fix_gauge=True, rule=("ratio", 0.7), n=2000, n_local=30,
+                 max_depth=None, row_offset=None, log=None, snap=None):
+    """Chapter 10's stereo_vo with a local bundle adjustment after every keyframe (local_ba). Tracking, keyframes and
+    the map are slamkit.vo's, unchanged; window=0 runs no adjustment and reproduces vo.stereo_vo. Each keyframe
+    records its observations: the tracked map points and its new stereo points, with u_R where the stereo match
+    exists and sigma = 1.2^level. Every frame is stored relative to the keyframe current when it was tracked, and the
+    trajectory is put together at the end from the adjusted keyframes, as ORB-SLAM writes its frame trajectory.
+    With snap=k, a copy of the map (keyframe poses, points, observations) as it stands before the adjustment at the
+    k-th keyframe is returned in the statistics as "snap", for rebuilding that local problem.
+    Returns T_WC (N, 4, 4) and statistics."""
+    import copy
+    f = K[0, 0]
+    max_depth = f * b if max_depth is None else max_depth
+    M, ob, kfT = vo.LocalMap(n_local), _Obs(), []
+    ref, rel = [], []
+    st = {k: [] for k in ("inliers", "keyframe", "lost")}
+    bast = []
+    T_cw, v, n_kf, n_ref, since = np.eye(4), np.eye(4), 0, None, 0
+    for i, (imL, imR) in enumerate(frames):
+        pts, desc, oc = vo.orb_features(imL, n)
+        lost, used, n_inl = False, np.zeros(len(pts), bool), 0
+        im_g, ik = np.zeros(0, int), np.zeros(0, int)
+        if i > 0:
+            loc = M.local(n_kf)
+            T_pred = v @ T_cw
+            T, im, ik, _ = vo.track(M.X[loc], M.D[loc], pts, desc, oc, K, imL.shape, T_pred)
+            if T is None or len(im) < 30:
+                T, lost, ik = T_pred, True, np.zeros(0, int)
+            else:
+                used[ik], n_inl, im_g = True, len(im), loc[im]
+                M.D[loc[im]] = desc[ik]
+            v, T_cw = (np.eye(4) if lost else T @ inv_T(T_cw)), T
+            since += 1
+            if n_ref is None:
+                n_ref = n_inl
+        kf = i == 0 or lost or vo.need_keyframe(rule, n_inl, n_ref, since)
+        if kf:
+            if row_offset is None:
+                row_offset = vo.stereo_row_offset(imL, imR, n)
+            iL, z, d = vo.stereo(pts, desc, imL, imR, f, b, n, max_depth, row_offset)
+            new = ~used[iL]
+            Xw = (inv_T(T_cw) @ np.c_[vo.backproject(pts[iL[new]], z[new], K), np.ones(new.sum())].T).T[:, :3]
+            n_kf += 1
+            first = len(M.X)
+            M.add(Xw, desc[iL[new]], n_kf)
+            uR = np.full(len(pts), np.nan)
+            uR[iL] = pts[iL, 0] - d
+            kp = np.r_[ik, iL[new]]
+            ob.add(len(kfT), np.r_[im_g, first + np.arange(new.sum())], np.c_[pts[kp], uR[kp]], 1.2 ** oc[kp])
+            kfT.append(T_cw)
+            if snap == len(kfT):
+                snap = (list(kfT), M.X.copy(), copy.deepcopy(ob))
+            if window:
+                bast.append(local_ba(kfT, M.X, ob, K, b, window, iters, fix_gauge=fix_gauge))
+                T_cw = kfT[-1]
+            n_ref, since = None, 0
+        ref.append(len(kfT) - 1)
+        rel.append(T_cw @ inv_T(kfT[-1]))
+        for k_, x in zip(st, (n_inl, kf, lost)):
+            st[k_].append(x)
+        if log and i % 500 == 0:
+            log(f"frame {i}: {n_inl} inliers, {n_kf} keyframes, {sum(st['lost'])} lost")
+    T_wc = np.array([inv_T(R_ @ kfT[k_]) for R_, k_ in zip(rel, ref)])
+    out = {k_: np.array(x) for k_, x in st.items()}
+    out["row_offset"], out["ba"] = row_offset, np.array(bast).reshape(-1, 5)
+    if isinstance(snap, tuple):
+        out["snap"] = snap
+    return T_wc, out

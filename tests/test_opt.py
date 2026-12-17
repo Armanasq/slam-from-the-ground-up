@@ -95,3 +95,10 @@ def test_exact_false_equals_gtsam_between_jacobian():
         v = gtsam.Values(); v.insert(0, gtsam.Pose3(Ti)); v.insert(1, gtsam.Pose3(Tj))
         A, _ = f.linearize(v).jacobian()
         assert np.abs(P.T @ A[:, :6] @ P - Ji).max() < 1e-9 and np.abs(P.T @ A[:, 6:] @ P - Jj).max() < 1e-9
+
+
+def test_lm_returns_when_the_first_factorisation_is_singular():
+    # chapter 12 found solve read dx before assignment when the first LM system was singular (a zero column of J)
+    prob = opt.VectorProblem(lambda x: np.array([x[0] - 1.0, 0.0 * x[1]]), lambda x: np.array([[1.0, 0.0], [0.0, 0.0]]))
+    x, h = opt.solve(prob, np.zeros(2), method="lm")
+    assert h["singular"] and not h["converged"]
