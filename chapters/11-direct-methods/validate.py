@@ -140,7 +140,7 @@ def kitti_rel(i, j):
 def template_centers(img, n=10, size=SIZE, margin=40, stride=16):
     """n template centres, greedily by the smaller eigenvalue of the template's structure tensor, at least one
     template apart and margin + size/2 from the border."""
-    gx, gy = ft._scharr(img.astype(float))
+    gx, gy = ft.scharr(img.astype(float))
     A, B, Cc = [cv2.boxFilter(x, -1, (size, size), normalize=False) for x in (gx * gx, gx * gy, gy * gy)]
     lam = ft.min_eig(A, B, Cc)
     h = size // 2 + margin

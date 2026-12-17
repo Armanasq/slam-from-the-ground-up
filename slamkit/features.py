@@ -183,6 +183,9 @@ def _scharr(I):
     return gx, gy
 
 
+bilinear, scharr = _bilinear, _scharr     # public names for other modules and chapters
+
+
 def klt(I1, I2, pts, win=21, levels=3, iters=30, eps=0.01, guess=None):
     """Pyramidal Lucas-Kanade by Gauss-Newton on the photometric error (eq-klt-gn), with the Jacobian taken from the
     first image so the 2x2 normal matrix H is computed once per level (the inverse form; Gao and Zhang, pdf p. 198).

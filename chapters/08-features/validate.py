@@ -378,9 +378,9 @@ if __name__ == "__main__":
         p = p[(p[:, 0] > 15) & (p[:, 0] < w - 15) & (p[:, 1] > 15) & (p[:, 1] < h - 15)]
         _, lam0, _ = ft.klt(clean, clean, p, 21, 0, 1, 0.01)
         X = np.arange(-10, 11.0)
-        gx, gy = ft._scharr(clean)
+        gx, gy = ft.scharr(clean)
         U, V = p[:, :1] + np.repeat(X, 21)[None], p[:, 1:] + np.tile(X, 21)[None]
-        Gx, Gy = ft._bilinear(gx, U, V), ft._bilinear(gy, U, V)
+        Gx, Gy = ft.bilinear(gx, U, V), ft.bilinear(gy, U, V)
         Hm = np.stack([[(Gx * Gx).sum(1), (Gx * Gy).sum(1)], [(Gx * Gy).sum(1), (Gy * Gy).sum(1)]]).transpose(2, 0, 1)
         evals, evecs = np.linalg.eigh(Hm)
         weak = evecs[:, :, 0]

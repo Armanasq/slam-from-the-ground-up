@@ -20,3 +20,9 @@
 - Open: F1 stays failed as written. The owner may waive it and accept PF1, or ask for a new criterion.
 - Cost: about 15 minutes. Detectable before the run: yes, by computing the first update's sigma for tuning B's
   sigma_f by hand (120 deg prior against a 5.2 / 9.81 rad measurement gives about 28 deg).
+- Correction, 2026-12-18: the hand estimate in "Cost" used the smoke run's sigma_f (5.19 m/s^2, results.smoke.json
+  sf_B). The same formula, sqrt(sigma_f^2 + 0.2^2) / 9.81 rad against a 120 deg prior, gives 29.4 deg for 5.19, not
+  "about 28"; with the full run's sigma_f of 3.79 m/s^2 (results.json sf_B) it gives 21.8 deg, the value the chapter
+  prints. Either way the update is too weak to collapse sigma, so the cause and the status of F1 are unchanged. The
+  smoke run itself recorded 29 deg after one update (results.smoke.json f1_smin_after1), 1 deg from the trace's 28 deg
+  in "Test that found the cause"; that line is left as written.

@@ -212,6 +212,7 @@ if __name__ == "__main__":
     R.check("K1 KITTI metric equals the devkit", len(dev) == len(lo["seg"]) and rel_t < 1e-4 and rel_r < 1e-4,
             f"{len(lo['seg'])} vs {len(dev)} segments, relative difference t {rel_t:.1e}, r {rel_r:.1e}")
     R["segments"] = len(lo["seg"])
+    R["k1_rel_t"], R["k1_rel_r"] = f"{rel_t:.1e}", f"{rel_r:.1e}"
 
     # ---- K2: the vertical correction against KISS-ICP's ----
     R.check("K2 vertical correction equals KISS-ICP's", runs["kiss"]["k2_worst"] < 1e-9,
