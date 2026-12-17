@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>7&nbsp; Two-view geometry – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/18-imu/index.html" rel="next">
+<link href="../../chapters/08-features/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/09-two-view/index.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Two-view geometry</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#what-two-images-can-tell-you" id="toc-what-two-images-can-tell-you" class="nav-link active" data-scroll-target="#what-two-images-can-tell-you"><span class="header-section-number">7.1</span> What two images can tell you</a></li>
+  <li><a href="#sec-epipolar" id="toc-sec-epipolar" class="nav-link" data-scroll-target="#sec-epipolar"><span class="header-section-number">7.2</span> The epipolar constraint</a></li>
+  <li><a href="#sec-eight-point" id="toc-sec-eight-point" class="nav-link" data-scroll-target="#sec-eight-point"><span class="header-section-number">7.3</span> The eight-point algorithm, and why it normalises</a></li>
+  <li><a href="#sec-five-point" id="toc-sec-five-point" class="nav-link" data-scroll-target="#sec-five-point"><span class="header-section-number">7.4</span> Five points, through OpenCV</a></li>
+  <li><a href="#sec-ransac" id="toc-sec-ransac" class="nav-link" data-scroll-target="#sec-ransac"><span class="header-section-number">7.5</span> RANSAC</a></li>
+  <li><a href="#sec-decompose" id="toc-sec-decompose" class="nav-link" data-scroll-target="#sec-decompose"><span class="header-section-number">7.6</span> From E to a pose: four solutions and the cheirality test</a></li>
+  <li><a href="#sec-triangulation" id="toc-sec-triangulation" class="nav-link" data-scroll-target="#sec-triangulation"><span class="header-section-number">7.7</span> Triangulation and its uncertainty</a></li>
+  <li><a href="#sec-homography" id="toc-sec-homography" class="nav-link" data-scroll-target="#sec-homography"><span class="header-section-number">7.8</span> Homographies, planes and the choice between H and F</a></li>
+  <li><a href="#sec-pure-rotation" id="toc-sec-pure-rotation" class="nav-link" data-scroll-target="#sec-pure-rotation"><span class="header-section-number">7.9</span> Pure rotation: a confident, meaningless translation</a></li>
+  <li><a href="#sec-sweep" id="toc-sec-sweep" class="nav-link" data-scroll-target="#sec-sweep"><span class="header-section-number">7.10</span> Baseline and noise, interactively</a></li>
+  <li><a href="#sec-pnp" id="toc-sec-pnp" class="nav-link" data-scroll-target="#sec-pnp"><span class="header-section-number">7.11</span> PnP: the pose from known points</a></li>
+  <li><a href="#sec-lab" id="toc-sec-lab" class="nav-link" data-scroll-target="#sec-lab"><span class="header-section-number">7.12</span> The lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">7.13</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/09-two-view/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/07-cameras/index.html">Visual front end</a></li><li class="breadcrumb-item"><a href="../../chapters/09-two-view/index.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Two-view geometry</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-two-view" class="quarto-section-identifier"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: C1, C2, T3, T3c, P2. See the lab section and <code>ledger.md</code>. Each failure has a cause found by a test, and none of them is an error in the course’s geometry: C1 compared two estimators that do not compute the same thing (OpenCV returns a five-match model without refitting it), C2 misses its EuRoC limit at one gap (3.1° against 3°), T3 and T3c measure the error of KITTI’s ground-truth poses more than the triangulation (the same code on stereo pairs passes, T3b), and P2 found that OpenCV’s RANSAC ignores the global random seed.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>derive the epipolar constraint from three coplanar vectors and say what the rank and degrees of freedom of E and F mean for an estimator</li>
+<li>write Hartley’s normalised eight-point algorithm and show by its condition number why the normalisation is there</li>
+<li>choose a RANSAC sample size from a measured inlier ratio, and call OpenCV’s five-point solver in the course’s convention</li>
+<li>decompose E into its four candidate poses and pick one by the cheirality test</li>
+<li>triangulate a match, predict its depth uncertainty from the baseline, and test the prediction against a lidar</li>
+<li>tell a pure rotation from a translation before trusting a translation direction, and know which flags work</li>
+<li>refine a PnP pose by Gauss-Newton on SE(3)</li>
+</ul>
+</div>
+</div>
+<section id="what-two-images-can-tell-you" class="level2 page-columns page-full" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="what-two-images-can-tell-you"><span class="header-section-number">7.1</span> What two images can tell you</h2>
+<p>Chapter 08 ended with pairs of pixels that are claimed to show the same point. This chapter turns them into motion. From two calibrated images alone one can recover the rotation between the cameras and the direction of the translation, never its length: scaling the scene and the baseline together leaves every image unchanged. With 3D points already known, as from a stereo pair or an earlier triangulation, the pose comes back with its scale, which is the PnP problem at the end of the chapter.</p>
+<p>Every estimator here has a geometric failure that no amount of data repairs: all points on one plane, or a camera that only turned. The second one is common. A robot rotates in place, a hand-held camera pans, and the estimate that comes out looks as good as any other: most matches are inliers, the rotation is right, and the translation direction is noise. The chapter measures this on KITTI 00 and EuRoC V2_01 and tests which of the usual flags catch it.</p>
+<p>The convention is the course’s: <span class="math inline">\(T_{12}\)</span> maps points of camera 2 into camera 1, <span class="math inline">\(X_1 = R X_2 + t\)</span>. Gao writes the opposite direction, <span class="math inline">\(x_2 = R x_1 + t\)</span> with the constraint <span class="math inline">\(x_2^\top t^\wedge R x_1 = 0\)</span> <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;159)</span>, and Scaramuzza and Fraundorfer use <span class="math inline">\(T_{k,k-1}\)</span> with <span class="math inline">\(\tilde p'^\top E \tilde p = 0\)</span> <span class="citation" data-cites="scaramuzza2011vo">(<a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011</a>, pdf p.&nbsp;8)</span>. The structure is the same in all three; only which image sits on the left changes. OpenCV puts its second argument on the left, so the course calls it with the images swapped.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-epipolar" class="level2 page-columns page-full" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="sec-epipolar"><span class="header-section-number">7.2</span> The epipolar constraint</h2>
+<p>Take a match: normalised image coordinates <span class="math inline">\(x_1\)</span> and <span class="math inline">\(x_2\)</span> (pixels with <span class="math inline">\(K\)</span> removed, chapter 07) and their homogeneous forms <span class="math inline">\(\tilde x_i = (x_i, 1)\)</span>. In the frame of camera 1, three vectors are known up to scale:</p>
+<ul>
+<li>the ray to the point from camera 1, along <span class="math inline">\(\tilde x_1\)</span></li>
+<li>the ray to the point from camera 2, along <span class="math inline">\(R\,\tilde x_2\)</span> (camera 2’s ray rotated into camera 1)</li>
+<li>the baseline from camera 1 to camera 2, <span class="math inline">\(t\)</span></li>
+</ul>
+<p>The two rays meet at the point and both cameras sit on the baseline, so the three vectors lie in one plane, the epipolar plane. Three vectors are coplanar exactly when their triple product is zero:</p>
+<p><span id="eq-epipolar"><span class="math display">\[
+\tilde x_1 \cdot \big(t \times R\,\tilde x_2\big) = 0
+\quad\Longleftrightarrow\quad
+\tilde x_1^\top E\, \tilde x_2 = 0,\qquad E = [t]_\times R .
+\tag{7.1}\]</span></span></p>
+<p>With pixels <span class="math inline">\(\tilde u_i = K_i \tilde x_i\)</span> the same constraint reads</p>
+<p><span id="eq-fundamental"><span class="math display">\[
+\tilde u_1^\top F\, \tilde u_2 = 0,\qquad F = K_1^{-\top} E\, K_2^{-1}.
+\tag{7.2}\]</span></span></p>
+<p>Each match gives one scalar equation, linear in the entries of <span class="math inline">\(E\)</span> or <span class="math inline">\(F\)</span>. Geometrically, <span class="math inline">\(F\tilde u_2\)</span> is the line in image 1 on which the match must lie, and the distance of <span class="math inline">\(u_1\)</span> from it is the residual chapter 08 used to label matches.</p>
+<p>Two properties of <span class="math inline">\(E\)</span> decide how it can be estimated. <span class="math inline">\([t]_\times\)</span> has rank 2 (it sends <span class="math inline">\(t\)</span> to zero), so <span class="math inline">\(E\)</span> has rank 2. Its singular values follow from</p>
+<p><span id="eq-e-svd"><span class="math display">\[
+E E^\top = [t]_\times R R^\top [t]_\times^\top = \|t\|^2 I - t\,t^\top ,
+\tag{7.3}\]</span></span></p>
+<p>whose eigenvalues are <span class="math inline">\(\|t\|^2\)</span> twice (any direction across <span class="math inline">\(t\)</span>) and <span class="math inline">\(0\)</span> (along <span class="math inline">\(t\)</span>). So the singular values of an essential matrix are <span class="math inline">\((\sigma, \sigma, 0)\)</span> <span class="citation" data-cites="gao2021slam scaramuzza2011vo">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;160; <a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011</a>, pdf p.&nbsp;8)</span>. Counting freedom: <span class="math inline">\(R\)</span> has 3, <span class="math inline">\(t\)</span> has 3, and the overall scale of <span class="math inline">\(E\)</span> is not observable, so <span class="math inline">\(E\)</span> has 5. <span class="math inline">\(F\)</span> has 9 entries, less one for scale and one for <span class="math inline">\(\det F = 0\)</span>: 7. A linear solver that treats the 9 entries as free needs 8 matches and ignores both constraints; a solver that uses them needs 5 matches for <span class="math inline">\(E\)</span> and 7 for <span class="math inline">\(F\)</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-eight-point" class="level2 page-columns page-full" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="sec-eight-point"><span class="header-section-number">7.3</span> The eight-point algorithm, and why it normalises</h2>
+<p>Write <span class="math inline">\(F\)</span> row by row as a 9-vector <span class="math inline">\(f\)</span>. One match gives one row of a design matrix,</p>
+<p><span id="eq-eight-row"><span class="math display">\[
+a_i^\top = \tilde u_{1,i}^\top \otimes \tilde u_{2,i}^\top
+= (u_1 u_2,\ u_1 v_2,\ u_1,\ v_1 u_2,\ v_1 v_2,\ v_1,\ u_2,\ v_2,\ 1),
+\qquad A f = 0 ,
+\tag{7.4}\]</span></span></p>
+<p>and with eight or more matches <span class="math inline">\(f\)</span> is the right singular vector of <span class="math inline">\(A\)</span> for its smallest singular value. The solution is generally of rank 3, so the smallest singular value of <span class="math inline">\(F\)</span> is then set to zero, which is the nearest rank-2 matrix in the Frobenius norm:</p>
+<p><span id="eq-eight-point"><span class="math display">\[
+F = U\,\mathrm{diag}(s_1, s_2, s_3)\,V^\top \;\rightarrow\; U\,\mathrm{diag}(s_1, s_2, 0)\,V^\top .
+\tag{7.5}\]</span></span></p>
+<p>For <span class="math inline">\(E\)</span> from normalised coordinates the two remaining singular values are also made equal,</p>
+<p><span id="eq-e-project"><span class="math display">\[
+E \;\rightarrow\; U\,\mathrm{diag}(1, 1, 0)\,V^\top ,
+\tag{7.6}\]</span></span></p>
+<p>as Gao and Scaramuzza and Fraundorfer both do <span class="citation" data-cites="gao2021slam scaramuzza2011vo">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;162; <a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011</a>, pdf p.&nbsp;8)</span>. <a href="#sec-decompose" class="quarto-xref"><span>Section 7.6</span></a> shows a case on the course data where this projection, applied to a least-squares refit, threw the consensus away.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-hartley1997defense" class="csl-entry" role="listitem">
+Hartley, Richard I. 1997. <span>‘In Defense of the Eight-Point Algorithm’</span>. <em>IEEE Transactions on Pattern Analysis and Machine Intelligence</em> 19 (6): 580–93.
+</div></div><p>Hartley’s point is about the numbers in <span class="math inline">\(A\)</span> <span class="citation" data-cites="hartley1997defense">(<a href="../../references.html#ref-hartley1997defense" role="doc-biblioref">Hartley 1997</a>, pdf pp.&nbsp;3-4)</span>. In pixels, the first entries of a row are products of two coordinates of several hundred pixels and the last is 1, so the columns of <span class="math inline">\(A\)</span> differ in size by about <span class="math inline">\(10^5\)</span>, and <span class="math inline">\(A^\top A\)</span> by the square of that. His remedy is a similarity per image that moves the centroid of the points to the origin and scales their mean distance from it to <span class="math inline">\(\sqrt 2\)</span> <span class="citation" data-cites="hartley1997defense">(<a href="../../references.html#ref-hartley1997defense" role="doc-biblioref">Hartley 1997</a>, pdf p.&nbsp;4)</span>:</p>
+<p><span id="eq-hartley-T"><span class="math display">\[
+T = \begin{pmatrix} s &amp; 0 &amp; -s c_u\\ 0 &amp; s &amp; -s c_v\\ 0 &amp; 0 &amp; 1\end{pmatrix},
+\qquad s = \frac{\sqrt 2}{\operatorname{mean}_i \|u_i - c\|},
+\tag{7.7}\]</span></span></p>
+<p>solve for <span class="math inline">\(\hat F\)</span> on the transformed points, then undo it with <span class="math inline">\(F = T_1^\top \hat F\, T_2\)</span>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/twoview.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> eight_point(x1, x2, normalise<span class="op">=</span><span class="va">True</span>, essential<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-eight-point: F (or E for normalised coordinates with essential=True) with x1~^T F x2~ = 0 from N &gt;= 8</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    matches. normalise applies hartley_T to each image first. The smallest singular value is set to zero (rank 2);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">    for E the two others are then set equal (eq-e-project). Returned with unit Frobenius norm."""</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    T1, T2 <span class="op">=</span> (hartley_T(x1), hartley_T(x2)) <span class="cf">if</span> normalise <span class="cf">else</span> (np.eye(<span class="dv">3</span>), np.eye(<span class="dv">3</span>))</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    y1, y2 <span class="op">=</span> (_h(x1) <span class="op">@</span> T1.T)[:, :<span class="dv">2</span>], (_h(x2) <span class="op">@</span> T2.T)[:, :<span class="dv">2</span>]</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> np.linalg.svd(design_matrix(y1, y2))[<span class="dv">2</span>][<span class="op">-</span><span class="dv">1</span>].reshape(<span class="dv">3</span>, <span class="dv">3</span>)       <span class="co"># null vector of A</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> T1.T <span class="op">@</span> F <span class="op">@</span> T2                                                    <span class="co"># undo the normalisation</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    U, s, Vt <span class="op">=</span> np.linalg.svd(F)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="fl">0.0</span>]) <span class="cf">if</span> essential <span class="cf">else</span> np.array([s[<span class="dv">0</span>], s[<span class="dv">1</span>], <span class="fl">0.0</span>])</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> U <span class="op">@</span> np.diag(s) <span class="op">@</span> Vt</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> F <span class="op">/</span> np.linalg.norm(F)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="a-bound-on-the-condition-number-worked-for-these-images" class="level3">
+<h3 class="anchored" data-anchor-id="a-bound-on-the-condition-number-worked-for-these-images">A bound on the condition number, worked for these images</h3>
+<p>Hartley argues about the ratio <span class="math inline">\(\kappa = d_1/d_8\)</span> of the largest to the eighth singular value of <span class="math inline">\(A^\top A\)</span> (the ninth is near zero by construction). A lower bound follows from two facts. The largest eigenvalue of a symmetric matrix is at least its largest diagonal entry. And by Cauchy’s interlacing theorem the second-smallest eigenvalue of <span class="math inline">\(A^\top A\)</span> is at most the larger eigenvalue of any 2 × 2 principal block, which is at most the block’s trace. The block of the last two columns of <a href="#eq-eight-row" class="quarto-xref">Equation&nbsp;<span>7.4</span></a> holds <span class="math inline">\(\sum v_2^2\)</span>, <span class="math inline">\(\sum v_2\)</span> and <span class="math inline">\(N\)</span>, so</p>
+<p><span id="eq-kappa-bound"><span class="math display">\[
+\kappa \;\ge\; \frac{\max_j (A^\top A)_{jj}}{\sum_i v_{2,i}^2 + N} .
+\tag{7.8}\]</span></span></p>
+<p>For KITTI (<span class="math inline">\(1241 \times 376\)</span> pixels, principal point near <span class="math inline">\((607, 185)\)</span>) the first diagonal entry is about <span class="math inline">\(N \cdot 600^4\)</span> and the denominator about <span class="math inline">\(N \cdot 200^2\)</span>, so <span class="math inline">\(\kappa \gtrsim 10^{6}\)</span> before any noise enters. On every real pair of the lab the bound holds (check H1): the median <span class="math inline">\(\kappa\)</span> in pixels is 2e+12, the bound 4e+06, and after normalisation <span class="math inline">\(\kappa\)</span> drops to 6e+04 (check H2: the drop exceeds <span class="math inline">\(10^4\)</span> on every pair). The bound is loose, but it needs nothing beyond the image size.</p>
+<p>What does the condition number cost? In double precision the unnormalised solver still returns an answer, and on short KITTI baselines it is nearly as good: on the same inliers the median translation-direction error at gap 1 is 1.0° without and 0.8° with normalisation. At gap 16 the rotation error is 0.575° against 0.190°, and on EuRoC at gap 16 the direction error is 4.6° against 3.2° (<a href="#fig-hartley" class="quarto-xref">Figure&nbsp;<span>7.1</span></a>). The median distance of the inliers from their epipolar lines is 0.21 px without and 0.17 px with normalisation on KITTI. Normalisation costs a few lines and never made an estimate worse in the median; keep it.</p>
+<div id="fig-hartley" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-hartley-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/hartley.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-hartley-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.1: Left: condition number <span class="math inline">\(\kappa = d_1/d_8\)</span> of the eight-point design matrix in pixel coordinates against the same after Hartley’s normalisation, one marker per image pair. Right: translation-direction error against ground truth with normalisation (horizontal) and without (vertical), the same inliers; points above the dashed line are pairs where normalising helped.
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="sec-five-point" class="level2 page-columns page-full" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="sec-five-point"><span class="header-section-number">7.4</span> Five points, through OpenCV</h2>
+<p>The eight-point solver ignores what it knows about <span class="math inline">\(E\)</span>. Nistér’s solver uses all of it: five matches and the cubic constraints on <span class="math inline">\(E\)</span> reduce to a polynomial of degree ten, so a minimal sample yields up to ten solutions, which the other matches then rank <span class="citation" data-cites="nister2003efficient">(<a href="../../references.html#ref-nister2003efficient" role="doc-biblioref">Nistér 2003</a>, pdf p.&nbsp;1)</span>. The course does not reimplement it; OpenCV’s <code>findEssentialMat</code> wraps a five-point solver in RANSAC.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-nister2003efficient" class="csl-entry" role="listitem">
+Nistér, David. 2003. <span>‘An Efficient Solution to the Five-Point Relative Pose Problem’</span>. <em>IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</em>.
+</div></div><p>Nistér names the reason to prefer it: in the calibrated setting, points on one plane cause at most a two-fold ambiguity, while the uncalibrated methods fail on them <span class="citation" data-cites="nister2003efficient">(<a href="../../references.html#ref-nister2003efficient" role="doc-biblioref">Nistér 2003</a>, pdf p.&nbsp;2)</span>. The failure of the eight-point solver on a plane can be derived in two lines. If every match satisfies <span class="math inline">\(\tilde x_1 \simeq H \tilde x_2\)</span> for one homography <span class="math inline">\(H\)</span>, then <span class="math inline">\(\tilde x_1^\top E \tilde x_2 = \tilde x_2^\top H^\top E\, \tilde x_2\)</span>, which vanishes for every <span class="math inline">\(\tilde x_2\)</span> exactly when <span class="math inline">\(H^\top E\)</span> is skew-symmetric. So <span class="math inline">\(E = H^{-\top} S\)</span> satisfies all the plane’s matches for every skew-symmetric <span class="math inline">\(S\)</span>: a three-dimensional family, and the design matrix has rank 6 instead of 8. On exact matches of a synthetic plane the lab measures <span class="math inline">\(\sigma_7/\sigma_1 =\)</span> 3e-17 and <span class="math inline">\(\sigma_6/\sigma_1 =\)</span> 2e-03 (check S2). The eight-point solution picks an arbitrary member of the family, with a rotation error of 18° and a direction error of 82°, and puts 79 of 80 points in front of both cameras: a wrong answer that passes the cheirality test. OpenCV’s five-point RANSAC on the same matches is exact.</p>
+<p>In the course’s convention the call swaps the images, because OpenCV’s constraint has its second argument on the left:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>E, mask <span class="op">=</span> cv2.findEssentialMat(x2, x1, np.eye(<span class="dv">3</span>), cv2.RANSAC, <span class="fl">0.999</span>, <span class="fl">1.0</span> <span class="op">/</span> f)   <span class="co"># normalised coordinates</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>_, R, t, _ <span class="op">=</span> cv2.recoverPose(E, x2, x1, np.eye(<span class="dv">3</span>), mask<span class="op">=</span>mask)                    <span class="co"># T_12 = (R, t)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>One property of OpenCV’s result was found by the lab rather than read in its documentation. The returned <span class="math inline">\(E\)</span> fits exactly five distinct matches to <span class="math inline">\(10^{-9}\)</span> px on every one of the 178 real pairs (check C1b): it is the model of the best minimal sample, not a refit to all the inliers. The course’s RANSAC refits its eight-point solution to the inliers at the end. The two therefore differ by roughly the error of a five-match solution, which is why the comparison C1 fails (<a href="#sec-lab" class="quarto-xref"><span>Section 7.12</span></a>).</p>
+</section>
+<section id="sec-ransac" class="level2 page-columns page-full" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="sec-ransac"><span class="header-section-number">7.5</span> RANSAC</h2>
+<p>Fischler and Bolles’ idea is to fit a model to a random minimal sample, count the matches it explains, and keep the best. If a fraction <span class="math inline">\(w\)</span> of the matches are inliers, a sample of <span class="math inline">\(s\)</span> matches is all inliers with probability <span class="math inline">\(w^s\)</span>. All of <span class="math inline">\(k\)</span> samples fail with probability <span class="math inline">\((1-w^s)^k\)</span>; setting that to <span class="math inline">\(1-p\)</span> gives</p>
+<p><span id="eq-ransac-k"><span class="math display">\[
+k = \frac{\log(1-p)}{\log(1-w^s)} .
+\tag{7.9}\]</span></span></p>
+<p>Their printed example, <span class="math inline">\(w = 0.5\)</span>, <span class="math inline">\(s = 4\)</span> and <span class="math inline">\(p = 0.9\)</span>, gives <span class="math inline">\(k = 35.7\)</span> <span class="citation" data-cites="fischler1981ransac">(<a href="../../references.html#ref-fischler1981ransac" role="doc-biblioref">Fischler and Bolles 1981</a>, pdf p.&nbsp;4)</span>, and the course’s function returns the same (check R1). One numerical detail matters: for small <span class="math inline">\(w\)</span>, <span class="math inline">\(w^s\)</span> falls below <span class="math inline">\(10^{-16}\)</span>, <code>1 - w**s</code> rounds to exactly 1 and the logarithm returns 0. The first smoke run crashed on exactly this (ledger.md); <code>log1p</code> keeps the digits.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-fischler1981ransac" class="csl-entry" role="listitem">
+Fischler, Martin A., and Robert C. Bolles. 1981. <span>‘Random Sample Consensus: A Paradigm for Model Fitting with Applications to Image Analysis and Automated Cartography’</span>. <em>Communications of the <span>ACM</span></em> 24 (6): 381–95.
+</div></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/twoview.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>    ws <span class="op">=</span> w <span class="op">**</span> s</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ws <span class="op">&gt;=</span> <span class="dv">1</span>:</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="fl">1.0</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ws <span class="op">&lt;=</span> <span class="dv">0</span>:</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.inf</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.log(<span class="dv">1</span> <span class="op">-</span> p) <span class="op">/</span> np.log1p(<span class="op">-</span>ws)        <span class="co"># log1p: for w^s below 1e-16, 1 - w^s rounds to 1 and log gives 0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Gao writes that with dozens or hundreds of matches it is often not helpful to go from eight points to five <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;161)</span>. Chapter 08 measured the inlier ratios to plug in, and the answer depends on which ratio applies (<a href="#tbl-ransac" class="quarto-xref">Table&nbsp;<span>7.1</span></a>, <a href="#fig-ransac" class="quarto-xref">Figure&nbsp;<span>7.2</span></a>). After SIFT’s ratio test the matches are clean, and five or eight points make no practical difference. On raw nearest-neighbour candidates the eight-point sample needs many times as many draws.</p>
+<div class="no-row-height column-margin column-container"></div><div id="tbl-ransac" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-ransac-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;7.1: RANSAC samples for <span class="math inline">\(p = 0.99\)</span> at the inlier ratios measured in chapter 08 against ground truth. <span class="math inline">\(s = 3\)</span> is P3P, <span class="math inline">\(s = 5\)</span> the five-point solver, <span class="math inline">\(s = 8\)</span> the eight-point solver.
+</figcaption>
+<div aria-describedby="tbl-ransac-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">matches (chapter 08)</th>
+<th style="text-align: right;">inlier ratio <span class="math inline">\(w\)</span> (%)</th>
+<th style="text-align: right;"><span class="math inline">\(k\)</span>, <span class="math inline">\(s = 3\)</span></th>
+<th style="text-align: right;"><span class="math inline">\(k\)</span>, <span class="math inline">\(s = 5\)</span></th>
+<th style="text-align: right;"><span class="math inline">\(k\)</span>, <span class="math inline">\(s = 8\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">ORB nearest neighbours, KITTI</td>
+<td style="text-align: right;"><p>66</p></td>
+<td style="text-align: right;"><p>14</p></td>
+<td style="text-align: right;"><p>35</p></td>
+<td style="text-align: right;"><p>126</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">SIFT nearest neighbours, KITTI</td>
+<td style="text-align: right;"><p>46</p></td>
+<td style="text-align: right;"><p>45</p></td>
+<td style="text-align: right;"><p>222</p></td>
+<td style="text-align: right;"><p>2295</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">SIFT after the ratio test, KITTI gap 1</td>
+<td style="text-align: right;"><p>95</p></td>
+<td style="text-align: right;"><p>3</p></td>
+<td style="text-align: right;"><p>4</p></td>
+<td style="text-align: right;"><p>5</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">SIFT after the ratio test, EuRoC gap 16</td>
+<td style="text-align: right;"><p>90</p></td>
+<td style="text-align: right;"><p>4</p></td>
+<td style="text-align: right;"><p>6</p></td>
+<td style="text-align: right;"><p>9</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<div id="fig-ransac" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ransac-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/ransac.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ransac-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.2: Samples needed for <span class="math inline">\(p = 0.99\)</span> against the inlier ratio for minimal samples of 3, 5 and 8 matches (line styles), with chapter 08’s measured ratios as vertical lines. Above about 90 % the sample size hardly matters; at 50 % the eight-point sample costs eight times the five-point one.
+</figcaption>
+</figure>
+</div>
+<p>Inside the lab the inlier ratio falls with the baseline, and the adaptive count follows it: the course’s RANSAC (eight-match samples, <span class="math inline">\(p = 0.999\)</span>) draws a median of 32 samples at KITTI gap 1 (91 % inliers) and 8180 at gap 16 (44 %). The course’s inlier test is the larger of the two point-to-line distances within 1 px. OpenCV thresholds a Sampson-type distance instead, which on the same match is smaller by up to about <span class="math inline">\(\sqrt 2\)</span>, so at the same nominal threshold OpenCV keeps more matches, and on some wide EuRoC pairs far more (ledger.md, smoke run 2).</p>
+</section>
+<section id="sec-decompose" class="level2 page-columns page-full" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="sec-decompose"><span class="header-section-number">7.6</span> From E to a pose: four solutions and the cheirality test</h2>
+<p>With <span class="math inline">\(E = U\,\mathrm{diag}(1,1,0)\,V^\top\)</span> (both orthogonal factors chosen with determinant <span class="math inline">\(+1\)</span>, which is free because <span class="math inline">\(E\)</span> is defined up to sign) and</p>
+<p><span id="eq-e-decomp"><span class="math display">\[
+W = \begin{pmatrix} 0 &amp; -1 &amp; 0\\ 1 &amp; 0 &amp; 0\\ 0 &amp; 0 &amp; 1 \end{pmatrix},
+\qquad R \in \{U W V^\top,\ U W^\top V^\top\},\qquad t = \pm u_3 ,
+\tag{7.10}\]</span></span></p>
+<p>there are four candidate poses <span class="citation" data-cites="gao2021slam scaramuzza2011vo">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;161-162; <a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011</a>, pdf p.&nbsp;8)</span>. They differ by turning camera 2 half way around the baseline and by flipping the baseline. Only one puts the triangulated points in front of both cameras, so the test is to triangulate the matches under each candidate and keep the one with most positive depths. On exact synthetic data the in-front counts are 0, 0, 60, 0 for the four candidates (check S1).</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/twoview.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> decompose_essential(E):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-e-decomp: the four (R, t) with E ~ [t]x R, |t| = 1: R in {U W V^T, U W^T V^T}, t = +-u3."""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    U, _, Vt <span class="op">=</span> np.linalg.svd(E)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    U, Vt <span class="op">=</span> U <span class="op">*</span> np.linalg.det(U), Vt <span class="op">*</span> np.linalg.det(Vt)                 <span class="co"># proper rotations; E is defined up to sign</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> U[:, <span class="dv">2</span>]</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [(U <span class="op">@</span> W <span class="op">@</span> Vt, t), (U <span class="op">@</span> W <span class="op">@</span> Vt, <span class="op">-</span>t), (U <span class="op">@</span> W.T <span class="op">@</span> Vt, t), (U <span class="op">@</span> W.T <span class="op">@</span> Vt, <span class="op">-</span>t)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The projection <a href="#eq-e-project" class="quarto-xref">Equation&nbsp;<span>7.6</span></a> looks harmless, and in most pairs it is. On KITTI’s rectified stereo pairs it was not. The eight-point refit to several hundred inliers left them about a tenth of a pixel from their epipolar lines as a rank-2 matrix. Setting its two singular values equal, which changed them by less than half a percent, moved the same matches beyond the 1 px threshold, and the “refined” model kept fewer than ten of the inliers its sample had found (ledger.md, full run 2). Why so small a change costs so much on this geometry is not yet explained. The library now keeps the refit only when it keeps at least as many inliers as the best sample, and a regression test holds it to that.</p>
+</section>
+<section id="sec-triangulation" class="level2 page-columns page-full" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="sec-triangulation"><span class="header-section-number">7.7</span> Triangulation and its uncertainty</h2>
+<p>Given the pose, each match fixes a point. The linear method writes both projections, <span class="math inline">\(\tilde x_1 \simeq P_1 X\)</span> and <span class="math inline">\(\tilde x_2 \simeq P_2 X\)</span> with <span class="math inline">\(P_1 = [I \mid 0]\)</span> and <span class="math inline">\(P_2 = [R^\top \mid -R^\top t]\)</span>, as four linear equations in the homogeneous point, from the cross product of each image point with its projection <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;168-169)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-tri-linear"><span class="math display">\[
+\begin{pmatrix} x_1 P_1^{3\top} - P_1^{1\top}\\ y_1 P_1^{3\top} - P_1^{2\top}\\
+x_2 P_2^{3\top} - P_2^{1\top}\\ y_2 P_2^{3\top} - P_2^{2\top}\end{pmatrix} \tilde X = 0 ,
+\tag{7.11}\]</span></span></p>
+<p>solved by the null vector, as for <span class="math inline">\(F\)</span>. The midpoint method instead finds the closest points of the two rays, <span class="math inline">\(s_1 \tilde x_1\)</span> and <span class="math inline">\(t + s_2 R \tilde x_2\)</span>, and returns the point half way between them:</p>
+<p><span id="eq-tri-mid"><span class="math display">\[
+\min_{s_1, s_2} \big\| s_1 \tilde x_1 - (t + s_2 R\, \tilde x_2) \big\|^2 .
+\tag{7.12}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/twoview.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> triangulate_linear(T12, x1, x2):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-tri-linear: points in camera 1 from normalised coordinates, by the null vector of the 4 x 4 DLT system</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">    of P1 = [I | 0] and P2 = [R^T | -R^T t] (camera 2 sees X_2 = R^T (X_1 - t))."""</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    R, t <span class="op">=</span> T12[:<span class="dv">3</span>, :<span class="dv">3</span>], T12[:<span class="dv">3</span>, <span class="dv">3</span>]</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    P1, P2 <span class="op">=</span> np.eye(<span class="dv">3</span>, <span class="dv">4</span>), np.c_[R.T, <span class="op">-</span>R.T <span class="op">@</span> t]</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.stack([x1[:, :<span class="dv">1</span>] <span class="op">*</span> P1[<span class="dv">2</span>] <span class="op">-</span> P1[<span class="dv">0</span>], x1[:, <span class="dv">1</span>:] <span class="op">*</span> P1[<span class="dv">2</span>] <span class="op">-</span> P1[<span class="dv">1</span>],</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>                  x2[:, :<span class="dv">1</span>] <span class="op">*</span> P2[<span class="dv">2</span>] <span class="op">-</span> P2[<span class="dv">0</span>], x2[:, <span class="dv">1</span>:] <span class="op">*</span> P2[<span class="dv">2</span>] <span class="op">-</span> P2[<span class="dv">1</span>]], <span class="dv">1</span>)   <span class="co"># (N, 4, 4)</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.linalg.svd(A)[<span class="dv">2</span>][:, <span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X[:, :<span class="dv">3</span>] <span class="op">/</span> X[:, <span class="dv">3</span>:]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Both are exact on exact data, and the linear one equals <code>cv2.triangulatePoints</code> on real matches (check T1). The midpoint method once lost <span class="math inline">\(5 \times 10^{-10}\)</span> of the depth in a unit test: the 2 × 2 normal equations of <a href="#eq-tri-mid" class="quarto-xref">Equation&nbsp;<span>7.12</span></a> square the condition number of nearly parallel rays, and the function now solves the least-squares problem by QR (ledger.md).</p>
+<p>Gao calls the trade-off between baseline and accuracy the contradiction of triangulation: a larger translation makes the depth more precise but the images less alike <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;170)</span>. It has a size. Let <span class="math inline">\(b_\perp\)</span> be the part of the baseline across the ray to the point, at depth <span class="math inline">\(z\)</span>. The two rays meet at the parallax angle <span class="math inline">\(\theta \approx b_\perp/z\)</span>. A pixel error of <span class="math inline">\(\sigma_{\text{px}}\)</span> per axis turns a ray by <span class="math inline">\(\sigma_{\text{px}}/f\)</span>; with independent errors in two images the angle between the rays varies by <span class="math inline">\(\sqrt 2\,\sigma_{\text{px}}/f\)</span>. Since <span class="math inline">\(z \approx b_\perp/\theta\)</span>, <span class="math inline">\(|\mathrm dz| = (z^2/b_\perp)\,|\mathrm d\theta|\)</span>, and</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-tri-sigma"><span class="math display">\[
+\sigma_z \approx \frac{\sqrt 2\, z^2\, \sigma_{\text{px}}}{f\, b_\perp} .
+\tag{7.13}\]</span></span></p>
+<p>Depth error grows with the square of the depth and falls only linearly with the baseline. A Monte Carlo of 4000 triangulations of one point at 20 m with a sideways baseline of 0.5 m and 0.5 px noise gives 1.007 times the prediction of 0.79 m (check T2).</p>
+<p>On real data the lab triangulates the course’s inliers with the ground-truth pose and compares each depth with the Velodyne point that projects within 1 px (chapter 07’s association). The pixel noise in <a href="#eq-tri-sigma" class="quarto-xref">Equation&nbsp;<span>7.13</span></a> is the RMS Sampson residual of the pair’s own inliers, a median of 0.22 px, so no lidar input enters the prediction. On KITTI’s stereo pairs, whose pose is the calibration, the measured spread is 0.77 to 1.32 times the prediction across seven bins of predicted sigma, with a log-log slope of 0.90 (check T3b, 1202 points). The formula holds.</p>
+<p>On temporal pairs it does not: the ratios run from 0.89 to 3.20, highest where the predicted sigma is smallest, with a slope of 0.78 (check T3, <a href="#fig-triangulation" class="quarto-xref">Figure&nbsp;<span>7.3</span></a>). A test found the cause in the reference, not in the triangulation: the median ratio of triangulated to lidar depth differs from 1 by a different amount on each pair, as an error in the length of KITTI’s ground-truth baseline would make it (ledger.md, smoke run 3). A pose error of that kind lies along the epipolar lines, so chapter 08’s trust test, which measures the error across them, cannot see it; restricted to pairs that pass that test the ratios are still 0.82 to 2.44 (check T3c). The lesson for SLAM: an error in the baseline’s length scales every depth of the pair by the same factor, and for near points that bias is larger than what the pixel noise does.</p>
+<div id="fig-triangulation" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-triangulation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/triangulation.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-triangulation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.3: Robust spread (1.4826 × MAD) of the triangulated depth error against the Velodyne, against the spread predicted by <a href="#eq-tri-sigma" class="quarto-xref">Equation&nbsp;<span>7.13</span></a>, on KITTI temporal pairs at gaps 1, 2 and 4 with the ground-truth pose. Numbers are points per bin. The dashed line is agreement; the excess on the left comes from the ground-truth baseline error, not from the formula, which the same code meets on stereo pairs (check T3b).
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-homography" class="level2 page-columns page-full" data-number="7.8">
+<h2 data-number="7.8" class="anchored" data-anchor-id="sec-homography"><span class="header-section-number">7.8</span> Homographies, planes and the choice between H and F</h2>
+<p>When every point lies on a plane <span class="math inline">\(n^\top X_2 = d\)</span> in camera 2’s frame, <span class="math inline">\(X_1 = R X_2 + t = (R + t\, n^\top/d)\, X_2\)</span>, so the images are related by a homography,</p>
+<p><span id="eq-homography"><span class="math display">\[
+\tilde u_1 \simeq K_1 \Big(R + \frac{t\, n^\top}{d}\Big) K_2^{-1}\, \tilde u_2 ,
+\tag{7.14}\]</span></span></p>
+<p>and with <span class="math inline">\(t = 0\)</span> the same holds for any scene with <span class="math inline">\(H = K_1 R K_2^{-1}\)</span>. Both cases are the degenerate ones of <a href="#sec-five-point" class="quarto-xref"><span>Section 7.4</span></a>, and Gao’s advice is to estimate <span class="math inline">\(F\)</span> and <span class="math inline">\(H\)</span> together and keep the one with the smaller reprojection error <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;164)</span>. ORB-SLAM makes that a score. For each model <span class="math inline">\(M\)</span> it sums, over both images and all matches, <span class="math inline">\(\rho_M(d^2) = \Gamma - d^2\)</span> when the squared error (in units of a 1 px standard deviation) is below a <span class="math inline">\(\chi^2\)</span> threshold, <span class="math inline">\(T_H = 5.99\)</span> for the two-dimensional transfer error of <span class="math inline">\(H\)</span> and <span class="math inline">\(T_F = 3.84\)</span> for the one-dimensional distance to an epipolar line, with <span class="math inline">\(\Gamma = T_H\)</span> for both <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015</a>, pdf p.&nbsp;6)</span>. It then forms</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-rh"><span class="math display">\[
+R_H = \frac{S_H}{S_H + S_F}
+\tag{7.15}\]</span></span></p>
+<p>and selects the homography if <span class="math inline">\(R_H &gt; 0.45\)</span> <span class="citation" data-cites="murartal2015orbslam">(<a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">Mur-Artal et al. 2015</a>, pdf p.&nbsp;7)</span>. The ORB-SLAM3 code uses a different threshold, <code>RH &gt; 0.50</code>, with a comment that gives the range 0.40 to 0.45 <span class="citation" data-cites="orbslam3code">(<a href="../../references.html#ref-orbslam3code" role="doc-biblioref">Campos et al. 2021</a>, <code>src/TwoViewReconstruction.cc</code>, line 119)</span>. The paper and its successor’s code disagree, and the difference matters, as the next derivation shows.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
+Mur-Artal, Raúl, J. M. M. Montiel, and Juan D. Tardós. 2015. <span>‘<span>ORB-SLAM</span>: A Versatile and Accurate Monocular <span>SLAM</span> System’</span>. <em>IEEE Transactions on Robotics</em> 31 (5).
+</div><div id="ref-orbslam3code" class="csl-entry" role="listitem">
+Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, and Juan D. Tardós. 2021. <em><span>ORB-SLAM3</span> V1.0 Source Code, Commit 4452a3c</em>. <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a>.
+</div></div><section id="what-r_h-does-on-a-pure-rotation" class="level3">
+<h3 class="anchored" data-anchor-id="what-r_h-does-on-a-pure-rotation">What <span class="math inline">\(R_H\)</span> does on a pure rotation</h3>
+<p>Suppose the camera only rotated and each pixel has Gaussian noise <span class="math inline">\(\sigma\)</span> per axis. Both models fit. The transfer error of <span class="math inline">\(H\)</span> is the difference of two noisy points in two axes, so its expected square is <span class="math inline">\(4\sigma^2\)</span>; the distance to the epipolar line is one axis of the same difference, <span class="math inline">\(2\sigma^2\)</span>. Ignoring the truncation at the thresholds, each match contributes <span class="math inline">\(2(\Gamma - 4\sigma^2)\)</span> to <span class="math inline">\(S_H\)</span> and <span class="math inline">\(2(\Gamma - 2\sigma^2)\)</span> to <span class="math inline">\(S_F\)</span>, so</p>
+<p><span id="eq-rh-rot"><span class="math display">\[
+R_H \approx \frac{\Gamma - 4\sigma^2}{2\Gamma - 6\sigma^2} &lt; \frac 1 2 \quad\text{for every } \sigma &gt; 0 .
+\tag{7.16}\]</span></span></p>
+<p>The code’s threshold of 0.50 can therefore not select <span class="math inline">\(H\)</span> on a pure rotation in this model; the paper’s 0.45 does so while <span class="math inline">\(0.1\,\Gamma &gt; 1.3\,\sigma^2\)</span>, that is for <span class="math inline">\(\sigma\)</span> below about 0.68 px. With the truncation, a Monte Carlo (<code>rh_pure_rotation</code>) gives <span class="math inline">\(R_H =\)</span> 0.477 at 0.5 px and 0.409 at 1 px, and puts the crossing of 0.45 at 0.73 px. SIFT’s residual on KITTI (0.22 px) is well below that, so the paper’s rule can flag a pure rotation there and the code’s rule cannot. On a synthesised pure rotation (below) the measured <span class="math inline">\(R_H\)</span> is 0.499 against 0.499 predicted from its measured pixel noise of 0.11 px (check P3). On KITTI pairs with baselines of 2.5 m and more, <span class="math inline">\(R_H\)</span> stays below 0.45 on 98 % of them (check M1), so the paper’s threshold does not raise false alarms on ordinary driving.</p>
+</section>
+</section>
+<section id="sec-pure-rotation" class="level2 page-columns page-full" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="sec-pure-rotation"><span class="header-section-number">7.9</span> Pure rotation: a confident, meaningless translation</h2>
+<p>Gao’s account of pure rotation is that <span class="math inline">\(t = 0\)</span> makes <span class="math inline">\(E\)</span> zero, so that <span class="math inline">\(R\)</span> cannot be found from it <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;167)</span>. With noisy matches that is not what happens. Substitute <span class="math inline">\(R\,\tilde x_2 \simeq \tilde x_1\)</span>, which is what a pure rotation means, into <a href="#eq-epipolar" class="quarto-xref">Equation&nbsp;<span>7.1</span></a>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span class="math display">\[
+\tilde x_1^\top [t]_\times R\, \tilde x_2 \;\propto\; \tilde x_1^\top [t]_\times \tilde x_1 = 0 \quad\text{for every } t .
+\]</span></p>
+<p>With the right rotation, every translation direction satisfies every match. The estimator is handed a non-zero <span class="math inline">\(E\)</span> fitted to noise, the rotation comes out right, and the direction is whatever the sample and the noise make it.</p>
+<p>The lab builds this case from real pixels. KITTI 00 frame 1000 is warped by <span class="math inline">\(K R^\top K^{-1}\)</span> with a known rotation of 3.4°, which is exactly what a camera turning about its centre would see, and SIFT matches the two images (1299 matches). Both estimators then return:</p>
+<ul>
+<li>the rotation to 0.017° (OpenCV), with 97.2 % of the matches as inliers (OpenCV) and 97.0 % (course), check P1</li>
+<li>a translation direction that changes by a median of 90° when the order of the matches is permuted for OpenCV, and by 97° between random seeds of the course’s RANSAC (checks P2b and P2); directions chosen at random on the sphere differ by 90° in the median</li>
+<li>a cheirality vote of 1228, 32, 0, 0 in front of both cameras for the four candidates: a clear winner</li>
+<li>a Gauss-Newton spread of the direction of 3.3° (check P4)</li>
+</ul>
+<p>The last item is the trap. A covariance computed at the estimate measures how the residuals change near it, and near a pure rotation they change only through the noise: the Jacobian with respect to the direction is itself of the size of the noise, so the claimed spread is about <span class="math inline">\(1/\sqrt N\)</span> radians whatever the true direction is. Nothing in the inlier count, the cheirality vote or the covariance says that the direction is noise. Check P2, which asked the same question with OpenCV’s random seed, failed for a reason of its own: <code>findEssentialMat</code> returned the identical <span class="math inline">\(E\)</span> for every value of <code>cv2.setRNGSeed</code> (ledger.md).</p>
+<p>Two flags do respond. ORB-SLAM’s <span class="math inline">\(R_H\)</span> was derived above. The other is the derotated parallax: remove the estimated rotation from each match and measure how far the points still move, which is the motion a translation has to explain. On the warped pair its median is 0.35 px.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/twoview.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> derotated_parallax(R, x1, x2, K):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pixel distance between each u1 and where u2 lands after the rotation alone is removed (x2 rotated into camera</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co">    1): the part of the image motion a translation has to explain."""</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> _h(x2) <span class="op">@</span> R.T</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.norm((x1 <span class="op">-</span> p[:, :<span class="dv">2</span>] <span class="op">/</span> p[:, <span class="dv">2</span>:]) <span class="op">*</span> K[<span class="dv">0</span>, <span class="dv">0</span>], axis<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Real data has the same failure. On EuRoC at gap 1 the MAV moves 0.016 m between frames while turning 0.6°. The course’s estimate has 91 % inliers, a rotation error of 0.078° and a covariance that claims 0.6°, and its translation direction is off by a median of 21° over 20 pairs. <span class="math inline">\(R_H\)</span> exceeds 0.45 on 15 of them and the derotated parallax is below 2 px on 12. Over all real pairs, 33 have a direction error above 10°: <span class="math inline">\(R_H &gt; 0.45\)</span> flags 23 of them and raises 6 false alarms among the other 145; parallax below 2 px flags 18 with 1 false alarm (<a href="#fig-flags" class="quarto-xref">Figure&nbsp;<span>7.4</span></a>). Neither flag catches every bad pair, and both are cheap, so a front end should compute both before it trusts a direction.</p>
+<div id="fig-flags" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-flags-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/flags.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-flags-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.4: Translation-direction error against two degeneracy flags, one marker per real pair (circles KITTI, triangles EuRoC). Left: median derotated parallax. Right: ORB-SLAM’s <span class="math inline">\(R_H\)</span>, with the paper’s threshold 0.45 (dashed) and the ORB-SLAM3 code’s 0.50 (dotted). The star is the synthesised pure rotation, plotted at the spread of its direction over permuted matches.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-sweep" class="level2" data-number="7.10">
+<h2 data-number="7.10" class="anchored" data-anchor-id="sec-sweep"><span class="header-section-number">7.10</span> Baseline and noise, interactively</h2>
+<p>The two sections above meet in one picture: the translation direction and the depth both improve with the baseline, and both degrade with pixel noise. The figure below comes from a simulation with the KITTI camera (“street”: forward motion, points 5 to 50 m away) and the EuRoC camera (“room”: motion in any direction, points 1 to 5 m away), 300 points per trial, OpenCV’s five-point RANSAC for the direction and the true pose for the depth, medians over 30 trials. The markers are the lab’s real medians per frame gap.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="470" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 469;"><span id="cb7-470"><a href="#cb7-470" aria-hidden="true" tabindex="-1"></a>sweep <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/sweep.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb7-471"><a href="#cb7-471" aria-hidden="true" tabindex="-1"></a>bs <span class="op">=</span> [<span class="op">...</span><span class="kw">new</span> <span class="bu">Set</span>(sweep<span class="op">.</span><span class="at">cells</span><span class="op">.</span><span class="fu">map</span>(c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">b</span>))]<span class="op">.</span><span class="fu">sort</span>((a<span class="op">,</span> b) <span class="kw">=&gt;</span> a <span class="op">-</span> b)</span>
+<span id="cb7-472"><a href="#cb7-472" aria-hidden="true" tabindex="-1"></a>viewof scene <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>([<span class="st">"street"</span><span class="op">,</span> <span class="st">"room"</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"street"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"scene"</span>})</span>
+<span id="cb7-473"><a href="#cb7-473" aria-hidden="true" tabindex="-1"></a>viewof sigma <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>([<span class="fl">0.25</span><span class="op">,</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"pixel noise (px)"</span>})</span>
+<span id="cb7-474"><a href="#cb7-474" aria-hidden="true" tabindex="-1"></a>viewof bsel <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(bs<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> bs[<span class="dv">10</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"baseline"</span><span class="op">,</span> <span class="dt">format</span><span class="op">:</span> b <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>b<span class="op">.</span><span class="fu">toPrecision</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs"> m`</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb8" data-startfrom="479" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 478;"><span id="cb8-479"><a href="#cb8-479" aria-hidden="true" tabindex="-1"></a>cells <span class="op">=</span> sweep<span class="op">.</span><span class="at">cells</span><span class="op">.</span><span class="fu">filter</span>(c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">scene</span> <span class="op">===</span> scene <span class="op">&amp;&amp;</span> c<span class="op">.</span><span class="at">sigma</span> <span class="op">===</span> sigma)<span class="op">.</span><span class="fu">sort</span>((a<span class="op">,</span> b) <span class="kw">=&gt;</span> a<span class="op">.</span><span class="at">b</span> <span class="op">-</span> b<span class="op">.</span><span class="at">b</span>)</span>
+<span id="cb8-480"><a href="#cb8-480" aria-hidden="true" tabindex="-1"></a>pick <span class="op">=</span> cells<span class="op">.</span><span class="fu">find</span>(c <span class="kw">=&gt;</span> c<span class="op">.</span><span class="at">b</span> <span class="op">===</span> bsel)</span>
+<span id="cb8-481"><a href="#cb8-481" aria-hidden="true" tabindex="-1"></a>real <span class="op">=</span> sweep<span class="op">.</span><span class="at">real</span><span class="op">.</span><span class="fu">filter</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">ds</span> <span class="op">===</span> (scene <span class="op">===</span> <span class="st">"street"</span> <span class="op">?</span> <span class="st">"kitti"</span> <span class="op">:</span> <span class="st">"euroc"</span>))</span>
+<span id="cb8-482"><a href="#cb8-482" aria-hidden="true" tabindex="-1"></a>xax <span class="op">=</span> ({<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"baseline (m)"</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="fl">0.003</span><span class="op">,</span> <span class="fl">0.01</span><span class="op">,</span> <span class="fl">0.03</span><span class="op">,</span> <span class="fl">0.1</span><span class="op">,</span> <span class="fl">0.3</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">3</span>]<span class="op">,</span> <span class="dt">tickFormat</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="sc">}</span><span class="vs">`</span>})</span>
+<span id="cb8-483"><a href="#cb8-483" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb8-484"><a href="#cb8-484" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">270</span><span class="op">,</span> <span class="dt">marginTop</span><span class="op">:</span> <span class="dv">30</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> xax<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"translation direction error (deg)"</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="fl">0.1</span><span class="op">,</span> <span class="fl">0.3</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">3</span><span class="op">,</span> <span class="dv">10</span><span class="op">,</span> <span class="dv">30</span><span class="op">,</span> <span class="dv">100</span>]<span class="op">,</span> <span class="dt">tickFormat</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="sc">}</span><span class="vs">`</span>}<span class="op">,</span></span>
+<span id="cb8-485"><a href="#cb8-485" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`At </span><span class="sc">${</span>pick<span class="op">.</span><span class="at">b</span><span class="op">.</span><span class="fu">toPrecision</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs"> m: direction error </span><span class="sc">${</span>pick<span class="op">.</span><span class="at">et</span><span class="op">.</span><span class="fu">toPrecision</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs"> deg (simulated). Triangles: the lab's real medians.`</span><span class="op">,</span></span>
+<span id="cb8-486"><a href="#cb8-486" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb8-487"><a href="#cb8-487" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(cells<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"b"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"et"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span>})<span class="op">,</span></span>
+<span id="cb8-488"><a href="#cb8-488" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(real<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"b"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"et"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="dt">symbol</span><span class="op">:</span> <span class="st">"triangle"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">5</span>})<span class="op">,</span></span>
+<span id="cb8-489"><a href="#cb8-489" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([pick<span class="op">.</span><span class="at">b</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span>})</span>
+<span id="cb8-490"><a href="#cb8-490" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb8-491"><a href="#cb8-491" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-5" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb9" data-startfrom="495" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 494;"><span id="cb9-495"><a href="#cb9-495" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb9-496"><a href="#cb9-496" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">270</span><span class="op">,</span> <span class="dt">marginTop</span><span class="op">:</span> <span class="dv">30</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> xax<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"median depth error (%)"</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="fl">0.1</span><span class="op">,</span> <span class="fl">0.3</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">3</span><span class="op">,</span> <span class="dv">10</span><span class="op">,</span> <span class="dv">30</span><span class="op">,</span> <span class="dv">100</span><span class="op">,</span> <span class="dv">300</span><span class="op">,</span> <span class="dv">1000</span>]<span class="op">,</span> <span class="dt">tickFormat</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="sc">}</span><span class="vs">`</span>}<span class="op">,</span></span>
+<span id="cb9-497"><a href="#cb9-497" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`At </span><span class="sc">${</span>pick<span class="op">.</span><span class="at">b</span><span class="op">.</span><span class="fu">toPrecision</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs"> m: depth error </span><span class="sc">${</span>pick<span class="op">.</span><span class="at">ez</span><span class="op">.</span><span class="fu">toPrecision</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs"> % (simulated, solid), </span><span class="sc">${</span>pick<span class="op">.</span><span class="at">ez_pred</span><span class="op">.</span><span class="fu">toPrecision</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs"> % from eq-tri-sigma (dashed).`</span><span class="op">,</span></span>
+<span id="cb9-498"><a href="#cb9-498" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb9-499"><a href="#cb9-499" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(cells<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"b"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"ez"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span>})<span class="op">,</span></span>
+<span id="cb9-500"><a href="#cb9-500" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(cells<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"b"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"ez_pred"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"5,3"</span>})<span class="op">,</span></span>
+<span id="cb9-501"><a href="#cb9-501" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([pick<span class="op">.</span><span class="at">b</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span>})</span>
+<span id="cb9-502"><a href="#cb9-502" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb9-503"><a href="#cb9-503" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>At very short baselines the simulated depth error levels off while the first-order formula keeps growing: <a href="#eq-tri-sigma" class="quarto-xref">Equation&nbsp;<span>7.13</span></a> is a linearisation and stops meaning anything once <span class="math inline">\(\sigma_z\)</span> is comparable to <span class="math inline">\(z\)</span>.</p>
+</section>
+<section id="sec-pnp" class="level2 page-columns page-full" data-number="7.11">
+<h2 data-number="7.11" class="anchored" data-anchor-id="sec-pnp"><span class="header-section-number">7.11</span> PnP: the pose from known points</h2>
+<p>Once points have depth, from a stereo pair or from triangulation, a new image’s pose follows from 3D-to-2D matches, and it comes with its scale. Scaramuzza and Fraundorfer note that this is more accurate than 2D-to-2D motion estimation <span class="citation" data-cites="scaramuzza2011vo">(<a href="../../references.html#ref-scaramuzza2011vo" role="doc-biblioref">Scaramuzza and Fraundorfer 2011</a>, pdf p.&nbsp;10)</span>. Gao surveys the closed-form solvers (DLT, P3P, EPnP) and then refines the pose by minimising the reprojection error <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;171-177)</span>. EPnP expresses every point as a weighted sum of four virtual control points, so its cost is linear in the number of points <span class="citation" data-cites="lepetit2009epnp">(<a href="../../references.html#ref-lepetit2009epnp" role="doc-biblioref">Lepetit et al. 2009</a>, pdf p.&nbsp;1)</span>; the lab uses OpenCV’s EPnP inside RANSAC for the start and refines by Gauss-Newton on SE(3).</p>
+<div class="no-row-height column-margin column-container"><div id="ref-scaramuzza2011vo" class="csl-entry" role="listitem">
+Scaramuzza, Davide, and Friedrich Fraundorfer. 2011. <span>‘Visual Odometry, Part <span>I</span>: The First 30 Years and Fundamentals’</span>. <em>IEEE Robotics &amp; Automation Magazine</em> 18 (4): 80–92. <a href="https://doi.org/10.1109/MRA.2011.943233">https://doi.org/10.1109/MRA.2011.943233</a>.
+</div><div id="ref-gao2021slam" class="csl-entry" role="listitem">
+Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
+</div><div id="ref-lepetit2009epnp" class="csl-entry" role="listitem">
+Lepetit, Vincent, Francesc Moreno-Noguer, and Pascal Fua. 2009. <span>‘<span>EPnP</span>: An Accurate <span class="nocase">O(n)</span> Solution to the <span>PnP</span> Problem’</span>. <em>International Journal of Computer Vision</em> 81: 155–66. <a href="https://doi.org/10.1007/s11263-008-0152-6">https://doi.org/10.1007/s11263-008-0152-6</a>.
+</div></div><p>The residual of a point <span class="math inline">\(X\)</span> seen at pixel <span class="math inline">\(u\)</span> by the pose <span class="math inline">\(T_{CW}\)</span> is <span class="math inline">\(\pi(K, R X + t) - u\)</span>. With the right perturbation <span class="math inline">\(T \leftarrow T\,\mathrm{Exp}(\delta)\)</span>, <span class="math inline">\(\delta = (\rho, \theta)\)</span>, of chapter 03, the camera point moves by <span class="math inline">\(R\rho + R(\theta \times X)\)</span>, so</p>
+<p><span id="eq-pnp-jac"><span class="math display">\[
+\frac{\partial X_c}{\partial \delta} = \big[\, R \;\; -R\, X^\wedge \,\big] ,
+\qquad
+\frac{\partial r}{\partial \delta} = \frac{\partial \pi}{\partial X_c}\, \big[\, R \;\; -R\, X^\wedge \,\big] .
+\tag{7.17}\]</span></span></p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/twoview.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> jacobian(<span class="va">self</span>, T):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> .camera <span class="im">import</span> project_jacobian</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>]</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        Jp <span class="op">=</span> project_jacobian(<span class="va">self</span>.X <span class="op">@</span> R.T <span class="op">+</span> T[:<span class="dv">3</span>, <span class="dv">3</span>], <span class="va">self</span>.K)                  <span class="co"># (N, 2, 3)</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        dX <span class="op">=</span> np.concatenate([np.broadcast_to(R, (<span class="bu">len</span>(<span class="va">self</span>.X), <span class="dv">3</span>, <span class="dv">3</span>)),</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>                             <span class="op">-</span>R <span class="op">@</span> np.stack([hat(x) <span class="cf">for</span> x <span class="kw">in</span> <span class="va">self</span>.X])], <span class="dv">2</span>)      <span class="co"># (N, 3, 6)</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (Jp <span class="op">@</span> dX).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">6</span>) <span class="op">/</span> <span class="va">self</span>.s</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>On KITTI, with stereo points of frame <span class="math inline">\(i\)</span> and SIFT pixels of frame <span class="math inline">\(i+1\)</span> (445 inliers in the median), Gauss-Newton converges in 4 iterations and agrees with OpenCV’s Levenberg-Marquardt refinement (<code>SOLVEPNP_ITERATIVE</code>) to 1e-10 m and 6e-10° (check N1). Against ground truth the refined pose is off by 0.012 m and 0.029° (check N2), against 0.014 m and 0.027° for the EPnP start; the RMS reprojection error falls from 0.495 px to 0.422 px. The refinement lowers the cost it was asked to lower and leaves the pose error about where it was; differences this small are below what KITTI’s ground truth can resolve (chapter 08’s trust test). The direction of the PnP translation is off by 0.653° against 0.9° for the essential matrix on the same frame gap, and it has a scale.</p>
+</section>
+<section id="sec-lab" class="level2" data-number="7.12">
+<h2 data-number="7.12" class="anchored" data-anchor-id="sec-lab"><span class="header-section-number">7.12</span> The lab</h2>
+<p><code>validate.py</code> runs on KITTI 00 and EuRoC V2_01 cam0. It takes 20 reference frames per sequence, evenly spread (KITTI from frame 100, since chapter 24 found KITTI’s ground truth wrong for frames 0 to 13; EuRoC inside the span with valid ground truth), and pairs each with the frames 1, 2, 4, 8 and 16 later on KITTI and 1, 4, 16 and 32 later on EuRoC. Matches are SIFT with chapter 08’s ratio test at 0.8, undistorted on EuRoC. On every pair it runs the course’s eight-point RANSAC (1 px), OpenCV’s five-point RANSAC on the same matches, the normalised and unnormalised eight-point solvers on the course’s inliers, and the degeneracy flags. Two pairs gave no estimate because no eight matches agreed (KITTI 3268 to 3284 (44 deg, 77 matches); EuRoC 423 to 455 (36 deg, 46 matches)); they are listed and left out of the medians. On KITTI it also triangulates against the Velodyne and runs PnP. The checks were written before the first run (<a href="#tbl-twoview-checks" class="quarto-xref">Table&nbsp;<span>7.2</span></a>).</p>
+<div id="tbl-twoview-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-twoview-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;7.2: Checks of <code>validate.py</code>, written before the first run except those marked post hoc, which were added after a failure to record the test that found its cause.
+</figcaption>
+<div aria-describedby="tbl-twoview-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">check</th>
+<th style="text-align: left;">what is compared</th>
+<th style="text-align: left;">independent answer</th>
+<th style="text-align: left;">threshold</th>
+<th style="text-align: left;">outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">S1</td>
+<td style="text-align: left;">eight-point and cheirality, exact synthetic matches</td>
+<td style="text-align: left;">the known motion</td>
+<td style="text-align: left;">1e-9 rad; one candidate in front</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">S2</td>
+<td style="text-align: left;">design-matrix rank on a plane; five-point on it</td>
+<td style="text-align: left;">derivation in <a href="#sec-five-point" class="quarto-xref"><span>Section 7.4</span></a>; known motion</td>
+<td style="text-align: left;">rank 6; 0.001°, 0.01°</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">R1</td>
+<td style="text-align: left;"><a href="#eq-ransac-k" class="quarto-xref">Equation&nbsp;<span>7.9</span></a></td>
+<td style="text-align: left;">Fischler and Bolles’ printed 35.7</td>
+<td style="text-align: left;">0.05</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">H1</td>
+<td style="text-align: left;"><span class="math inline">\(\kappa\)</span> in pixels</td>
+<td style="text-align: left;"><a href="#eq-kappa-bound" class="quarto-xref">Equation&nbsp;<span>7.8</span></a></td>
+<td style="text-align: left;">bound holds on every pair</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">H2</td>
+<td style="text-align: left;"><span class="math inline">\(\kappa\)</span> with and without normalisation</td>
+<td style="text-align: left;">Hartley’s Fig. 6</td>
+<td style="text-align: left;">factor ≥ 1e4</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">C1</td>
+<td style="text-align: left;">course eight-point against OpenCV five-point, baselines ≥ 0.15 m</td>
+<td style="text-align: left;">a second library</td>
+<td style="text-align: left;">0.05°, 1°</td>
+<td style="text-align: left;">fail: 0.124°, 0.59° (KITTI); 0.324°, 1.80° (EuRoC)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">C1b (post hoc)</td>
+<td style="text-align: left;">matches OpenCV’s E fits exactly</td>
+<td style="text-align: left;">a minimal sample has five</td>
+<td style="text-align: left;">five on every pair</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">C2</td>
+<td style="text-align: left;">course estimate, medians per cell</td>
+<td style="text-align: left;">ground truth</td>
+<td style="text-align: left;">KITTI gaps 1 to 8: 0.2°, 2°; EuRoC gaps 16, 32: 0.3°, 3°</td>
+<td style="text-align: left;">fail: EuRoC gap 16 direction 3.1°</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">T1</td>
+<td style="text-align: left;">linear and midpoint triangulation; linear against OpenCV</td>
+<td style="text-align: left;">exact data; <code>cv2.triangulatePoints</code></td>
+<td style="text-align: left;">1e-9; 1e-6</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">T2</td>
+<td style="text-align: left;"><a href="#eq-tri-sigma" class="quarto-xref">Equation&nbsp;<span>7.13</span></a></td>
+<td style="text-align: left;">Monte Carlo, 4000 runs</td>
+<td style="text-align: left;">ratio 0.9 to 1.1</td>
+<td style="text-align: left;">pass, 1.007</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">T3</td>
+<td style="text-align: left;">depth spread on temporal pairs, ground-truth pose</td>
+<td style="text-align: left;">Velodyne</td>
+<td style="text-align: left;">ratio 0.67 to 1.5 per bin; slope 0.8 to 1.2</td>
+<td style="text-align: left;">fail: 0.89 to 3.20, slope 0.78</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">T3b (post hoc)</td>
+<td style="text-align: left;">the same on stereo pairs</td>
+<td style="text-align: left;">Velodyne</td>
+<td style="text-align: left;">as T3</td>
+<td style="text-align: left;">pass: 0.77 to 1.32, slope 0.90</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">T3c (post hoc)</td>
+<td style="text-align: left;">T3 on pairs passing chapter 08’s trust test</td>
+<td style="text-align: left;">Velodyne</td>
+<td style="text-align: left;">as T3</td>
+<td style="text-align: left;">fail: 0.82 to 2.44, slope 0.80</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">N1</td>
+<td style="text-align: left;">Gauss-Newton PnP</td>
+<td style="text-align: left;">OpenCV’s iterative PnP</td>
+<td style="text-align: left;">1e-6 m, 1e-5°</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">N2</td>
+<td style="text-align: left;">PnP at KITTI gap 1</td>
+<td style="text-align: left;">ground truth</td>
+<td style="text-align: left;">0.05 m, 0.1°</td>
+<td style="text-align: left;">pass: 0.012 m, 0.029°</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">M1</td>
+<td style="text-align: left;"><span class="math inline">\(R_H\)</span> on KITTI pairs with baselines ≥ 2.5 m</td>
+<td style="text-align: left;">the paper’s rule</td>
+<td style="text-align: left;"><span class="math inline">\(R_H\)</span> &lt; 0.45 on 90 %</td>
+<td style="text-align: left;">pass, 98 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">P1</td>
+<td style="text-align: left;">rotation and inliers on the warped pair</td>
+<td style="text-align: left;">the warp’s rotation</td>
+<td style="text-align: left;">0.1°; 90 %</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P2</td>
+<td style="text-align: left;">spread of OpenCV’s direction over 20 seeds</td>
+<td style="text-align: left;">random directions</td>
+<td style="text-align: left;">median &gt; 20°</td>
+<td style="text-align: left;">fail: 0° (seed ignored)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">P2b (post hoc)</td>
+<td style="text-align: left;">the same over 20 permutations of the matches</td>
+<td style="text-align: left;">random directions</td>
+<td style="text-align: left;">median &gt; 20°</td>
+<td style="text-align: left;">pass, 90°</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P3</td>
+<td style="text-align: left;"><span class="math inline">\(R_H\)</span> on the warped pair; parallax</td>
+<td style="text-align: left;"><a href="#eq-rh-rot" class="quarto-xref">Equation&nbsp;<span>7.16</span></a> at the measured noise</td>
+<td style="text-align: left;">0.02; 1 px</td>
+<td style="text-align: left;">pass</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">P4</td>
+<td style="text-align: left;">Gauss-Newton direction spread on the warped pair</td>
+<td style="text-align: left;">the derivation in <a href="#sec-pure-rotation" class="quarto-xref"><span>Section 7.9</span></a></td>
+<td style="text-align: left;">below 10° (fails to flag)</td>
+<td style="text-align: left;">pass, 3.3°</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>What each failure means. C1 assumed both estimators would land on the same least-squares answer; they do not, because OpenCV does not refit. C2 fails at one EuRoC gap by a margin that twenty pairs with per-pair errors from under a degree to tens of degrees cannot resolve; a test refitting the eight-point solver to OpenCV’s own inliers gave the same median, so the difference from OpenCV lies in the refit, not in the inlier set. T3 and T3c measure KITTI’s baseline error. P2 measured nothing, because the seed it varied is not used. The details and the tests are in <code>ledger.md</code>.</p>
+<p><a href="#tbl-twoview-results" class="quarto-xref">Table&nbsp;<span>7.3</span></a> and <a href="#fig-baseline" class="quarto-xref">Figure&nbsp;<span>7.5</span></a> give the errors against ground truth per frame gap. KITTI’s ground truth limits what can be read from them: at gap 8 its own epipolar residual is of the size of the rotation errors (ledger.md, smoke run 2), so these are upper bounds.</p>
+<div id="tbl-twoview-results" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-twoview-results-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;7.3: Medians per frame gap over the reference frames: ground-truth baseline and rotation, the errors of the two estimators against ground truth, the course’s inlier share, and the two degeneracy flags.
+</figcaption>
+<div aria-describedby="tbl-twoview-results-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">KITTI 1</th>
+<th style="text-align: right;">KITTI 2</th>
+<th style="text-align: right;">KITTI 4</th>
+<th style="text-align: right;">KITTI 8</th>
+<th style="text-align: right;">KITTI 16</th>
+<th style="text-align: right;">EuRoC 1</th>
+<th style="text-align: right;">EuRoC 4</th>
+<th style="text-align: right;">EuRoC 16</th>
+<th style="text-align: right;">EuRoC 32</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">baseline (m)</td>
+<td style="text-align: right;"><p>0.85</p></td>
+<td style="text-align: right;"><p>1.69</p></td>
+<td style="text-align: right;"><p>3.37</p></td>
+<td style="text-align: right;"><p>6.71</p></td>
+<td style="text-align: right;"><p>13.33</p></td>
+<td style="text-align: right;"><p>0.016</p></td>
+<td style="text-align: right;"><p>0.060</p></td>
+<td style="text-align: right;"><p>0.24</p></td>
+<td style="text-align: right;"><p>0.46</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">rotation (°)</td>
+<td style="text-align: right;"><p>0.4</p></td>
+<td style="text-align: right;"><p>0.7</p></td>
+<td style="text-align: right;"><p>1.0</p></td>
+<td style="text-align: right;"><p>1.8</p></td>
+<td style="text-align: right;"><p>2.4</p></td>
+<td style="text-align: right;"><p>0.6</p></td>
+<td style="text-align: right;"><p>2.7</p></td>
+<td style="text-align: right;"><p>4.1</p></td>
+<td style="text-align: right;"><p>5.0</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">rotation error, course (°)</td>
+<td style="text-align: right;"><p>0.051</p></td>
+<td style="text-align: right;"><p>0.065</p></td>
+<td style="text-align: right;"><p>0.092</p></td>
+<td style="text-align: right;"><p>0.096</p></td>
+<td style="text-align: right;"><p>0.221</p></td>
+<td style="text-align: right;"><p>0.078</p></td>
+<td style="text-align: right;"><p>0.210</p></td>
+<td style="text-align: right;"><p>0.212</p></td>
+<td style="text-align: right;"><p>0.300</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">rotation error, OpenCV (°)</td>
+<td style="text-align: right;"><p>0.077</p></td>
+<td style="text-align: right;"><p>0.091</p></td>
+<td style="text-align: right;"><p>0.135</p></td>
+<td style="text-align: right;"><p>0.117</p></td>
+<td style="text-align: right;"><p>0.268</p></td>
+<td style="text-align: right;"><p>0.137</p></td>
+<td style="text-align: right;"><p>0.176</p></td>
+<td style="text-align: right;"><p>0.219</p></td>
+<td style="text-align: right;"><p>0.475</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">direction error, course (°)</td>
+<td style="text-align: right;"><p>0.9</p></td>
+<td style="text-align: right;"><p>0.8</p></td>
+<td style="text-align: right;"><p>0.8</p></td>
+<td style="text-align: right;"><p>0.7</p></td>
+<td style="text-align: right;"><p>0.8</p></td>
+<td style="text-align: right;"><p>21</p></td>
+<td style="text-align: right;"><p>8.5</p></td>
+<td style="text-align: right;"><p>3.1</p></td>
+<td style="text-align: right;"><p>1.6</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">direction error, OpenCV (°)</td>
+<td style="text-align: right;"><p>1.2</p></td>
+<td style="text-align: right;"><p>1.5</p></td>
+<td style="text-align: right;"><p>0.9</p></td>
+<td style="text-align: right;"><p>0.6</p></td>
+<td style="text-align: right;"><p>0.7</p></td>
+<td style="text-align: right;"><p>22</p></td>
+<td style="text-align: right;"><p>4.1</p></td>
+<td style="text-align: right;"><p>2.0</p></td>
+<td style="text-align: right;"><p>2.1</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">inliers, course (%)</td>
+<td style="text-align: right;"><p>91</p></td>
+<td style="text-align: right;"><p>87</p></td>
+<td style="text-align: right;"><p>80</p></td>
+<td style="text-align: right;"><p>67</p></td>
+<td style="text-align: right;"><p>44</p></td>
+<td style="text-align: right;"><p>91</p></td>
+<td style="text-align: right;"><p>80</p></td>
+<td style="text-align: right;"><p>66</p></td>
+<td style="text-align: right;"><p>55</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(R_H\)</span></td>
+<td style="text-align: right;"><p>0.33</p></td>
+<td style="text-align: right;"><p>0.31</p></td>
+<td style="text-align: right;"><p>0.30</p></td>
+<td style="text-align: right;"><p>0.33</p></td>
+<td style="text-align: right;"><p>0.35</p></td>
+<td style="text-align: right;"><p>0.48</p></td>
+<td style="text-align: right;"><p>0.41</p></td>
+<td style="text-align: right;"><p>0.34</p></td>
+<td style="text-align: right;"><p>0.35</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">derotated parallax (px)</td>
+<td style="text-align: right;"><p>7.4</p></td>
+<td style="text-align: right;"><p>11.4</p></td>
+<td style="text-align: right;"><p>15.7</p></td>
+<td style="text-align: right;"><p>16.1</p></td>
+<td style="text-align: right;"><p>18.5</p></td>
+<td style="text-align: right;"><p>1.7</p></td>
+<td style="text-align: right;"><p>5.7</p></td>
+<td style="text-align: right;"><p>24.5</p></td>
+<td style="text-align: right;"><p>43.9</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<div id="fig-baseline" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-baseline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/baseline.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-baseline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.5: Rotation error (left) and translation-direction error (right) against the ground-truth baseline, medians per frame gap; filled markers the course’s eight-point RANSAC, open markers OpenCV’s five-point RANSAC, solid KITTI, dashed EuRoC. The EuRoC points at the shortest baselines are the near-rotation failure of <a href="#sec-pure-rotation" class="quarto-xref"><span>Section 7.9</span></a>.
+</figcaption>
+</figure>
+</div>
+<p>The two estimators trade places. On KITTI at short gaps the course’s refit has the smaller direction error (0.9° against 1.2° at gap 1); on EuRoC at gaps 4 and 16 OpenCV’s does (2.0° against 3.1° at gap 16). The per-pair errors spread widely, and on KITTI the differences are near the smallest paired difference that the answerability estimate in <code>validate.py</code> says twenty pairs per cell can resolve, so this data does not rank the two estimators in general.</p>
+<section id="your-turn-exercise.py" class="level3">
+<h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
+<p>The exercise asks for two functions, the normalised eight-point algorithm (<a href="#eq-hartley-T" class="quarto-xref">Equation&nbsp;<span>7.7</span></a>, <a href="#eq-eight-row" class="quarto-xref">Equation&nbsp;<span>7.4</span></a>, <a href="#eq-eight-point" class="quarto-xref">Equation&nbsp;<span>7.5</span></a>) and linear triangulation (<a href="#eq-tri-linear" class="quarto-xref">Equation&nbsp;<span>7.11</span></a>). It matches SIFT features between KITTI 00 frames 1000 and 1002, takes the inliers of the course’s RANSAC, fits <span class="math inline">\(F\)</span> to them with your solver, turns it into a pose with <code>relative_pose</code> and scores it against ground truth, then triangulates the same matches with your function and the ground-truth pose. It runs in a few seconds, and the reference run prints “all agree”:</p>
+<pre><code>python chapters/09-two-view/exercise.py              # yours
+python chapters/09-two-view/exercise.py --reference  # slamkit's</code></pre>
+<p>The book’s numbers are 399 inliers, a median epipolar distance of 0.138984 px, a rotation error of 0.055248°, a direction error of 0.526874°, a median depth of 28.488631 m and 397 points in front of both cameras. A correct implementation agrees to the printed digits. If the epipolar distance agrees and the pose does not, look at the order of the Kronecker product in <a href="#eq-eight-row" class="quarto-xref">Equation&nbsp;<span>7.4</span></a>; if nothing agrees, at the undoing of the normalisation.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="7.13">
+<h2 data-number="7.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">7.13</span> Exercises</h2>
+<ol type="1">
+<li>Predict, before running, how the condition number <span class="math inline">\(\kappa\)</span> of the pixel design matrix changes if the images are EuRoC’s <span class="math inline">\(752 \times 480\)</span> instead of KITTI’s, using <a href="#eq-kappa-bound" class="quarto-xref">Equation&nbsp;<span>7.8</span></a>. Then compute it from the lab’s EuRoC pairs.</li>
+<li>A match lies at 30 m on KITTI, seen from frames one gap apart (baseline 0.85 m, almost along the optical axis). Use <a href="#eq-tri-sigma" class="quarto-xref">Equation&nbsp;<span>7.13</span></a> with <span class="math inline">\(b_\perp\)</span> the part of the baseline across the ray to estimate its depth sigma at 0.2 px noise for a point near the image centre and for one near the image edge. Which points of a forward-moving camera can be triangulated at all?</li>
+<li>Predict <span class="math inline">\(R_H\)</span> for a pure rotation at 0.3 px noise from <a href="#eq-rh-rot" class="quarto-xref">Equation&nbsp;<span>7.16</span></a>, then evaluate <code>rh_pure_rotation(0.3)</code>. How much does the truncation change it?</li>
+<li>Run OpenCV’s <code>findEssentialMat</code> twice on the same matches with two values of <code>cv2.setRNGSeed</code>, then on a permuted copy. What does that tell you about comparing two runs of a program that calls it?</li>
+<li>Take an EuRoC gap-1 pair whose direction error is above 10° and one below. Predict which one each flag (parallax below 2 px, <span class="math inline">\(R_H\)</span> above 0.45) marks, then compute both. What would a front end do with a pair it flags?</li>
+<li>Replace the course’s inlier test (both point-to-line distances within 1 px) with a Sampson distance within 1 px and rerun check C1 on the smoke set. Does the course’s RANSAC move closer to OpenCV’s, and on which dataset?</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<script>
+(() => {
+  const b = document.getElementById('to-top');
+  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
+  addEventListener('scroll', sync, { passive: true }); sync();
+  b.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+  });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InN3ZWVwID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL3N3ZWVwLmpzb25cIikuanNvbigpXG5icyA9IFsuLi5uZXcgU2V0KHN3ZWVwLmNlbGxzLm1hcChjID0+IGMuYikpXS5zb3J0KChhLCBiKSA9PiBhIC0gYilcbnZpZXdvZiBzY2VuZSA9IElucHV0cy5yYWRpbyhbXCJzdHJlZXRcIiwgXCJyb29tXCJdLCB7dmFsdWU6IFwic3RyZWV0XCIsIGxhYmVsOiBcInNjZW5lXCJ9KVxudmlld29mIHNpZ21hID0gSW5wdXRzLnJhZGlvKFswLjI1LCAwLjUsIDEsIDJdLCB7dmFsdWU6IDAuNSwgbGFiZWw6IFwicGl4ZWwgbm9pc2UgKHB4KVwifSlcbnZpZXdvZiBic2VsID0gSW5wdXRzLnNlbGVjdChicywge3ZhbHVlOiBic1sxMF0sIGxhYmVsOiBcImJhc2VsaW5lXCIsIGZvcm1hdDogYiA9PiBgJHtiLnRvUHJlY2lzaW9uKDIpfSBtYH0pXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTIiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJjZWxscyA9IHN3ZWVwLmNlbGxzLmZpbHRlcihjID0+IGMuc2NlbmUgPT09IHNjZW5lICYmIGMuc2lnbWEgPT09IHNpZ21hKS5zb3J0KChhLCBiKSA9PiBhLmIgLSBiLmIpXG5waWNrID0gY2VsbHMuZmluZChjID0+IGMuYiA9PT0gYnNlbClcbnJlYWwgPSBzd2VlcC5yZWFsLmZpbHRlcihyID0+IHIuZHMgPT09IChzY2VuZSA9PT0gXCJzdHJlZXRcIiA/IFwia2l0dGlcIiA6IFwiZXVyb2NcIikpXG54YXggPSAoe3R5cGU6IFwibG9nXCIsIGxhYmVsOiBcImJhc2VsaW5lIChtKVwiLCB0aWNrczogWzAuMDAzLCAwLjAxLCAwLjAzLCAwLjEsIDAuMywgMSwgM10sIHRpY2tGb3JtYXQ6IGQgPT4gYCR7ZH1gfSlcblBsb3QucGxvdCh7XG4gIHdpZHRoOiA2ODAsIGhlaWdodDogMjcwLCBtYXJnaW5Ub3A6IDMwLCBtYXJnaW5MZWZ0OiA1MCwgeDogeGF4LCB5OiB7dHlwZTogXCJsb2dcIiwgbGFiZWw6IFwidHJhbnNsYXRpb24gZGlyZWN0aW9uIGVycm9yIChkZWcpXCIsIHRpY2tzOiBbMC4xLCAwLjMsIDEsIDMsIDEwLCAzMCwgMTAwXSwgdGlja0Zvcm1hdDogZCA9PiBgJHtkfWB9LFxuICBjYXB0aW9uOiBgQXQgJHtwaWNrLmIudG9QcmVjaXNpb24oMil9IG06IGRpcmVjdGlvbiBlcnJvciAke3BpY2suZXQudG9QcmVjaXNpb24oMil9IGRlZyAoc2ltdWxhdGVkKS4gVHJpYW5nbGVzOiB0aGUgbGFiJ3MgcmVhbCBtZWRpYW5zLmAsXG4gIG1hcmtzOiBbXG4gICAgUGxvdC5saW5lKGNlbGxzLCB7eDogXCJiXCIsIHk6IFwiZXRcIiwgc3Ryb2tlOiBcIiMyNTdkZTBcIn0pLFxuICAgIFBsb3QuZG90KHJlYWwsIHt4OiBcImJcIiwgeTogXCJldFwiLCBmaWxsOiBcIiNmNDcyMzBcIiwgc3ltYm9sOiBcInRyaWFuZ2xlXCIsIHI6IDV9KSxcbiAgICBQbG90LnJ1bGVYKFtwaWNrLmJdLCB7c3Ryb2tlOiBcIiMxOTE5MTlcIn0pXG4gIF1cbn0pXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTMiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJQbG90LnBsb3Qoe1xuICB3aWR0aDogNjgwLCBoZWlnaHQ6IDI3MCwgbWFyZ2luVG9wOiAzMCwgbWFyZ2luTGVmdDogNTAsIHg6IHhheCwgeToge3R5cGU6IFwibG9nXCIsIGxhYmVsOiBcIm1lZGlhbiBkZXB0aCBlcnJvciAoJSlcIiwgdGlja3M6IFswLjEsIDAuMywgMSwgMywgMTAsIDMwLCAxMDAsIDMwMCwgMTAwMF0sIHRpY2tGb3JtYXQ6IGQgPT4gYCR7ZH1gfSxcbiAgY2FwdGlvbjogYEF0ICR7cGljay5iLnRvUHJlY2lzaW9uKDIpfSBtOiBkZXB0aCBlcnJvciAke3BpY2suZXoudG9QcmVjaXNpb24oMil9ICUgKHNpbXVsYXRlZCwgc29saWQpLCAke3BpY2suZXpfcHJlZC50b1ByZWNpc2lvbigyKX0gJSBmcm9tIGVxLXRyaS1zaWdtYSAoZGFzaGVkKS5gLFxuICBtYXJrczogW1xuICAgIFBsb3QubGluZShjZWxscywge3g6IFwiYlwiLCB5OiBcImV6XCIsIHN0cm9rZTogXCIjMjU3ZGUwXCJ9KSxcbiAgICBQbG90LmxpbmUoY2VsbHMsIHt4OiBcImJcIiwgeTogXCJlel9wcmVkXCIsIHN0cm9rZTogXCIjMTkxOTE5XCIsIHN0cm9rZURhc2hhcnJheTogXCI1LDNcIn0pLFxuICAgIFBsb3QucnVsZVgoW3BpY2suYl0sIHtzdHJva2U6IFwiIzE5MTkxOVwifSlcbiAgXVxufSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnc2NlbmUnKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnc2lnbWEnKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnYnNlbCcpIn1dfQ==
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/09-two-view";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/08-features/index.html" class="pagination-link" aria-label="Features and matching">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Features and matching</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/18-imu/index.html" class="pagination-link" aria-label="The IMU">
+        <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">The IMU</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/09-two-view/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
