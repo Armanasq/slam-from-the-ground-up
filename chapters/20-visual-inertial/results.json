@@ -1,0 +1,256 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "S1 IMU factor zero at the simulated truth",
+   "pass": true,
+   "detail": "max |r| = 2.1e-15"
+  },
+  {
+   "name": "S2 window stays at the noise-free truth",
+   "pass": true,
+   "detail": "max position error 9.6e-15 m"
+  },
+  {
+   "name": "H1 worked example: scale and velocities",
+   "pass": true,
+   "detail": "s = 2.000000, v_x = [-0.0, 1.0, 2.0] m/s"
+  },
+  {
+   "name": "I1 alignment exact on the noise-free figure eight",
+   "pass": true,
+   "detail": "|s - 1| = 8.9e-16, |g - g_W| = 8.8e-15"
+  },
+  {
+   "name": "I2 constant velocity leaves the scale undetermined",
+   "pass": false,
+   "detail": "smallest singular value 1.2e-04 against 1.4e-02 (ratio 8.2e-03)"
+  },
+  {
+   "name": "O1 ideal linearisation: four unobservable directions",
+   "pass": true,
+   "detail": "smallest six 4e-06, 3e-06, 4e-16, 7e-17, 4e-18, 1e-18, gap 6e+09, angle to analytic 4e-13 rad"
+  },
+  {
+   "name": "O2 standard EKF linearisation: three",
+   "pass": true,
+   "detail": "smallest six 3e-06, 3e-06, 1e-07, 7e-17, 9e-19, 8e-19"
+  },
+  {
+   "name": "O3 FEJ restores four",
+   "pass": true,
+   "detail": "smallest six 3e-06, 3e-06, 4e-16, 7e-17, 6e-17, 9e-19, angle 2e-13 rad"
+  },
+  {
+   "name": "N1 FEJ consistent at the last frame",
+   "pass": true,
+   "detail": "mean NEES 5.92, 99 % band 4.00 to 8.46"
+  },
+  {
+   "name": "N2 standard and FEJ indistinguishable",
+   "pass": true,
+   "detail": "std 5.50, fej 5.92, half the half-width 1.12"
+  },
+  {
+   "name": "W1 window below MSCKF on the same simulation",
+   "pass": false,
+   "detail": "window 39.2 mm, MSCKF 32.2 mm"
+  },
+  {
+   "name": "E1 row offset equals chapter 10's",
+   "pass": true,
+   "detail": "-1.627 px against -1.62 px"
+  },
+  {
+   "name": "E2 IMU samples fill every keyframe interval",
+   "pass": true,
+   "detail": "largest gap 0.00 ms"
+  },
+  {
+   "name": "I3 V2_01_easy gyro bias from vision",
+   "pass": true,
+   "detail": "[-2.04 24.06 83.44] against [-2.3  24.94 81.67] mrad/s"
+  },
+  {
+   "name": "I3 V2_02_medium gyro bias from vision",
+   "pass": true,
+   "detail": "[-1.34 23.43 80.45] against [-1.38 25.82 78.87] mrad/s"
+  },
+  {
+   "name": "R1 V2_01_easy ORB-SLAM3 median inside chapter 35's range",
+   "pass": true,
+   "detail": "33.2 mm in [28.1, 40.3]"
+  },
+  {
+   "name": "A1 V2_01_easy the reference resolves the M3 bound",
+   "pass": true,
+   "detail": "floor 9.3 mm, bound 132.9 mm"
+  },
+  {
+   "name": "L1 V2_01_easy tightly below loosely coupled",
+   "pass": true,
+   "detail": "tight 42.4 mm, loose 255.5 mm"
+  },
+  {
+   "name": "M3 V2_01_easy window within 4x ORB-SLAM3 stereo-inertial",
+   "pass": true,
+   "detail": "42.4 mm against 33.2 mm, ratio 1.27"
+  },
+  {
+   "name": "R1 V2_02_medium ORB-SLAM3 median inside chapter 35's range",
+   "pass": true,
+   "detail": "17.9 mm in [11.7, 43.6]"
+  },
+  {
+   "name": "A1 V2_02_medium the reference resolves the M3 bound",
+   "pass": true,
+   "detail": "floor 9.3 mm, bound 71.6 mm"
+  },
+  {
+   "name": "L1 V2_02_medium tightly below loosely coupled",
+   "pass": true,
+   "detail": "tight 72.3 mm, loose 713.3 mm"
+  },
+  {
+   "name": "M3 V2_02_medium window within 4x ORB-SLAM3 stereo-inertial",
+   "pass": false,
+   "detail": "72.3 mm against 17.9 mm, ratio 4.04"
+  },
+  {
+   "name": "F1 little acceleration, wrong scale",
+   "pass": true,
+   "detail": "median |s - 1|: 0.093 (least third, below 0.70 m/s^2) against 0.044 (most, above 1.26)"
+  }
+ ],
+ "values": {
+  "run_min": "9.8",
+  "s1_max": "2e-15",
+  "s2_max": "1e-14",
+  "h1_out": "s = 2.000000, v_x = [-0.0, 1.0, 2.0] m/s",
+  "h1_dp": "0.2500",
+  "h1_dv": "1.0000",
+  "i1_s_err": "9e-16",
+  "i2_sv_const": "1e-04",
+  "i2_sv_fig8": "0.01",
+  "i2_ratio": "8e-03",
+  "i2_s_const_noisy": "1.89",
+  "i2_s_fig8_noisy": "0.998",
+  "i2_acc_const_mm": "1.2",
+  "i2_acc_fig8": "1.43",
+  "i2_sv_const_nolever": "2e-05",
+  "o_truth_tail": "4e-06, 3e-06, 4e-16, 7e-17, 4e-18, 1e-18",
+  "o_truth_angle": "4e-13",
+  "o_truth_nzero": 4,
+  "o_std_tail": "3e-06, 3e-06, 1e-07, 7e-17, 9e-19, 8e-19",
+  "o_std_angle": "7e-03",
+  "o_std_nzero": 3,
+  "o_fej_tail": "3e-06, 3e-06, 4e-16, 7e-17, 6e-17, 9e-19",
+  "o_fej_angle": "2e-13",
+  "o_fej_nzero": 4,
+  "o_gap": "6e+09",
+  "o_shape": "13059 x 1407",
+  "o_std_spurious": "1e-07",
+  "o_weakest_obs": "3e-06",
+  "n_std": "5.50",
+  "n_fej": "5.92",
+  "n_band": "4.00 to 8.46",
+  "n_yaw_std": "0.96",
+  "n_yaw_fej": "1.06",
+  "n_runs": 16,
+  "sim_s": "60",
+  "n_mean_std": "6.52",
+  "n_mean_fej": "6.58",
+  "w_win_mm": "39.2",
+  "w_msckf_mm": "32.2",
+  "w_win20_mm": "13.7",
+  "w_win_ms": "262",
+  "w_msckf_ms": "143",
+  "e1_row_offset": "-1.63",
+  "i3_v201_maxdiff": "1.8",
+  "i3_v201_s_free": "-1.38",
+  "n_kf_v201": 1140,
+  "fe_v201_tracks": "142",
+  "fe_v201_stereo_pct": "72",
+  "i3_v202_maxdiff": "2.4",
+  "i3_v202_s_free": "-0.12",
+  "n_kf_v202": 1174,
+  "fe_v202_tracks": "134",
+  "fe_v202_stereo_pct": "68",
+  "v201_tight_mm": "42.4",
+  "v201_tight_yaw_mm": "46.6",
+  "v201_tight_pairs": 1120,
+  "v201_tight_tilt_deg": "0.70",
+  "v201_tight_sec": "216",
+  "v201_msckf_mm": "118.4",
+  "v201_msckf_yaw_mm": "138.1",
+  "v201_msckf_pairs": 1120,
+  "v201_msckf_tilt_deg": "0.68",
+  "v201_msckf_sec": "142",
+  "v201_vision_mm": "240.4",
+  "v201_vision_yaw_mm": "243.0",
+  "v201_vision_pairs": 1120,
+  "v201_vision_tilt_deg": "2.52",
+  "v201_vision_sec": "152",
+  "v201_loose_mm": "255.5",
+  "v201_loose_yaw_mm": "257.6",
+  "v201_loose_pairs": 1120,
+  "v201_loose_tilt_deg": "0.75",
+  "v201_orb_mm": "33.2",
+  "v201_orb_runs_mm": "36.0, 31.3, 33.2, 36.2, 29.7",
+  "v201_orb_n": 5,
+  "v201_mi_runs_mm": "76.1 (exit -11), 49.4 (exit 0), 58.5 (exit -11)",
+  "v201_floor_mm": "9.3",
+  "v201_bound_mm": "133",
+  "lever_m": "0.145",
+  "v201_m3_ratio": "1.27",
+  "v201_msckf_ratio": "3.56",
+  "v201_ba_dy_end": "0.021",
+  "v202_tight_mm": "72.3",
+  "v202_tight_yaw_mm": "76.8",
+  "v202_tight_pairs": 1154,
+  "v202_tight_tilt_deg": "0.91",
+  "v202_tight_sec": "232",
+  "v202_msckf_mm": "135.8",
+  "v202_msckf_yaw_mm": "141.0",
+  "v202_msckf_pairs": 1154,
+  "v202_msckf_tilt_deg": "0.89",
+  "v202_msckf_sec": "109",
+  "v202_vision_mm": "665.8",
+  "v202_vision_yaw_mm": "692.9",
+  "v202_vision_pairs": 1154,
+  "v202_vision_tilt_deg": "12.21",
+  "v202_vision_sec": "179",
+  "v202_loose_mm": "713.3",
+  "v202_loose_yaw_mm": "744.7",
+  "v202_loose_pairs": 1154,
+  "v202_loose_tilt_deg": "2.47",
+  "v202_orb_mm": "17.9",
+  "v202_orb_runs_mm": "26.1, 17.9, 12.6, 11.9, 18.3",
+  "v202_orb_n": 5,
+  "v202_mi_runs_mm": "38.6 (exit -6), 40.7 (exit -11), 40.8 (exit -11)",
+  "v202_floor_mm": "9.3",
+  "v202_bound_mm": "72",
+  "v202_m3_ratio": "4.04",
+  "v202_msckf_ratio": "7.59",
+  "v202_ba_dy_end": "0.102",
+  "v202_tight20_mm": "63.1",
+  "v202_tight_gtba_mm": "72.3",
+  "f1_lo": "0.09",
+  "f1_hi": "0.044",
+  "f1_ratio": "2.1",
+  "f1_exc_lo": "0.70",
+  "f1_exc_hi": "1.26",
+  "f1_n": 447,
+  "f1_worst": "3.65",
+  "f1_frac10": "33",
+  "f1_below_frac": "60",
+  "ex_rows": 3,
+  "ex_ro_norm": "1.364130",
+  "ex_hro_norm": "681.623107",
+  "ex_s": "-1.3790",
+  "ex_g_z": "2.5805",
+  "ex_s_lin": "0.0060",
+  "ex_g_lin_norm": "9.7871"
+ }
+}

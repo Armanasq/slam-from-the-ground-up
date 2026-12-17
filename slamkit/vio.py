@@ -1,0 +1,1019 @@
+"""Visual-inertial estimation (chapter 20): a simulator with exact truth, visual-inertial initialisation (gyro bias,
+gravity, velocity, scale), a sliding-window optimiser with preintegrated IMU factors, stereo reprojection factors and
+Schur marginalisation, an MSCKF with the landmark null-space projection and an optional first-estimates Jacobian (FEJ),
+a loosely coupled EKF, a KLT stereo front end, and the observability matrix of the linearised filter.
+
+Conventions (chapters 01, 03, 19):
+- States are body (IMU) poses in a z-up world, R = R_WB, p = p_WB, v in the world frame; biases (b_g, b_a) as in
+  slamkit.imu and slamkit.preint, g_W = (0, 0, -GRAVITY).
+- The camera is a rectified stereo pair: T_BC is the left camera in the body frame, z = (u_L, v_L, u_R) in pixels,
+  u_R = NaN when the point has no stereo match.
+- Window: per keyframe the perturbation is (phi, p, v, b_g, b_a), 15 numbers, with R <- R Exp(phi) (right, as
+  slamkit.lie and slamkit.preint) and the others additive.
+- Filters (MSCKF, loose EKF): the error state is (theta, p, v, b_g, b_a) with R = Exp(theta) R_hat, a world-frame
+  (left) attitude error, as Huang et al. 2014 choose it so that the propagation Jacobian is a transition matrix
+  [@huang2014towards, pdf p. 4]. A clone holds (theta, p) of the body at an image time.
+"""
+from typing import NamedTuple
+import numpy as np
+from scipy.linalg import cho_factor, cho_solve, qr
+from scipy.stats import chi2
+from .imu import GRAVITY, strapdown_step
+from .lie import exp_so3, log_so3, hat, jr_so3
+from . import preint as pre
+
+GW = np.array([0.0, 0.0, -GRAVITY])
+_I3 = np.eye(3)
+
+
+class Cam(NamedTuple):
+    K: np.ndarray           # 3x3 rectified intrinsics
+    b: float                # baseline (m)
+    T_BC: np.ndarray        # left camera in the body frame
+    sigma: float = 1.0      # pixel noise (px)
+
+
+class Noise(NamedTuple):    # continuous densities, as in an EuRoC sensor.yaml
+    g: float = 1.6968e-4
+    a: float = 2.0e-3
+    bg: float = 1.9393e-5
+    ba: float = 3.0e-3
+
+
+class State(NamedTuple):
+    R: np.ndarray
+    p: np.ndarray
+    v: np.ndarray
+    bg: np.ndarray
+    ba: np.ndarray
+
+
+# ---------------------------------------------------------------- simulation with exact truth
+
+def _rz(a):
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+def _ry(a):
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+
+
+def _rx(a):
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+
+
+def trajectory(t, kind="figure8"):
+    """Analytic motion: world position, velocity, acceleration, R_WB = Rz(yaw) Ry(pitch) Rx(roll) and the body rate.
+    'figure8' flies a 5 x 3 m figure eight at about 1 m/s with yaw turning 0.3 rad/s; 'const' moves at a constant
+    0.5 m/s (zero acceleration) with the same rotation. The body rate is the closed form for ZYX Euler angles."""
+    t = np.asarray(t, float)
+    if kind == "figure8":
+        w = 2 * np.pi / 12.0
+        p = np.stack([2.5 * np.sin(w * t), 1.5 * np.sin(2 * w * t), 0.3 * np.sin(3 * w * t)], -1)
+        v = np.stack([2.5 * w * np.cos(w * t), 3.0 * w * np.cos(2 * w * t), 0.9 * w * np.cos(3 * w * t)], -1)
+        a = np.stack([-2.5 * w**2 * np.sin(w * t), -6.0 * w**2 * np.sin(2 * w * t), -2.7 * w**2 * np.sin(3 * w * t)], -1)
+    elif kind == "const":
+        p = np.stack([-2.0 + 0.4 * t, -1.0 + 0.3 * t, 0.0 * t], -1)
+        v = np.broadcast_to([0.4, 0.3, 0.0], p.shape).copy()
+        a = np.zeros_like(p)
+    else:
+        raise ValueError(kind)
+    yaw, dyaw = 0.3 * t, 0.3 + 0 * t
+    pit, dpit = 0.1 * np.sin(0.7 * t), 0.07 * np.cos(0.7 * t)
+    rol, drol = 0.1 * np.sin(0.5 * t + 1.0), 0.05 * np.cos(0.5 * t + 1.0)
+    R = np.array([_rz(y) @ _ry(q) @ _rx(r) for y, q, r in zip(np.atleast_1d(yaw), np.atleast_1d(pit), np.atleast_1d(rol))])
+    wb = np.stack([drol - dyaw * np.sin(pit),
+                   dpit * np.cos(rol) + dyaw * np.sin(rol) * np.cos(pit),
+                   -dpit * np.sin(rol) + dyaw * np.cos(rol) * np.cos(pit)], -1)
+    return p, v, a, R, wb
+
+
+class Sim(NamedTuple):
+    t: np.ndarray           # IMU times (n,)
+    gyro: np.ndarray        # measured (n, 3)
+    acc: np.ndarray
+    R: np.ndarray           # truth after k samples, (n+1, 3, 3): index k is the state at t[0] + k dt
+    v: np.ndarray
+    p: np.ndarray
+    bg: np.ndarray          # true biases per sample (n, 3)
+    ba: np.ndarray
+    acc_w: np.ndarray       # true world acceleration R a + g per sample (n, 3), for the observability matrix
+    L: np.ndarray           # landmarks (M, 3)
+    frames: list            # per camera frame: (IMU index k, landmark ids, z (m, 3))
+    cam: Cam
+    dt: float
+
+
+def default_cam(sigma=1.0):
+    """EuRoC-like rectified stereo: 752 x 480, f = 460 px, 0.11 m baseline, camera looking along body x."""
+    K = np.array([[460.0, 0, 376.0], [0, 460.0, 240.0], [0, 0, 1]])
+    T = np.eye(4)
+    T[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0.0]])     # columns: camera x, y, z in the body
+    T[:3, 3] = [0.05, 0.0, 0.0]
+    return Cam(K, 0.11, T, sigma)
+
+
+def project(cam, R, p, X):
+    """Stereo projection of world points X (m, 3) seen from body pose (R, p). Returns z (m, 3), the camera-frame
+    points (m, 3) and their Jacobians: dz/dXc (m, 3, 3)."""
+    RCB, tCB = cam.T_BC[:3, :3].T, -cam.T_BC[:3, :3].T @ cam.T_BC[:3, 3]
+    Xc = (X - p) @ R @ RCB.T + tCB
+    fx, fy, cx, cy = cam.K[0, 0], cam.K[1, 1], cam.K[0, 2], cam.K[1, 2]
+    x, y, zc = Xc[:, 0], Xc[:, 1], Xc[:, 2]
+    z = np.stack([fx * x / zc + cx, fy * y / zc + cy, fx * (x - cam.b) / zc + cx], -1)
+    J = np.zeros((len(X), 3, 3))
+    J[:, 0, 0], J[:, 0, 2] = fx / zc, -fx * x / zc**2
+    J[:, 1, 1], J[:, 1, 2] = fy / zc, -fy * y / zc**2
+    J[:, 2, 0], J[:, 2, 2] = fx / zc, -fx * (x - cam.b) / zc**2
+    return z, Xc, J
+
+
+def simulate(duration=30.0, kind="figure8", imu_hz=200.0, cam_every=20, n_landmarks=800, noise=Noise(),
+             sigma_px=1.0, bias=((0.01, -0.02, 0.015), (0.05, -0.04, 0.08)), walk=True, seed=0, max_depth=12.0):
+    """IMU and stereo camera with exact truth. The true IMU samples come from trajectory(); the true states are those
+    samples integrated with slamkit.imu's strapdown step (the scheme slamkit.preint uses), so a noise-free run makes
+    every IMU factor exactly zero at the truth. Landmarks lie on the walls, floor and ceiling of a 12 x 10 x 5 m room.
+    Measured samples add the biases (a random walk at the noise densities when walk) and white noise; pixels add
+    Gaussian noise sigma_px. noise=None and sigma_px=0 give noise-free data."""
+    rng = np.random.default_rng(seed)
+    dt = 1.0 / imu_hz
+    n = int(round(duration * imu_hz))
+    t = np.arange(n) * dt
+    _, v0, a, R_an, wb = trajectory(t, kind)
+    p0 = trajectory(np.array([0.0]), kind)[0][0]
+    f_true = np.einsum("nji,nj->ni", R_an, a - GW)            # specific force R^T (a - g)
+    R, v, p = R_an[0], v0[0], p0
+    Rs, vs, ps, aw = [R], [v], [p], []
+    for k in range(n):
+        aw.append(R @ f_true[k] + GW)
+        R, v, p = strapdown_step(R, v, p, wb[k], f_true[k], dt)
+        Rs.append(R); vs.append(v); ps.append(p)
+    bg = np.tile(np.asarray(bias[0], float), (n, 1))
+    ba = np.tile(np.asarray(bias[1], float), (n, 1))
+    if noise is not None and walk:
+        bg += np.cumsum(rng.normal(0, noise.bg * np.sqrt(dt), (n, 3)), 0)
+        ba += np.cumsum(rng.normal(0, noise.ba * np.sqrt(dt), (n, 3)), 0)
+    gyro, acc = wb + bg, f_true + ba
+    if noise is not None:
+        gyro = gyro + rng.normal(0, noise.g / np.sqrt(dt), (n, 3))
+        acc = acc + rng.normal(0, noise.a / np.sqrt(dt), (n, 3))
+    # landmarks on the six faces of the room
+    face = rng.integers(0, 6, n_landmarks)
+    L = rng.uniform([-6, -5, -2], [6, 5, 3], (n_landmarks, 3))
+    L[face == 0, 0], L[face == 1, 0], L[face == 2, 1] = -6, 6, -5
+    L[face == 3, 1], L[face == 4, 2], L[face == 5, 2] = 5, -2, 3
+    cam = default_cam(sigma_px if sigma_px > 0 else 1.0)     # the whitening sigma; 1 px for noise-free data
+    frames = []
+    for k in range(0, n, cam_every):
+        z, Xc, _ = project(cam, Rs[k], ps[k], L)
+        ok = (Xc[:, 2] > 0.3) & (Xc[:, 2] < max_depth) & (z[:, 0] > 0) & (z[:, 0] < 752) & (z[:, 1] > 0) \
+            & (z[:, 1] < 480) & (z[:, 2] > 0)
+        ids = np.nonzero(ok)[0]
+        zz = z[ids] + (rng.normal(0, sigma_px, (len(ids), 3)) if sigma_px > 0 else 0)
+        frames.append((k, ids, zz))
+    return Sim(t, gyro, acc, np.array(Rs), np.array(vs), np.array(ps), bg, ba, np.array(aw), L, frames, cam, dt)
+
+
+def sim_state(sim, k):
+    return State(sim.R[k], sim.p[k], sim.v[k], sim.bg[min(k, len(sim.bg) - 1)], sim.ba[min(k, len(sim.ba) - 1)])
+
+
+# ---------------------------------------------------------------- initialisation (eq-gyro-bias, eq-align)
+
+def gyro_bias(R_B, pims):
+    """Gyroscope bias from body rotations measured by vision (N, 3, 3) and the preintegrated rotations between them:
+    minimise sum ||Log(dR_ij(b)^T R_i^T R_j)||^2 to first order, dR_ij(b) = dR_ij Exp(dR_dbg (b - b_bar))
+    [@qin2018vinsmono, pdf p. 6]. Returns the bias (3,). Iterate (re-preintegrate) when the bias moved far."""
+    A, y = [], []
+    for i, m in enumerate(pims):
+        A.append(m.dR_dbg)
+        y.append(log_so3(m.dR.T @ R_B[i].T @ R_B[i + 1]))
+    db = np.linalg.lstsq(np.concatenate(A), np.concatenate(y), rcond=None)[0]
+    return pims[0].bg + db
+
+
+def align(R_B, pc, pims, t_BC, g=None, s=None, refine=True, iters=4):
+    """Velocity, gravity and scale from an up-to-scale visual trajectory: body rotations R_B (N, 3, 3) and camera
+    positions pc (N, 3), with the IMU preintegrated between consecutive keyframes (biases already estimated). With
+    the body position p_i = s pc_i - R_i t_BC, the definitions of eq-preint-def are linear in the unknowns
+    (v_0..v_{N-1}, g, s) (eq-align) [@qin2018vinsmono, pdf p. 7, eqs. 16 to 18]. g or s may be given (known).
+    refine: with g unknown, re-solve with |g| = GRAVITY and a 2-parameter correction of its direction
+    [@qin2018vinsmono, pdf p. 7]. Returns dict(s, g, v, sv): sv are the singular values of the column-scaled
+    linear system, whose smallest one says how well the problem is determined."""
+    N = len(R_B)
+    pc = np.asarray(pc, float)
+
+    def solve(gdir=None):
+        nv, ng = 3 * N, (0 if g is not None else (2 if gdir is not None else 3))
+        cols = nv + ng + (0 if s is not None else 1)
+        A, y = [], []
+        for i, m in enumerate(pims):
+            j, T, RiT = i + 1, m.dt, R_B[i].T
+            Ap, Av = np.zeros((3, cols)), np.zeros((3, cols))
+            yp = m.dp + RiT @ (R_B[j] - R_B[i]) @ t_BC
+            yv = m.dv.copy()
+            Ap[:, 3 * i:3 * i + 3] = -RiT * T
+            Av[:, 3 * i:3 * i + 3], Av[:, 3 * j:3 * j + 3] = -RiT, RiT
+            if g is not None:
+                yp, yv = yp + 0.5 * RiT @ g * T**2, yv + RiT @ g * T
+            elif gdir is None:
+                Ap[:, nv:nv + 3], Av[:, nv:nv + 3] = -0.5 * RiT * T**2, -RiT * T
+            else:
+                g0, B = gdir
+                yp, yv = yp + 0.5 * RiT @ g0 * T**2, yv + RiT @ g0 * T
+                Ap[:, nv:nv + 2], Av[:, nv:nv + 2] = -0.5 * RiT @ B * T**2, -RiT @ B * T
+            if s is None:
+                Ap[:, -1] = RiT @ (pc[j] - pc[i])
+            else:
+                yp = yp - s * RiT @ (pc[j] - pc[i])
+            A += [Ap, Av]; y += [yp, yv]
+        A, y = np.concatenate(A), np.concatenate(y)
+        sc = np.linalg.norm(A, axis=0)
+        sc[sc == 0] = 1
+        x = np.linalg.lstsq(A / sc, y, rcond=None)[0] / sc
+        return x, np.linalg.svd(A / sc, compute_uv=False)
+
+    x, sv = solve()
+    nv = 3 * N
+    gv = g if g is not None else x[nv:nv + 3]
+    if g is None and refine:
+        for _ in range(iters):                       # |g| known: g = |g| g_hat + B w
+            gh = gv / np.linalg.norm(gv)
+            a = np.array([1.0, 0, 0]) if abs(gh[0]) < 0.9 else np.array([0, 1.0, 0])
+            b1 = np.cross(gh, a); b1 /= np.linalg.norm(b1)
+            B = np.stack([b1, np.cross(gh, b1)], 1)
+            x, sv = solve((GRAVITY * gh, B))
+            gv = GRAVITY * gh + B @ x[nv:nv + 2]
+            gv = GRAVITY * gv / np.linalg.norm(gv)
+    sc = s if s is not None else x[-1]
+    return {"s": float(sc), "g": np.asarray(gv, float), "v": x[:nv].reshape(N, 3), "sv": sv}
+
+
+def gravity_rotation(g):
+    """Smallest rotation R with R g = (0, 0, -|g|): rotates a frame in which gravity is g into a z-up world."""
+    a = np.asarray(g, float) / np.linalg.norm(g)
+    b = np.array([0.0, 0.0, -1.0])
+    c = np.cross(a, b)
+    s, co = np.linalg.norm(c), a @ b
+    if s < 1e-12:
+        return np.eye(3) if co > 0 else np.diag([1.0, -1.0, -1.0])
+    return exp_so3(c / s * np.arctan2(s, co))
+
+
+# ---------------------------------------------------------------- IMU between keyframes
+
+def imu_between(t_imu, gyro, acc, t0, t1, bg, ba, noise, dt=None):
+    """Preintegrate the samples with t0 <= t < t1 (slamkit.preint, eq-preint), with covariance at the noise
+    densities. dt defaults to the median sample spacing."""
+    i0, i1 = np.searchsorted(t_imu, [t0 - 1e-6, t1 - 1e-6])
+    dt = float(np.median(np.diff(t_imu[:50]))) if dt is None else dt
+    return pre.preintegrate(gyro[i0:i1], acc[i0:i1], dt, bg, ba, noise=(noise.g, noise.a))
+
+
+# ---------------------------------------------------------------- sliding window (eq-window-cost)
+
+def _whiten(C):
+    return np.linalg.cholesky(np.linalg.inv(C)).T          # W with W^T W = C^-1
+
+
+def _exp(w):
+    """Batched Rodrigues (..., 3) -> (..., 3, 3); the series below 1e-4 rad (slamkit.lie.exp_so3 is general and
+    slower; tests/test_vio.py checks the two agree)."""
+    th = np.linalg.norm(w, axis=-1)[..., None, None]
+    K = hat(w)
+    small = th < 1e-4
+    ts = np.where(small, 1.0, th)
+    A = np.where(small, 1 - th**2 / 6, np.sin(ts) / ts)
+    B = np.where(small, 0.5 - th**2 / 24, (1 - np.cos(ts)) / ts**2)
+    return np.eye(3) + A * K + B * K @ K
+
+
+def _log(R):
+    """Batched rotation vector of (..., 3, 3) rotations with angle below about 3 rad (residuals and increments,
+    never near pi); tests/test_vio.py checks it against slamkit.lie.log_so3."""
+    w = 0.5 * np.stack([R[..., 2, 1] - R[..., 1, 2], R[..., 0, 2] - R[..., 2, 0], R[..., 1, 0] - R[..., 0, 1]], -1)
+    s = np.linalg.norm(w, axis=-1)
+    c = 0.5 * (np.trace(R, axis1=-2, axis2=-1) - 1)
+    th = np.arctan2(s, c)
+    f = np.where(s < 1e-8, 1 + th**2 / 6, th / np.where(s < 1e-8, 1.0, s))
+    return w * f[..., None]
+
+
+def imu_residual(Ri, vi, pi, Rj, vj, pj, pim, bg, ba):
+    """slamkit.preint.residual (eq-residual), batched with _exp and _log: (r_phi, r_v, r_p)."""
+    dbg, dba = bg - pim.bg, ba - pim.ba
+    dR = pim.dR @ _exp(np.einsum("ij,...j->...i", pim.dR_dbg, dbg))
+    dv = pim.dv + np.einsum("ij,...j->...i", pim.dv_dbg, dbg) + np.einsum("ij,...j->...i", pim.dv_dba, dba)
+    dp = pim.dp + np.einsum("ij,...j->...i", pim.dp_dbg, dbg) + np.einsum("ij,...j->...i", pim.dp_dba, dba)
+    T = pim.dt
+    RiT = np.swapaxes(Ri, -1, -2)
+    r_phi = _log(np.swapaxes(dR, -1, -2) @ RiT @ Rj)
+    r_v = np.einsum("...ij,...j->...i", RiT, vj - vi - GW * T) - dv
+    r_p = np.einsum("...ij,...j->...i", RiT, pj - pi - vi * T - 0.5 * GW * T**2) - dp
+    return np.concatenate([r_phi, r_v, r_p], -1)
+
+
+def _imu_jac(xi, xj, pim, h=1e-6):
+    """IMU factor residual (9) at (state i, state j) and its central-difference Jacobian wrt the 15 + 9 perturbation
+    coordinates (phi, p, v, b_g, b_a of i; phi, p, v of j), all evaluated in one batched call."""
+    n = 24
+    E = np.concatenate([np.zeros((1, n)), h * np.eye(n), -h * np.eye(n)])
+    Ri = xi.R @ _exp(E[:, 0:3]); pi = xi.p + E[:, 3:6]; vi = xi.v + E[:, 6:9]
+    bg = xi.bg + E[:, 9:12]; ba = xi.ba + E[:, 12:15]
+    Rj = xj.R @ _exp(E[:, 15:18]); pj = xj.p + E[:, 18:21]; vj = xj.v + E[:, 21:24]
+    r = imu_residual(Ri, vi, pi, Rj, vj, pj, pim, bg, ba)
+    return r[0], (r[1:n + 1] - r[n + 1:]).T / (2 * h)
+
+
+class _Pim(NamedTuple):         # a slamkit.preint.Preint with its whitening matrix attached
+    dR: np.ndarray
+    dv: np.ndarray
+    dp: np.ndarray
+    dt: float
+    bg: np.ndarray
+    ba: np.ndarray
+    dR_dbg: np.ndarray
+    dv_dbg: np.ndarray
+    dv_dba: np.ndarray
+    dp_dbg: np.ndarray
+    dp_dba: np.ndarray
+    cov: np.ndarray
+    W: np.ndarray
+
+
+def _inv3(H):
+    """Inverse of the landmarks' 3x3 blocks with a small ridge relative to each block's trace: a lone mono point is
+    rank 2, and one close to the camera has entries near 1e8, where an absolute ridge is lost (ledger.md, M1)."""
+    return np.linalg.inv(H + (1e-9 + 1e-9 * np.trace(H, axis1=1, axis2=2))[:, None, None] * np.eye(3))
+
+
+class Window:
+    """Fixed-lag smoother over the last n_win keyframes (eq-window-cost): preintegrated IMU factors and bias random
+    walks between consecutive keyframes, stereo reprojection factors with a Huber kernel to world landmarks, and a
+    Gaussian prior left by marginalisation. Landmarks are eliminated with the Schur complement in every solve; when
+    the window is full, the oldest keyframe and the landmarks it sees are marginalised into the prior (eq-schur-marg).
+    imu=False gives a stereo-only window (visual odometry) on the same code."""
+
+    def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0):
+        self.cam, self.noise, self.n_win, self.imu, self.k, self.iters = cam, noise, n_win, imu, huber, iters
+        self.min_disp = min_disp                                  # px; 3 px is 17 m at EuRoC's f b
+        self.n_singular = 0
+        self.X, self.t, self.pims, self.obs = [], [], [], []      # obs[k]: (landmark keys, z)
+        self.L, self.key, self.next_key = {}, {}, 0               # landmark key -> X; track id -> current key
+        self.prior = None                                         # (H, g, xlin list) over all window keyframes
+        self.out = []                                             # (t, State) as each keyframe leaves the window
+
+    # -- bookkeeping
+    def add(self, t, ids, z, pim=None, x_guess=None):
+        """Add a keyframe at time t with tracks ids (m,) observed at z (m, 3); pim is the preintegration from the
+        previous keyframe (None for the first or with imu=False). x_guess: initial state (default: IMU prediction,
+        or the previous pose)."""
+        if x_guess is None:
+            xp = self.X[-1]
+            if self.imu and pim is not None:
+                R, v, p = pre.predict(xp.R, xp.v, xp.p, pim, xp.bg, xp.ba)
+                x_guess = State(R, p, v, xp.bg, xp.ba)
+            else:
+                x_guess = self._pnp(ids, z) or xp
+        keys = np.empty(len(ids), int)
+        for n_, tr in enumerate(ids):
+            if tr not in self.key:
+                self.key[tr] = self.next_key
+                self.next_key += 1
+            keys[n_] = self.key[tr]
+        for kk, zz in zip(keys, z):                                 # stereo initialisation of new landmarks
+            if kk in self.L or not np.isfinite(zz[2]) or zz[0] - zz[2] < self.min_disp:
+                continue
+            self.L[kk] = self._backproject(x_guess, zz)
+        self.X.append(x_guess); self.t.append(t); self.pims.append(pim); self.obs.append((keys, np.asarray(z, float)))
+        if len(self.X) > 1:
+            self.optimize()
+        if len(self.X) > self.n_win:
+            self.marginalize()
+
+    def _pnp(self, ids, z):
+        """Body pose from the landmarks already in the window seen by this keyframe: P3P in RANSAC (slamkit.vo)."""
+        from .vo import pnp_ransac
+        from .pose import inv_T
+        m = [(self.L[self.key[tr]], zz[:2]) for tr, zz in zip(ids, z) if tr in self.key and self.key[tr] in self.L]
+        if len(m) < 10:
+            return None
+        T_cw, inl = pnp_ransac(np.array([a for a, _ in m]), np.array([u for _, u in m]), self.cam.K)
+        if T_cw is None or inl.sum() < 10:
+            return None
+        T = inv_T(T_cw) @ inv_T(self.cam.T_BC)
+        xp = self.X[-1]
+        return State(T[:3, :3], T[:3, 3], xp.v, xp.bg, xp.ba)
+
+    def _backproject(self, x, z):
+        K, b = self.cam.K, self.cam.b
+        d = z[0] - z[2]
+        Z = K[0, 0] * b / d
+        Xc = np.array([(z[0] - K[0, 2]) / K[0, 0] * Z, (z[1] - K[1, 2]) / K[1, 1] * Z, Z])
+        Xb = self.cam.T_BC[:3, :3] @ Xc + self.cam.T_BC[:3, 3]
+        return x.R @ Xb + x.p
+
+    def set_prior(self, sig):
+        """Prior on the first keyframe: sig = 15 standard deviations (phi, p, v, b_g, b_a). Fixes the gauge."""
+        self.prior = (np.diag(1.0 / np.asarray(sig, float) ** 2), np.zeros(15), [self.X[0]])
+
+    # -- linear system
+    def _visual(self, kfs, keys_all):
+        """Rows of every reprojection factor of keyframes kfs on landmarks keys_all: whitened residuals (m, 3) with
+        the mono rows only where u_R is missing, Jacobians wrt (phi, p) of the keyframe (m, 3, 6) and wrt the
+        landmark (m, 3, 3), keyframe index and landmark column."""
+        kidx, lidx, rs, Jc, Jl = [], [], [], [], []
+        col = {kk: c for c, kk in enumerate(keys_all)}
+        RCB = self.cam.T_BC[:3, :3].T
+        for ki in kfs:
+            keys, z = self.obs[ki]
+            m = np.array([kk in col for kk in keys], bool)
+            if not m.any():
+                continue
+            x = self.X[ki]
+            Xw = np.array([self.L[kk] for kk in keys[m]])
+            zh, Xc, Jz = project(self.cam, x.R, x.p, Xw)
+            y = (Xw - x.p) @ x.R                                     # R^T (X - p)
+            dphi = RCB @ hat(y)                                       # d Xc / d phi
+            dp = -RCB @ x.R.T
+            r = (zh - z[m]) / self.cam.sigma
+            mono = ~np.isfinite(z[m, 2])
+            r[mono, 2] = 0
+            behind = Xc[:, 2] < 0.1                                   # a point behind the camera adds nothing
+            r[behind] = 0
+            J1 = np.concatenate([Jz @ dphi, np.broadcast_to(Jz @ dp, (len(y), 3, 3))], 2) / self.cam.sigma
+            J2 = Jz @ (RCB @ x.R.T) / self.cam.sigma
+            J1[mono, 2] = 0; J2[mono, 2] = 0
+            J1[behind] = 0; J2[behind] = 0
+            rs.append(r); Jc.append(J1); Jl.append(J2)
+            kidx.append(np.full(m.sum(), ki)); lidx.append([col[kk] for kk in keys[m]])
+        if not rs:
+            return None
+        return np.concatenate(rs), np.concatenate(Jc), np.concatenate(Jl), np.concatenate(kidx), np.concatenate(lidx)
+
+    def _imu_terms(self, i):
+        """Whitened IMU residual and bias-walk residual between keyframes i and i+1 with Jacobians (15 + 6 rows, 30
+        columns: state i then state i+1)."""
+        pim, xi, xj = self.pims[i + 1], self.X[i], self.X[i + 1]
+        r9, J24 = _imu_jac(xi, xj, pim)
+        W = self._W(i + 1)
+        J = np.zeros((15, 30))
+        J[:9, :15], J[:9, 15:24] = W @ J24[:, :15], W @ J24[:, 15:24]
+        sb = np.r_[np.full(3, self.noise.bg), np.full(3, self.noise.ba)] * np.sqrt(pim.dt)
+        rb = (np.r_[xj.bg - xi.bg, xj.ba - xi.ba]) / sb
+        J[9:, 9:15], J[9:, 24:30] = -np.diag(1 / sb), np.diag(1 / sb)
+        return np.r_[W @ r9, rb], J
+
+    def _W(self, i):
+        """Whitening matrix of the IMU factor ending at keyframe i, computed once per factor."""
+        pim = self.pims[i]
+        if not hasattr(pim, "W"):
+            self.pims[i] = pim = _Pim(*pim, W=_whiten(pim.cov))
+        return pim.W
+
+    def _prior_terms(self):
+        H, g, xl = self.prior
+        d = np.concatenate([np.r_[_log(xl_.R.T @ x.R), x.p - xl_.p, x.v - xl_.v, x.bg - xl_.bg, x.ba - xl_.ba]
+                            for x, xl_ in zip(self.X[:len(xl)], xl)])
+        return g + H @ d, H, 0.5 * d @ H @ d + g @ d             # gradient, Hessian, cost (to a constant)
+
+    def _system(self, kfs=None, keys=None, imu=None, prior=True, freeze=True):
+        """Normal equations of the current window: (Hcc, gc) over 15 per keyframe, the landmark blocks and the cost.
+        kfs, keys restrict the visual factors; imu and prior switch those factors off (for marginalisation)."""
+        n = len(self.X)
+        imu = self.imu if imu is None else imu
+        kfs = range(n) if kfs is None else kfs
+        keys = list(self.L) if keys is None else keys
+        Hcc, gc = np.zeros((15 * n, 15 * n)), np.zeros(15 * n)
+        Hll, gl, Hcl = np.zeros((len(keys), 3, 3)), np.zeros((len(keys), 3)), np.zeros((15 * n, 3 * len(keys)))
+        cost = 0.0
+        vis = self._visual(kfs, keys)
+        if vis is not None:
+            r, Jc, Jl, ki, li = vis
+            e = np.linalg.norm(r, axis=1)
+            w = np.where(e <= self.k, 1.0, self.k / np.maximum(e, 1e-12))   # Huber weights (IRLS)
+            cost += np.where(e <= self.k, 0.5 * e**2, self.k * e - 0.5 * self.k**2).sum()
+            Hc = np.einsum("n,nri,nrj->nij", w, Jc, Jc)
+            Hx = np.einsum("n,nri,nrj->nij", w, Jc, Jl)
+            for a in range(6):
+                np.add.at(gc, 15 * ki + a, w * np.einsum("nr,nr->n", Jc[:, :, a], r))
+                for b_ in range(6):
+                    np.add.at(Hcc, (15 * ki + a, 15 * ki + b_), Hc[:, a, b_])
+                for b_ in range(3):
+                    np.add.at(Hcl, (15 * ki + a, 3 * li + b_), Hx[:, a, b_])
+            np.add.at(Hll, li, np.einsum("n,nri,nrj->nij", w, Jl, Jl))
+            np.add.at(gl, li, np.einsum("n,nri,nr->ni", w, Jl, r))
+        if imu:
+            for i in range(n - 1):
+                if self.pims[i + 1] is None:
+                    continue
+                r, J = self._imu_terms(i)
+                s = slice(15 * i, 15 * i + 30)
+                Hcc[s, s] += J.T @ J; gc[s] += J.T @ r; cost += 0.5 * r @ r
+        if prior and self.prior is not None:
+            g, H, c = self._prior_terms()
+            m = len(g)
+            Hcc[:m, :m] += H; gc[:m] += g; cost += c
+        if freeze and not self.imu:                                # ponytail: freeze v and biases without an IMU
+            for i in range(n):
+                Hcc[15 * i + 6:15 * i + 15, 15 * i + 6:15 * i + 15] += 1e9 * np.eye(9)
+        return Hcc, gc, Hll, gl, Hcl, cost, keys
+
+    def _retract(self, dx, keys, dl):
+        X = [State(x.R @ _exp(dx[15 * i:15 * i + 3]), x.p + dx[15 * i + 3:15 * i + 6], x.v + dx[15 * i + 6:15 * i + 9],
+                   x.bg + dx[15 * i + 9:15 * i + 12], x.ba + dx[15 * i + 12:15 * i + 15]) for i, x in enumerate(self.X)]
+        L = {kk: self.L[kk] + dl[c] for c, kk in enumerate(keys)}
+        return X, L
+
+    def _cost(self):
+        """The cost of eq-window-cost at the current estimate, without Jacobians."""
+        c = 0.0
+        for (keys, z), x in zip(self.obs, self.X):
+            m = np.array([kk in self.L for kk in keys], bool)
+            if not m.any():
+                continue
+            zh, Xc, _ = project(self.cam, x.R, x.p, np.array([self.L[kk] for kk in keys[m]]))
+            r = (zh - z[m]) / self.cam.sigma
+            r[~np.isfinite(z[m, 2]), 2] = 0
+            e = np.linalg.norm(r, axis=1)
+            e[Xc[:, 2] < 0.1] = 1e3                                # a step that puts a point behind is refused
+            c += np.where(e <= self.k, 0.5 * e**2, self.k * e - 0.5 * self.k**2).sum()
+        if self.imu:
+            for i in range(len(self.X) - 1):
+                pim, xi, xj = self.pims[i + 1], self.X[i], self.X[i + 1]
+                if pim is None:
+                    continue
+                r = self._W(i + 1) @ imu_residual(xi.R, xi.v, xi.p, xj.R, xj.v, xj.p, pim, xi.bg, xi.ba)
+                sb = np.r_[np.full(3, self.noise.bg), np.full(3, self.noise.ba)] * np.sqrt(pim.dt)
+                rb = np.r_[xj.bg - xi.bg, xj.ba - xi.ba] / sb
+                c += 0.5 * (r @ r + rb @ rb)
+        if self.prior is not None:
+            c += self._prior_terms()[2]
+        return c
+
+    def optimize(self):
+        """Levenberg-Marquardt on the window with the landmarks eliminated by the Schur complement (eq-ba-schur)."""
+        lam = 1e-4
+        for _ in range(self.iters):
+            Hcc, gc, Hll, gl, Hcl, cost, keys = self._system()
+            Hll_i = _inv3(Hll)
+            HclD = np.einsum("cli,lij->clj", Hcl.reshape(len(gc), -1, 3), Hll_i).reshape(len(gc), -1)
+            S = Hcc - HclD @ Hcl.T
+            b = gc - HclD @ gl.ravel()
+            for _try in range(8):
+                A = S + lam * np.diag(np.diag(S)) + 1e-9 * np.eye(len(S))
+                try:
+                    dx = -cho_solve(cho_factor(A), b)
+                except np.linalg.LinAlgError:                      # an unconstrained direction: damp more
+                    self.n_singular += 1
+                    lam *= 10
+                    continue
+                dl = -np.einsum("lij,lj->li", Hll_i, gl + (Hcl.T @ dx).reshape(-1, 3))
+                X0, L0 = self.X, self.L
+                self.X, self.L = self._retract(dx, keys, dl)
+                if self._cost() < cost:
+                    lam = max(lam / 10, 1e-8)
+                    break
+                self.X, self.L = X0, L0
+                lam *= 10
+            else:
+                return
+
+    def marginalize(self):
+        """Marginalise the oldest keyframe and the landmarks it sees (eq-schur-marg): build the normal equations of
+        every factor touching them at the current estimate (the old prior, the first IMU and bias factors, all
+        observations of those landmarks), eliminate them with the Schur complement, and keep the result as the new
+        prior over the remaining keyframes, linearised here. A track that the remaining keyframes still see continues
+        as a new landmark with the same position and their observations, which are then counted twice, once in the
+        prior and once as factors (eq-schur-marg; the window's known approximation, measured in the lab)."""
+        n = len(self.X)
+        keys0 = [kk for kk in self.obs[0][0] if kk in self.L]
+        Hcc = np.zeros((15 * n, 15 * n)); gc = np.zeros(15 * n)
+        if keys0:
+            Hcc, gc, Hll, gl, Hcl, _, _ = self._system(range(n), keys0, imu=False, prior=False, freeze=False)
+            Hll_i = _inv3(Hll)
+            HclD = np.einsum("cli,lij->clj", Hcl.reshape(15 * n, -1, 3), Hll_i).reshape(15 * n, -1)
+            Hcc, gc = Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel()
+        if self.imu and self.pims[1] is not None:
+            r, J = self._imu_terms(0)
+            Hcc[:30, :30] += J.T @ J; gc[:30] += J.T @ r
+        if self.prior is not None:
+            g, H, _ = self._prior_terms()
+            m = len(g)
+            Hcc[:m, :m] += H; gc[:m] += g
+        if not self.imu:                                           # v and biases carry no information here
+            for i in range(n):
+                Hcc[15 * i + 6:15 * i + 15, 15 * i + 6:15 * i + 15] += 1e-6 * np.eye(9)
+        Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
+        Hmm_i = np.linalg.inv(Hmm + 1e-12 * np.eye(15))
+        Hp = Hrr - Hmr.T @ Hmm_i @ Hmr
+        gp = gc[15:] - Hmr.T @ Hmm_i @ gc[:15]
+        self.prior = (0.5 * (Hp + Hp.T), gp, list(self.X[1:]))
+        self.out.append((self.t[0], self.X[0]))
+        self.X, self.t, self.pims, self.obs = self.X[1:], self.t[1:], self.pims[1:], self.obs[1:]
+        self.pims[0] = None
+        track = {kk: tr for tr, kk in self.key.items()}
+        renum = {}
+        for kk in keys0:                                           # continuing tracks become new landmarks
+            X = self.L.pop(kk)
+            if kk in track:
+                renum[kk] = self.next_key
+                self.L[self.next_key] = X
+                self.key[track[kk]] = self.next_key
+                self.next_key += 1
+        self.obs = [(np.array([renum.get(kk, kk) for kk in k_], int), z_) for k_, z_ in self.obs]
+        live = set(np.concatenate([k_ for k_, _ in self.obs])) if self.obs else set()
+        for kk in [kk for kk in self.L if kk not in live]:          # landmarks no keyframe sees any more
+            self.L.pop(kk)
+        self.key = {tr: kk for tr, kk in self.key.items() if kk in self.L}
+
+    def flush(self):
+        """The keyframes still in the window, appended to the output at the end of a run."""
+        self.out += list(zip(self.t, self.X))
+        return self.out
+
+
+def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None):
+    """Run the window over frames [(t, track ids, z)]; imu = (t, gyro, acc) or None for stereo-only. x0 is the state
+    at the first keyframe. Returns times (K,) and States per keyframe (the estimate when the keyframe left the
+    window, a fixed-lag smoother's output)."""
+    w = Window(cam, noise, n_win, imu is not None, iters=iters)
+    sig = prior_sig if prior_sig is not None else [1e-3] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3
+    for n_, (t, ids, z) in enumerate(frames):
+        pim = None
+        if n_ and imu is not None:
+            xb = w.X[-1]
+            pim = imu_between(*imu, frames[n_ - 1][0], t, xb.bg, xb.ba, noise)
+        w.add(t, ids, z, pim, x0 if n_ == 0 else None)
+        if n_ == 0:
+            w.set_prior(sig)
+        if log and n_ % 200 == 0:
+            log(f"window: keyframe {n_}, {len(w.L)} landmarks")
+    out = w.flush()
+    return np.array([o[0] for o in out]), [o[1] for o in out]
+
+
+# ---------------------------------------------------------------- filters: MSCKF and loosely coupled EKF
+
+def triangulate(cam, Rs, ps, z, X0, iters=8):
+    """Gauss-Newton for one landmark seen from body poses (Rs, ps) at z (m, 3) (mono rows where u_R is NaN)."""
+    X = np.asarray(X0, float).copy()
+    RCB = cam.T_BC[:3, :3].T
+    for _ in range(iters):
+        H, g = np.zeros((3, 3)), np.zeros(3)
+        for R, p, zz in zip(Rs, ps, z):
+            zh, _, Jz = project(cam, R, p, X[None])
+            J = Jz[0] @ (RCB @ R.T)
+            r = zh[0] - zz
+            if not np.isfinite(zz[2]):
+                J, r = J[:2], r[:2]
+            H += J.T @ J; g += J.T @ r
+        dX = -np.linalg.solve(H + 1e-9 * _I3, g)
+        X += dX
+        if np.linalg.norm(dX) < 1e-8:
+            break
+    return X
+
+
+def nullspace_project(Hx, Hf, r):
+    """Project a feature's stacked residual onto the left null space of Hf (eq-nullspace): Q2^T r and Q2^T Hx, with
+    Q2 the last rows - 3 columns of the full QR factor of Hf [@mourikis2007msckf, pdf p. 4, eq. 23]."""
+    Q, _ = qr(Hf)                                    # full: Q is (m, m)
+    Q2 = Q[:, Hf.shape[1]:]
+    return Q2.T @ Hx, Q2.T @ r
+
+
+class Filter:
+    """Error-state EKF over the IMU state (theta, p, v, b_g, b_a) and n_clones body-pose clones (theta, p). With fej,
+    the propagation Jacobian uses the first estimates of position and velocity, and every measurement Jacobian of a
+    clone uses the clone's first estimate (eq-fej) [@huang2010observability, pdf p. 2; @huang2014towards, pdf p. 4].
+    record=True keeps the propagation Jacobians and measurement blocks for the observability matrix."""
+
+    def __init__(self, x0, P0, noise=Noise(), cam=None, n_clones=10, fej=False, record=False, chi2_p=0.95):
+        self.R, self.p, self.v, self.bg, self.ba = (np.array(a, float) for a in x0)
+        self.P = np.array(P0, float)
+        self.noise, self.cam, self.n_clones, self.fej, self.chi2_p = noise, cam, n_clones, fej, chi2_p
+        self.p_fe, self.v_fe = self.p.copy(), self.v.copy()          # first estimates of the current IMU state
+        self.clones = []                                             # [R, p, R_fe, p_fe, frame, imu step]
+        self.tracks = {}                                             # track id -> list of (frame, z)
+        self.step, self.record = 0, record
+        self.Phi, self.meas = [], []                                 # records for the observability matrix
+
+    def propagate(self, w_m, a_m, dt):
+        """One IMU sample (eq-filter-prop). Mean: the strapdown step; covariance: P <- Phi P Phi^T + Q."""
+        w, a = w_m - self.bg, a_m - self.ba
+        Rk, vk, pk = self.R, self.v, self.p
+        Ra = Rk @ a
+        R1, v1, p1 = strapdown_step(Rk, vk, pk, w, a, dt)
+        F = np.eye(15)
+        F[0:3, 9:12] = -R1 @ jr_so3(w * dt) * dt
+        if self.fej:                                                   # eq-fej
+            F[6:9, 0:3] = -hat(v1 - self.v_fe - GW * dt)
+            F[3:6, 0:3] = -hat(p1 - self.p_fe - self.v_fe * dt - 0.5 * GW * dt**2)
+        else:
+            F[6:9, 0:3] = -hat(Ra * dt)
+            F[3:6, 0:3] = -hat(0.5 * Ra * dt**2)
+        F[3:6, 6:9] = _I3 * dt
+        F[3:6, 12:15] = -0.5 * Rk * dt**2
+        F[6:9, 12:15] = -Rk * dt
+        Q = np.diag(np.r_[np.full(3, self.noise.g**2 * dt), np.full(3, 0.25 * self.noise.a**2 * dt**3),
+                          np.full(3, self.noise.a**2 * dt), np.full(3, self.noise.bg**2 * dt),
+                          np.full(3, self.noise.ba**2 * dt)])
+        P = self.P
+        PII = F @ P[:15, :15] @ F.T + Q
+        P[:15, :15] = 0.5 * (PII + PII.T)
+        P[:15, 15:] = F @ P[:15, 15:]
+        P[15:, :15] = P[:15, 15:].T
+        self.R, self.v, self.p = R1, v1, p1
+        self.p_fe, self.v_fe = p1.copy(), v1.copy()                    # the propagated value is the first estimate
+        self.step += 1
+        if self.record:
+            self.Phi.append(F)
+
+    def _correct(self, dx):
+        self.R = exp_so3(dx[0:3]) @ self.R
+        self.p, self.v, self.bg, self.ba = self.p + dx[3:6], self.v + dx[6:9], self.bg + dx[9:12], self.ba + dx[12:15]
+        for c, cl in enumerate(self.clones):
+            s = 15 + 6 * c
+            cl[0] = exp_so3(dx[s:s + 3]) @ cl[0]
+            cl[1] = cl[1] + dx[s + 3:s + 6]
+
+    def _update(self, H, r, Rn):
+        if len(r) > H.shape[1]:                                        # QR compression [@mourikis2007msckf, p. 5]
+            Q1, T = qr(H, mode="economic")
+            H, r, Rn = T, Q1.T @ r, Q1.T @ Rn @ Q1
+        S = H @ self.P @ H.T + Rn
+        K = np.linalg.solve(S, H @ self.P).T
+        self._correct(K @ r)
+        IKH = np.eye(len(self.P)) - K @ H
+        P = IKH @ self.P @ IKH.T + K @ Rn @ K.T
+        self.P = 0.5 * (P + P.T)          # rounding makes P asymmetric, and the asymmetry grows (ledger.md, D1)
+
+    def update_pose(self, R_m, p_m, sig_th, sig_p):
+        """Loose coupling: a pose from visual odometry as a direct measurement of (theta, p)."""
+        r = np.r_[log_so3(R_m @ self.R.T), p_m - self.p]
+        H = np.zeros((6, len(self.P)))
+        H[:, :6] = np.eye(6)
+        self._update(H, r, np.diag(np.r_[np.full(3, sig_th**2), np.full(3, sig_p**2)]))
+
+    def clone(self, frame):
+        n = len(self.P)
+        J = np.zeros((6, n))
+        J[:, :6] = np.eye(6)
+        self.P = np.block([[self.P, self.P @ J.T], [J @ self.P, J @ self.P @ J.T]])
+        self.clones.append([self.R.copy(), self.p.copy(), self.R.copy(), self.p.copy(), frame, self.step])
+
+    def _feature_rows(self, obs, keep_meas):
+        """Residual and Jacobians of one feature track [(frame, z)] (eq-msckf-meas): triangulate with the current
+        clone estimates, linearise each clone at its first estimate when fej, project onto the left null space."""
+        cam, RCB = self.cam, self.cam.T_BC[:3, :3].T
+        idx = {cl[4]: c for c, cl in enumerate(self.clones)}
+        obs = [(f, z) for f, z in obs if f in idx]
+        if len(obs) < 2:
+            return None
+        cs = [idx[f] for f, _ in obs]
+        Z = np.array([z for _, z in obs])
+        st = [o for o in range(len(obs)) if np.isfinite(Z[o, 2]) and Z[o, 0] - Z[o, 2] > 0.3]
+        if not st:
+            return None
+        c0 = cs[st[0]]
+        K, b = cam.K, cam.b
+        d = Z[st[0], 0] - Z[st[0], 2]
+        Zd = K[0, 0] * b / d
+        Xc = np.array([(Z[st[0], 0] - K[0, 2]) / K[0, 0] * Zd, (Z[st[0], 1] - K[1, 2]) / K[1, 1] * Zd, Zd])
+        X0 = self.clones[c0][0] @ (cam.T_BC[:3, :3] @ Xc + cam.T_BC[:3, 3]) + self.clones[c0][1]
+        X = triangulate(cam, [self.clones[c][0] for c in cs], [self.clones[c][1] for c in cs], Z, X0)
+        n = len(self.P)
+        rows_r, rows_Hx, rows_Hf, blocks = [], [], [], []
+        for c, z in zip(cs, Z):
+            R, p, Rfe, pfe = self.clones[c][:4]
+            zh = project(cam, R, p, X[None])[0][0]                     # residual at the current estimate
+            Rl, pl = (Rfe, pfe) if self.fej else (R, p)
+            _, _, Jz = project(cam, Rl, pl, X[None])
+            A = RCB @ Rl.T
+            Hth, Hp, Hf = Jz[0] @ A @ hat(X - pl), -Jz[0] @ A, Jz[0] @ A
+            m = 3 if np.isfinite(z[2]) else 2
+            Hx = np.zeros((m, n))
+            Hx[:, 15 + 6 * c:18 + 6 * c], Hx[:, 18 + 6 * c:21 + 6 * c] = Hth[:m], Hp[:m]
+            rows_r.append((z - zh)[:m]); rows_Hx.append(Hx); rows_Hf.append(Hf[:m])
+            if keep_meas:
+                blocks.append((self.clones[c][5], Hth[:m], Hp[:m], Hf[:m]))
+        r, Hx, Hf = np.concatenate(rows_r) / cam.sigma, np.concatenate(rows_Hx) / cam.sigma, np.concatenate(rows_Hf) / cam.sigma
+        Ho, ro = nullspace_project(Hx, Hf, r)
+        if keep_meas:
+            blocks = [(k, a / cam.sigma, b_ / cam.sigma, f / cam.sigma) for k, a, b_, f in blocks]
+        return Ho, ro, X, blocks
+
+    def camera(self, frame, ids, z, keep_meas=False):
+        """An image: clone, add observations, update with every track that ended or would lose its oldest clone,
+        then drop the oldest clone when there are more than n_clones."""
+        self.clone(frame)
+        seen = set(int(i) for i in ids)
+        for i, zz in zip(ids, z):
+            self.tracks.setdefault(int(i), []).append((frame, zz))
+        oldest = self.clones[0][4] if len(self.clones) > self.n_clones else None
+        done = [tr for tr, ob in self.tracks.items() if tr not in seen or (oldest is not None and ob[0][0] == oldest)]
+        Hs, rs = [], []
+        for tr in done:
+            out = self._feature_rows(self.tracks.pop(tr), keep_meas)
+            if out is None:
+                continue
+            Ho, ro, X, blocks = out
+            S = Ho @ self.P @ Ho.T + np.eye(len(ro))
+            if ro @ np.linalg.solve(S, ro) > chi2.ppf(self.chi2_p, len(ro)):
+                continue
+            Hs.append(Ho); rs.append(ro)
+            if keep_meas:
+                self.meas.append((tr, X, blocks))
+        if Hs:
+            H, r = np.concatenate(Hs), np.concatenate(rs)
+            self._update(H, r, np.eye(len(r)))
+        if len(self.clones) > self.n_clones:
+            keep = np.r_[np.arange(15), np.arange(21, len(self.P))]
+            self.P = self.P[np.ix_(keep, keep)]
+            f0 = self.clones.pop(0)[4]
+            for tr in self.tracks:
+                self.tracks[tr] = [o for o in self.tracks[tr] if o[0] != f0]
+
+    def state(self):
+        return State(self.R.copy(), self.p.copy(), self.v.copy(), self.bg.copy(), self.ba.copy())
+
+
+def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, record_until=None):
+    """MSCKF over frames [(t, ids, z)] with imu = (t, gyro, acc). Returns times, States and the 6 x 6 (theta, p)
+    covariance at every frame, and the filter (with its records when record_until, in seconds, is given)."""
+    t_imu, gyro, acc = imu
+    f = Filter(x0, P0, noise, cam, n_clones, fej, record=record_until is not None)
+    k = np.searchsorted(t_imu, frames[0][0] - 1e-6)
+    ts, xs, Ps = [], [], []
+    for n_, (t, ids, z) in enumerate(frames):
+        while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
+            f.propagate(gyro[k], acc[k], t_imu[k + 1] - t_imu[k])
+            k += 1
+        keep = record_until is not None and t - frames[0][0] <= record_until
+        f.camera(n_, ids, z, keep_meas=keep)
+        if record_until is not None and not keep:
+            f.record = False
+        ts.append(t); xs.append(f.state()); Ps.append(f.P[:6, :6].copy())
+    return np.array(ts), xs, np.array(Ps), f
+
+
+def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02):
+    """Loosely coupled EKF: IMU propagation, updated by visual-odometry body poses [(t, R, p)] in the same world."""
+    t_imu, gyro, acc = imu
+    f = Filter(x0, P0, noise)
+    k = np.searchsorted(t_imu, poses[0][0] - 1e-6)
+    ts, xs = [], []
+    for t, R, p in poses:
+        while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
+            f.propagate(gyro[k], acc[k], t_imu[k + 1] - t_imu[k])
+            k += 1
+        f.update_pose(R, p, sig_th, sig_p)
+        ts.append(t); xs.append(f.state())
+    return np.array(ts), xs
+
+
+# ---------------------------------------------------------------- observability (eq-obs-matrix)
+
+def obs_matrix(Phis, meas):
+    """Observability matrix M = [H_k Phi(k, 0)] of the IMU state at step 0 and the features (eq-obs-matrix)
+    [@carlone2026handbook, pdf p. 340, eq. 11.50]. Phis: propagation Jacobians per IMU step (15 x 15); meas: per
+    feature (id, X, [(imu step k, H_theta, H_p, H_f)]). Columns: 15 IMU-state columns, then 3 per feature."""
+    steps = sorted({k for _, _, bl in meas for k, *_ in bl})
+    acc, Phi_k, j = {}, np.eye(15), 0
+    for k in range(max(steps) + 1):
+        if k in steps:
+            acc[k] = Phi_k.copy()
+        if k < len(Phis):
+            Phi_k = Phis[k] @ Phi_k
+    rows = []
+    nf = len(meas)
+    for fi, (_, _, bl) in enumerate(meas):
+        for k, Hth, Hp, Hf in bl:
+            row = np.zeros((len(Hth), 15 + 3 * nf))
+            row[:, :15] = Hth @ acc[k][0:3] + Hp @ acc[k][3:6]
+            row[:, 15 + 3 * fi:18 + 3 * fi] = Hf
+            rows.append(row)
+    return np.concatenate(rows)
+
+
+def null_basis(R0, p0, v0, feats):
+    """The four unobservable directions of the linearised VIO at a state (eq-nullspace-vio): three global
+    translations and the rotation about gravity, in the filter's error order, with 3 rows per feature
+    [@huang2014towards, pdf p. 3, eq. 21; @carlone2026handbook, pdf p. 340, eq. 11.51]."""
+    nf = len(feats)
+    N = np.zeros((15 + 3 * nf, 4))
+    N[3:6, :3] = _I3
+    N[0:3, 3] = GW
+    N[3:6, 3] = -hat(p0) @ GW
+    N[6:9, 3] = -hat(v0) @ GW
+    for i, X in enumerate(feats):
+        N[15 + 3 * i:18 + 3 * i, :3] = _I3
+        N[15 + 3 * i:18 + 3 * i, 3] = -hat(X) @ GW
+    return N
+
+
+def truth_records(sim, meas):
+    """Propagation Jacobians and measurement blocks of the same features evaluated at the true states, for the
+    ideal observability matrix."""
+    Phis = []
+    k_max = max(k for _, _, bl in meas for k, *_ in bl)
+    for k in range(k_max):
+        F = np.eye(15)
+        Ra = sim.acc_w[k] - GW
+        dt = sim.dt
+        F[6:9, 0:3], F[3:6, 0:3], F[3:6, 6:9] = -hat(Ra * dt), -hat(0.5 * Ra * dt**2), _I3 * dt
+        F[0:3, 9:12] = -sim.R[k + 1] * dt
+        F[3:6, 12:15], F[6:9, 12:15] = -0.5 * sim.R[k] * dt**2, -sim.R[k] * dt
+        Phis.append(F)
+    out = []
+    cam, RCB = sim.cam, sim.cam.T_BC[:3, :3].T
+    for tr, _, bl in meas:
+        X = sim.L[tr]
+        nb = []
+        for k, Hth, *_ in bl:
+            R, p = sim.R[k], sim.p[k]
+            _, _, Jz = project(cam, R, p, X[None])
+            A = RCB @ R.T
+            m = len(Hth)
+            nb.append((k, (Jz[0] @ A @ hat(X - p))[:m] / cam.sigma, (-Jz[0] @ A)[:m] / cam.sigma, (Jz[0] @ A)[:m] / cam.sigma))
+        out.append((tr, X, nb))
+    return Phis, out
+
+
+# ---------------------------------------------------------------- KLT stereo front end (real images)
+
+def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, log=None):
+    """Feature tracks over rectified stereo frames [(t, left, right)] (uint8): Shi-Tomasi corners kept min_dist
+    apart, tracked frame to frame with pyramidal Lucas-Kanade and a forward-backward check, a fundamental-matrix
+    RANSAC between keyframes, and a stereo match by Lucas-Kanade from left to right whose row differs from
+    row_offset by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
+    where the stereo match failed."""
+    import cv2
+    lk = dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+    out, prev, pts, ids, next_id = [], None, np.zeros((0, 1, 2), np.float32), np.zeros(0, int), 0
+    kf_pts, kf_ids = None, None
+    for n_, (t, L, Rr) in enumerate(frames):
+        if prev is not None and len(pts):
+            p1, s1, _ = cv2.calcOpticalFlowPyrLK(prev, L, pts, None, **lk)
+            p0, s0, _ = cv2.calcOpticalFlowPyrLK(L, prev, p1, None, **lk)
+            ok = (s1[:, 0] == 1) & (s0[:, 0] == 1) & (np.linalg.norm((p0 - pts)[:, 0], axis=1) < fb_thr)
+            ok &= (p1[:, 0, 0] >= 0) & (p1[:, 0, 0] < L.shape[1]) & (p1[:, 0, 1] >= 0) & (p1[:, 0, 1] < L.shape[0])
+            pts, ids = p1[ok], ids[ok]
+        prev = L
+        if n_ % every:
+            continue
+        if kf_pts is not None and len(pts) >= 8:                     # outliers against the last keyframe
+            common, a, b_ = np.intersect1d(kf_ids, ids, return_indices=True)
+            if len(common) >= 8:
+                _, m = cv2.findFundamentalMat(kf_pts[a, 0], pts[b_, 0], cv2.FM_RANSAC, 1.0, 0.99)
+                if m is not None:
+                    bad = common[m[:, 0] == 0]
+                    keep = ~np.isin(ids, bad)
+                    pts, ids = pts[keep], ids[keep]
+        if len(pts) < n_max:
+            mask = np.full(L.shape, 255, np.uint8)
+            for x, y in pts[:, 0]:
+                cv2.circle(mask, (int(x), int(y)), min_dist, 0, -1)
+            new = cv2.goodFeaturesToTrack(L, n_max - len(pts), 0.01, min_dist, mask=mask)
+            if new is not None:
+                pts = np.concatenate([pts, new.astype(np.float32)])
+                ids = np.r_[ids, np.arange(next_id, next_id + len(new))]
+                next_id += len(new)
+        z = np.full((len(pts), 3), np.nan)
+        z[:, :2] = pts[:, 0]
+        if len(pts):
+            pr, sr, _ = cv2.calcOpticalFlowPyrLK(L, Rr, pts, None, **lk)
+            pb, sb, _ = cv2.calcOpticalFlowPyrLK(Rr, L, pr, None, **lk)
+            d = pts[:, 0, 0] - pr[:, 0, 0]
+            ok = (sr[:, 0] == 1) & (sb[:, 0] == 1) & (np.linalg.norm((pb - pts)[:, 0], axis=1) < fb_thr)
+            ok &= (np.abs(pr[:, 0, 1] - pts[:, 0, 1] - row_offset) < 1.5) & (d > 0.3) & (d < 150)
+            z[ok, 2] = pr[ok, 0, 0]
+        out.append((t, ids.copy(), z))
+        kf_pts, kf_ids = pts.copy(), ids.copy()
+        if log and len(out) % 200 == 0:
+            log(f"front end: keyframe {len(out)}, {len(pts)} tracks, {np.isfinite(z[:, 2]).sum()} stereo")
+    return out
+
+
+# ---------------------------------------------------------------- inputs of the chapter's exercise
+
+def exercise_feature(d):
+    """One recorded feature track as (Hx, Hf, r): Hx has 6 columns per observing clone (theta, p), r is a fixed
+    test vector sin(1), sin(2), ... so that the exercise needs no random numbers."""
+    Hth, Hp, Hf = (np.array(d[k], float) for k in ("Hth", "Hp", "Hf"))
+    m = Hth.shape[1]
+    Hx = np.zeros((m * len(Hth), 6 * len(Hth)))
+    for i in range(len(Hth)):
+        Hx[m * i:m * i + m, 6 * i:6 * i + 3], Hx[m * i:m * i + m, 6 * i + 3:6 * i + 6] = Hth[i], Hp[i]
+    return Hx, Hf.reshape(-1, 3), np.sin(np.arange(1, m * len(Hth) + 1))
+
+
+def exercise_pims(d):
+    """Preintegrated (dR, dv, dp, dt) of the exercise's initialisation window, as Preint tuples without Jacobians."""
+    z = np.zeros((3, 3))
+    return [pre.Preint(np.array(a), np.array(b), np.array(c), t, np.zeros(3), np.zeros(3), z, z, z, z, z, None)
+            for a, b, c, t in zip(d["dR"], d["dv"], d["dp"], d["dt"])]
