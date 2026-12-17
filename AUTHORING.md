@@ -75,6 +75,9 @@ chapter on a derivation reads differently from a chapter on a sensor or on a sys
 - callouts sparingly: `callout-tip` for "predict before you run", `callout-warning` for a trap with a real cost,
   `callout-note` for a side derivation the reader can skip
 
+Cross-reference labels (`#fig-`, `#eq-`, `#tbl-`, `#sec-`) are unique across the whole book: include a word from the
+chapter's topic (`#fig-icp-basin`, not `#fig-basin`). `tools/integrate.py` reports duplicates.
+
 Every measured number in the text is `{{< var chNN.key >}}`. Never type a measured number.
 
 Every claim from a source carries `[@key, p. N]` with the PDF page, and the passage was read for this chapter. Citations
