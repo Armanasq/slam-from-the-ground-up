@@ -499,23 +499,23 @@ run: points failing the 25 % test leave the tracking map, tracking finds fewer i
 little more often.
 
 The essential graph's threshold was swept at every one of the {{< var ch16.n_closures_k >}} closures, solving the same
-loop from the same state with each graph and keeping only the $	heta = 100$ result. At the last closure
+loop from the same state with each graph and keeping only the $\theta = 100$ result. At the last closure
 ({{< var ch16.a4_nodes >}} keyframes):
 
 | graph | edges | keyframe ATE after the closure (m) | solve time (ms) |
 |---|---|---|---|
 | spanning tree and loops only | {{< var ch16.a4_tree_edges >}} | {{< var ch16.a4_tree_ate >}} | {{< var ch16.a4_tree_ms >}} |
-| $	heta_{\min} = 200$ | {{< var ch16.a4_200_edges >}} | {{< var ch16.a4_200_ate >}} | {{< var ch16.a4_200_ms >}} |
-| $	heta_{\min} = 100$ (used) | {{< var ch16.a4_100_edges >}} | {{< var ch16.a4_100_ate >}} | {{< var ch16.a4_100_ms >}} |
-| $	heta_{\min} = 50$ | {{< var ch16.a4_50_edges >}} | {{< var ch16.a4_50_ate >}} | {{< var ch16.a4_50_ms >}} |
-| $	heta_{\min} = 15$ (whole covisibility graph) | {{< var ch16.a4_15_edges >}} | {{< var ch16.a4_15_ate >}} | {{< var ch16.a4_15_ms >}} |
+| $\theta_{\min} = 200$ | {{< var ch16.a4_200_edges >}} | {{< var ch16.a4_200_ate >}} | {{< var ch16.a4_200_ms >}} |
+| $\theta_{\min} = 100$ (used) | {{< var ch16.a4_100_edges >}} | {{< var ch16.a4_100_ate >}} | {{< var ch16.a4_100_ms >}} |
+| $\theta_{\min} = 50$ | {{< var ch16.a4_50_edges >}} | {{< var ch16.a4_50_ate >}} | {{< var ch16.a4_50_ms >}} |
+| $\theta_{\min} = 15$ (whole covisibility graph) | {{< var ch16.a4_15_edges >}} | {{< var ch16.a4_15_ate >}} | {{< var ch16.a4_15_ms >}} |
 
 : The essential graph at the last loop closure of KITTI 00 (frame {{< var ch16.a4_frame >}}); before the correction the
 keyframe ATE was {{< var ch16.a4_before_ate >}} m. {#tbl-sys-theta}
 
-Over all closures the largest difference from $	heta = 100$ was {{< var ch16.a4_dmax >}} m, inside the 1 m of A4.
+Over all closures the largest difference from $\theta = 100$ was {{< var ch16.a4_dmax >}} m, inside the 1 m of A4.
 The edge count grows tenfold from the tree to the whole graph and the solve time with it, while the result does not
-move. ORB-SLAM's own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for $	heta_{\min}$ from 200 to
+move. ORB-SLAM's own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for $\theta_{\min}$ from 200 to
 15, with edges from 890 to 6663 [@murartal2015orbslam, p. 15]. In the smoke run the tree alone did differ, by 30 m, at
 a loop that joined a second map 120 m away; there the sparse graphs had not converged in twenty iterations, and with
 two hundred they reached the same answer (`ledger.md`).
