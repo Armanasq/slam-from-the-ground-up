@@ -1,0 +1,539 @@
+
+# Calibration and time offset {#sec-calibration-time}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Checks: {{< var ch21.status >}}. See the lab section and `ledger.md`. Each failure has a cause found by a test. C1's
+offset is half an IMU sample put there by the integration convention; S2's excess spread comes from gyro noise inside
+the $t_d$ Jacobian; M2 is the chapter's failure, a 10 ms offset that was predicted to stay below the reference floor
+and did not.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write the pixel model of an image whose clock is off by $t_d$, with its derivative in $t_d$, and check it against
+  central differences and against the feature-velocity form used by VINS
+- estimate the time offset, the camera-to-IMU rotation and the gyro bias together from gyro samples and camera
+  rotations, and read from the information matrix which of them the motion determines
+- say before running whether a flight can resolve a given offset or rotation error, from its angular rates and the
+  residual noise
+- inject extrinsic and clock errors into a visual-inertial estimator and predict where they go: into the score, into
+  the accelerometer bias, or into residuals that appear only when the rate changes
+:::
+
+Prerequisites: the frames and the $T_{BC}$ convention of @sec-frames; the EuRoC clock mistake of @sec-euroc-clock;
+the preintegrated rotation of @sec-preint-meas; the sliding window of @sec-vio-window and its observability analysis
+in @sec-vio-obs; the clock offset that @sec-ct-lab-offset found between the Vicon and the IMU. If the window is shaky,
+reread @sec-vio-window: every injection below runs that estimator unchanged and only feeds it wrong calibration.
+
+## Two numbers every visual-inertial system assumes {#sec-calib-intro}
+
+A visual-inertial estimator takes two calibrations as given: where the camera sits on the IMU, $T_{BC}$, and how the
+two clocks relate. ORB-SLAM3 takes $T_{BC}$ from its settings file and composes
+camera poses as $T_{WC} = T_{WB}\,T_{BC}$ [@gomez2021orbslam3calib, pdf p. 2]; it has no time-offset parameter at
+all. The SLAM Handbook splits calibration into offline methods with a target or a known motion, which it calls
+generally more accurate, and online methods that estimate the parameters inside the state and can make the problem
+ill-posed [@carlone2026handbook, pdf p. 345]. For clocks it lists hardware triggering, PTP and stamping at the sensor,
+and, when none is possible, the time offset as a state variable [@carlone2026handbook, pdf pp. 345 to 346].
+
+This chapter uses Li and Mourikis' convention for the offset: IMU time is the reference, and an image stamped $t$ was
+taken at IMU time $t + t_d$ [@li2014online, pdf p. 3]. Qin and Shen write the same thing as
+$t_{IMU} = t_{cam} + t_d$ [@qin2018td, pdf p. 2, eq. 1]. A positive $t_d$ means the camera's stamps run early; to
+inject an offset $t_d$ into a dataset, subtract $t_d$ from its image stamps.
+
+Qin and Shen state that EuRoC's images and IMU are strictly synchronised, and they test their estimator by shifting
+the stamps by hand [@qin2018td, pdf p. 6]. This chapter does the same, so the true answer of every injected offset is
+known exactly. For the extrinsic, the reference is the cam0 `sensor.yaml` shipped with the data. The file does not say
+how it was obtained, and the EuRoC paper was not read for this course, so the chapter treats it as a calibration of
+unknown accuracy. A target-based calibration run here would have been the independent answer, but Kalibr is not
+installed on the course machine and EuRoC's calibration recordings are not on disk, so the target-based method
+appears as the paper's method [P] in @sec-calib-kalibr, not as a run. What that costs: this chapter can say how far
+its own estimate of $R_{BC}$ lies from the `sensor.yaml` value, but not which of the two is closer to the truth. Chapter 22
+already showed that a `sensor.yaml` can be wrong, by {{< var ch22.extr_gt_deg >}}° for the Vicon marker
+(@sec-ct-extrinsic).
+
+## By hand: 10 ms at 1 rad/s {#sec-calib-hand}
+
+Take the rectified left camera of V2_01, focal length $f$ = {{< var ch21.h1_f >}} px, turning at 1 rad/s about its
+own $y$ axis (a pan) and seeing a point on the optical axis. The image was taken 10 ms later than its stamp says. In
+10 ms the camera turns by $\omega t_d = 0.01$ rad, so the point, which sat at the image centre at the stamp time, sits
+$f \tan(0.01)$ to the side when the shutter actually opens:
+
+$$
+\Delta u = f\,\tan(\omega t_d) \approx f\,\omega\,t_d ,
+$$ {#eq-td-hand}
+
+which with $\omega t_d$ = 0.01 rad is {{< var ch21.h1_hand >}} px. The exact value is {{< var ch21.h1_exact >}} px;
+the small-angle form is short by $f\,(\omega t_d)^3/3$, about $1.5\times10^{-4}$ px, so the linear model is exact for
+every practical purpose. Two numbers put that shift in scale: chapter 20's window weights every pixel with
+$\sigma$ = 1 px, and a 10 ms error is one fifth of a frame period at 20 Hz. The shift does not depend on the depth of
+the point, because rotation moves near and far points alike; a translation $v$ moves a point at depth $Z$ by
+$f v t_d / Z$, at 0.4 m/s and 3 m about 0.6 px.
+
+`slamkit.calib.project_td` is the general form of this calculation, and run on the worked example it prints the same
+number:
+
+```python
+from slamkit import calib
+z, dz_dtd = calib.project_td(K, np.eye(3), np.zeros(3), np.array([0.0, 1.0, 0.0]), np.zeros(3),
+                             np.array([0.0, 0.0, 3.0]), td=0.0)          # K: V2_01's rectified intrinsics
+print(f"z = ({z[0]:.2f}, {z[1]:.2f}) px, dz/dt_d = ({dz_dtd[0]:.2f}, {dz_dtd[1]:.2f}) px/s")
+```
+
+```
+{{< var ch21.h1_call >}}
+```
+
+Times 10 ms the derivative is {{< var ch21.h1_hand >}} px, the hand value, and evaluating the model at $t_d$ = 10 ms
+gives {{< var ch21.h1_exact >}} px (check H1). The sign says the point moves left when the camera pans right.
+
+## Is 10 ms visible on V2_01? {#sec-calib-answer}
+
+Before building anything, ask whether the flight can show the error at all. The image shift scales with the
+angular rate, and V2_01 is a slow flight: over its {{< var ch21.dur_s >}} s the gyro's rate has a median of
+{{< var ch21.a_w_med >}} rad/s, a 99th percentile of {{< var ch21.a_w_p99 >}} rad/s and a maximum of
+{{< var ch21.a_w_max >}} rad/s. With the camera-frame rate that moves the image centre (the components across the
+optical axis), a 10 ms offset shifts the centre by a median of {{< var ch21.a_shift_med >}} px, by
+{{< var ch21.a_shift_p99 >}} px at the 99th percentile and by {{< var ch21.a_shift_max >}} px at the fastest
+sample. A shift of 3 px, three times the window's pixel sigma, needs {{< var ch21.a_w_3px >}} rad/s across the
+optical axis, and V2_01 is that fast for {{< var ch21.a_frac_3px >}} % of its samples.
+
+The score is a second place to look, and a weaker one. An image read at the wrong time places the camera where it was
+$t_d$ later, so the estimate lags the truth by $v\,t_d$. V2_01's ground-truth speed has an RMS of
+{{< var ch21.a_v_rms >}} m/s, so 10 ms lags by {{< var ch21.a_lag10_mm >}} mm RMS. Chapter 20 found that this
+reference cannot separate ATE differences below {{< var ch21.floor_mm >}} mm (its check A1), and an error that adds in
+quadrature to a {{< var ch20.v201_tight_mm >}} mm ATE moves it by much less than the lag itself. The answer before any
+run was that a 10 ms offset should not show in V2_01's ATE and should show in its residuals only in short stretches.
+The first half of that answer turned out wrong (@sec-calib-failure).
+
+::: {.content-visible when-format="html"}
+Move the offset. The trace is the image-centre shift it causes along V2_01, from the gyro and the rectified focal
+length alone; the readout gives the share of the flight above 1 px and above 3 px.
+
+```{ojs}
+//| echo: false
+sh = FileAttachment("data/shift.json").json()
+viewof tdms = Inputs.range([1, 50], {value: 10, step: 1, label: "time offset t_d (ms)"})
+px = sh.w.map(w => sh.fx * w * tdms / 1000)
+rows = sh.t.map((t, i) => ({t, px: px[i]}))
+md`At ${tdms} ms: ${(100 * px.filter(p => p > 1).length / px.length).toFixed(1)} % of V2_01 above 1 px, ${(100 * px.filter(p => p > 3).length / px.length).toFixed(1)} % above 3 px.`
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width: 720, height: 260,
+  x: {label: "time in V2_01 (s)"}, y: {label: "image-centre shift (px)", grid: true},
+  marks: [
+    Plot.line(rows, {x: "t", y: "px", stroke: "#257de0", strokeWidth: 0.7}),
+    Plot.ruleY([1], {stroke: "#191919", strokeDasharray: "4,3"}),
+    Plot.ruleY([3], {stroke: "#191919", strokeDasharray: "1,3"}),
+    Plot.text([{t: 2, px: 1}], {x: "t", y: "px", text: d => "1 px", dy: -6}),
+    Plot.text([{t: 2, px: 3}], {x: "t", y: "px", text: d => "3 px", dy: -6})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Image-centre shift caused by a 10 ms offset along V2_01, from the gyro and the rectified focal length. Dashed: 1 px;
+dotted: 3 px.](figures/shift.png){#fig-calib-shift}
+:::
+
+## The time offset as a state {#sec-calib-td-state}
+
+### In the pixel {#sec-calib-pixel}
+
+Let the camera pose at the stamp time be $(R, p)$ and hold its angular rate $\omega_C$ (camera frame) and velocity
+$v$ (world frame) constant over $t_d$. The image was taken at $t + t_d$, so the predicted pixel of a world point $X$ is
+
+$$
+z = \pi\!\Big(K,\; X_c\Big), \qquad X_c = \operatorname{Exp}(\omega_C t_d)^\top R^\top \big(X - p - v\,t_d\big),
+$$ {#eq-td-pixel}
+
+and its derivative in $t_d$ follows from $\frac{d}{dt}\operatorname{Exp}(\omega t)^\top = -[\omega]_\times
+\operatorname{Exp}(\omega t)^\top$:
+
+$$
+\frac{\partial z}{\partial t_d} = J_\pi \Big( -\,\omega_C \times X_c \;-\; \operatorname{Exp}(\omega_C t_d)^\top R^\top v \Big),
+\qquad J_\pi = \begin{bmatrix} f_x/z_c & 0 & -f_x x_c/z_c^2 \\ 0 & f_y/z_c & -f_y y_c/z_c^2 \end{bmatrix}.
+$$ {#eq-td-jac}
+
+Li and Mourikis write the same Jacobian in their filter's error state as a rotation block times the rate plus a
+position block times the velocity [@li2014online, pdf p. 5, eq. 26], and they propagate the state with the IMU up to
+$t + \hat t_d$, interpolating the IMU sample at that instant [@li2014online, pdf p. 5]. Qin and Shen instead move the
+observation: they measure each feature's velocity on the image from two consecutive frames,
+$V = (z_{k+1} - z_k)/(t_{k+1} - t_k)$, and replace $z$ by $z + t_d V$ [@qin2018td, pdf p. 3, eqs. 2 and 4]. Both are
+the same first-order information, the feature's image velocity, taken from the model in one case and from the data
+in the other. Check J2 measures the difference on 50 random configurations: Qin and Shen's finite difference over a
+whole 50 ms frame period agrees with @eq-td-jac within {{< var ch21.j2_pct >}} %, and check J1 confirms @eq-td-jac
+against central differences of @eq-td-pixel to {{< var ch21.j1_err >}}.
+
+```{.python filename="slamkit/calib.py"}
+    E = exp_so3(np.asarray(w_C) * td)
+    Xc = E.T @ R_WC.T @ (X - p_WC - v_W * td)
+    dXc = -np.cross(w_C, Xc) - E.T @ R_WC.T @ v_W               # eq-td-jac: -w x Xc - R(t + td)^T v
+```
+
+### In the rotations {#sec-calib-rot}
+
+The pixel model needs landmarks, and with them the whole estimator. The rotational part of the problem needs neither.
+Between two images stamped $t_k$ and $t_{k+1}$ the camera turned by $\Delta R_{C,k} = R_{WC,k}^\top R_{WC,k+1}$, and
+the gyro, integrated from $t_k + t_d$ to $t_{k+1} + t_d$ with the bias removed, says how far the body turned. Mapped
+through the extrinsic rotation the two must agree:
+
+$$
+r_k = \operatorname{Log}\Big(\Delta R_{\text{gyro}}(t_k + t_d,\, t_{k+1} + t_d;\, b_g)^\top \; R_{BC}\, \Delta R_{C,k}\, R_{BC}^\top\Big).
+$$ {#eq-td-rot}
+
+This is the discrete form of Li and Mourikis' rotational constraint, which equates the gyro reading with the camera's
+rate rotated into the body at the shifted time [@li2014online, pdf p. 8, eq. 44]. The unknowns are $t_d$, three
+numbers for $R_{BC}$ and three for $b_g$. Moving both ends of the interval by $\delta$ changes the integrated
+rotation by the rate at each end, so to first order
+
+$$
+\frac{\partial r_k}{\partial t_d} \approx \Delta R_{\text{gyro}}^\top\,\omega(t_k + t_d) - \omega(t_{k+1} + t_d),
+$$ {#eq-td-rot-jac}
+
+which is zero when the rate is constant and has the size of the change of rate over the interval otherwise. That one
+line carries the chapter's failure (@sec-calib-failure) and half of its observability story (@sec-calib-obs).
+
+`calib.calibrate_rotation` minimises the sum of Huber-weighted $\lVert r_k\rVert^2$ by Gauss-Newton. The gyro is held
+constant over each sample interval, the scheme of `slamkit.imu.strapdown_step`, so a noise-free simulation is
+reproduced exactly at any offset, including offsets between IMU samples:
+
+```{.python filename="slamkit/calib.py"}
+    td, phi, bg = x[0], x[1:4], x[4:7]
+    R_BC = exp_so3(phi) @ R_BC0
+    dC = np.einsum("nji,njk->nik", R_WC[:-1], R_WC[1:])
+    dB_cam = R_BC @ dC @ R_BC.T
+    dB_imu = gyro_delta(imu[0], imu[1], t_cam[:-1] + td, t_cam[1:] + td, bg)
+    return log_batch(np.einsum("nji,njk->nik", dB_imu, dB_cam))
+```
+
+On a noise-free simulated flight with $t_d$ = 12.5 ms, a start 3° off in $R_{BC}$ and an unknown bias, it returns
+$t_d$ to {{< var ch21.s1_td_err >}} s and $R_{BC}$ to {{< var ch21.s1_rot_err >}}° (check S1). With the gyro's white
+noise at EuRoC's density, 20 simulated runs give a mean NEES of {{< var ch21.s2_nees_rot >}} for $R_{BC}$ (3 degrees
+of freedom), inside the 99 % band, and {{< var ch21.s2_nees_td >}} for $t_d$ (1 degree), outside it, so check S2
+fails for $t_d$. The spread of the $t_d$ estimates is {{< var ch21.s2_sd_ratio >}} times the standard deviation the
+solve reports; at a tenth of the gyro noise the ratio is {{< var ch21.s2_sd_ratio_low >}} (post hoc). A ratio that
+falls to one as the noise falls points at noise inside the Jacobian: @eq-td-rot-jac reads the measured rate at the
+interval ends. Read every reported $t_d$ uncertainty below as too small by about that factor. The simulations add no
+noise to the camera rotations either; noise on one camera rotation enters two neighbouring intervals with opposite
+signs, so the residuals of real data are correlated, and the reported covariance is a lower bound for that reason too,
+by an amount this chapter did not measure.
+
+### On V2_01, and on the Vicon {#sec-calib-euroc}
+
+The camera rotations come from chapter 20's stereo-only window, which never sees the IMU. A call with the real data:
+
+```python
+t_vis, R_vis = ...                    # V2_01 keyframe stamps and camera rotations from the stereo-only window
+out = calib.calibrate_rotation(t_vis, R_vis, datasets.euroc_imu("V2_01_easy"), T_BC[:3, :3])
+```
+
+returns $t_d$ = {{< var ch21.c1_td_ms >}} ms with a standard deviation of {{< var ch21.c1_sd_ms >}} ms over
+{{< var ch21.c_n >}} intervals. Check C1 expected zero on synchronised data and fails. The 2.5 ms is half an IMU
+sample: the gyro is held constant over the interval after each stamp, which delays the integrated rotation by half a
+sample if a sample is the rate at its stamp, and with the IMU stamps moved back by 2.5 ms the same solve returns
+{{< var ch21.c1_mid_td_ms >}} ms (post hoc; @sec-calib-disagree). Chapter 20's preintegration uses the same hold. The
+rotation is {{< var ch21.c2_deg >}}° from the `sensor.yaml` rotation (check C2), about two and a half of the
+standard deviations reported below for its weakest direction, which are lower bounds. The residual level is
+{{< var ch21.c_sigma_mrad >}} mrad per 0.1 s interval, almost all of it from the vision rotations; the gyro's white noise over 0.1 s is about 0.05 mrad. Shifting the stamps
+by −17, 3, 10 and 25 ms moves the estimate by the injected amounts to within {{< var ch21.c3_max_ms >}} ms (check C3).
+A 10 ms offset is {{< var ch21.c_td10_z >}} reported standard deviations on the whole flight; even with S2's factor
+and the correlation above, V2_01 determines a 10 ms offset by a wide margin.
+
+The same function, given the Vicon's marker rotations in place of the camera's, finds the Vicon clock that chapter 22
+found with a spline: {{< var ch21.v1_td >}} s against {{< var ch22.offset_s >}} s (check V1), after a grid search on the
+angular speed alone put it at {{< var ch21.v1_grid >}} s. Its marker rotation is {{< var ch21.v2_deg >}}° from the
+rotation between the Vicon and the ground-truth orientations (check V2) and {{< var ch21.v2_yaml_deg >}}° from the
+Vicon `sensor.yaml`. Two methods that share no code, a spline fit against the gyro and a hand-eye solve on rotation
+increments, agree on the clock.
+
+## What the motion makes observable {#sec-calib-obs}
+
+Li and Mourikis prove that $t_d$ is locally identifiable from the rotational constraint unless the body rate obeys
+$\dot\omega = k_2 \times \omega + k_1$ for constant vectors, a family that contains no rotation and rotation at a
+constant rate [@li2014online, pdf p. 9, Lemma 6.1]. They also note that $t_d$ can be identifiable while the rotation
+between camera and IMU is not: for $\omega = (\sin t, 0, 0)$ the rotation happens about one axis and the extrinsic
+rotation about that axis cannot be found [@li2014online, pdf p. 10]. The information matrix of @eq-td-rot makes both
+statements numbers. For 30 s of noise-free motion, with "kept" the information left on $t_d$ after the other six
+unknowns are eliminated, relative to $t_d$'s information in a three-axis motion:
+
+| motion | smallest / largest eigenvalue, $R_{BC}$ | $t_d$ kept | check |
+|---|---:|---:|---|
+| $\omega = (\sin t, 0, 0)$, one axis | {{< var ch21.o1_rot_ratio >}} | {{< var ch21.o1_td_kept >}} | O1 |
+| constant $\omega$ | all three at rounding level ({{< var ch21.o2_rot_max_rel >}} of O3's largest) | {{< var ch21.o2_td_kept >}} | O2 |
+| three axes, varying | {{< var ch21.o3_rot_ratio >}} | {{< var ch21.o3_td_kept >}} | O3 |
+
+: Observability of the rotational calibration on noise-free simulated motions. {#tbl-calib-obs}
+
+Constant rate loses more than the one-axis case. With a constant rate the gyro reads $R_{BC}\,\omega_C + b_g$ with
+both terms constant, so any rotation $R'_{BC}$ fits once the bias absorbs $(R_{BC} - R'_{BC})\,\omega_C$: all of
+$R_{BC}$ goes, not one direction, and @eq-td-rot-jac is zero, so $t_d$ goes too. In that case a time shift is
+indistinguishable from a rotation of the camera about the rate axis, which is why $t_d$ and $R_{BC}$ are estimated together rather than one after the other.
+
+::: {.callout-tip}
+## Predict before you run
+V2_01 turns gently, with a median rate of {{< var ch21.a_w_med >}} rad/s (@sec-calib-answer). Run the solve of @sec-calib-euroc on
+{{< var ch21.win_s >}} s windows. Which will vary more from window to window, the standard deviation of $t_d$ or that
+of the weakest direction of $R_{BC}$? Guess the worst $R_{BC}$ value in degrees, and whether any window will look
+like the one-axis motion of the table.
+:::
+
+An online calibrator sees the data a window at a time, so the lab runs the same solve on {{< var ch21.win_n >}}
+windows of {{< var ch21.win_s >}} s every 5 s. The standard deviation of $t_d$ stays between
+{{< var ch21.win_sd_td_min >}} and {{< var ch21.win_sd_td_max >}} ms, and 10 ms exceeds three of them in
+{{< var ch21.win_frac_td10 >}} % of the windows. The weakest direction of $R_{BC}$ ranges from
+{{< var ch21.win_rot_worst_min >}}° to {{< var ch21.win_rot_worst_max >}}°, a factor of about two between the best
+and the worst stretch, the same spread as for $t_d$. V2_01 turns about more than one axis in every 20 s of it, so no
+window here comes close to the one-axis case of @tbl-calib-obs; a hover or a pure yaw turn would. On the whole flight the weakest direction is determined to
+{{< var ch21.c_sd_rot_worst_deg >}}° and the strongest to {{< var ch21.c_sd_rot_best_deg >}}° (one standard deviation
+each, a lower bound as above). Those are the extrinsic rotation errors V2_01 can resolve from rotations; the next
+section asks what the window does with errors larger than that.
+
+![Online calibration on {{< var ch21.win_s >}} s windows of V2_01. Left: standard deviation of $t_d$; dashed, a third
+of 10 ms. Right: standard deviation of $R_{BC}$ along its weakest (circles) and strongest (squares) direction, log
+scale.](figures/windows.png){#fig-calib-windows}
+
+## Wrong calibration in the window {#sec-calib-inject}
+
+The lab runs chapter 20's window on V2_01 eleven times: once with the `sensor.yaml` calibration, then with $R_{BC}$
+rotated by 1, 2 and 5° and $t_{BC}$ moved by 2, 5 and 10 cm, both along the body axis $(1,1,1)/\sqrt3$, and with the
+image stamps shifted by 5, 10, 20 and 40 ms. The extrinsic errors reach the estimator everywhere a calibrated system
+would use $T_{BC}$, including its initialisation. Rebuilt in `slamkit.calib`, the baseline reproduces chapter 20's
+{{< var ch20.v201_tight_mm >}} mm as {{< var ch21.base_mm >}} mm (check M1). Offsets are multiples of the 5 ms IMU
+period because the window's preintegration picks whole samples.
+
+::: {.callout-tip}
+## Predict before you run
+A 5° rotation error is 87 mrad, and the stereo-only rotations agree with the gyro to {{< var ch21.c_sigma_mrad >}}
+mrad per keyframe interval (@sec-calib-euroc). Before reading the table, guess the ATE with a 1° and a 5° error, and
+say which state you expect the estimator to bend to absorb it.
+:::
+
+| injected | none | 1° | 2° | 5° | 2 cm | 5 cm | 10 cm | 5 ms | 10 ms | 20 ms | 40 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ATE at the stamps (mm) | {{< var ch21.base_mm >}} | {{< var ch21.rot1_mm >}} | {{< var ch21.rot2_mm >}} | {{< var ch21.rot5_mm >}} | {{< var ch21.tr2_mm >}} | {{< var ch21.tr5_mm >}} | {{< var ch21.tr10_mm >}} | {{< var ch21.td5_mm >}} | {{< var ch21.td10_mm >}} | {{< var ch21.td20_mm >}} | {{< var ch21.td40_mm >}} |
+| ATE at the true times (mm) | | | | | | | | {{< var ch21.td5_true_mm >}} | {{< var ch21.td10_true_mm >}} | {{< var ch21.td20_true_mm >}} | {{< var ch21.td40_true_mm >}} |
+| lag added in quadrature (mm) | | | | | | | | {{< var ch21.td5_pred_mm >}} | {{< var ch21.td10_pred_mm >}} | {{< var ch21.td20_pred_mm >}} | {{< var ch21.td40_pred_mm >}} |
+
+: ATE of chapter 20's window on V2_01 (SE(3) alignment, keyframes paired with ground truth within 10 ms) with one
+calibration error injected at a time. For the offsets, "true times" pairs each keyframe with the ground truth at the
+instant its image was taken, and the last row is that value combined with the lag RMS(v) $t_d$. {#tbl-calib-inject}
+
+![ATE against each injected error. Grey band: the baseline plus or minus chapter 20's reference floor of
+{{< var ch21.floor_mm >}} mm. Right panel, dashed: the same runs scored at the instants the images were
+taken.](figures/inject.png){#fig-calib-inject}
+
+Every injected error raises the ATE, and the extrinsic rotation is the expensive one. One degree takes the window from
+{{< var ch21.base_mm >}} to {{< var ch21.rot1_mm >}} mm, the same damage as a 10 ms offset
+({{< var ch21.td10_mm >}} mm) and as 5 cm of lever arm ({{< var ch21.tr5_mm >}} mm); 5° gives
+{{< var ch21.rot5_mm >}} mm. The gap between a factory and a Kalibr rotation in the ORB-SLAM3 tutorial, about 0.8°
+(@sec-calib-kalibr), sits in the range where this estimator's ATE already grows by about half. A 2 cm translation error
+({{< var ch21.tr2_mm >}} mm) and a 5 ms offset ({{< var ch21.td5_mm >}} mm) are the two injections that stay inside
+the reference floor.
+
+For the offsets, scoring at the instants the images were taken changes almost nothing ({{< var ch21.td10_true_mm >}}
+against {{< var ch21.td10_mm >}} mm at 10 ms), and the lag added in quadrature to the true-time ATE reproduces the
+stamp ATE within 4 mm at every offset. The lag is not where the damage is; the estimate itself is worse,
+which @sec-calib-failure takes apart.
+
+### Where a rotation error goes {#sec-calib-absorb}
+
+The window holds the camera to its landmarks, so with a wrong extrinsic $R'_{BC} = \operatorname{Exp}(\delta) R_{BC}$
+its body attitude becomes $R'_{WB} = R_{WC} R'^{\top}_{BC} = R_{WB} \operatorname{Exp}(-\delta)$. The accelerometer
+model then predicts the specific force $R'^{\top}_{WB}(a - g) = \operatorname{Exp}(\delta) f \approx f + \delta \times f$
+instead of $f$. For a drone that flies close to level, $f$ in the body is nearly the constant gravity reaction, so the
+mismatch is nearly constant in the body, and the one state that can absorb a constant body-frame offset is the
+accelerometer bias:
+
+$$
+\Delta b_a \approx -\,\delta \times \bar f,
+$$ {#eq-ba-absorb}
+
+with $\bar f$ the mean accelerometer reading, ({{< var ch21.f_mean >}}) m/s² on V2_01. One degree of error asks
+$b_a$ to move by about $g \times 0.0175$ = 0.17 m/s² times the sine of the angle between $\delta$ and $\bar f$.
+Chapter 20's prior on $b_a$ has a standard deviation of 0.05 m/s² at the first keyframe, and the bias random walk
+lets it drift slowly after that. Over the second half of the flight the measured shift, projected on the prediction,
+is {{< var ch21.rot1_dba_frac >}}, {{< var ch21.rot2_dba_frac >}} and {{< var ch21.rot5_dba_frac >}} of
+@eq-ba-absorb for 1, 2 and 5°. The bias takes about a fifth of the mismatch and the rest goes into attitude and position,
+which is where the ATE of @tbl-calib-inject comes from. The reason is the size of what is asked: the bias random walk
+at chapter 20's density, 3e-3 m/s²/√s, lets $b_a$ wander by about 0.03 m/s² over the whole flight, against about
+0.16 m/s² that one degree requires along $(1,1,1)/\sqrt3$. The measured shift for 1° is
+({{< var ch21.rot1_dba >}}) m/s² against the predicted ({{< var ch21.rot1_dba_pred >}}): the same direction, a fifth
+of the size.
+
+## The failure: a 10 ms offset predicted to pass unnoticed {#sec-calib-failure}
+
+@sec-calib-answer predicted, from the flight's speed and the reference floor, that a 10 ms offset would leave
+V2_01's ATE inside the floor, and check M2 was written to confirm it. It failed: the ATE rose from
+{{< var ch21.base_mm >}} to {{< var ch21.td10_mm >}} mm, a change of {{< var ch21.m2_change_mm >}} mm against a floor
+of {{< var ch21.floor_mm >}} mm. Three tests located the damage (ledger M2). Scored at the instants the images were
+taken, the ATE is {{< var ch21.td10_true_mm >}} mm, so it is not the lag. Started from the initialisation of the
+correct stamps, the window on shifted stamps still gives {{< var ch21.td10_goodinit_mm >}} mm, so it is not the
+initialisation. A −10 ms offset gives {{< var ch21.tdm10_mm >}} mm, so the damage does not depend on the sign. What
+the prediction left out is the conflict inside the window: the IMU factors integrate over intervals shifted by 10 ms
+from the ones the images bound, and the window has to fit both. Which of its residuals carries that conflict, and
+through which states it reaches the positions, the tests did not separate; the ledger entry is open.
+
+The rotation residual shows where the conflict is largest. @eq-td-rot-jac says that with $t_d$ wrong by 10 ms the
+residual grows by about $\lVert\omega_{k+1} - \omega_k\rVert\,t_d$, so the rate changes, not the rate itself,
+should carry it. Check F1 compares the rise in the 5 % of intervals with the largest change of rate (above
+{{< var ch21.f1_q95 >}} rad/s) with the rise in the half with the smallest: {{< var ch21.f1_hi_mrad >}} against
+{{< var ch21.f1_lo_mrad >}} mrad, a ratio of {{< var ch21.f1_ratio >}}, so it passes. The largest single rise,
+{{< var ch21.f1_incmax_mrad >}} mrad, comes {{< var ch21.f1_tmax >}} s into the flight, where the rate changes by
+{{< var ch21.f1_dwmax >}} rad/s between keyframes at {{< var ch21.f1_wmax >}} rad/s; @eq-td-rot-jac predicts that
+change times 10 ms. Averaged over the top 5 % the prediction is {{< var ch21.f1_pred_hi_mrad >}} mrad, twice the
+measured rise. The lab measures the change of the mean rate between keyframes rather than the rate at the interval
+ends, which may account for the factor; that was not tested.
+
+What does pass unnoticed is any single image. The median image-centre shift of 10 ms on V2_01 is
+{{< var ch21.a_shift_med >}} px, below the 1 px the window assumes for its pixel noise, and a frame-by-frame look at
+reprojections would not flag it. The statistics do: the rotation residual of the lower half rises by
+{{< var ch21.f1_lo_mrad >}} mrad against a residual level of {{< var ch21.f1_sigma_mrad >}} mrad, and the window's
+two-view transfer residual has a median of {{< var ch21.tr_10_med >}} px against {{< var ch21.tr_base_med >}} px
+without the offset. The fast stretch near {{< var ch21.f1_tmax >}} s is where it becomes visible by eye in
+@fig-calib-residual; the score showed it all along.
+
+![Top: V2_01's body rate and its change between keyframes. Bottom: the rotation residual of @eq-td-rot with $t_d$
+held at zero, for correct stamps (solid) and stamps 10 ms early (dashed). The dotted line marks the interval where
+the offset raises the residual most.](figures/residual.png){#fig-calib-residual}
+
+## Target-based calibration: Kalibr [P] {#sec-calib-kalibr}
+
+Kalibr, the toolbox that grew out of Furgale's work [@qin2018td, pdf p. 2], answers the same questions offline,
+with a printed target whose geometry is known. Furgale, Rehder and Siegwart
+represent the IMU pose as a B-spline in time, so a delayed image term $y_j - h(T_{c,i} T_{w,i}(t_j + d)^{-1} p_w)$
+can be evaluated, and differentiated in $d$, at any $d$ without new states [@furgale2013unified, pdf pp. 2 to 3, eqs.
+2 to 4 and 11a]. One Levenberg-Marquardt problem then holds the gravity direction, $T_{c,i}$, the offset $d$, the
+pose spline and both bias splines, fed by the target's corners, every gyro and every accelerometer sample
+[@furgale2013unified, pdf pp. 3 to 4]. The price is size: an 80 s dataset is a 50,000 × 50,000 sparse system and
+takes up to 5 minutes [@furgale2013unified, pdf p. 5]. In 40 real datasets with four exposure times the estimated
+offset followed the exposure with a slope of 0.498 against the expected 0.5, with every dataset within 0.2 ms of the
+fitted line; using the gyro alone, or estimating the offset before the rotation, gave RMS deviations of 0.165 and
+0.344 ms against 0.054 ms for the joint estimate [@furgale2013unified, pdf pp. 5 to 7]. Their motion averaged about
+55°/s of rotation and 1.1 m/s² of acceleration over each 90 s dataset [@furgale2013unified, pdf p. 5]; ORB-SLAM3's
+tutorial asks for fast motion that excites all axes of both sensors [@gomez2021orbslam3calib, pdf p. 5]. V2_01's
+median rate of {{< var ch21.a_w_med >}} rad/s is about a fifth of their average.
+
+Three differences separate @sec-calib-rot from Kalibr. The target replaces chapter 20's stereo-only window as the
+source of camera poses, with known landmarks, which removes the drift and the landmark error that a stereo window
+carries into the rotations here. The accelerometer and the translation $t_{BC}$ enter; @sec-calib-rot estimates rotation only.
+And the motion is chosen to excite every axis, which V2_01, at a fifth of their rate, does only gently. What the
+ORB-SLAM3 tutorial shows for a RealSense D435i is the size of the gap between a factory extrinsic and a Kalibr one:
+the rotation differs by about 0.8° and the translation by up to 0.8 cm [@gomez2021orbslam3calib, pdf p. 6, Table
+2], inside the range injected in @sec-calib-inject.
+
+## Lab {#sec-calib-lab}
+
+```bash
+python -m pytest -q tests/test_calib.py
+python chapters/21-calibration-time/validate.py --smoke    # V2_01's first 600 frames, the same simulations
+python chapters/21-calibration-time/validate.py            # all of V2_01, {{< var ch21.run_min >}} min here
+```
+
+Every threshold below was written in `validate.py` before its first run.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| S1 | noise-free simulation, $t_d$ = 12.5 ms, $R_{BC}$ 3° off | exact truth | $10^{-9}$ s, $10^{-7}$° | {{< var ch21.s1_td_err >}} s, pass |
+| S2 | NEES of $t_d$ and $R_{BC}$, 20 noisy simulations | exact truth | $\chi^2$ 99 % band | {{< var ch21.s2_nees_td >}} fail, {{< var ch21.s2_nees_rot >}} pass |
+| H1 | @sec-calib-hand through `project_td` | hand calculation | $10^{-9}$ px, 0.01 px | pass |
+| J1 | @eq-td-jac | central differences | $10^{-6}$ relative | {{< var ch21.j1_err >}}, pass |
+| J2 | feature velocity over 50 ms against @eq-td-jac | Qin and Shen eq. 2 | 5 % | {{< var ch21.j2_pct >}} %, pass |
+| O1 | one-axis rotation | Li and Mourikis p. 10 | $10^{-9}$, $10^{-2}$ | pass |
+| O2 | constant rate | Lemma 6.1 | $10^{-9}$ | pass |
+| O3 | three-axis rotation | prediction | $10^{-2}$ | pass |
+| C1 | $t_d$ on V2_01 | Qin and Shen p. 6 (synchronised) | 2 ms | {{< var ch21.c1_td_ms >}} ms, fail |
+| C2 | $R_{BC}$ against `sensor.yaml` | the dataset's calibration | 0.5° | {{< var ch21.c2_deg >}}°, pass |
+| C3 | injected offsets | the injection | 0.5 ms | {{< var ch21.c3_max_ms >}} ms, pass |
+| V1 | Vicon clock | chapter 22's spline fit | 2 ms | {{< var ch21.v1_td >}} s, pass |
+| V2 | Vicon marker rotation | ground-truth orientations | 0.5° | {{< var ch21.v2_deg >}}°, pass at the bound |
+| M1 | rebuilt window, nominal calibration | chapter 20's ATE | 1 mm | {{< var ch21.base_mm >}} mm, pass |
+| M2 | 10 ms offset, ATE change | prediction (lag) | 9.3 mm | {{< var ch21.m2_change_mm >}} mm, fail |
+| F1 | 10 ms residual at large rate changes | @eq-td-rot-jac | ratio 2 | {{< var ch21.f1_ratio >}}, pass |
+
+: Checks of chapter 21, all written before the first run. {#tbl-calib-checks}
+
+The smoke run failed C1, M2, S2 and V2; each was traced to a cause by a test before the full run (`ledger.md`).
+C1's 2.5 ms is half an IMU sample (@sec-calib-disagree). S2's spread is
+{{< var ch21.s2_sd_ratio >}} times the reported standard deviation at EuRoC's gyro noise and
+{{< var ch21.s2_sd_ratio_low >}} times at a tenth of it (post hoc), so the excess comes from noise in the gyro samples
+that the $t_d$ Jacobian reads at the interval ends; the reported $t_d$ uncertainties in this chapter are too small by
+about that factor. M2 is @sec-calib-failure.
+
+### Your turn: `exercise.py`
+
+Write `project_td`, @eq-td-pixel and @eq-td-jac, and run `python chapters/21-calibration-time/exercise.py`. The
+harness evaluates it on the worked example, compares your Jacobian with central differences of your own model, and
+runs a one-parameter Gauss-Newton on 40 simulated observations taken 15 ms after their stamps with 0.3 px of noise.
+Agreement means {{< var ch21.h1_hand >}} and {{< var ch21.h1_exact >}} px for the worked example,
+{{< var ch21.ex_jac0 >}} px/s for the first observation's $u$ derivative, and $t_d$ = {{< var ch21.ex_td_ms >}} ms
+(its standard deviation is {{< var ch21.ex_sd_ms >}} ms, so the gap to 15 ms is noise, not a bug).
+`--reference` runs slamkit's function through the same harness and must print "all agree".
+
+## When your numbers disagree {#sec-calib-disagree}
+
+Calibration errors hide in other states, so the numbers that disagree are rarely the ones that are wrong. The method
+that found every cause in this chapter's ledger: change the one input that a hypothesis says matters, by an amount
+the hypothesis predicts, and see whether the disagreement moves by that amount.
+
+An offset estimate is a few milliseconds off on data that should have none. Ask what convention the integrator uses
+for a sample's time. Here the solve returned {{< var ch21.c1_td_ms >}} ms on synchronised EuRoC data. The zero-order
+hold applies each gyro sample over the interval after its stamp, so if the sample is the rate at its stamp, the
+integrated rotation runs half a sample late. Moving the IMU stamps back by 2.5 ms, a prediction made before running,
+moved the estimate to {{< var ch21.c1_mid_td_ms >}} ms (ledger C1). Before believing a measured latency, measure it
+again with the other convention; if it moves by half a sample, it is the convention.
+
+An estimator's reported uncertainty disagrees with its spread over repeated runs. Scale the noise down by ten and
+repeat. If the ratio of spread to reported value stays, the residual model is wrong (correlated or mis-weighted
+residuals); if it falls to one, as it did here ({{< var ch21.s2_sd_ratio >}} becoming
+{{< var ch21.s2_sd_ratio_low >}}), a noisy quantity sits inside the Jacobian (ledger S2).
+
+A score gets worse by much more than a calibration error's direct effect predicts. Score the same estimate at the
+times its data were really taken, then rerun with the error confined to one stage at a time. The 10 ms run scored at
+the true capture times was as bad as at its stamps, and the window started from a correct initialisation was as bad
+as the full run, while the error confined to the initialisation did nothing (ledger M2). The direct effect, a lag, was
+not the mechanism; the conflict inside the window was.
+
+A check fails on a short record and you suspect the record, not the method. Compute the standard deviation the record
+supports for the quantity checked before reading the error. On the smoke run's 30 s the Vicon marker rotation missed
+the 0.5° bound by more than a factor of two, and the weakest direction's standard deviation on those 30 s was itself
+as large as the bound: the record could not resolve it (ledger V2). The full flight decides, and its outcome is in the
+table above.
+
+A sign that will not settle. Write the convention once, as a sentence about which clock is the reference
+(@sec-calib-intro), then inject a known offset and require the estimate to return it with the sign you wrote. Check
+C3 is that test; it is cheap and catches the sign of every later formula.
+
+## Where this stops {#sec-calib-stops}
+
+The assumption that breaks first is that the camera rotations are good enough to calibrate against. Here they come
+from a stereo window with {{< var ch21.c_sigma_mrad >}} mrad of noise per keyframe interval, and that noise, not the gyro, sets every
+standard deviation in @sec-calib-obs. A target gives known landmarks; Furgale et al. model its corners with 0.5 px of
+noise [@furgale2013unified, pdf p. 5]. The second
+is the constant offset: a clock that drifts needs $t_d$ as a random walk, which Li and Mourikis allow by replacing
+$\dot t_d = 0$ with white noise [@li2014online, pdf p. 4]. The third is the global shutter; a rolling-shutter camera
+gives every image row its own time, and @sec-continuous-time is where a trajectory can be evaluated at those times.
+The translation $t_{BC}$ is injected here but never estimated; it needs the accelerometer and acceleration in the
+flight. The closest source read for this chapter is Li and Mourikis [@li2014online, pdf pp. 3 to 10], who put $t_d$ in
+an EKF's state, derive its Jacobian and prove when it is identifiable. This chapter turns their identifiability
+conditions into eigenvalues on simulated and real motion, shows on EuRoC that a solve on rotations alone recovers the
+Vicon clock chapter 22 found by another method, and measures what a wrong offset or extrinsic does to an estimator
+that does not estimate them, including the integration convention that puts half a sample into $t_d$.
+
+## Exercises
+
+1. Before running: what offset makes the median image-centre shift on V2_02 reach 1 px? Its median rate is about
+   2.5 times V2_01's. Then check with the slider's logic on V2_02's gyro
+2. Run @sec-calib-rot with the translation added: write the residual of a camera position against the integrated
+   accelerometer, and predict from @eq-ba-absorb's argument which direction of $t_{BC}$ V2_01 leaves weakest
+3. Add correlated vision noise to the simulation of check S2 (noise on each camera rotation, entering two intervals)
+   and measure how far the reported covariance falls below the spread of the estimates
+4. Repeat the 10 ms injection on V2_02, whose rate changes faster. Predict the ratio of check F1 first
+5. Replace the window's fixed $T_{BC}$ by the estimate of @sec-calib-euroc and rerun the injected 2° case. Does the
+   ATE return to the baseline, and does the accelerometer bias?
