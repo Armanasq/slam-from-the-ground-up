@@ -105,3 +105,7 @@ def euroc_imu(seq="V2_01_easy"):
     d = _csv(euroc_dir(seq) / "imu0" / "data.csv")
     assert d.shape[1] == 7, d.shape
     return d[:, 0] * 1e-9, d[:, 1:4], d[:, 4:7]
+
+
+# Public name for the sensor.yaml T_BS reader (chapter 35 and later use it).
+yaml_T = _yaml_T

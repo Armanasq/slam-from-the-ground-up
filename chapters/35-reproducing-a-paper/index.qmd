@@ -1,0 +1,419 @@
+
+# Reading and reproducing a paper {#sec-reproducing}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status of this chapter's lab: {{< var ch35.status >}}. The smoke run also left checks open
+({{< var ch35.smoke_failed >}}). Each failure is explained where it occurs and listed in `ledger.md`.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- read the evaluation of a SLAM paper against a fixed protocol, with a page for every item and a list of what the
+  paper leaves unsaid
+- run the authors' code several times on the paper's data and report the spread, not one number
+- score the runs with the paper's own alignment and check the scorer against an independent one
+- write a reproduction report that names the cause of every mismatch, and say what a reader should believe
+:::
+
+## A number is the end of a pipeline
+
+A row of a results table looks like a property of a method. It is the last output of a pipeline with many settings:
+a code version, a configuration file, a subset of the data, a ground truth, a rule for pairing samples, an alignment,
+a statistic over several runs, and a machine. Change any of them and the number moves. Reading a paper well means
+reading that pipeline back out of the text, and noticing which settings the text does not give.
+
+This chapter does it once, in full, on a number that many SLAM papers compare against: the accuracy of ORB-SLAM3 on
+the EuRoC sequences V2_01, V2_02 and V2_03 [@campos2021orbslam3, pdf p. 12]. The authors published their code
+[@orbslam3code], the data are public, and chapter 02 gave us a scorer we have already checked. If a number can be
+reproduced anywhere, it is here.
+
+The protocol is fixed before reading, so that the reader looks for each item rather than for whatever the paper
+chooses to show:
+
+1. Problem: what the method claims to solve, in one sentence
+2. Assumptions: what must hold for it to work (sensors, calibration, motion, initialisation)
+3. Data: which sequences, which part of each, which ground truth
+4. Metric and alignment: the error measure, how samples are paired, which transform is removed before scoring
+5. Baseline: what the number is compared with, and whether the comparison used the same protocol
+6. Claimed number: the value, its unit, and whether it is one run, a mean or a median
+7. Runs: how many, and what happens to a run that fails
+8. Hardware: the machine, because a real-time system does different work on a slower one
+9. Failure condition: where the authors say the method breaks
+
+## The protocol applied to ORB-SLAM3 {#sec-orbslam3-protocol}
+
+| Item | What the paper says | What it leaves open |
+|---|---|---|
+| Problem | Visual, visual-inertial and multi-map SLAM with monocular, stereo and RGB-D cameras; stereo-inertial reaches 3.5 cm on EuRoC on average [@campos2021orbslam3, pdf p. 2] | |
+| Assumptions | A stereo rig is two cameras with a constant SE(3) between them [@campos2021orbslam3, pdf p. 6]; IMU biases follow a random walk and IMU data are preintegrated between frames (pdf p. 6); stereo-inertial initialisation fixes the scale to one, and visual-inertial BA runs 5 and 15 s after it (pdf p. 8) | What the system does before it initialises |
+| Data | All 11 EuRoC sequences, single session, four sensor configurations (pdf p. 11) | Whether any frames are cut; the code's timestamp files answer it |
+| Metric and alignment | RMS ATE as in [81], which is Sturm et al. (pdf pp. 11, 17); SE(3) alignment in every configuration except pure monocular, which uses Sim(3); scale error as the distance of the Sim(3) scale from 1 (pdf p. 11); all frames, against the processed ground truth (pdf p. 12) | The maximum time difference for pairing; how lost frames count |
+| Baseline | VINS-Fusion, BASALT and Kimera for stereo-inertial (pdf p. 12) | Footnotes mark numbers taken with raw ground truth, with keyframes only, from a third paper, or run by the authors themselves (pdf p. 12): one table, several protocols |
+| Claimed number | 0.032, 0.014, 0.024 m on V2_01, V2_02, V2_03, stereo-inertial; scale error 1.1, 0.2, 0.2 % (pdf p. 12) | |
+| Runs | Median of 10 executions (pdf p. 11), each shown as a coloured square in their Fig. 4 | How a failed execution enters the median |
+| Hardware | Intel Core i7-7700, 3.6 GHz, 32 GB, CPU only (pdf p. 11) | Operating system, compiler, library versions |
+| Failure condition | Low-texture scenes are the main failure case (pdf p. 15); after 5 s without visual tracking a new map is started (pdf p. 8); BASALT could not finish V2_03, where frames of one camera are missing (pdf p. 11) | Which map the saved trajectory contains when there is more than one |
+
+Two entries deserve a closer look before any code runs.
+
+The alignment is SE(3) for the visual-inertial runs. [Chapter 02](../02-scoring/index.qmd) argued that a camera with
+an IMU observes roll and pitch, so only yaw and translation should be removed. SE(3) removes two more degrees of freedom and
+can only lower the error. The paper's choice is stated plainly, so the reproduction uses it, and the lab also reports
+the 4-DoF number to show what the choice is worth.
+
+The code that produced Table II is not the code one downloads. The arXiv version of the paper is dated 23 April
+2021; the repository's first stable release, V1.0, is dated 22 December 2021, and its changelog lists a new
+calibration file format, a switch from OpenCV to Eigen matrices that made tracking 16 % faster "w.r.t. times reported
+in the ORB-SLAM3 paper", and "several bugs" fixed [@orbslam3code]. A reproduction with V1.0 tests a close relative of
+the published system.
+
+## What the code says that the paper does not
+
+Reading the authors' code is part of reading the paper. Four things in ORB-SLAM3 V1.0 (commit 4452a3c) change how
+the number should be read.
+
+The saved trajectory holds only one map. `System::SaveTrajectoryEuRoC` finds the map with the most keyframes and
+writes every frame whose reference keyframe belongs to it, skipping frames marked lost. If a run loses tracking and
+starts a second map that is never merged, the frames of the smaller map are not in the file, and an ATE over "all
+the frames in the trajectory" quietly becomes an ATE over the frames that survived. The lab therefore counts the
+pairs against the frames given and treats a run with fewer than 90 % of them as failed.
+
+The stereo-inertial system waits for motion. Before it creates a map, `Tracking::StereoInitialization` requires the
+mean acceleration between two frames to change by 0.5 m/s² (`src/Tracking.cc`, line 2347), and it prints "not
+enough acceleration" for every frame it skips. On V2_01 the vehicle sits still for {{< var ch35.si_v201_wait_s >}} s,
+and those frames have no estimate. The paper does not mention this.
+
+The file's frame is not the estimator's frame. `SaveTrajectoryEuRoC` writes each pose relative to the IMU body frame
+of the first keyframe, so the first pose in the file is the identity and the gravity direction the estimator knew is
+gone. The keyframe file, written by a different function, keeps the gravity-aligned world. This decides which
+alignments are even possible, as the lab shows in @sec-yaw-trap.
+
+The evaluation script in the repository (`evaluation/evaluate_ate_scale.py`) is Python 2. It aligns with Horn's
+method, prints the SE(3) ATE, the scale and the Sim(3) ATE, and pairs samples within 20 ms by default, while its own
+help text says 10 ms. Its ground-truth file `evaluation/Ground_truth/EuRoC_imu/V2_GT.txt` is the three
+`state_groundtruth_estimate0` files of the V2 sequences one after another, which settles what "processed GT" means.
+
+## Getting the code to run
+
+The authors' build did not work on this machine, and the way it failed is worth knowing, because the same thing will
+happen to any reader with a current Linux. The copy of the repository on disk had never been built: its `lib/` was
+empty. Run unchanged on a copy, the authors' `build.sh` stopped in a Pangolin 0.9.3 header that needs C++14, because
+ORB-SLAM3's `CMakeLists.txt` forces C++11. Compiling as C++17 failed in `LoopClosing.cc`, which increments a `bool`.
+Compiling ORB-SLAM3 as C++14 built, and every run then aborted at the first map with "double free or corruption".
+
+A backtrace put the abort in g2o, freeing an edge inside `Optimizer::PoseOptimization`. The cause was in the build
+flags: g2o's own CMake file sets no language standard, so g++ 11 compiled it as C++17, its default, while
+ORB-SLAM3 was C++14. Eigen allocates its aligned objects differently under the two standards, and an object allocated
+by one library was freed by the other. On the authors' Ubuntu 18.04 the compiler's default was C++14 and the two
+sides agreed. With every part built as C++14 the runs complete. No source file was changed; the build script with
+the history of each attempt is in `$SLAM_EXTRA/orbslam3_runs/src/build_ch35.sh`, and `ledger.md` keeps the record.
+
+::: {.callout-warning}
+## A reproduction starts with an audit of what you inherit
+
+The brief for this chapter said a built ORB-SLAM3 and an earlier KITTI 00 run were on disk. Neither held up. The
+build had never produced a library, and the KITTI "trajectory" had the same rotation at every pose and one constant
+step between poses, nothing like a car's drive; `ledger.md` has the numbers. Ten seconds with `ls` and one plot found
+both.
+:::
+
+## The runs
+
+`run_orbslam3.py` runs the authors' example binary `stereo_inertial_euroc` with their `Examples/Stereo-Inertial/EuRoC.yaml`
+and their timestamp files, {{< var ch35.si_v201_n >}} times per sequence, three runs at a time. The settings file
+asks for 1,200 ORB features per image, which matches the paper's timing table for stereo-inertial V2_02
+[@campos2021orbslam3, pdf p. 15]. The example sleeps between frames so that it never runs faster than the camera, so
+a run takes about as long as the sequence. The machine is a {{< var ch35.cpu >}} shared with other work: the
+one-minute load average during the runs had a median of {{< var ch35.load_1min_median >}} on 32 hardware threads.
+For a few minutes near the end of the
+stereo-inertial set, the smoke runs of the other two modes ran beside them. The paper used a 4-core desktop, and
+says nothing about what else ran on it.
+
+The smoke test came first: the same binary and settings, 10 runs on the first 600 frames of V2_01, scored by the same
+`validate.py`. Its criteria were written before the first run. The first attempt failed outright (every run
+aborted, the build problem above). The second left one check failed: every run "failed" the 90 % coverage rule
+with {{< var ch35.smoke_cover_pct >}} % of the frames. A test found why. Each file starts exactly at the first frame
+after the initialisation wait and is complete from there. A {{< var ch35.si_v201_wait_s >}} s wait is a large share
+of a 30 s prefix and a small one of a whole sequence, where the coverage of V2_01 was {{< var ch35.si_v201_cover_pct >}} %. The rule was not changed. The smoke result keeps check RS open, and a post hoc check records what
+the test found. The median smoke ATE over the scored frames was {{< var ch35.smoke_median_mm >}} mm.
+
+## Scoring as the paper did
+
+`slamkit.repro` adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a
+per-run score, and the verdict rule.
+
+```{.python filename="slamkit/repro.py"}
+def score(t_gt, T_gt, t_est, T_est, mode="se3", max_dt=0.01, offset=0.0):
+    """ATE RMSE of one run after pairing by time and aligning with `mode` (see slamkit.eval.align).
+    Returns a dict: ate (m), pairs, scale (the Sim(3) scale c, also when mode is not sim3), errors, indices."""
+    i, j = ev.associate(t_gt, t_est, max_dt, offset)
+    A, _ = ev.align(T_gt[i], T_est[j], mode)
+    e, rmse = ev.ate(T_gt[i], A)
+    c = ev.umeyama(T_est[j, :3, 3], T_gt[i, :3, 3])[0]
+    return {"ate": rmse, "pairs": len(i), "scale": c, "errors": e, "i_gt": i, "i_est": j}
+```
+
+The reader has one trap. ORB-SLAM3 writes the quaternion scalar-last, `qx qy qz qw`, the order of the TUM tools;
+EuRoC's own csv files put `w` first. Read in the wrong order, every rotation is wrong and ATE does not notice at all,
+because it uses positions only; a rotation error does, and `exercise.py` prints one. `tests/test_repro.py` checks the
+reader on a quaternion whose matrix is known by hand.
+
+Each item of the protocol becomes a check in `validate.py`:
+
+- the ground truth `slamkit` reads is the authors' own: all {{< var ch35.n_runs_total >}} runs are scored against
+  `state_groundtruth_estimate0`, and every row of it matches a row of the repository's `V2_GT.txt` exactly
+- evo, a scorer written independently of `slamkit`, reads the same files with its own readers, pairs within 10 ms and
+  aligns with its own Umeyama; on the {{< var ch35.e1_f1ok_n >}} of {{< var ch35.e1_n >}} files without repeated
+  timestamps the largest difference in ATE is {{< var ch35.e1_f1ok_max_diff_m >}} m with the same number of pairs, and
+  on the other files the two disagree by up to {{< var ch35.e1_max_diff_m >}} m, for a reason found below
+- pairing within 10 ms cannot change the result: the camera runs at 20 Hz and the ground truth at 200 Hz, so every
+  frame has a ground-truth sample within 2.5 ms
+
+### The clock offset from chapter 02 {#sec-clock-35}
+
+[Chapter 02](../02-scoring/index.qmd#sec-euroc-clock) found the raw Vicon timestamps of V2_01 about 0.2 s away from
+the ground-truth file. That finding predicts two things here. Against the processed ground truth, which shares the
+IMU's clock, the best pairing offset should be near zero; the check allowed ±10 ms. Against the raw Vicon poses, the
+ATE should grow.
+
+Both held. Scanning the offset from −100 to +100 ms in 5 ms steps puts the minimum at {{< var ch35.t1_v201_ms
+>}}, {{< var ch35.t1_v202_ms >}} and {{< var ch35.t1_v203_ms >}} ms for the three sequences (@fig-clock). All three lean
+the same way, which hints at a small offset between the camera and the IMU clock, but it buys little: on V2_03 the
+ATE goes from {{< var ch35.t1_v203_at0_mm >}} mm at zero to {{< var ch35.t1_v203_atbest_mm >}} mm at the minimum, and
+the scan's resolution is the ground truth's 5 ms spacing, the same lesson as chapter 02's plateau. The paper's
+number does not depend on this.
+
+The choice of ground truth does. Scored against the raw Vicon poses moved to the body frame, the median V2_01 run
+has an ATE of {{< var ch35.v1_vicon_mm >}} mm instead of {{< var ch35.v1_gt_mm >}} mm. Table II marks two rows, the older
+ORB-SLAM and ORB-SLAM-VI, as scored against raw ground truth [@campos2021orbslam3, pdf p. 12]. A shift of {{< var ch35.v1_shift_mm >}} mm is
+larger than the whole spread of the four stereo-inertial systems on V2_01 in that table, 30 to 70 mm.
+
+![RMS ATE of the median stereo-inertial run of each sequence against the offset added to its timestamps before
+pairing. The minimum is near zero on all three; the steps are 5 ms, the ground truth's sample
+spacing.](figures/clock-scan.png){#fig-clock}
+
+### The alignment the file allows {#sec-yaw-trap}
+
+The paper's SE(3) alignment for stereo-inertial runs turns out to be forced by the file, not only chosen.
+Aligned with yaw and translation alone, as chapter 02 recommends for a camera with an IMU, the median V2_02 run
+scores {{< var ch35.si_v202_med_yaw_mm >}} mm instead of {{< var ch35.si_v202_median_mm >}} mm. Nothing is wrong with
+the estimate. Its first pose in `f_traj.txt` is the identity, because the file is written in the IMU body frame of
+the first keyframe, and in EuRoC that frame's z axis is {{< var ch35.tilt_v202_gt_deg >}}° from the vertical,
+according to the ground truth. The SE(3) alignment rotation has a tilt of {{< var ch35.tilt_v202_align_deg >}}°: it is
+undoing the body's tilt, which no rotation about the vertical can do.
+
+The keyframe file of the same run, `kf_traj.txt`, keeps the gravity-aligned world, and there the 4-DoF alignment
+works: {{< var ch35.kf_v202_yaw_mm >}} mm with yaw only against {{< var ch35.kf_v202_se3_mm >}} mm with SE(3),
+over {{< var ch35.kf_v202_n >}} keyframes. That difference is what SE(3) removes beyond what the sensor allows, and it is
+of the same order as the differences Table II is used to rank.
+
+| Median run, stereo-inertial | V2_01 | V2_02 | V2_03 |
+|---|---:|---:|---:|
+| SE(3), the paper's choice (mm) | {{< var ch35.si_v201_median_mm >}} | {{< var ch35.si_v202_median_mm >}} | {{< var ch35.si_v203_median_mm >}} |
+| Sim(3) (mm) | {{< var ch35.si_v201_med_sim3_mm >}} | {{< var ch35.si_v202_med_sim3_mm >}} | {{< var ch35.si_v203_med_sim3_mm >}} |
+| keyframe file, SE(3) (mm) | {{< var ch35.kf_v201_se3_mm >}} | {{< var ch35.kf_v202_se3_mm >}} | {{< var ch35.kf_v203_se3_mm >}} |
+| keyframe file, yaw only (mm) | {{< var ch35.kf_v201_yaw_mm >}} | {{< var ch35.kf_v202_yaw_mm >}} | {{< var ch35.kf_v203_yaw_mm >}} |
+| frame file, yaw only (mm) | {{< var ch35.si_v201_med_yaw_mm >}} | {{< var ch35.si_v202_med_yaw_mm >}} | {{< var ch35.si_v203_med_yaw_mm >}} |
+| scale error, ours, median of runs (%) | {{< var ch35.si_v201_scale_pct >}} | {{< var ch35.si_v202_scale_pct >}} | {{< var ch35.si_v203_scale_pct >}} |
+| scale error, Table II (%) | {{< var ch35.si_v201_paper_scale_pct >}} | {{< var ch35.si_v202_paper_scale_pct >}} | {{< var ch35.si_v203_paper_scale_pct >}} |
+
+: The same runs under other alignments. The first row is the median over runs; the others are for the median run.
+Sim(3) is lower than SE(3) because it also absorbs the scale error, which on V2_01 is above
+1 %. {#tbl-align}
+
+Our median scale errors differ from Table II's by at most {{< var ch35.scale_max_diff_pp >}} percentage points, on
+values the table rounds to 0.1, so the stereo-inertial scale reproduces.
+
+## The reproduction
+
+@fig-per-run shows every run against the paper's value, and @tbl-verdict applies the rule written in `validate.py`
+before the first run: the paper's value must lie inside the range of our runs, and our median must be within a
+factor 1.5 of it. With 10 runs, the chance that all of them fall on one side of their own true median is 0.2 %, so a
+paper value outside the range is evidence of a different distribution; the factor asks whether the difference
+matters.
+
+![RMS ATE of every run after SE(3) alignment, against the value in Table II (dashed). The solid tick is our median.
+Stereo-inertial has 10 runs per sequence, the other two modes 5.](figures/per-run-ate.png){#fig-per-run}
+
+| Mode | Sequence | Table II (mm) | our median (mm) | our range (mm) | ratio | paper inside range | within 1.5× | verdict |
+|---|---|---:|---:|---:|---:|:-:|:-:|---|
+| stereo-inertial | V2_01 | {{< var ch35.si_v201_paper_mm >}} | {{< var ch35.si_v201_median_mm >}} | {{< var ch35.si_v201_min_mm >}} to {{< var ch35.si_v201_max_mm >}} | {{< var ch35.si_v201_ratio >}} | {{< var ch35.si_v201_inside >}} | {{< var ch35.si_v201_close >}} | {{< var ch35.si_v201_verdict >}} |
+| stereo-inertial | V2_02 | {{< var ch35.si_v202_paper_mm >}} | {{< var ch35.si_v202_median_mm >}} | {{< var ch35.si_v202_min_mm >}} to {{< var ch35.si_v202_max_mm >}} | {{< var ch35.si_v202_ratio >}} | {{< var ch35.si_v202_inside >}} | {{< var ch35.si_v202_close >}} | {{< var ch35.si_v202_verdict >}} |
+| stereo-inertial | V2_03 | {{< var ch35.si_v203_paper_mm >}} | {{< var ch35.si_v203_median_mm >}} | {{< var ch35.si_v203_min_mm >}} to {{< var ch35.si_v203_max_mm >}} | {{< var ch35.si_v203_ratio >}} | {{< var ch35.si_v203_inside >}} | {{< var ch35.si_v203_close >}} | {{< var ch35.si_v203_verdict >}} |
+| monocular-inertial | V2_01 | {{< var ch35.mi_v201_paper_mm >}} | {{< var ch35.mi_v201_median_mm >}} | {{< var ch35.mi_v201_min_mm >}} to {{< var ch35.mi_v201_max_mm >}} | {{< var ch35.mi_v201_ratio >}} | {{< var ch35.mi_v201_inside >}} | {{< var ch35.mi_v201_close >}} | {{< var ch35.mi_v201_verdict >}} |
+| monocular-inertial | V2_02 | {{< var ch35.mi_v202_paper_mm >}} | {{< var ch35.mi_v202_median_mm >}} | {{< var ch35.mi_v202_min_mm >}} to {{< var ch35.mi_v202_max_mm >}} | {{< var ch35.mi_v202_ratio >}} | {{< var ch35.mi_v202_inside >}} | {{< var ch35.mi_v202_close >}} | {{< var ch35.mi_v202_verdict >}} |
+| monocular-inertial | V2_03 | {{< var ch35.mi_v203_paper_mm >}} | {{< var ch35.mi_v203_median_mm >}} | {{< var ch35.mi_v203_min_mm >}} to {{< var ch35.mi_v203_max_mm >}} | {{< var ch35.mi_v203_ratio >}} | {{< var ch35.mi_v203_inside >}} | {{< var ch35.mi_v203_close >}} | {{< var ch35.mi_v203_verdict >}} |
+| stereo | V2_01 | {{< var ch35.st_v201_paper_mm >}} | {{< var ch35.st_v201_median_mm >}} | {{< var ch35.st_v201_min_mm >}} to {{< var ch35.st_v201_max_mm >}} | {{< var ch35.st_v201_ratio >}} | {{< var ch35.st_v201_inside >}} | {{< var ch35.st_v201_close >}} | {{< var ch35.st_v201_verdict >}} |
+| stereo | V2_02 | {{< var ch35.st_v202_paper_mm >}} | {{< var ch35.st_v202_median_mm >}} | {{< var ch35.st_v202_min_mm >}} to {{< var ch35.st_v202_max_mm >}} | {{< var ch35.st_v202_ratio >}} | {{< var ch35.st_v202_inside >}} | {{< var ch35.st_v202_close >}} | {{< var ch35.st_v202_verdict >}} |
+| stereo | V2_03 | {{< var ch35.st_v203_paper_mm >}} | {{< var ch35.st_v203_median_mm >}} | {{< var ch35.st_v203_min_mm >}} to {{< var ch35.st_v203_max_mm >}} | {{< var ch35.st_v203_ratio >}} | {{< var ch35.st_v203_inside >}} | {{< var ch35.st_v203_close >}} | {{< var ch35.st_v203_verdict >}} |
+
+: The pre-registered verdict for every mode and sequence that was run. Ratio is our median over the paper's value.
+{#tbl-verdict}
+
+The individual runs are in @tbl-runs, with two quantities from the logs: how many loop closures each run accepted,
+and the largest position error in its first 15 s, before the visual-inertial BAs the paper schedules at 5 and 15 s
+after initialisation have run [@campos2021orbslam3, pdf p. 8].
+
+| Sequence | ATE of each run, in run order (mm) | loops accepted | largest error in the first 15 s (mm) |
+|---|---|---|---|
+| V2_01 | {{< var ch35.si_v201_runs_mm >}} | {{< var ch35.si_v201_loops >}} | {{< var ch35.si_v201_early_max_mm >}} |
+| V2_02 | {{< var ch35.si_v202_runs_mm >}} | {{< var ch35.si_v202_loops >}} | {{< var ch35.si_v202_early_max_mm >}} |
+| V2_03 | {{< var ch35.si_v203_runs_mm >}} | {{< var ch35.si_v203_loops >}} | {{< var ch35.si_v203_early_max_mm >}} |
+
+: The stereo-inertial runs. Every stereo-inertial run kept a single map. {#tbl-runs}
+
+V2_02 reproduces as closely as Table II's 1 mm rounding allows (@fig-overlay). V2_01 reproduces under the rule, with our
+median {{< var ch35.si_v201_ratio >}} times the paper's; every one of our runs lies between {{< var ch35.si_v201_min_mm >}}
+and {{< var ch35.si_v201_max_mm >}} mm. Part of the excess comes from the start: with the first 15 s of each run left
+out of the score, the V2_01 median is {{< var ch35.si_v201_mature_median_mm >}} mm.
+
+![The median stereo-inertial V2_02 run (run {{< var ch35.ex_run >}}, the file `exercise.py` reads) after SE(3)
+alignment. Left: seen from above, over the ground truth. Right: its position error over time; the largest errors
+come in the first 30 s.](figures/overlay.png){#fig-overlay}
+
+V2_03 does not reproduce: our median is {{< var ch35.si_v203_ratio >}} times the paper's 24 mm, just past the
+factor 1.5. The paper's value is inside our range, but the range runs from {{< var ch35.si_v203_min_mm >}}
+to {{< var ch35.si_v203_max_mm >}} mm, and that width is itself a finding. Three causes were tested.
+
+The two worst runs went wrong early: their largest errors come within the first 15 s (@tbl-runs). The damage stays
+in the map. With the first 15 s of every run left out of the score, the runs
+score {{< var ch35.si_v203_mature_runs_mm >}} mm, and the median barely moves, to {{< var ch35.si_v203_mature_median_mm >}} mm.
+A poor start explains the tail, not the median. Loop closure does not separate the runs either: every V2_03 run accepted exactly one loop and
+rejected a varying number. Those rejections come from a test the paper describes as "pitch and roll angles below a
+threshold" [@campos2021orbslam3, pdf p. 9]; the code sets it at 0.008 rad, under half a degree
+(`src/LoopClosing.cc`, line 240), a number the paper does not give.
+
+The third test asked whether running three copies at a time on a shared machine was the cause. Five more V2_03 runs,
+one at a time, were scored with the rule written before they ran: their median {{< var ch35.d1_outcome >}}
+({{< var ch35.d1_median_mm >}} mm; runs {{< var ch35.d1_runs_mm >}}), below the paper's factor 1.5 and close to
+its 24 mm. That points at load, but it does not settle it. Five runs can only show which of the two clusters of
+@tbl-runs is the majority, as `validate.py` states beside the rule, and a rank test of the five serial runs against the
+ten parallel ones gives a one-sided p of {{< var ch35.d1_mw_p >}}, a test chosen after the result was seen. The
+verdict on V2_03 stays the one the pre-registered rule gave to the ten runs. What the result does show is that
+"hardware" in a real-time system includes what else the machine is doing, and the paper reports only the processor
+[@campos2021orbslam3, pdf p. 11].
+
+The causes that were not tested are the code version, the machine, and the timestamp file. The repository has two
+for V2_03, `V203.txt` and `V203_2.txt`, the second starting later in the sequence, and nothing in the paper or the repository
+says which one Table II used. The `euroc_examples.sh` script the README tells the reader to run, which would answer
+it, is not in commit 4452a3c.
+
+### Monocular-inertial and stereo
+
+Both modes ran 5 times per sequence with the authors' settings, through copies of their example programs that differ
+in one argument, the viewer switched off (the stereo-inertial example already has it off). Five runs make the range
+condition stricter than it looks: with a tight spread, the paper's value can fall just outside it while our median
+agrees within a few millimetres.
+
+Monocular-inertial reproduces on V2_02 and V2_03 and fails on V2_01, where the paper's 42 mm lies below all five of
+our runs ({{< var ch35.mi_v201_runs_mm >}} mm). One V2_02 run discarded its first map and initialised again later,
+which left too few frames in the file; it counts as failed, as the worst of the five, and the median still
+reproduces.
+
+Pure stereo is the weakest. On V2_01 it passes the rule with a ratio of {{< var ch35.st_v201_ratio >}}. On V2_02 our
+median is {{< var ch35.st_v202_ratio >}} times the paper's and every run lies above it. On V2_03 every run lost
+tracking and started new maps (up to {{< var ch35.st_v203_maps_max >}}), and no file kept 90 % of the frames
+(median coverage {{< var ch35.st_v203_cover_pct >}} %), so all five count as failed. Scored over the
+frames that are in the files, their ATEs are {{< var ch35.st_v203_scored_runs_mm >}} mm, a range that contains the
+paper's 521 mm. The paper says the stereo system solves V2_03 "in most executions" by starting new maps
+[@campos2021orbslam3, pdf p. 11]; its number is most likely an ATE over a partial trajectory too, which our rule
+refuses to count as a success.
+
+The stereo files also broke two of our own checks. When stereo tracking fails, ORB-SLAM3 repeats the last pose with
+the last timestamp for each untracked frame (`src/Tracking.cc`, lines 2313 to 2317), up
+to {{< var ch35.st_v203_dup_rows_max >}} repeated rows in one file. Check F1 caught them. evo pairs every copy and
+`slamkit` pairs each ground-truth sample once, so the two scorers disagreed (check E1). The test of that cause: with
+the repeated rows dropped from those files, evo and `slamkit` differ by at most {{< var ch35.e1_dedup_max_diff_m >}} m
+with the same number of pairs, and the authors' own script, which reads the file into a dictionary keyed by time, keeps
+one copy as `slamkit` does. The left-camera ground truth in the repository has its own surprise: its positions match
+ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera's
+position in the world (check G2). ATE never looks at rotations, so the authors' numbers are unaffected; a reader
+computing rotation errors from that file would not be.
+
+## Reproduction report
+
+This is the report a reader would file, in the order a reader of the paper needs it.
+
+What was reproduced. With the authors' V1.0 code, their settings files and timestamp files, their alignment and
+their ground truth, the stereo-inertial accuracy on V2_01 and V2_02 matches Table II under a rule written before
+the runs, and so does the scale error on all three sequences. The scorer agrees with evo
+to {{< var ch35.e1_f1ok_max_diff_m >}} m wherever the file has no repeated rows, and the ground truth is byte-for-byte the authors' evaluation file.
+
+What was not. The stereo-inertial V2_03 median is {{< var ch35.si_v203_ratio >}} times the paper's, outside the
+pre-registered factor, with a tail of runs far worse than the table suggests; five runs made one at a time had a
+median of {{< var ch35.d1_median_mm >}} mm, which points at machine load without proving it. Monocular-inertial V2_01 and
+stereo V2_02 do not reproduce, for causes not tested here. Stereo V2_03 cannot be reproduced under a rule that
+requires a run to cover 90 % of its frames, because no run did.
+
+What the paper does not let a reader check. How a failed or partial run enters the median; that the file holds only
+the largest map and starts after a motion-triggered wait of several seconds; the pairing tolerance; the loop-closure
+gravity threshold; which of two timestamp files was used on V2_03; and the compiler, which on a current Linux decides
+whether the program runs at all.
+
+What a reader should believe afterwards. The V2_01 and V2_02 stereo-inertial numbers describe what the released code
+does, within a few millimetres, on a different machine. The V2_03 number is a median of a wide distribution whose
+tail reaches {{< var ch35.si_v203_tail_ratio >}} times the median; {{< var ch35.si_v203_far_runs >}} of
+our {{< var ch35.si_v203_n >}} runs scored more than twice the paper's value, and the table gives no hint of such runs (its Fig. 4 shows the ten runs only as colours on a 0 to 0.5 m scale,
+[@campos2021orbslam3, pdf p. 11]). Differences of a few millimetres between systems in Table II are below what this
+protocol can resolve: the alignment choice alone moves the V2_02 keyframes from {{< var ch35.kf_v202_se3_mm >}}
+to {{< var ch35.kf_v202_yaw_mm >}} mm, and the ground-truth choice moves V2_01 by {{< var ch35.v1_shift_mm >}} mm.
+
+## Lab
+
+```bash
+python chapters/35-reproducing-a-paper/run_orbslam3.py --mode si --runs 10 --jobs 3 --smoke   # about 3 minutes
+python chapters/35-reproducing-a-paper/validate.py --smoke
+python chapters/35-reproducing-a-paper/run_orbslam3.py --mode si --runs 10 --jobs 3           # about 25 minutes
+python chapters/35-reproducing-a-paper/validate.py
+python -m pytest tests/test_repro.py
+```
+
+The runs need an ORB-SLAM3 build; `ORBSLAM3_DIR` points to it (default `$SLAM_EXTRA/orbslam3_runs/src/ORB_SLAM3`).
+`validate.py` only scores, so once the runs exist it finishes in about a minute. Status: {{< var ch35.status >}}.
+
+Every check was written in `validate.py` before the run it tests; the ones marked post hoc were written after a
+smoke result and say so in their names.
+
+| Check | What is compared | Independent answer | Threshold | Outcome |
+|---|---|---|---|---|
+| G1 | ground truth read by `slamkit` | the authors' `V2_GT.txt` | every row, 1e-6 | {{< var ch35.chk_g1 >}} |
+| F1 | rows, columns and timestamps of every file | the timestamp files given to the program | 8 columns, 1 µs, increasing | {{< var ch35.chk_f1 >}} |
+| E1 | SE(3) ATE of every run | evo 1.38 on the same files | 1e-6 m, same pairs | {{< var ch35.chk_e1 >}} |
+| A1 | ATE under sim3, se3, yaw, none | nesting of the four models | non-decreasing | {{< var ch35.chk_a1 >}} |
+| T1 | best pairing offset, median run | chapter 02: shared clock | within ±10 ms | {{< var ch35.chk_t1 >}} |
+| V1 | ATE against raw Vicon | chapter 02: Vicon is {{< var ch02.s6_ate_cor_mm >}} mm off | more than 1.5 × | {{< var ch35.chk_v1 >}} |
+| G2 | left-camera ground truth for stereo | the authors' `EuRoC_left_cam` files | 1 mm, 0.1° | {{< var ch35.chk_g2 >}} |
+| P-YAW (post hoc) | alignment tilt and first pose | ground-truth body tilt | 2°, identity to 1e-6 | {{< var ch35.chk_p_yaw >}} |
+| R | median and range of runs per mode and sequence | Table II | inside range, factor 1.5 | see @tbl-verdict |
+
+The smoke run (10 stereo-inertial and 5 runs of each other mode on the first 600 frames of V2_01)
+left {{< var ch35.smoke_failed >}} open, each explained where it occurs; `ledger.md` has every entry.
+
+### Your turn: `exercise.py`
+
+`data/orbslam3_si_V2_02.txt` is run {{< var ch35.ex_run >}} of the stereo-inertial V2_02 runs, the median one, exactly
+as ORB-SLAM3 wrote it. `exercise.py` has three functions to fill in, one per protocol item that touches the file:
+reading it (units and quaternion order), pairing it with the ground truth, and aligning it the way the paper says.
+Run it and it prints your numbers beside the book's: {{< var ch35.ex_pairs >}} pairs, an ATE
+of {{< var ch35.ex_ate_se3_m >}} m, a Sim(3) scale of {{< var ch35.ex_scale >}}, and a median rotation error
+of {{< var ch35.ex_rot_median_deg >}}° after alignment. If your ATE is near {{< var ch35.ex_ate_yaw_m >}} m you chose the
+4-DoF alignment; if your pairs are zero, look at the time unit; if only the rotation error is off, look at the
+quaternion order.
+
+## Exercises
+
+1. Before running anything: the paper's V2_02 number is 14 mm, reported to 1 mm. How large a difference between
+   two medians of 10 runs could Table II resolve, and how large a difference could your own 10 runs resolve, given
+   their spread?
+2. Score the keyframe file `kf_traj.txt` of the same V2_02 run with SE(3) and with yaw-only alignment. Predict both
+   numbers from @sec-yaw-trap first. Table II's footnote 3 marks rows scored on keyframes: which way does that bias
+   them?
+3. Pick one baseline row of Table II with a footnote. Write the protocol items its number was produced under, and
+   decide whether it can be compared with the ORB-SLAM3 row at all
+4. Run one sequence with three runs at a time and with one run at a time. Does the median move by more than the
+   spread? What does that say about "hardware" as a protocol item for a real-time system?
+5. Apply the protocol of @sec-orbslam3-protocol to the KITTI odometry table of a paper you use. Which item is
+   missing most often?
