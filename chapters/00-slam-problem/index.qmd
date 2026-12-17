@@ -162,7 +162,7 @@ $\sqrt{3k}\,\sigma_t$. For the full sequence that is {{< var ch00.theory_t_end_m
 A heading error does not cancel in the same way, because it changes the direction of every step that follows. Gao
 and Zhang give the simplest case: a robot that turns left by 90° and right by 90° but estimates the first turn as
 89° will never return to its starting point, however well it measures the rest of the path
-[@gao2021slam, pdf p. 30]. That is @sec-heading-by-hand with the error made once. With a random heading error at every
+[@gao2021slam, pdf p. 30]. That is [the hand example](#sec-heading-by-hand) with the error made once. With a random heading error at every
 step the effect compounds. On a straight road at speed $v$ per frame, the heading error after $i$ frames is a random
 walk with variance $i\sigma_r^2$, and the sideways position error is the sum of $v$ times those headings. Its
 variance grows as $v^2\sigma_r^2 k^3/3$, so the RMS error grows as $k^{3/2}$ instead of $k^{1/2}$.
@@ -264,7 +264,7 @@ $x$ moves it as far, but vertically, and the one about $z$ hardly moves it, beca
 
 The simulated noise is white: independent from step to step, zero-mean, and of one size throughout. Real odometry
 breaks that first, through biases. A scale error stretches every step the same way, so its position error grows in
-proportion to the distance, not as $\sqrt{k}$. A constant gyroscope bias makes @sec-heading-by-hand happen at every
+proportion to the distance, not as $\sqrt{k}$. A constant gyroscope bias makes [the hand example](#sec-heading-by-hand) happen at every
 step in the same direction: the heading error grows linearly in time and the position error as its square.
 @sec-visual-odometry measures the drift of a real stereo front end on this sequence, and @sec-imu models the biases of
 an IMU. Gao and Zhang make this chapter's point with the 89° turn [@gao2021slam, pdf p. 30]; this chapter puts numbers
@@ -280,7 +280,7 @@ python chapters/00-slam-problem/validate.py           # the full sequence, about
 The script makes three checks, written before its first run: the sequence has 4,541 poses and timestamps, as the
 KITTI documentation states; the translation-noise drift matches $\sqrt{3k}\,\sigma_t$ within 10 %; no simulated
 trajectory contains a NaN. Status: {{< var ch00.status >}}. The first smoke run failed the second check, for the
-reason given in @sec-slam-problem-disagree; the change made then is recorded in `LEDGER.md`.
+reason given in [When your numbers disagree](#sec-slam-problem-disagree); the change made then is recorded in `LEDGER.md`.
 
 ## Exercises
 
@@ -290,7 +290,7 @@ reason given in @sec-slam-problem-disagree; the change made then is recorded in 
 3. The lab adds the translation noise in the body frame. Would adding it in the world frame change the RMS error?
    Answer first, then test it.
 4. Double the heading noise. By what factor should the RMS error grow, and does the simulation agree?
-5. Put the 1° error of @sec-heading-by-hand on step 300 instead of step 0. Predict the error at the last frame from
+5. Put the 1° error of [the hand example](#sec-heading-by-hand) on step 300 instead of step 0. Predict the error at the last frame from
    @eq-heading-chord, then run it.
 6. Place each of these in the front end or the back end, and give the reason: feature matching, loop-closure
    detection, pose-graph optimisation, rejecting a wrong loop closure.
