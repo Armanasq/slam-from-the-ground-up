@@ -15,7 +15,7 @@ for c in chapters/[0-9]*/validate.py; do
 done
 for e in chapters/[0-9]*/exercise.py; do
   [ -f "$e" ] || continue
-  $PY "$e" --reference | tail -1 | grep -q "all agree" || { echo "$e: reference run does not agree"; status=1; }
+  $PY "$e" --reference | grep -q "^all agree" || { echo "$e: reference run does not agree"; status=1; }
 done
 $PY tools/collect_results.py
 $PY tools/lint_prose.py > /dev/null || { $PY tools/lint_prose.py | tail -5; status=1; }
