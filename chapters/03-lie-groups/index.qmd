@@ -32,7 +32,7 @@ A Gauss-Newton step adds a correction to the current estimate. For a rotation ma
 $R + \Delta$ is not orthonormal, and the nine entries have six constraints the solver does not know about. Three
 numbers will not do either, at least not globally. Barfoot notes that no three-parameter representation describes
 orientation both globally and without singularities [@barfoot2026state, pdf p. 304]; @sec-frames met the Euler-angle
-case at pitch $\pm 90°$.
+case at pitch $\pm 90^\circ$.
 
 The way out, taken by all three books cited in this chapter and by GTSAM, keeps the estimate as a matrix and lets the
 correction be three numbers in the tangent space at that estimate. Solà et al. write a perturbed state as

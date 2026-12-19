@@ -405,7 +405,9 @@ viewof sIdx = Inputs.range([0, ms.scales.length - 1], {value: 2, step: 1, label:
 viewof which = Inputs.radio(new Map([["velocity (3 dof)", "vel"], ["pose (6 dof)", "pose"]]), {value: "vel", label: "error"})
 msSel = {
   const s = ms.scales[sIdx], d = which === "vel" ? 3 : 6;
-  const pts = ms.t.map((t, i) => ({t, n: ms[which][String(s)][i]}));
+  const key = Object.keys(ms[which]).find(k => Number(k) === s);
+  if (key === undefined) throw new Error(`no ${which} series for scale ${s}`);
+  const pts = ms.t.map((t, i) => ({t, n: ms[which][key][i]}));
   return {s, d, pts, lo: ms.band[which][0], hi: ms.band[which][1], last: pts[pts.length - 1].n};
 }
 md`Model noise **× ${msSel.s}**: mean ${which === "vel" ? "velocity" : "pose"} NEES over ${ms.runs} runs at the last

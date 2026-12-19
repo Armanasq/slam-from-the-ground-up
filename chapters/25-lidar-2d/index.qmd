@@ -65,7 +65,7 @@ the ring's elevation. The measured fan runs from {{< var ch25.g_el_top >}}° dow
 with {{< var ch25.g_el_spacing >}}° between neighbours in the upper block (@fig-rings).
 
 Which rings to keep follows from the geometry. With the sensor 1.73 m above a flat road, a beam $\epsilon$ below
-horizontal meets the road at $1.73/\tan\epsilon$: 132 m for $\epsilon = 0.75°$, 50 m for 2°. A band of ±0.75° therefore
+horizontal meets the road at $1.73/\tan\epsilon$: 132 m for $\epsilon = 0.75^\circ$, 50 m for 2°. A band of ±0.75° therefore
 keeps the road out of the scan to beyond the 80 m range cut, and it holds {{< var ch25.g_rings_med >}} rings. The
 check G1 asks for under 1 % of the scan's points below $z = -1.3$ m (within 0.43 m of the road), and the worst sampled
 scan has {{< var ch25.g_ground_pct >}} %.
@@ -629,7 +629,7 @@ for the misses against {{< var ch25.hz_w_nz_fit >}} for the points that fit, and
 the misses lie on surfaces flatter than about 45°, against {{< var ch25.hz_w_hz_fit_pct >}} % of the fits. The band
 is grazing ground beside the road. Where a ray at grazing incidence meets the ground depends on the sensor's height
 and attitude over that spot and on the shape of the ground: at half a degree of grazing, one centimetre of height moves
-the hit point by more than a metre along the ray ($0.01/\tan 0.5°$). So these points do not move rigidly with the car,
+the hit point by more than a metre along the ray ($0.01/\tan 0.5^\circ$). So these points do not move rigidly with the car,
 and the matcher fits them by sliding sideways. Dropping the points on flat surfaces and matching again brings the
 error to {{< var ch25.hz_w_errv_cm >}} cm. The test does not separate height, attitude and the shape of the ground. 3D ICP on the same pair, which sees the ground as a plane rather than as a wall, is off
 by {{< var ch25.hz_w_err3_cm >}} cm. A 2D scanner assumes the world is made of vertical walls, and here it was not.
