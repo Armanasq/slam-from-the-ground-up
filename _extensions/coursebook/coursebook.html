@@ -1,7 +1,37 @@
-<div class="cb-progress" aria-hidden="true"></div>
-<a class="cb-top" href="#" aria-label="Back to top" title="Back to top">&#8593;</a>
 <script>
 (function () {
+  var head = document.querySelector(".cb-head");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      buttons.querySelectorAll("a.quarto-navigation-tool").forEach(function (link) {
+        var label = link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    contents.appendChild(list);
+    var first = main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
   document.querySelectorAll("main a.lightbox").forEach(function (link) {
     var figure = link.closest("figure");
     var caption = figure && figure.querySelector("figcaption");
@@ -19,26 +49,5 @@
     node.textContent = node.textContent.slice(match[0].length);
     caption.insertBefore(label, node);
   });
-  var progress = document.querySelector(".cb-progress");
-  var top = document.querySelector(".cb-top");
-  var main = document.querySelector("main");
-  var pending = false;
-  function update() {
-    pending = false;
-    var height = document.documentElement.scrollHeight - window.innerHeight;
-    var ratio = height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0;
-    progress.style.transform = "scaleX(" + ratio + ")";
-    progress.classList.toggle("cb-hidden", !main || height < window.innerHeight * 0.5);
-    top.classList.toggle("cb-visible", window.scrollY > window.innerHeight * 1.5);
-  }
-  window.addEventListener("scroll", function () { if (!pending) { pending = true; window.requestAnimationFrame(update); } }, { passive: true });
-  window.addEventListener("resize", update);
-  top.addEventListener("click", function (event) {
-    event.preventDefault();
-    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    var title = document.querySelector("main h1");
-    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
-  });
-  update();
 })();
 </script>
