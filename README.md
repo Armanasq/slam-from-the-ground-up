@@ -1,6 +1,6 @@
 # SLAM from the Ground Up
 
-Read the book online at <https://armanasq.github.io/slam-from-the-ground-up/> (PDF: [SLAM-from-the-Ground-Up.pdf](https://armanasq.github.io/slam-from-the-ground-up/SLAM-from-the-Ground-Up.pdf)). To update it after a change, run `tools/check_all.sh`, then `quarto render` and `quarto publish gh-pages --no-render`.
+Read the book online at <https://armanasq.github.io/slam-from-the-ground-up/> (PDF: [SLAM-from-the-Ground-Up.pdf](https://armanasq.github.io/slam-from-the-ground-up/SLAM-from-the-Ground-Up.pdf)). Every push to `main` rebuilds the site and the PDF and publishes them through `.github/workflows/publish.yml`; run `tools/check_all.sh` before pushing. New [Coursebook](https://github.com/Armanasq/coursebook) releases matching `.github/coursebook.yml` are committed to `main` by the Update Coursebook workflow and published the same way.
 
 A course that teaches simultaneous localization and mapping by building it. Each chapter adds a piece to the Python
 library `slamkit`, runs it on real data, and checks the result against an independent answer. The plan for all
