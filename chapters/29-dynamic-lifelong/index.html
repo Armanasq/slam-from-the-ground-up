@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Moving people in RGB-D odometry: the failure measured, motion-consistency and mask rejection, and change between two sessions">
+
+<title>29&nbsp; Dynamic scenes and lifelong maps – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/30-semantic-maps/index.html" rel="next">
+<link href="../../chapters/28-maps-for-purpose/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/29-dynamic-lifelong/index.html"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Dynamic scenes and lifelong maps</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-slam-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-direct-methods/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Direct and semi-direct methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Back end and full SLAM</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-bundle-adjustment/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Bundle adjustment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-factor-graphs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-robust-backends/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-loop-closure/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Place recognition, loop closure, relocalisation and multi-session maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-keyframe-slam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-real-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Running in real time</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-visual-inertial/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Visual-inertial estimation (milestone M3)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-calibration-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Calibration and time offset</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-dynamic-lifelong/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Dynamic scenes and lifelong maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-learned-slam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Learned SLAM and differentiable optimisation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-consistency/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-certificates/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#what-a-moving-person-does-to-slam" id="toc-what-a-moving-person-does-to-slam" class="nav-link active" data-scroll-target="#what-a-moving-person-does-to-slam"><span class="header-section-number">29.1</span> What a moving person does to SLAM</a></li>
+  <li><a href="#sec-dyn-failure" id="toc-sec-dyn-failure" class="nav-link" data-scroll-target="#sec-dyn-failure"><span class="header-section-number">29.2</span> The failure, measured</a></li>
+  <li><a href="#sec-dyn-mc" id="toc-sec-dyn-mc" class="nav-link" data-scroll-target="#sec-dyn-mc"><span class="header-section-number">29.3</span> Testing a point against the ego-motion</a></li>
+  <li><a href="#sec-dyn-masks" id="toc-sec-dyn-masks" class="nav-link" data-scroll-target="#sec-dyn-masks"><span class="header-section-number">29.4</span> Masks instead of geometry</a></li>
+  <li><a href="#sec-dyn-answerable" id="toc-sec-dyn-answerable" class="nav-link" data-scroll-target="#sec-dyn-answerable"><span class="header-section-number">29.5</span> Does rejection help?</a></li>
+  <li><a href="#sec-dyn-mot" id="toc-sec-dyn-mot" class="nav-link" data-scroll-target="#sec-dyn-mot"><span class="header-section-number">29.6</span> Tracking the movers instead [P]</a></li>
+  <li><a href="#sec-dyn-lifelong" id="toc-sec-dyn-lifelong" class="nav-link" data-scroll-target="#sec-dyn-lifelong"><span class="header-section-number">29.7</span> Lifelong maps: what changed between two visits</a></li>
+  <li><a href="#sec-dyn-deformable" id="toc-sec-dyn-deformable" class="nav-link" data-scroll-target="#sec-dyn-deformable"><span class="header-section-number">29.8</span> Deformable scenes [P]</a></li>
+  <li><a href="#sec-dyn-disagree" id="toc-sec-dyn-disagree" class="nav-link" data-scroll-target="#sec-dyn-disagree"><span class="header-section-number">29.9</span> When your numbers disagree</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">29.10</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">29.11</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">29.12</span> Where this stops</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/29-dynamic-lifelong/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/29-dynamic-lifelong/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<header class="cb-head" data-repo="https://github.com/Armanasq/slam-from-the-ground-up"><a class="cb-head-title" href="../../index.html">SLAM from the Ground Up</a><span class="cb-head-part">Part VI, Maps and the world in them</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/29-dynamic-lifelong/index.html"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Dynamic scenes and lifelong maps</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-dynamic" class="quarto-section-identifier"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Dynamic scenes and lifelong maps</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status: open failed checks: D2, E1, F2, A1b, R1b, M1b, P1, X1, X2. Most failures are of the instrument, not of the method: a depth statistic with its floor at its bound (D2), a median that cannot see an episode (F2), a recall bound the label cannot reach (P1), two definitions of RPE (E1), and two sessions whose references are offset by about a degree (X1). One changes how the chapter’s comparisons read: the RANSAC seeds gave identical runs, so the pre-registered answerability floor rested on a spread of zero (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). Each cause was found by a further test and is in <code>ledger.md</code>.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>predict how a walking person pulls a static-scene odometry, and find the frames where it happened</li>
+<li>derive the motion-consistency test for an RGB-D keypoint, compute it by hand, and set its threshold from a chi-square tail</li>
+<li>measure the test’s false-flag rate on a scene that does not move, and its recall against a person label, and say what the label cannot tell you</li>
+<li>decide whether a difference in ATE between two methods is larger than the run-to-run spread before believing it</li>
+<li>difference two sessions’ occupancy maps into persistent, appeared, disappeared and unobserved voxels, and recognise change that the method invented</li>
+</ul>
+</div>
+</div>
+<p>Prerequisites: the RANSAC-plus-Gauss-Newton tracking of chapter 10 (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>), which this chapter’s odometry reuses with depth in place of stereo; the chi-square gate of <a href="../06-slam-2d/index.html#sec-assoc" class="quarto-xref"><span>Section 6.4</span></a>; robust kernels (<a href="../14-robust-backends/index.html#sec-robust-mest" class="quarto-xref"><span>Section 14.3</span></a>); ATE and RPE by hand (<a href="../02-scoring/index.html#sec-ate-rpe-by-hand" class="quarto-xref"><span>Section 2.4.1</span></a>); and the log-odds update (<a href="../25-lidar-2d/index.html#sec-logodds-by-hand" class="quarto-xref"><span>Section 25.2.1</span></a>). If the chi-square gate is shaky, redo its two-dimensional case: the test in this chapter is the same gate on a pixel residual.</p>
+<section id="what-a-moving-person-does-to-slam" class="level2 page-columns page-full" data-number="29.1">
+<h2 data-number="29.1" class="anchored" data-anchor-id="what-a-moving-person-does-to-slam"><span class="header-section-number">29.1</span> What a moving person does to SLAM</h2>
+<p>The odometry of chapter 10 and the keyframe SLAM of chapter 16 estimate the camera’s motion from points they take to be fixed in the world. A person who walks through the view breaks that assumption at three places, and the TUM RGB-D benchmark lets each be measured <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a></span>. Its freiburg3 “walking” sequences show two people walking around a desk in an office while the camera stays almost still (<code>walking_static</code>), translates along its axes (<code>walking_xyz</code>) or moves over a half sphere (<code>walking_halfsphere</code>); in <code>sitting_static</code> the same two people sit and talk, and the camera hardly moves. That last sequence is the control: people in view, little motion.</p>
+<div class="no-row-height column-margin column-container"></div><div id="tbl-dyn-seqs" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-seqs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;29.1: The four sequences. Frames are colour images paired with a depth image within 20 ms; the person share comes from the DeepLab masks described in <a href="#sec-dyn-masks" class="quarto-xref"><span>Section 29.4</span></a>.
+</figcaption>
+<div aria-describedby="tbl-dyn-seqs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 26%">
+<col style="width: 26%">
+<col style="width: 26%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sequence</th>
+<th style="text-align: right;">Frames</th>
+<th style="text-align: right;">Duration (s)</th>
+<th style="text-align: right;">Person in image, mean / max (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>sitting_static</td>
+<td style="text-align: right;"><p>680</p></td>
+<td style="text-align: right;"><p>23.7</p></td>
+<td style="text-align: right;">23 / 25</td>
+</tr>
+<tr class="even">
+<td>walking_static</td>
+<td style="text-align: right;"><p>717</p></td>
+<td style="text-align: right;"><p>24.9</p></td>
+<td style="text-align: right;">16 / 45</td>
+</tr>
+<tr class="odd">
+<td>walking_xyz</td>
+<td style="text-align: right;"><p>827</p></td>
+<td style="text-align: right;"><p>28.8</p></td>
+<td style="text-align: right;">16 / 32</td>
+</tr>
+<tr class="even">
+<td>walking_halfsphere</td>
+<td style="text-align: right;"><p>1021</p></td>
+<td style="text-align: right;"><p>35.9</p></td>
+<td style="text-align: right;">13 / 40</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Tracking is hit first. The odometry here, chapter 10’s with depth, picks the pose that the largest consistent set of keypoints agrees on. RANSAC is built to ignore a minority that disagrees, but when a person fills enough of the view, the largest consistent set can be the person’s, and the camera is then tracked against them <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;441</span>. A robust kernel only reduces the weight of large residuals; a person walking slowly gives small ones.</p>
+<div class="no-row-height column-margin column-container"></div><p>Mapping is hit next. A keypoint on a person that passes tracking becomes a map point at a position the person will leave. In the static method’s runs, 31.6 % of the map points of walking_static and 24.1 % of walking_xyz were created inside the person mask. Those points are then matched in later frames, so one bad frame keeps pulling.</p>
+<p>Loop closure is hit last and least. 9 pairs of walking_static frames ten seconds apart were matched as a loop detector would match them, then checked with PnP in RANSAC: 2 % of the matches touched a person, and of those only 7 % survived as inliers against 80 % for background matches. Over ten seconds people move far enough that RANSAC rejects them; the danger for loop closure is a scene whose static part changed between visits, which is the second half of this chapter.</p>
+<p>The data: four archives from the TUM benchmark site, fetched on 2026-12-18 and 2026-12-19.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Archive</th>
+<th style="text-align: right;">Bytes</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_sitting_static.tgz">rgbd_dataset_freiburg3_sitting_static.tgz</a></td>
+<td style="text-align: right;">443506009</td>
+<td><code>6239d4b7f6edcab719b51c76434acdc238d03dad666758b51e6046992a7c3914</code></td>
+</tr>
+<tr class="even">
+<td><a href="https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_static.tgz">rgbd_dataset_freiburg3_walking_static.tgz</a></td>
+<td style="text-align: right;">474074105</td>
+<td><code>8aca832bf01746aa95fcc0b15bf42d78ad3bb8edef672ba4cc94a404b194f6c1</code></td>
+</tr>
+<tr class="odd">
+<td><a href="https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_xyz.tgz">rgbd_dataset_freiburg3_walking_xyz.tgz</a></td>
+<td style="text-align: right;">527550055</td>
+<td><code>1459e9488ac0e61a2ec80dfbc35cfb77942f6d8eabded1c8d26a70be650d0e1d</code></td>
+</tr>
+<tr class="even">
+<td><a href="https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_halfsphere.tgz">rgbd_dataset_freiburg3_walking_halfsphere.tgz</a></td>
+<td style="text-align: right;">639559931</td>
+<td><code>c4984f4894724398590dcf18c3d9d54dbb76cce925d51695f44ad8e697fc8458</code></td>
+</tr>
+</tbody>
+</table>
+<p>Three facts from the benchmark paper matter below. Depth values are stored as 16-bit PNGs, metres times 5000 <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;4</span>. Depth noise grows with range, about 1 cm at 2 m and 5 cm at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span>. The ground-truth pose is that of the colour camera, and the depth image arrives about 20 ms after the colour image with the time stamps left as recorded <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;6</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-dyn-failure" class="level2 page-columns page-full" data-number="29.2">
+<h2 data-number="29.2" class="anchored" data-anchor-id="sec-dyn-failure"><span class="header-section-number">29.2</span> The failure, measured</h2>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>On walking_static the camera is nearly still. Will the static method’s position error grow steadily over the 25 s, or jump when a person is close to the camera and stay wrong until they leave? Sketch the error over time before looking at <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>.</p>
+</div>
+</div>
+<p>The static method (<code>dynamic.rgbd_vo</code> with no rejection) reaches an ATE of 13.9 cm on walking_xyz and 1.8 cm on sitting_static, a factor of 8. ORB-SLAM3’s RGB-D mode, run three times from the authors’ code with their TUM3 settings, fails the same way: 0.9 cm on sitting_static against 39.8 cm on walking_xyz (median of three). Its three runs on walking_xyz span 25.4 cm; the multi-threaded system does not repeat itself. Bescos et al.&nbsp;report ORB-SLAM2 RGB-D at 0.459 m on walking_xyz and 0.090 m on walking_static, median of ten runs, against 0.015 m and 0.006 m for DynaSLAM, which removes people with Mask R-CNN and a multi-view depth test <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;6</span>.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-dyn-pull" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dyn-pull-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/dyn-pull.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.1: Position error after SE(3) alignment for the static method (solid) and with motion-consistency rejection (dashed), over time, with the share of the image covered by people shaded. On walking_static the static method’s error is flat at a few centimetres except for one plateau near 15 s, when a person is close to the camera. Look at walking_xyz too: there the rejection is worse than no rejection for two stretches."><img src="figures/dyn-pull.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dyn-pull-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.1: Position error after SE(3) alignment for the static method (solid) and with motion-consistency rejection (dashed), over time, with the share of the image covered by people shaded. On walking_static the static method’s error is flat at a few centimetres except for one plateau near 15 s, when a person is close to the camera. Look at walking_xyz too: there the rejection is worse than no rejection for two stretches.
+</figcaption>
+</figure>
+</div>
+<p><a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> answers the prediction. The error is an episode, not a level. On walking_static it peaks at 37 cm at 15.6 s and returns to a few centimetres once the person moves away. In the 58 frames whose error exceeds three times the sequence median, up to 55 % of the tracking inliers lie on the person; in 95 % of the other frames fewer than 18 % do. The RANSAC consensus switched to the person. The pre-registered check F2 compared the median 30-frame RPE of windows with at least 20 % person and windows with under 5 % and expected a factor of two; it found 2.42 against 2.45 cm and failed, because a median of windows is blind to an episode that covers a tenth of them. The 90th percentiles of the same two groups are 21.1 and 4.1 cm. A person in view does not make the odometry worse on average; a person who wins the vote does, for as long as they win it.</p>
+</section>
+<section id="sec-dyn-mc" class="level2 page-columns page-full" data-number="29.3">
+<h2 data-number="29.3" class="anchored" data-anchor-id="sec-dyn-mc"><span class="header-section-number">29.3</span> Testing a point against the ego-motion</h2>
+<p>If the camera’s motion between two frames is known, a static point’s position in the second frame is predicted by the first frame’s pixel and depth. A point that lands far from its prediction moved, or its match is wrong. The Handbook groups this with other multi-view motion cues: a point is removed once enough high-residual measurements have accumulated <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;441</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Take a keypoint at pixel <span class="math inline">\(\mathbf{u}_0\)</span> of frame 0 with depth <span class="math inline">\(z_0\)</span>, and the ego-motion <span class="math inline">\((R, \mathbf{t})\)</span> that maps frame-0 coordinates into frame 1. Back-project, move and project:</p>
+<p><span id="eq-dyn-pred"><span class="math display">\[
+\hat{\mathbf{u}}_1 = \pi\!\left(K\,\big(R\, z_0 K^{-1}\tilde{\mathbf{u}}_0 + \mathbf{t}\big)\right),
+\qquad \pi(x, y, w) = (x/w,\ y/w)
+\tag{29.1}\]</span></span></p>
+<p>where <span class="math inline">\(\tilde{\mathbf{u}}_0\)</span> is the pixel in homogeneous coordinates. The residual <span class="math inline">\(\mathbf{r} = \mathbf{u}_1 -
+\hat{\mathbf{u}}_1\)</span> is zero for a static point with perfect data. Three things make it nonzero without motion: the keypoint position in each frame (ORB detects at pyramid level <span class="math inline">\(\ell\)</span> with a pixel standard deviation of about <span class="math inline">\(s = 1.2^{\ell}\)</span>), the depth, and the ego-motion itself. The depth error moves the prediction along one image direction, <span class="math inline">\(\mathbf{j} = \partial\hat{\mathbf{u}}_1/\partial z_0\)</span>, so its covariance is a rank-one term along <span class="math inline">\(\mathbf{j}\)</span>. With <span class="math inline">\(\sigma_z = c\,z_0^2\)</span> for the depth noise,</p>
+<p><span id="eq-dyn-d2"><span class="math display">\[
+\Sigma = (s_0^2 + s_1^2)\,I_2 + \sigma_z^2\,\mathbf{j}\mathbf{j}^\top, \qquad
+d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
+\tag{29.2}\]</span></span></p>
+<p>The constant <span class="math inline">\(c\)</span> = 0.0028 m⁻¹ is the geometric mean of the two values Sturm et al.&nbsp;give, 0.01 m at 2 m and 0.05 m at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span>. The ego-motion’s error is left out of <span class="math inline">\(\Sigma\)</span>; the calibration check below shows whether that is acceptable.</p>
+<div class="no-row-height column-margin column-container"></div><p>If <span class="math inline">\(\mathbf{r}\)</span> is Gaussian with covariance <span class="math inline">\(\Sigma\)</span>, <span class="math inline">\(d^2\)</span> is chi-square with two degrees of freedom, whose tail is <span class="math inline">\(P(d^2 &gt; x) = e^{-x/2}\)</span>. A threshold that flags a static point with probability <span class="math inline">\(\alpha\)</span> is therefore</p>
+<p><span id="eq-dyn-chi2"><span class="math display">\[
+\chi^2_2(\alpha) = -2\ln\alpha, \qquad \chi^2_2(0.01) = 9.21,\quad \chi^2_2(0.05) = 5.99.
+\tag{29.3}\]</span></span></p>
+<section id="sec-dyn-by-hand" class="level3">
+<h3 class="anchored" data-anchor-id="sec-dyn-by-hand">One keypoint, by hand</h3>
+<p>Use the TUM fr3 intrinsics, <span class="math inline">\(f_x = 535.4\)</span>, <span class="math inline">\(f_y = 539.2\)</span>, <span class="math inline">\(c_x = 320.1\)</span>, <span class="math inline">\(c_y = 247.6\)</span>. A keypoint at <span class="math inline">\(\mathbf{u}_0 = (400, 300)\)</span> has depth <span class="math inline">\(z_0 = 2\)</span> m, and the camera moves 5 cm to the right without rotating, so in frame-1 coordinates a static point moves 5 cm to the left: <span class="math inline">\(R = I\)</span>, <span class="math inline">\(\mathbf{t} = (-0.05, 0, 0)\)</span>.</p>
+<ol type="1">
+<li>The normalised ray is <span class="math inline">\(x_0 = (400 - 320.1)/535.4 = 0.14924\)</span>, <span class="math inline">\(y_0 = (300 - 247.6)/539.2 = 0.09718\)</span></li>
+<li>In frame 1 the point is at <span class="math inline">\(X = 2 \times 0.14924 - 0.05 = 0.24847\)</span>, <span class="math inline">\(Y = 0.19436\)</span>, <span class="math inline">\(Z = 2\)</span></li>
+<li>Projected: <span class="math inline">\(\hat u = 535.4 \times 0.24847/2 + 320.1 = 386.62\)</span>, <span class="math inline">\(\hat v = 539.2 \times 0.09718 + 247.6 = 300.0\)</span></li>
+<li>The keypoint is found at <span class="math inline">\(\mathbf{u}_1 = (393, 300)\)</span>, so <span class="math inline">\(\mathbf{r} = (6.38, 0)\)</span> px</li>
+<li><span class="math inline">\(\mathbf{j} = (535.4 \times (0.14924 - 0.12424)/2,\ 0) = (6.69, 0)\)</span> px/m, <span class="math inline">\(\sigma_z = 0.0028 \times 4 = 0.0112\)</span> m, so the depth term adds <span class="math inline">\((0.0112 \times 6.69)^2 = 0.0056\)</span> px² along <span class="math inline">\(u\)</span></li>
+<li>Level 0 in both frames: <span class="math inline">\(s_0 = s_1 = 1\)</span>, so <span class="math inline">\(\Sigma_{uu} = 2.0056\)</span> and <span class="math inline">\(d^2 = 6.38^2/2.0056 = 20.3\)</span></li>
+</ol>
+<p>20.3 is above 9.21, so the point is flagged. At 2 m, 6.4 px is 2.4 cm in one frame, a walking speed of about 0.7 m/s. The code reproduces it: the lab prints <span class="math inline">\(\hat u\)</span> = 386.62, <span class="math inline">\(|\mathbf{r}|\)</span> = 6.38 px and <span class="math inline">\(d^2\)</span> = 20.3.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/dynamic.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/dynamic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mc_test(u0, z0, s0, u1, s1, T10, K, alpha<span class="op">=</span><span class="fl">0.01</span>):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-dyn-d2: the squared Mahalanobis norm of the motion-consistency residual under the static hypothesis,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Sigma = (s0^2 + s1^2) I + sigma_z^2 j j^T with s the keypoint's pixel sigma (1.2^level for ORB), sigma_z =</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">    DEPTH_C z0^2 and j = d u_pred / d z0. Returns d2 (N,) and the mask of points consistent with the ego-motion</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">    (d2 &lt;= chi2_threshold(alpha, 2))."""</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    r, j <span class="op">=</span> mc_residual(u0, z0, u1, T10, K)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> s0 <span class="op">**</span> <span class="dv">2</span> <span class="op">+</span> s1 <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    sz2 <span class="op">=</span> (DEPTH_C <span class="op">*</span> z0 <span class="op">**</span> <span class="dv">2</span>) <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> a[:, <span class="va">None</span>, <span class="va">None</span>] <span class="op">*</span> np.eye(<span class="dv">2</span>) <span class="op">+</span> sz2[:, <span class="va">None</span>, <span class="va">None</span>] <span class="op">*</span> j[:, :, <span class="va">None</span>] <span class="op">*</span> j[:, <span class="va">None</span>, :]</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    d2 <span class="op">=</span> np.einsum(<span class="st">"ni,nij,nj-&gt;n"</span>, r, np.linalg.inv(S), r)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d2, d2 <span class="op">&lt;=</span> chi2_threshold(alpha, <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The call that reproduces the hand example, and what it prints:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> dynamic <span class="im">as</span> dy</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>T10 <span class="op">=</span> np.eye(<span class="dv">4</span>)<span class="op">;</span> T10[<span class="dv">0</span>, <span class="dv">3</span>] <span class="op">=</span> <span class="op">-</span><span class="fl">0.05</span>              <span class="co"># the camera moved 5 cm to the right</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>r, j <span class="op">=</span> dy.mc_residual(np.array([[<span class="fl">400.0</span>, <span class="fl">300.0</span>]]), np.array([<span class="fl">2.0</span>]), np.array([[<span class="fl">393.0</span>, <span class="fl">300.0</span>]]), T10, dy.K_FR3)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>d2, ok <span class="op">=</span> dy.mc_test(np.array([[<span class="fl">400.0</span>, <span class="fl">300.0</span>]]), np.array([<span class="fl">2.0</span>]), np.array([<span class="fl">1.0</span>]),</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>                    np.array([[<span class="fl">393.0</span>, <span class="fl">300.0</span>]]), np.array([<span class="fl">1.0</span>]), T10, dy.K_FR3, alpha<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(r, j, d2, ok, dy.chi2_threshold(<span class="fl">0.01</span>))</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># [[6.385 0.   ]] [[6.6925 0.    ]] [20.32700984] [False] 9.210340371976182</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Inside the odometry (<code>reject="mc"</code>) the test runs once per frame. The frame is tracked as usual; its keypoints are matched to the previous frame’s within 60 px of their own position, a gate on raw image motion so that a moving point is not discarded before it is tested; each pair is tested against the just-estimated ego-motion; flagged keypoints are left out of a second tracking pass and never become map points. A map point matched by a flagged keypoint in two frames leaves the map. Two is this chapter’s choice; the Handbook describes the rule, not the number.</p>
+</section>
+<section id="what-the-test-cannot-see" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="what-the-test-cannot-see">What the test cannot see</h3>
+<p>A point that moves along the frame-0 viewing ray changes only its depth. The prediction moves along <span class="math inline">\(\mathbf{j}\)</span>, the same direction a depth error moves it, so the motion is absorbed by the <span class="math inline">\(\sigma_z^2\mathbf{j}\mathbf{j}^\top\)</span> term and by any depth error the sensor makes. A person walking straight at the camera is the worst case.</p>
+<p>With a monocular camera there is no <span class="math inline">\(z_0\)</span>, and the test that remains is the distance of <span class="math inline">\(\mathbf{u}_1\)</span> from the epipolar line of <span class="math inline">\(\mathbf{u}_0\)</span>. DS-SLAM uses it, combined with a segmentation network <span class="citation" data-cites="yu2018dsslam"><a href="../../references.html#ref-yu2018dsslam" role="doc-biblioref">[127]</a>, pdf pp.&nbsp;3–4</span>. Its residual is one-dimensional, so the threshold is <span class="math inline">\(\chi^2_1\)</span>, and it is blind to any motion along the epipolar line, not only along the ray. <code>tests/test_dynamic.py</code> builds that case: points moved 10 cm parallel to the baseline pass the epipolar test and are flagged by the reprojection test in more than half of the trials. On the walking sequences with the ground-truth ego-motion, the epipolar test’s recall is 0.09 against 0.14 for <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-yu2018dsslam" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[127] </div><div class="csl-right-inline">C. Yu <em>et al.</em>, <span>‘<span>DS-SLAM</span>: A semantic visual <span>SLAM</span> towards dynamic environments’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018.</div>
+</div></div></section>
+<section id="is-the-threshold-calibrated" class="level3">
+<h3 class="anchored" data-anchor-id="is-the-threshold-calibrated">Is the threshold calibrated?</h3>
+<p>If the noise model in <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> holds, a fraction <span class="math inline">\(\alpha\)</span> of static points is flagged. On sitting_static, background keypoints only, the test flagged 0.3 % at <span class="math inline">\(\alpha\)</span> = 1 %, and 0.3 % when the ego-motion came from the ground truth instead of the odometry (C1, pass). The false-flag rate is below <span class="math inline">\(\alpha\)</span>, so <span class="math inline">\(\Sigma\)</span> is if anything too large for this scene, and the test errs towards keeping points. The close agreement of the two numbers says the odometry’s own pose error adds little at one frame’s distance, which is what leaving it out of <span class="math inline">\(\Sigma\)</span> assumed.</p>
+</section>
+<section id="sec-dyn-pr" class="level3">
+<h3 class="anchored" data-anchor-id="sec-dyn-pr">How many moving points does it catch?</h3>
+<p>A precision and a recall need a label for “moving”, and none exists for TUM. The lab uses the nearest defensible one: a keypoint is labelled person if it lies inside the person mask shrunk by 5 px, and background if it lies outside the mask grown by 5 px; the 10 px band between is not scored, since mask edges are where the network and the keypoint detector disagree most. The label’s limit is in its name: it marks people, and a person who stands still is not moving.</p>
+<p>Pooled over the three walking sequences, 565610 tested keypoints were scored, of which 70915 were labelled person (a base rate of 0.13). The flags’ precision is 0.49 and their recall 0.17; 2.5 % of background keypoints were flagged. P1 asked for precision at least twice the base rate and recall at least 0.2, and failed on recall.</p>
+<div id="fig-dyn-d2" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dyn-d2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/dyn-d2.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.2: Distribution of d^2 for keypoints labelled background (solid) and person (dashed), pooled over the walking sequences, with the chi-square density for two degrees of freedom (dotted) and the threshold at α = 0.01. Most person keypoints sit below the threshold with the background; the person label separates only in the tail. Values below 10⁻³ are drawn at 10⁻³."><img src="figures/dyn-d2.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dyn-d2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.2: Distribution of <span class="math inline">\(d^2\)</span> for keypoints labelled background (solid) and person (dashed), pooled over the walking sequences, with the chi-square density for two degrees of freedom (dotted) and the threshold at α = 0.01. Most person keypoints sit below the threshold with the background; the person label separates only in the tail. Values below 10⁻³ are drawn at 10⁻³.
+</figcaption>
+</figure>
+</div>
+<p><a href="#fig-dyn-d2" class="quarto-xref">Figure&nbsp;<span>29.2</span></a> shows why. Most person keypoints have the same <span class="math inline">\(d^2\)</span> as the background. The test with ground-truth ego-motion between frames <span class="math inline">\(k\)</span> and <span class="math inline">\(k+g\)</span> on walking_xyz separates the two explanations:</p>
+<div id="tbl-dyn-gap" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-gap-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;29.2: Recall of the motion-consistency test against frame gap, with the ground-truth ego-motion (post hoc, after P1 failed).
+</figcaption>
+<div aria-describedby="tbl-dyn-gap-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">Gap <span class="math inline">\(g\)</span> (frames)</th>
+<th style="text-align: right;">Recall on person label</th>
+<th style="text-align: right;">Background flagged (%)</th>
+<th style="text-align: right;">Median person motion after ego-motion (px)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;"><p>0.13</p></td>
+<td style="text-align: right;"><p>3.5</p></td>
+<td style="text-align: right;"><p>3.2</p></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;"><p>0.40</p></td>
+<td style="text-align: right;"><p>5.3</p></td>
+<td style="text-align: right;"><p>5.6</p></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">10</td>
+<td style="text-align: right;"><p>0.63</p></td>
+<td style="text-align: right;"><p>13.6</p></td>
+<td style="text-align: right;"><p>11.6</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Between consecutive frames at 30 Hz the median person keypoint moves 3.2 px, which <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> cannot tell from noise. Over ten frames the motion grows and the recall with it, but so do the background false flags; the errors of the depth and of the ground truth grow with the baseline too, and the lab did not separate the two. On walking_static the recall at gaps of 1, 3 and 10 is 0.05, 0.17 and 0.12, and the matched person keypoints moved 1.9, 2.1 and 2.3 px: the person keypoints that still match after ten frames are on people who stood. The test catches fast motion between frames; the label also counts slow and still people, and a recall of 0.2 against it was not reachable at one frame.</p>
+</section>
+</section>
+<section id="sec-dyn-masks" class="level2 page-columns page-full" data-number="29.4">
+<h2 data-number="29.4" class="anchored" data-anchor-id="sec-dyn-masks"><span class="header-section-number">29.4</span> Masks instead of geometry</h2>
+<p>The second approach does not look at motion at all. A segmentation network marks every pixel of a class that might move, and keypoints inside the mask are dropped before tracking. The Handbook names the two weaknesses: a closed set of classes misses objects it was not trained on, and an object that can move is not necessarily moving <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;441–442</span>. DynaSLAM therefore combines Mask R-CNN with a multi-view depth test whose threshold, 0.4 m, was chosen on 30 hand-tagged images <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;4</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The lab uses torchvision’s DeepLabV3 with a ResNet-101 backbone and the weights <code>COCO_WITH_VOC_LABELS_V1</code> (<code>deeplabv3_resnet101_coco-586e9e4e.pth</code>, published at <code>download.pytorch.org</code> with torchvision, whose code is BSD-3-Clause), trained on a subset of COCO with the 20 Pascal VOC classes; class 15 is person. The weights were already in the local cache and the lab refuses to download them. It runs once per frame at full resolution and the masks are cached. The <code>mask</code> method drops keypoints inside the mask grown by 5 px. The same masks are the label of <a href="#sec-dyn-pr" class="quarto-xref"><span>Section 29.3.4</span></a>, so the mask method is scored against its own input there and its precision would be meaningless; only its ATE is compared. With masks, no map point is created on a person; with the static method and with motion consistency between a quarter and two fifths of the map points are (in the lab’s results, <code>map_person_*</code>).</p>
+</section>
+<section id="sec-dyn-answerable" class="level2 page-columns page-full" data-number="29.5">
+<h2 data-number="29.5" class="anchored" data-anchor-id="sec-dyn-answerable"><span class="header-section-number">29.5</span> Does rejection help?</h2>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The masks remove every keypoint on a person; motion consistency removes only the ones that moved more than about four pixels since the last frame. On walking_xyz, which method should give the lower ATE, and by how much would two runs of the same method have to differ before you stopped trusting the comparison?</p>
+</div>
+</div>
+<p>Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion capture, whose rod length has a standard deviation of 1.96 mm <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span>. The three seeds gave identical trajectories, so that floor was 5 mm everywhere and meant nothing (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). The floor reported here is the post hoc one: the same run started 0, 1 and 2 frames late.</p>
+<div class="no-row-height column-margin column-container"></div><div id="tbl-dyn-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;29.3: ATE RMSE of the three methods (seed runs) and the range over starts 0, 1 and 2 frames late. A difference from the static method counts only when it exceeds twice the larger of the two ranges.
+</figcaption>
+<div aria-describedby="tbl-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sequence</th>
+<th style="text-align: right;">Static (cm)</th>
+<th style="text-align: right;">Motion consistency (cm)</th>
+<th style="text-align: right;">Mask (cm)</th>
+<th style="text-align: right;">Start-frame range, static / mc / mask (cm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>sitting_static</td>
+<td style="text-align: right;"><p>1.8</p></td>
+<td style="text-align: right;"><p>1.4</p></td>
+<td style="text-align: right;"><p>2.2</p></td>
+<td style="text-align: right;">0.1 / 0.3 / 0.2</td>
+</tr>
+<tr class="even">
+<td>walking_static</td>
+<td style="text-align: right;"><p>6.6</p></td>
+<td style="text-align: right;"><p>2.6</p></td>
+<td style="text-align: right;"><p>2.5</p></td>
+<td style="text-align: right;">4.5 / 0.0 / 0.2</td>
+</tr>
+<tr class="odd">
+<td>walking_xyz</td>
+<td style="text-align: right;"><p>13.9</p></td>
+<td style="text-align: right;"><p>17.8</p></td>
+<td style="text-align: right;"><p>25.4</p></td>
+<td style="text-align: right;">17.9 / 88.0 / 13.4</td>
+</tr>
+<tr class="even">
+<td>walking_halfsphere</td>
+<td style="text-align: right;"><p>32.5</p></td>
+<td style="text-align: right;"><p>24.3</p></td>
+<td style="text-align: right;"><p>19.9</p></td>
+<td style="text-align: right;">12.3 / 12.4 / 6.6</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Every verdict is unresolved. The medians from the seed runs suggest that both kinds of rejection lower the ATE on walking_static and walking_halfsphere and raise it on walking_xyz, but a start one or two frames later moves the same method’s ATE by more than those differences. The extreme case is motion consistency on walking_xyz: one of its three starts ends at 105.8 cm, a range of 88.0 cm. Even the static method on walking_static spans 4.5 cm, because one start avoids the episode of <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> and the others do not. Only sitting_static, with ranges of a few millimetres, could have resolved a difference, and there was none to resolve. With one odometry run per start and three starts, this lab cannot say whether either rejection helps; DynaSLAM’s ten runs per sequence, with their minimum and maximum, are the kind of evidence that could <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;6</span>.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-dyn-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/dyn-ate.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.3: ATE RMSE per sequence and method on a log scale, with ORB-SLAM3 RGB-D’s three runs. The static method, motion consistency and masks are offset left to right within each sequence; the crosses are ORB-SLAM3."><img src="figures/dyn-ate.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.3: ATE RMSE per sequence and method on a log scale, with ORB-SLAM3 RGB-D’s three runs. The static method, motion consistency and masks are offset left to right within each sequence; the crosses are ORB-SLAM3.
+</figcaption>
+</figure>
+</div>
+<div id="fig-dyn-traj" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dyn-traj-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/dyn-traj.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On walking_static the static method’s excursion of 20 to 30 cm is the episode of Figure&nbsp;fig-dyn-pull; on walking_xyz all three methods scatter by tens of centimetres around a path less than a metre long."><img src="figures/dyn-traj.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dyn-traj-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On walking_static the static method’s excursion of 20 to 30 cm is the episode of <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>; on walking_xyz all three methods scatter by tens of centimetres around a path less than a metre long.
+</figcaption>
+</figure>
+</div>
+<p>The frame viewer below shows walking_xyz with the keypoints the motion-consistency run tested, flagged ones in orange, and the two methods’ position errors. Move to 6 s and to 23 s, where the rejection is worse than none, and look at where the flags fall.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="341" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 340;"><span id="cb3-341"><a href="#cb3-341" aria-hidden="true" tabindex="-1"></a>dynf <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/dyn-frames.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb3-342"><a href="#cb3-342" aria-hidden="true" tabindex="-1"></a>viewof dynIdx <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">frames</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"frame (every 4th)"</span>})</span>
+<span id="cb3-343"><a href="#cb3-343" aria-hidden="true" tabindex="-1"></a>dynFr <span class="op">=</span> dynf<span class="op">.</span><span class="at">frames</span>[dynIdx]</span>
+<span id="cb3-344"><a href="#cb3-344" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb3-345"><a href="#cb3-345" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> dynSprite <span class="op">=</span> <span class="cf">await</span> <span class="fu">FileAttachment</span>(<span class="st">"data/dyn-sprite.jpg"</span>)<span class="op">.</span><span class="fu">image</span>()<span class="op">;</span>   <span class="co">// cached by the browser after the first load</span></span>
+<span id="cb3-346"><a href="#cb3-346" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> s <span class="op">=</span> <span class="dv">3</span><span class="op">,</span> c <span class="op">=</span> DOM<span class="op">.</span><span class="fu">canvas</span>(dynf<span class="op">.</span><span class="at">w</span> <span class="op">*</span> s<span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span> <span class="op">*</span> s)<span class="op">,</span> g <span class="op">=</span> c<span class="op">.</span><span class="fu">getContext</span>(<span class="st">"2d"</span>)<span class="op">;</span></span>
+<span id="cb3-347"><a href="#cb3-347" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> col <span class="op">=</span> dynIdx <span class="op">%</span> dynf<span class="op">.</span><span class="at">cols</span><span class="op">,</span> row <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">floor</span>(dynIdx <span class="op">/</span> dynf<span class="op">.</span><span class="at">cols</span>)<span class="op">;</span></span>
+<span id="cb3-348"><a href="#cb3-348" aria-hidden="true" tabindex="-1"></a>  g<span class="op">.</span><span class="fu">drawImage</span>(dynSprite<span class="op">,</span> col <span class="op">*</span> dynf<span class="op">.</span><span class="at">w</span><span class="op">,</span> row <span class="op">*</span> dynf<span class="op">.</span><span class="at">h</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">w</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">w</span> <span class="op">*</span> s<span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span> <span class="op">*</span> s)<span class="op">;</span></span>
+<span id="cb3-349"><a href="#cb3-349" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> [u<span class="op">,</span> v<span class="op">,</span> f] <span class="kw">of</span> dynFr<span class="op">.</span><span class="at">pts</span>) {</span>
+<span id="cb3-350"><a href="#cb3-350" aria-hidden="true" tabindex="-1"></a>    g<span class="op">.</span><span class="fu">beginPath</span>()<span class="op">;</span> g<span class="op">.</span><span class="fu">arc</span>(u <span class="op">*</span> s<span class="op">,</span> v <span class="op">*</span> s<span class="op">,</span> f <span class="op">?</span> <span class="dv">4</span> <span class="op">:</span> <span class="fl">2.5</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">2</span> <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="cn">PI</span>)<span class="op">;</span></span>
+<span id="cb3-351"><a href="#cb3-351" aria-hidden="true" tabindex="-1"></a>    g<span class="op">.</span><span class="at">fillStyle</span> <span class="op">=</span> f <span class="op">?</span> <span class="st">"#f47230"</span> <span class="op">:</span> <span class="st">"rgba(37, 125, 224, 0.85)"</span><span class="op">;</span> g<span class="op">.</span><span class="fu">fill</span>()<span class="op">;</span></span>
+<span id="cb3-352"><a href="#cb3-352" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-353"><a href="#cb3-353" aria-hidden="true" tabindex="-1"></a>  c<span class="op">.</span><span class="at">style</span><span class="op">.</span><span class="at">maxWidth</span> <span class="op">=</span> <span class="st">"100%"</span><span class="op">;</span></span>
+<span id="cb3-354"><a href="#cb3-354" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> c<span class="op">;</span></span>
+<span id="cb3-355"><a href="#cb3-355" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="356" data-source-offset="-790"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 355;"><span id="cb4-356"><a href="#cb4-356" aria-hidden="true" tabindex="-1"></a><span class="fu">html</span><span class="vs">`&lt;p&gt;t = </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">t</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> s, person </span><span class="sc">${</span>(<span class="dv">100</span> <span class="op">*</span> dynFr<span class="op">.</span><span class="at">cover</span>)<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">0</span>)<span class="sc">}</span><span class="vs"> % of the image,</span></span>
+<span id="cb4-357"><a href="#cb4-357" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">pts</span><span class="op">.</span><span class="fu">filter</span>(p <span class="kw">=&gt;</span> p[<span class="dv">2</span>])<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> of </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">pts</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> tested keypoints flagged (orange, larger; at most 140 drawn);</span></span>
+<span id="cb4-358"><a href="#cb4-358" aria-hidden="true" tabindex="-1"></a><span class="vs">position error: static </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">e_static</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> cm (solid orange below), motion consistency</span></span>
+<span id="cb4-359"><a href="#cb4-359" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">e_mc</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> cm (dashed blue); the black line marks this frame&lt;/p&gt;`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="360" data-source-offset="-1183"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 359;"><span id="cb5-360"><a href="#cb5-360" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-361"><a href="#cb5-361" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">200</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"time (s)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"position error (cm)"</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb5-362"><a href="#cb5-362" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-363"><a href="#cb5-363" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(dynf<span class="op">.</span><span class="at">trace</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">===</span> <span class="st">"static"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span>})<span class="op">,</span></span>
+<span id="cb5-364"><a href="#cb5-364" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(dynf<span class="op">.</span><span class="at">trace</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">!==</span> <span class="st">"static"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"5,3"</span>})<span class="op">,</span></span>
+<span id="cb5-365"><a href="#cb5-365" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([dynFr<span class="op">.</span><span class="at">t</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"black"</span>})</span>
+<span id="cb5-366"><a href="#cb5-366" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb5-367"><a href="#cb5-367" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="sec-dyn-mot" class="level2 page-columns page-full" data-number="29.6">
+<h2 data-number="29.6" class="anchored" data-anchor-id="sec-dyn-mot"><span class="header-section-number">29.6</span> Tracking the movers instead [P]</h2>
+<p>Rejection treats people as noise. A robot that has to avoid them needs their motion, and the Handbook’s formulation keeps each moving object as a rigid body with its own pose <span class="math inline">\(T^w_{k,i}\)</span> at time <span class="math inline">\(i\)</span> and its points fixed in the object’s frame <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;442–444</span>. Each observation of an object point then gives a reprojection residual through both the camera pose and the object pose (its eq. 15.1), consecutive object velocities are tied by a constant-velocity residual (15.2), and a third term ties each point’s world position to the pose predicted by that velocity (15.3, with the increment of 15.4). The camera’s own factor graph is unchanged; the objects add a chain of poses and velocities each. This chapter does not build it: a walking person is not rigid, and the Handbook notes the generalisation to articulated bodies made of several rigid parts <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;444</span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-dyn-lifelong" class="level2 page-columns page-full" data-number="29.7">
+<h2 data-number="29.7" class="anchored" data-anchor-id="sec-dyn-lifelong"><span class="header-section-number">29.7</span> Lifelong maps: what changed between two visits</h2>
+<p>A person crossing the room is short-term dynamics. A chair moved overnight is long-term: in each session the chair is static, and only a second visit shows the change. The Handbook frames the core difficulty as absence of evidence against evidence of absence: not seeing the chair on a second visit means it is gone only if the robot looked where it was <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;451</span>. Occupancy maps carry exactly that distinction, which surface maps do not: a voxel crossed by beams was seen to be free, a voxel no beam crossed is unknown <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;453</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Differencing two sessions’ maps gives each voxel occupied in either map one of four states:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>In session A</th>
+<th>In session B</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>occupied</td>
+<td>occupied</td>
+<td>persistent</td>
+</tr>
+<tr class="even">
+<td>occupied</td>
+<td>seen free</td>
+<td>disappeared</td>
+</tr>
+<tr class="odd">
+<td>seen free</td>
+<td>occupied</td>
+<td>appeared</td>
+</tr>
+<tr class="even">
+<td>occupied</td>
+<td>not seen</td>
+<td>unconfirmed (absence of evidence)</td>
+</tr>
+</tbody>
+</table>
+<p><code>dynamic.difference</code> implements the table on two <code>maps.build</code> occupancy maps. Panoptic Multi-TSDFs keeps the same three outcomes per submap, persistent, absent and unobserved, and lets an unobserved submap stay until evidence arrives <span class="citation" data-cites="schmid2022panoptic"><a href="../../references.html#ref-schmid2022panoptic" role="doc-biblioref">[106]</a>, pdf p.&nbsp;4</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The lab’s two sessions are sitting_static and walking_static, the same office on the same day, each placed by its own ground truth with person pixels left out, every tenth frame, 5 cm voxels. Two checks came first, and both failed.</p>
+<p>X1 asked whether the two recordings share the motion-capture frame. Open3D’s point-to-plane ICP moved the second session by 2.2 cm and 1.24° to fit the first; the same ICP between the two halves of sitting_static moves one by 0.8 cm and 0.18°. The sessions are offset, and at 2 m a degree moves a surface by 3.5 cm, most of a voxel. The Handbook’s advice is to register sessions before comparing them <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;454</span>; the demonstration applies the ICP correction.</p>
+<div class="no-row-height column-margin column-container"></div><p>X2 asked whether differencing an unchanged scene, sitting_static’s first half against its second, finds no change. With one crossing beam taken as evidence of absence it found 309 clustered changed voxels against 2970 persistent, 100 % of them within two voxels of a persistent surface. A grazing beam carves the voxel a surface half occupies, and depth noise of 1 to 2.5 cm thickens and thins surfaces by a voxel between sessions. Asking for three crossing beams (<span class="math inline">\(l \le 3\,l_{\text{free}} = -1.2\)</span>) leaves 62, still more than the 1 % the check allowed.</p>
+<div id="fig-dyn-change" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dyn-change-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/dyn-change.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registration, three beams required as evidence of absence, a slab of the map seen from the side. Left: with person pixels kept in both sessions, the people of walking_static appear as change. Right: with person pixels left out, what remains is mostly chairs and the region around the desk the people used."><img src="figures/dyn-change.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dyn-change-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registration, three beams required as evidence of absence, a slab of the map seen from the side. Left: with person pixels kept in both sessions, the people of walking_static appear as change. Right: with person pixels left out, what remains is mostly chairs and the region around the desk the people used.
+</figcaption>
+</figure>
+</div>
+<p>With the corrected registration and three beams, the comparison of sitting_static (A) with walking_static (B) gives 2083 persistent voxels, 487 appeared and 253 disappeared, of which 493 form 15 clusters of at least ten voxels (<a href="#fig-dyn-change" class="quarto-xref">Figure&nbsp;<span>29.5</span></a>). Leaving person pixels in raises the appeared voxels to 1725: a map built without rejecting people stores them, and the next visit reports them as change.</p>
+<section id="map-maintenance" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="map-maintenance">Map maintenance</h3>
+<p>What should session A’s map do after the second visit? Of its occupied voxels, 48 % were confirmed, 5.9 % were seen free and can be deleted, and 46 % were not observed at all. Deleting the last group would throw away half the map on the strength of nothing. Panoptic Multi-TSDFs keeps unobserved submaps and re-checks them on the next visit <span class="citation" data-cites="schmid2022panoptic"><a href="../../references.html#ref-schmid2022panoptic" role="doc-biblioref">[106]</a>, pdf p.&nbsp;4</span>; ReFusion, which runs within one session, removes dynamic content by flagging large residuals against the TSDF, flood-filling the flagged region in the image, and carving the free space the depth rays cross <span class="citation" data-cites="palazzolo2019refusion"><a href="../../references.html#ref-palazzolo2019refusion" role="doc-biblioref">[97]</a>, pdf pp.&nbsp;4–5</span>. For pose graphs the corresponding question is which nodes to keep. Marginalising old nodes bounds the graph but freezes their data association, so a loop closure accepted wrongly can no longer be undone <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;451</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-schmid2022panoptic" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[106] </div><div class="csl-right-inline">L. Schmid <em>et al.</em>, <span>‘Panoptic multi-<span>TSDFs</span>: A flexible representation for online multi-resolution volumetric mapping and long-term dynamic scene consistency’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2022.</div>
+</div><div id="ref-palazzolo2019refusion" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[97] </div><div class="csl-right-inline">E. Palazzolo, J. Behley, P. Lottes, P. Giguère, and C. Stachniss, <span>‘<span>ReFusion</span>: <span>3D</span> reconstruction in dynamic environments for <span>RGB-D</span> cameras exploiting residuals’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2019.</div>
+</div></div></section>
+</section>
+<section id="sec-dyn-deformable" class="level2 page-columns page-full" data-number="29.8">
+<h2 data-number="29.8" class="anchored" data-anchor-id="sec-dyn-deformable"><span class="header-section-number">29.8</span> Deformable scenes [P]</h2>
+<p>When nothing in view is rigid, as in endoscopy, there is no static background to track against. The Handbook separates non-rigid structure from motion, where a still camera watches a deforming object, from deformable SLAM, where a moving camera explores a deforming scene and only the part of the motion a rigid transform can explain is attributed to the camera <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;462–464</span>. With depth, DynamicFusion deforms a canonical shape-at-rest through an embedded deformation graph with an as-rigid-as-possible regulariser; with a monocular camera, DefSLAM tracks against a local template and rebuilds templates at keyframe rate with isometric NRSfM <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;465–466</span>. Neither fits on TUM; the course does not build them.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[20] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
+</div></div></section>
+<section id="sec-dyn-disagree" class="level2 page-columns page-full" data-number="29.9">
+<h2 data-number="29.9" class="anchored" data-anchor-id="sec-dyn-disagree"><span class="header-section-number">29.9</span> When your numbers disagree</h2>
+<p>Each case below came up while building this chapter. Each started as a number that disagreed with an expectation, and each was settled by a test that changed one thing.</p>
+<section id="sec-dyn-seeds" class="level3">
+<h3 class="anchored" data-anchor-id="sec-dyn-seeds">Three seeds, one run</h3>
+<p>The ATE range over three RANSAC seeds was 0.0 cm on every sequence and method. A spread of exactly zero is not good news; it means the seeds were not a source of variation. The test: run seeds 0 and 1 on 300 frames and compare the trajectories (identical to the last bit), then run OpenCV’s <code>solvePnPRansac</code> on a synthetic problem with half the points outliers and three iterations under different seeds (the results differ). The generator works; with a thousand keypoints and 99.9 % confidence, every seed reaches the same inlier set, and the refinement then returns the same pose. Starting the static run on walking_xyz one or two frames later moves its ATE over a range of 17.9 cm, which is the sensitivity the zero hid. When a spread is zero, check that the thing you varied reaches the output.</p>
+</section>
+<section id="a-statistic-that-cannot-see-the-effect" class="level3">
+<h3 class="anchored" data-anchor-id="a-statistic-that-cannot-see-the-effect">A statistic that cannot see the effect</h3>
+<p>F2 expected the median error to double when people cover the image, and it did not move. <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> showed why: the error is one episode. Before concluding that an effect is absent, plot the quantity over time and look at its tail; a median is the right summary only when the effect is spread over the samples.</p>
+</section>
+<section id="a-label-that-is-not-the-quantity" class="level3">
+<h3 class="anchored" data-anchor-id="a-label-that-is-not-the-quantity">A label that is not the quantity</h3>
+<p>P1’s recall stayed below 0.2 with perfect ego-motion, so the pose estimate was not the cause. Varying one thing, the frame gap, showed the recall rising with the person’s image motion (<a href="#tbl-dyn-gap" class="quarto-xref">Table&nbsp;<span>29.2</span></a>). The label was “person”, the test measures “moved”. Before setting a bound on recall, measure what fraction of the labelled set the test can see at all.</p>
+</section>
+<section id="two-tools-two-definitions" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="two-tools-two-definitions">Two tools, two definitions</h3>
+<p>slamkit’s ATE equals TUM’s <code>evaluate_ate.py</code> on every sequence, and its RPE differs from <code>evaluate_rpe.py</code> by up to 2.25 %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the paper defines the error as <span class="math inline">\((Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})\)</span> <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;6</span>, while the script composes the inverse the other way round, which expresses the translation error in the other frame. They agree when the rotation error is small; walking_halfsphere rotates fastest. Quote which definition a number used.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="a-reference-that-disagrees-with-itself" class="level3">
+<h3 class="anchored" data-anchor-id="a-reference-that-disagrees-with-itself">A reference that disagrees with itself</h3>
+<p>D2 placed background depth from frames one second apart with the ground-truth poses and found a worst median of 233.0 mm on walking_static. A z-buffer comparison, only where both frames saw background, brought the worst to 40 mm (D2b), and shifting the ground truth by the 20 ms depth delay lowered the worst pairs during fast rotation (<code>ledger.md</code>). The data were consistent; the statistic compared content that only one frame saw. Between sessions (X1), the reference itself is offset by a degree. When a reference fails a check, compare it with itself on two halves of one recording before blaming either recording.</p>
+</section>
+</section>
+<section id="lab" class="level2 page-columns page-full" data-number="29.10">
+<h2 data-number="29.10" class="anchored" data-anchor-id="lab"><span class="header-section-number">29.10</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_dynamic.py</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/run_orbslam3.py <span class="at">--smoke</span>    <span class="co"># ORB-SLAM3, 300 frames, then the full 3 x 4 runs</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/run_orbslam3.py</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py <span class="at">--smoke</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The tests check the chi-square threshold against its closed form, the residual against OpenCV’s <code>projectPoints</code>, the depth Jacobian by finite differences, the false-flag rate of the test on synthetic static points (it equals α), the epipolar test’s blind direction, the reader’s pairs against TUM’s <code>associate.py</code>, and the differencing by hand. The full lab takes about 500 s on 14 processes; the odometry runs at about 89 ms a frame. TUM’s <code>associate.py</code>, <code>evaluate_ate.py</code> and <code>evaluate_rpe.py</code>, ported to Python 3 by changing only print statements and <code>.keys()</code> calls, are the independent scorer.</p>
+<p>Checks, written before the first run unless marked post hoc:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>What is compared</th>
+<th>Independent answer</th>
+<th>Threshold</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>D1</td>
+<td>frame pairs of the reader</td>
+<td>TUM <code>associate.py</code></td>
+<td>identical</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>D2</td>
+<td>background depth 1 s apart, placed by ground truth</td>
+<td>the motion capture</td>
+<td>median NN distance ≤ 2 cm</td>
+<td>fail (statistic’s floor)</td>
+</tr>
+<tr class="odd">
+<td>D2b (post hoc)</td>
+<td>the same, where both frames saw background</td>
+<td>the motion capture</td>
+<td>≤ 5 cm</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>E1</td>
+<td>ATE and RPE of slamkit</td>
+<td>TUM <code>evaluate_ate.py</code>, <code>evaluate_rpe.py</code></td>
+<td>0.5 mm, 2 %</td>
+<td>fail (RPE definition)</td>
+</tr>
+<tr class="odd">
+<td>O1</td>
+<td>ORB-SLAM3 RGB-D, 3 runs</td>
+<td>ORB-SLAM2 0.090 to 0.459 m <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;6</span></td>
+<td>&gt; 5 cm walking, &lt; 3 cm sitting</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>F1</td>
+<td>static method, walking_xyz against sitting_static</td>
+<td></td>
+<td>≥ 5 cm and ≥ 3 ×</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>F2</td>
+<td>30-frame RPE with ≥ 20 % person against &lt; 5 %</td>
+<td></td>
+<td>median ≥ 2 ×</td>
+<td>fail (episode)</td>
+</tr>
+<tr class="even">
+<td>A1</td>
+<td>floor on walking_xyz</td>
+<td>1.96 mm motion-capture std <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span></td>
+<td>&lt; half the static ATE</td>
+<td>pass, void (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>)</td>
+</tr>
+<tr class="odd">
+<td>R1, M1</td>
+<td>ATE lower than static on 2 of 3 walking</td>
+<td></td>
+<td>beyond the floor</td>
+<td>pass, void</td>
+</tr>
+<tr class="even">
+<td>R2, M2</td>
+<td>ATE not higher on sitting_static</td>
+<td></td>
+<td>beyond the floor</td>
+<td>pass, void</td>
+</tr>
+<tr class="odd">
+<td>A1b (post hoc)</td>
+<td>start-frame floor on walking_xyz</td>
+<td></td>
+<td>&lt; half the static ATE</td>
+<td>fail: floor 176.0 cm</td>
+</tr>
+<tr class="even">
+<td>R1b, M1b (post hoc)</td>
+<td>R1 and R2, M1 and M2 with the start-frame floor</td>
+<td></td>
+<td>as R1, R2</td>
+<td>fail: all unresolved</td>
+</tr>
+<tr class="odd">
+<td>P1</td>
+<td>flags against the person label</td>
+<td>the DeepLab mask</td>
+<td>precision ≥ 2 × base, recall ≥ 0.2</td>
+<td>fail (label, <a href="#tbl-dyn-gap" class="quarto-xref">Table&nbsp;<span>29.2</span></a>)</td>
+</tr>
+<tr class="even">
+<td>C1</td>
+<td>background flags on sitting_static</td>
+<td>the chi-square tail α = 1 %</td>
+<td>0.2 α to 5 α</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>X1</td>
+<td>ICP between the two sessions</td>
+<td>the shared motion capture</td>
+<td>&lt; 2 cm, &lt; 1°</td>
+<td>fail (offset)</td>
+</tr>
+<tr class="even">
+<td>X2</td>
+<td>an unchanged scene differenced</td>
+<td>no change</td>
+<td>≤ 1 % of persistent</td>
+<td>fail (one beam)</td>
+</tr>
+<tr class="odd">
+<td>N1, W1</td>
+<td>NaN, warnings</td>
+<td></td>
+<td>none</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-sturm2012benchmark" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[113] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
+</div></div><p>The failure shown is the static method pulled by a person (<a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>). The one nobody planted is the zero spread of <a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>, which made the pre-registered comparisons look settled.</p>
+<section id="the-readers-lab" class="level3">
+<h3 class="anchored" data-anchor-id="the-readers-lab">The reader’s lab</h3>
+<p><code>exercise.py</code> holds <code>threshold(alpha)</code>, <a href="#eq-dyn-chi2" class="quarto-xref">Equation&nbsp;<span>29.3</span></a>, and <code>mc_d2</code>, <a href="#eq-dyn-pred" class="quarto-xref">Equation&nbsp;<span>29.1</span></a> and <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> for an array of keypoints. Fill them in and run it. It runs the motion-consistency odometry on the first 240 frames of walking_xyz with your test in place of the library’s and prints your numbers beside the book’s: a threshold of 9.21 at α = 0.01, 48170 tested keypoints, a rejection rate of 5.92 % and an ATE of 11.08 cm. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”. If your rate is far higher, check the sign of <span class="math inline">\(\mathbf{t}\)</span>: <span class="math inline">\(T_{10}\)</span> maps frame-0 coordinates into frame 1. If it is slightly off, check that the depth term uses <span class="math inline">\(z_0^2\)</span> and the Jacobian at the predicted point.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="29.11">
+<h2 data-number="29.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">29.11</span> Exercises</h2>
+<ol type="1">
+<li>Before running anything: at α = 0.05 instead of 0.01, by what factor should C1’s false-flag rate grow if the noise model holds? Change <code>ALPHA</code> and compare</li>
+<li>Redo the hand example with the keypoint at depth 4 m and the same 6.38 px residual. Predict <span class="math inline">\(d^2\)</span> first. Does the depth term matter now?</li>
+<li>A person walks straight towards the camera at 1 m/s, 2 m away, on the optical axis. How many pixels does a keypoint on their chest move in one frame, and what <span class="math inline">\(d^2\)</span> does <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> give it?</li>
+<li>Run the epipolar test and the reprojection test on the hand example with the point moved 2.4 cm along the camera’s own direction of motion instead of across it. Which one flags it?</li>
+<li>In <code>validate.py</code>, set the number of flags before a map point is removed to 1 and to 4. Predict which of the walking sequences changes most, then run the three walking sequences only</li>
+<li>Repeat X2 with every 30th frame instead of every 10th. Should the number of invented changes go up or down, and why?</li>
+</ol>
+</section>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="29.12">
+<h2 data-number="29.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">29.12</span> Where this stops</h2>
+<p>The assumption that breaks first is that the people move fast enough between two frames to be seen moving. A person who stands, or walks slowly, passes every one-frame test and still pulls the odometry when they win the RANSAC vote; the episode on walking_static happened while a person was close to the camera. Masks remove them regardless, at the price of trusting a closed class list. Combining the two, a semantic prior with a multi-frame geometric check, is what DynaSLAM does and what this chapter did not build. The second limit is the evaluation: one trajectory per method, and a spread taken from three start frames, cannot rank methods whose differences are a few centimetres on sequences where a start one frame later moves the ATE by as much. <a href="../../chapters/30-semantic-maps/index.html">The semantic-maps chapter</a> adds semantics to the map itself. The closest source read for this chapter is DynaSLAM <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a></span>, which reports 1.5 cm on walking_xyz from ten runs of its full system; this chapter derives and calibrates the geometric test on its own, measures what it can and cannot detect against a label, and finds that most of the walking sequences’ person keypoints are not detectably moving between consecutive frames.</p>
+
+
+<div class="no-row-height column-margin column-container"><div id="ref-bescos2018dynaslam" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[11] </div><div class="csl-right-inline">B. Bescos, J. M. Fácil, J. Civera, and J. Neira, <span>‘<span>DynaSLAM</span>: Tracking, mapping and inpainting in dynamic scenes’</span>, <em>IEEE Robotics and Automation Letters</em>, vol. 3, no. 4, pp. 4076–4083, 2018.</div>
+</div></div>
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var head = document.querySelector(".cb-head");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    contents.appendChild(list);
+    var first = main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImR5bmYgPSBGaWxlQXR0YWNobWVudChcImRhdGEvZHluLWZyYW1lcy5qc29uXCIpLmpzb24oKVxudmlld29mIGR5bklkeCA9IElucHV0cy5yYW5nZShbMCwgZHluZi5mcmFtZXMubGVuZ3RoIC0gMV0sIHtzdGVwOiAxLCB2YWx1ZTogNTAsIGxhYmVsOiBcImZyYW1lIChldmVyeSA0dGgpXCJ9KVxuZHluRnIgPSBkeW5mLmZyYW1lc1tkeW5JZHhdXG57XG4gIGNvbnN0IGR5blNwcml0ZSA9IGF3YWl0IEZpbGVBdHRhY2htZW50KFwiZGF0YS9keW4tc3ByaXRlLmpwZ1wiKS5pbWFnZSgpOyAgIC8vIGNhY2hlZCBieSB0aGUgYnJvd3NlciBhZnRlciB0aGUgZmlyc3QgbG9hZFxuICBjb25zdCBzID0gMywgYyA9IERPTS5jYW52YXMoZHluZi53ICogcywgZHluZi5oICogcyksIGcgPSBjLmdldENvbnRleHQoXCIyZFwiKTtcbiAgY29uc3QgY29sID0gZHluSWR4ICUgZHluZi5jb2xzLCByb3cgPSBNYXRoLmZsb29yKGR5bklkeCAvIGR5bmYuY29scyk7XG4gIGcuZHJhd0ltYWdlKGR5blNwcml0ZSwgY29sICogZHluZi53LCByb3cgKiBkeW5mLmgsIGR5bmYudywgZHluZi5oLCAwLCAwLCBkeW5mLncgKiBzLCBkeW5mLmggKiBzKTtcbiAgZm9yIChjb25zdCBbdSwgdiwgZl0gb2YgZHluRnIucHRzKSB7XG4gICAgZy5iZWdpblBhdGgoKTsgZy5hcmModSAqIHMsIHYgKiBzLCBmID8gNCA6IDIuNSwgMCwgMiAqIE1hdGguUEkpO1xuICAgIGcuZmlsbFN0eWxlID0gZiA/IFwiI2Y0NzIzMFwiIDogXCJyZ2JhKDM3LCAxMjUsIDIyNCwgMC44NSlcIjsgZy5maWxsKCk7XG4gIH1cbiAgYy5zdHlsZS5tYXhXaWR0aCA9IFwiMTAwJVwiO1xuICByZXR1cm4gYztcbn1cbmh0bWxgPHA+dCA9ICR7ZHluRnIudC50b0ZpeGVkKDEpfSBzLCBwZXJzb24gJHsoMTAwICogZHluRnIuY292ZXIpLnRvRml4ZWQoMCl9ICUgb2YgdGhlIGltYWdlLFxuJHtkeW5Gci5wdHMuZmlsdGVyKHAgPT4gcFsyXSkubGVuZ3RofSBvZiAke2R5bkZyLnB0cy5sZW5ndGh9IHRlc3RlZCBrZXlwb2ludHMgZmxhZ2dlZCAob3JhbmdlLCBsYXJnZXI7IGF0IG1vc3QgMTQwIGRyYXduKTtcbnBvc2l0aW9uIGVycm9yOiBzdGF0aWMgJHtkeW5Gci5lX3N0YXRpYy50b0ZpeGVkKDEpfSBjbSAoc29saWQgb3JhbmdlIGJlbG93KSwgbW90aW9uIGNvbnNpc3RlbmN5XG4ke2R5bkZyLmVfbWMudG9GaXhlZCgxKX0gY20gKGRhc2hlZCBibHVlKTsgdGhlIGJsYWNrIGxpbmUgbWFya3MgdGhpcyBmcmFtZTwvcD5gXG5QbG90LnBsb3Qoe1xuICB3aWR0aDogNjQwLCBoZWlnaHQ6IDIwMCwgeDoge2xhYmVsOiBcInRpbWUgKHMpXCJ9LCB5OiB7bGFiZWw6IFwicG9zaXRpb24gZXJyb3IgKGNtKVwiLCBncmlkOiB0cnVlfSxcbiAgbWFya3M6IFtcbiAgICBQbG90LmxpbmUoZHluZi50cmFjZS5maWx0ZXIoZCA9PiBkLm1ldGhvZCA9PT0gXCJzdGF0aWNcIiksIHt4OiBcInRcIiwgeTogXCJlXCIsIHN0cm9rZTogXCIjZjQ3MjMwXCJ9KSxcbiAgICBQbG90LmxpbmUoZHluZi50cmFjZS5maWx0ZXIoZCA9PiBkLm1ldGhvZCAhPT0gXCJzdGF0aWNcIiksIHt4OiBcInRcIiwgeTogXCJlXCIsIHN0cm9rZTogXCIjMjU3ZGUwXCIsIHN0cm9rZURhc2hhcnJheTogXCI1LDNcIn0pLFxuICAgIFBsb3QucnVsZVgoW2R5bkZyLnRdLCB7c3Ryb2tlOiBcImJsYWNrXCJ9KVxuICBdXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdkeW5JZHgnKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/29-dynamic-lifelong";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/28-maps-for-purpose/index.html" class="pagination-link" aria-label="Maps for a purpose">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/30-semantic-maps/index.html" class="pagination-link" aria-label="Semantic maps and spatial AI">
+        <span class="nav-page-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/29-dynamic-lifelong/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/29-dynamic-lifelong/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

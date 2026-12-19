@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Chapter 16’s system on a clock: per-stage profiling, frame and keyframe queues, budgets, sparsity, ROS 2 time">
+
+<title>17&nbsp; Running in real time – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/18-imu/index.html" rel="next">
+<link href="../../chapters/16-keyframe-slam/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/12-bundle-adjustment/index.html">Back end and full SLAM</a></li><li class="breadcrumb-item"><a href="../../chapters/17-real-time/index.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Running in real time</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-slam-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-direct-methods/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Direct and semi-direct methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Back end and full SLAM</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-bundle-adjustment/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Bundle adjustment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-factor-graphs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-robust-backends/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-loop-closure/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Place recognition, loop closure, relocalisation and multi-session maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-keyframe-slam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-real-time/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Running in real time</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-visual-inertial/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Visual-inertial estimation (milestone M3)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-calibration-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Calibration and time offset</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-dynamic-lifelong/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Dynamic scenes and lifelong maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-learned-slam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Learned SLAM and differentiable optimisation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-consistency/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-certificates/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-rt-budget" id="toc-sec-rt-budget" class="nav-link active" data-scroll-target="#sec-rt-budget"><span class="header-section-number">17.1</span> Budgets: frame rate, latency and throughput</a></li>
+  <li><a href="#sec-rt-profiler" id="toc-sec-rt-profiler" class="nav-link" data-scroll-target="#sec-rt-profiler"><span class="header-section-number">17.2</span> The profiler: exclusive time per stage</a></li>
+  <li><a href="#sec-rt-profile" id="toc-sec-rt-profile" class="nav-link" data-scroll-target="#sec-rt-profile"><span class="header-section-number">17.3</span> Where the M2 system’s time goes</a></li>
+  <li><a href="#sec-rt-queue" id="toc-sec-rt-queue" class="nav-link" data-scroll-target="#sec-rt-queue"><span class="header-section-number">17.4</span> A bounded queue, modelled</a></li>
+  <li><a href="#sec-rt-drops" id="toc-sec-rt-drops" class="nav-link" data-scroll-target="#sec-rt-drops"><span class="header-section-number">17.5</span> A camera thread and the frames it drops</a></li>
+  <li><a href="#sec-rt-threads" id="toc-sec-rt-threads" class="nav-link" data-scroll-target="#sec-rt-threads"><span class="header-section-number">17.6</span> Local mapping in a second thread</a></li>
+  <li><a href="#sec-rt-sweep" id="toc-sec-rt-sweep" class="nav-link" data-scroll-target="#sec-rt-sweep"><span class="header-section-number">17.7</span> Meeting a budget one parameter at a time</a></li>
+  <li><a href="#sec-rt-sparse" id="toc-sec-rt-sparse" class="nav-link" data-scroll-target="#sec-rt-sparse"><span class="header-section-number">17.8</span> Sparsity and memory</a></li>
+  <li><a href="#sec-rt-ros" id="toc-sec-rt-ros" class="nav-link" data-scroll-target="#sec-rt-ros"><span class="header-section-number">17.9</span> Running inside ROS 2</a></li>
+  <li><a href="#sec-rt-gbp" id="toc-sec-rt-gbp" class="nav-link" data-scroll-target="#sec-rt-gbp"><span class="header-section-number">17.10</span> Distributed computation and Gaussian belief propagation [P]</a></li>
+  <li><a href="#sec-rt-lab" id="toc-sec-rt-lab" class="nav-link" data-scroll-target="#sec-rt-lab"><span class="header-section-number">17.11</span> Lab</a></li>
+  <li><a href="#sec-rt-disagree" id="toc-sec-rt-disagree" class="nav-link" data-scroll-target="#sec-rt-disagree"><span class="header-section-number">17.12</span> When your numbers disagree</a></li>
+  <li><a href="#sec-rt-stops" id="toc-sec-rt-stops" class="nav-link" data-scroll-target="#sec-rt-stops"><span class="header-section-number">17.13</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">17.14</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/17-real-time/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/17-real-time/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<header class="cb-head" data-repo="https://github.com/Armanasq/slam-from-the-ground-up"><a class="cb-head-title" href="../../index.html">SLAM from the Ground Up</a><span class="cb-head-part">Part III, Back end and full SLAM</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/12-bundle-adjustment/index.html">Back end and full SLAM</a></li><li class="breadcrumb-item"><a href="../../chapters/17-real-time/index.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Running in real time</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-rt" class="quarto-section-identifier"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Running in real time</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>An open check in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Checks: open failed checks: D3. See the lab section (<a href="#sec-rt-lab" class="quarto-xref"><span>Section 17.11</span></a>) and <code>ledger.md</code>. D3 expected frames dropped by a keep-last queue to damage only the bookkeeping, so that poses read one per frame would be five times worse than the same poses placed at their own frames. The drops damaged the trajectory itself: placed correctly the ATE was 16.94 m, against 0.99 m without drops, and a test at a fixed drop rate found that the length of the gaps, not their number, breaks tracking (<a href="#sec-rt-drops" class="quarto-xref"><span>Section 17.5</span></a>).</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>turn a camera’s timestamps into a per-frame budget, and tell frame rate, latency and throughput apart on a real run</li>
+<li>measure where a SLAM system spends each frame with an exclusive per-stage profiler, and prove that the stages add up to the wall-clock time within the timer’s resolution</li>
+<li>predict how many frames a bounded queue drops and how late the others come out, by hand and with a queue model checked against Lindley’s recursion and the M/M/1/K formula</li>
+<li>find frames that a keep-last queue skipped without saying so, and measure what they cost in trajectory error</li>
+<li>model local mapping as a second thread with ORB-SLAM3’s keyframe back-pressure, and bound the latency it allows</li>
+<li>meet a stated time budget by changing one parameter at a time, and say which changes cost accuracy that one run can resolve</li>
+<li>explain from measured slopes why a sparse solver keeps a pose graph real-time and a dense one does not</li>
+<li>read a ROS 2 system’s timestamps, <code>use_sim_time</code>, TF tree and QoS history depth for the same failures</li>
+</ul>
+</div>
+</div>
+<p>Prerequisites: chapter 16’s system and its three loops (<a href="../16-keyframe-slam/index.html#sec-sys-loops" class="quarto-xref"><span>Section 16.1</span></a>, <a href="../16-keyframe-slam/index.html#sec-sys-lab" class="quarto-xref"><span>Section 16.13</span></a>), local bundle adjustment (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a>) and the Schur complement’s cost against problem size (<a href="../12-bundle-adjustment/index.html#sec-ba-schur" class="quarto-xref"><span>Section 12.4</span></a>), the pose graph (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>) and fill-in (<a href="../13-factor-graphs/index.html#sec-graph-elimination" class="quarto-xref"><span>Section 13.4</span></a>). If the keyframe rule of chapter 10 is shaky, reread it first: every result below depends on how often it fires.</p>
+<p>Chapter 16 ran its loops one after the other and gave each frame all the time it needed. Its lab measured 271 ms per KITTI frame, and KITTI’s camera delivers one about every 100 ms, so that system could not have run on the car. This chapter asks what “real time” means for that system, measures where its time goes, and shows what happens to the trajectory when frames arrive faster than the system finishes them. The library is <code>slamkit/profile.py</code>; it changes nothing that chapter 16’s system computes.</p>
+<section id="sec-rt-budget" class="level2" data-number="17.1">
+<h2 data-number="17.1" class="anchored" data-anchor-id="sec-rt-budget"><span class="header-section-number">17.1</span> Budgets: frame rate, latency and throughput</h2>
+<p>Three numbers describe a system on a clock. The frame period <span class="math inline">\(T\)</span> is the time between two camera frames, so the frame rate is <span class="math inline">\(1/T\)</span>. The service time <span class="math inline">\(s_k\)</span> is how long the system works on frame <span class="math inline">\(k\)</span>. The latency of frame <span class="math inline">\(k\)</span> is the time from its arrival to the moment its pose is out,</p>
+<p><span id="eq-rt-lindley"><span class="math display">\[
+\ell_k = f_k - a_k, \qquad f_k = \max(a_k,\ f_{k-1}) + s_k ,
+\tag{17.1}\]</span></span></p>
+<p>where <span class="math inline">\(a_k\)</span> is the arrival and <span class="math inline">\(f_k\)</span> the finish. The recursion on the right is Lindley’s: a frame starts when it has arrived and the previous one is done. Throughput is the number of frames finished per second. With the mean service time <span class="math inline">\(\bar s\)</span>, the utilisation <span class="math inline">\(\rho = \bar s / T\)</span> decides the long run: below 1 the system keeps up on average and latency stays bounded, above 1 the work piles up by <span class="math inline">\(\bar s - T\)</span> per frame and something must give.</p>
+<p>KITTI 00 by hand. The sequence has 4541 frames (image files, timestamps and poses all agree: check H1), and its timestamps run from 0 to 470.58 s, so the mean period is <span class="math inline">\(470.58 / 4540 = 0.10365\)</span> s, 103.65 ms, or 9.65 Hz; single intervals range from 101.9 to 105.6 ms. Chapter 16’s 271 ms per frame would give <span class="math inline">\(\rho = 271 / 103.65 = 2.6\)</span>: the system would finish about two frames in every five, and with an unbounded queue the latency would grow by <span class="math inline">\(0.271 - 0.104 = 0.167\)</span> s per frame, <span class="math inline">\(0.167 \times 4541 \approx 760\)</span> s, about 13 minutes, by the end of the sequence. This chapter measures the same system again under stated conditions, and <a href="#sec-rt-disagree" class="quarto-xref"><span>Section 17.12</span></a> compares the two numbers.</p>
+<p>A mean hides the frames that matter. Chapter 16’s system does two kinds of frame: one that only tracks, and one that also makes a keyframe and runs local mapping on it. If a fraction <span class="math inline">\(p\)</span> of the frames are keyframes, the mean is <span class="math inline">\(\bar s = p\, s_{\text{kf}} + (1-p)\, s_{\text{track}}\)</span>, but a keyframe frame alone can exceed <span class="math inline">\(T\)</span> while the mean is well inside it. The next sections measure both kinds.</p>
+</section>
+<section id="sec-rt-profiler" class="level2" data-number="17.2">
+<h2 data-number="17.2" class="anchored" data-anchor-id="sec-rt-profiler"><span class="header-section-number">17.2</span> The profiler: exclusive time per stage</h2>
+<p>A profiler for a real-time budget has to answer “how long did this stage take in this frame”, and the answers for one frame have to add up to that frame’s wall-clock time, or the budget cannot be split between stages. Python’s <code>cProfile</code> counts calls and accumulates over a run; it does not give one row per frame. The profiler here keeps a stack of open stages. Every interval between two clock reads is charged to exactly one stage, the one on top of the stack, or to “other” when the stack is empty:</p>
+<p><span id="eq-rt-exclusive"><span class="math display">\[
+\begin{aligned}
+e_{\text{stage}} &amp;= \sum_{\text{intervals } [t_i, t_{i+1}) \text{ with stage on top}} (t_{i+1} - t_i), \\
+\sum_{\text{stages}} e_{\text{stage}} + e_{\text{other}} &amp;= t_{\text{end}} - t_{\text{start}} .
+\end{aligned}
+\tag{17.2}\]</span></span></p>
+<p>The second line is a telescoping sum of the same clock reads, so it holds exactly, whatever the load on the machine; only floating-point rounding can break it. A stage that calls another is paused while the inner one runs, which is what “exclusive” means.</p>
+<p>A frame by hand. The frame opens at 0 ms. Stage A starts at 1, calls stage B at 3, B returns at 6, A returns at 7, and the frame closes at 10. The intervals are [0, 1) other, [1, 3) A, [3, 6) B, [6, 7) A, [7, 10) other, so A has <span class="math inline">\(2 + 1 = 3\)</span> ms, B has 3 ms and other has <span class="math inline">\(1 + 3 = 4\)</span> ms, and <span class="math inline">\(3 + 3 + 4 = 10\)</span>. <code>tests/test_profile.py</code> feeds exactly these six clock readings to <code>profile.Profiler</code> through a fake clock and gets 3, 3, 4 and 10.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/profile.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/profile.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    <span class="at">@contextmanager</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> stage(<span class="va">self</span>, name):</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>        t <span class="op">=</span> <span class="va">self</span>._tls</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">getattr</span>(t, <span class="st">"row"</span>, <span class="va">None</span>) <span class="kw">is</span> <span class="va">None</span>:                     <span class="co"># outside a frame: run untimed</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        now <span class="op">=</span> <span class="va">self</span>.clock()</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        top <span class="op">=</span> t.stack[<span class="op">-</span><span class="dv">1</span>] <span class="cf">if</span> t.stack <span class="cf">else</span> <span class="st">"other"</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        t.row[top] <span class="op">=</span> t.row.get(top, <span class="fl">0.0</span>) <span class="op">+</span> now <span class="op">-</span> t.last          <span class="co"># charge the enclosing stage up to here</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        t.stack.append(name)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        t.row[<span class="st">"n_stages"</span>] <span class="op">=</span> t.row.get(<span class="st">"n_stages"</span>, <span class="dv">0</span>) <span class="op">+</span> <span class="dv">1</span>            <span class="co"># an int, so table() leaves it out</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>        t.last <span class="op">=</span> now</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">finally</span>:</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>            now <span class="op">=</span> <span class="va">self</span>.clock()</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>            t.row[name] <span class="op">=</span> t.row.get(name, <span class="fl">0.0</span>) <span class="op">+</span> now <span class="op">-</span> t.last</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>            t.stack.pop()</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>            t.last <span class="op">=</span> now</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>profile.instrument</code> wraps chapter 16’s functions from outside, <code>vo.orb_features</code> as “features”, <code>ba.local_ba</code> as “local_ba” and so on, and <code>unwrap()</code> puts them back; the system’s code is not edited.</p>
+<section id="the-clock-and-its-resolution" class="level3">
+<h3 class="anchored" data-anchor-id="the-clock-and-its-resolution">The clock and its resolution</h3>
+<p>The profiler reads <code>time.perf_counter</code>. Python declares its resolution through <code>time.get_clock_info</code>: here 1 ns, from <code>clock_gettime(CLOCK_MONOTONIC)</code>. A declared resolution is what the clock can represent, not what a program can see, because each read takes time itself. A busy loop that reads the clock repeatedly and keeps the smallest nonzero step saw 86 ns (check R1). So a stage shorter than about 0.1 µs is invisible, and every number in this chapter is far above that.</p>
+<p>The second test is a busy loop of known length. <code>profile.busy(d)</code> spins until the clock has advanced by <span class="math inline">\(d\)</span>, so a stage that spins can never measure less than <span class="math inline">\(d\)</span>. In 50 frames an outer stage spins 0.5 ms, calls an inner stage that spins 2 ms, and spins 0.5 ms more. The profiler gives the inner stage a median of 1.3 µs more than 2 ms and the outer stage 3.8 µs more than its own 1 ms, never less, and in every frame the stages add up to the wall time with a difference of 0 (check R2). A <code>with</code> block costs 1.61 µs; the system enters about 6 stages per frame, so the profiler adds 0.01 % to the time it measures.</p>
+</section>
+</section>
+<section id="sec-rt-profile" class="level2" data-number="17.3">
+<h2 data-number="17.3" class="anchored" data-anchor-id="sec-rt-profile"><span class="header-section-number">17.3</span> Where the M2 system’s time goes</h2>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Chapter 16 reported tracking at 50 ms and local mapping at 178 ms per frame. Before reading on, write down which single stage you expect to take the most time over the whole sequence, and which one dominates a keyframe frame. Then guess the share of frames that are keyframes.</p>
+</div>
+</div>
+<p>The profile runs chapter 16’s full system, loop closing included, over all 4541 frames of KITTI 00 on one core (numpy, OpenBLAS and OpenCV each limited to one thread), with nothing else of this lab running. The load average of the machine, which other jobs share, was 12.2, 8.49, 5.76 at the end.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> profile, system</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>prof <span class="op">=</span> profile.instrument(profile.Profiler())</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>slam <span class="op">=</span> system.KeyframeSLAM(K, b, voc)               <span class="co"># chapter 16's system and vocabulary</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>):</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    imL, imR <span class="op">=</span> load(k)                              <span class="co"># KITTI 00 stereo pair k</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> prof.frame(k<span class="op">=</span>k):</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        slam.step(imL, imR)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>prof.unwrap()</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>tab <span class="op">=</span> prof.table()</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> s <span class="kw">in</span> (<span class="st">"features"</span>, <span class="st">"track"</span>, <span class="st">"stereo"</span>, <span class="st">"local_ba"</span>, <span class="st">"other"</span>, <span class="st">"wall"</span>):</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>s<span class="sc">:9s}</span><span class="ss">"</span>, <span class="st">" "</span>.join(<span class="ss">f"</span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> x<span class="sc">:5.1f}</span><span class="ss">"</span> <span class="cf">for</span> x <span class="kw">in</span> tab[s][:<span class="dv">6</span>]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre><code>features  330.1  24.2  25.7  25.7  52.9  26.5
+track       0.0   8.4  12.3  10.3   9.3  11.7
+stereo     30.5   0.0   0.0   0.0  30.4   0.0
+local_ba    2.4   0.0   0.0   0.0  28.0   0.0
+other       0.1   0.2   0.2   0.3   0.3   0.3
+wall      431.7  32.9  38.2  36.3 148.0  38.5</code></pre>
+<p>Frames 0 and 4 made keyframes; 1, 2, 3 and 5 only tracked. The first call to ORB extraction took 330 ms against about 25 ms for the later ones, a start-up cost that a budget has to leave out or pay before the camera starts. In each column the printed stages and “other” fall short of the wall time by the stages not printed (the bag of words, culling, loop detection), and with every stage included <a href="#eq-rt-exclusive" class="quarto-xref">Equation&nbsp;<span>17.2</span></a> holds exactly. This run was made after the lab, at a load average of 14.</p>
+<p>Over the whole sequence 1243 of 4541 frames (27 %) made a keyframe and 18 loops were closed. The mean time per frame was 101.9 ms: 35.4 ms for a frame that only tracks and 278.2 ms for a keyframe frame. The median was 32.9 ms, the 90th percentile 256.0 ms, the 99th 607.4 ms and the longest frame 1828.4 ms. Measured against the period, the utilisation is 0.98: on average the system barely keeps up with KITTI on one core, and 1245 frames, about one for every keyframe, took longer than one period, 881 longer than two. The hand formula of <a href="#sec-rt-budget" class="quarto-xref"><span>Section 17.1</span></a> gives the same mean from the two kinds of frame, since that is how the mean is made; what it could not give is the spread. These times were measured while other jobs loaded the machine (load average 12.2, 8.49, 5.76 at the end of the run); the same code took 61 ms per frame on frames 0 to 59 in a probe at a load near 3, so read every millisecond in this section as “under this load”, and the shares between stages as the more stable result.</p>
+<div id="fig-rt-stages" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rt-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/stages.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.1: Exclusive time per stage, mean over KITTI 00, separately for frames that only track (solid) and frames that make a keyframe (hatched). A tracking frame is ORB extraction and tracking; a keyframe frame adds stereo matching, the bag of words, culling, local bundle adjustment and loop detection."><img src="figures/stages.png" class="img-fluid figure-img" style="width:85.0%"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rt-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.1: Exclusive time per stage, mean over KITTI 00, separately for frames that only track (solid) and frames that make a keyframe (hatched). A tracking frame is ORB extraction and tracking; a keyframe frame adds stereo matching, the bag of words, culling, local bundle adjustment and loop detection.
+</figcaption>
+</figure>
+</div>
+<div id="tbl-rt-stages" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;17.1: Exclusive time per stage of chapter 16’s system on KITTI 00, one core.
+</figcaption>
+<div aria-describedby="tbl-rt-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 26%">
+<col style="width: 26%">
+<col style="width: 26%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>stage</th>
+<th style="text-align: right;">mean per frame (ms)</th>
+<th style="text-align: right;">mean per keyframe frame (ms)</th>
+<th style="text-align: right;">share of all time (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>features</td>
+<td style="text-align: right;"><p>27.23</p></td>
+<td style="text-align: right;"><p>43.42</p></td>
+<td style="text-align: right;"><p>26.7</p></td>
+</tr>
+<tr class="even">
+<td>track</td>
+<td style="text-align: right;"><p>13.31</p></td>
+<td style="text-align: right;"><p>12.55</p></td>
+<td style="text-align: right;"><p>13.1</p></td>
+</tr>
+<tr class="odd">
+<td>stereo</td>
+<td style="text-align: right;"><p>6.73</p></td>
+<td style="text-align: right;"><p>24.59</p></td>
+<td style="text-align: right;"><p>6.6</p></td>
+</tr>
+<tr class="even">
+<td>bow</td>
+<td style="text-align: right;"><p>6.59</p></td>
+<td style="text-align: right;"><p>24.07</p></td>
+<td style="text-align: right;"><p>6.5</p></td>
+</tr>
+<tr class="odd">
+<td>culling</td>
+<td style="text-align: right;"><p>3.55</p></td>
+<td style="text-align: right;"><p>12.96</p></td>
+<td style="text-align: right;"><p>3.5</p></td>
+</tr>
+<tr class="even">
+<td>local_ba</td>
+<td style="text-align: right;"><p>29.58</p></td>
+<td style="text-align: right;"><p>108.08</p></td>
+<td style="text-align: right;"><p>29.0</p></td>
+</tr>
+<tr class="odd">
+<td>loop</td>
+<td style="text-align: right;"><p>13.29</p></td>
+<td style="text-align: right;"><p>48.54</p></td>
+<td style="text-align: right;"><p>13.0</p></td>
+</tr>
+<tr class="even">
+<td>covisibility</td>
+<td style="text-align: right;"><p>0.13</p></td>
+<td style="text-align: right;"><p>0.46</p></td>
+<td style="text-align: right;"><p>0.1</p></td>
+</tr>
+<tr class="odd">
+<td>mapping (rest)</td>
+<td style="text-align: right;"><p>0.76</p></td>
+<td style="text-align: right;"><p>2.78</p></td>
+<td style="text-align: right;"><p>0.7</p></td>
+</tr>
+<tr class="even">
+<td>other</td>
+<td style="text-align: right;"><p>0.73</p></td>
+<td style="text-align: right;"><p>0.77</p></td>
+<td style="text-align: right;"><p>0.7</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Two stages set the budget, for different reasons. The largest share of all time is local_ba, 29 %, although it runs only on keyframe frames, because there it takes 108.08 ms; it is also the largest stage of a keyframe frame, and it is what pushes those frames past the period. ORB extraction comes next, 26.7 %, spread over every frame. Loop detection, at 13.0 %, is the third, and it runs inside local mapping here. That split decides the remedies of <a href="#sec-rt-sweep" class="quarto-xref"><span>Section 17.7</span></a>: fewer features shorten every frame, while the bundle adjustment window and the keyframe rule act only on keyframe frames. Check P1 confirms <a href="#eq-rt-exclusive" class="quarto-xref">Equation&nbsp;<span>17.2</span></a> on every frame of the run: the largest gap between the sum of the stages and the wall time was 0 s, and a second clock read outside the profiler, which also counts the profiler’s own entry and exit, was later by a median of 18.7 µs and never earlier.</p>
+<div id="fig-rt-frames" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rt-frames-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/frames.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.2: Time per frame over KITTI 00 frames 0 to 399, keyframe frames marked with circles. The dashed line is one frame period. Almost every frame above it made a keyframe, and the cost of a keyframe frame grows over the first 100 keyframes."><img src="figures/frames.png" class="img-fluid figure-img" style="width:85.0%"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rt-frames-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.2: Time per frame over KITTI 00 frames 0 to 399, keyframe frames marked with circles. The dashed line is one frame period. Almost every frame above it made a keyframe, and the cost of a keyframe frame grows over the first 100 keyframes.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-rt-queue" class="level2 page-columns page-full" data-number="17.4">
+<h2 data-number="17.4" class="anchored" data-anchor-id="sec-rt-queue"><span class="header-section-number">17.4</span> A bounded queue, modelled</h2>
+<p>Between a camera and a system that is sometimes slower than the camera sits a queue. If it is unbounded, <a href="#eq-rt-lindley" class="quarto-xref">Equation&nbsp;<span>17.1</span></a> says what happens: nothing is lost and every frame waits for all those before it. A robot cannot use a pose that arrives seconds late, so real drivers bound the queue and drop. Two rules are common. Keep-last, ROS 2’s “keep last” history <span class="citation" data-cites="ros2qos"><a href="../../references.html#ref-ros2qos" role="doc-biblioref">[93]</a>, sec.&nbsp;QoS policies</span>, keeps the newest <span class="math inline">\(d\)</span> frames and pushes out the oldest waiting one when a new frame arrives to a full queue; drop-newest discards the arrival instead.</p>
+<div class="no-row-height column-margin column-container"></div><p>For constant service <span class="math inline">\(s &gt; T\)</span> the long-run answer needs no simulation. The consumer finishes one frame every <span class="math inline">\(s\)</span> seconds while frames arrive every <span class="math inline">\(T\)</span>, so whatever the depth, the share that cannot be served is</p>
+<p><span id="eq-rt-drop"><span class="math display">\[
+\begin{aligned}
+\text{dropped share} &amp;\to 1 - \frac{T}{s} \quad (s &gt; T), \\
+\ell &amp;\le (d + 1)\, s \quad \text{with keep-last of depth } d .
+\end{aligned}
+\tag{17.3}\]</span></span></p>
+<p>The depth buys nothing in throughput; it trades latency against which frames are lost. The latency bound holds because a frame that is served waited behind at most <span class="math inline">\(d - 1\)</span> others and the one in service.</p>
+<p>Seven frames by hand: one every 100 ms, each takes 250 ms, keep-last of depth 1. Frame 0 runs from 0 to 250 ms. Frame 1 waits; frame 2 arrives at 200 to a full queue and pushes 1 out. At 250 frame 2 starts, frame 3 waits and is pushed out by 4 at 400; 4 runs from 500 to 750, and 6 from 750 to 1000. Frames 1, 3 and 5 are dropped, three of seven; for a long run <a href="#eq-rt-drop" class="quarto-xref">Equation&nbsp;<span>17.3</span></a> gives <span class="math inline">\(1 - 100/250 = 0.6\)</span>. With drop-newest the same arrivals lose 2, 4 and 6. The unit test <code>test_queue_depth_one_by_hand</code> checks both lists.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/profile.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/profile.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        serve_until(arrive[i])</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> depth <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> <span class="bu">len</span>(waiting) <span class="op">&gt;=</span> depth <span class="kw">and</span> free <span class="op">&gt;</span> arrive[i]:</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> policy <span class="op">==</span> <span class="st">"drop_oldest"</span> <span class="kw">and</span> depth <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>                dropped[waiting.popleft()] <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>                dropped[i] <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>        waiting.append(i)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        serve_until(arrive[i])                                   <span class="co"># an idle consumer starts at once</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>profile.simulate_queue</code> is checked against two answers it does not share code with. Without a bound it must equal <a href="#eq-rt-lindley" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>; on the measured service times of KITTI 00 frames 0 to 599 at KITTI’s timestamps the largest difference was 0 s (check Q1). With a bound, Poisson arrivals and exponential service, the share of arrivals discarded must be the M/M/1/K blocking probability.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>The M/M/1/K formula in four lines
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>With arrivals at rate <span class="math inline">\(\lambda\)</span>, service at rate <span class="math inline">\(\mu\)</span> and room for <span class="math inline">\(K\)</span> frames (one in service and <span class="math inline">\(K - 1\)</span> waiting), the number in the system is a birth-death chain on <span class="math inline">\(0..K\)</span>. Balance between neighbours gives <span class="math inline">\(\pi_{j+1} = \rho\,\pi_j\)</span> with <span class="math inline">\(\rho = \lambda/\mu\)</span>, so <span class="math inline">\(\pi_j \propto \rho^j\)</span>. Normalising, <span class="math inline">\(\pi_K = (1-\rho)\rho^K / (1 - \rho^{K+1})\)</span>. Poisson arrivals see the time average, so <span class="math inline">\(\pi_K\)</span> is the share of arrivals that find the system full and are discarded.</p>
+</div>
+</div>
+</div>
+<p>With <span class="math inline">\(\rho = 0.9\)</span> and <span class="math inline">\(K = 4\)</span> the formula gives 0.1602; 200 000 simulated arrivals gave 0.1637 (check Q2).</p>
+<p>Move the sliders below. The service times are the profile’s own, frames 0 to 599 of KITTI 00, scaled by a CPU factor to stand for a slower or faster computer.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="293" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 292;"><span id="cb5-293"><a href="#cb5-293" aria-hidden="true" tabindex="-1"></a>qd <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/queue.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb5-294"><a href="#cb5-294" aria-hidden="true" tabindex="-1"></a>viewof hz <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">5</span><span class="op">,</span> <span class="dv">40</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"frame rate (Hz)"</span>})</span>
+<span id="cb5-295"><a href="#cb5-295" aria-hidden="true" tabindex="-1"></a>viewof cpu <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="fl">0.25</span><span class="op">,</span> <span class="dv">4</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.25</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"service time x"</span>})</span>
+<span id="cb5-296"><a href="#cb5-296" aria-hidden="true" tabindex="-1"></a>viewof depth <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">10</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"queue depth (-1: unbounded)"</span>})</span>
+<span id="cb5-297"><a href="#cb5-297" aria-hidden="true" tabindex="-1"></a>viewof pol <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>([<span class="st">"drop_oldest"</span><span class="op">,</span> <span class="st">"drop_newest"</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"drop_oldest"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"full queue"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="301" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 300;"><span id="cb6-301"><a href="#cb6-301" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">simulate</span>(arrive<span class="op">,</span> service<span class="op">,</span> depth<span class="op">,</span> policy) {</span>
+<span id="cb6-302"><a href="#cb6-302" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> n <span class="op">=</span> arrive<span class="op">.</span><span class="at">length</span><span class="op">,</span> finish <span class="op">=</span> <span class="kw">new</span> <span class="bu">Array</span>(n)<span class="op">.</span><span class="fu">fill</span>(<span class="kw">NaN</span>)<span class="op">,</span> dropped <span class="op">=</span> <span class="kw">new</span> <span class="bu">Array</span>(n)<span class="op">.</span><span class="fu">fill</span>(<span class="kw">false</span>)</span>
+<span id="cb6-303"><a href="#cb6-303" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> waiting <span class="op">=</span> []</span>
+<span id="cb6-304"><a href="#cb6-304" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> free <span class="op">=</span> <span class="op">-</span><span class="kw">Infinity</span></span>
+<span id="cb6-305"><a href="#cb6-305" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> serveUntil <span class="op">=</span> t <span class="kw">=&gt;</span> { <span class="cf">while</span> (waiting<span class="op">.</span><span class="at">length</span> <span class="op">&amp;&amp;</span> free <span class="op">&lt;=</span> t) { <span class="kw">const</span> j <span class="op">=</span> waiting<span class="op">.</span><span class="fu">shift</span>()<span class="op">;</span> free <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(free<span class="op">,</span> arrive[j]) <span class="op">+</span> service[j]<span class="op">;</span> finish[j] <span class="op">=</span> free } }</span>
+<span id="cb6-306"><a href="#cb6-306" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">let</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> n<span class="op">;</span> i<span class="op">++</span>) {</span>
+<span id="cb6-307"><a href="#cb6-307" aria-hidden="true" tabindex="-1"></a>    <span class="fu">serveUntil</span>(arrive[i])</span>
+<span id="cb6-308"><a href="#cb6-308" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (depth <span class="op">!==</span> <span class="kw">null</span> <span class="op">&amp;&amp;</span> waiting<span class="op">.</span><span class="at">length</span> <span class="op">&gt;=</span> depth <span class="op">&amp;&amp;</span> free <span class="op">&gt;</span> arrive[i]) {</span>
+<span id="cb6-309"><a href="#cb6-309" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (policy <span class="op">===</span> <span class="st">"drop_oldest"</span> <span class="op">&amp;&amp;</span> depth <span class="op">&gt;</span> <span class="dv">0</span>) dropped[waiting<span class="op">.</span><span class="fu">shift</span>()] <span class="op">=</span> <span class="kw">true</span></span>
+<span id="cb6-310"><a href="#cb6-310" aria-hidden="true" tabindex="-1"></a>      <span class="cf">else</span> { dropped[i] <span class="op">=</span> <span class="kw">true</span><span class="op">;</span> <span class="cf">continue</span> }</span>
+<span id="cb6-311"><a href="#cb6-311" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb6-312"><a href="#cb6-312" aria-hidden="true" tabindex="-1"></a>    waiting<span class="op">.</span><span class="fu">push</span>(i)</span>
+<span id="cb6-313"><a href="#cb6-313" aria-hidden="true" tabindex="-1"></a>    <span class="fu">serveUntil</span>(arrive[i])</span>
+<span id="cb6-314"><a href="#cb6-314" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb6-315"><a href="#cb6-315" aria-hidden="true" tabindex="-1"></a>  <span class="fu">serveUntil</span>(<span class="kw">Infinity</span>)</span>
+<span id="cb6-316"><a href="#cb6-316" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> {finish<span class="op">,</span> dropped}</span>
+<span id="cb6-317"><a href="#cb6-317" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb6-318"><a href="#cb6-318" aria-hidden="true" tabindex="-1"></a>qr <span class="op">=</span> {</span>
+<span id="cb6-319"><a href="#cb6-319" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> a <span class="op">=</span> qd<span class="op">.</span><span class="at">service_ms</span><span class="op">.</span><span class="fu">map</span>((_<span class="op">,</span> k) <span class="kw">=&gt;</span> k <span class="op">/</span> hz)<span class="op">,</span> s <span class="op">=</span> qd<span class="op">.</span><span class="at">service_ms</span><span class="op">.</span><span class="fu">map</span>(v <span class="kw">=&gt;</span> v <span class="op">*</span> cpu <span class="op">/</span> <span class="dv">1000</span>)</span>
+<span id="cb6-320"><a href="#cb6-320" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> r <span class="op">=</span> <span class="fu">simulate</span>(a<span class="op">,</span> s<span class="op">,</span> depth <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="kw">null</span> <span class="op">:</span> depth<span class="op">,</span> pol)</span>
+<span id="cb6-321"><a href="#cb6-321" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> rows <span class="op">=</span> a<span class="op">.</span><span class="fu">map</span>((ak<span class="op">,</span> k) <span class="kw">=&gt;</span> ({k<span class="op">,</span> <span class="dt">lat</span><span class="op">:</span> <span class="dv">1000</span> <span class="op">*</span> (r<span class="op">.</span><span class="at">finish</span>[k] <span class="op">-</span> ak)<span class="op">,</span> <span class="dt">drop</span><span class="op">:</span> r<span class="op">.</span><span class="at">dropped</span>[k]}))</span>
+<span id="cb6-322"><a href="#cb6-322" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> lat <span class="op">=</span> rows<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> <span class="op">!</span>d<span class="op">.</span><span class="at">drop</span>)<span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">lat</span>)<span class="op">.</span><span class="fu">sort</span>((x<span class="op">,</span> y) <span class="kw">=&gt;</span> x <span class="op">-</span> y)</span>
+<span id="cb6-323"><a href="#cb6-323" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> nd <span class="op">=</span> rows<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">drop</span>)<span class="op">.</span><span class="at">length</span></span>
+<span id="cb6-324"><a href="#cb6-324" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> rhoq <span class="op">=</span> s<span class="op">.</span><span class="fu">reduce</span>((x<span class="op">,</span> y) <span class="kw">=&gt;</span> x <span class="op">+</span> y<span class="op">,</span> <span class="dv">0</span>) <span class="op">/</span> s<span class="op">.</span><span class="at">length</span> <span class="op">*</span> hz</span>
+<span id="cb6-325"><a href="#cb6-325" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> {rows<span class="op">,</span> nd<span class="op">,</span> rhoq<span class="op">,</span> <span class="dt">p50</span><span class="op">:</span> lat[<span class="bu">Math</span><span class="op">.</span><span class="fu">floor</span>(lat<span class="op">.</span><span class="at">length</span> <span class="op">/</span> <span class="dv">2</span>)]<span class="op">,</span> <span class="dt">max</span><span class="op">:</span> lat[lat<span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]}</span>
+<span id="cb6-326"><a href="#cb6-326" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb6-327"><a href="#cb6-327" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-328"><a href="#cb6-328" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">300</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"latency of a served frame (ms)"</span>}<span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"frame"</span>}<span class="op">,</span></span>
+<span id="cb6-329"><a href="#cb6-329" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`utilisation </span><span class="sc">${</span>qr<span class="op">.</span><span class="at">rhoq</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>qr<span class="op">.</span><span class="at">nd</span><span class="sc">}</span><span class="vs"> of </span><span class="sc">${</span>qr<span class="op">.</span><span class="at">rows</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> frames dropped (ticks at the bottom), median latency </span><span class="sc">${</span>qr<span class="op">.</span><span class="at">p50</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">0</span>)<span class="sc">}</span><span class="vs"> ms, largest </span><span class="sc">${</span>qr<span class="op">.</span><span class="at">max</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">0</span>)<span class="sc">}</span><span class="vs"> ms`</span><span class="op">,</span></span>
+<span id="cb6-330"><a href="#cb6-330" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb6-331"><a href="#cb6-331" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(qr<span class="op">.</span><span class="at">rows</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> <span class="op">!</span>d<span class="op">.</span><span class="at">drop</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"k"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"lat"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">1</span>})<span class="op">,</span></span>
+<span id="cb6-332"><a href="#cb6-332" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">tickX</span>(qr<span class="op">.</span><span class="at">rows</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">drop</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"k"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">1</span>})<span class="op">,</span></span>
+<span id="cb6-333"><a href="#cb6-333" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="dv">1000</span> <span class="op">/</span> hz]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"4 3"</span>})</span>
+<span id="cb6-334"><a href="#cb6-334" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb6-335"><a href="#cb6-335" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-2-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>The dashed line is one frame period. At the default settings the figure drops 103 frames; <code>validate.py</code> runs the same three settings as the static figure through <code>profile.simulate_queue</code> and gets the same counts, and the JavaScript above was compared with it on five settings before publishing.</p>
+</section>
+<section id="sec-rt-drops" class="level2" data-number="17.5">
+<h2 data-number="17.5" class="anchored" data-anchor-id="sec-rt-drops"><span class="header-section-number">17.5</span> A camera thread and the frames it drops</h2>
+<p>The model needs service times; the real thing has a camera that does not wait. <code>profile.run_realtime</code> starts a producer thread that loads frame <span class="math inline">\(k\)</span> and puts it on a keep-last queue of depth 1 at its KITTI timestamp divided by a speed factor, while the caller’s thread takes the oldest waiting frame and runs chapter 16’s <code>step</code> on it. The tracker is not told which frame it gets, as a ROS 2 subscriber that ignores the header is not.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>From the profile, run the queue model on frames 0 to 599 at KITTI’s rate and at three times that rate (a 30 Hz camera). How many of the 600 frames are dropped in each case, and how late is the latest frame? Then predict the ATE of the 30 Hz run, read twice: once with each pose placed at the frame it came from, once with pose <span class="math inline">\(r\)</span> taken as frame <span class="math inline">\(r\)</span>, which is what a program that writes one line per pose and assumes one pose per frame does.</p>
+</div>
+</div>
+<p>The model on the profile’s service times predicts 95 drops at speed 1 and 382 at speed 3. The replays dropped 30 and 197 (5.0 % and 32.8 %). The predictions are not the replays’ numbers, and the reason is not the queue: the mean service time in the replays was 60.4 and 46.8 ms against 101.9 ms in the profile, because the machine’s load fell between the profile and the replays (the load averages are stored with each run). Fed the replays’ own send times and service times, the model reproduces the threads’ dropped frames exactly in both replays (check D2), and in both the tracked and dropped frames add up to the 600 sent, with the gaps in the tracked frame numbers counting exactly the frames the producer dropped (check D1).</p>
+<div id="fig-rt-replay" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rt-replay-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/replay.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.3: Latency of each tracked frame (line) and the frames the keep-last queue dropped (ticks at zero), KITTI 00 frames 0 to 599 replayed at KITTI’s rate (left) and three times faster (right)."><img src="figures/replay.png" class="img-fluid figure-img" style="width:95.0%"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rt-replay-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.3: Latency of each tracked frame (line) and the frames the keep-last queue dropped (ticks at zero), KITTI 00 frames 0 to 599 replayed at KITTI’s rate (left) and three times faster (right).
+</figcaption>
+</figure>
+</div>
+<p>The failure is what nobody sees. At speed 3 the system returned 403 poses for 600 frames, lost 197 frames with up to 8 in a row, and its output has no field that marks a gap. Check D3 expected the damage to be in the bookkeeping: poses read one per frame should be far worse than the same poses placed at the frames they came from. Read one per frame, the ATE is 37.2 m. Placed correctly, it is 16.94 m, against 0.99 m for the profile’s run over the same frames with none dropped. The ratio is about two, not five, and D3 fails, because the drops damaged the trajectory itself.</p>
+<p>The test that found the cause ran the system, without threads, on fixed sets of frames 0 to 599 that all drop a third of the frames, in gaps of different lengths: keep 2 and drop 1, keep 6 and drop 3, keep 16 and drop 8. The ATEs were 1.66, 3.82 and 5.37 m, with 1, 2 and 4 frames where tracking was lost; the worst single step of the last run, 8.8 m of error, came right after a gap of 8. The share dropped is the same in all three; the length of the gaps decides. The tracker predicts each pose with the velocity of the last step, so after a gap of several frames the prediction is several steps short, the projected map points fall outside the search radius, and tracking is lost (chapter 16’s fast turn, <a href="../16-keyframe-slam/index.html#sec-sys-loss" class="quarto-xref"><span>Section 16.12</span></a>, lost tracking after 15 missing frames in a turn); each relocalisation then restarts the velocity at zero. The replay at speed 3 had gaps of up to 8. So a keep-last queue does two kinds of damage: it hides the gaps from everything downstream, and the gaps it makes come in bursts, behind each keyframe frame, which is exactly where the tracker is least able to bridge them.</p>
+<p>An unbounded queue shows the other choice. At speed 3 with no bound, every frame was tracked, the ATE was 1.00 m, and the last frame came out 33.2 s after it arrived; the model’s prediction from the profile was 24.1 s (the profile’s service times were measured at a different load). A pose that late is useless to a controller even though it is accurate.</p>
+</section>
+<section id="sec-rt-threads" class="level2 page-columns page-full" data-number="17.6">
+<h2 data-number="17.6" class="anchored" data-anchor-id="sec-rt-threads"><span class="header-section-number">17.6</span> Local mapping in a second thread</h2>
+<p>The keyframe frames are the slow ones, and their extra work is local mapping. ORB-SLAM runs it in its own thread <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 4]</a></span>, so tracking can take the next frame while mapping works on the last keyframe. A queue of keyframes then sits between the threads, and it needs a rule for when mapping falls behind. ORB-SLAM3’s tracker reads a flag that the local mapper clears while it works and sets when it waits (<code>LocalMapping.cc</code> lines 71 and 273). When a keyframe is wanted, an idle mapper takes it; a busy one gets an interrupt for its bundle adjustment, and for a stereo camera the keyframe is still inserted if fewer than three keyframes wait, otherwise it is refused and tracking asks again at the next frame (<code>Tracking.cc</code> lines 3191 to 3209). Refusing is back-pressure: the producer slows to what the consumer can take, and the cost is a map with fewer keyframes.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[87] </div><div class="csl-right-inline">R. Mur-Artal, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM</span>: A versatile and accurate monocular <span>SLAM</span> system’</span>, <em>IEEE Transactions on Robotics</em>, vol. 31, no. 5, 2015.</div>
+</div></div><p>The rule bounds the latency of an accepted keyframe. At acceptance at most two keyframes wait and one is in service, so with mapping times at most <span class="math inline">\(m\)</span>,</p>
+<p><span id="eq-rt-bound"><span class="math display">\[
+\ell_{\text{kf}} \le (q + 1)\, m, \qquad q = 3 .
+\tag{17.4}\]</span></span></p>
+<p>Seven keyframes by hand: one wanted every 100 ms, each takes 250 ms to map. The first starts at once; the next five are accepted and start at 250, 500, 750, 1000 and 1250 ms, so their latencies grow by 150 ms each, 0.25, 0.40, 0.55, 0.70, 0.85 and 1.00 s. At 600 ms the keyframes starting at 750, 1000 and 1250 are waiting, three of them, and the seventh is refused. The last latency equals the bound <span class="math inline">\(4 \times 0.25 = 1.0\)</span> s. <code>test_keyframe_queue_by_hand</code> gets the same list from <code>profile.KeyframeQueue</code>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/profile.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="slamkit/profile.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> waiting(<span class="va">self</span>, t):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Keyframes accepted before t that the mapper has not started at t (ORB-SLAM3's KeyframesInQueue)."""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> s <span class="kw">in</span> <span class="va">self</span>.start <span class="cf">if</span> s <span class="op">&gt;</span> t)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> accepts(<span class="va">self</span>, t):</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.free <span class="op">&lt;=</span> t <span class="kw">or</span> <span class="va">self</span>.waiting(t) <span class="op">&lt;</span> <span class="va">self</span>.max_queue</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> push(<span class="va">self</span>, t, service):</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> <span class="bu">max</span>(t, <span class="va">self</span>.free)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.free <span class="op">=</span> s <span class="op">+</span> service</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.arrive.append(t), <span class="va">self</span>.start.append(s), <span class="va">self</span>.finish.append(<span class="va">self</span>.free)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>profile.TwoThreadModel</code> runs chapter 16’s system one frame at a time, measures each frame’s tracking time and each keyframe’s mapping time, and keeps a virtual clock of what two threads would have done: frame <span class="math inline">\(k\)</span> arrives at <span class="math inline">\(k\,T\)</span>, tracking starts when it has arrived and the previous frame is tracked, and a keyframe is offered to a <code>KeyframeQueue</code> at the moment tracking asked for it. A refused keyframe is not made, as in ORB-SLAM3. The model has two simplifications, both stated in its docstring: tracking always sees a map with every accepted keyframe already in it, where real threads would track against a map a few keyframes old, and loop closing counts as mapping time. A factor <code>slow</code> multiplies the mapping times to stand for a slower mapping core.</p>
+<div id="tbl-rt-twothread" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-twothread-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;17.2: Local mapping as a second thread in virtual time, KITTI 00 frames 0 to 599. Mapping utilisation is the summed mapping time over the duration of the 600 frames.
+</figcaption>
+<div aria-describedby="tbl-rt-twothread-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>mapping core</th>
+<th style="text-align: right;">keyframes made</th>
+<th style="text-align: right;">refused</th>
+<th style="text-align: right;">mean mapping time (ms)</th>
+<th style="text-align: right;">mapping utilisation</th>
+<th style="text-align: right;">median, largest keyframe latency (s)</th>
+<th style="text-align: right;">ATE (m)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>as measured</td>
+<td style="text-align: right;"><p>139</p></td>
+<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;"><p>187.4</p></td>
+<td style="text-align: right;"><p>0.42</p></td>
+<td style="text-align: right;">0.19, 0.50</td>
+<td style="text-align: right;"><p>1.00</p></td>
+</tr>
+<tr class="even">
+<td>2 times slower</td>
+<td style="text-align: right;"><p>135</p></td>
+<td style="text-align: right;"><p>12</p></td>
+<td style="text-align: right;"><p>388.8</p></td>
+<td style="text-align: right;"><p>0.84</p></td>
+<td style="text-align: right;">0.53, 2.16</td>
+<td style="text-align: right;"><p>0.95</p></td>
+</tr>
+<tr class="odd">
+<td>4 times slower</td>
+<td style="text-align: right;"><p>101</p></td>
+<td style="text-align: right;"><p>135</p></td>
+<td style="text-align: right;"><p>613.9</p></td>
+<td style="text-align: right;"><p>1.00</p></td>
+<td style="text-align: right;">2.34, 3.05</td>
+<td style="text-align: right;"><p>0.54</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>With mapping on its own core, the tracking thread’s 99th-percentile latency is 50.0 ms, against the single thread’s 607.4 ms in the profile: the split is what lets the tracker answer within one period. Back-pressure acted before mapping was saturated on average: at twice the mapping time the utilisation was 0.84 and still 12 keyframes were refused, because keyframes come in bursts (<a href="#fig-rt-frames" class="quarto-xref">Figure&nbsp;<span>17.2</span></a>) and a burst fills the three places of the queue. At four times, with mapping busy all the time, 135 were refused and the latency stayed under the bound of <a href="#eq-rt-bound" class="quarto-xref">Equation&nbsp;<span>17.4</span></a> instead of growing without limit. The ATEs in <a href="#tbl-rt-twothread" class="quarto-xref">Table&nbsp;<span>17.2</span></a> differ by less than chapter 16’s 1 m floor, so one run of 600 frames cannot say whether the refused keyframes cost accuracy. Check T1 recomputes every schedule with <a href="#eq-rt-lindley" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>, checks that offered keyframes equal made plus refused, and that no latency exceeds the bound.</p>
+<div id="fig-rt-twothread" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rt-twothread-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/twothread.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.4: Latency of each accepted keyframe against the virtual time it was offered, for the three mapping speeds. When the mapping core is slow, latency climbs towards the back-pressure bound during bursts of keyframes and falls between them."><img src="figures/twothread.png" class="img-fluid figure-img" style="width:75.0%"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rt-twothread-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.4: Latency of each accepted keyframe against the virtual time it was offered, for the three mapping speeds. When the mapping core is slow, latency climbs towards the back-pressure bound during bursts of keyframes and falls between them.
+</figcaption>
+</figure>
+</div>
+<p>Why a model and not two Python threads? An earlier version of <code>profile.py</code> split the system into two real threads sharing the map under one lock, swapping the tracker’s state in and out around the mapper’s work. It ran, but there was no independent answer to check it against: its keyframes depended on thread timing, and no smaller test could say whether a difference from the sequential system was the staleness that threads are supposed to cause or a race in the bookkeeping. Python’s global interpreter lock adds a second confusion, since numpy and OpenCV release it and the rest of the system does not. The virtual-time model is deterministic given its measured times, its schedule has an exact check, and it shows the same queue behaviour; the price is the staleness it leaves out.</p>
+</section>
+<section id="sec-rt-sweep" class="level2" data-number="17.7">
+<h2 data-number="17.7" class="anchored" data-anchor-id="sec-rt-sweep"><span class="header-section-number">17.7</span> Meeting a budget one parameter at a time</h2>
+<p>The budget, stated in <code>validate.py</code> before any of the runs below: on one core at KITTI’s frame rate, every stage in one thread, the mean time per frame at most 50 ms and the 99th percentile at most 100 ms, one period, over frames 0 to 599. The second condition is what a keep-last queue of depth 1 needs to drop almost nothing (<a href="#eq-rt-drop" class="quarto-xref">Equation&nbsp;<span>17.3</span></a>). Each change below alters one setting of <code>system.Settings</code>; its time is measured alone on frames 0 to 599, and its accuracy over all of KITTI 00, with a run of the base configuration started at frame 1 (<code>jitter</code>) to set the resolution floor of chapter 16: 1.00 m in ATE and 0.20 points in segment error.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Using <a href="#tbl-rt-stages" class="quarto-xref">Table&nbsp;<span>17.1</span></a>, predict which single change brings the 99th percentile under 100 ms: halving the features, halving the bundle adjustment window, or a keyframe rule that fires less often (inlier ratio 0.5 instead of 0.7).</p>
+</div>
+</div>
+<div id="tbl-rt-sweep" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;17.3: One change at a time against the budget. Times alone on frames 0 to 599; keyframes, ATE and segment error over all of KITTI 00, changes against the base configuration.
+</figcaption>
+<div aria-describedby="tbl-rt-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 8%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 13%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>change</th>
+<th style="text-align: right;">mean (ms)</th>
+<th style="text-align: right;">99th pct. (ms)</th>
+<th style="text-align: center;">meets budget</th>
+<th style="text-align: right;">keyframes</th>
+<th style="text-align: right;">ATE (m)</th>
+<th style="text-align: right;">segment error (%)</th>
+<th style="text-align: right;">ATE, error change</th>
+<th style="text-align: center;">resolved</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>base (2000 features, window 10, ratio 0.7)</td>
+<td style="text-align: right;"><p>104.7</p></td>
+<td style="text-align: right;"><p>376.6</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: right;"><p>1243</p></td>
+<td style="text-align: right;"><p>1.77</p></td>
+<td style="text-align: right;"><p>0.90</p></td>
+<td style="text-align: right;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="even">
+<td>1000 features</td>
+<td style="text-align: right;"><p>66.4</p></td>
+<td style="text-align: right;"><p>293.8</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: right;"><p>1218</p></td>
+<td style="text-align: right;"><p>2.70</p></td>
+<td style="text-align: right;"><p>1.20</p></td>
+<td style="text-align: right;">+0.93, +0.30</td>
+<td style="text-align: center;"><p>resolved</p></td>
+</tr>
+<tr class="odd">
+<td>500 features</td>
+<td style="text-align: right;"><p>46.5</p></td>
+<td style="text-align: right;"><p>188.4</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: right;"><p>1248</p></td>
+<td style="text-align: right;"><p>6.87</p></td>
+<td style="text-align: right;"><p>1.76</p></td>
+<td style="text-align: right;">+5.09, +0.85</td>
+<td style="text-align: center;"><p>resolved</p></td>
+</tr>
+<tr class="even">
+<td>BA window 5</td>
+<td style="text-align: right;"><p>81.2</p></td>
+<td style="text-align: right;"><p>311.9</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: right;"><p>1242</p></td>
+<td style="text-align: right;"><p>1.85</p></td>
+<td style="text-align: right;"><p>0.95</p></td>
+<td style="text-align: right;">+0.08, +0.05</td>
+<td style="text-align: center;"><p>unresolved</p></td>
+</tr>
+<tr class="odd">
+<td>BA window 3</td>
+<td style="text-align: right;"><p>68.5</p></td>
+<td style="text-align: right;"><p>268.5</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: right;"><p>1239</p></td>
+<td style="text-align: right;"><p>1.84</p></td>
+<td style="text-align: right;"><p>0.97</p></td>
+<td style="text-align: right;">+0.07, +0.07</td>
+<td style="text-align: center;"><p>unresolved</p></td>
+</tr>
+<tr class="even">
+<td>keyframe ratio 0.5</td>
+<td style="text-align: right;"><p>43.9</p></td>
+<td style="text-align: right;"><p>182.1</p></td>
+<td style="text-align: center;"><p>no</p></td>
+<td style="text-align: right;"><p>745</p></td>
+<td style="text-align: right;"><p>4.75</p></td>
+<td style="text-align: right;"><p>2.03</p></td>
+<td style="text-align: right;">+2.98, +1.13</td>
+<td style="text-align: center;"><p>resolved</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>No single change met the budget. The two that cut the mean below 50 ms, 500 features (46.5 ms) and the keyframe ratio 0.5 (43.9 ms), left the 99th percentile near twice the period, and both cost accuracy that one run resolves: the ATE changed by +5.09 m and +2.98 m, beyond the floor of 1.00 m, and the number of loops closed fell from 18 to 6 and 10. Fewer features shorten every frame, as <a href="#tbl-rt-stages" class="quarto-xref">Table&nbsp;<span>17.1</span></a> predicts, but they probably also leave fewer matches for loop detection (not tested here); a keyframe rule that fires less often removes two fifths of the keyframes (745 against 1243) and with them the map’s density. A smaller bundle adjustment window changed the accuracy by less than the floor and shortened the mean less than either of those. The 99th percentile is set by keyframe frames, and no single setting brought those under one period here; the remedy of <a href="#sec-rt-threads" class="quarto-xref"><span>Section 17.6</span></a>, moving local mapping off the tracking thread, attacks exactly that tail, and the two-thread model’s tracking latency, 50.0 ms at the 99th percentile, is inside the budget’s second condition without any loss of keyframes.</p>
+<div id="fig-rt-budget" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rt-budget-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/budget.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.5: Each configuration’s 99th-percentile time per frame against its ATE over KITTI 00. A point that met the whole budget (mean and 99th percentile) would be drawn in blue; none did. The dashed line is the 99th-percentile limit."><img src="figures/budget.png" class="img-fluid figure-img" style="width:70.0%"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rt-budget-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.5: Each configuration’s 99th-percentile time per frame against its ATE over KITTI 00. A point that met the whole budget (mean and 99th percentile) would be drawn in blue; none did. The dashed line is the 99th-percentile limit.
+</figcaption>
+</figure>
+</div>
+<p>The times in <a href="#tbl-rt-sweep" class="quarto-xref">Table&nbsp;<span>17.3</span></a> are one run each on a shared machine; the load average while they ran is stored with each (<code>sw_*_load</code> in <code>results.json</code>). They can move by tens of percent between runs, so the table shows which changes meet the budget with a margin and which sit at its edge, not a ranking of changes within a few milliseconds of each other.</p>
+</section>
+<section id="sec-rt-sparse" class="level2" data-number="17.8">
+<h2 data-number="17.8" class="anchored" data-anchor-id="sec-rt-sparse"><span class="header-section-number">17.8</span> Sparsity and memory</h2>
+<p>The budget of a back end is set by the solve, and chapter 12 measured it for bundle adjustment: the Schur complement grows linearly in the number of points and the dense solve does not (<a href="../12-bundle-adjustment/index.html#sec-ba-schur" class="quarto-xref"><span>Section 12.4</span></a>). The pose graph that a loop closure optimises has the same lesson in a simpler form. Its information matrix <span class="math inline">\(H = J^\top J\)</span> has a <span class="math inline">\(6 \times 6\)</span> block on the diagonal for each free pose and a pair of off-diagonal blocks for each pair of poses joined by a factor, so for <span class="math inline">\(n\)</span> free poses and <span class="math inline">\(e\)</span> such pairs it has</p>
+<p><span id="eq-rt-nnz"><span class="math display">\[
+\operatorname{nnz}(H) = 36\,(n + 2e) \quad\text{against}\quad 36\,n^2 \text{ entries when dense.}
+\tag{17.5}\]</span></span></p>
+<p>Four poses by hand: a chain 0-1-2-3 with a loop edge 3-0 and pose 0 held. The free poses are 1, 2 and 3; the pairs among them are (1, 2) and (2, 3), since the edges to pose 0 add only to diagonal blocks. So <span class="math inline">\(n = 3\)</span>, <span class="math inline">\(e = 2\)</span> and <span class="math inline">\(\operatorname{nnz} = 36 \times 7 = 252\)</span>, against <span class="math inline">\(18^2 = 324\)</span> dense; <code>opt.PoseGraph</code> with these four poses gives a Jacobian whose <span class="math inline">\(J^\top J\)</span> has 252 structural nonzeros. At four poses sparsity saves little. At 1000 poses in a chain, <span class="math inline">\(36 \times 2999 \approx 1.08 \times 10^5\)</span> entries against <span class="math inline">\(36 \times 10^6\)</span>.</p>
+<p>Check S1 builds chapter 13’s KITTI 00 pose graph from the ground truth (every third frame, odometry edges and loop edges where the route revisits a place) at five sizes, counts the structural nonzeros of <span class="math inline">\(H\)</span> and times one linear solve with SuperLU on the sparse matrix and with a dense Cholesky factorisation. The count equals <a href="#eq-rt-nnz" class="quarto-xref">Equation&nbsp;<span>17.5</span></a> at every size. At 1200 poses the dense matrix takes 414 MB and the sparse one 1.6 MB; one dense solve takes 6493.4 ms and one sparse solve 19.3 ms, 337 times less. The log-log slopes are 2.64 for the dense solve, near the 3 of a Cholesky factorisation once it dominates, and 1.19 for the sparse one, near the 1 of a chain whose fill stays local.</p>
+<div id="fig-rt-sparse" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rt-sparse-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/sparse.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.6: One linear solve of the KITTI 00 pose graph against the number of poses, dense Cholesky (dashed) and sparse factorisation (solid), log-log."><img src="figures/sparse.png" class="img-fluid figure-img" style="width:60.0%"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rt-sparse-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;17.6: One linear solve of the KITTI 00 pose graph against the number of poses, dense Cholesky (dashed) and sparse factorisation (solid), log-log.
+</figcaption>
+</figure>
+</div>
+<p>A slope is a statement about growth, not about speed: at 75 poses the two solves differ by little, and the dense one is simpler. What breaks a real-time system is the dense one’s growth: doubling the map multiplies its solve by about <span class="math inline">\(2^{3} = 8\)</span>, while the frame period stays the same.</p>
+</section>
+<section id="sec-rt-ros" class="level2 page-columns page-full" data-number="17.9">
+<h2 data-number="17.9" class="anchored" data-anchor-id="sec-rt-ros"><span class="header-section-number">17.9</span> Running inside ROS 2</h2>
+<p>Nothing in this chapter needs ROS, but a robot’s SLAM system usually runs inside it, and the failures above have direct counterparts there. The facts below are from the ROS 2 documentation, and the cases from the course owner’s ROS 2 project, <code>go2-nav-sim</code> (a simulated Unitree Go2 with a 3D lidar, an IMU and an RGB-D camera, Nav2 for planning, ROS 2 Humble), whose notes and logs were read for this chapter.</p>
+<p>Timestamps. A ROS 2 message carries a header with a stamp and a frame id, and nothing else <span class="citation" data-cites="ros2header"><a href="../../references.html#ref-ros2header" role="doc-biblioref">[94]</a></span>: there is no sequence number, unlike ROS 1. A subscriber that wants to see the gaps of <a href="#sec-rt-drops" class="quarto-xref"><span>Section 17.5</span></a> has to compare stamps with the expected period. Every pose a SLAM node publishes should carry the stamp of the image it came from, not the time it was computed; the difference is the latency, and a consumer that uses the pose needs both.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-ros2header" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[94] </div><div class="csl-right-inline">Open Robotics, <span>‘Std_msgs/msg/header.msg (<span>ROS</span> 2 common_interfaces, jazzy)’</span>. <a href="https://github.com/ros2/common_interfaces/blob/jazzy/std_msgs/msg/Header.msg" class="uri">https://github.com/ros2/common_interfaces/blob/jazzy/std_msgs/msg/Header.msg</a>.</div>
+</div><div id="ref-ros2time" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[38] </div><div class="csl-right-inline">T. Foote, <span>‘Clock and time (<span>ROS</span> 2 design article)’</span>. <a href="https://design.ros2.org/articles/clock_and_time.html" class="uri">https://design.ros2.org/articles/clock_and_time.html</a>.</div>
+</div></div><p>Simulated time. ROS time is a clock that a node can take from the <code>/clock</code> topic instead of the system clock; it is active when the node’s <code>use_sim_time</code> parameter is set <span class="citation" data-cites="ros2time"><a href="../../references.html#ref-ros2time" role="doc-biblioref">[38]</a>, sec.&nbsp;ROS Time</span>. Before the first <code>/clock</code> message arrives it reads zero, which the design article says must be treated as uninitialised <span class="citation" data-cites="ros2time"><a href="../../references.html#ref-ros2time" role="doc-biblioref">[38]</a>, sec.&nbsp;Default Time Source</span>. A node that misses the parameter lives on wall-clock time while the rest of the system lives on simulated time. In <code>go2-nav-sim</code> that happened to RViz: it asked TF for transforms at wall-clock time, about <span class="math inline">\(1.8 \times 10^9\)</span> s, while the simulator stamped them at a few hundred seconds, and the robot model vanished from the display (<code>docs/12-troubleshooting.md</code>, line 37; the fix is <code>--ros-args -p use_sim_time:=true</code>). When this chapter replays KITTI at its timestamps, it plays the role of <code>/clock</code>; a ROS bag played with simulated time does the same.</p>
+<p>The TF tree. REP 105 fixes the frames of a mobile robot: <code>map</code> is the parent of <code>odom</code> and <code>odom</code> the parent of <code>base_link</code> <span class="citation" data-cites="rep105"><a href="../../references.html#ref-rep105" role="doc-biblioref">[83]</a>, sec.&nbsp;Relationship between Frames</span>. A pose in <code>odom</code> is continuous and drifts; a pose in <code>map</code> does not drift but may jump <span class="citation" data-cites="rep105"><a href="../../references.html#ref-rep105" role="doc-biblioref">[83]</a>, sec.&nbsp;Coordinate Frames</span>. A SLAM system therefore publishes the correction <code>map</code> to <code>odom</code>, and a loop closure (chapter 16) appears as a jump in that one transform while the odometry stays smooth. tf2 keeps each transform for 10 s by default <span class="citation" data-cites="ros2tf2time"><a href="../../references.html#ref-ros2tf2time" role="doc-biblioref">[95]</a>, sec.&nbsp;Background</span>; a lookup at time 0 returns the latest transform, and a lookup at a time newer than the latest data fails with an extrapolation error, because a broadcast transform takes a few milliseconds to reach the buffer <span class="citation" data-cites="ros2tf2time"><a href="../../references.html#ref-ros2tf2time" role="doc-biblioref">[95]</a>, sec.&nbsp;1 Update the listener node</span>. <code>go2-nav-sim</code>’s log has exactly this: AMCL’s initial pose was requested at 21.845 s while the latest <code>odom</code> to <code>base_footprint</code> data was at 21.839 s, a 6 ms race, and the initial pose was dropped (<code>logs/up_nav.log</code>, line 209). The project’s fix is to send the initial pose with a zero stamp, so the latest transform is used, and to repeat it until AMCL’s pose agrees (<code>scripts/go_to_goal.py</code>, lines 56 and 57).</p>
+<div class="no-row-height column-margin column-container"><div id="ref-rep105" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[83] </div><div class="csl-right-inline">W. Meeussen, <span>‘<span>REP</span> 105: Coordinate frames for mobile platforms’</span>. <a href="https://www.ros.org/reps/rep-0105.html" class="uri">https://www.ros.org/reps/rep-0105.html</a>, 2010.</div>
+</div><div id="ref-ros2tf2time" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[95] </div><div class="csl-right-inline">Open Robotics, <span>‘Using time (<span>C++</span>), tf2 tutorial (<span>ROS</span> 2 documentation, jazzy)’</span>. <a href="https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Tf2/Learning-About-Tf2-And-Time-Cpp.html" class="uri">https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Tf2/Learning-About-Tf2-And-Time-Cpp.html</a>.</div>
+</div><div id="ref-ros2qos" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[93] </div><div class="csl-right-inline">Open Robotics, <span>‘About quality of service settings (<span>ROS</span> 2 documentation, jazzy)’</span>. <a href="https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html" class="uri">https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html</a>.</div>
+</div></div><p>QoS history depth. A ROS 2 publisher or subscription keeps either the last <span class="math inline">\(N\)</span> samples (“keep last”, the depth <span class="math inline">\(N\)</span>) or all of them, subject to the middleware’s limits; the default is keep last with depth 10, reliable delivery and volatile durability, and the sensor-data profile uses best effort with a smaller queue <span class="citation" data-cites="ros2qos"><a href="../../references.html#ref-ros2qos" role="doc-biblioref">[93]</a>, sec.&nbsp;QoS policies and sec.&nbsp;QoS profiles</span>. Keep last with depth 1 is the queue of <a href="#sec-rt-drops" class="quarto-xref"><span>Section 17.5</span></a>: the newest frame pushes out the waiting one, and the subscriber is not told. Reliability adds a trap of its own: a best-effort publisher and a reliable subscription are incompatible and no message is delivered <span class="citation" data-cites="ros2qos"><a href="../../references.html#ref-ros2qos" role="doc-biblioref">[93]</a>, sec.&nbsp;QoS compatibilities</span>. <code>go2-nav-sim</code> met both. Its <code>/scan</code> is published best effort, and a reliable RViz display received nothing, with one warning in the log (<code>docs/12-troubleshooting.md</code>, line 38). And its lidar odometry ran the IMU and point-cloud callbacks in one thread: while a scan registered, IMU samples queued and were dropped from the next scan’s integration window, yaw was under-integrated in turns and the odometry diverged (<code>docs/09-state-estimation.md</code>, lines 636 to 639). The fix was the one of <a href="#sec-rt-threads" class="quarto-xref"><span>Section 17.6</span></a>: the two callbacks in separate callback groups of a multi-threaded executor, and the gyro integrated into a yaw history looked up by timestamp, so a late sample is used at its own time rather than lost.</p>
+</section>
+<section id="sec-rt-gbp" class="level2 page-columns page-full" data-number="17.10">
+<h2 data-number="17.10" class="anchored" data-anchor-id="sec-rt-gbp"><span class="header-section-number">17.10</span> Distributed computation and Gaussian belief propagation [P]</h2>
+<p>Everything above makes one processor run a fixed algorithm faster. Davison argues in the Handbook that this is the wrong long-term target: serial processor speed stopped doubling when Dennard scaling broke down, clock rates sit near 4 GHz, and the energy of moving data to and from a central memory dominates, so future SLAM hardware will be many simple cores with memory beside them <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;544 to 546</span>. An estimator for such hardware has to work with local computation and messages between neighbours in the factor graph, never with a global view of the matrix <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;556 to 557</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Gaussian belief propagation is such an estimator. Each variable and factor of the graph stores its own Gaussian and sends messages only to its neighbours <span class="citation" data-cites="davison2019futuremapping2"><a href="../../references.html#ref-davison2019futuremapping2" role="doc-biblioref">[24, p. 1]</a></span>, and the schedule can be asynchronous with no global coordination <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;557</span>. On loopy graphs it converges, when it converges, to the correct means with overconfident covariances, and convergence is not guaranteed; damping the messages helps <span class="citation" data-cites="davison2019futuremapping2"><a href="../../references.html#ref-davison2019futuremapping2" role="doc-biblioref">[24, p. 18]</a> to 19</span>. On a 2D pose graph in the paper, relative estimates were good after 6 synchronous steps, while it took 171 steps for the anchor’s absolute information to reach every node <span class="citation" data-cites="davison2019futuremapping2"><a href="../../references.html#ref-davison2019futuremapping2" role="doc-biblioref">[24, p. 13]</a> to 14</span>.</p>
+<p>When does it pay? The authors say plainly that on a CPU it is not competitive with sparse Cholesky solvers such as g2o, GTSAM and Ceres, because it needs many iterations <span class="citation" data-cites="davison2019futuremapping2"><a href="../../references.html#ref-davison2019futuremapping2" role="doc-biblioref">[24, p. 13]</a></span>. It pays where the CPU’s global view is not available or not affordable: a graph processor with thousands of cores and local memory, where a bundle adjustment ran 30 times faster than on a CPU, or a team of robots sharing one factor graph over an unreliable network <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;557 to 558</span>. On the single core of this chapter, <a href="#sec-rt-sparse" class="quarto-xref"><span>Section 17.8</span></a>’s sparse solve is the right tool; the slopes there are why.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-davison2019futuremapping2" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[24] </div><div class="csl-right-inline">A. J. Davison and J. Ortiz, <span>‘<span>FutureMapping</span> 2: <span>G</span>aussian belief propagation for spatial <span>AI</span>’</span>. 2019. Available: <a href="https://arxiv.org/abs/1910.14139">https://arxiv.org/abs/1910.14139</a></div>
+</div></div></section>
+<section id="sec-rt-lab" class="level2" data-number="17.11">
+<h2 data-number="17.11" class="anchored" data-anchor-id="sec-rt-lab"><span class="header-section-number">17.11</span> Lab</h2>
+<p><code>validate.py</code> runs, in order and alone on the machine: the clock checks, the profile over all of KITTI 00, three real-time replays of frames 0 to 599, the timing of each configuration on the same frames, and the three virtual-time runs; then the seven configurations over all of KITTI 00 in parallel for their accuracy only, and the pose-graph timing. The whole run took 31 min, over the course’s budget of about 20, because other jobs raised the machine’s load average to between 4 and 18 during it and the profile alone took 9 min. Every timing is stored with the load average at the time (<code>loads</code> in <code>results.json</code>). The smoke run (<code>--smoke</code>) uses the same code on frames 0 to 199 and 0 to 149 and passed before the full run. After the first smoke run, which passed, the timing of the sweep moved out of the parallel batch because the base configuration ran 1.66 times slower per frame there than alone; nothing else changed (see <code>ledger.md</code>). Checks: open failed checks: D3. D3 failed in the full run and stays failed; <a href="#sec-rt-drops" class="quarto-xref"><span>Section 17.5</span></a> shows the test that found its cause.</p>
+<div id="tbl-rt-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;17.4: Checks of the chapter 17 lab, outcomes of the full run.
+</figcaption>
+<div aria-describedby="tbl-rt-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>check</th>
+<th>compared</th>
+<th>independent answer</th>
+<th>threshold</th>
+<th>outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>R1</td>
+<td>clock resolution</td>
+<td><code>time.get_clock_info</code> and a busy loop</td>
+<td>declared <span class="math inline">\(\le\)</span> seen <span class="math inline">\(\le\)</span> 1 µs</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>R2</td>
+<td>nested busy stages</td>
+<td>the spin lengths</td>
+<td>never under, min overshoot 50 µs, sum exact</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>H1</td>
+<td>KITTI 00 frame counts</td>
+<td>files, timestamps, poses</td>
+<td>all 4541</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>P1</td>
+<td>stages against wall time</td>
+<td><a href="#eq-rt-exclusive" class="quarto-xref">Equation&nbsp;<span>17.2</span></a> and an outer clock</td>
+<td>2 resolutions; outer never earlier, median <span class="math inline">\(\le\)</span> 20 µs</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>Q1</td>
+<td>queue model, unbounded</td>
+<td>Lindley’s recursion</td>
+<td><span class="math inline">\(10^{-12}\)</span> s</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>Q2</td>
+<td>queue model, bounded</td>
+<td>M/M/1/K blocking probability</td>
+<td>0.01</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>D1</td>
+<td>replay counts</td>
+<td>sequence-number gaps</td>
+<td>exact</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>D2</td>
+<td>replay drops</td>
+<td>queue model on the replay’s times</td>
+<td>1 % of frames</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>D3</td>
+<td>silent drops</td>
+<td>ground truth at the true frames</td>
+<td>5 % dropped, ATE 5 times</td>
+<td>fail</td>
+</tr>
+<tr class="even">
+<td>T1</td>
+<td>keyframe schedule</td>
+<td>Lindley’s recursion, <a href="#eq-rt-bound" class="quarto-xref">Equation&nbsp;<span>17.4</span></a></td>
+<td>exact, bound</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
+<td>S1</td>
+<td>pose-graph <span class="math inline">\(H\)</span></td>
+<td><a href="#eq-rt-nnz" class="quarto-xref">Equation&nbsp;<span>17.5</span></a>; slopes 3 and 1</td>
+<td>exact; <span class="math inline">\(\ge 2\)</span>, <span class="math inline">\(\le 1.5\)</span>, ratio 10</td>
+<td>pass</td>
+</tr>
+<tr class="even">
+<td>W1</td>
+<td>warnings</td>
+<td>none</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p><code>exercise.py</code> asks for the profiler’s three methods (enter a stage, leave it, close the frame) and the drop rule of a full queue. It runs your profiler on the hand example of <a href="#sec-rt-profiler" class="quarto-xref"><span>Section 17.2</span></a>, where it must give 3, 3, 4 and 10, and on 200 frames of nested stages read from a seeded fake clock, and compares the per-stage sums with the book’s 0.189996, 0.101319 and 0.192284 s. A fake clock is used so that your sums can agree with the book’s to the microsecond. It then pushes the profile’s service times of frames 0 to 599 through your drop rule at three times KITTI’s rate: keep-last with depth 1 must drop 382 frames and drop-newest with depth 2 287. With <code>--reference</code> it prints “all agree”. If your sums agree on the hand example and not on the 200 frames, check that <code>leave</code> charges the stage being left before it pops it; if the drop counts differ, run your rule on the seven frames of <a href="#sec-rt-queue" class="quarto-xref"><span>Section 17.4</span></a> first.</p>
+</section>
+<section id="sec-rt-disagree" class="level2" data-number="17.12">
+<h2 data-number="17.12" class="anchored" data-anchor-id="sec-rt-disagree"><span class="header-section-number">17.12</span> When your numbers disagree</h2>
+<p>Timing numbers disagree more often than any other kind, and the causes are rarely in the code being timed. The method is to hold everything fixed except one thing and to read the quantity the comparison rests on.</p>
+<p>A time per frame is several times another chapter’s for the same code. Chapter 16 measured 271 ms per frame, this chapter 101.9 ms. Before comparing algorithms, compare conditions: chapter 16 ran thirteen configurations at once, each process free to start as many BLAS threads as the machine has cores; this chapter runs one process with every library on one thread. The test that would separate the two is the same 200 frames alone, once with one BLAS thread and once with the default 32. Run twice each after the lab, at load averages between 15 and 19, it gave 194 and 82 ms per frame with one thread and 130 and 89 ms with 32: the spread between two runs of the same setting was larger than the difference between settings, so on this machine, at that load, the cause is not isolated (<code>ledger.md</code>). What the test does show is the size of the noise any timing comparison here has to beat.</p>
+<p>A queue model’s prediction misses the real replay. Feed the model the replay’s own measured send and service times. If it then reproduces the drops exactly, as it did here (check D2), the model is right and the service times changed: here the machine’s load changed between the profile and the replay, and the mean went from 101.9 to 60.4 ms. If it still misses, the queue rule in the model and in the code differ; test the two on a hand case such as <a href="#sec-rt-queue" class="quarto-xref"><span>Section 17.4</span></a>’s seven frames.</p>
+<p>The same configuration is faster alone than in a batch. In the first smoke run the base configuration took 1.66 times as long per frame in a batch of seven processes as alone, on a machine with 32 cores. Cores are not independent: they share memory bandwidth, caches and a power budget. Time a configuration alone before judging it against a budget, and store the load average with the number.</p>
+<p>A trajectory is accurate frame by frame but its error against the ground truth is huge. Count the poses against the frames. If there are fewer poses than frames and nothing reported a loss, a queue dropped frames and the poses are being matched to the wrong ground truth; the gaps in the frame numbers, or in the stamps when there are no numbers, show where.</p>
+<p>A stage’s time sums to more than the frame. The profiler is counting inclusive time: an inner stage is charged to its parent too. Feed it a fake clock with a hand example such as the one of <a href="#sec-rt-profiler" class="quarto-xref"><span>Section 17.2</span></a> and compare each stage with the hand result.</p>
+</section>
+<section id="sec-rt-stops" class="level2 page-columns page-full" data-number="17.13">
+<h2 data-number="17.13" class="anchored" data-anchor-id="sec-rt-stops"><span class="header-section-number">17.13</span> Where this stops</h2>
+<p>The assumption that breaks first is that the map tracking sees is current. The two-thread model lets every keyframe into the map before the next frame is tracked; real threads track against a map that is a few keyframes behind, and ORB-SLAM3 interrupts a bundle adjustment to take a new keyframe, which this chapter does not model. The second is the single core: everything here was measured on one, with numbers that move with the machine’s load, while a robot’s computer shares its cores with planning, control and drivers. Chapter 18 adds an IMU, whose samples arrive about ten times per camera frame on EuRoC (200 Hz against 20 Hz) and must be integrated at their own timestamps, so the timing of sensor data becomes part of the model rather than only of the schedule. The closest source read for this chapter is Davison’s chapter of the SLAM Handbook <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;537 to 565</span>, which argues for latency and power as metrics and for distributed estimation on future hardware; this chapter measures the latency of a working system on present hardware, frame by frame, with checks whose truth does not depend on the load of the machine they ran on.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[20] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
+</div></div></section>
+<section id="exercises" class="level2" data-number="17.14">
+<h2 data-number="17.14" class="anchored" data-anchor-id="exercises"><span class="header-section-number">17.14</span> Exercises</h2>
+<ol type="1">
+<li>Before running: with keep-last depth 3 instead of 1 at speed 3, will fewer frames be dropped? Use <a href="#eq-rt-drop" class="quarto-xref">Equation&nbsp;<span>17.3</span></a> to predict, then run <code>profile.simulate_queue</code> on <code>data/queue.json</code> and compare the drop count and the largest latency with depth 1</li>
+<li>The keyframe frames dominate the 99th percentile. Predict the 99th percentile of the frames that only track from <a href="#tbl-rt-stages" class="quarto-xref">Table&nbsp;<span>17.1</span></a>, then compute it from the profile; is a tracking thread alone within the 100 ms period?</li>
+<li>Run <code>TwoThreadModel</code> with <code>max_queue=1</code>. Predict the largest keyframe latency from <a href="#eq-rt-bound" class="quarto-xref">Equation&nbsp;<span>17.4</span></a> for mapping 4 times slower, then measure it and the number of refused keyframes</li>
+<li>In <a href="#sec-rt-drops" class="quarto-xref"><span>Section 17.5</span></a>, a subscriber has only stamps, no frame numbers. Write the test that finds the gaps from the KITTI timestamps, with a tolerance that never fires on KITTI’s own interval jitter (101.9 to 105.6 ms)</li>
+<li>Combine the two cheapest changes of <a href="#tbl-rt-sweep" class="quarto-xref">Table&nbsp;<span>17.3</span></a> that each met part of the budget. Predict whether the combination meets all of it and whether its ATE change exceeds the floor, then run it</li>
+<li>Rerun the pose-graph timing with a dense matrix of 2400 poses. Predict its memory from <a href="#eq-rt-nnz" class="quarto-xref">Equation&nbsp;<span>17.5</span></a> and its time from the measured slope before you start it, and stop if the prediction exceeds your machine’s memory</li>
+</ol>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var head = document.querySelector(".cb-head");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    contents.appendChild(list);
+    var first = main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InFkID0gRmlsZUF0dGFjaG1lbnQoXCJkYXRhL3F1ZXVlLmpzb25cIikuanNvbigpXG52aWV3b2YgaHogPSBJbnB1dHMucmFuZ2UoWzUsIDQwXSwge3ZhbHVlOiAxMCwgc3RlcDogMSwgbGFiZWw6IFwiZnJhbWUgcmF0ZSAoSHopXCJ9KVxudmlld29mIGNwdSA9IElucHV0cy5yYW5nZShbMC4yNSwgNF0sIHt2YWx1ZTogMSwgc3RlcDogMC4yNSwgbGFiZWw6IFwic2VydmljZSB0aW1lIHhcIn0pXG52aWV3b2YgZGVwdGggPSBJbnB1dHMucmFuZ2UoWy0xLCAxMF0sIHt2YWx1ZTogMSwgc3RlcDogMSwgbGFiZWw6IFwicXVldWUgZGVwdGggKC0xOiB1bmJvdW5kZWQpXCJ9KVxudmlld29mIHBvbCA9IElucHV0cy5yYWRpbyhbXCJkcm9wX29sZGVzdFwiLCBcImRyb3BfbmV3ZXN0XCJdLCB7dmFsdWU6IFwiZHJvcF9vbGRlc3RcIiwgbGFiZWw6IFwiZnVsbCBxdWV1ZVwifSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMiIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImZ1bmN0aW9uIHNpbXVsYXRlKGFycml2ZSwgc2VydmljZSwgZGVwdGgsIHBvbGljeSkge1xuICBjb25zdCBuID0gYXJyaXZlLmxlbmd0aCwgZmluaXNoID0gbmV3IEFycmF5KG4pLmZpbGwoTmFOKSwgZHJvcHBlZCA9IG5ldyBBcnJheShuKS5maWxsKGZhbHNlKVxuICBjb25zdCB3YWl0aW5nID0gW11cbiAgbGV0IGZyZWUgPSAtSW5maW5pdHlcbiAgY29uc3Qgc2VydmVVbnRpbCA9IHQgPT4geyB3aGlsZSAod2FpdGluZy5sZW5ndGggJiYgZnJlZSA8PSB0KSB7IGNvbnN0IGogPSB3YWl0aW5nLnNoaWZ0KCk7IGZyZWUgPSBNYXRoLm1heChmcmVlLCBhcnJpdmVbal0pICsgc2VydmljZVtqXTsgZmluaXNoW2pdID0gZnJlZSB9IH1cbiAgZm9yIChsZXQgaSA9IDA7IGkgPCBuOyBpKyspIHtcbiAgICBzZXJ2ZVVudGlsKGFycml2ZVtpXSlcbiAgICBpZiAoZGVwdGggIT09IG51bGwgJiYgd2FpdGluZy5sZW5ndGggPj0gZGVwdGggJiYgZnJlZSA+IGFycml2ZVtpXSkge1xuICAgICAgaWYgKHBvbGljeSA9PT0gXCJkcm9wX29sZGVzdFwiICYmIGRlcHRoID4gMCkgZHJvcHBlZFt3YWl0aW5nLnNoaWZ0KCldID0gdHJ1ZVxuICAgICAgZWxzZSB7IGRyb3BwZWRbaV0gPSB0cnVlOyBjb250aW51ZSB9XG4gICAgfVxuICAgIHdhaXRpbmcucHVzaChpKVxuICAgIHNlcnZlVW50aWwoYXJyaXZlW2ldKVxuICB9XG4gIHNlcnZlVW50aWwoSW5maW5pdHkpXG4gIHJldHVybiB7ZmluaXNoLCBkcm9wcGVkfVxufVxucXIgPSB7XG4gIGNvbnN0IGEgPSBxZC5zZXJ2aWNlX21zLm1hcCgoXywgaykgPT4gayAvIGh6KSwgcyA9IHFkLnNlcnZpY2VfbXMubWFwKHYgPT4gdiAqIGNwdSAvIDEwMDApXG4gIGNvbnN0IHIgPSBzaW11bGF0ZShhLCBzLCBkZXB0aCA8IDAgPyBudWxsIDogZGVwdGgsIHBvbClcbiAgY29uc3Qgcm93cyA9IGEubWFwKChhaywgaykgPT4gKHtrLCBsYXQ6IDEwMDAgKiAoci5maW5pc2hba10gLSBhayksIGRyb3A6IHIuZHJvcHBlZFtrXX0pKVxuICBjb25zdCBsYXQgPSByb3dzLmZpbHRlcihkID0+ICFkLmRyb3ApLm1hcChkID0+IGQubGF0KS5zb3J0KCh4LCB5KSA9PiB4IC0geSlcbiAgY29uc3QgbmQgPSByb3dzLmZpbHRlcihkID0+IGQuZHJvcCkubGVuZ3RoXG4gIGNvbnN0IHJob3EgPSBzLnJlZHVjZSgoeCwgeSkgPT4geCArIHksIDApIC8gcy5sZW5ndGggKiBoelxuICByZXR1cm4ge3Jvd3MsIG5kLCByaG9xLCBwNTA6IGxhdFtNYXRoLmZsb29yKGxhdC5sZW5ndGggLyAyKV0sIG1heDogbGF0W2xhdC5sZW5ndGggLSAxXX1cbn1cblBsb3QucGxvdCh7XG4gIHdpZHRoOiA2ODAsIGhlaWdodDogMzAwLCB5OiB7dHlwZTogXCJsb2dcIiwgbGFiZWw6IFwibGF0ZW5jeSBvZiBhIHNlcnZlZCBmcmFtZSAobXMpXCJ9LCB4OiB7bGFiZWw6IFwiZnJhbWVcIn0sXG4gIGNhcHRpb246IGB1dGlsaXNhdGlvbiAke3FyLnJob3EudG9GaXhlZCgyKX06ICR7cXIubmR9IG9mICR7cXIucm93cy5sZW5ndGh9IGZyYW1lcyBkcm9wcGVkICh0aWNrcyBhdCB0aGUgYm90dG9tKSwgbWVkaWFuIGxhdGVuY3kgJHtxci5wNTAudG9GaXhlZCgwKX0gbXMsIGxhcmdlc3QgJHtxci5tYXgudG9GaXhlZCgwKX0gbXNgLFxuICBtYXJrczogW1xuICAgIFBsb3QubGluZShxci5yb3dzLmZpbHRlcihkID0+ICFkLmRyb3ApLCB7eDogXCJrXCIsIHk6IFwibGF0XCIsIHN0cm9rZTogXCIjMjU3ZGUwXCIsIHN0cm9rZVdpZHRoOiAxfSksXG4gICAgUGxvdC50aWNrWChxci5yb3dzLmZpbHRlcihkID0+IGQuZHJvcCksIHt4OiBcImtcIiwgc3Ryb2tlOiBcIiNmNDcyMzBcIiwgc3Ryb2tlV2lkdGg6IDF9KSxcbiAgICBQbG90LnJ1bGVZKFsxMDAwIC8gaHpdLCB7c3Ryb2tlOiBcIiMxOTE5MTlcIiwgc3Ryb2tlRGFzaGFycmF5OiBcIjQgM1wifSlcbiAgXVxufSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnaHonKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnY3B1JykifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXRRdWlldCIsInNvdXJjZSI6InNoaW55SW5wdXQoJ2RlcHRoJykifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXRRdWlldCIsInNvdXJjZSI6InNoaW55SW5wdXQoJ3BvbCcpIn1dfQ==
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/17-real-time";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/16-keyframe-slam/index.html" class="pagination-link" aria-label="A keyframe SLAM system (milestone M2)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/18-imu/index.html" class="pagination-link" aria-label="The IMU">
+        <span class="nav-page-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">The IMU</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/17-real-time/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/17-real-time/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

@@ -1,0 +1,2378 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Gradients through a Gauss-Newton solve, DPVO re-run under the course scorer, and how to read a learned-SLAM result">
+
+<title>31&nbsp; Learned SLAM and differentiable optimisation – SLAM from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/32-consistency/index.html" rel="next">
+<link href="../../chapters/30-semantic-maps/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/31-learned-slam/index.html"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Learned SLAM and differentiable optimisation</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">SLAM from the Ground Up</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/Armanasq/slam-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <a href="../../SLAM-from-the-Ground-Up.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-slam-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The SLAM problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-frames/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Frames, poses and conventions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-scoring/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Scoring a trajectory</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-lie-groups/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Lie groups and the Jacobians you will need</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Probability and recursive estimation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-batch-estimation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Batch estimation: least squares on manifolds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-slam-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Visual front end</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-cameras/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Camera models and calibration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Features and matching</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-two-view/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Two-view geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-visual-odometry/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Visual odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-direct-methods/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Direct and semi-direct methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Back end and full SLAM</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-bundle-adjustment/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Bundle adjustment</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-factor-graphs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Factor graphs, pose graphs and incremental smoothing</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-robust-backends/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Outliers and robust back ends</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-loop-closure/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Place recognition, loop closure, relocalisation and multi-session maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-keyframe-slam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">A keyframe SLAM system (milestone M2)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-real-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Running in real time</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Inertial and proprioceptive sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-imu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">The IMU</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-preintegration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Preintegration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-visual-inertial/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Visual-inertial estimation (milestone M3)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-calibration-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Calibration and time offset</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-continuous-time/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Continuous-time trajectories</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-wheels-legs-gnss/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Wheels, legs and GNSS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Range sensors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-registration/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Point cloud registration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-lidar-2d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">2D LiDAR SLAM with occupancy grids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-lidar-3d/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">3D LiDAR and LiDAR-inertial odometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-radar-events/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Radar and event cameras</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Maps and the world in them</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-maps-for-purpose/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Maps for a purpose</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-dynamic-lifelong/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Dynamic scenes and lifelong maps</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-semantic-maps/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-learned-slam/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Learned SLAM and differentiable optimisation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Trust and independence</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-consistency/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-certificates/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Initialisation, global optimality and certificates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-learned-replace" id="toc-sec-learned-replace" class="nav-link active" data-scroll-target="#sec-learned-replace"><span class="header-section-number">31.1</span> What a network replaces, and what it keeps</a></li>
+  <li><a href="#sec-learned-diff" id="toc-sec-learned-diff" class="nav-link" data-scroll-target="#sec-learned-diff"><span class="header-section-number">31.2</span> Backpropagating through a Gauss-Newton solve</a></li>
+  <li><a href="#sec-learned-droid" id="toc-sec-learned-droid" class="nav-link" data-scroll-target="#sec-learned-droid"><span class="header-section-number">31.3</span> DROID-SLAM and DPVO in the notation of chapter 12</a></li>
+  <li><a href="#sec-learned-dpvo" id="toc-sec-learned-dpvo" class="nav-link" data-scroll-target="#sec-learned-dpvo"><span class="header-section-number">31.4</span> The lab: DPVO on EuRoC, scored by chapter 02</a></li>
+  <li><a href="#sec-learned-kitti" id="toc-sec-learned-kitti" class="nav-link" data-scroll-target="#sec-learned-kitti"><span class="header-section-number">31.5</span> Outside the training data: KITTI 00</a></li>
+  <li><a href="#sec-learned-dust3r" id="toc-sec-learned-dust3r" class="nav-link" data-scroll-target="#sec-learned-dust3r"><span class="header-section-number">31.6</span> Pointmaps: DUSt3R and MASt3R</a></li>
+  <li><a href="#sec-learned-splat" id="toc-sec-learned-splat" class="nav-link" data-scroll-target="#sec-learned-splat"><span class="header-section-number">31.7</span> Neural fields and Gaussian splatting inside SLAM</a></li>
+  <li><a href="#sec-learned-reading" id="toc-sec-learned-reading" class="nav-link" data-scroll-target="#sec-learned-reading"><span class="header-section-number">31.8</span> Reading a learned-SLAM result</a></li>
+  <li><a href="#sec-learned-disagree" id="toc-sec-learned-disagree" class="nav-link" data-scroll-target="#sec-learned-disagree"><span class="header-section-number">31.9</span> When your numbers disagree</a></li>
+  <li><a href="#sec-learned-stops" id="toc-sec-learned-stops" class="nav-link" data-scroll-target="#sec-learned-stops"><span class="header-section-number">31.10</span> Where this stops</a></li>
+  <li><a href="#sec-learned-lab" id="toc-sec-learned-lab" class="nav-link" data-scroll-target="#sec-learned-lab"><span class="header-section-number">31.11</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">31.12</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/31-learned-slam/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/31-learned-slam/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<header class="cb-head" data-repo="https://github.com/Armanasq/slam-from-the-ground-up"><a class="cb-head-title" href="../../index.html">SLAM from the Ground Up</a><span class="cb-head-part">Part VI, Maps and the world in them</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/28-maps-for-purpose/index.html">Maps and the world in them</a></li><li class="breadcrumb-item"><a href="../../chapters/31-learned-slam/index.html"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Learned SLAM and differentiable optimisation</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-learned" class="quarto-section-identifier"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Learned SLAM and differentiable optimisation</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Open checks in this chapter
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Status of this chapter’s lab: open failed checks: G3, P-GT1, GT1, E1, R-V2_01, R-V2_02, K1. Each failure is explained where its topic is taught and listed in <code>ledger.md</code>. G3 was a badly designed check. GT1, E1 and R on V2_01 and V2_02 assumed the wrong ground truth, and P-GT1 fails on one row of 1890. K1 misses by 0.6 m with three runs. The chapter keeps all of them failed.</p>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>name the classical assumption that a learned depth, flow, matching or confidence network replaces, and the chapter where you built the classical version</li>
+<li>differentiate the solution of a Gauss-Newton solve with respect to its measurements and weights, by unrolling and by the implicit function theorem, and check both against finite differences</li>
+<li>predict how fast a truncated unroll approaches the exact gradient, and what unrolling costs in memory</li>
+<li>read DROID-SLAM’s and DPVO’s update operator and bundle adjustment layer in the notation of chapter 12</li>
+<li>run DPVO several times, score it with chapter 02’s tools, and decide whether the paper’s number reproduces</li>
+<li>show where a learned odometry fails and test which assumption broke</li>
+</ul>
+</div>
+</div>
+<p>Prerequisites: Gauss-Newton and its step (<a href="../05-batch-estimation/index.html#eq-gn-step" class="quarto-xref">Equation&nbsp;<span>5.4</span></a>, <a href="../05-batch-estimation/index.html#sec-batch-hand-gn" class="quarto-xref"><span>Section 5.2.1</span></a>); bundle adjustment’s cost, normal equations and Schur complement (<a href="../12-bundle-adjustment/index.html#eq-ba-cost" class="quarto-xref">Equation&nbsp;<span>12.1</span></a>, <a href="../12-bundle-adjustment/index.html#eq-ba-normal" class="quarto-xref">Equation&nbsp;<span>12.3</span></a>, <a href="../12-bundle-adjustment/index.html#eq-ba-schur" class="quarto-xref">Equation&nbsp;<span>12.4</span></a>); the photometric error of <a href="../11-direct-methods/index.html" class="quarto-xref"><span>Chapter 11</span></a>; Sim(3) alignment and why a monocular estimate needs it (<a href="../02-scoring/index.html#sec-umeyama-by-hand" class="quarto-xref"><span>Section 2.3.1</span></a>, <a href="../16-keyframe-slam/index.html#sec-sys-sim3" class="quarto-xref"><span>Section 16.7</span></a>); and the reproduction rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 34.7.1</span></a>. If the Schur complement is shaky, redo the two-camera example of <a href="../12-bundle-adjustment/index.html#sec-ba-schur-hand" class="quarto-xref"><span>Section 12.4.1</span></a> first; everything in <a href="#sec-learned-droid" class="quarto-xref"><span>Section 31.3</span></a> is that example with a network choosing the weights. The calculus needed is the chain rule and the derivative of a matrix inverse.</p>
+<section id="sec-learned-replace" class="level2 page-columns page-full" data-number="31.1">
+<h2 data-number="31.1" class="anchored" data-anchor-id="sec-learned-replace"><span class="header-section-number">31.1</span> What a network replaces, and what it keeps</h2>
+<p>Each classical front end in this course rests on an assumption that was written down by hand. A learned component replaces the assumption with a function fitted to training data, and the function inherits a new assumption: that the test images look like the training images. The SLAM Handbook organises the field by what the network outputs: depth and pose, correspondences, or the whole reconstruction <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;384, 390, 402</span>.</p>
+<div class="no-row-height column-margin column-container"></div><table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Classical piece (where you built it)</th>
+<th>Assumption written by hand</th>
+<th>Learned replacement</th>
+<th>What is assumed instead</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Photometric error (<a href="../11-direct-methods/index.html" class="quarto-xref"><span>Chapter 11</span></a>)</td>
+<td>a point keeps its grey level between frames, up to the gain and bias of <a href="../11-direct-methods/index.html#sec-direct-brightness" class="quarto-xref"><span>Section 11.5</span></a></td>
+<td>correlation of learned feature maps, as in RAFT and DPVO <span class="citation" data-cites="carlone2026handbook teed2023dpvo"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;393, <a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;4</span></td>
+<td>the same point gives similar features, for the kinds of change seen in training</td>
+</tr>
+<tr class="even">
+<td>ORB descriptor and ratio test (<a href="../08-features/index.html" class="quarto-xref"><span>Chapter 8</span></a>)</td>
+<td>a binary test pattern on a rotated patch identifies a point</td>
+<td>descriptors and matchers trained with a contrastive or assignment loss: SuperPoint, SuperGlue, LightGlue <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;390 to 391</span></td>
+<td>ground-truth correspondences of the training scenes cover the viewpoint and lighting changes met later</td>
+</tr>
+<tr class="odd">
+<td>Noise model, <span class="math inline">\(\sigma_k = 1.2^{o}\)</span> (<a href="../12-bundle-adjustment/index.html#eq-ba-cost" class="quarto-xref">Equation&nbsp;<span>12.1</span></a>)</td>
+<td>one standard deviation per pyramid level, fixed before the run</td>
+<td>a confidence per residual predicted from the images, DROID-SLAM’s <span class="math inline">\(w_{ij}\)</span> and DPVO’s <span class="math inline">\(\Sigma_{kj}\)</span> <span class="citation" data-cites="teed2021droid teed2023dpvo"><a href="../../references.html#ref-teed2021droid" role="doc-biblioref">[115]</a>, pdf p.&nbsp;5, <a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;5</span></td>
+<td>the confidence learned on synthetic data ranks and scales real errors</td>
+</tr>
+<tr class="even">
+<td>Stereo or two-view depth (<a href="../10-visual-odometry/index.html" class="quarto-xref"><span>Chapter 10</span></a>)</td>
+<td>depth from a known baseline, or none in monocular</td>
+<td>single-image depth networks, trained on 20 or more datasets <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;385</span></td>
+<td>metric scale can be read from appearance</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"></div><p>The third row is the one this chapter measures most. A learned confidence enters a least-squares problem exactly where chapter 12 put <span class="math inline">\(1/\sigma_k^2\)</span>, so the solver cannot tell a learned weight from a hand-set one. Whether the weight is a good noise model is an empirical question, and the course owner’s study answers it for DPVO: on real ground-robot images, the pose covariance from DPVO’s own weights understated the true rotation error variance about 4 times in nominal conditions, 11 to 16 times under illumination change and 21 to 25 times under occlusion, while it still ranked its own bad windows well (AUROC 0.85 to 0.94 under darkness and illumination change) <span class="citation" data-cites="learnedvo2026"><a href="../../references.html#ref-learnedvo2026" role="doc-biblioref">[72]</a>, REPORT_STAGE_A, “Answer” and “Main numbers”</span>. The confidence learned the order of the errors, not their size.</p>
+<p>A network can also be trained through the solver that uses its output, so that it learns the weights that make the solver’s answer right rather than weights that look right on their own. That needs the derivative of a least-squares solution with respect to its inputs, which is the subject of the next section.</p>
+</section>
+<section id="sec-learned-diff" class="level2 page-columns page-full" data-number="31.2">
+<h2 data-number="31.2" class="anchored" data-anchor-id="sec-learned-diff"><span class="header-section-number">31.2</span> Backpropagating through a Gauss-Newton solve</h2>
+<p>The Handbook states the problem as two nested optimisations: an upper loss <span class="math inline">\(U\)</span> over network parameters, and a lower least-squares problem whose solution <span class="math inline">\(x^*\)</span> the upper loss evaluates <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;119</span>. Write the lower problem with the network’s outputs as <span class="math inline">\(\theta = (z, w)\)</span>, a measurement and a weight per residual:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-learned-lower"><span class="math display">\[
+x^*(\theta) = \arg\min_x E(x; \theta), \qquad E(x; \theta) = \tfrac12 \sum_i w_i\, r_i(x, z_i)^2 .
+\tag{31.1}\]</span></span></p>
+<p>Training needs <span class="math inline">\(dU/d\theta = (\partial U / \partial x^*)\,(dx^*/d\theta)\)</span>. The first factor is easy. The second is the sensitivity of a solver’s output to its inputs, and there are two ways to get it.</p>
+<p>Unrolling runs Gauss-Newton with every operation recorded and lets automatic differentiation walk back through the iterations <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;120</span>. With <span class="math inline">\(J = \partial r / \partial x\)</span>, <span class="math inline">\(W = \mathrm{diag}(w)\)</span> and the gradient <span class="math inline">\(g = J^\top W r\)</span>, each step is</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-learned-gn-step"><span class="math display">\[
+x_{k+1} = x_k - H_{\mathrm{gn}}^{-1}\, g(x_k; \theta), \qquad H_{\mathrm{gn}} = J^\top W J ,
+\tag{31.2}\]</span></span></p>
+<p>which is <a href="../05-batch-estimation/index.html#eq-gn-step" class="quarto-xref">Equation&nbsp;<span>5.4</span></a> with weights. Autograd stores the intermediate values of every step, so memory grows with the number of steps; the Handbook calls the resulting long dependency chain the reason for truncating the unroll <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;122</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The implicit function theorem avoids the iterations. At a minimum the gradient vanishes, <span class="math inline">\(g(x^*(\theta); \theta) = 0\)</span>, for every <span class="math inline">\(\theta\)</span>. Differentiating that identity with respect to <span class="math inline">\(\theta\)</span> gives <span class="math inline">\(H\,dx^*/d\theta + \partial g / \partial \theta = 0\)</span> <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;123, eq. 4.12</span>, so</p>
+<p><span id="eq-learned-ift"><span class="math display">\[
+\frac{dx^*}{d\theta} = -H^{-1} \frac{\partial g}{\partial \theta}, \qquad
+H = \frac{\partial g}{\partial x} = J^\top W J + \sum_i w_i\, r_i\, \nabla^2 r_i .
+\tag{31.3}\]</span></span></p>
+<p>Only the solution enters, not the path to it, so the memory is that of one linearisation. The <span class="math inline">\(H\)</span> here is the full Hessian of <span class="math inline">\(E\)</span>. Gauss-Newton’s <span class="math inline">\(J^\top W J\)</span> drops the second term, which is harmless for finding the minimum (<a href="../05-batch-estimation/index.html#sec-gn-fails" class="quarto-xref"><span>Section 5.4</span></a> measured when it is not) but changes the derivative of the minimum whenever residuals are not zero.</p>
+<section id="sec-learned-hand" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-learned-hand">The weighted mean, by hand</h3>
+<p>Take one scalar <span class="math inline">\(x\)</span> and two measurements <span class="math inline">\(y = (1, 3)\)</span> with weights <span class="math inline">\(w = (1, 3)\)</span>, residuals <span class="math inline">\(r_i = x - y_i\)</span>. The minimum is the weighted mean, <span class="math inline">\(x^* = (1\cdot 1 + 3 \cdot 3)/(1 + 3) = 2.5\)</span>. Here <span class="math inline">\(J = (1, 1)^\top\)</span>, the residuals are linear, so <span class="math inline">\(H = \sum w_i = 4\)</span> exactly and one Gauss-Newton step from anywhere lands on <span class="math inline">\(x^*\)</span>. The gradient is <span class="math inline">\(g = \sum_i w_i (x - y_i)\)</span>, with <span class="math inline">\(\partial g / \partial w_i = x^* - y_i\)</span> and <span class="math inline">\(\partial g / \partial y_i = -w_i\)</span>. <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a> gives</p>
+<p><span class="math display">\[
+\frac{dx^*}{dw} = -\tfrac14\,(2.5 - 1,\; 2.5 - 3) = (-0.375,\; 0.125), \qquad
+\frac{dx^*}{dy} = \tfrac14\,(1, 3) = (0.25,\; 0.75).
+\]</span></p>
+<p>Raising the weight of the measurement at 1 pulls the mean towards 1, and the measurement with three times the weight moves the mean three times as much. <code>slamkit.learned</code> implements <a href="#eq-learned-gn-step" class="quarto-xref">Equation&nbsp;<span>31.2</span></a> and <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a> for any residual function:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>slamkit/learned.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/learned.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> x_star.detach().clone().requires_grad_(<span class="va">True</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> z.detach().clone().requires_grad_(<span class="va">True</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> w.detach().clone().requires_grad_(<span class="va">True</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> res(x, z)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> (w <span class="op">*</span> r <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>()</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> torch.autograd.grad(E, x, create_graph<span class="op">=</span><span class="va">True</span>)[<span class="dv">0</span>]        <span class="co"># g = J^T W r, still a function of x, z, w</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> hessian <span class="op">==</span> <span class="st">"exact"</span>:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        H <span class="op">=</span> torch.stack([torch.autograd.grad(g[k], x, retain_graph<span class="op">=</span><span class="va">True</span>)[<span class="dv">0</span>] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(x))])</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        J <span class="op">=</span> torch.func.jacrev(res)(x.detach(), z.detach())</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        H <span class="op">=</span> J.T <span class="op">@</span> (w.detach()[:, <span class="va">None</span>] <span class="op">*</span> J)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> torch.linalg.solve(H.T.detach(), dU_dx)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    gz, gw <span class="op">=</span> torch.autograd.grad(g, (z, w), grad_outputs<span class="op">=-</span>q)   <span class="co"># -q^T dg/dz, -q^T dg/dw</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The vector <span class="math inline">\(q\)</span> solves <span class="math inline">\(H^\top q = \partial U / \partial x\)</span>, so the whole gradient costs one linear solve and one backward pass through <span class="math inline">\(g\)</span>, the form the Handbook gives in its eq. 4.13 <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;123</span>. On the hand example:</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> learned</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>torch.set_default_dtype(torch.float64)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> <span class="kw">lambda</span> x, y: x[<span class="dv">0</span>] <span class="op">-</span> y                       <span class="co"># r_i = x - y_i</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>y, w <span class="op">=</span> torch.tensor([<span class="fl">1.0</span>, <span class="fl">3.0</span>]), torch.tensor([<span class="fl">1.0</span>, <span class="fl">3.0</span>])</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> learned.gn_solve(res, torch.zeros(<span class="dv">1</span>), y, w, iters<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>dU_dy, dU_dw <span class="op">=</span> learned.implicit_grad(res, x, y, w, dU_dx<span class="op">=</span>torch.ones(<span class="dv">1</span>))</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(x, dU_dw, dU_dy)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>tensor([2.5000]) tensor([-0.3750,  0.1250]) tensor([0.2500, 0.7500])</code></pre>
+<p>With <span class="math inline">\(U = x\)</span>, so <span class="math inline">\(\partial U/\partial x = 1\)</span>, the code returns the hand values; check H1 holds them to <span class="math inline">\(10^{-12}\)</span>.</p>
+</section>
+<section id="sec-learned-range" class="level3">
+<h3 class="anchored" data-anchor-id="sec-learned-range">A nonlinear problem, and the term Gauss-Newton drops</h3>
+<p>The lab’s test problem has the structure of a bundle adjustment in miniature: a 2D position from six range measurements <span class="math inline">\(z_i\)</span> to known beacons, <span class="math inline">\(r_i = \lVert x - b_i \rVert - z_i\)</span>, with range noise of 0.3 m and weights drawn between 0.5 and 1.5 to stand for a network’s confidences. The upper loss is the squared distance of <span class="math inline">\(x^*\)</span> from the true position. The solution lands at (2.159, 1.508) m with an RMS residual of 0.105 m.</p>
+<p>For a range, <span class="math inline">\(\nabla^2 r_i = (I - u_i u_i^\top)/d_i\)</span>, with <span class="math inline">\(u_i\)</span> the unit vector from the beacon and <span class="math inline">\(d_i\)</span> the distance. The dropped term in <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a> is therefore of the order of the residual over the range.</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The residuals are about 0.1 m and the beacons about 3 m away. By roughly what fraction will the gradient from the implicit function theorem with <span class="math inline">\(J^\top W J\)</span> differ from the exact one? And on noise-free ranges?</p>
+</div>
+</div>
+<p>Against central finite differences of the converged solve, the independent answer, the unrolled gradient through 30 Gauss-Newton steps differs by 7.0e-10 relative to the largest entry (check G1), and the implicit gradient with the full Hessian by 7.0e-10 (G2). Both are at the accuracy of the finite differences themselves. With <span class="math inline">\(J^\top W J\)</span> in place of <span class="math inline">\(H\)</span> the error is 2.0 %, the size the residual-over-range argument predicts.</p>
+<p>On noise-free ranges the check written before the run, G3(a), failed: the relative error came out as 1.0e+00. The cause was the check, not the method. Without noise <span class="math inline">\(x^*\)</span> equals the true position, so the gradient of <span class="math inline">\(U = \tfrac12 \lVert x^* - x_{\text{true}} \rVert^2\)</span> is exactly zero there, and the check divided rounding noise by rounding noise. With the linear upper loss <span class="math inline">\(U_2 = c^\top x^*\)</span>, whose gradient is not zero, the same comparison gives 6.5e-10 (post hoc check P-G3). G3 stays failed in <code>results.json</code>; <code>ledger.md</code> entry 2 has the test.</p>
+</section>
+<section id="sec-learned-trunc" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-learned-trunc">Truncated unrolling, one step further</h3>
+<p>DPVO does neither of the two clean options. It detaches the poses and patch depths from the gradient tape before each update and backpropagates through the two Gauss-Newton steps of that update only <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;5</span>. What gradient does a short unroll from a detached point give? Start <span class="math inline">\(K\)</span> Gauss-Newton steps at the solution <span class="math inline">\(x^*\)</span>, held constant, and differentiate. Because <span class="math inline">\(g(x^*) = 0\)</span>, every iterate stays at <span class="math inline">\(x^*\)</span>, but the derivative does not. Write <span class="math inline">\(D_k = dx_k/d\theta\)</span> with <span class="math inline">\(D_0 = 0\)</span>. Differentiating <a href="#eq-learned-gn-step" class="quarto-xref">Equation&nbsp;<span>31.2</span></a>, the term with the derivative of <span class="math inline">\(H_{\mathrm{gn}}^{-1}\)</span> multiplies <span class="math inline">\(g = 0\)</span> and vanishes, and the derivative of <span class="math inline">\(g\)</span> with respect to <span class="math inline">\(x\)</span> is the full <span class="math inline">\(H\)</span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span class="math display">\[
+D_{k+1} = (I - H_{\mathrm{gn}}^{-1} H)\, D_k - H_{\mathrm{gn}}^{-1} \frac{\partial g}{\partial \theta}.
+\]</span></p>
+<p>The first step gives <span class="math inline">\(D_1 = -H_{\mathrm{gn}}^{-1}\,\partial g/\partial \theta\)</span>, the implicit gradient with the Gauss-Newton Hessian. The fixed point is <span class="math inline">\(D^* = -H^{-1}\,\partial g / \partial \theta\)</span>, the exact one, and the error contracts by a fixed matrix:</p>
+<p><span id="eq-learned-trunc"><span class="math display">\[
+D_K - D^* = M^{K-1}\,(D_1 - D^*), \qquad M = I - H_{\mathrm{gn}}^{-1} H = -H_{\mathrm{gn}}^{-1}\sum_i w_i\, r_i\, \nabla^2 r_i .
+\tag{31.4}\]</span></span></p>
+<p>Every extra step multiplies the gradient error by the spectral radius <span class="math inline">\(\rho\)</span> of <span class="math inline">\(M\)</span>, which is the dropped term measured against <span class="math inline">\(J^\top W J\)</span>. On a zero-residual problem <span class="math inline">\(M = 0\)</span> and one step is exact. On the range problem the lab computes <span class="math inline">\(\rho =\)</span> 0.020, so the errors for <span class="math inline">\(K = 1, 2, 3\)</span> should fall by that factor each step; they are 2.0e-02, 4.0e-04 and 8.2e-06, and check G4 confirms <a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a> to <span class="math inline">\(10^{-9}\)</span> for <span class="math inline">\(K = 1\)</span> to 6 (<a href="#fig-learned-grad-cost" class="quarto-xref">Figure&nbsp;<span>31.1</span></a>, left). An unroll from the start <span class="math inline">\(x_0\)</span> instead of the solution has a second error source, the iterate not yet at <span class="math inline">\(x^*\)</span>, and needs four steps to reach 3.1e-05.</p>
+<p>For DPVO the derivation says this much and no more: if an update starts near the minimum of its own objective, its two-step gradient is the exact implicit gradient up to a factor <span class="math inline">\(\rho^2\)</span> times the Gauss-Newton error, with <span class="math inline">\(\rho\)</span> set by residuals over the curvature of the reprojection. Its updates do not start at that minimum, because the network revises the measurements <span class="math inline">\(\delta_{kj}\)</span> at each update, so the bound describes the end of training on a sequence better than the start.</p>
+</section>
+<section id="sec-learned-cost" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-learned-cost">What unrolling costs</h3>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Unrolled backpropagation stores every step’s tensors; the implicit gradient stores one linearisation. If 16 unrolled steps on a batch of problems peak at some memory <span class="math inline">\(m\)</span>, what do 8 steps and the implicit gradient peak at?</p>
+</div>
+</div>
+<p>The lab solves 200 000 independent range problems at once on the GPU (NVIDIA GeForce RTX 4090 Laptop GPU). The peak memory of the unrolled backward pass grows by 100 MB per Gauss-Newton step, on a line with <span class="math inline">\(R^2 =\)</span> 0.9996 through 1 to 16 steps (check M1), reaching 1624 MB at 16 steps in 322 ms. The implicit gradient after 16 steps run without a graph peaks at 186 MB and takes 229 ms. The price of the implicit route is the full Hessian: here a <span class="math inline">\(2\times 2\)</span> term per problem written out by hand, in a bundle adjustment the second derivatives of every projection, which is why the Handbook falls back on Hessian-vector products and iterative solves for large problems <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;124</span>. DPVO trains with 18 unrolled update iterations, each with two Gauss-Newton steps, on a single RTX-3090 for 3.5 days <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;5</span>; the detaching between updates is what keeps that memory bounded.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-learned-grad-cost" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-learned-grad-cost-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/gradient-cost.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;31.1: Left: gradient error, relative to the exact gradient’s largest entry, against the number of Gauss-Newton steps differentiated. The dashed line starts at the detached solution and follows Equation&nbsp;eq-learned-trunc (dotted); the solid line starts at x_0. Right: peak GPU memory of the unrolled gradient for 200 000 problems at once, against the implicit gradient (dashed)."><img src="figures/gradient-cost.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-learned-grad-cost-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;31.1: Left: gradient error, relative to the exact gradient’s largest entry, against the number of Gauss-Newton steps differentiated. The dashed line starts at the detached solution and follows <a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a> (dotted); the solid line starts at <span class="math inline">\(x_0\)</span>. Right: peak GPU memory of the unrolled gradient for 200 000 problems at once, against the implicit gradient (dashed).
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="sec-learned-droid" class="level2 page-columns page-full" data-number="31.3">
+<h2 data-number="31.3" class="anchored" data-anchor-id="sec-learned-droid"><span class="header-section-number">31.3</span> DROID-SLAM and DPVO in the notation of chapter 12</h2>
+<p>Both systems keep chapter 12’s bundle adjustment and change where its inputs come from. A recurrent network reads image features around the current reprojections and proposes, for every residual, a corrected image position and a confidence. A few Gauss-Newton steps then move poses and depths to agree with those proposals. The network runs again from the new estimate, and the loop repeats, so the measurements of the least-squares problem are themselves iterates.</p>
+<p>DROID-SLAM keeps a pose <span class="math inline">\(G_t \in SE(3)\)</span> and a dense inverse-depth map <span class="math inline">\(d_t\)</span> per keyframe, and an edge <span class="math inline">\((i, j)\)</span> of a frame graph for every pair that overlaps <span class="citation" data-cites="teed2021droid"><a href="../../references.html#ref-teed2021droid" role="doc-biblioref">[115]</a>, pdf p.&nbsp;3</span>. For each edge it computes where every pixel of <span class="math inline">\(i\)</span> lands in <span class="math inline">\(j\)</span>, <span class="math inline">\(p_{ij} = \Pi_c(G_{ij} \circ \Pi_c^{-1}(p_i, d_i))\)</span>, looks up a correlation volume of learned features around that position, and a convolutional GRU outputs a revision <span class="math inline">\(r_{ij}\)</span> and a confidence <span class="math inline">\(w_{ij}\)</span> per pixel <span class="citation" data-cites="teed2021droid"><a href="../../references.html#ref-teed2021droid" role="doc-biblioref">[115]</a>, pdf pp.&nbsp;4 to 5</span>. The bundle adjustment layer then minimises</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-learned-droid-ba"><span class="math display">\[
+\sum_{(i,j)} \big\lVert\, p_{ij}^* - \Pi_c\!\big(G'_{ij} \circ \Pi_c^{-1}(p_i, d'_i)\big) \big\rVert^2_{\Sigma_{ij}},
+\qquad p^*_{ij} = p_{ij} + r_{ij}, \quad \Sigma_{ij} = \mathrm{diag}\, w_{ij}
+\tag{31.5}\]</span></span></p>
+<p><span class="citation" data-cites="teed2021droid"><a href="../../references.html#ref-teed2021droid" role="doc-biblioref">[115]</a>, pdf p.&nbsp;5, eq. 4</span>. Set this beside <a href="../12-bundle-adjustment/index.html#eq-ba-cost" class="quarto-xref">Equation&nbsp;<span>12.1</span></a>. The measurement <span class="math inline">\(z_k\)</span> is now <span class="math inline">\(p^*_{ij}\)</span>, a point the network moved; the weight <span class="math inline">\(1/\sigma_k^2\)</span> is now <span class="math inline">\(w_{ij}\)</span>, predicted per pixel; the 3D point <span class="math inline">\(X_j\)</span> is a pixel with one inverse depth, so each point has one unknown instead of three. That last change makes chapter 12’s <span class="math inline">\(V\)</span> diagonal with scalar entries, and the Schur complement of <a href="../12-bundle-adjustment/index.html#eq-ba-schur" class="quarto-xref">Equation&nbsp;<span>12.4</span></a> becomes the paper’s eq. 5 with <span class="math inline">\(C^{-1} = 1/C\)</span> elementwise, plus a damping on the depth block that the network also predicts <span class="citation" data-cites="teed2021droid"><a href="../../references.html#ref-teed2021droid" role="doc-biblioref">[115]</a>, pdf p.&nbsp;5</span>. The Handbook writes the same cost with the revision as an error term, <span class="math inline">\(\delta f_{ij} - (h_{ij}(x) - h_{ij}(x^0))\)</span>, which is the same objective expressed relative to the current estimate <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;397, eq. 13.11</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>DPVO replaces the dense depth maps with sparse patches <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf pp.&nbsp;3 to 5</span>. A patch is a <span class="math inline">\(3 \times 3\)</span> grid of pixels from one frame, sampled at random positions, with a single inverse depth for the whole patch, a fronto-parallel plane in its source frame <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;401</span>. Edges connect each patch to the frames within a window of its source frame. The update operator adds two pieces DROID-SLAM’s convolution did not need: a convolution along each patch’s track through time, and a soft aggregation over edges that share a patch or a frame. The factor head outputs a 2D revision <span class="math inline">\(\delta_{kj}\)</span> of the patch centre and a confidence <span class="math inline">\(\Sigma_{kj} \in (0, 1)^2\)</span>, and the objective is</p>
+<p><span id="eq-learned-dpvo-ba"><span class="math display">\[
+\sum_{(k,j)} \big\lVert\, \hat\omega_{ij}(T, P_k) - [\hat P'_{kj} + \delta_{kj}] \big\rVert^2_{\Sigma_{kj}}
+\tag{31.6}\]</span></span></p>
+<p>over the poses and patch depths, with two Gauss-Newton steps per update and the Schur complement on the depths <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;5, eq. 6</span>.</p>
+<div class="no-row-height column-margin column-container"></div><div id="tbl-learned-mapping" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-mapping-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;31.1: The bundle adjustment of chapter 12 and the layer inside each learned system. DROID-SLAM: pdf pp.&nbsp;3 to 6; DPVO: pdf pp.&nbsp;3 to 5, and the DPVO code where the paper is silent.
+</figcaption>
+<div aria-describedby="tbl-learned-mapping-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Chapter 12 (<a href="../12-bundle-adjustment/index.html#eq-ba-cost" class="quarto-xref">Equation&nbsp;<span>12.1</span></a>)</th>
+<th>DROID-SLAM</th>
+<th>DPVO</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>camera pose <span class="math inline">\(T_i\)</span></td>
+<td>keyframe pose <span class="math inline">\(G_t\)</span></td>
+<td>frame pose <span class="math inline">\(T_j\)</span></td>
+</tr>
+<tr class="even">
+<td>point <span class="math inline">\(X_j\)</span>, 3 unknowns</td>
+<td>inverse depth of a pixel, 1 unknown</td>
+<td>inverse depth of a <span class="math inline">\(3\times 3\)</span> patch, 1 unknown</td>
+</tr>
+<tr class="odd">
+<td>measurement <span class="math inline">\(z_k\)</span>, a matched keypoint</td>
+<td><span class="math inline">\(p_{ij} + r_{ij}\)</span>, revised by the GRU</td>
+<td>patch centre revised by <span class="math inline">\(\delta_{kj}\)</span></td>
+</tr>
+<tr class="even">
+<td>weight <span class="math inline">\(1/\sigma_k^2\)</span>, fixed</td>
+<td><span class="math inline">\(w_{ij}\)</span> per pixel, predicted</td>
+<td><span class="math inline">\(\Sigma_{kj}\)</span> per edge, predicted, in <span class="math inline">\((0, 1)\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(V\)</span>, <span class="math inline">\(3\times3\)</span> blocks</td>
+<td>scalars, <span class="math inline">\(C^{-1} = 1/C\)</span></td>
+<td>scalars</td>
+</tr>
+<tr class="even">
+<td>Levenberg-Marquardt damping (<a href="../12-bundle-adjustment/index.html#sec-ba-gauge-step" class="quarto-xref"><span>Section 12.7.1</span></a>)</td>
+<td>predicted <span class="math inline">\(\lambda\)</span> on the depth block</td>
+<td>fixed at <span class="math inline">\(10^{-4}\)</span> (<code>dpvo.py</code>, line 338)</td>
+</tr>
+<tr class="odd">
+<td>gauge: hold or prior (<a href="../12-bundle-adjustment/index.html#sec-ba-gauge" class="quarto-xref"><span>Section 12.7</span></a>)</td>
+<td>first two poses fixed to ground truth in training</td>
+<td>poses older than the optimisation window held (<code>dpvo.py</code>, line 351)</td>
+</tr>
+<tr class="even">
+<td>iterations to convergence</td>
+<td>a few Gauss-Newton steps per update, many updates</td>
+<td>two Gauss-Newton steps per update</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The gauge row has a detail worth noticing. A monocular bundle adjustment has seven free directions, and DROID-SLAM removes them in training by fixing the first two poses to ground truth, one for the rigid motion and the second for the scale, because a gauge-invariant loss alone still left the linear system badly conditioned <span class="citation" data-cites="teed2021droid"><a href="../../references.html#ref-teed2021droid" role="doc-biblioref">[115]</a>, pdf p.&nbsp;6</span>. At test time the scale is free, which is why every number below is scored after a Sim(3) alignment.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-teed2021droid" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[115] </div><div class="csl-right-inline">Z. Teed and J. Deng, <span>‘<span>DROID-SLAM</span>: Deep visual <span>SLAM</span> for monocular, stereo, and <span>RGB-D</span> cameras’</span>, in <em>Advances in neural information processing systems (NeurIPS)</em>, 2021.</div>
+</div></div><p>Both systems are trained on TartanAir, a synthetic dataset <span class="citation" data-cites="teed2023dpvo carlone2026handbook"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;11, <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p. 398</span>. DPVO samples training clips whose frame-to-frame optical flow is between 16 and 72 pixels, and supervises the pose of every pair of frames after a Umeyama scale alignment, plus the flow the estimate induces <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;5</span>. Those two facts are the training distribution in the sense that matters for the failure in <a href="#sec-learned-kitti" class="quarto-xref"><span>Section 31.5</span></a>.</p>
+</section>
+<section id="sec-learned-dpvo" class="level2 page-columns page-full" data-number="31.4">
+<h2 data-number="31.4" class="anchored" data-anchor-id="sec-learned-dpvo"><span class="header-section-number">31.4</span> The lab: DPVO on EuRoC, scored by chapter 02</h2>
+<section id="getting-the-authors-code-to-run" class="level3">
+<h3 class="anchored" data-anchor-id="getting-the-authors-code-to-run">Getting the authors’ code to run</h3>
+<p>DPVO was meant to be installed on this machine already. It was not: its virtual environment held no packages, DPVO’s three CUDA extensions had never been built, and the Eigen copy its build script includes was missing (<code>ledger.md</code>, entry 1). The course rules allow no installs, and installing PyTorch and its companions is not a one-package fix. An existing Python with torch 2.12 for CUDA 13 matched the machine’s compiler, so the extensions were built against it, outside the DPVO tree. Torch 2.12 no longer compiles the <code>x.type()</code> form of its dispatch macro that DPVO uses; a three-line header forced into the compile restores it. Two imported modules were absent: <code>torch_scatter</code>, of which DPVO uses two functions, supplied by a stand-in written from torch’s own scatter operations and checked against loops (S1), and <code>pypose</code>, used only by the loop closure these runs leave off. DPVO’s source is unchanged, its own Lie group tests pass, and <code>compat/README.txt</code> gives the exact commands.</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>A software stack the authors did not test
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The runs below use DPVO’s code and weights on torch 2.12, CUDA 13 and a stand-in module. Whether that is still the authors’ system is a question the paper’s own number answers, so the reproduction check R is also the check of the environment.</p>
+</div>
+</div>
+</section>
+<section id="the-protocol-of-the-paper" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="the-protocol-of-the-paper">The protocol of the paper</h3>
+<div id="tbl-learned-protocol" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-protocol-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;31.2: The protocol of <a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 34.2</span></a> applied to DPVO’s EuRoC result.
+</figcaption>
+<div aria-describedby="tbl-learned-protocol-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>What the paper or its code says</th>
+<th>What it leaves open</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Problem</td>
+<td>monocular visual odometry, no loop closure <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;1</span></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Training data</td>
+<td>TartanAir only, synthetic (pdf p.&nbsp;11)</td>
+<td>which TartanAir scenes resemble EuRoC’s room</td>
+</tr>
+<tr class="odd">
+<td>Data</td>
+<td>all 11 EuRoC sequences, every other frame skipped (pdf p.&nbsp;7)</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Metric and alignment</td>
+<td>ATE after a similarity transform, computed with evo (pdf p.&nbsp;11)</td>
+<td>which point of the body the ground truth follows (the code answers it: the left camera)</td>
+</tr>
+<tr class="odd">
+<td>Runs</td>
+<td>median of 5, each with a different random set of patches (pdf p.&nbsp;6)</td>
+<td>the spread; the repository’s <code>logs/euroc.txt</code> gives the five values <span class="citation" data-cites="dpvocode"><a href="../../references.html#ref-dpvocode" role="doc-biblioref">[117]</a></span></td>
+</tr>
+<tr class="even">
+<td>Claimed number</td>
+<td>V2_01 0.057, V2_02 0.049, V2_03 0.211 m (Table 2, pdf p.&nbsp;7)</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Hardware</td>
+<td>RTX-3090, 60 frames per second, 4.9 GB (pdf p.&nbsp;2)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"></div></div>
+</figure>
+</div>
+<p>The open item about the ground truth matters, because DPVO estimates the camera and EuRoC’s <code>state_groundtruth_estimate0</code> gives the pose of the IMU body. The camera sits 68.9 mm from the IMU, and as the body turns that offset moves in the world. A perfect camera trajectory scored against the body’s ground truth after a Sim(3) alignment already has an ATE of 52.2 mm on V2_01, 53.8 mm on V2_02 and 60.5 mm on V2_03, computed from the ground truth alone. Chapter 20 met the same kind of floor for the Vicon marker (<a href="../20-visual-inertial/index.html#sec-vio-m3" class="quarto-xref"><span>Section 20.7</span></a>).</p>
+<p>This chapter’s checks assumed that the authors’ ground-truth file was the body’s (GT1), and the smoke run showed it is not. Each position in the file is the body’s position moved to the left camera, <span class="math inline">\(T_{WB} T_{BC}\)</span> with <span class="math inline">\(T_{BC}\)</span> from <code>cam0/sensor.yaml</code> (check P-GT1, added after the failure; <code>ledger.md</code>, entry 5). All rows but one agree to better than <span class="math inline">\(10^{-6}\)</span> m. The exception, where the body is turned almost exactly 180°, is off by 1.7e-05 m (entry 6). The body’s own position is up to 68.6 mm away. The authors scored the camera against the camera, the fair comparison. The course scorer, given the body’s ground truth, scored the same trajectory against a reference that carries the lever arm. GT1, E1 and R were written for the body and stay failed; the table below gives both scorings.</p>
+</section>
+<section id="can-the-runs-answer-the-question" class="level3">
+<h3 class="anchored" data-anchor-id="can-the-runs-answer-the-question">Can the runs answer the question?</h3>
+<p>Before any run, the authors’ own five runs per sequence decide what the rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 34.7.1</span></a> can resolve. They span 50, 53, 57, 62, 70 mm on V2_01, 38, 44, 49, 53, 74 mm on V2_02 and 151, 165, 211, 213, 226 mm on V2_03. On each sequence every run lies within a factor 1.5 of the median (check A1), so the rule’s factor is wider than the run-to-run spread and a verdict can fail only for a real shift. The same numbers limit the comparison with the reader’s M3. M3’s V2_01 ATE, 42.4 mm, lies below all five of the authors’ V2_01 runs; its V2_02 ATE, 72.3 mm, lies inside their V2_02 range, so five runs cannot order the two systems on V2_02. V2_01 gets 10 runs here, V2_02 and V2_03 the paper’s 5.</p>
+</section>
+<section id="the-runs" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="the-runs">The runs</h3>
+<p><code>run_dpvo.py</code> runs DPVO with the authors’ default configuration and weights, one process per run with its own seed, reading the images with DPVO’s own <code>image_stream</code> and keeping every second frame:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/run_dpvo.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="chapters/31-learned-slam/run_dpvo.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>            t, image, K <span class="op">=</span> q.get()</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> t <span class="op">&lt;</span> <span class="dv">0</span>:</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>            image <span class="op">=</span> torch.from_numpy(image).permute(<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>).cuda()</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>            K <span class="op">=</span> torch.from_numpy(K).cuda()</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> slam <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>                torch.cuda.reset_peak_memory_stats()</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>                slam <span class="op">=</span> DPVO(cfg, <span class="bu">str</span>(dpvo_dir.parent <span class="op">/</span> <span class="st">"weights"</span> <span class="op">/</span> <span class="st">"dpvo.pth"</span>), ht<span class="op">=</span>image.shape[<span class="dv">1</span>], wd<span class="op">=</span>image.shape[<span class="dv">2</span>], viz<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>            slam(t, image, K)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>            n <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        reader.join()</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        poses, _ <span class="op">=</span> slam.terminate()                    <span class="co"># (n, 7): x y z qx qy qz qw, camera in world</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The loop is the authors’ <code>evaluate_euroc.py</code> with the evo scoring taken out; scoring is <code>validate.py</code>’s job. A run here processes 28 frames per second on V2_01 and peaks at 777 MB of GPU memory, on a laptop NVIDIA GeForce RTX 4090 Laptop GPU that two other course jobs were also using. The paper’s 60 frames per second on a desktop RTX-3090 is a property of that machine as much as of the method.</p>
+<p><code>validate.py</code> scores each file with <code>slamkit.repro.score</code> in Sim(3) mode, the chapter 02 scorer, and evo 1.38 scores the same files against the authors’ ground-truth file as their script does (check E1).</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you look
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The authors’ five V2_01 runs are in the paragraph above. Predict the median and the range of ten runs on this machine, scored against the camera’s ground truth, and whether the paper’s 57 mm falls inside that range. Then predict how much higher the same runs score against the body’s ground truth: by the lever-arm floor, or by less?</p>
+</div>
+</div>
+<div id="tbl-learned-dpvo" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-dpvo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;31.3: DPVO’s ATE after Sim(3) alignment, every run, against the paper’s Table 2 and the authors’ logged runs <span class="citation" data-cites="teed2023dpvo dpvocode"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;7, <a href="../../references.html#ref-dpvocode" role="doc-biblioref">[117]</a></span>. The verdict is chapter 35’s rule: the paper’s value inside our range and our median within a factor 1.5. The camera-ground-truth columns score what the authors scored (P-R, post hoc); the last two score the same runs against the IMU body, as check R was written.
+</figcaption>
+<div class="no-row-height column-margin column-container"><div id="ref-dpvocode" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[117] </div><div class="csl-right-inline">Z. Teed, L. Lipson, and J. Deng, <span>‘<span>DPVO</span>: Deep patch visual odometry, source code and result logs’</span>. <a href="https://github.com/princeton-vl/DPVO" class="uri">https://github.com/princeton-vl/DPVO</a>, 2024.</div>
+</div></div><div aria-describedby="tbl-learned-dpvo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 9%">
+<col style="width: 12%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 9%">
+<col style="width: 12%">
+<col style="width: 9%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sequence</th>
+<th style="text-align: right;">Table 2 (mm)</th>
+<th>authors’ 5 logged runs (mm)</th>
+<th>our runs, camera ground truth (mm)</th>
+<th style="text-align: right;">median</th>
+<th style="text-align: right;">ratio</th>
+<th>verdict (P-R)</th>
+<th style="text-align: right;">median, body ground truth</th>
+<th>verdict (R)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V2_01</td>
+<td style="text-align: right;"><p>57</p></td>
+<td><p>50, 53, 57, 62, 70</p></td>
+<td><p>57, 50, 61, 66, 52, 46, 50, 46, 60, 64</p></td>
+<td style="text-align: right;"><p>54.7</p></td>
+<td style="text-align: right;"><p>0.96</p></td>
+<td><p>reproduced</p></td>
+<td style="text-align: right;"><p>73.6</p></td>
+<td><p>not reproduced</p></td>
+</tr>
+<tr class="even">
+<td>V2_02</td>
+<td style="text-align: right;"><p>49</p></td>
+<td><p>38, 44, 49, 53, 74</p></td>
+<td><p>52, 50, 46, 46, 79</p></td>
+<td style="text-align: right;"><p>50.0</p></td>
+<td style="text-align: right;"><p>1.02</p></td>
+<td><p>reproduced</p></td>
+<td style="text-align: right;"><p>64.6</p></td>
+<td><p>not reproduced</p></td>
+</tr>
+<tr class="odd">
+<td>V2_03</td>
+<td style="text-align: right;"><p>211</p></td>
+<td><p>151, 165, 211, 213, 226</p></td>
+<td><p>214, 208, 186, 648, 217</p></td>
+<td style="text-align: right;"><p>214.0</p></td>
+<td style="text-align: right;"><p>1.01</p></td>
+<td><p>reproduced</p></td>
+<td style="text-align: right;"><p>218.8</p></td>
+<td><p>reproduced</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Scored as the authors scored, against the camera’s ground truth, the runs reproduce Table 2 on all three sequences. The medians are 54.7, 50.0 and 214.0 mm, each within a few percent of the paper, and each of the paper’s values lies inside our range (P-R). Scored against the body, as check R was written, V2_01 and V2_02 fail: a run’s ATE rises by a median of 17.0 mm on V2_01 and 16.8 mm on V2_02, which lifts the whole range above the paper’s value. V2_03 passes either way, because its errors are four times larger and the lever arm adds only 4.5 mm. The rise is smaller than the lever-arm floor because root-mean-square errors combine in squares (exercise 4).</p>
+<p>The spread matches the authors’ spread: our ten V2_01 runs span 46 to 66 mm, and their five span 50, 53, 57, 62, 70 mm. One V2_03 run, seed 3, scored 648 mm, three times the median and above every run the authors logged. Its log holds only the known warnings. A median of five hides such a run, so the range belongs next to it. Three runs with the same seed scored 74.2, 74.0, 73.5 mm against the body’s ground truth, with positions up to 12.8 mm apart: the GPU’s nondeterminism alone moves a trajectory, but it moves the score far less than a change of seed does.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="443" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 442;"><span id="cb5-443"><a href="#cb5-443" aria-hidden="true" tabindex="-1"></a>traj <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/dpvo-trajectories.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb5-444"><a href="#cb5-444" aria-hidden="true" tabindex="-1"></a>viewof learnedSeq <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(traj<span class="op">.</span><span class="at">seqs</span><span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">seq</span>)<span class="op">,</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"sequence"</span>})</span>
+<span id="cb5-445"><a href="#cb5-445" aria-hidden="true" tabindex="-1"></a>learnedS <span class="op">=</span> traj<span class="op">.</span><span class="at">seqs</span><span class="op">.</span><span class="fu">find</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">seq</span> <span class="op">===</span> learnedSeq)</span>
+<span id="cb5-446"><a href="#cb5-446" aria-hidden="true" tabindex="-1"></a>learnedNames <span class="op">=</span> [<span class="op">...</span>learnedS<span class="op">.</span><span class="at">runs</span><span class="op">.</span><span class="fu">map</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">name</span>)<span class="op">,</span> <span class="op">...</span>(learnedS<span class="op">.</span><span class="at">orb</span> <span class="op">?</span> [learnedS<span class="op">.</span><span class="at">orb</span><span class="op">.</span><span class="at">name</span>] <span class="op">:</span> [])]</span>
+<span id="cb5-447"><a href="#cb5-447" aria-hidden="true" tabindex="-1"></a>viewof learnedShown <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">checkbox</span>(learnedNames<span class="op">,</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"show"</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> [learnedNames[<span class="dv">0</span>]]})</span>
+<span id="cb5-448"><a href="#cb5-448" aria-hidden="true" tabindex="-1"></a>learnedRows <span class="op">=</span> [<span class="op">...</span>learnedS<span class="op">.</span><span class="at">runs</span><span class="op">,</span> <span class="op">...</span>(learnedS<span class="op">.</span><span class="at">orb</span> <span class="op">?</span> [learnedS<span class="op">.</span><span class="at">orb</span>] <span class="op">:</span> [])]</span>
+<span id="cb5-449"><a href="#cb5-449" aria-hidden="true" tabindex="-1"></a>  <span class="op">.</span><span class="fu">filter</span>(r <span class="kw">=&gt;</span> learnedShown<span class="op">.</span><span class="fu">includes</span>(r<span class="op">.</span><span class="at">name</span>))</span>
+<span id="cb5-450"><a href="#cb5-450" aria-hidden="true" tabindex="-1"></a>  <span class="op">.</span><span class="fu">flatMap</span>(r <span class="kw">=&gt;</span> r<span class="op">.</span><span class="at">xy</span><span class="op">.</span><span class="fu">map</span>(([x<span class="op">,</span> y]<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> y<span class="op">,</span> i<span class="op">,</span> <span class="dt">name</span><span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>r<span class="op">.</span><span class="at">name</span><span class="sc">}</span><span class="vs">, </span><span class="sc">${</span>(<span class="dv">1000</span> <span class="op">*</span> r<span class="op">.</span><span class="at">ate</span>)<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">0</span>)<span class="sc">}</span><span class="vs"> mm`</span>})))</span>
+<span id="cb5-451"><a href="#cb5-451" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-452"><a href="#cb5-452" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">420</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb5-453"><a href="#cb5-453" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"y (m)"</span>}<span class="op">,</span></span>
+<span id="cb5-454"><a href="#cb5-454" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb5-455"><a href="#cb5-455" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-456"><a href="#cb5-456" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(learnedS<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="fu">map</span>(([x<span class="op">,</span> y]) <span class="kw">=&gt;</span> ({x<span class="op">,</span> y}))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"y"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">1</span>})<span class="op">,</span></span>
+<span id="cb5-457"><a href="#cb5-457" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(learnedRows<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"y"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"name"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"name"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.4</span>})<span class="op">,</span></span>
+<span id="cb5-458"><a href="#cb5-458" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>([learnedS<span class="op">.</span><span class="at">gt</span>[<span class="dv">0</span>]]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">text</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="st">"ground truth start"</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">10</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#191919"</span>})</span>
+<span id="cb5-459"><a href="#cb5-459" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb5-460"><a href="#cb5-460" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-6" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-7" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="461" data-source-offset="-1087"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 460;"><span id="cb6-461"><a href="#cb6-461" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-462"><a href="#cb6-462" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">130</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">100</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"ATE after Sim(3), camera ground truth (mm)"</span>}<span class="op">,</span></span>
+<span id="cb6-463"><a href="#cb6-463" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb6-464"><a href="#cb6-464" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(learnedS<span class="op">.</span><span class="at">runs</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="dv">1000</span> <span class="op">*</span> d<span class="op">.</span><span class="at">ate</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="st">"ours"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#257de0"</span>})<span class="op">,</span></span>
+<span id="cb6-465"><a href="#cb6-465" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(learnedS<span class="op">.</span><span class="at">authors</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="dv">1000</span> <span class="op">*</span> d<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="st">"authors' logs"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span><span class="op">,</span> <span class="dt">symbol</span><span class="op">:</span> <span class="st">"square"</span>})<span class="op">,</span></span>
+<span id="cb6-466"><a href="#cb6-466" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([<span class="dv">1000</span> <span class="op">*</span> learnedS<span class="op">.</span><span class="at">paper</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"4,3"</span>})<span class="op">,</span></span>
+<span id="cb6-467"><a href="#cb6-467" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>([<span class="dv">1000</span> <span class="op">*</span> learnedS<span class="op">.</span><span class="at">paper</span>]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="st">"authors' logs"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="st">"Table 2"</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">12</span>})</span>
+<span id="cb6-468"><a href="#cb6-468" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb6-469"><a href="#cb6-469" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-8" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>Top: the ground truth (black) and the runs ticked above, each after its own Sim(3) alignment; ORB-SLAM3 is the middle stereo-inertial run of chapter 35, rescored here with Sim(3). Bottom: one dot per run, ours and the authors’, with the paper’s value dashed.</p>
+</section>
+<section id="next-to-the-readers-m3-and-orb-slam3" class="level3">
+<h3 class="anchored" data-anchor-id="next-to-the-readers-m3-and-orb-slam3">Next to the reader’s M3 and ORB-SLAM3</h3>
+<div id="tbl-learned-compare" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-compare-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;31.4: ATE in mm. The sensors differ: DPVO sees one camera, M3 and ORB-SLAM3 a stereo pair and an IMU. The alignments differ too, and Sim(3) can only lower a number, because it also removes a scale error.
+</figcaption>
+<div aria-describedby="tbl-learned-compare-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sequence</th>
+<th style="text-align: right;">DPVO, monocular, median (Sim(3), camera ground truth)</th>
+<th style="text-align: right;">M3, stereo-inertial (SE(3))</th>
+<th style="text-align: right;">ORB-SLAM3 stereo-inertial, median (SE(3))</th>
+<th style="text-align: right;">the same ORB-SLAM3 runs, median (Sim(3))</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V2_01</td>
+<td style="text-align: right;"><p>54.7</p></td>
+<td style="text-align: right;"><p>42.4</p></td>
+<td style="text-align: right;"><p>37.4</p></td>
+<td style="text-align: right;"><p>24.5</p></td>
+</tr>
+<tr class="even">
+<td>V2_02</td>
+<td style="text-align: right;"><p>50.0</p></td>
+<td style="text-align: right;"><p>72.3</p></td>
+<td style="text-align: right;"><p>13.9</p></td>
+<td style="text-align: right;"><p>13.2</p></td>
+</tr>
+<tr class="odd">
+<td>V2_03</td>
+<td style="text-align: right;"><p>214.0</p></td>
+<td style="text-align: right;">(not run)</td>
+<td style="text-align: right;"><p>37.1</p></td>
+<td style="text-align: right;"><p>37.0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The three systems do not see the same sensors, so the table orders them on this data only. ORB-SLAM3 with a stereo pair and an IMU is the most accurate on all three sequences, by the widest margin on V2_03, where DPVO’s median is 214.0 mm and ORB-SLAM3’s 37.0 mm. Against the reader’s M3, the authors’ spread decides, as <a href="#sec-learned-dpvo" class="quarto-xref"><span>Section 31.4</span></a> predicted. On V2_01 M3’s 42.4 mm lies below every one of the ten DPVO runs, so M3 is better there; on V2_02 M3’s 72.3 mm lies above four of the five, so DPVO is better there. Sim(3) also removed a free scale from DPVO’s numbers and not from M3’s, and it can only lower a number. So the V2_01 ordering would stand under a common alignment, and the V2_02 ordering might not.</p>
+</section>
+</section>
+<section id="sec-learned-kitti" class="level2 page-columns page-full" data-number="31.5">
+<h2 data-number="31.5" class="anchored" data-anchor-id="sec-learned-kitti"><span class="header-section-number">31.5</span> Outside the training data: KITTI 00</h2>
+<p>KITTI 00 differs from TartanAir in the way that matters for the flow range DPVO was trained on: a car moving about a metre between frames along the optical axis, at 10 Hz, with every second frame skipped, over 3.7 km with no loop closure in the odometry. DPV-SLAM, by DPVO’s authors, reports DPVO’s ATE on KITTI 00 as 113.21 m, against 6.77 m for ORB-SLAM3 with loop closure <span class="citation" data-cites="lipson2024dpvslam"><a href="../../references.html#ref-lipson2024dpvslam" role="doc-biblioref">[76]</a>, pdf p.&nbsp;12</span>. The same table shows the pattern the authors name “the challenge of generalizing across domains”: DROID-SLAM is the best indoors and fails on KITTI, classical systems the reverse <span class="citation" data-cites="lipson2024dpvslam"><a href="../../references.html#ref-lipson2024dpvslam" role="doc-biblioref">[76]</a>, pdf p.&nbsp;12</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>A large ATE does not by itself say why. Two causes predict it. If the network’s flow fails on driving images, the frame-to-frame motion is wrong, and the rotation is wrong with it. If the motion is right and only the scale wanders, the failure is that of every monocular odometry without loop closure, which chapter 10 measured for monocular ORB-SLAM3 on the same sequence (<a href="../10-visual-odometry/index.html#sec-vo-scale" class="quarto-xref"><span>Section 10.5</span></a>). Rotation drift per distance travelled does not depend on scale, so it separates the two. The hypothesis was written before the runs: DPVO’s rotation drift lies within a factor 2 of monocular ORB-SLAM3’s (check K2).</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you run
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Monocular ORB-SLAM3 without loop closure scored 79.1 m on KITTI 00 in chapter 10. Predict DPVO’s ATE, and whether its rotation drift is closer to ORB-SLAM3’s or several times worse.</p>
+</div>
+</div>
+<p>DPVO’s three runs scored 111.8, 111.6, 112.6 m, a median of 111.8 m, within 1 % of DPV-SLAM’s 113.21 m. Even so, the paper’s value lies 0.6 m above our largest run, so K1 fails by the letter of chapter 35’s rule. Three more seeds, run after the failure to find its cause, scored up to 113.4 m, so the paper’s value is a single draw from DPVO’s own spread. The authors’ script runs one trial by default, and a fourth draw falls outside the range of three others half the time (<code>ledger.md</code>, entry 7). K1 stays failed, because it was written for three runs.</p>
+<p>The rotation separates the two causes. DPVO’s rotation drift is 0.27 degrees per 100 m and monocular ORB-SLAM3’s is 0.26, a ratio of 1.01 (K2 passes). The network’s flow keeps working on driving images. What fails is the scale. Over each 200 m stretch, DPVO’s scale relative to its whole run ranges from 0.71 to 8.07, against 0.78 to 3.11 for ORB-SLAM3, and its translation drift is 32.1 % against 21.9 %. This is the known weakness of any monocular odometry without loop closure, worse in DPVO than in ORB-SLAM3 on this sequence. It is not a new failure of learned matching. Loop closure and an IMU are the remedies, and DPV-SLAM adds the first <span class="citation" data-cites="lipson2024dpvslam"><a href="../../references.html#ref-lipson2024dpvslam" role="doc-biblioref">[76]</a>, pdf p.&nbsp;12</span>.</p>
+<div class="no-row-height column-margin column-container"></div><div id="fig-learned-kitti" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-learned-kitti-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/kitti-failure.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;31.2: KITTI 00. Left: the median DPVO run and the median monocular ORB-SLAM3 run of chapter 10, each after its own Sim(3) alignment, over the ground truth seen from above. Right: the scale of each 200 m stretch relative to the run’s global scale; a value of 1 everywhere would mean no scale drift."><img src="figures/kitti-failure.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-learned-kitti-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;31.2: KITTI 00. Left: the median DPVO run and the median monocular ORB-SLAM3 run of chapter 10, each after its own Sim(3) alignment, over the ground truth seen from above. Right: the scale of each 200 m stretch relative to the run’s global scale; a value of 1 everywhere would mean no scale drift.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-learned-dust3r" class="level2 page-columns page-full" data-number="31.6">
+<h2 data-number="31.6" class="anchored" data-anchor-id="sec-learned-dust3r"><span class="header-section-number">31.6</span> Pointmaps: DUSt3R and MASt3R</h2>
+<p>DROID-SLAM and DPVO keep the classical pipeline and learn its inputs. DUSt3R removes most of the pipeline. Given two images and nothing else, not even the intrinsics, one network outputs a pointmap for each image: a 3D point for every pixel, both expressed in the first camera’s frame, with a confidence per pixel <span class="citation" data-cites="carlone2026handbook wang2024dust3r"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;402 to 404, <a href="../../references.html#ref-wang2024dust3r" role="doc-biblioref">[123]</a>, pdf p.&nbsp;4</span>. Poses, intrinsics, depth and matches are read off the pointmaps afterwards; a relative pose, for example, is a Procrustes alignment of two pointmaps or PnP with RANSAC <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;407</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-wang2024dust3r" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[123] </div><div class="csl-right-inline">S. Wang, V. Leroy, Y. Cabon, B. Chidlovskii, and J. Revaud, <span>‘<span>DUSt3R</span>: Geometric <span>3D</span> vision made easy’</span>, in <em>IEEE/CVF conference on computer vision and pattern recognition (CVPR)</em>, 2024.</div>
+</div></div><p>What it assumes is stated in the definitions. Each camera ray hits one 3D point, so transparent surfaces are outside the model <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;403</span>. Nothing in the architecture enforces a camera model or a rigid scene; pointmaps come out geometrically consistent because the training pointmaps were <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;404 to 405</span>. The training set is a mixture of eight datasets, 8.5 million image pairs, indoor and outdoor, synthetic and real <span class="citation" data-cites="wang2024dust3r"><a href="../../references.html#ref-wang2024dust3r" role="doc-biblioref">[123]</a>, pdf p.&nbsp;6</span>, and the regression loss divides each pointmap by its mean distance from the origin, so the output has no metric scale <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;405</span>. For SLAM the network is only a pairwise front end. Many views need a global alignment that is again an optimisation over a graph of pairs, with a pose and a scale per pair <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;407, eq. 13.18</span>, which is chapter 13’s pose graph with a different factor.</p>
+<p>MASt3R adds a head that outputs a dense descriptor per pixel, trained with a loss that rewards only the exactly right correspondence, because DUSt3R’s regressed points gave imprecise matches <span class="citation" data-cites="carlone2026handbook leroy2024mast3r"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;408, <a href="../../references.html#ref-leroy2024mast3r" role="doc-biblioref">[74]</a>, pdf p.&nbsp;4</span>. On the Map-free localisation benchmark it improved the best published VCRE AUC by 30 points <span class="citation" data-cites="leroy2024mast3r"><a href="../../references.html#ref-leroy2024mast3r" role="doc-biblioref">[74]</a>, pdf p.&nbsp;1</span>. Neither paper reports a SLAM trajectory on EuRoC or KITTI, so the course has no number of its own to compare; MASt3R-SLAM and MUSt3R, which do, are described in the Handbook <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;409 to 410</span> and were not read for this chapter.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-leroy2024mast3r" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[74] </div><div class="csl-right-inline">V. Leroy, Y. Cabon, and J. Revaud, <span>‘Grounding image matching in <span>3D</span> with <span>MASt3R</span>’</span>, in <em>European conference on computer vision (ECCV)</em>, 2024.</div>
+</div></div></section>
+<section id="sec-learned-splat" class="level2 page-columns page-full" data-number="31.7">
+<h2 data-number="31.7" class="anchored" data-anchor-id="sec-learned-splat"><span class="header-section-number">31.7</span> Neural fields and Gaussian splatting inside SLAM</h2>
+<p>A neural field or a set of 3D Gaussians is a map that can be rendered into an image and differentiated, so the tracking residual becomes a rendered image minus the observed one. That is the photometric error of <a href="../11-direct-methods/index.html" class="quarto-xref"><span>Chapter 11</span></a> with the map replaced; brightness constancy returns as an assumption, now about the rendered colour.</p>
+<p>3D Gaussian splatting represents a scene as anisotropic Gaussians with opacity and view-dependent colour, projected to the image with the Jacobian of the projection and alpha-blended front to back <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;426, eqs. 14.5 to 14.7</span>. In its original form it starts from the sparse points and camera poses of a structure-from-motion calibration, optimises for minutes (51 minutes for its best quality) and then renders at 30 frames per second or more at 1080p <span class="citation" data-cites="kerbl2023gaussian"><a href="../../references.html#ref-kerbl2023gaussian" role="doc-biblioref">[69]</a>, pdf p.&nbsp;1</span>. The poses are inputs there. Gaussian Splatting SLAM (MonoGS) makes them unknowns: each frame’s pose is found by minimising <span class="math inline">\(\lVert I(\mathcal{G}, T_{CW}) - \bar I \rVert_1\)</span>, the rendered image against the captured one, with Jacobians of the splatting with respect to the camera pose derived on the Lie group <span class="citation" data-cites="matsuki2024gaussian"><a href="../../references.html#ref-matsuki2024gaussian" role="doc-biblioref">[81]</a>, pdf p.&nbsp;4, eqs. 3, 4 and 7</span>. It runs live at 3 frames per second from a monocular camera, on an RTX 4090 with an i9-12900K <span class="citation" data-cites="matsuki2024gaussian"><a href="../../references.html#ref-matsuki2024gaussian" role="doc-biblioref">[81]</a>, pdf pp.&nbsp;1, 6</span>, and its tracking results are on TUM RGB-D and Replica (pdf pp.&nbsp;6 to 7). The Handbook’s summary of the choice of map for neural-field SLAM is a trade between compression, speed and how easily the map can be updated after a loop closure <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;422 to 423</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-kerbl2023gaussian" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[69] </div><div class="csl-right-inline">B. Kerbl, G. Kopanas, T. Leimkühler, and G. Drettakis, <span>‘<span>3D</span> gaussian splatting for real-time radiance field rendering’</span>, <em>ACM Transactions on Graphics</em>, vol. 42, no. 4, 2023.</div>
+</div></div><p>The checklist below applies to these papers as to DPVO. The rendering quality is measured on the frames the map was trained on or near them, the trajectory accuracy on indoor RGB-D benchmarks a few metres across, and the frame rate on a desktop GPU; none of those says what happens on a 3.7 km drive.</p>
+</section>
+<section id="sec-learned-reading" class="level2 page-columns page-full" data-number="31.8">
+<h2 data-number="31.8" class="anchored" data-anchor-id="sec-learned-reading"><span class="header-section-number">31.8</span> Reading a learned-SLAM result</h2>
+<p>The protocol of <a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 34.2</span></a> still applies. A learned system adds questions to it, and DPVO’s paper, read against them, gives this:</p>
+<div id="tbl-learned-reading" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-reading-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;31.5: Questions for a learned SLAM result, applied to DPVO <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a></span>.
+</figcaption>
+<div class="no-row-height column-margin column-container"></div><div aria-describedby="tbl-learned-reading-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>DPVO’s paper and code</th>
+<th>Consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>What was the network trained on, and does any test sequence overlap it?</td>
+<td>TartanAir only, synthetic (pdf p.&nbsp;11); EuRoC and KITTI are not in it</td>
+<td>EuRoC is a fair test of transfer; the training clips’ flow range, 16 to 72 px (pdf p.&nbsp;5), is a property the test data may not share</td>
+</tr>
+<tr class="even">
+<td>Were any settings tuned on the test data?</td>
+<td>the evaluation scripts read the same <code>config/default.yaml</code> for every dataset; EuRoC is run with every other frame skipped (pdf p.&nbsp;7)</td>
+<td>the stride is a free choice, and it doubles the flow per frame</td>
+</tr>
+<tr class="odd">
+<td>How many runs, and what is reported?</td>
+<td>median of 5 (pdf p.&nbsp;6); the five values only in the repository’s logs</td>
+<td>a reader of the paper alone cannot see a spread of 151, 165, 211, 213, 226 mm on V2_03</td>
+</tr>
+<tr class="even">
+<td>What hardware, and what else ran on it?</td>
+<td>RTX-3090, 60 frames per second (pdf p.&nbsp;2)</td>
+<td>here 28 frames per second on a shared laptop GPU; the accuracy is in <a href="#tbl-learned-dpvo" class="quarto-xref">Table&nbsp;<span>31.3</span></a></td>
+</tr>
+<tr class="odd">
+<td>Which software stack?</td>
+<td>PyTorch with CUDA extensions; versions in the repository’s environment file</td>
+<td>this chapter needed a forced-include header and a stand-in module to build on torch 2.12</td>
+</tr>
+<tr class="even">
+<td>Where does it fail?</td>
+<td>the paper reports no failure on its four benchmarks; the follow-up reports KITTI <span class="citation" data-cites="lipson2024dpvslam"><a href="../../references.html#ref-lipson2024dpvslam" role="doc-biblioref">[76]</a>, pdf p.&nbsp;12</span></td>
+<td>the failure is in a different paper, with a different evaluation</td>
+</tr>
+<tr class="odd">
+<td>Is its uncertainty usable?</td>
+<td>not evaluated</td>
+<td>the owner’s study: about 4 times overconfident in variance in nominal conditions, much worse under photometric change <span class="citation" data-cites="learnedvo2026"><a href="../../references.html#ref-learnedvo2026" role="doc-biblioref">[72]</a>, REPORT_STAGE_A</span></td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"></div></div>
+</figure>
+</div>
+</section>
+<section id="sec-learned-disagree" class="level2" data-number="31.9">
+<h2 data-number="31.9" class="anchored" data-anchor-id="sec-learned-disagree"><span class="header-section-number">31.9</span> When your numbers disagree</h2>
+<p>A learned system adds two layers in which a disagreement can hide, the software stack and the training distribution, to the scorer and data of chapters 02 and 35. The method stays the same: separate the causes with the cheapest test that can tell them apart, and write the rule before the test.</p>
+<p>A gradient check fails by a large factor where it should be exact (G3(a)). Before suspecting the derivative, print the size of what the error is divided by. Here the finite-difference gradient was 1.2e-26, because the upper loss was at its minimum; the test of the method is the same comparison on a loss whose gradient is not zero (P-G3).</p>
+<p>An implicit gradient is off by a few percent while the unrolled one is exact. Compare <span class="math inline">\(J^\top W J\)</span> with the autograd Hessian at the solution. A difference of the order of residual over curvature is the term Gauss-Newton drops (<a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a>), and it vanishes on noise-free data; a larger one is a bug in <span class="math inline">\(\partial g / \partial \theta\)</span>.</p>
+<p>A truncated unroll converges more slowly than expected. Compute <span class="math inline">\(\rho\)</span> of <a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a>; if the measured ratio between successive errors differs from <span class="math inline">\(\rho\)</span>, the unroll is not starting at the solution, and the second error source of <a href="#sec-learned-trunc" class="quarto-xref"><span>Section 31.2.3</span></a> is present.</p>
+<p>The authors’ code does not build or import. Read the first error, not the last: here 4 compile errors traced to one removed overload in torch, and a missing Eigen to one directory the build script expected. Check the inherited environment with a single import before trusting a “set up” claim (<code>ledger.md</code>, entry 1), and keep every workaround outside the authors’ tree, so that the reproduction check also tests the workaround.</p>
+<p>Warnings appear in every run. Test what each one says about the computation: the autocast warning is a deprecated name, and the same call still returns float16 in torch 2.12 (<code>ledger.md</code>, entry 3).</p>
+<p>A run differs from the paper. First decide with the authors’ own runs whether the spread can resolve the difference (A1), then apply the pre-registered rule. When the authors publish their per-run values, as DPVO’s repository does, compare ranges, not only medians.</p>
+<p>A reproduction is worse by roughly the same few centimetres on the accurate sequences and agrees on the inaccurate one. An offset that matters only where the errors are small points to the reference, not the method. Compare one row of the authors’ ground-truth file with the dataset’s own file before scoring anything. Here the rows were the body moved to the camera, and the course scorer had been given the body (GT1, P-GT1).</p>
+<p>A learned system fails on a new dataset. Separate “the network’s measurement fails” from “the estimator’s known weakness appears” with a quantity only one of them moves. On KITTI that quantity was rotation drift per distance, which scale drift leaves alone (K2).</p>
+</section>
+<section id="sec-learned-stops" class="level2 page-columns page-full" data-number="31.10">
+<h2 data-number="31.10" class="anchored" data-anchor-id="sec-learned-stops"><span class="header-section-number">31.10</span> Where this stops</h2>
+<p>The assumption that breaks first is that the test images resemble the training images, and nothing inside the network reports when it stops holding: the confidences DPVO uses as weights are themselves outputs of the same network, and the owner’s study found them overconfident by a factor that grew from about 4 to more than 20 as the visual condition moved away from nominal <span class="citation" data-cites="learnedvo2026"><a href="../../references.html#ref-learnedvo2026" role="doc-biblioref">[72]</a>, REPORT_STAGE_A</span>. Chapter 32 tests a covariance against ground truth with NEES, which is the tool for checking a learned weight as much as a hand-set one, and chapter 13’s factor graphs are where an IMU or loop closures bound the drift that <a href="#sec-learned-kitti" class="quarto-xref"><span>Section 31.5</span></a> measured. The closest source read for this chapter is the Handbook’s chapter on differentiable optimisation, which presents unrolled, truncated and implicit differentiation side by side <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;120 to 124</span>. This chapter checks each against finite differences on one problem, derives the rate at which a truncated unroll from a detached solution approaches the implicit gradient (<a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a>), and re-runs DPVO under the course’s scorer against the authors’ own logged runs.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-learnedvo2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[72] </div><div class="csl-right-inline"><span>‘Learned-vo-uncertainty: A pre-registered study of <span>DPVO</span>’s own pose uncertainty under visual shift’</span>. course owner’s study, &nbsp;/project/learned-vo-uncertainty (SUMMARY.md, REPORT_STAGE_A.md), 2026.</div>
+</div><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[20] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
+</div></div></section>
+<section id="sec-learned-lab" class="level2 page-columns page-full" data-number="31.11">
+<h2 data-number="31.11" class="anchored" data-anchor-id="sec-learned-lab"><span class="header-section-number">31.11</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a<span class="kw">;</span> <span class="bu">source</span> .venv/bin/activate</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">DPVO_PYTHON</span><span class="op">=</span>~/.venv/bin/python   <span class="co"># a Python with torch and DPVO's extensions; compat/README.txt</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">DPVO_PYTHONPATH</span><span class="op">=</span><span class="va">$SLAM_EXTRA</span>/dpvo/runs/ch31/build:<span class="va">$PWD</span>/chapters/31-learned-slam/compat</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--seqs</span> V2_01_easy <span class="at">--smoke</span>   <span class="co"># 10 runs of V2_01</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 5 <span class="at">--seqs</span> kitti_00 <span class="at">--smoke</span>      <span class="co"># first 400 KITTI images</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/validate.py <span class="at">--smoke</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--same-seed</span> 2 <span class="at">--seqs</span> V2_01_easy</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 5 <span class="at">--seqs</span> V2_02_medium V2_03_difficult</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 3 <span class="at">--seqs</span> kitti_00</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/validate.py</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_learned.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The DPVO runs take most of the time (28 min for the 25 runs here, on a GPU shared with two other jobs); <code>validate.py</code> only scores them and runs the gradient checks, 0.1 min here. Status: open failed checks: G3, P-GT1, GT1, E1, R-V2_01, R-V2_02, K1.</p>
+<p>Every check was written in <code>validate.py</code> before its first run, except those marked post hoc, which were added after a failure and do not replace it.</p>
+<div id="tbl-learned-checks" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;31.6: Checks of the chapter 31 lab and their outcomes in the full run.
+</figcaption>
+<div aria-describedby="tbl-learned-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>What is compared</th>
+<th>Independent answer</th>
+<th>Threshold</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>H1</td>
+<td><span class="math inline">\(x^*\)</span>, <span class="math inline">\(dx^*/dw\)</span>, <span class="math inline">\(dx^*/dy\)</span> of the weighted mean</td>
+<td>the hand calculation of <a href="#sec-learned-hand" class="quarto-xref"><span>Section 31.2.1</span></a></td>
+<td><span class="math inline">\(10^{-12}\)</span></td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>G1</td>
+<td>unrolled gradient, 30 steps</td>
+<td>central finite differences of the solve</td>
+<td><span class="math inline">\(10^{-6}\)</span> relative</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>G2</td>
+<td>implicit gradient, full Hessian</td>
+<td>finite differences</td>
+<td><span class="math inline">\(10^{-6}\)</span> relative</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>G3</td>
+<td>implicit gradient with <span class="math inline">\(J^\top W J\)</span></td>
+<td>finite differences: (a) noise-free, (b) noisy</td>
+<td>(a) <span class="math inline">\(10^{-8}\)</span>; (b) more than 100 × G2</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="odd">
+<td>P-G3 (post hoc)</td>
+<td>as G3(a) with <span class="math inline">\(U_2 = c^\top x\)</span></td>
+<td>finite differences</td>
+<td><span class="math inline">\(10^{-8}\)</span></td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>G4</td>
+<td>truncated unroll from the detached solution, <span class="math inline">\(K = 1\)</span> to 6</td>
+<td><a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a></td>
+<td><span class="math inline">\(10^{-9}\)</span> relative</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>M1</td>
+<td>peak GPU memory against <span class="math inline">\(K\)</span></td>
+<td>linear growth; implicit below <span class="math inline">\(K = 2\)</span></td>
+<td><span class="math inline">\(R^2 &gt; 0.99\)</span></td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>S1</td>
+<td><code>torch_scatter</code> stand-in</td>
+<td>Python loops</td>
+<td><span class="math inline">\(10^{-12}\)</span></td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>A1</td>
+<td>authors’ 5 runs per sequence</td>
+<td>their own median</td>
+<td>within 1.5 ×</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="even">
+<td>F1</td>
+<td>every run’s file</td>
+<td>frames processed, their timestamps</td>
+<td>exact, finite</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>GT1</td>
+<td>DPVO’s ground-truth files</td>
+<td>EuRoC <code>state_groundtruth_estimate0</code></td>
+<td><span class="math inline">\(10^{-9}\)</span></td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="even">
+<td>E1</td>
+<td>Sim(3) ATE of every EuRoC run</td>
+<td>evo 1.38 on the authors’ ground-truth file</td>
+<td><span class="math inline">\(10^{-6}\)</span> m, same pairs</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="odd">
+<td>P-GT1 (post hoc)</td>
+<td>DPVO’s ground-truth files</td>
+<td>EuRoC’s body poses moved to the camera, <span class="math inline">\(T_{WB}T_{BC}\)</span></td>
+<td><span class="math inline">\(10^{-6}\)</span> m, stamps 1 µs</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="even">
+<td>P-E1 (post hoc)</td>
+<td>as E1, slamkit given the camera’s ground truth</td>
+<td>evo 1.38</td>
+<td><span class="math inline">\(10^{-6}\)</span> m</td>
+<td><p>pass</p></td>
+</tr>
+<tr class="odd">
+<td>R</td>
+<td>median and range per sequence, body ground truth</td>
+<td>Table 2 <span class="citation" data-cites="teed2023dpvo"><a href="../../references.html#ref-teed2023dpvo" role="doc-biblioref">[116]</a>, pdf p.&nbsp;7</span></td>
+<td>inside range, factor 1.5</td>
+<td><a href="#tbl-learned-dpvo" class="quarto-xref">Table&nbsp;<span>31.3</span></a></td>
+</tr>
+<tr class="even">
+<td>P-R (post hoc)</td>
+<td>as R, camera ground truth</td>
+<td>Table 2</td>
+<td>inside range, factor 1.5</td>
+<td><a href="#tbl-learned-dpvo" class="quarto-xref">Table&nbsp;<span>31.3</span></a></td>
+</tr>
+<tr class="odd">
+<td>K1</td>
+<td>KITTI 00, 3 runs</td>
+<td>DPV-SLAM Table 2(b) <span class="citation" data-cites="lipson2024dpvslam"><a href="../../references.html#ref-lipson2024dpvslam" role="doc-biblioref">[76]</a>, pdf p.&nbsp;12</span></td>
+<td>inside range, factor 1.5</td>
+<td><p>FAIL</p></td>
+</tr>
+<tr class="even">
+<td>K2</td>
+<td>KITTI 00 rotation drift</td>
+<td>monocular ORB-SLAM3, chapter 10’s runs</td>
+<td>within 2 ×</td>
+<td><p>pass</p></td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-teed2023dpvo" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[116] </div><div class="csl-right-inline">Z. Teed, L. Lipson, and J. Deng, <span>‘Deep patch visual odometry’</span>, in <em>Advances in neural information processing systems (NeurIPS)</em>, 2023.</div>
+</div><div id="ref-lipson2024dpvslam" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[76] </div><div class="csl-right-inline">L. Lipson, Z. Teed, and J. Deng, <span>‘Deep patch visual <span>SLAM</span>’</span>, in <em>European conference on computer vision (ECCV)</em>, 2024.</div>
+</div></div></div>
+</figure>
+</div>
+<p>The smoke run (ten V2_01 runs and the first 400 KITTI images) failed G3, GT1, E1 and R on V2_01. A test found each cause before the full run (<code>ledger.md</code>, entries 2 and 5); the checks were not changed.</p>
+<section id="your-turn-exercise.py" class="level3">
+<h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
+<p><code>exercise.py</code> holds the range problem of <a href="#sec-learned-range" class="quarto-xref"><span>Section 31.2.2</span></a> and one function to write, <code>implicit_grad_range</code>: the implicit gradient of <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a> with every derivative written out by hand, no autograd. The hint in the function lists <span class="math inline">\(u_i\)</span>, <span class="math inline">\(\nabla^2 r_i\)</span>, <span class="math inline">\(\partial g / \partial z_i\)</span> and <span class="math inline">\(\partial g / \partial w_i\)</span>. Run it and it prints your twelve numbers beside finite differences of the solve, then beside the book’s. If yours differ from both by about 2.0 %, you used <span class="math inline">\(J^\top W J\)</span> instead of the full Hessian; if every sign is flipped, look at the minus sign in <span class="math inline">\(dU/d\theta = -q^\top \partial g / \partial \theta\)</span>.</p>
+</section>
+</section>
+<section id="exercises" class="level2 page-columns page-full" data-number="31.12">
+<h2 data-number="31.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">31.12</span> Exercises</h2>
+<ol type="1">
+<li>Before running anything: with the residuals of <a href="#sec-learned-range" class="quarto-xref"><span>Section 31.2.2</span></a> halved, by what factor does the Gauss-Newton-Hessian gradient error change, and how many truncated steps does <a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a> then need to reach <span class="math inline">\(10^{-8}\)</span>? Check with <code>validate.py</code>’s problem and <code>SIGMA = 0.15</code></li>
+<li>Make the weighted mean of <a href="#sec-learned-hand" class="quarto-xref"><span>Section 31.2.1</span></a> nonlinear by measuring <span class="math inline">\(y_i = x^2\)</span>. Derive <span class="math inline">\(dx^*/dw\)</span> by hand from <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a>, then with <code>learned.implicit_grad</code>, then with <span class="math inline">\(J^\top W J\)</span>. Which of the three agree, and why?</li>
+<li>The rows of <a href="#tbl-learned-mapping" class="quarto-xref">Table&nbsp;<span>31.1</span></a> say DPVO’s depth block is scalar. Count the unknowns and the size of the reduced camera system for one DPVO update with 10 frames and 96 patches per frame, and compare with chapter 12’s window of <a href="../12-bundle-adjustment/index.html#fig-ba-arrow" class="quarto-xref">Figure&nbsp;<span>12.1</span></a></li>
+<li>In <a href="#tbl-learned-dpvo" class="quarto-xref">Table&nbsp;<span>31.3</span></a> a run scores higher against the body’s ground truth than against the camera’s, by a median of 17.0 mm on V2_01, less than the lever-arm floor of 52.2 mm. ATEs are root-mean-square errors; explain why two error sources do not add, and predict the body-ground-truth ATE from the camera ATE and the floor. Check your formula on all three sequences</li>
+<li>Run DPVO on V2_01 with stride 1 instead of 2 (<code>STRIDE</code> in <code>run_dpvo.py</code>). The frame-to-frame flow halves. Predict from DPVO’s training flow range whether the ATE improves or worsens, then measure five runs</li>
+<li>Apply <a href="#tbl-learned-reading" class="quarto-xref">Table&nbsp;<span>31.5</span></a> to MonoGS <span class="citation" data-cites="matsuki2024gaussian"><a href="../../references.html#ref-matsuki2024gaussian" role="doc-biblioref">[81]</a></span>: what was it trained or tuned on, how many runs, which hardware, and where does it say it fails?</li>
+</ol>
+
+
+<div class="no-row-height column-margin column-container"><div id="ref-matsuki2024gaussian" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[81] </div><div class="csl-right-inline">H. Matsuki, R. Murai, P. H. J. Kelly, and A. J. Davison, <span>‘Gaussian splatting <span>SLAM</span>’</span>, in <em>IEEE/CVF conference on computer vision and pattern recognition (CVPR)</em>, 2024.</div>
+</div></div>
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var head = document.querySelector(".cb-head");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    contents.appendChild(list);
+    var first = main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InRyYWogPSBGaWxlQXR0YWNobWVudChcImRhdGEvZHB2by10cmFqZWN0b3JpZXMuanNvblwiKS5qc29uKClcbnZpZXdvZiBsZWFybmVkU2VxID0gSW5wdXRzLnNlbGVjdCh0cmFqLnNlcXMubWFwKGQgPT4gZC5zZXEpLCB7bGFiZWw6IFwic2VxdWVuY2VcIn0pXG5sZWFybmVkUyA9IHRyYWouc2Vxcy5maW5kKGQgPT4gZC5zZXEgPT09IGxlYXJuZWRTZXEpXG5sZWFybmVkTmFtZXMgPSBbLi4ubGVhcm5lZFMucnVucy5tYXAociA9PiByLm5hbWUpLCAuLi4obGVhcm5lZFMub3JiID8gW2xlYXJuZWRTLm9yYi5uYW1lXSA6IFtdKV1cbnZpZXdvZiBsZWFybmVkU2hvd24gPSBJbnB1dHMuY2hlY2tib3gobGVhcm5lZE5hbWVzLCB7bGFiZWw6IFwic2hvd1wiLCB2YWx1ZTogW2xlYXJuZWROYW1lc1swXV19KVxubGVhcm5lZFJvd3MgPSBbLi4ubGVhcm5lZFMucnVucywgLi4uKGxlYXJuZWRTLm9yYiA/IFtsZWFybmVkUy5vcmJdIDogW10pXVxuICAuZmlsdGVyKHIgPT4gbGVhcm5lZFNob3duLmluY2x1ZGVzKHIubmFtZSkpXG4gIC5mbGF0TWFwKHIgPT4gci54eS5tYXAoKFt4LCB5XSwgaSkgPT4gKHt4LCB5LCBpLCBuYW1lOiBgJHtyLm5hbWV9LCAkeygxMDAwICogci5hdGUpLnRvRml4ZWQoMCl9IG1tYH0pKSlcblBsb3QucGxvdCh7XG4gIHdpZHRoOiA2NDAsIGhlaWdodDogNDIwLCBhc3BlY3RSYXRpbzogMSwgZ3JpZDogdHJ1ZSxcbiAgeDoge2xhYmVsOiBcInggKG0pXCJ9LCB5OiB7bGFiZWw6IFwieSAobSlcIn0sXG4gIGNvbG9yOiB7bGVnZW5kOiB0cnVlfSxcbiAgbWFya3M6IFtcbiAgICBQbG90LmxpbmUobGVhcm5lZFMuZ3QubWFwKChbeCwgeV0pID0+ICh7eCwgeX0pKSwge3g6IFwieFwiLCB5OiBcInlcIiwgc3Ryb2tlOiBcIiMxOTE5MTlcIiwgc3Ryb2tlV2lkdGg6IDF9KSxcbiAgICBQbG90LmxpbmUobGVhcm5lZFJvd3MsIHt4OiBcInhcIiwgeTogXCJ5XCIsIHo6IFwibmFtZVwiLCBzdHJva2U6IFwibmFtZVwiLCBzdHJva2VXaWR0aDogMS40fSksXG4gICAgUGxvdC50ZXh0KFtsZWFybmVkUy5ndFswXV0sIHt4OiBkID0+IGRbMF0sIHk6IGQgPT4gZFsxXSwgdGV4dDogKCkgPT4gXCJncm91bmQgdHJ1dGggc3RhcnRcIiwgZHk6IC0xMCwgZmlsbDogXCIjMTkxOTE5XCJ9KVxuICBdXG59KVxuUGxvdC5wbG90KHtcbiAgd2lkdGg6IDY0MCwgaGVpZ2h0OiAxMzAsIG1hcmdpbkxlZnQ6IDEwMCwgeDoge2xhYmVsOiBcIkFURSBhZnRlciBTaW0oMyksIGNhbWVyYSBncm91bmQgdHJ1dGggKG1tKVwifSxcbiAgbWFya3M6IFtcbiAgICBQbG90LmRvdChsZWFybmVkUy5ydW5zLCB7eDogZCA9PiAxMDAwICogZC5hdGUsIHk6ICgpID0+IFwib3Vyc1wiLCByOiA0LCBmaWxsOiBcIiMyNTdkZTBcIn0pLFxuICAgIFBsb3QuZG90KGxlYXJuZWRTLmF1dGhvcnMsIHt4OiBkID0+IDEwMDAgKiBkLCB5OiAoKSA9PiBcImF1dGhvcnMnIGxvZ3NcIiwgcjogNCwgc3Ryb2tlOiBcIiNmNDcyMzBcIiwgc3ltYm9sOiBcInNxdWFyZVwifSksXG4gICAgUGxvdC5ydWxlWChbMTAwMCAqIGxlYXJuZWRTLnBhcGVyXSwge3N0cm9rZTogXCIjMTkxOTE5XCIsIHN0cm9rZURhc2hhcnJheTogXCI0LDNcIn0pLFxuICAgIFBsb3QudGV4dChbMTAwMCAqIGxlYXJuZWRTLnBhcGVyXSwge3g6IGQgPT4gZCwgeTogKCkgPT4gXCJhdXRob3JzJyBsb2dzXCIsIHRleHQ6ICgpID0+IFwiVGFibGUgMlwiLCBkeTogLTEyfSlcbiAgXVxufSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnbGVhcm5lZFNlcScpIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0UXVpZXQiLCJzb3VyY2UiOiJzaGlueUlucHV0KCdsZWFybmVkU2hvd24nKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/31-learned-slam";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/30-semantic-maps/index.html" class="pagination-link" aria-label="Semantic maps and spatial AI">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Semantic maps and spatial AI</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/32-consistency/index.html" class="pagination-link" aria-label="Consistency and uncertainty">
+        <span class="nav-page-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Consistency and uncertainty</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>SLAM from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/31-learned-slam/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/31-learned-slam/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
+</div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>
