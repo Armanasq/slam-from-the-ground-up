@@ -1369,6 +1369,85 @@ are wall-clock.
   diagnosis; no commits. Earliest detectable: before the first full run (A3 already at the smoke run)
 - Status: open, for review by the course owner
 
+### Chapter 17 (real-time)
+
+# Chapter 17 ledger
+
+One entry per failed check or finding. Status stays open until the course owner closes it. No commits were made; hours
+are wall-clock.
+
+## Smoke finding 1: the batch slows a configuration by 1.66 (design change before the full run)
+
+- Found: first smoke run, 2026-12-19, which passed every check. The sweep ran its seven configurations in parallel
+  processes (one BLAS and OpenCV thread each, 32 cores, load average 4.9 when it started and 7.9 at its end); the
+  base configuration took 106.6 ms per frame there and 64.4 ms in the profile run alone over the same 200 frames
+- Test that separated the causes: none beyond the ratio itself; the second smoke run, with the same batch, gave a
+  ratio of 1.02, so the slowdown depends on what else the machine runs at the time
+- Change: the budget is judged on times measured alone, one configuration at a time, on frames 0 to 599; the batch
+  gives only accuracy. The virtual-time runs moved out of the batch; the replays went from 1000 to 600 frames to keep
+  the run near 20 min. No check or threshold changed. Recorded in validate.py's docstring
+- Hours: 0.1. Detectable at: writing the sweep, by timing one configuration alone and in a batch first
+- Status: open
+
+## Smoke finding 2: the queue model's prediction from the profile missed the replay's drops
+
+- Found: first smoke run. From the profile's service times the model predicted 4 drops at KITTI's rate over frames 0
+  to 149; the real replay dropped 13
+- Test that found the cause: check D2, the same model fed the replay's own send and service times, reproduced the 13
+  dropped frames exactly (0 frames differ). The replay's mean service time was 75.8 ms against 64.4 ms in the profile
+- Cause: the service times, not the queue rule. Why they changed (the load average rose from 1.5 to 4.1; the replay
+  also reads images in a second thread of the same process) was not separated by a test
+- Full run: the direction reversed (prediction 95 drops at speed 1 from the profile at load up to 12, replay 30 at load 6.7); D2 again reproduced the replay's drops exactly from its own times
+- Status: open (a finding; the chapter shows it in the replay section)
+
+## Cut: two real threads for tracking and local mapping
+
+- The `ThreadedSLAM` class left by the earlier attempt ran chapter 16's system in two Python threads sharing the map
+  under one lock, swapping the tracker's fields in and out around the mapper's work. A scratch probe on KITTI 00 frames
+  0 to 59 ran without error (ATE 0.45 m against 0.41 m sequential, 7 keyframes against 18), but no test could
+  separate the staleness that threads cause from a race in the field swapping, and its keyframes depended on thread
+  timing. It was replaced by `TwoThreadModel`, a deterministic virtual-time model whose schedule has an exact check
+  (T1). Hours: 0.2
+- Status: open, for review by the course owner
+
+## D3: dropped frames are silent (full run)
+
+- Found: full run, 2026-12-19. At speed 3 (KITTI 00 frames 0 to 599, keep-last depth 1) 197 of 600 frames (32.8 %)
+  were dropped. D3 asked the ATE of the poses read one per frame to be at least 5 times the ATE with the poses placed
+  at their own frames; it was 37.2 m against 16.94 m (2.2 times). The run of the same frames with nothing dropped had
+  0.99 m. FAIL. The smoke run did not evaluate D3 (declared full-run only)
+- Test that found the cause (scratch diag_d3.py): the system without threads on fixed frame sets of frames 0 to 599
+  that drop one frame in three, in gaps of 1, 3 and 8 frames (keep 2g, drop g): ATE 1.66, 3.82 and 5.37 m; tracking
+  lost on 1, 2 and 4 frames; the worst step of the gap-8 run (8.8 m) follows a gap of 8. The replay had gaps of up to 8
+- Cause: D3's premise was wrong. The drops do not only misplace poses in the bookkeeping; gaps of several frames break
+  the constant-velocity prediction, tracking is lost and relocalised, and the trajectory itself degrades. The check
+  and its threshold are not changed
+- Hours: 0.3. Detectable at: writing the check, since chapter 16 (ledger F1, section sec-sys-loss) had already shown
+  that 15 missing frames lose tracking; a gap-length run before the replay would have measured it
+- Status: open
+
+## Finding: chapter 16's 271 ms per frame against this chapter's 102 ms, cause not isolated
+
+- Chapter 16 ran 13 configurations at once without limiting BLAS threads; this chapter ran one process with one
+  thread per library. The separating test (scratch blas.py, KITTI 00 frames 0 to 199 alone, twice per setting, load
+  average 15 to 19) gave 194 and 82 ms per frame with one BLAS thread and 130 and 89 ms with the default 32. The spread
+  between repeats exceeded the difference between settings, so the cause is not isolated on this machine at that load
+- Status: open
+
+## Finding: the full run took 31 min against a target of about 20
+
+- The machine's load average rose from 4.7 to 12 during the profile (9 min alone) and reached 18 during the parallel
+  accuracy runs, from jobs outside this lab. Every timing in results.json is stored with its load average (`loads`)
+- Status: open
+
+## Penalty (answerability): D3's premise was set without measuring the effect of gap length
+
+- The answerability rule asks for the expected effect against the instrument before a check is built. D3 assumed the
+  tracker bridges the gaps a keep-last queue makes; chapter 16's ledger already held the evidence that it may not.
+  Spent on it: the full run's replays (about 2.5 min of compute) and 0.3 h of diagnosis; no commits. Earliest
+  detectable: before the first smoke run
+- Status: open, for review by the course owner
+
 ### Chapter 18 (imu)
 
 # Chapter 18 ledger
@@ -2060,6 +2139,254 @@ One entry per failed check. Status stays open until the course owner closes it.
 - Second test: also give it the true height (vertical RMS error 1.63 m against 0.05 m for dead reckoning). IoU 0.300,
   Chamfer 0.333 m, in line with dead reckoning (0.295, 0.400 m). The chapter text states this result
 - Both are diagnostics in `validate.py`, not pass/fail checks
+
+### Chapter 29 (dynamic-lifelong)
+
+# Chapter 29 ledger
+
+One entry per failed check. Status stays open until the course owner closes it.
+
+## D2: depth, intrinsics and ground truth, nearest-neighbour distance 1 s apart
+
+- Found: first smoke run, 2026-12-19 (first 200 frames of each sequence). Worst per-pair median nearest-neighbour
+  distance 19.2 mm (sitting_static), 26.7 mm (walking_static), 126.5 mm (walking_xyz), 420.7 mm (walking_halfsphere)
+  against a bound of 20 mm
+- Tests that found the cause (scratch scripts ch29-d2diag*.py, no chapter code beyond the reader):
+  1. the same statistic between a frame and itself resampled 2 px off: 13 to 15 mm. The sampling (every 4th pixel,
+     depth noise of 1 to 2.5 cm at 2 to 3 m) puts the floor of the statistic at the bound
+  2. consecutive frames (1/30 s apart) give 8 to 27 mm, so the large values are not drift of the ground truth over 1 s
+  3. scoring only points that land where the earlier frame has a background depth reading (a z-buffer comparison,
+     DynaSLAM's depth difference without its threshold): with the ground-truth poses the worst per-pair median is
+     19 to 40 mm on the full sequences, with the identity 66 to 340 mm. The poses explain the geometry
+  4. the worst pairs (walking_static frames 381 and 411, walking_halfsphere 220 and 250, images inspected) have a person
+     covering 22 to 39 % of the image, a chair moved by the people, and background seen in one frame and occluded in
+     the other
+- Cause: the check's statistic compared everything one frame saw with everything the other saw. Unshared content
+  (occluded background, moved chairs) and the sampling floor dominate its median; the bound sat at that floor. The
+  ground truth, K and the depth scale agree with each other to the depth noise (test 3)
+- Hours: about 0.7 h. Detectable at: the first smoke run (no commits)
+- Status: open
+
+## D2b (post hoc): depth difference where both frames saw background
+
+- Found: second smoke run, 2026-12-19. walking_halfsphere worst per-pair median 53 mm, walking_xyz 43 mm, against
+  50 mm. The threshold was chosen after the full-sequence diagnostic of D2 had shown a worst value of 40 mm, so a pass
+  of D2b on the full run is not independent evidence; the smoke pairs (frames 0 to 199) are different ones
+- Test that found the cause: ground truth interpolated (slerp) and shifted in time by -40 to +40 ms for the smoke pairs
+  of walking_halfsphere. The two worst pairs (frames 75/105 and 93/123, 4 and 17 deg of rotation) fall from 54 and
+  47 mm to 24 and 28 mm with a -20 ms shift; other pairs change little or rise. Sturm et al. report that the depth
+  images arrive about 20 ms after the colour images and that the time stamps were left as recorded (pdf p. 6)
+- Cause: during fast rotation a depth image and the pose at the colour image's time stamp differ by tens of
+  milliseconds of motion; one shift does not fit every pair, so the offset is not constant
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## X1: two sessions in one motion-capture frame
+
+- Found: second smoke run, 2026-12-19: ICP correction 3.44 cm and 1.13 deg between sitting_static and walking_static
+  (every 30th frame) against 2 cm and 1 deg
+- Test that found the cause: the same ICP between the two halves of one session, the control: 0.76 cm, 0.18 deg
+  (sitting_static) and 1.39 cm, 0.65 deg (walking_static, where people move chairs). Between the sessions, every 10th
+  frame: 2.22 cm, 1.23 deg (fitness 0.65), and 2.36 cm, 1.14 deg with a coarse-to-fine schedule from 0.2 m, so the
+  correspondence distance does not limit it
+- Cause: the two recordings' ground truths are offset by about 1.2 deg and 2 cm, which neither session shows against
+  itself. Whether the motion capture was recalibrated or the static scene itself moved between recordings cannot be
+  told from these data
+- Effect on the chapter: the change detection moves the second session by the ICP correction before differencing
+  (the Handbook's advice to register sessions before comparing them, pdf p. 454)
+- Full run: 2.23 cm and 1.238 deg, fitness 0.65; X1 fails again for the same cause
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## X2: differencing an unchanged scene
+
+- Found: second smoke run, 2026-12-19: 629 clustered changed voxels against 1597 persistent (bound 1 %)
+- Test that found the cause: (a) distance of every clustered changed voxel to the nearest persistent voxel: 85 % (smoke)
+  and 92 % (every 10th frame) lie within one voxel, 100 % within two; (b) the same differencing with three crossing
+  beams (log-odds at most -1.2) required as evidence of absence: 0 clustered changed voxels (every 30th frame), 62
+  (every 10th)
+- Cause: a single beam passing through a voxel was taken as evidence that it is empty. With 5 cm voxels and depth noise
+  of 1 to 2.5 cm, surfaces thicken and thin by a voxel between the two halves, and grazing beams carve surface voxels;
+  every "change" sits on a surface. Requiring three beams removes most of it
+- Effect on the chapter: the two-session demonstration requires three crossing beams (difference(..., l_free=-1.2));
+  X2 is reported as failed with the one-beam rule it was written for
+- Full run (every 10th frame): 309 clustered changed voxels against 2970 persistent, 100 % of them within two voxels
+  of a persistent one; with three beams 62 (2.1 %), still above the 1 % bound, so even the corrected rule does not
+  pass the check as written
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## E1: slamkit.eval against TUM's evaluate_rpe.py
+
+- Found: full run, 2026-12-19. ATE equal to 0.000 mm on every sequence; RPE over 30 frames differs by up to 2.25 %
+  (walking_halfsphere 156.63 mm against TUM's 153.18 mm), bound 2 %. The smoke run passed (stretches of 200 frames)
+- Test that found the cause: the same pairs recomputed by hand in both composition orders. TUM's script forms the
+  error as ominus(ominus(Q_j, Q_i), ominus(P_j, P_i)) with ominus(a, b) = inv(a) b, i.e. (P_i^-1 P_j)^-1 (Q_i^-1 Q_j)
+  read from the estimate's side; Sturm et al.'s eq. (1) (pdf p. 6) is (Q_i^-1 Q_j)^-1 (P_i^-1 P_j). In TUM's order:
+  152.99 mm against the script's 153.18 mm; in the paper's order: 156.52 mm against slamkit's 156.63 mm. The pairing
+  of frames is the same in both (the residual 0.1 to 0.2 mm is TUM's time-stamp matching)
+- Cause: the two definitions differ in which frame the relative error is expressed in; the translation of the error
+  then differs when the rotation error is large (walking_halfsphere rotates fastest). slamkit follows the paper; no bug
+  on either side, but "TUM's RPE" is not one number
+- Hours: about 0.3 h. Detectable at: the full run (the smoke stretches rotate less)
+- Status: open
+
+## F2: the error follows the people (walking_static)
+
+- Found: full run, 2026-12-19. Median 30-frame RPE 2.42 cm over 199 windows with at least 20 % person against 2.45 cm
+  over 145 windows with less than 5 %; the check wanted a factor 2. In the smoke run it was untestable (no window
+  under 5 %)
+- Test that found the cause (scratch ch29-f2diag.py): the upper tail of the same two groups. 90th percentile 21.1 cm
+  against 4.1 cm, 95th 22.7 against 5.0 cm. The error is one episode, a plateau of 20 to 35 cm between about 14.5 and
+  16.5 s, when up to 55 % of the tracking inliers lie on the person label (outside it the 95th percentile is 18 %)
+- Cause: the static method does not drift with the person coverage; it is pulled when a person fills enough of the
+  view that their points win the RANSAC consensus. A median over windows cannot see an episode that covers a tenth of
+  them. The check's statistic was wrong for the phenomenon, not the data
+- Hours: about 0.2 h. Detectable at: the first full run
+- Status: open
+
+## P1: precision and recall of the motion-consistency flags
+
+- Found: second smoke run and full run, 2026-12-19. Full: precision 0.49 against a base rate of 0.13 (passes), recall
+  0.17 against 0.2 (fails). With the ground-truth ego-motion (no estimation error) the recall is 0.14, so the estimated
+  pose is not the cause
+- Test that found the cause (scratch ch29-p1diag.py, now gap_recall in validate.py): the same test with the
+  ground-truth ego-motion between frames k and k+g. walking_xyz: recall 0.13, 0.40, 0.63 at g = 1, 3, 10, with median
+  compensated person motion 3.2, 5.6, 11.6 px; walking_static: 0.05, 0.17, 0.12, with person motion 1.9 to 2.3 px at
+  every gap. False flags on the background rise from 3.5 to 13.6 % on walking_xyz as the gap grows
+- Cause: between consecutive frames at 30 Hz most person keypoints move 2 to 3 px, below the 3 to 5 px the test can
+  resolve; on walking_static the person keypoints that still match after 10 frames are mostly parts of a person that
+  did not move. The label counts a still person as dynamic, the test cannot. Recall of 0.2 at one frame was not a
+  reachable bound for this label
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## A1: the answerability floor rested on a spread of zero
+
+- Found: reading the full-run numbers, 2026-12-19, after the comparisons R1, R2, M1, M2 had been seen. Every ATE range
+  over the three seeds is 0.0 cm, so every floor was the 5 mm of the motion capture and A1 passed trivially
+- Test that found the cause (scratch ch29-seedvo.py, ch29-seedtest.py): seeds 0 and 1 on 300 frames of walking_xyz
+  give identical trajectories (max difference 0 m, identical inlier counts); on a synthetic problem with 50 % outliers
+  and 3 iterations, cv2.setRNGSeed does change solvePnPRansac's result. With 1000 points and confidence 0.999 RANSAC
+  reaches the same inlier set whatever its samples, and the refinement then gives the same pose
+- Cause: the RANSAC seed is not a source of variation for this odometry, so three seeds are one run. Starting the
+  same run one frame later changes the lost-frame count from 43 to 50 on the same stretch: the trajectory is sensitive
+  to small perturbations, and that sensitivity is what a single ATE hides
+- Effect: post hoc checks A1b, R1b and M1b take the spread from starting each run 0, 1 and 2 frames late. Smoke: floor
+  7.0 cm on walking_xyz. Full run: start-frame ranges on walking_xyz 17.9 cm (static), 88.0 cm (mc, one start ends at
+  105.8 cm) and 13.4 cm (mask); walking_static static 4.5 cm; sitting_static 0.1 to 0.3 cm. Floors 8.9 to 176 cm on the
+  walking sequences; every one of the eight verdicts is unresolved, so A1b, R1b and M1b fail. The lab cannot say
+  whether either rejection lowers the ATE.
+  The pre-registered A1, R1 and M1 passes are not evidence; the chapter reports A1b, R1b and M1b
+- Hours: about 0.4 h. Detectable at: the first smoke run (the range column was printed there)
+- Status: open
+
+### Chapter 31 (learned-slam)
+
+# Chapter 31 ledger
+
+One entry per failed check, false premise or warning, newest last. Only the owner closes an open entry.
+
+## 1. 2026-12-19 the brief's premise: "DPVO is already set up" (open, for the owner)
+
+- `$SLAM_EXTRA/dpvo/venv` exists but holds no packages: `venv/bin/python -c "import torch"` raises
+  `ModuleNotFoundError`. No `.so` of DPVO's three CUDA extensions exists anywhere on the machine
+  (`find / -name "cuda_corr*.so"` is empty), and `DPVO/thirdparty/eigen-3.4.0`, which `setup.py` includes, is missing.
+  The weights (`weights/dpvo.pth`, 14.2 MB, the file inside the authors' `models.zip`) and the source tree
+  (commit 0ac95b6, clean `git status`) are as expected.
+- The fix is not one pinned package, so nothing was installed. The course venv has torch 2.8 for CUDA 12.8, but the
+  only CUDA 12 toolkit on the machine has no `nvcc`, so the extensions cannot be built against it. `~/.venv` (Python
+  3.10, torch 2.12.1 for CUDA 13.0, with einops, yacs, numba, scipy) matches the installed `nvcc` 13.3.
+- Test that found what the build needed: the authors' `setup.py`, run unchanged with `--build-lib` outside the tree,
+  stopped with 4 errors in `correlation_kernel.cu`: `AT_DISPATCH_FLOATING_TYPES(x.type(), ...)` no longer compiles,
+  because torch 2.12 removed the overload taking `DeprecatedTypeProperties`. A forced-include header
+  (`compat/dispatch_compat.h`, three lines) restores it; with it and the system Eigen the build finishes in 2.5 min.
+  DPVO's own `lietorch/run_tests.py` then passes every group and gradient test.
+- Two modules DPVO imports are absent from `~/.venv`: `torch_scatter` (two functions used) and `pypose` (imported for
+  loop closure, which these runs do not use). `compat/torch_scatter.py` supplies the two functions from torch's
+  `index_add_` and `scatter_reduce`, checked against loops (S1); `compat/pypose` raises if touched.
+- What the owner may decide: whether runs on torch 2.12, CUDA 13 and the stand-in module count as runs of the
+  authors' system. The paper's own number and the authors' logged runs are the check that they do (R).
+- Cost: about 25 minutes. Detectable before any work: yes, with one `import torch`.
+
+## 2. 2026-12-19 check G3(a) failed in the first execution of validate.py (closed by a post hoc check; G3 stays failed)
+
+- Criterion (written before the run): on noise-free ranges, the implicit gradient with the Gauss-Newton Hessian agrees
+  with finite differences to 1e-8, relative to the largest finite-difference entry.
+- Result: relative error 1.0.
+- Test that found the cause: on noise-free ranges the solution is the true position to 2e-16, so the upper loss
+  $U = \tfrac12\lVert x^* - x_{\text{true}}\rVert^2$ has an exactly zero gradient there; the largest finite-difference
+  entry is 1.2e-26, rounding noise, and the "relative" error is noise over noise. The check was badly designed, not
+  the method. With the linear upper loss $U_2 = c^\top x$, $c = (1, 2)$, the same comparison gives 6.5e-10.
+- Not done: G3's threshold and loss were not changed. Post hoc check P-G3 records the $U_2$ comparison.
+- Cost: 5 minutes. Detectable before the run: yes, by asking what $dU/dx$ is at the truth.
+
+## 3. 2026-12-19 warnings in every DPVO run (investigated, no change)
+
+- `FutureWarning: torch.cuda.amp.autocast(args...) is deprecated` (DPVO's `net.py` and `dpvo.py`) and a `pynvml`
+  deprecation printed by torch on import.
+- Test: inside the deprecated `torch.cuda.amp.autocast(enabled=True)` of torch 2.12 a CUDA matmul returns
+  `float16`, so DPVO's mixed precision is still on as the authors configured it. The pynvml message comes from
+  torch's import and touches no computation.
+
+## 4. 2026-12-19 run_dpvo.py truncated EuRoC in the first smoke attempt (closed, before any scoring)
+
+- The first smoke attempt cut V2_01 to 400 images, while the smoke criteria in `validate.py` ask for the whole flight
+  so that the paper's number is a known answer. Found by reading the runner's output (200 frames per run) against the
+  criteria, before `validate.py` saw any of it. The truncation now applies to KITTI only; the five runs it made were
+  deleted.
+
+## 5. 2026-12-19 smoke checks GT1, E1 and R (V2_01) FAIL: DPVO's ground truth is the camera's, not the IMU body's (open)
+
+- Criteria (written before the run): GT1, DPVO's ground-truth files are rows of `state_groundtruth_estimate0`; E1,
+  evo on the authors' file and slamkit on EuRoC's ground truth agree to 1e-6 m; R, the paper's 0.057 m inside our
+  range with our median within 1.5 times it.
+- Results: GT1 672 of 2240 V2_01 rows unmatched, positions off by up to 66 mm; E1 differences up to 27 mm with the
+  same pairs; R our median 73 mm, range 67 to 79 mm.
+- Test that found the cause: positions of every row of the authors' files equal EuRoC's body poses moved to the left
+  camera, $T_{WB} T_{BC}$ with $T_{BC}$ from `cam0/sensor.yaml`, to 2e-7 m (V2_01), 4e-7 m (V2_02) and 2e-5 m
+  (V2_03), and differ from the body positions by 66 to 69 mm, the lever arm. The unmatched rows were the test's own
+  error: the file's nanosecond stamps, read as float64, are rounded by up to 256 ns, so integer equality failed;
+  read as text they all match within 256 ns. So the authors scored DPVO's camera trajectory against the camera's
+  ground truth, and slamkit, given the body's ground truth, scored the same trajectory against a reference that
+  moves the lever arm with every rotation. evo and slamkit were never comparing the same thing (E1), and R measured
+  the protocol difference, not DPVO.
+- Not done: GT1, E1 and R were not changed and stay failed. Post hoc checks P-GT1 (positions against $T_{WB}T_{BC}$,
+  1e-6 m), P-E1 (slamkit on the camera's ground truth against evo, 1e-6 m) and P-R (the same rule on the camera's
+  ground truth) record what the test found.
+- Cost: 15 minutes. Detectable before the run: yes, by comparing one row of the authors' file with EuRoC's csv; the
+  chapter text had listed "which point of the body the ground truth follows" as an open item of the protocol.
+
+## 6. 2026-12-19 full run: post hoc check P-GT1 FAIL on V2_03 by one row (cause found; check stays failed)
+
+- Criterion (written with the check, after entry 5, before the full run): every position of the authors' ground-truth
+  files equals EuRoC's $T_{WB} T_{BC}$ to 1e-6 m.
+- Result: largest difference 1.7e-5 m, on V2_03; V2_01 2.0e-7 m, V2_02 4.2e-7 m.
+- Test that found the cause (`pgt1_cause.py`): on V2_03 exactly one row of 1890 exceeds 1e-6 m (16.7 µm, row 943);
+  the next largest is 5.7e-7 m. Row 943 is the one row at which EuRoC's body quaternion has $|w| = 4.6\times10^{-5}$,
+  a rotation within 0.005° of 180°; the next smallest $|w|$ among the file's rows is 1e-3. A conversion near the
+  rotation-by-$\pi$ singularity on the authors' side is the likely cause; their conversion code is not in the
+  repository, so this is not confirmed. Rejected on the way: the file's 10 decimals (5e-11 m) and an unnormalised
+  quaternion (makes V2_01 and V2_02 worse, 4.8e-6 and 1.2e-5 m).
+- Effect on the ATE: one row of 1890 off by 16.7 µm moves an RMS error by less than 1e-6 m. Not acted on.
+- Also found: the file's quaternions, read w first, are the inverse of $q_{WB} q_{BC}$, the rotation $R_{CW}$ next to
+  the position of the camera in the world (median angle 6e-9°, largest 0.018°). The ATE uses positions only, so the
+  scores are unaffected; anyone reading the authors' file as full poses would have to invert the rotation.
+- Cost: 10 minutes. Detectable earlier: yes, P-GT1 was written after the smoke run, which had V2_01 only.
+
+## 7. 2026-12-19 full run: K1 FAIL, DPV-SLAM's 113.21 m above our 3-run range (cause found; check stays failed)
+
+- Criterion (pre-registered): the paper's 113.21 m inside the range of our 3 KITTI 00 runs, median within 1.5 times.
+- Result: runs 111.8, 111.6, 112.6 m; median ratio 0.99, but 113.21 m lies 0.6 m above the largest run.
+- Test that found the cause (`k1_cause.py`): three more seeds (3 to 5) run with the same command into
+  `runs/ch31/kitti_00_cause`, so that K1 still reads only its 3 runs. They scored 113.4, 112.7 and 112.0 m. The six
+  runs span 111.6 to 113.4 m and contain 113.21 m. The failure is the rule applied with 3 runs to a value inside
+  DPVO's own seed-to-seed spread; for one draw from the same distribution, the chance of falling outside the range of
+  3 others is 2 in 4. `evaluate_kitti.py` defaults to one trial, and DPV-SLAM does not say how many runs its
+  number is (pdf p. 12).
+- Not done: K1 not rerun with 6 runs, threshold unchanged.
+- Cost: 8 minutes of GPU. Detectable before the run: yes, by the same answerability count as A1. No per-run KITTI
+  values exist from the authors, and A1 was not extended to KITTI.
 
 ### Chapter 32 (consistency)
 

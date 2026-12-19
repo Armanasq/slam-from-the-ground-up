@@ -1,0 +1,581 @@
+---
+description: "Moving people in RGB-D odometry: the failure measured, motion-consistency and mask rejection, and change between two sessions"
+---
+
+
+# Dynamic scenes and lifelong maps {#sec-dynamic}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Status: {{< var ch29.status >}}. Most failures are of the instrument, not of the method: a depth statistic with its
+floor at its bound (D2), a median that cannot see an episode (F2), a recall bound the label cannot reach (P1), two
+definitions of RPE (E1), and two sessions whose references are offset by about a degree (X1). One changes how the
+chapter's comparisons read: the RANSAC seeds gave identical runs, so the pre-registered answerability floor rested on a
+spread of zero (@sec-dyn-seeds). Each cause was found by a further test and is in `ledger.md`.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- predict how a walking person pulls a static-scene odometry, and find the frames where it happened
+- derive the motion-consistency test for an RGB-D keypoint, compute it by hand, and set its threshold from a
+  chi-square tail
+- measure the test's false-flag rate on a scene that does not move, and its recall against a person label, and say
+  what the label cannot tell you
+- decide whether a difference in ATE between two methods is larger than the run-to-run spread before believing it
+- difference two sessions' occupancy maps into persistent, appeared, disappeared and unobserved voxels, and recognise
+  change that the method invented
+:::
+
+Prerequisites: the RANSAC-plus-Gauss-Newton tracking of chapter 10 (@sec-vo-tracking), which this chapter's odometry
+reuses with depth in place of stereo; the chi-square gate of @sec-assoc; robust kernels (@sec-robust-mest); ATE and RPE
+by hand (@sec-ate-rpe-by-hand); and the log-odds update (@sec-logodds-by-hand). If the chi-square gate is shaky, redo
+its two-dimensional case: the test in this chapter is the same gate on a pixel residual.
+
+## What a moving person does to SLAM
+
+The odometry of chapter 10 and the keyframe SLAM of chapter 16 estimate the camera's motion from points they take to
+be fixed in the world. A person who walks through the view breaks that assumption at three places, and the TUM RGB-D benchmark lets each be measured
+[@sturm2012benchmark]. Its freiburg3 "walking" sequences show two people walking around a desk in an office while the
+camera stays almost still (`walking_static`), translates along its axes (`walking_xyz`) or moves over a half sphere
+(`walking_halfsphere`); in `sitting_static` the same two people sit and talk, and the camera hardly moves. That last
+sequence is the control: people in view, little motion.
+
+| Sequence | Frames | Duration (s) | Person in image, mean / max (%) |
+|---|---:|---:|---:|
+| sitting_static | {{< var ch29.sitting_static_frames >}} | {{< var ch29.sitting_static_dur_s >}} | {{< var ch29.sitting_static_cover_pct >}} / {{< var ch29.sitting_static_cover_max_pct >}} |
+| walking_static | {{< var ch29.walking_static_frames >}} | {{< var ch29.walking_static_dur_s >}} | {{< var ch29.walking_static_cover_pct >}} / {{< var ch29.walking_static_cover_max_pct >}} |
+| walking_xyz | {{< var ch29.walking_xyz_frames >}} | {{< var ch29.walking_xyz_dur_s >}} | {{< var ch29.walking_xyz_cover_pct >}} / {{< var ch29.walking_xyz_cover_max_pct >}} |
+| walking_halfsphere | {{< var ch29.walking_halfsphere_frames >}} | {{< var ch29.walking_halfsphere_dur_s >}} | {{< var ch29.walking_halfsphere_cover_pct >}} / {{< var ch29.walking_halfsphere_cover_max_pct >}} |
+
+: The four sequences. Frames are colour images paired with a depth image within 20 ms; the person share comes from the
+DeepLab masks described in @sec-dyn-masks. {#tbl-dyn-seqs}
+
+Tracking is hit first. The odometry here, chapter 10's with depth, picks the pose that the largest consistent set of
+keypoints agrees on. RANSAC is built to ignore a minority that disagrees, but when a person fills enough of the view,
+the largest consistent set can be the person's, and the camera is then tracked against them
+[@carlone2026handbook, pdf p. 441]. A robust kernel only reduces the weight of large residuals; a person walking slowly
+gives small ones.
+
+Mapping is hit next. A keypoint on a person that passes tracking becomes a map point at a position the person will
+leave. In the static method's runs, {{< var ch29.map_person_static_walking_static_pct >}} % of the map points of
+walking_static and {{< var ch29.map_person_static_walking_xyz_pct >}} % of walking_xyz were created inside the
+person mask. Those points are then matched in later frames, so one bad frame keeps pulling.
+
+Loop closure is hit last and least. {{< var ch29.lc_pairs >}} pairs of walking_static frames ten seconds apart were
+matched as a loop detector would match them, then checked with PnP in RANSAC: {{< var ch29.lc_person_match_pct >}} % of
+the matches touched a person, and of those only {{< var ch29.lc_person_inl_pct >}} % survived as inliers against
+{{< var ch29.lc_bg_inl_pct >}} % for background matches. Over ten seconds people move far enough that RANSAC rejects
+them; the danger for loop closure is a scene whose static part changed between visits, which is the second half of
+this chapter.
+
+The data: four archives from the TUM benchmark site, fetched on 2026-12-18 and 2026-12-19.
+
+| Archive | Bytes | SHA-256 |
+|---|---:|---|
+| [rgbd_dataset_freiburg3_sitting_static.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_sitting_static.tgz) | 443506009 | `6239d4b7f6edcab719b51c76434acdc238d03dad666758b51e6046992a7c3914` |
+| [rgbd_dataset_freiburg3_walking_static.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_static.tgz) | 474074105 | `8aca832bf01746aa95fcc0b15bf42d78ad3bb8edef672ba4cc94a404b194f6c1` |
+| [rgbd_dataset_freiburg3_walking_xyz.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_xyz.tgz) | 527550055 | `1459e9488ac0e61a2ec80dfbc35cfb77942f6d8eabded1c8d26a70be650d0e1d` |
+| [rgbd_dataset_freiburg3_walking_halfsphere.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_halfsphere.tgz) | 639559931 | `c4984f4894724398590dcf18c3d9d54dbb76cce925d51695f44ad8e697fc8458` |
+
+Three facts from the benchmark paper matter below. Depth values are stored as 16-bit PNGs, metres times 5000
+[@sturm2012benchmark, pdf p. 4]. Depth noise grows with range, about 1 cm at 2 m and 5 cm at 4 m
+[@sturm2012benchmark, pdf p. 5]. The ground-truth pose is that of the colour camera, and the depth image arrives about
+20 ms after the colour image with the time stamps left as recorded [@sturm2012benchmark, pdf p. 6].
+
+## The failure, measured {#sec-dyn-failure}
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+On walking_static the camera is nearly still. Will the static method's position error grow steadily over the 25 s,
+or jump when a person is close to the camera and stay wrong until they leave? Sketch the error over time before
+looking at @fig-dyn-pull.
+:::
+
+The static method (`dynamic.rgbd_vo` with no rejection) reaches an ATE of {{< var ch29.ate_static_walking_xyz_cm >}} cm
+on walking_xyz and {{< var ch29.ate_static_sitting_static_cm >}} cm on sitting_static, a factor of
+{{< var ch29.f1_ratio >}}. ORB-SLAM3's RGB-D mode, run three times from the authors' code with their TUM3 settings,
+fails the same way: {{< var ch29.orb_ate_sitting_static_cm >}} cm on sitting_static against
+{{< var ch29.orb_ate_walking_xyz_cm >}} cm on walking_xyz (median of three). Its three runs on walking_xyz span
+{{< var ch29.orb_ate_walking_xyz_range_cm >}} cm; the multi-threaded system does not repeat itself. Bescos et al. report
+ORB-SLAM2 RGB-D at 0.459 m on walking_xyz and 0.090 m on walking_static, median of ten runs, against 0.015 m and
+0.006 m for DynaSLAM, which removes people with Mask R-CNN and a multi-view depth test
+[@bescos2018dynaslam, pdf p. 6].
+
+![Position error after SE(3) alignment for the static method (solid) and with motion-consistency rejection (dashed),
+over time, with the share of the image covered by people shaded. On walking_static the static method's error is flat
+at a few centimetres except for one plateau near 15 s, when a person is close to the camera. Look at walking_xyz too:
+there the rejection is worse than no rejection for two stretches.](figures/dyn-pull.png){#fig-dyn-pull}
+
+@fig-dyn-pull answers the prediction. The error is an episode, not a level. On walking_static it peaks at
+{{< var ch29.f2_peak_cm >}} cm at {{< var ch29.f2_peak_s >}} s and returns to a few centimetres once the person moves
+away. In the {{< var ch29.f2_ep_frames >}} frames whose error exceeds three times the sequence median, up to
+{{< var ch29.f2_inl_ep_max_pct >}} % of the tracking inliers lie on the person; in 95 % of the other frames fewer than
+{{< var ch29.f2_inl_rest_p95_pct >}} % do. The RANSAC consensus switched to the person. The pre-registered check F2 compared the median 30-frame
+RPE of windows with at least 20 % person and windows with under 5 % and expected a factor of two; it found
+{{< var ch29.f2_hi_cm >}} against {{< var ch29.f2_lo_cm >}} cm and failed, because a median of windows is blind to an
+episode that covers a tenth of them. The 90th percentiles of the same two groups are {{< var ch29.f2_p90_hi_cm >}} and
+{{< var ch29.f2_p90_lo_cm >}} cm. A person in view does not make the odometry worse on average; a person who wins
+the vote does, for as long as they win it.
+
+## Testing a point against the ego-motion {#sec-dyn-mc}
+
+If the camera's motion between two frames is known, a static point's position in the second frame is predicted by
+the first frame's pixel and depth. A point that lands far from its prediction moved, or its match is wrong. The
+Handbook groups this with other multi-view motion cues: a point is removed once enough high-residual measurements have
+accumulated [@carlone2026handbook, pdf p. 441].
+
+Take a keypoint at pixel $\mathbf{u}_0$ of frame 0 with depth $z_0$, and the ego-motion $(R, \mathbf{t})$ that maps
+frame-0 coordinates into frame 1. Back-project, move and project:
+
+$$
+\hat{\mathbf{u}}_1 = \pi\!\left(K\,\big(R\, z_0 K^{-1}\tilde{\mathbf{u}}_0 + \mathbf{t}\big)\right),
+\qquad \pi(x, y, w) = (x/w,\ y/w)
+$$ {#eq-dyn-pred}
+
+where $\tilde{\mathbf{u}}_0$ is the pixel in homogeneous coordinates. The residual $\mathbf{r} = \mathbf{u}_1 -
+\hat{\mathbf{u}}_1$ is zero for a static point with perfect data. Three things make it nonzero without motion: the
+keypoint position in each frame (ORB detects at pyramid level $\ell$ with a pixel standard deviation of about
+$s = 1.2^{\ell}$), the depth, and the ego-motion itself. The depth error moves the prediction along one image
+direction, $\mathbf{j} = \partial\hat{\mathbf{u}}_1/\partial z_0$, so its covariance is a rank-one term along
+$\mathbf{j}$. With $\sigma_z = c\,z_0^2$ for the depth noise,
+
+$$
+\Sigma = (s_0^2 + s_1^2)\,I_2 + \sigma_z^2\,\mathbf{j}\mathbf{j}^\top, \qquad
+d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
+$$ {#eq-dyn-d2}
+
+The constant $c$ = 0.0028 m⁻¹ is the geometric mean of the two values Sturm et al. give, 0.01 m at 2 m and 0.05 m at
+4 m [@sturm2012benchmark, pdf p. 5]. The ego-motion's error is left out of $\Sigma$; the calibration check below
+shows whether that is acceptable.
+
+If $\mathbf{r}$ is Gaussian with covariance $\Sigma$, $d^2$ is chi-square with two degrees of freedom, whose tail is
+$P(d^2 > x) = e^{-x/2}$. A threshold that flags a static point with probability $\alpha$ is therefore
+
+$$
+\chi^2_2(\alpha) = -2\ln\alpha, \qquad \chi^2_2(0.01) = 9.21,\quad \chi^2_2(0.05) = 5.99.
+$$ {#eq-dyn-chi2}
+
+### One keypoint, by hand {#sec-dyn-by-hand}
+
+Use the TUM fr3 intrinsics, $f_x = 535.4$, $f_y = 539.2$, $c_x = 320.1$, $c_y = 247.6$. A keypoint at
+$\mathbf{u}_0 = (400, 300)$ has depth $z_0 = 2$ m, and the camera moves 5 cm to the right without rotating, so in
+frame-1 coordinates a static point moves 5 cm to the left: $R = I$, $\mathbf{t} = (-0.05, 0, 0)$.
+
+1. The normalised ray is $x_0 = (400 - 320.1)/535.4 = 0.14924$, $y_0 = (300 - 247.6)/539.2 = 0.09718$
+2. In frame 1 the point is at $X = 2 \times 0.14924 - 0.05 = 0.24847$, $Y = 0.19436$, $Z = 2$
+3. Projected: $\hat u = 535.4 \times 0.24847/2 + 320.1 = 386.62$, $\hat v = 539.2 \times 0.09718 + 247.6 = 300.0$
+4. The keypoint is found at $\mathbf{u}_1 = (393, 300)$, so $\mathbf{r} = (6.38, 0)$ px
+5. $\mathbf{j} = (535.4 \times (0.14924 - 0.12424)/2,\ 0) = (6.69, 0)$ px/m, $\sigma_z = 0.0028 \times 4 = 0.0112$ m,
+   so the depth term adds $(0.0112 \times 6.69)^2 = 0.0056$ px² along $u$
+6. Level 0 in both frames: $s_0 = s_1 = 1$, so $\Sigma_{uu} = 2.0056$ and $d^2 = 6.38^2/2.0056 = 20.3$
+
+20.3 is above 9.21, so the point is flagged. At 2 m, 6.4 px is 2.4 cm in one frame, a walking speed of about 0.7 m/s.
+The code reproduces it: the lab prints $\hat u$ = {{< var ch29.hand_pred_u >}}, $|\mathbf{r}|$ =
+{{< var ch29.hand_r_px >}} px and $d^2$ = {{< var ch29.hand_d2 >}}.
+
+```{.python filename="slamkit/dynamic.py"}
+def mc_test(u0, z0, s0, u1, s1, T10, K, alpha=0.01):
+    """eq-dyn-d2: the squared Mahalanobis norm of the motion-consistency residual under the static hypothesis,
+    Sigma = (s0^2 + s1^2) I + sigma_z^2 j j^T with s the keypoint's pixel sigma (1.2^level for ORB), sigma_z =
+    DEPTH_C z0^2 and j = d u_pred / d z0. Returns d2 (N,) and the mask of points consistent with the ego-motion
+    (d2 <= chi2_threshold(alpha, 2))."""
+    r, j = mc_residual(u0, z0, u1, T10, K)
+    a = s0 ** 2 + s1 ** 2
+    sz2 = (DEPTH_C * z0 ** 2) ** 2
+    S = a[:, None, None] * np.eye(2) + sz2[:, None, None] * j[:, :, None] * j[:, None, :]
+    d2 = np.einsum("ni,nij,nj->n", r, np.linalg.inv(S), r)
+    return d2, d2 <= chi2_threshold(alpha, 2)
+```
+
+The call that reproduces the hand example, and what it prints:
+
+```python
+import numpy as np
+from slamkit import dynamic as dy
+T10 = np.eye(4); T10[0, 3] = -0.05              # the camera moved 5 cm to the right
+r, j = dy.mc_residual(np.array([[400.0, 300.0]]), np.array([2.0]), np.array([[393.0, 300.0]]), T10, dy.K_FR3)
+d2, ok = dy.mc_test(np.array([[400.0, 300.0]]), np.array([2.0]), np.array([1.0]),
+                    np.array([[393.0, 300.0]]), np.array([1.0]), T10, dy.K_FR3, alpha=0.01)
+print(r, j, d2, ok, dy.chi2_threshold(0.01))
+# [[6.385 0.   ]] [[6.6925 0.    ]] [20.32700984] [False] 9.210340371976182
+```
+
+Inside the odometry (`reject="mc"`) the test runs once per frame. The frame is tracked as usual; its keypoints are
+matched to the previous frame's within 60 px of their own position, a gate on raw image motion so that a moving point is
+not discarded before it is tested; each pair is tested against the just-estimated ego-motion; flagged keypoints are left
+out of a second tracking pass and never become map points. A map point matched by a flagged keypoint in two frames
+leaves the map. Two is this chapter's choice; the Handbook describes the rule, not the number.
+
+### What the test cannot see
+
+A point that moves along the frame-0 viewing ray changes only its depth. The prediction moves along $\mathbf{j}$, the
+same direction a depth error moves it, so the motion is absorbed by the $\sigma_z^2\mathbf{j}\mathbf{j}^\top$ term and
+by any depth error the sensor makes. A person walking straight at the camera is the worst case.
+
+With a monocular camera there is no $z_0$, and the test that remains is the distance of $\mathbf{u}_1$ from the
+epipolar line of $\mathbf{u}_0$. DS-SLAM uses it, combined with a segmentation network [@yu2018dsslam, pdf pp. 3–4].
+Its residual is one-dimensional, so the threshold is $\chi^2_1$, and it is blind to any motion along the epipolar line,
+not only along the ray. `tests/test_dynamic.py` builds that case: points moved 10 cm parallel to the baseline pass the
+epipolar test and are flagged by the reprojection test in more than half of the trials. On the walking sequences with
+the ground-truth ego-motion, the epipolar test's recall is {{< var ch29.p1e_recall >}} against
+{{< var ch29.p1o_recall >}} for @eq-dyn-d2.
+
+### Is the threshold calibrated?
+
+If the noise model in @eq-dyn-d2 holds, a fraction $\alpha$ of static points is flagged. On sitting_static, background
+keypoints only, the test flagged {{< var ch29.c1_false_pct >}} % at $\alpha$ = 1 %, and
+{{< var ch29.c1o_false_pct >}} % when the ego-motion came from the ground truth instead of the odometry (C1, pass). The
+false-flag rate is below $\alpha$, so $\Sigma$ is if anything too large for this scene, and the test errs towards
+keeping points. The close agreement of the two numbers says the odometry's own pose error
+adds little at one frame's distance, which is what leaving it out of $\Sigma$ assumed.
+
+### How many moving points does it catch? {#sec-dyn-pr}
+
+A precision and a recall need a label for "moving", and none exists for TUM. The lab uses the nearest defensible one:
+a keypoint is labelled person if it lies inside the person mask shrunk by 5 px, and background if it lies outside the
+mask grown by 5 px; the 10 px band between is not scored, since mask edges are where the network and the keypoint
+detector disagree most. The label's limit is in its name: it marks people, and a person who stands still is not moving.
+
+Pooled over the three walking sequences, {{< var ch29.p1_n >}} tested keypoints were scored, of which
+{{< var ch29.p1_n_person >}} were labelled person (a base rate of {{< var ch29.p1_base >}}). The flags' precision is
+{{< var ch29.p1_precision >}} and their recall {{< var ch29.p1_recall >}}; {{< var ch29.p1_false_bg >}} % of background
+keypoints were flagged. P1 asked for precision at least twice the base rate and recall at least 0.2, and failed on
+recall.
+
+![Distribution of $d^2$ for keypoints labelled background (solid) and person (dashed), pooled over the walking
+sequences, with the chi-square density for two degrees of freedom (dotted) and the threshold at α = 0.01. Most person
+keypoints sit below the threshold with the background; the person label separates only in the tail. Values below 10⁻³ are drawn at 10⁻³.](figures/dyn-d2.png){#fig-dyn-d2}
+
+@fig-dyn-d2 shows why. Most person keypoints have the same $d^2$ as the background. The test with ground-truth
+ego-motion between frames $k$ and $k+g$ on walking_xyz separates the two explanations:
+
+| Gap $g$ (frames) | Recall on person label | Background flagged (%) | Median person motion after ego-motion (px) |
+|---:|---:|---:|---:|
+| 1 | {{< var ch29.gap1_recall >}} | {{< var ch29.gap1_false_pct >}} | {{< var ch29.gap1_r_px >}} |
+| 3 | {{< var ch29.gap3_recall >}} | {{< var ch29.gap3_false_pct >}} | {{< var ch29.gap3_r_px >}} |
+| 10 | {{< var ch29.gap10_recall >}} | {{< var ch29.gap10_false_pct >}} | {{< var ch29.gap10_r_px >}} |
+
+: Recall of the motion-consistency test against frame gap, with the ground-truth ego-motion (post hoc, after P1
+failed). {#tbl-dyn-gap}
+
+Between consecutive frames at 30 Hz the median person keypoint moves {{< var ch29.gap1_r_px >}} px, which
+@eq-dyn-d2 cannot tell from noise. Over ten frames the motion grows and the recall with it, but so do the background
+false flags; the errors of the depth and of the ground truth grow with the baseline too, and the lab did not separate
+the two. On walking_static the recall at gaps of 1, 3 and 10 is {{< var ch29.gapws1_recall >}},
+{{< var ch29.gapws3_recall >}} and {{< var ch29.gapws10_recall >}}, and the matched person keypoints moved
+{{< var ch29.gapws1_r_px >}}, {{< var ch29.gapws3_r_px >}} and {{< var ch29.gapws10_r_px >}} px: the person keypoints
+that still match after ten frames are on people who stood. The test
+catches fast motion between frames; the label also counts slow and still people, and a recall of 0.2 against it was
+not reachable at one frame.
+
+## Masks instead of geometry {#sec-dyn-masks}
+
+The second approach does not look at motion at all. A segmentation network marks every pixel of a class that might
+move, and keypoints inside the mask are dropped before tracking. The Handbook names the two weaknesses: a closed set of
+classes misses objects it was not trained on, and an object that can move is not necessarily moving
+[@carlone2026handbook, pdf pp. 441–442]. DynaSLAM therefore combines Mask R-CNN with a multi-view depth test whose
+threshold, 0.4 m, was chosen on 30 hand-tagged images [@bescos2018dynaslam, pdf p. 4].
+
+The lab uses torchvision's DeepLabV3 with a ResNet-101 backbone and the weights `COCO_WITH_VOC_LABELS_V1`
+(`deeplabv3_resnet101_coco-586e9e4e.pth`, published at `download.pytorch.org` with torchvision, whose code is
+BSD-3-Clause), trained on a subset of COCO with the 20 Pascal VOC classes; class 15 is person. The weights were already
+in the local cache and the lab refuses to download them. It runs once per frame at full resolution
+and the masks are cached. The `mask` method drops keypoints inside the mask grown by 5 px. The same masks are the label
+of @sec-dyn-pr, so the mask method is scored against its own input there and its precision would be meaningless; only
+its ATE is compared. With masks, no map point is created on a person; with the static method and with motion
+consistency between a quarter and two fifths of the map points are (in the lab's results, `map_person_*`).
+
+## Does rejection help? {#sec-dyn-answerable}
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+The masks remove every keypoint on a person; motion consistency removes only the ones that moved more than about
+four pixels since the last frame. On walking_xyz, which method should give the lower ATE, and by how much would two
+runs of the same method have to differ before you stopped trusting the comparison?
+:::
+
+Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone
+produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion
+capture, whose rod length has a standard deviation of 1.96 mm [@sturm2012benchmark, pdf p. 5]. The three seeds gave identical
+trajectories, so that floor was 5 mm everywhere and meant nothing (@sec-dyn-seeds). The floor reported here is the
+post hoc one: the same run started 0, 1 and 2 frames late.
+
+| Sequence | Static (cm) | Motion consistency (cm) | Mask (cm) | Start-frame range, static / mc / mask (cm) |
+|---|---:|---:|---:|---:|
+| sitting_static | {{< var ch29.ate_static_sitting_static_cm >}} | {{< var ch29.ate_mc_sitting_static_cm >}} | {{< var ch29.ate_mask_sitting_static_cm >}} | {{< var ch29.ats_static_sitting_static_range_cm >}} / {{< var ch29.ats_mc_sitting_static_range_cm >}} / {{< var ch29.ats_mask_sitting_static_range_cm >}} |
+| walking_static | {{< var ch29.ate_static_walking_static_cm >}} | {{< var ch29.ate_mc_walking_static_cm >}} | {{< var ch29.ate_mask_walking_static_cm >}} | {{< var ch29.ats_static_walking_static_range_cm >}} / {{< var ch29.ats_mc_walking_static_range_cm >}} / {{< var ch29.ats_mask_walking_static_range_cm >}} |
+| walking_xyz | {{< var ch29.ate_static_walking_xyz_cm >}} | {{< var ch29.ate_mc_walking_xyz_cm >}} | {{< var ch29.ate_mask_walking_xyz_cm >}} | {{< var ch29.ats_static_walking_xyz_range_cm >}} / {{< var ch29.ats_mc_walking_xyz_range_cm >}} / {{< var ch29.ats_mask_walking_xyz_range_cm >}} |
+| walking_halfsphere | {{< var ch29.ate_static_walking_halfsphere_cm >}} | {{< var ch29.ate_mc_walking_halfsphere_cm >}} | {{< var ch29.ate_mask_walking_halfsphere_cm >}} | {{< var ch29.ats_static_walking_halfsphere_range_cm >}} / {{< var ch29.ats_mc_walking_halfsphere_range_cm >}} / {{< var ch29.ats_mask_walking_halfsphere_range_cm >}} |
+
+: ATE RMSE of the three methods (seed runs) and the range over starts 0, 1 and 2 frames late. A difference from the
+static method counts only when it exceeds twice the larger of the two ranges. {#tbl-dyn-ate}
+
+Every verdict is unresolved. The medians from the seed runs suggest that both kinds of rejection lower the ATE on
+walking_static and walking_halfsphere and raise it on walking_xyz, but a start one or two frames later moves the same
+method's ATE by more than those differences. The extreme case is motion consistency on walking_xyz: one of its three
+starts ends at {{< var ch29.ats_mc_walking_xyz_max_cm >}} cm, a range of {{< var ch29.ats_mc_walking_xyz_range_cm >}} cm.
+Even the static method on walking_static spans {{< var ch29.ats_static_walking_static_range_cm >}} cm, because one start
+avoids the episode of @fig-dyn-pull and the others do not. Only sitting_static, with ranges of a few millimetres, could
+have resolved a difference, and there was none to resolve. With one odometry run per start and three starts, this lab
+cannot say whether either rejection helps; DynaSLAM's ten runs per sequence, with their minimum and maximum, are the
+kind of evidence that could [@bescos2018dynaslam, pdf p. 6].
+
+![ATE RMSE per sequence and method on a log scale, with ORB-SLAM3 RGB-D's three runs. The static method, motion
+consistency and masks are offset left to right within each sequence; the crosses are ORB-SLAM3.](figures/dyn-ate.png){#fig-dyn-ate}
+
+![Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On
+walking_static the static method's excursion of 20 to 30 cm is the episode of @fig-dyn-pull; on walking_xyz all three
+methods scatter by tens of centimetres around a path less than a metre long.](figures/dyn-traj.png){#fig-dyn-traj}
+
+The frame viewer below shows walking_xyz with the keypoints the motion-consistency run tested, flagged ones in orange,
+and the two methods' position errors. Move to 6 s and to 23 s, where the rejection is worse than none, and look at
+where the flags fall.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+dynf = FileAttachment("data/dyn-frames.json").json()
+viewof dynIdx = Inputs.range([0, dynf.frames.length - 1], {step: 1, value: 50, label: "frame (every 4th)"})
+dynFr = dynf.frames[dynIdx]
+{
+  const dynSprite = await FileAttachment("data/dyn-sprite.jpg").image();   // cached by the browser after the first load
+  const s = 3, c = DOM.canvas(dynf.w * s, dynf.h * s), g = c.getContext("2d");
+  const col = dynIdx % dynf.cols, row = Math.floor(dynIdx / dynf.cols);
+  g.drawImage(dynSprite, col * dynf.w, row * dynf.h, dynf.w, dynf.h, 0, 0, dynf.w * s, dynf.h * s);
+  for (const [u, v, f] of dynFr.pts) {
+    g.beginPath(); g.arc(u * s, v * s, f ? 4 : 2.5, 0, 2 * Math.PI);
+    g.fillStyle = f ? "#f47230" : "rgba(37, 125, 224, 0.85)"; g.fill();
+  }
+  c.style.maxWidth = "100%";
+  return c;
+}
+html`<p>t = ${dynFr.t.toFixed(1)} s, person ${(100 * dynFr.cover).toFixed(0)} % of the image,
+${dynFr.pts.filter(p => p[2]).length} of ${dynFr.pts.length} tested keypoints flagged (orange, larger; at most 140 drawn);
+position error: static ${dynFr.e_static.toFixed(1)} cm (solid orange below), motion consistency
+${dynFr.e_mc.toFixed(1)} cm (dashed blue); the black line marks this frame</p>`
+Plot.plot({
+  width: 640, height: 200, x: {label: "time (s)"}, y: {label: "position error (cm)", grid: true},
+  marks: [
+    Plot.line(dynf.trace.filter(d => d.method === "static"), {x: "t", y: "e", stroke: "#f47230"}),
+    Plot.line(dynf.trace.filter(d => d.method !== "static"), {x: "t", y: "e", stroke: "#257de0", strokeDasharray: "5,3"}),
+    Plot.ruleX([dynFr.t], {stroke: "black"})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Four frames of walking_xyz with the tested keypoints (flagged ones larger) and the two methods' position errors at
+those times.](figures/dyn-frames.png){#fig-dyn-frames}
+:::
+
+## Tracking the movers instead [P] {#sec-dyn-mot}
+
+Rejection treats people as noise. A robot that has to avoid them needs their motion, and the Handbook's formulation
+keeps each moving object as a rigid body with its own pose $T^w_{k,i}$ at time $i$ and its points fixed in the object's
+frame [@carlone2026handbook, pdf pp. 442–444]. Each observation of an object point then gives a reprojection residual
+through both the camera pose and the object pose (its eq. 15.1), consecutive object velocities are tied by a
+constant-velocity residual (15.2), and a third term ties each point's world position to the pose predicted by that
+velocity (15.3, with the increment of 15.4). The camera's own factor graph is unchanged; the objects add a chain of
+poses and velocities each. This chapter does not build it: a walking person is not rigid, and the Handbook notes the
+generalisation to articulated bodies made of several rigid parts [@carlone2026handbook, pdf p. 444].
+
+## Lifelong maps: what changed between two visits {#sec-dyn-lifelong}
+
+A person crossing the room is short-term dynamics. A chair moved overnight is long-term: in each session the chair is
+static, and only a second visit shows the change. The Handbook frames the core difficulty as absence of evidence
+against evidence of absence: not seeing the chair on a second visit means it is gone only if the robot looked where it
+was [@carlone2026handbook, pdf p. 451]. Occupancy maps carry exactly that distinction, which surface maps do not: a voxel
+crossed by beams was seen to be free, a voxel no beam crossed is unknown [@carlone2026handbook, pdf p. 453].
+
+Differencing two sessions' maps gives each voxel occupied in either map one of four states:
+
+| In session A | In session B | State |
+|---|---|---|
+| occupied | occupied | persistent |
+| occupied | seen free | disappeared |
+| seen free | occupied | appeared |
+| occupied | not seen | unconfirmed (absence of evidence) |
+
+`dynamic.difference` implements the table on two `maps.build` occupancy maps. Panoptic Multi-TSDFs keeps the same three
+outcomes per submap, persistent, absent and unobserved, and lets an unobserved submap stay until evidence arrives
+[@schmid2022panoptic, pdf p. 4].
+
+The lab's two sessions are sitting_static and walking_static, the same office on the same day, each placed by its own
+ground truth with person pixels left out, every tenth frame, 5 cm voxels. Two checks came first, and both failed.
+
+X1 asked whether the two recordings share the motion-capture frame. Open3D's point-to-plane ICP moved the second session
+by {{< var ch29.x1_dt_cm >}} cm and {{< var ch29.x1_drot_deg >}}° to fit the first; the same ICP between the two
+halves of sitting_static moves one by {{< var ch29.x1h_dt_cm >}} cm and {{< var ch29.x1h_drot_deg >}}°. The sessions are offset, and at 2 m a
+degree moves a surface by 3.5 cm, most of a voxel. The Handbook's advice is to register sessions before comparing them
+[@carlone2026handbook, pdf p. 454]; the demonstration applies the ICP correction.
+
+X2 asked whether differencing an unchanged scene, sitting_static's first half against its second, finds no change. With
+one crossing beam taken as evidence of absence it found {{< var ch29.x2_changed >}} clustered changed voxels against
+{{< var ch29.x2_persistent >}} persistent, {{< var ch29.x2_near_pct >}} % of them within two voxels of a persistent
+surface. A grazing beam carves the
+voxel a surface half occupies, and depth noise of 1 to 2.5 cm thickens and thins surfaces by a voxel between sessions.
+Asking for three crossing beams ($l \le 3\,l_{\text{free}} = -1.2$) leaves {{< var ch29.x2s_changed >}}, still more than
+the 1 % the check allowed.
+
+![Two sessions of the same office differenced after ICP registration, three beams required as evidence of absence, a
+slab of the map seen from the side. Left: with person pixels kept in both sessions, the people of walking_static
+appear as change. Right: with person pixels left out, what remains is mostly chairs and the region around the desk the
+people used.](figures/dyn-change.png){#fig-dyn-change}
+
+With the corrected registration and three beams, the comparison of sitting_static (A) with walking_static (B) gives
+{{< var ch29.chg_persistent >}} persistent voxels, {{< var ch29.chg_appeared >}} appeared and
+{{< var ch29.chg_disappeared >}} disappeared, of which {{< var ch29.chg_clustered >}} form
+{{< var ch29.chg_clusters >}} clusters of at least ten voxels (@fig-dyn-change). Leaving person pixels in raises the
+appeared voxels to {{< var ch29.chgp_appeared >}}: a map built without rejecting people stores them, and the next visit
+reports them as change.
+
+### Map maintenance
+
+What should session A's map do after the second visit? Of its occupied voxels, {{< var ch29.maint_keep_pct >}} % were
+confirmed, {{< var ch29.maint_absent_pct >}} % were seen free and can be deleted, and {{< var ch29.maint_unobserved_pct >}} %
+were not observed at all. Deleting the last group would throw away half the map on the strength of nothing. Panoptic
+Multi-TSDFs keeps unobserved submaps and re-checks them on the next visit [@schmid2022panoptic, pdf p. 4]; ReFusion,
+which runs within one session, removes dynamic content by flagging large residuals against the TSDF, flood-filling the
+flagged region in the image, and carving the free space the depth rays cross [@palazzolo2019refusion, pdf pp. 4–5].
+For pose graphs the corresponding question is which nodes to keep. Marginalising old nodes bounds the graph but freezes
+their data association, so a loop closure accepted wrongly can no longer be undone [@carlone2026handbook, pdf p. 451].
+
+## Deformable scenes [P] {#sec-dyn-deformable}
+
+When nothing in view is rigid, as in endoscopy, there is no static background to track against. The Handbook separates
+non-rigid structure from motion, where a still camera watches a deforming object, from deformable SLAM, where a moving
+camera explores a deforming scene and only the part of the motion a rigid transform can explain is attributed to the
+camera [@carlone2026handbook, pdf pp. 462–464]. With depth, DynamicFusion deforms a canonical shape-at-rest through an
+embedded deformation graph with an as-rigid-as-possible regulariser; with a monocular camera, DefSLAM tracks against a
+local template and rebuilds templates at keyframe rate with isometric NRSfM [@carlone2026handbook, pdf pp. 465–466].
+Neither fits on TUM; the course does not build them.
+
+## When your numbers disagree {#sec-dyn-disagree}
+
+Each case below came up while building this chapter. Each started as a number that disagreed with an expectation, and
+each was settled by a test that changed one thing.
+
+### Three seeds, one run {#sec-dyn-seeds}
+
+The ATE range over three RANSAC seeds was 0.0 cm on every sequence and method. A spread of exactly zero is not good
+news; it means the seeds were not a source of variation. The test: run seeds 0 and 1 on 300 frames and compare the
+trajectories (identical to the last bit), then run OpenCV's `solvePnPRansac` on a synthetic problem with half the points
+outliers and three iterations under different seeds (the results differ). The generator works; with a thousand
+keypoints and 99.9 % confidence, every seed reaches the same inlier set, and the refinement then returns the same pose.
+Starting the static run on walking_xyz one or two frames later moves its ATE over a range of
+{{< var ch29.ats_static_walking_xyz_range_cm >}} cm, which is the sensitivity the zero hid. When a spread is zero, check that the thing you varied reaches the output.
+
+### A statistic that cannot see the effect
+
+F2 expected the median error to double when people cover the image, and it did not move. @fig-dyn-pull showed why: the
+error is one episode. Before concluding that an effect is absent, plot the quantity over time and look at its tail; a
+median is the right summary only when the effect is spread over the samples.
+
+### A label that is not the quantity
+
+P1's recall stayed below 0.2 with perfect ego-motion, so the pose estimate was not the cause. Varying one thing, the frame
+gap, showed the recall rising with the person's image motion (@tbl-dyn-gap). The label was "person", the test measures
+"moved". Before setting a bound on recall, measure what fraction of the labelled set the test can see at all.
+
+### Two tools, two definitions
+
+slamkit's ATE equals TUM's `evaluate_ate.py` on every sequence, and its RPE differs from `evaluate_rpe.py` by up to
+{{< var ch29.e1_rpe_diff_max_pct >}} %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the
+paper defines the error as $(Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})$ [@sturm2012benchmark, pdf p. 6], while the
+script composes the inverse the other way round, which expresses the translation error in the other frame. They agree
+when the rotation error is small; walking_halfsphere rotates fastest. Quote which definition a number used.
+
+### A reference that disagrees with itself
+
+D2 placed background depth from frames one second apart with the ground-truth poses and found a worst median of
+{{< var ch29.d2_walking_static_mm >}} mm on walking_static. A z-buffer comparison, only where both frames saw
+background, brought the worst to {{< var ch29.d2b_worst_mm >}} mm (D2b), and shifting the ground truth by the 20 ms
+depth delay lowered the worst pairs during fast rotation (`ledger.md`). The data were consistent; the statistic compared content that only
+one frame saw. Between sessions (X1), the reference itself is offset by a degree. When a reference fails a check,
+compare it with itself on two halves of one recording before blaming either recording.
+
+## Lab
+
+```bash
+python -m pytest tests/test_dynamic.py
+python chapters/29-dynamic-lifelong/run_orbslam3.py --smoke    # ORB-SLAM3, 300 frames, then the full 3 x 4 runs
+python chapters/29-dynamic-lifelong/run_orbslam3.py
+python chapters/29-dynamic-lifelong/validate.py --smoke
+python chapters/29-dynamic-lifelong/validate.py
+```
+
+The tests check the chi-square threshold against its closed form, the residual against OpenCV's `projectPoints`, the
+depth Jacobian by finite differences, the false-flag rate of the test on synthetic static points (it equals α), the
+epipolar test's blind direction, the reader's pairs against TUM's `associate.py`, and the differencing by hand. The full
+lab takes about {{< var ch29.runtime_s >}} s on 14 processes; the odometry runs at about
+{{< var ch29.runtime_per_frame_ms >}} ms a frame. TUM's `associate.py`, `evaluate_ate.py` and `evaluate_rpe.py`, ported
+to Python 3 by changing only print statements and `.keys()` calls, are the independent scorer.
+
+Checks, written before the first run unless marked post hoc:
+
+| Check | What is compared | Independent answer | Threshold | Outcome |
+|---|---|---|---|---|
+| D1 | frame pairs of the reader | TUM `associate.py` | identical | pass |
+| D2 | background depth 1 s apart, placed by ground truth | the motion capture | median NN distance ≤ 2 cm | fail (statistic's floor) |
+| D2b (post hoc) | the same, where both frames saw background | the motion capture | ≤ 5 cm | pass |
+| E1 | ATE and RPE of slamkit | TUM `evaluate_ate.py`, `evaluate_rpe.py` | 0.5 mm, 2 % | fail (RPE definition) |
+| O1 | ORB-SLAM3 RGB-D, 3 runs | ORB-SLAM2 0.090 to 0.459 m [@bescos2018dynaslam, pdf p. 6] | > 5 cm walking, < 3 cm sitting | pass |
+| F1 | static method, walking_xyz against sitting_static | | ≥ 5 cm and ≥ 3 × | pass |
+| F2 | 30-frame RPE with ≥ 20 % person against < 5 % | | median ≥ 2 × | fail (episode) |
+| A1 | floor on walking_xyz | 1.96 mm motion-capture std [@sturm2012benchmark, pdf p. 5] | < half the static ATE | pass, void (@sec-dyn-seeds) |
+| R1, M1 | ATE lower than static on 2 of 3 walking | | beyond the floor | pass, void |
+| R2, M2 | ATE not higher on sitting_static | | beyond the floor | pass, void |
+| A1b (post hoc) | start-frame floor on walking_xyz | | < half the static ATE | fail: floor {{< var ch29.floorb_mc_walking_xyz_cm >}} cm |
+| R1b, M1b (post hoc) | R1 and R2, M1 and M2 with the start-frame floor | | as R1, R2 | fail: all unresolved |
+| P1 | flags against the person label | the DeepLab mask | precision ≥ 2 × base, recall ≥ 0.2 | fail (label, @tbl-dyn-gap) |
+| C1 | background flags on sitting_static | the chi-square tail α = 1 % | 0.2 α to 5 α | pass |
+| X1 | ICP between the two sessions | the shared motion capture | < 2 cm, < 1° | fail (offset) |
+| X2 | an unchanged scene differenced | no change | ≤ 1 % of persistent | fail (one beam) |
+| N1, W1 | NaN, warnings | | none | pass |
+
+The failure shown is the static method pulled by a person (@fig-dyn-pull). The one nobody planted is the zero spread
+of @sec-dyn-seeds, which made the pre-registered comparisons look settled.
+
+### The reader's lab
+
+`exercise.py` holds `threshold(alpha)`, @eq-dyn-chi2, and `mc_d2`, @eq-dyn-pred and @eq-dyn-d2 for an array of
+keypoints. Fill them in and run it. It runs the motion-consistency odometry on the first
+{{< var ch29.ex_frames >}} frames of walking_xyz with your test in place of the library's and prints your numbers beside the book's: a
+threshold of {{< var ch29.chi2_99 >}} at α = 0.01, {{< var ch29.ex_tested >}} tested keypoints, a rejection rate of
+{{< var ch29.ex_rate_pct >}} % and an ATE of {{< var ch29.ex_ate_cm >}} cm. With `--reference` it uses `slamkit` and
+prints "all agree". If your rate is far higher, check the sign of $\mathbf{t}$: $T_{10}$ maps frame-0 coordinates into
+frame 1. If it is slightly off, check that the depth term uses $z_0^2$ and the Jacobian at the predicted point.
+
+## Exercises
+
+1. Before running anything: at α = 0.05 instead of 0.01, by what factor should C1's false-flag rate grow if the noise
+   model holds? Change `ALPHA` and compare
+2. Redo the hand example with the keypoint at depth 4 m and the same 6.38 px residual. Predict $d^2$ first. Does the
+   depth term matter now?
+3. A person walks straight towards the camera at 1 m/s, 2 m away, on the optical axis. How many pixels does a keypoint
+   on their chest move in one frame, and what $d^2$ does @eq-dyn-d2 give it?
+4. Run the epipolar test and the reprojection test on the hand example with the point moved 2.4 cm along the camera's
+   own direction of motion instead of across it. Which one flags it?
+5. In `validate.py`, set the number of flags before a map point is removed to 1 and to 4. Predict which of the walking
+   sequences changes most, then run the three walking sequences only
+6. Repeat X2 with every 30th frame instead of every 10th. Should the number of invented changes go up or down, and why?
+
+## Where this stops
+
+The assumption that breaks first is that the people move fast enough between two frames to be seen moving. A person
+who stands, or walks slowly, passes every one-frame test and still pulls the odometry when they win the RANSAC vote;
+the episode on walking_static happened while a person was close to the camera. Masks remove them regardless, at the price
+of trusting a closed class list. Combining the two, a semantic prior with a multi-frame geometric check, is what
+DynaSLAM does and what this chapter did not build. The second limit is the evaluation: one trajectory per method, and a
+spread taken from three start frames, cannot rank methods whose differences are a few centimetres on sequences where a
+start one frame later moves the ATE by as much. [The semantic-maps chapter](../30-semantic-maps/index.qmd) adds semantics to the map
+itself. The closest source read
+for this chapter is DynaSLAM [@bescos2018dynaslam], which reports 1.5 cm on walking_xyz from ten runs of its full
+system; this chapter derives and calibrates the geometric test on its own, measures what it can and cannot detect
+against a label, and finds that most of the walking sequences' person keypoints are not detectably moving between
+consecutive frames.
