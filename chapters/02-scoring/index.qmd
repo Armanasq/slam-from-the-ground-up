@@ -99,20 +99,20 @@ numbers to three decimals, which is a check against the paper, not against our o
 
 ### Umeyama on four points, by hand {#sec-umeyama-by-hand}
 
-Let the ground truth be four points on the unit circle, $y = (1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0)$, and the
-estimate the same square at half size, turned by $-90°$ about $z$ and moved by $(3, 1, 0)$:
-$x = (3, 0.5, 0), (3.5, 1, 0), (3, 1.5, 0), (2.5, 1, 0)$.
+Let the ground truth be four points on the unit circle, $y$ = $(1, 0, 0)$, $(0, 1, 0)$, $(-1, 0, 0)$, $(0, -1, 0)$, and the
+estimate the same square at half size, turned by $-90^\circ$ about $z$ and moved by $(3, 1, 0)$:
+$x$ = $(3, 0.5, 0)$, $(3.5, 1, 0)$, $(3, 1.5, 0)$, $(2.5, 1, 0)$.
 
-1. The means are $\mu_y = 0$ and $\mu_x = (3, 1, 0)$. The centred estimate is $(0, -0.5, 0), (0.5, 0, 0), (0, 0.5, 0),
-   (-0.5, 0, 0)$, and its variance is $\sigma_x^2 = 0.25$
+1. The means are $\mu_y = 0$ and $\mu_x = (3, 1, 0)$. The centred estimate is $(0, -0.5, 0)$, $(0.5, 0, 0)$, $(0, 0.5, 0)$,
+   $(-0.5, 0, 0)$, and its variance is $\sigma_x^2 = 0.25$
 2. $\Sigma_{xy}$ sums $y_i (x_i - \mu_x)^\top$. The first pair puts $1 \cdot (-0.5)$ in entry $(1, 2)$, the second
    $1 \cdot 0.5$ in entry $(2, 1)$, and the other two repeat them, so after dividing by four
    $\Sigma_{xy} = \begin{bmatrix} 0 & -0.25 & 0 \\ 0.25 & 0 & 0 \\ 0 & 0 & 0 \end{bmatrix}$
-3. That is $0.25$ times a rotation by $+90°$ with its third row zeroed, so $U = R_z(90°)$, $D = \operatorname{diag}(0.25,
-   0.25, 0)$ and $V = I$. Both determinants are $+1$, so $S = I$ and $R = UV^\top = R_z(90°)$, which turns the
+3. That is $0.25$ times a rotation by $+90^\circ$ with its third row zeroed, so $U = R_z(90^\circ)$, $D = \operatorname{diag}(0.25,
+   0.25, 0)$ and $V = I$. Both determinants are $+1$, so $S = I$ and $R = UV^\top = R_z(90^\circ)$, which turns the
    estimate back
 4. $c = \operatorname{tr}(D)/\sigma_x^2 = 0.5/0.25 = 2$, which undoes the half scale
-5. $t = \mu_y - cR\mu_x = -2\,R_z(90°)(3, 1, 0) = -2\,(-1, 3, 0) = (2, -6, 0)$, and every residual is zero
+5. $t = \mu_y - cR\mu_x = -2\,R_z(90^\circ)(3, 1, 0) = -2\,(-1, 3, 0) = (2, -6, 0)$, and every residual is zero
 
 Now forbid the scale, as SE(3) alignment does. $R$ does not depend on $c$ in @eq-umeyama, so it stays the same, and
 $t = \mu_y - R\mu_x = (1, -3, 0)$. Each residual is $y_i - R(x_i - \mu_x) = y_i - 0.5\,y_i$, of length 0.5, so the

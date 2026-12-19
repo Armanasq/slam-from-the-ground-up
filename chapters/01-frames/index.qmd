@@ -95,7 +95,7 @@ inverse at $\pi - 10^{-9}$ and at $\pi$. None of this chapter's checks calls `R_
 ### Euler angles
 
 Euler angles describe a rotation as three turns about fixed axes. This course uses the yaw-pitch-roll order
-$R = R_z(\psi)R_y(\theta)R_x(\phi)$. They are easy to read and bad to compute with: at pitch $\pm 90°$ yaw and roll
+$R = R_z(\psi)R_y(\theta)R_x(\phi)$. They are easy to read and bad to compute with: at pitch $\pm 90^\circ$ yaw and roll
 turn about the same axis and only their sum or difference is defined. `R_to_euler_zyx` returns roll $= 0$ there,
 and the test suite checks that the returned angles still rebuild the same matrix.
 
@@ -299,7 +299,7 @@ $$
 (0.964,\ 0,\ -0.264).
 $$
 
-So the IMU's $x$ axis points within $\arccos 0.964 = 15°$ of up, and an accelerometer at rest should read most of
+So the IMU's $x$ axis points within $\arccos 0.964 = 15^\circ$ of up, and an accelerometer at rest should read most of
 9.81 m/s² on $x$, about a quarter of it with a negative sign on $z$, and nothing on $y$.
 
 ::: {.callout-tip appearance="simple"}
@@ -507,7 +507,7 @@ is the transpose of the right one (@sec-frames-disagree).
    the lab's answer is ({{< var ch01.velo_in_cam_m >}}) m. Compare it with the sensor layout published on the KITTI
    website, and say which of the Velodyne's axes you had to assume.
 2. Show that $R_{AB}^\top$ is the inverse of $R_{AB}$, and that @eq-compose gives $T_{AB}T_{BA} = I$
-3. Take $R = R_z(30°)R_y(90°)R_x(10°)$. What does `R_to_euler_zyx` return, and why is that still correct?
+3. Take $R = R_z(30^\circ)R_y(90^\circ)R_x(10^\circ)$. What does `R_to_euler_zyx` return, and why is that still correct?
 4. Rewrite the KITTI forward-axis check so that it would also catch a camera mounted upside down
 5. Propose a new pre-registered version of the gravity check that would have passed or failed for the right reason;
    state the window, the statistic and the bound before you run anything.

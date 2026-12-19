@@ -272,7 +272,7 @@ keyframe, which needs a baseline. With $\bar z$ the median depth of the tracked 
 approximates the parallax angle in radians, and
 
 $$
-\frac{b}{\bar z} \ge 0.02 \quad (\approx 1.1°)
+\frac{b}{\bar z} \ge 0.02 \quad (\approx 1.1^\circ)
 $$ {#eq-vo-parallax}
 
 must hold before a monocular frame can become a keyframe.
@@ -371,7 +371,7 @@ $$ {#eq-vo-gate-bias}
 
 the median of a normal distribution truncated below at $g$. For $\theta$ well above the gate the ratio is 1. For points
 whose true parallax is near the gate, only those whose noise pushed the angle up survive, and their depths come out
-too short: at $\theta = g = 1°$ half the points pass and the median ratio is {{< var ch10.s1_pred_1p0 >}}. Check S1
+too short: at $\theta = g = 1^\circ$ half the points pass and the median ratio is {{< var ch10.s1_pred_1p0 >}}. Check S1
 compares the prediction with a simulation through `triangulate_pair` itself:
 
 | true parallax (°) | kept (%) | predicted ratio | simulated ratio |
@@ -395,7 +395,7 @@ noise in the depths; it does not remove the drift.
 ## Predict before you run
 
 Make the loop as simple as it can be: every keyframe's new points come out with the median ratio of
-@tbl-vo-gate-bias at $\theta = g = 1°$, {{< var ch10.s1_pred_1p0 >}}, and the map hands that ratio on in full to the
+@tbl-vo-gate-bias at $\theta = g = 1^\circ$, {{< var ch10.s1_pred_1p0 >}}, and the map hands that ratio on in full to the
 next translation. The scale after $n$ keyframes is then the product of $n$ such factors. How many keyframes halve it?
 Write the slope of the log scale per 100 m as a function of the distance $d$ between keyframes, and keep it for the
 measurement below.

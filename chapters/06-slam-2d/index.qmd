@@ -236,7 +236,7 @@ so the new landmark starts correlated with the robot and, through it, with every
 
 Put the robot at the origin facing along $x$, known to 0.1 m in each position axis and 0.05 rad (2.9°) in heading,
 $P_{xx} = \operatorname{diag}(0.01, 0.01, 0.0025)$, with the chapter's sensor,
-$R = \operatorname{diag}(0.1^2, (1°)^2) = \operatorname{diag}(0.01, 3.046 \times 10^{-4})$. It sees a new landmark at
+$R = \operatorname{diag}(0.1^2, (1^\circ)^2) = \operatorname{diag}(0.01, 3.046 \times 10^{-4})$. It sees a new landmark at
 $z = (4\ \text{m}, 0)$, so $l = (4, 0)$. With $r = 4$ and the angle $\theta + \phi = 0$, the Jacobians of the inverse
 observation are
 
@@ -369,7 +369,7 @@ information about the vehicle's heading, so its heading variance should stay at 
 filter leaves the vehicle's estimate alone only if the Jacobians used to initialise the beacon and those used in each
 update satisfy a structural condition (pdf p. 4), and that with Jacobians evaluated at noisy estimates it fails for
 the heading. Their run, with the vehicle known to 0.7 m and 5°, the beacon at (97.89, 70.1) m and
-$R = \operatorname{diag}(0.25\ \text{m}^2, (1°)^2)$, ended with a heading variance below 6 % of its initial value
+$R = \operatorname{diag}(0.25\ \text{m}^2, (1^\circ)^2)$, ended with a heading variance below 6 % of its initial value
 (pdf p. 5).
 
 Huang et al. give the general cause: linearised at the current estimates, the EKF's error-state model has an

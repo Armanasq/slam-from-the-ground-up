@@ -192,7 +192,7 @@ $$
 \begin{aligned}
 m_{10} &= -2(607) - 838 + 933 + 2(431) = -257, \\
 m_{01} &= -2(228) - 827 + 1112 + 2(525) = 879, \\
-\theta &= \operatorname{atan2}(879, -257) = 180° - \arctan(879/257) = 106.30° .
+\theta &= \operatorname{atan2}(879, -257) = 180^\circ - \arctan(879/257) = 106.30^\circ .
 \end{aligned}
 $$
 
@@ -218,9 +218,9 @@ bright pixels below the keypoint move to its right. What angle does @eq-ic-angle
 $m_{10}$ and $m_{01}$ are exchanged, before and after the rotation?
 :::
 
-The rotated patch gives $16.30°$: the angle fell by 90°, as a counter-clockwise turn must in a clockwise-positive
-convention. With the moments exchanged the formula computes $\operatorname{atan2}(m_{10}, m_{01}) = 90° - \theta$,
-which is $343.70°$ before the rotation and $73.70°$ after it: a change of $+90°$, the wrong way.
+The rotated patch gives $16.30^\circ$: the angle fell by 90°, as a counter-clockwise turn must in a clockwise-positive
+convention. With the moments exchanged the formula computes $\operatorname{atan2}(m_{10}, m_{01}) = 90^\circ - \theta$,
+which is $343.70^\circ$ before the rotation and $73.70^\circ$ after it: a change of $+90^\circ$, the wrong way.
 
 That exchange is in print. Gao and Zhang's from-scratch ORB listing accumulates $\sum u\,I$ into a variable named
 `m01` and $\sum v\,I$ into `m10` [@gao2021slam, pdf p. 155], while their text five pages earlier defines the moments
@@ -320,7 +320,7 @@ print(dist[:3], keep.sum(), "of", len(keep))
  [39 39]] 776 of 2000
 ```
 
-The swapped angles are $90° - \theta$, as in the hand example. The third query's two nearest descriptors are both 39
+The swapped angles are $90^\circ - \theta$, as in the hand example. The third query's two nearest descriptors are both 39
 bits away, a tie that integer distances make common, and the ratio test rejects it at any $r \le 1$. These matches are
 not yet labelled: 776 accepted says nothing about how many are right, which is what @sec-labels is for.
 

@@ -255,8 +255,8 @@ costs 1. Its library computes all 60 shifts at once by FFT along the sectors, an
 @eq-sc-dist written as loops. The shift is the yaw between the scans at 6° resolution, which the paper offers as a
 start for ICP [@kim2018scancontext, pdf p. 4]; the Handbook calls a descriptor that recovers it pose-aware
 [@carlone2026handbook, pdf p. 254]. The sign is easy to get backwards: if the query's sector $j$ matches the
-candidate's sector $j + n^\star$, a direction $\theta$ in the query is $\theta + n^\star \cdot 6°$ in the candidate,
-so the rotation that maps candidate points into the query frame is $-n^\star \cdot 6°$. A scan rotated by +36° is found
+candidate's sector $j + n^\star$, a direction $\theta$ in the query is $\theta + n^\star \cdot 6^\circ$ in the candidate,
+so the rotation that maps candidate points into the query frame is $-n^\star \cdot 6^\circ$. A scan rotated by +36° is found
 at $n^\star = 54$, which `place.shift_to_yaw` turns into +36° (check S1). That test fixed the sign before the
 first run; without it, every ICP below would have started 2 $n^\star$ sectors from the answer.
 
@@ -275,7 +275,7 @@ $q_3 = (1, 0, 0)$ against $c_4 = (1, 0, 1)$, has cosine $1/\sqrt 2 = 0.7071$. So
 $d_1 = 1 - (3 + 0.7071)/4 = 0.0732$. At $n = 0$ the cosines are $6/(2\sqrt{14}) = 0.8018$, $1/\sqrt{14} = 0.2673$, 0 and
 $2/(2\sqrt 2) = 0.7071$, and $d_0 = 0.5560$. Shifts 2 and 3 give 0.7327 and 0.6301, so $n^\star = 1$ and $D = 0.0732$.
 The ring keys are $(0.5, 0.5, 0.5)$ and $(0.5, 0.5, 0.75)$: the car shows in the key as well. With four sectors of
-90°, the yaw that maps the candidate into the query is $-90°$.
+90°, the yaw that maps the candidate into the query is $-90^\circ$.
 
 ```python
 q = np.array([[2, 0, 1, 0], [1, 1, 0, 0], [3, 0, 0, 2]], float)     # rows are rings, columns sectors

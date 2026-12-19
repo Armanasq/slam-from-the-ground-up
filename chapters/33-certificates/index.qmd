@@ -153,12 +153,12 @@ $$ {#eq-certify-project}
 
 Take three planar poses whose relative rotations are each measured as 130°, on the edges $0 \to 1$, $1 \to 2$ and
 $2 \to 0$, all with $\kappa = 1$. Round the loop the measurements add to 390°, so the loop misses closing by
-$\varphi = 30°$ and no set of headings satisfies all three. On $SO(2)$ the answer follows from symmetry: each edge
-absorbs $\varphi / 3 = 10°$, the headings are 0°, 120° and 240°, and since $\lVert R(a) - R(b) \rVert_F^2 = 4(1 -
-\cos(a - b))$ for planar rotations, the optimal cost is $F^\star = 3 \cdot 4\,(1 - \cos 10°) = 0.182307$.
+$\varphi = 30^\circ$ and no set of headings satisfies all three. On $SO(2)$ the answer follows from symmetry: each edge
+absorbs $\varphi / 3 = 10^\circ$, the headings are 0°, 120° and 240°, and since $\lVert R(a) - R(b) \rVert_F^2 = 4(1 -
+\cos(a - b))$ for planar rotations, the optimal cost is $F^\star = 3 \cdot 4\,(1 - \cos 10^\circ) = 0.182307$.
 
 The chordal relaxation does not find this. In the plane a rotation by $\theta$ is the unit complex number
-$e^{i\theta}$, and $R_j = R_i \tilde R_e$ becomes $z_j = z_i w$ with $w = e^{i\,130°}$. The relaxed blocks keep the
+$e^{i\theta}$, and $R_j = R_i \tilde R_e$ becomes $z_j = z_i w$ with $w = e^{i\,130^\circ}$. The relaxed blocks keep the
 form $\left[\begin{smallmatrix} a & -b \\ b & a \end{smallmatrix}\right]$, because the second row of every block
 solves the same problem as the first, turned by 90°, and a quarter turn commutes with every $\tilde R_e$. So
 @eq-certify-chordal is complex least squares with $z_0 = 1$:
@@ -174,19 +174,19 @@ $$
 z_1 = w\,\frac{2 + e^{-i\varphi}}{3}, \qquad z_2 = w^2\,\frac{1 + 2 e^{-i\varphi}}{3} .
 $$
 
-With $\varphi = 30°$, $2 + e^{-i30°} = 2.8660 - 0.5000\,i$, of modulus 2.9093 and angle $-9.896°$, and
-$1 + 2e^{-i30°} = 2.7321 - 1.0000\,i$, of the same modulus and angle $-20.104°$. Both relaxed blocks therefore have
+With $\varphi = 30^\circ$, $2 + e^{-i30^\circ} = 2.8660 - 0.5000\,i$, of modulus 2.9093 and angle $-9.896^\circ$, and
+$1 + 2e^{-i30^\circ} = 2.7321 - 1.0000\,i$, of the same modulus and angle $-20.104^\circ$. Both relaxed blocks therefore have
 modulus $2.9093 / 3 = 0.9698$: dropping the constraint let them shrink, and shrinking pays part of the loop error
 that a rotation would have to pay by turning. @eq-certify-project only rescales each block to modulus one, so the
-chordal headings are 0°, $130° - 9.896° = 120.104°$ and $260° - 20.104° = 239.896°$. The loop error is split
-9.896°, 10.208° and 9.896° instead of 10° each, and the cost is $4\,(2 (1 - \cos 9.896°) + 1 - \cos 10.208°) =
+chordal headings are 0°, $130^\circ - 9.896^\circ = 120.104^\circ$ and $260^\circ - 20.104^\circ = 239.896^\circ$. The loop error is split
+9.896°, 10.208° and 9.896° instead of 10° each, and the cost is $4\,(2 (1 - \cos 9.896^\circ) + 1 - \cos 10.208^\circ) =
 0.182346$, an excess of $3.9 \times 10^{-5}$ over $F^\star$. `chordal_rotations` on this triangle returns
 120.10391° and 239.89609°, the hand values to the digits shown.
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you read on
 
-The excess is small because $\varphi$ is small. Write $z_1$ for $\varphi = 120°$ and predict, before computing it,
+The excess is small because $\varphi$ is small. Write $z_1$ for $\varphi = 120^\circ$ and predict, before computing it,
 whether the chordal headings move further from the symmetric split, and whether the modulus of the relaxed block
 grows or shrinks.
 :::
@@ -337,13 +337,13 @@ The bound is tight only when $\lambda_{\min} \ge 0$: then the candidate is optim
 
 The triangle of @sec-certify-hand has no translations, so $\tilde Q$ is its connection Laplacian, in complex form a
 $3 \times 3$ Hermitian matrix. For one loop with unit weights and loop error $\varphi$ its eigenvalues are
-$2 - 2\cos((\varphi + 360° k) / 3)$ for $k = 0, 1, 2$: 0.0304, 3.2856 and 2.6840 at $\varphi = 30°$. The optimum
+$2 - 2\cos((\varphi + 360^\circ k) / 3)$ for $k = 0, 1, 2$: 0.0304, 3.2856 and 2.6840 at $\varphi = 30^\circ$. The optimum
 (0°, 120°, 240°) is the eigenvector of the smallest, so @eq-certify-lambda gives the same multiplier at every pose,
 $\Lambda_i = 0.0304\, I_2$, and their traces add to $6 \times 0.0304 = 0.1823 = F^\star$, as the proof above requires.
 $\tilde S = \tilde Q - 0.0304\, I$ then has eigenvalues 0, 3.2552 and 2.6537, each twice in the real $6 \times 6$
 form. The smallest is zero, so the optimum is certified, with a margin of 2.6537 to the next eigenvalue. That margin
-is $2\cos(\varphi/3) - 2\cos((360° - \varphi)/3)$, and it closes at $\varphi = 180°$, where spreading the loop error
-as $+60°$ or $-60°$ per edge costs the same.
+is $2\cos(\varphi/3) - 2\cos((360^\circ - \varphi)/3)$, and it closes at $\varphi = 180^\circ$, where spreading the loop error
+as $+60^\circ$ or $-60^\circ$ per edge costs the same.
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
