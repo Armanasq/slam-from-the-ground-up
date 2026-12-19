@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: coursebook-update
@@ -24,4 +25,5 @@ jobs:
       - uses: Armanasq/coursebook/.github/actions/update@v1
         with:
           config: .github/coursebook.yml
+          publish-workflow: publish.yml
           token: ${{ github.token }}
