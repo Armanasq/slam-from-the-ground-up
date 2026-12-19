@@ -1,0 +1,138 @@
+# Chapter 29 ledger
+
+One entry per failed check. Status stays open until the course owner closes it.
+
+## D2: depth, intrinsics and ground truth, nearest-neighbour distance 1 s apart
+
+- Found: first smoke run, 2026-12-19 (first 200 frames of each sequence). Worst per-pair median nearest-neighbour
+  distance 19.2 mm (sitting_static), 26.7 mm (walking_static), 126.5 mm (walking_xyz), 420.7 mm (walking_halfsphere)
+  against a bound of 20 mm
+- Tests that found the cause (scratch scripts ch29-d2diag*.py, no chapter code beyond the reader):
+  1. the same statistic between a frame and itself resampled 2 px off: 13 to 15 mm. The sampling (every 4th pixel,
+     depth noise of 1 to 2.5 cm at 2 to 3 m) puts the floor of the statistic at the bound
+  2. consecutive frames (1/30 s apart) give 8 to 27 mm, so the large values are not drift of the ground truth over 1 s
+  3. scoring only points that land where the earlier frame has a background depth reading (a z-buffer comparison,
+     DynaSLAM's depth difference without its threshold): with the ground-truth poses the worst per-pair median is
+     19 to 40 mm on the full sequences, with the identity 66 to 340 mm. The poses explain the geometry
+  4. the worst pairs (walking_static frames 381 and 411, walking_halfsphere 220 and 250, images inspected) have a person
+     covering 22 to 39 % of the image, a chair moved by the people, and background seen in one frame and occluded in
+     the other
+- Cause: the check's statistic compared everything one frame saw with everything the other saw. Unshared content
+  (occluded background, moved chairs) and the sampling floor dominate its median; the bound sat at that floor. The
+  ground truth, K and the depth scale agree with each other to the depth noise (test 3)
+- Hours: about 0.7 h. Detectable at: the first smoke run (no commits)
+- Status: open
+
+## D2b (post hoc): depth difference where both frames saw background
+
+- Found: second smoke run, 2026-12-19. walking_halfsphere worst per-pair median 53 mm, walking_xyz 43 mm, against
+  50 mm. The threshold was chosen after the full-sequence diagnostic of D2 had shown a worst value of 40 mm, so a pass
+  of D2b on the full run is not independent evidence; the smoke pairs (frames 0 to 199) are different ones
+- Test that found the cause: ground truth interpolated (slerp) and shifted in time by -40 to +40 ms for the smoke pairs
+  of walking_halfsphere. The two worst pairs (frames 75/105 and 93/123, 4 and 17 deg of rotation) fall from 54 and
+  47 mm to 24 and 28 mm with a -20 ms shift; other pairs change little or rise. Sturm et al. report that the depth
+  images arrive about 20 ms after the colour images and that the time stamps were left as recorded (pdf p. 6)
+- Cause: during fast rotation a depth image and the pose at the colour image's time stamp differ by tens of
+  milliseconds of motion; one shift does not fit every pair, so the offset is not constant
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## X1: two sessions in one motion-capture frame
+
+- Found: second smoke run, 2026-12-19: ICP correction 3.44 cm and 1.13 deg between sitting_static and walking_static
+  (every 30th frame) against 2 cm and 1 deg
+- Test that found the cause: the same ICP between the two halves of one session, the control: 0.76 cm, 0.18 deg
+  (sitting_static) and 1.39 cm, 0.65 deg (walking_static, where people move chairs). Between the sessions, every 10th
+  frame: 2.22 cm, 1.23 deg (fitness 0.65), and 2.36 cm, 1.14 deg with a coarse-to-fine schedule from 0.2 m, so the
+  correspondence distance does not limit it
+- Cause: the two recordings' ground truths are offset by about 1.2 deg and 2 cm, which neither session shows against
+  itself. Whether the motion capture was recalibrated or the static scene itself moved between recordings cannot be
+  told from these data
+- Effect on the chapter: the change detection moves the second session by the ICP correction before differencing
+  (the Handbook's advice to register sessions before comparing them, pdf p. 454)
+- Full run: 2.23 cm and 1.238 deg, fitness 0.65; X1 fails again for the same cause
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## X2: differencing an unchanged scene
+
+- Found: second smoke run, 2026-12-19: 629 clustered changed voxels against 1597 persistent (bound 1 %)
+- Test that found the cause: (a) distance of every clustered changed voxel to the nearest persistent voxel: 85 % (smoke)
+  and 92 % (every 10th frame) lie within one voxel, 100 % within two; (b) the same differencing with three crossing
+  beams (log-odds at most -1.2) required as evidence of absence: 0 clustered changed voxels (every 30th frame), 62
+  (every 10th)
+- Cause: a single beam passing through a voxel was taken as evidence that it is empty. With 5 cm voxels and depth noise
+  of 1 to 2.5 cm, surfaces thicken and thin by a voxel between the two halves, and grazing beams carve surface voxels;
+  every "change" sits on a surface. Requiring three beams removes most of it
+- Effect on the chapter: the two-session demonstration requires three crossing beams (difference(..., l_free=-1.2));
+  X2 is reported as failed with the one-beam rule it was written for
+- Full run (every 10th frame): 309 clustered changed voxels against 2970 persistent, 100 % of them within two voxels
+  of a persistent one; with three beams 62 (2.1 %), still above the 1 % bound, so even the corrected rule does not
+  pass the check as written
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## E1: slamkit.eval against TUM's evaluate_rpe.py
+
+- Found: full run, 2026-12-19. ATE equal to 0.000 mm on every sequence; RPE over 30 frames differs by up to 2.25 %
+  (walking_halfsphere 156.63 mm against TUM's 153.18 mm), bound 2 %. The smoke run passed (stretches of 200 frames)
+- Test that found the cause: the same pairs recomputed by hand in both composition orders. TUM's script forms the
+  error as ominus(ominus(Q_j, Q_i), ominus(P_j, P_i)) with ominus(a, b) = inv(a) b, i.e. (P_i^-1 P_j)^-1 (Q_i^-1 Q_j)
+  read from the estimate's side; Sturm et al.'s eq. (1) (pdf p. 6) is (Q_i^-1 Q_j)^-1 (P_i^-1 P_j). In TUM's order:
+  152.99 mm against the script's 153.18 mm; in the paper's order: 156.52 mm against slamkit's 156.63 mm. The pairing
+  of frames is the same in both (the residual 0.1 to 0.2 mm is TUM's time-stamp matching)
+- Cause: the two definitions differ in which frame the relative error is expressed in; the translation of the error
+  then differs when the rotation error is large (walking_halfsphere rotates fastest). slamkit follows the paper; no bug
+  on either side, but "TUM's RPE" is not one number
+- Hours: about 0.3 h. Detectable at: the full run (the smoke stretches rotate less)
+- Status: open
+
+## F2: the error follows the people (walking_static)
+
+- Found: full run, 2026-12-19. Median 30-frame RPE 2.42 cm over 199 windows with at least 20 % person against 2.45 cm
+  over 145 windows with less than 5 %; the check wanted a factor 2. In the smoke run it was untestable (no window
+  under 5 %)
+- Test that found the cause (scratch ch29-f2diag.py): the upper tail of the same two groups. 90th percentile 21.1 cm
+  against 4.1 cm, 95th 22.7 against 5.0 cm. The error is one episode, a plateau of 20 to 35 cm between about 14.5 and
+  16.5 s, when up to 55 % of the tracking inliers lie on the person label (outside it the 95th percentile is 18 %)
+- Cause: the static method does not drift with the person coverage; it is pulled when a person fills enough of the
+  view that their points win the RANSAC consensus. A median over windows cannot see an episode that covers a tenth of
+  them. The check's statistic was wrong for the phenomenon, not the data
+- Hours: about 0.2 h. Detectable at: the first full run
+- Status: open
+
+## P1: precision and recall of the motion-consistency flags
+
+- Found: second smoke run and full run, 2026-12-19. Full: precision 0.49 against a base rate of 0.13 (passes), recall
+  0.17 against 0.2 (fails). With the ground-truth ego-motion (no estimation error) the recall is 0.14, so the estimated
+  pose is not the cause
+- Test that found the cause (scratch ch29-p1diag.py, now gap_recall in validate.py): the same test with the
+  ground-truth ego-motion between frames k and k+g. walking_xyz: recall 0.13, 0.40, 0.63 at g = 1, 3, 10, with median
+  compensated person motion 3.2, 5.6, 11.6 px; walking_static: 0.05, 0.17, 0.12, with person motion 1.9 to 2.3 px at
+  every gap. False flags on the background rise from 3.5 to 13.6 % on walking_xyz as the gap grows
+- Cause: between consecutive frames at 30 Hz most person keypoints move 2 to 3 px, below the 3 to 5 px the test can
+  resolve; on walking_static the person keypoints that still match after 10 frames are mostly parts of a person that
+  did not move. The label counts a still person as dynamic, the test cannot. Recall of 0.2 at one frame was not a
+  reachable bound for this label
+- Hours: about 0.3 h. Detectable at: the second smoke run
+- Status: open
+
+## A1: the answerability floor rested on a spread of zero
+
+- Found: reading the full-run numbers, 2026-12-19, after the comparisons R1, R2, M1, M2 had been seen. Every ATE range
+  over the three seeds is 0.0 cm, so every floor was the 5 mm of the motion capture and A1 passed trivially
+- Test that found the cause (scratch ch29-seedvo.py, ch29-seedtest.py): seeds 0 and 1 on 300 frames of walking_xyz
+  give identical trajectories (max difference 0 m, identical inlier counts); on a synthetic problem with 50 % outliers
+  and 3 iterations, cv2.setRNGSeed does change solvePnPRansac's result. With 1000 points and confidence 0.999 RANSAC
+  reaches the same inlier set whatever its samples, and the refinement then gives the same pose
+- Cause: the RANSAC seed is not a source of variation for this odometry, so three seeds are one run. Starting the
+  same run one frame later changes the lost-frame count from 43 to 50 on the same stretch: the trajectory is sensitive
+  to small perturbations, and that sensitivity is what a single ATE hides
+- Effect: post hoc checks A1b, R1b and M1b take the spread from starting each run 0, 1 and 2 frames late. Smoke: floor
+  7.0 cm on walking_xyz. Full run: start-frame ranges on walking_xyz 17.9 cm (static), 88.0 cm (mc, one start ends at
+  105.8 cm) and 13.4 cm (mask); walking_static static 4.5 cm; sitting_static 0.1 to 0.3 cm. Floors 8.9 to 176 cm on the
+  walking sequences; every one of the eight verdicts is unresolved, so A1b, R1b and M1b fail. The lab cannot say
+  whether either rejection lowers the ATE.
+  The pre-registered A1, R1 and M1 passes are not evidence; the chapter reports A1b, R1b and M1b
+- Hours: about 0.4 h. Detectable at: the first smoke run (the range column was printed there)
+- Status: open

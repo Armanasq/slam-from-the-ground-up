@@ -1,0 +1,736 @@
+---
+description: "Chapter 16's system on a clock: per-stage profiling, frame and keyframe queues, budgets, sparsity, ROS 2 time"
+---
+
+
+# Running in real time {#sec-rt}
+
+::: {.callout-warning appearance="simple"}
+## An open check in this chapter
+
+Checks: {{< var ch17.status >}}. See the lab section (@sec-rt-lab) and `ledger.md`. D3 expected frames dropped by a
+keep-last queue to damage only the bookkeeping, so that poses read one per frame would be five times worse than the
+same poses placed at their own frames. The drops damaged the trajectory itself: placed correctly the ATE was
+{{< var ch17.r_s3_ate >}} m, against {{< var ch17.r_ref_ate >}} m without drops, and a test at a fixed drop rate
+found that the length of the gaps, not their number, breaks tracking (@sec-rt-drops).
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn a camera's timestamps into a per-frame budget, and tell frame rate, latency and throughput apart on a real run
+- measure where a SLAM system spends each frame with an exclusive per-stage profiler, and prove that the stages add up
+  to the wall-clock time within the timer's resolution
+- predict how many frames a bounded queue drops and how late the others come out, by hand and with a queue model
+  checked against Lindley's recursion and the M/M/1/K formula
+- find frames that a keep-last queue skipped without saying so, and measure what they cost in trajectory error
+- model local mapping as a second thread with ORB-SLAM3's keyframe back-pressure, and bound the latency it allows
+- meet a stated time budget by changing one parameter at a time, and say which changes cost accuracy that one run can
+  resolve
+- explain from measured slopes why a sparse solver keeps a pose graph real-time and a dense one does not
+- read a ROS 2 system's timestamps, `use_sim_time`, TF tree and QoS history depth for the same failures
+:::
+
+Prerequisites: chapter 16's system and its three loops (@sec-sys-loops, @sec-sys-lab), local bundle adjustment
+(@sec-ba-local) and the Schur complement's cost against problem size (@sec-ba-schur), the pose graph
+(@sec-graph-pose) and fill-in (@sec-graph-elimination). If the keyframe rule of chapter 10 is shaky, reread it first:
+every result below depends on how often it fires.
+
+Chapter 16 ran its loops one after the other and gave each frame all the time it needed. Its lab measured
+{{< var ch16.ms_frame_full >}} ms per KITTI frame, and KITTI's camera delivers one about every 100 ms, so that system
+could not have run on the car. This chapter asks what "real time" means for that system, measures where its time goes,
+and shows what happens to the trajectory when frames arrive faster than the system finishes them. The library is
+`slamkit/profile.py`; it changes nothing that chapter 16's system computes.
+
+## Budgets: frame rate, latency and throughput {#sec-rt-budget}
+
+Three numbers describe a system on a clock. The frame period $T$ is the time between two camera frames, so the frame
+rate is $1/T$. The service time $s_k$ is how long the system works on frame $k$. The latency of frame $k$ is the time
+from its arrival to the moment its pose is out,
+
+$$
+\ell_k = f_k - a_k, \qquad f_k = \max(a_k,\ f_{k-1}) + s_k ,
+$$ {#eq-rt-lindley}
+
+where $a_k$ is the arrival and $f_k$ the finish. The recursion on the right is Lindley's: a frame starts when it has
+arrived and the previous one is done. Throughput is the number of frames finished per second. With the mean service
+time $\bar s$, the utilisation $\rho = \bar s / T$ decides the long run: below 1 the system keeps up on average and
+latency stays bounded, above 1 the work piles up by $\bar s - T$ per frame and something must give.
+
+KITTI 00 by hand. The sequence has {{< var ch17.n_frames >}} frames (image files, timestamps and poses all agree:
+check H1), and its timestamps run from 0 to {{< var ch17.dur_s >}} s, so the mean period is
+$470.58 / 4540 = 0.10365$ s, {{< var ch17.period_ms >}} ms, or {{< var ch17.rate_hz >}} Hz; single intervals range
+from {{< var ch17.dt_min_ms >}} to {{< var ch17.dt_max_ms >}} ms. Chapter 16's {{< var ch16.ms_frame_full >}} ms per
+frame would give $\rho = 271 / 103.65 = 2.6$: the system would finish about two frames in every five, and with an
+unbounded queue the latency would grow by $0.271 - 0.104 = 0.167$ s per frame, $0.167 \times 4541 \approx 760$ s, about 13 minutes, by the end of the
+sequence. This chapter measures the same system again under stated conditions, and @sec-rt-disagree compares the
+two numbers.
+
+A mean hides the frames that matter. Chapter 16's system does two kinds of frame: one that only tracks, and one that
+also makes a keyframe and runs local mapping on it. If a fraction $p$ of the frames are keyframes, the mean is
+$\bar s = p\, s_{\text{kf}} + (1-p)\, s_{\text{track}}$, but a keyframe frame alone can exceed $T$ while the mean is
+well inside it. The next sections measure both kinds.
+
+## The profiler: exclusive time per stage {#sec-rt-profiler}
+
+A profiler for a real-time budget has to answer "how long did this stage take in this frame", and the answers for one
+frame have to add up to that frame's wall-clock time, or the budget cannot be split between stages. Python's
+`cProfile` counts calls and accumulates over a run; it does not give one row per frame. The profiler here keeps a stack
+of open stages. Every interval between two clock reads is charged to exactly one stage, the one on top of the stack,
+or to "other" when the stack is empty:
+
+$$
+\begin{aligned}
+e_{\text{stage}} &= \sum_{\text{intervals } [t_i, t_{i+1}) \text{ with stage on top}} (t_{i+1} - t_i), \\
+\sum_{\text{stages}} e_{\text{stage}} + e_{\text{other}} &= t_{\text{end}} - t_{\text{start}} .
+\end{aligned}
+$$ {#eq-rt-exclusive}
+
+The second line is a telescoping sum of the same clock reads, so it holds exactly, whatever the load on the
+machine; only floating-point rounding can break it. A stage that calls another is paused while the inner one runs,
+which is what "exclusive" means.
+
+A frame by hand. The frame opens at 0 ms. Stage A starts at 1, calls stage B at 3, B returns at 6, A returns at 7,
+and the frame closes at 10. The intervals are [0, 1) other, [1, 3) A, [3, 6) B, [6, 7) A, [7, 10) other, so A has
+$2 + 1 = 3$ ms, B has 3 ms and other has $1 + 3 = 4$ ms, and $3 + 3 + 4 = 10$. `tests/test_profile.py` feeds exactly
+these six clock readings to `profile.Profiler` through a fake clock and gets 3, 3, 4 and 10.
+
+```{.python filename="slamkit/profile.py"}
+    @contextmanager
+    def stage(self, name):
+        t = self._tls
+        if getattr(t, "row", None) is None:                     # outside a frame: run untimed
+            yield
+            return
+        now = self.clock()
+        top = t.stack[-1] if t.stack else "other"
+        t.row[top] = t.row.get(top, 0.0) + now - t.last          # charge the enclosing stage up to here
+        t.stack.append(name)
+        t.row["n_stages"] = t.row.get("n_stages", 0) + 1            # an int, so table() leaves it out
+        t.last = now
+        try:
+            yield
+        finally:
+            now = self.clock()
+            t.row[name] = t.row.get(name, 0.0) + now - t.last
+            t.stack.pop()
+            t.last = now
+```
+
+`profile.instrument` wraps chapter 16's functions from outside, `vo.orb_features` as "features", `ba.local_ba` as
+"local_ba" and so on, and `unwrap()` puts them back; the system's code is not edited.
+
+### The clock and its resolution
+
+The profiler reads `time.perf_counter`. Python declares its resolution through `time.get_clock_info`: here
+{{< var ch17.res_declared_ns >}} ns, from `{{< var ch17.clock_impl >}}`. A declared resolution is what the clock can
+represent, not what a program can see, because each read takes time itself. A busy loop that reads the clock
+repeatedly and keeps the smallest nonzero step saw {{< var ch17.res_step_ns >}} ns (check R1). So a stage shorter than
+about 0.1 µs is invisible, and every number in this chapter is far above that.
+
+The second test is a busy loop of known length. `profile.busy(d)` spins until the clock has advanced by $d$, so a
+stage that spins can never measure less than $d$. In 50 frames an outer stage spins 0.5 ms, calls an inner stage that
+spins 2 ms, and spins 0.5 ms more. The profiler gives the inner stage a median of {{< var ch17.r2_over_inner_us >}} µs
+more than 2 ms and the outer stage {{< var ch17.r2_over_outer_us >}} µs more than its own 1 ms, never less, and in
+every frame the stages add up to the wall time with a difference of 0 (check R2). A `with` block costs
+{{< var ch17.stage_overhead_us >}} µs; the system enters about {{< var ch17.p_stages_per_frame >}} stages per frame,
+so the profiler adds {{< var ch17.p_overhead_pct >}} % to the time it measures.
+
+## Where the M2 system's time goes {#sec-rt-profile}
+
+::: {.callout-tip}
+## Predict before you run
+
+Chapter 16 reported tracking at {{< var ch16.ms_track >}} ms and local mapping at {{< var ch16.ms_mapping >}} ms per
+frame. Before reading on, write down which single stage you expect to take the most time over the whole sequence, and
+which one dominates a keyframe frame. Then guess the share of frames that are keyframes.
+:::
+
+The profile runs chapter 16's full system, loop closing included, over all {{< var ch17.p_frames >}} frames of KITTI
+00 on one core (numpy, OpenBLAS and OpenCV each limited to one thread), with nothing else of this lab running. The load
+average of the machine, which other jobs share, was {{< var ch17.load_profile >}} at the end.
+
+```python
+import time
+from slamkit import profile, system
+prof = profile.instrument(profile.Profiler())
+slam = system.KeyframeSLAM(K, b, voc)               # chapter 16's system and vocabulary
+for k in range(20):
+    imL, imR = load(k)                              # KITTI 00 stereo pair k
+    with prof.frame(k=k):
+        slam.step(imL, imR)
+prof.unwrap()
+tab = prof.table()
+for s in ("features", "track", "stereo", "local_ba", "other", "wall"):
+    print(f"{s:9s}", " ".join(f"{1000 * x:5.1f}" for x in tab[s][:6]))
+```
+
+```
+features  330.1  24.2  25.7  25.7  52.9  26.5
+track       0.0   8.4  12.3  10.3   9.3  11.7
+stereo     30.5   0.0   0.0   0.0  30.4   0.0
+local_ba    2.4   0.0   0.0   0.0  28.0   0.0
+other       0.1   0.2   0.2   0.3   0.3   0.3
+wall      431.7  32.9  38.2  36.3 148.0  38.5
+```
+
+Frames 0 and 4 made keyframes; 1, 2, 3 and 5 only tracked. The first call to ORB extraction took 330 ms against about
+25 ms for the later ones, a start-up cost that a budget has to leave out or pay before the camera starts. In each
+column the printed stages and "other" fall short of the wall time by the stages not printed (the bag of words,
+culling, loop detection), and with every stage included @eq-rt-exclusive holds exactly. This run was made after the
+lab, at a load average of 14.
+
+Over the whole sequence {{< var ch17.p_kf >}} of {{< var ch17.p_frames >}} frames ({{< var ch17.p_kf_share >}} %) made a
+keyframe and {{< var ch17.p_loops >}} loops were closed. The mean time per frame was {{< var ch17.p_mean_ms >}} ms:
+{{< var ch17.p_nokf_ms >}} ms for a frame that only tracks and {{< var ch17.p_kf_ms >}} ms for a keyframe frame. The
+median was {{< var ch17.p_p50_ms >}} ms, the 90th percentile {{< var ch17.p_p90_ms >}} ms, the 99th
+{{< var ch17.p_p99_ms >}} ms and the longest frame {{< var ch17.p_max_ms >}} ms. Measured against the period, the
+utilisation is {{< var ch17.p_util >}}: on average the system barely keeps up with KITTI on one core, and
+{{< var ch17.p_over_period >}} frames, about one for every keyframe, took longer than one period,
+{{< var ch17.p_over_2period >}} longer than two. The hand formula of @sec-rt-budget gives the same mean from the two
+kinds of frame, since that is how the mean is made; what it could not give is the spread. These times were measured
+while other jobs loaded the machine (load average {{< var ch17.load_profile >}} at the end of the run); the same code
+took 61 ms per frame on frames 0 to 59 in a probe at a load near 3, so read every millisecond in this section as
+"under this load", and the shares between stages as the more stable result.
+
+![Exclusive time per stage, mean over KITTI 00, separately for frames that only track (solid) and frames that make a
+keyframe (hatched). A tracking frame is ORB extraction and tracking; a keyframe frame adds stereo matching, the bag of
+words, culling, local bundle adjustment and loop detection.](figures/stages.png){#fig-rt-stages width=85%}
+
+| stage | mean per frame (ms) | mean per keyframe frame (ms) | share of all time (%) |
+|---|---:|---:|---:|
+| features | {{< var ch17.st_features_ms >}} | {{< var ch17.st_features_kf_ms >}} | {{< var ch17.st_features_pct >}} |
+| track | {{< var ch17.st_track_ms >}} | {{< var ch17.st_track_kf_ms >}} | {{< var ch17.st_track_pct >}} |
+| stereo | {{< var ch17.st_stereo_ms >}} | {{< var ch17.st_stereo_kf_ms >}} | {{< var ch17.st_stereo_pct >}} |
+| bow | {{< var ch17.st_bow_ms >}} | {{< var ch17.st_bow_kf_ms >}} | {{< var ch17.st_bow_pct >}} |
+| culling | {{< var ch17.st_culling_ms >}} | {{< var ch17.st_culling_kf_ms >}} | {{< var ch17.st_culling_pct >}} |
+| local_ba | {{< var ch17.st_local_ba_ms >}} | {{< var ch17.st_local_ba_kf_ms >}} | {{< var ch17.st_local_ba_pct >}} |
+| loop | {{< var ch17.st_loop_ms >}} | {{< var ch17.st_loop_kf_ms >}} | {{< var ch17.st_loop_pct >}} |
+| covisibility | {{< var ch17.st_covisibility_ms >}} | {{< var ch17.st_covisibility_kf_ms >}} | {{< var ch17.st_covisibility_pct >}} |
+| mapping (rest) | {{< var ch17.st_mapping_ms >}} | {{< var ch17.st_mapping_kf_ms >}} | {{< var ch17.st_mapping_pct >}} |
+| other | {{< var ch17.st_other_ms >}} | {{< var ch17.st_other_kf_ms >}} | {{< var ch17.st_other_pct >}} |
+
+: Exclusive time per stage of chapter 16's system on KITTI 00, one core. {#tbl-rt-stages}
+
+Two stages set the budget, for different reasons. The largest share of all time is {{< var ch17.top_stage >}},
+{{< var ch17.top_stage_pct >}} %, although it runs only on keyframe frames, because there it takes
+{{< var ch17.st_local_ba_kf_ms >}} ms; it is also the largest stage of a keyframe frame, and it is what pushes those
+frames past the period. ORB extraction comes next, {{< var ch17.st_features_pct >}} %, spread over every frame. Loop
+detection, at {{< var ch17.st_loop_pct >}} %, is the third, and it runs inside local mapping here. That split decides
+the remedies of @sec-rt-sweep: fewer features shorten every frame, while the bundle adjustment window and the keyframe
+rule act only on keyframe frames. Check P1 confirms @eq-rt-exclusive on every frame of the run: the
+largest gap between the sum of the stages and the wall time was {{< var ch17.p1_sum_err >}} s, and a second clock read
+outside the profiler, which also counts the profiler's own entry and exit, was later by a median of
+{{< var ch17.p1_outer_med_us >}} µs and never earlier.
+
+![Time per frame over KITTI 00 frames 0 to 399, keyframe frames marked with circles. The dashed line is one frame
+period. Almost every frame above it made a keyframe, and the cost of a keyframe frame grows over the first 100
+keyframes.](figures/frames.png){#fig-rt-frames width=85%}
+
+## A bounded queue, modelled {#sec-rt-queue}
+
+Between a camera and a system that is sometimes slower than the camera sits a queue. If it is unbounded,
+@eq-rt-lindley says what happens: nothing is lost and every frame waits for all those before it. A robot cannot use a
+pose that arrives seconds late, so real drivers bound the queue and drop. Two rules are common. Keep-last, ROS 2's
+"keep last" history [@ros2qos, sec. QoS policies], keeps the newest $d$ frames and pushes out the oldest waiting one
+when a new frame arrives to a full queue; drop-newest discards the arrival instead.
+
+For constant service $s > T$ the long-run answer needs no simulation. The consumer finishes one frame every $s$
+seconds while frames arrive every $T$, so whatever the depth, the share that cannot be served is
+
+$$
+\begin{aligned}
+\text{dropped share} &\to 1 - \frac{T}{s} \quad (s > T), \\
+\ell &\le (d + 1)\, s \quad \text{with keep-last of depth } d .
+\end{aligned}
+$$ {#eq-rt-drop}
+
+The depth buys nothing in throughput; it trades latency against which frames are lost. The latency bound holds
+because a frame that is served waited behind at most $d - 1$ others and the one in service.
+
+Seven frames by hand: one every 100 ms, each takes 250 ms, keep-last of depth 1. Frame 0 runs from 0 to 250 ms.
+Frame 1 waits; frame 2 arrives at 200 to a full queue and pushes 1 out. At 250 frame 2 starts, frame 3 waits and is
+pushed out by 4 at 400; 4 runs from 500 to 750, and 6 from 750 to 1000. Frames 1, 3 and 5 are dropped, three of seven;
+for a long run @eq-rt-drop gives $1 - 100/250 = 0.6$. With drop-newest the same arrivals lose 2, 4 and 6. The unit
+test `test_queue_depth_one_by_hand` checks both lists.
+
+```{.python filename="slamkit/profile.py"}
+    for i in range(n):
+        serve_until(arrive[i])
+        if depth is not None and len(waiting) >= depth and free > arrive[i]:
+            if policy == "drop_oldest" and depth > 0:
+                dropped[waiting.popleft()] = True
+            else:
+                dropped[i] = True
+                continue
+        waiting.append(i)
+        serve_until(arrive[i])                                   # an idle consumer starts at once
+```
+
+`profile.simulate_queue` is checked against two answers it does not share code with. Without a bound it must equal
+@eq-rt-lindley; on the measured service times of KITTI 00 frames 0 to 599 at KITTI's timestamps the largest difference
+was 0 s (check Q1). With a bound, Poisson arrivals and exponential service, the share of arrivals discarded must be
+the M/M/1/K blocking probability.
+
+::: {.callout-note collapse="true"}
+## The M/M/1/K formula in four lines
+
+With arrivals at rate $\lambda$, service at rate $\mu$ and room for $K$ frames (one in service and $K - 1$ waiting),
+the number in the system is a birth-death chain on $0..K$. Balance between neighbours gives $\pi_{j+1} = \rho\,\pi_j$
+with $\rho = \lambda/\mu$, so $\pi_j \propto \rho^j$. Normalising, $\pi_K = (1-\rho)\rho^K / (1 - \rho^{K+1})$. Poisson
+arrivals see the time average, so $\pi_K$ is the share of arrivals that find the system full and are discarded.
+:::
+
+With $\rho = 0.9$ and $K = 4$ the formula gives {{< var ch17.q2_formula >}}; 200 000 simulated arrivals gave
+{{< var ch17.q2_sim >}} (check Q2).
+
+Move the sliders below. The service times are the profile's own, frames 0 to 599 of KITTI 00, scaled by a CPU factor
+to stand for a slower or faster computer.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+qd = FileAttachment("data/queue.json").json()
+viewof hz = Inputs.range([5, 40], {value: 10, step: 1, label: "frame rate (Hz)"})
+viewof cpu = Inputs.range([0.25, 4], {value: 1, step: 0.25, label: "service time x"})
+viewof depth = Inputs.range([-1, 10], {value: 1, step: 1, label: "queue depth (-1: unbounded)"})
+viewof pol = Inputs.radio(["drop_oldest", "drop_newest"], {value: "drop_oldest", label: "full queue"})
+```
+```{ojs}
+//| echo: false
+function simulate(arrive, service, depth, policy) {
+  const n = arrive.length, finish = new Array(n).fill(NaN), dropped = new Array(n).fill(false)
+  const waiting = []
+  let free = -Infinity
+  const serveUntil = t => { while (waiting.length && free <= t) { const j = waiting.shift(); free = Math.max(free, arrive[j]) + service[j]; finish[j] = free } }
+  for (let i = 0; i < n; i++) {
+    serveUntil(arrive[i])
+    if (depth !== null && waiting.length >= depth && free > arrive[i]) {
+      if (policy === "drop_oldest" && depth > 0) dropped[waiting.shift()] = true
+      else { dropped[i] = true; continue }
+    }
+    waiting.push(i)
+    serveUntil(arrive[i])
+  }
+  serveUntil(Infinity)
+  return {finish, dropped}
+}
+qr = {
+  const a = qd.service_ms.map((_, k) => k / hz), s = qd.service_ms.map(v => v * cpu / 1000)
+  const r = simulate(a, s, depth < 0 ? null : depth, pol)
+  const rows = a.map((ak, k) => ({k, lat: 1000 * (r.finish[k] - ak), drop: r.dropped[k]}))
+  const lat = rows.filter(d => !d.drop).map(d => d.lat).sort((x, y) => x - y)
+  const nd = rows.filter(d => d.drop).length
+  const rhoq = s.reduce((x, y) => x + y, 0) / s.length * hz
+  return {rows, nd, rhoq, p50: lat[Math.floor(lat.length / 2)], max: lat[lat.length - 1]}
+}
+Plot.plot({
+  width: 680, height: 300, y: {type: "log", label: "latency of a served frame (ms)"}, x: {label: "frame"},
+  caption: `utilisation ${qr.rhoq.toFixed(2)}: ${qr.nd} of ${qr.rows.length} frames dropped (ticks at the bottom), median latency ${qr.p50.toFixed(0)} ms, largest ${qr.max.toFixed(0)} ms`,
+  marks: [
+    Plot.line(qr.rows.filter(d => !d.drop), {x: "k", y: "lat", stroke: "#257de0", strokeWidth: 1}),
+    Plot.tickX(qr.rows.filter(d => d.drop), {x: "k", stroke: "#f47230", strokeWidth: 1}),
+    Plot.ruleY([1000 / hz], {stroke: "#191919", strokeDasharray: "4 3"})
+  ]
+})
+```
+The dashed line is one frame period. At the default settings the figure drops {{< var ch17.ojs_10_1_drop >}} frames;
+`validate.py` runs the same three settings as the static figure through `profile.simulate_queue` and gets the same
+counts, and the JavaScript above was compared with it on five settings before publishing.
+:::
+
+::: {.content-visible when-format="pdf"}
+![The queue model on the profile's service times of KITTI 00 frames 0 to 599: 10 Hz with keep-last depth 1, 30 Hz
+with depth 1, and 30 Hz unbounded. The online version has sliders for the frame rate, the service time and the
+depth.](figures/queue-static.png){#fig-rt-queue-static}
+:::
+
+## A camera thread and the frames it drops {#sec-rt-drops}
+
+The model needs service times; the real thing has a camera that does not wait. `profile.run_realtime` starts a
+producer thread that loads frame $k$ and puts it on a keep-last queue of depth 1 at its KITTI timestamp divided by a
+speed factor, while the caller's thread takes the oldest waiting frame and runs chapter 16's `step` on it. The
+tracker is not told which frame it gets, as a ROS 2 subscriber that ignores the header is not.
+
+::: {.callout-tip}
+## Predict before you run
+
+From the profile, run the queue model on frames 0 to 599 at KITTI's rate and at three times that rate (a 30 Hz
+camera). How many of the 600 frames are dropped in each case, and how late is the latest frame? Then predict the ATE
+of the 30 Hz run, read twice: once with each pose placed at the frame it came from, once with pose $r$ taken as frame
+$r$, which is what a program that writes one line per pose and assumes one pose per frame does.
+:::
+
+The model on the profile's service times predicts {{< var ch17.pred_drop_s1 >}} drops at speed 1 and
+{{< var ch17.pred_drop_s3 >}} at speed 3. The replays dropped {{< var ch17.r_s1_drop >}} and {{< var ch17.r_s3_drop >}}
+({{< var ch17.r_s1_drop_pct >}} % and {{< var ch17.r_s3_drop_pct >}} %). The predictions are not the replays' numbers,
+and the reason is not the queue: the mean service time in the replays was {{< var ch17.r_s1_svc_ms >}} and
+{{< var ch17.r_s3_svc_ms >}} ms against {{< var ch17.p_mean_ms >}} ms in the profile, because the machine's load
+fell between the profile and the replays (the load averages are stored with each run). Fed the replays' own send times and
+service times, the model reproduces the threads' dropped frames exactly in both replays (check D2), and in both the
+tracked and dropped frames add up to the 600 sent, with the gaps in the tracked frame numbers counting exactly the
+frames the producer dropped (check D1).
+
+![Latency of each tracked frame (line) and the frames the keep-last queue dropped (ticks at zero), KITTI 00 frames 0
+to 599 replayed at KITTI's rate (left) and three times faster (right).](figures/replay.png){#fig-rt-replay width=95%}
+
+The failure is what nobody sees. At speed 3 the system returned {{< var ch17.r_s3_tracked >}} poses for 600 frames,
+lost {{< var ch17.r_s3_drop >}} frames with up to {{< var ch17.r_s3_maxgap >}} in a row, and its output has no
+field that marks a gap. Check D3 expected the damage to be in the bookkeeping: poses read one per frame should be far
+worse than the same poses placed at the frames they came from. Read one per frame, the ATE is
+{{< var ch17.r_s3_ate_naive >}} m. Placed correctly, it is {{< var ch17.r_s3_ate >}} m, against
+{{< var ch17.r_ref_ate >}} m for the profile's run over the same frames with none dropped. The ratio is about two,
+not five, and D3 fails, because the drops damaged the trajectory itself.
+
+The test that found the cause ran the system, without threads, on fixed sets of frames 0 to 599 that all drop a
+third of the frames, in gaps of different lengths: keep 2 and drop 1, keep 6 and drop 3, keep 16 and drop 8. The ATEs
+were 1.66, 3.82 and 5.37 m, with 1, 2 and 4 frames where tracking was lost; the worst single step of the last run,
+8.8 m of error, came right after a gap of 8. The share dropped is the same in all three; the length of the gaps
+decides. The tracker predicts each pose with the velocity of the last step, so after a gap of several frames the
+prediction is several steps short, the projected map points fall outside the search radius, and tracking is lost
+(chapter 16's fast turn, @sec-sys-loss, lost tracking after 15 missing frames in a turn); each relocalisation then
+restarts the velocity at zero. The replay at speed 3 had gaps of up to {{< var ch17.r_s3_maxgap >}}.
+So a keep-last queue does two kinds
+of damage: it hides the gaps from everything downstream, and the gaps it makes come in bursts, behind each keyframe
+frame, which is exactly where the tracker is least able to bridge them.
+
+An unbounded queue shows the other choice. At speed 3 with no bound, every frame was tracked, the ATE was
+{{< var ch17.r_s3u_ate >}} m, and the last frame came out {{< var ch17.r_s3u_lat_end_s >}} s after it arrived; the
+model's prediction from the profile was {{< var ch17.pred_unb_s3_lat_end_s >}} s (the profile's service times were
+measured at a different load). A pose that late is useless to a controller even though it is accurate.
+
+## Local mapping in a second thread {#sec-rt-threads}
+
+The keyframe frames are the slow ones, and their extra work is local mapping. ORB-SLAM runs it in its own thread
+[@murartal2015orbslam, p. 4], so tracking can take the next frame while mapping works on the last keyframe. A queue of
+keyframes then sits between the threads, and it needs a rule for when mapping falls behind. ORB-SLAM3's tracker
+reads a flag that the local mapper clears while it works and sets when it waits (`LocalMapping.cc` lines 71 and 273).
+When a keyframe is wanted, an idle mapper takes it; a busy one gets an interrupt for its bundle adjustment, and for a
+stereo camera the keyframe is still inserted if fewer than three keyframes wait, otherwise it is refused and tracking
+asks again at the next frame (`Tracking.cc` lines 3191 to 3209). Refusing is back-pressure: the producer slows to what
+the consumer can take, and the cost is a map with fewer keyframes.
+
+The rule bounds the latency of an accepted keyframe. At acceptance at most two keyframes wait and one is in service,
+so with mapping times at most $m$,
+
+$$
+\ell_{\text{kf}} \le (q + 1)\, m, \qquad q = 3 .
+$$ {#eq-rt-bound}
+
+Seven keyframes by hand: one wanted every 100 ms, each takes 250 ms to map. The first starts at once; the next five
+are accepted and start at 250, 500, 750, 1000 and 1250 ms, so their latencies grow by 150 ms each, 0.25, 0.40, 0.55,
+0.70, 0.85 and 1.00 s. At 600 ms the keyframes starting at 750, 1000 and 1250 are waiting, three of them, and the
+seventh is refused. The last latency equals the bound $4 \times 0.25 = 1.0$ s. `test_keyframe_queue_by_hand` gets
+the same list from `profile.KeyframeQueue`.
+
+```{.python filename="slamkit/profile.py"}
+    def waiting(self, t):
+        """Keyframes accepted before t that the mapper has not started at t (ORB-SLAM3's KeyframesInQueue)."""
+        return sum(1 for s in self.start if s > t)
+
+    def accepts(self, t):
+        return self.free <= t or self.waiting(t) < self.max_queue
+
+    def push(self, t, service):
+        s = max(t, self.free)
+        self.free = s + service
+        self.arrive.append(t), self.start.append(s), self.finish.append(self.free)
+```
+
+`profile.TwoThreadModel` runs chapter 16's system one frame at a time, measures each frame's tracking time and each
+keyframe's mapping time, and keeps a virtual clock of what two threads would have done: frame $k$ arrives at
+$k\,T$, tracking starts when it has arrived and the previous frame is tracked, and a keyframe is offered to a
+`KeyframeQueue` at the moment tracking asked for it. A refused keyframe is not made, as in ORB-SLAM3. The model has
+two simplifications, both stated in its docstring: tracking always sees a map with every accepted keyframe already
+in it, where real threads would track against a map a few keyframes old, and loop closing counts as mapping time. A
+factor `slow` multiplies the mapping times to stand for a slower mapping core.
+
+| mapping core | keyframes made | refused | mean mapping time (ms) | mapping utilisation | median, largest keyframe latency (s) | ATE (m) |
+|---|---:|---:|---:|---:|---:|---:|
+| as measured | {{< var ch17.m_slow1_made >}} | {{< var ch17.m_slow1_refused >}} | {{< var ch17.m_slow1_svc_ms >}} | {{< var ch17.m_slow1_util >}} | {{< var ch17.m_slow1_lat_med >}}, {{< var ch17.m_slow1_lat_max >}} | {{< var ch17.m_slow1_ate >}} |
+| 2 times slower | {{< var ch17.m_slow2_made >}} | {{< var ch17.m_slow2_refused >}} | {{< var ch17.m_slow2_svc_ms >}} | {{< var ch17.m_slow2_util >}} | {{< var ch17.m_slow2_lat_med >}}, {{< var ch17.m_slow2_lat_max >}} | {{< var ch17.m_slow2_ate >}} |
+| 4 times slower | {{< var ch17.m_slow4_made >}} | {{< var ch17.m_slow4_refused >}} | {{< var ch17.m_slow4_svc_ms >}} | {{< var ch17.m_slow4_util >}} | {{< var ch17.m_slow4_lat_med >}}, {{< var ch17.m_slow4_lat_max >}} | {{< var ch17.m_slow4_ate >}} |
+
+: Local mapping as a second thread in virtual time, KITTI 00 frames 0 to 599. Mapping utilisation is the summed
+mapping time over the duration of the 600 frames. {#tbl-rt-twothread}
+
+With mapping on its own core, the tracking thread's 99th-percentile latency is {{< var ch17.m_slow1_track_lat_ms >}}
+ms, against the single thread's {{< var ch17.p_p99_ms >}} ms in the profile: the split is what lets the tracker
+answer within one period. Back-pressure acted before mapping was saturated on average: at twice the mapping time the
+utilisation was {{< var ch17.m_slow2_util >}} and still {{< var ch17.m_slow2_refused >}} keyframes were refused,
+because keyframes come in bursts (@fig-rt-frames) and a burst fills the three places of the queue. At four times, with
+mapping busy all the time, {{< var ch17.m_slow4_refused >}} were refused and the latency stayed under the bound of
+@eq-rt-bound instead of growing without limit. The ATEs in @tbl-rt-twothread differ by less than chapter 16's 1 m
+floor, so one run of 600 frames cannot say whether the refused keyframes cost accuracy. Check T1 recomputes every schedule with
+@eq-rt-lindley, checks that offered keyframes equal made plus refused, and that no latency exceeds the bound.
+
+![Latency of each accepted keyframe against the virtual time it was offered, for the three mapping speeds. When the
+mapping core is slow, latency climbs towards the back-pressure bound during bursts of keyframes and falls between
+them.](figures/twothread.png){#fig-rt-twothread width=75%}
+
+Why a model and not two Python threads? An earlier version of `profile.py` split the system into two real threads
+sharing the map under one lock, swapping the tracker's state in and out around the mapper's work. It ran, but there
+was no independent answer to check it against: its keyframes depended on thread timing, and no smaller test could
+say whether a difference from the sequential system was the staleness that threads are supposed to cause or a race
+in the bookkeeping. Python's global interpreter lock adds a second confusion, since numpy and OpenCV release it and
+the rest of the system does not. The virtual-time model is deterministic given its measured times, its schedule has
+an exact check, and it shows the same queue behaviour; the price is the staleness it leaves out.
+
+## Meeting a budget one parameter at a time {#sec-rt-sweep}
+
+The budget, stated in `validate.py` before any of the runs below: on one core at KITTI's frame rate, every stage in
+one thread, the mean time per frame at most 50 ms and the 99th percentile at most 100 ms, one period, over frames 0
+to 599. The second condition is what a keep-last queue of depth 1 needs to drop almost nothing (@eq-rt-drop). Each
+change below alters one setting of `system.Settings`; its time is measured alone on frames 0 to 599, and its accuracy
+over all of KITTI 00, with a run of the base configuration started at frame 1 (`jitter`) to set the resolution floor
+of chapter 16: {{< var ch17.floor_ate >}} m in ATE and {{< var ch17.floor_terr >}} points in segment error.
+
+::: {.callout-tip}
+## Predict before you run
+
+Using @tbl-rt-stages, predict which single change brings the 99th percentile under 100 ms: halving the features,
+halving the bundle adjustment window, or a keyframe rule that fires less often (inlier ratio 0.5 instead of 0.7).
+:::
+
+| change | mean (ms) | 99th pct. (ms) | meets budget | keyframes | ATE (m) | segment error (%) | ATE, error change | resolved |
+|---|---:|---:|:---:|---:|---:|---:|---:|:---:|
+| base (2000 features, window 10, ratio 0.7) | {{< var ch17.sw_base_ms >}} | {{< var ch17.sw_base_p99 >}} | {{< var ch17.sw_base_meets >}} | {{< var ch17.sw_base_kf >}} | {{< var ch17.sw_base_ate >}} | {{< var ch17.sw_base_terr >}} | | |
+| 1000 features | {{< var ch17.sw_n1000_ms >}} | {{< var ch17.sw_n1000_p99 >}} | {{< var ch17.sw_n1000_meets >}} | {{< var ch17.sw_n1000_kf >}} | {{< var ch17.sw_n1000_ate >}} | {{< var ch17.sw_n1000_terr >}} | {{< var ch17.sw_n1000_date >}}, {{< var ch17.sw_n1000_dterr >}} | {{< var ch17.sw_n1000_res >}} |
+| 500 features | {{< var ch17.sw_n500_ms >}} | {{< var ch17.sw_n500_p99 >}} | {{< var ch17.sw_n500_meets >}} | {{< var ch17.sw_n500_kf >}} | {{< var ch17.sw_n500_ate >}} | {{< var ch17.sw_n500_terr >}} | {{< var ch17.sw_n500_date >}}, {{< var ch17.sw_n500_dterr >}} | {{< var ch17.sw_n500_res >}} |
+| BA window 5 | {{< var ch17.sw_win5_ms >}} | {{< var ch17.sw_win5_p99 >}} | {{< var ch17.sw_win5_meets >}} | {{< var ch17.sw_win5_kf >}} | {{< var ch17.sw_win5_ate >}} | {{< var ch17.sw_win5_terr >}} | {{< var ch17.sw_win5_date >}}, {{< var ch17.sw_win5_dterr >}} | {{< var ch17.sw_win5_res >}} |
+| BA window 3 | {{< var ch17.sw_win3_ms >}} | {{< var ch17.sw_win3_p99 >}} | {{< var ch17.sw_win3_meets >}} | {{< var ch17.sw_win3_kf >}} | {{< var ch17.sw_win3_ate >}} | {{< var ch17.sw_win3_terr >}} | {{< var ch17.sw_win3_date >}}, {{< var ch17.sw_win3_dterr >}} | {{< var ch17.sw_win3_res >}} |
+| keyframe ratio 0.5 | {{< var ch17.sw_rule05_ms >}} | {{< var ch17.sw_rule05_p99 >}} | {{< var ch17.sw_rule05_meets >}} | {{< var ch17.sw_rule05_kf >}} | {{< var ch17.sw_rule05_ate >}} | {{< var ch17.sw_rule05_terr >}} | {{< var ch17.sw_rule05_date >}}, {{< var ch17.sw_rule05_dterr >}} | {{< var ch17.sw_rule05_res >}} |
+
+: One change at a time against the budget. Times alone on frames 0 to 599; keyframes, ATE and segment error over all
+of KITTI 00, changes against the base configuration. {#tbl-rt-sweep}
+
+No single change met the budget. The two that cut the mean below 50 ms, 500 features
+({{< var ch17.sw_n500_ms >}} ms) and the keyframe ratio 0.5 ({{< var ch17.sw_rule05_ms >}} ms), left the 99th
+percentile near twice the period, and both cost accuracy that one run resolves: the ATE changed by
+{{< var ch17.sw_n500_date >}} m and {{< var ch17.sw_rule05_date >}} m, beyond the floor of
+{{< var ch17.floor_ate >}} m, and the number of loops closed fell from {{< var ch17.sw_base_loops >}} to
+{{< var ch17.sw_n500_loops >}} and {{< var ch17.sw_rule05_loops >}}. Fewer features shorten every frame, as
+@tbl-rt-stages predicts, but they probably also leave fewer matches for loop detection (not tested here); a keyframe rule that fires less often
+removes two fifths of the keyframes ({{< var ch17.sw_rule05_kf >}} against {{< var ch17.sw_base_kf >}}) and with them
+the map's density. A smaller bundle adjustment window changed the accuracy by less than the floor and shortened the
+mean less than either of those. The 99th percentile is set by keyframe frames, and no single setting brought
+those under one period here; the remedy of @sec-rt-threads, moving local mapping off the tracking thread, attacks
+exactly that tail, and the two-thread model's tracking latency, {{< var ch17.m_slow1_track_lat_ms >}} ms at the
+99th percentile, is inside the budget's second condition without any loss of keyframes.
+
+![Each configuration's 99th-percentile time per frame against its ATE over KITTI 00. A point that met the whole budget
+(mean and 99th percentile) would be drawn in blue; none did. The dashed line is the 99th-percentile limit.](figures/budget.png){#fig-rt-budget width=70%}
+
+The times in @tbl-rt-sweep are one run each on a shared machine; the load average while they ran is stored with each
+(`sw_*_load` in `results.json`). They can move by tens of percent between runs, so the table shows which changes meet
+the budget with a margin and which sit at its edge, not a ranking of changes within a few milliseconds of each other.
+
+## Sparsity and memory {#sec-rt-sparse}
+
+The budget of a back end is set by the solve, and chapter 12 measured it for bundle adjustment: the Schur complement
+grows linearly in the number of points and the dense solve does not (@sec-ba-schur). The pose graph that a loop
+closure optimises has the same lesson in a simpler form. Its information matrix $H = J^\top J$ has a $6 \times 6$
+block on the diagonal for each free pose and a pair of off-diagonal blocks for each pair of poses joined by a factor,
+so for $n$ free poses and $e$ such pairs it has
+
+$$
+\operatorname{nnz}(H) = 36\,(n + 2e) \quad\text{against}\quad 36\,n^2 \text{ entries when dense.}
+$$ {#eq-rt-nnz}
+
+Four poses by hand: a chain 0-1-2-3 with a loop edge 3-0 and pose 0 held. The free poses are 1, 2 and 3; the pairs
+among them are (1, 2) and (2, 3), since the edges to pose 0 add only to diagonal blocks. So $n = 3$, $e = 2$ and
+$\operatorname{nnz} = 36 \times 7 = 252$, against $18^2 = 324$ dense; `opt.PoseGraph` with these four poses gives a
+Jacobian whose $J^\top J$ has 252 structural nonzeros. At four poses sparsity saves little. At 1000 poses
+in a chain, $36 \times 2999 \approx 1.08 \times 10^5$ entries against $36 \times 10^6$.
+
+Check S1 builds chapter 13's KITTI 00 pose graph from the ground truth (every third frame, odometry edges and loop
+edges where the route revisits a place) at five sizes, counts the structural nonzeros of $H$ and times one linear
+solve with SuperLU on the sparse matrix and with a dense Cholesky factorisation. The count equals @eq-rt-nnz at every
+size. At {{< var ch17.s1_n >}} poses the dense matrix takes {{< var ch17.s1_mb_dense >}} MB and the sparse one
+{{< var ch17.s1_mb_sparse >}} MB; one dense solve takes {{< var ch17.s1_ms_dense >}} ms and one sparse solve
+{{< var ch17.s1_ms_sparse >}} ms, {{< var ch17.s1_ratio >}} times less. The log-log slopes are
+{{< var ch17.s1_slope_dense >}} for the dense solve, near the 3 of a Cholesky factorisation once it dominates, and
+{{< var ch17.s1_slope_sparse >}} for the sparse one, near the 1 of a chain whose fill stays local.
+
+![One linear solve of the KITTI 00 pose graph against the number of poses, dense Cholesky (dashed) and sparse
+factorisation (solid), log-log.](figures/sparse.png){#fig-rt-sparse width=60%}
+
+A slope is a statement about growth, not about speed: at 75 poses the two solves differ by little, and the dense one
+is simpler. What breaks a real-time system is the dense one's growth: doubling the map multiplies its solve by about
+$2^{3} = 8$, while the frame period stays the same.
+
+## Running inside ROS 2 {#sec-rt-ros}
+
+Nothing in this chapter needs ROS, but a robot's SLAM system usually runs inside it, and the failures above have
+direct counterparts there. The facts below are from the ROS 2 documentation, and the cases from the course owner's
+ROS 2 project, `go2-nav-sim` (a simulated Unitree Go2 with a 3D lidar, an IMU and an RGB-D camera, Nav2 for planning,
+ROS 2 Humble), whose notes and logs were read for this chapter.
+
+Timestamps. A ROS 2 message carries a header with a stamp and a frame id, and nothing else
+[@ros2header]: there is no sequence number, unlike ROS 1. A subscriber that wants to see the gaps of
+@sec-rt-drops has to compare stamps with the expected period. Every pose a SLAM node publishes should carry the stamp
+of the image it came from, not the time it was computed; the difference is the latency, and a consumer that uses the
+pose needs both.
+
+Simulated time. ROS time is a clock that a node can take from the `/clock` topic instead of the system clock; it is
+active when the node's `use_sim_time` parameter is set [@ros2time, sec. ROS Time]. Before the first `/clock` message
+arrives it reads zero, which the design article says must be treated as uninitialised [@ros2time, sec. Default Time
+Source]. A node that misses the parameter lives on wall-clock time while the rest of the system lives on simulated
+time. In `go2-nav-sim` that happened to RViz: it asked TF for transforms at wall-clock time, about $1.8 \times 10^9$ s,
+while the simulator stamped them at a few hundred seconds, and the robot model vanished from the display
+(`docs/12-troubleshooting.md`, line 37; the fix is `--ros-args -p use_sim_time:=true`). When this chapter replays
+KITTI at its timestamps, it plays the role of `/clock`; a ROS bag played with simulated time does the same.
+
+The TF tree. REP 105 fixes the frames of a mobile robot: `map` is the parent of `odom` and `odom` the parent of
+`base_link` [@rep105, sec. Relationship between Frames]. A pose in `odom` is continuous and drifts; a pose in `map`
+does not drift but may jump [@rep105, sec. Coordinate Frames]. A SLAM system therefore publishes the correction
+`map` to `odom`, and a loop closure (chapter 16) appears as a jump in that one transform while the odometry stays
+smooth. tf2 keeps each transform for 10 s by default [@ros2tf2time, sec. Background]; a lookup at time 0 returns the
+latest transform, and a lookup at a time newer than the latest data fails with an extrapolation error, because a
+broadcast transform takes a few milliseconds to reach the buffer [@ros2tf2time, sec. 1 Update the listener node]. `go2-nav-sim`'s log has exactly
+this: AMCL's initial pose was requested at 21.845 s while the latest `odom` to `base_footprint` data was at
+21.839 s, a 6 ms race, and the initial pose was dropped (`logs/up_nav.log`, line 209). The project's fix is to send
+the initial pose with a zero stamp, so the latest transform is used, and to repeat it until AMCL's pose agrees
+(`scripts/go_to_goal.py`, lines 56 and 57).
+
+QoS history depth. A ROS 2 publisher or subscription keeps either the last $N$ samples ("keep last", the depth $N$)
+or all of them, subject to the middleware's limits; the default is keep last with depth 10, reliable delivery and
+volatile durability, and the sensor-data profile uses best effort with a smaller queue [@ros2qos, sec. QoS policies
+and sec. QoS profiles]. Keep last with depth 1 is the queue of @sec-rt-drops: the newest frame pushes out the
+waiting one, and the subscriber is not told. Reliability adds a trap of its own: a best-effort publisher and a
+reliable subscription are incompatible and no message is delivered [@ros2qos, sec. QoS compatibilities].
+`go2-nav-sim` met both. Its `/scan` is published best effort, and a reliable RViz display received nothing, with one
+warning in the log (`docs/12-troubleshooting.md`, line 38). And its lidar odometry ran the IMU and point-cloud
+callbacks in one thread: while a scan registered, IMU samples queued and were dropped from the next scan's
+integration window, yaw was under-integrated in turns and the odometry diverged (`docs/09-state-estimation.md`, lines
+636 to 639). The fix was the one of @sec-rt-threads: the two callbacks in separate callback groups of a
+multi-threaded executor, and the gyro integrated into a yaw history looked up by timestamp, so a late sample is used
+at its own time rather than lost.
+
+## Distributed computation and Gaussian belief propagation [P] {#sec-rt-gbp}
+
+Everything above makes one processor run a fixed algorithm faster. Davison argues in the Handbook that this is the
+wrong long-term target: serial processor speed stopped doubling when Dennard scaling broke down, clock rates sit near
+4 GHz, and the energy of moving data to and from a central memory dominates, so future SLAM hardware will be many
+simple cores with memory beside them [@carlone2026handbook, pdf pp. 544 to 546]. An estimator for such hardware has to
+work with local computation and messages between neighbours in the factor graph, never with a global view of the
+matrix [@carlone2026handbook, pdf pp. 556 to 557].
+
+Gaussian belief propagation is such an estimator. Each variable and factor of the graph stores its own Gaussian and
+sends messages only to its neighbours [@davison2019futuremapping2, p. 1], and the schedule can be asynchronous with no global coordination
+[@carlone2026handbook, pdf p. 557]. On loopy
+graphs it converges, when it converges, to the correct means with overconfident covariances, and convergence is not
+guaranteed; damping the messages helps [@davison2019futuremapping2, pp. 18 to 19]. On a 2D pose graph in the paper,
+relative estimates were good after 6 synchronous steps, while it took 171 steps for the anchor's absolute information
+to reach every node [@davison2019futuremapping2, pp. 13 to 14].
+
+When does it pay? The authors say plainly that on a CPU it is not competitive with sparse Cholesky solvers such as
+g2o, GTSAM and Ceres, because it needs many iterations [@davison2019futuremapping2, p. 13]. It pays where the CPU's
+global view is not available or not affordable: a graph processor with thousands of cores and local memory, where a
+bundle adjustment ran 30 times faster than on a CPU, or a team of robots sharing one factor graph over an unreliable
+network [@carlone2026handbook, pdf pp. 557 to 558]. On the single core of this chapter, @sec-rt-sparse's sparse
+solve is the right tool; the slopes there are why.
+
+## Lab {#sec-rt-lab}
+
+`validate.py` runs, in order and alone on the machine: the clock checks, the profile over all of KITTI 00, three
+real-time replays of frames 0 to 599, the timing of each configuration on the same frames, and the three
+virtual-time runs; then the seven configurations over all of KITTI 00 in parallel for their accuracy only, and the
+pose-graph timing. The whole run took {{< var ch17.run_min >}} min, over the course's budget of about 20, because
+other jobs raised the machine's load average to between 4 and 18 during it and the profile alone took 9 min. Every
+timing is stored with the load average at the time (`loads` in `results.json`). The smoke run (`--smoke`) uses the same code on frames 0 to 199 and 0 to 149 and
+passed before the full run. After the first smoke run, which passed, the timing of the sweep moved out of the parallel
+batch because the base configuration ran 1.66 times slower per frame there than alone; nothing else changed (see
+`ledger.md`). Checks: {{< var ch17.status >}}. D3 failed in the full run and stays failed; @sec-rt-drops shows the
+test that found its cause.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| R1 | clock resolution | `time.get_clock_info` and a busy loop | declared $\le$ seen $\le$ 1 µs | pass |
+| R2 | nested busy stages | the spin lengths | never under, min overshoot 50 µs, sum exact | pass |
+| H1 | KITTI 00 frame counts | files, timestamps, poses | all 4541 | pass |
+| P1 | stages against wall time | @eq-rt-exclusive and an outer clock | 2 resolutions; outer never earlier, median $\le$ 20 µs | pass |
+| Q1 | queue model, unbounded | Lindley's recursion | $10^{-12}$ s | pass |
+| Q2 | queue model, bounded | M/M/1/K blocking probability | 0.01 | pass |
+| D1 | replay counts | sequence-number gaps | exact | pass |
+| D2 | replay drops | queue model on the replay's times | 1 % of frames | pass |
+| D3 | silent drops | ground truth at the true frames | 5 % dropped, ATE 5 times | fail |
+| T1 | keyframe schedule | Lindley's recursion, @eq-rt-bound | exact, bound | pass |
+| S1 | pose-graph $H$ | @eq-rt-nnz; slopes 3 and 1 | exact; $\ge 2$, $\le 1.5$, ratio 10 | pass |
+| W1 | warnings | none | 0 | pass |
+
+: Checks of the chapter 17 lab, outcomes of the full run. {#tbl-rt-checks}
+
+`exercise.py` asks for the profiler's three methods (enter a stage, leave it, close the frame) and the drop rule of a
+full queue. It runs your profiler on the hand example of @sec-rt-profiler, where it must give 3, 3, 4 and 10, and on
+200 frames of nested stages read from a seeded fake clock, and compares the per-stage sums with the book's
+{{< var ch17.ex_A_s >}}, {{< var ch17.ex_B_s >}} and {{< var ch17.ex_other_s >}} s. A fake clock is used so that your
+sums can agree with the book's to the microsecond. It then pushes the profile's service times of frames 0 to 599
+through your drop rule at three times KITTI's rate: keep-last with depth 1 must drop {{< var ch17.ex_drop_s3 >}}
+frames and drop-newest with depth 2 {{< var ch17.ex_drop_s3_newest2 >}}. With `--reference` it prints "all agree". If your sums agree on the hand example and not on the 200 frames, check that `leave` charges the stage being left
+before it pops it; if the drop counts differ, run your rule on the seven frames of @sec-rt-queue first.
+
+## When your numbers disagree {#sec-rt-disagree}
+
+Timing numbers disagree more often than any other kind, and the causes are rarely in the code being timed. The method
+is to hold everything fixed except one thing and to read the quantity the comparison rests on.
+
+A time per frame is several times another chapter's for the same code. Chapter 16 measured
+{{< var ch16.ms_frame_full >}} ms per frame, this chapter {{< var ch17.p_mean_ms >}} ms. Before comparing algorithms,
+compare conditions: chapter 16 ran thirteen configurations at once, each process free to start as many BLAS threads
+as the machine has cores; this chapter runs one process with every library on one thread. The test that would
+separate the two is the same 200 frames alone, once with one BLAS thread and once with the default 32. Run twice each
+after the lab, at load averages between 15 and 19, it gave 194 and 82 ms per frame with one thread and 130 and 89 ms
+with 32: the spread between two runs of the same setting was larger than the difference between settings, so on this
+machine, at that load, the cause is not isolated (`ledger.md`). What the test does show is the size of the noise any
+timing comparison here has to beat.
+
+A queue model's prediction misses the real replay. Feed the model the replay's own measured send and service times.
+If it then reproduces the drops exactly, as it did here (check D2), the model is right and the service times changed:
+here the machine's load changed between the profile and the replay, and the mean went from
+{{< var ch17.p_mean_ms >}} to {{< var ch17.r_s1_svc_ms >}} ms. If it still misses, the queue rule in the model and in
+the code differ; test the two on a hand case such as @sec-rt-queue's seven frames.
+
+The same configuration is faster alone than in a batch. In the first smoke run the base configuration took 1.66 times
+as long per frame in a batch of seven processes as alone, on a machine with 32 cores. Cores are not independent:
+they share memory bandwidth, caches and a power budget. Time a configuration alone before judging it against a
+budget, and store the load average with the number.
+
+A trajectory is accurate frame by frame but its error against the ground truth is huge. Count the poses against the
+frames. If there are fewer poses than frames and nothing reported a loss, a queue dropped frames and the poses are
+being matched to the wrong ground truth; the gaps in the frame numbers, or in the stamps when there are no numbers,
+show where.
+
+A stage's time sums to more than the frame. The profiler is counting inclusive time: an inner stage is charged to
+its parent too. Feed it a fake clock with a hand example such as the one of @sec-rt-profiler and compare each stage
+with the hand result.
+
+## Where this stops {#sec-rt-stops}
+
+The assumption that breaks first is that the map tracking sees is current. The two-thread model lets every keyframe
+into the map before the next frame is tracked; real threads track against a map that is a few keyframes behind, and
+ORB-SLAM3 interrupts a bundle adjustment to take a new keyframe, which this chapter does not model. The second is the
+single core: everything here was measured on one, with numbers that move with the machine's load, while a robot's
+computer shares its cores with planning, control and drivers. Chapter 18 adds an IMU, whose samples arrive about ten
+times per camera frame on EuRoC (200 Hz against 20 Hz) and must be integrated at their own timestamps, so the timing of sensor data becomes
+part of the model rather than only of the schedule. The closest source read for this chapter is
+Davison's chapter of the SLAM Handbook [@carlone2026handbook, pdf pp. 537 to 565], which argues for latency and power
+as metrics and for distributed estimation on future hardware; this chapter measures the latency of a working system
+on present hardware, frame by frame, with checks whose truth does not depend on the load of the machine they ran on.
+
+## Exercises
+
+1. Before running: with keep-last depth 3 instead of 1 at speed 3, will fewer frames be dropped? Use @eq-rt-drop to
+   predict, then run `profile.simulate_queue` on `data/queue.json` and compare the drop count and the largest latency
+   with depth 1
+2. The keyframe frames dominate the 99th percentile. Predict the 99th percentile of the frames that only track from
+   @tbl-rt-stages, then compute it from the profile; is a tracking thread alone within the 100 ms period?
+3. Run `TwoThreadModel` with `max_queue=1`. Predict the largest keyframe latency from @eq-rt-bound for mapping 4
+   times slower, then measure it and the number of refused keyframes
+4. In @sec-rt-drops, a subscriber has only stamps, no frame numbers. Write the test that finds the gaps from the KITTI
+   timestamps, with a tolerance that never fires on KITTI's own interval jitter
+   ({{< var ch17.dt_min_ms >}} to {{< var ch17.dt_max_ms >}} ms)
+5. Combine the two cheapest changes of @tbl-rt-sweep that each met part of the budget. Predict whether the combination
+   meets all of it and whether its ATE change exceeds the floor, then run it
+6. Rerun the pose-graph timing with a dense matrix of 2400 poses. Predict its memory from @eq-rt-nnz and its time from
+   the measured slope before you start it, and stop if the prediction exceeds your machine's memory
