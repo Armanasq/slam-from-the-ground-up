@@ -1,0 +1,27 @@
+name: Update Coursebook
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+  push:
+    branches: main
+    paths: .github/coursebook.yml
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: coursebook-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Armanasq/coursebook/.github/actions/update@v1
+        with:
+          config: .github/coursebook.yml
+          token: ${{ github.token }}
