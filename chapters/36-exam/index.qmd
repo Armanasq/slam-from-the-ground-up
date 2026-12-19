@@ -1,0 +1,387 @@
+---
+description: "Five tasks on a flight, a graph and a paper the course never used, graded by scripts against tolerances written before anyone tried them"
+---
+
+# Exam {#sec-exam}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Checks: {{< var ch36.status >}}. See the lab section and `ledger.md`. A1 says that one of task 1's tolerances, the
+time of the hidden defect, is looser than the course's own rule allows: a blind guess lands inside it on
+{{< var ch36.t1_mid_guess_pass_pct >}} % of practice draws. It stays as written, because it was written before the run.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- show, on data you never saw and without hints, that you can do the five things the course was built to teach
+- grade your own answers to tasks 2 and 3 with the same scripts a teacher uses, and know what the scripts cannot see
+- say what a pass shows and what it does not
+:::
+
+Prerequisites: everything, but five places carry the weight: scoring and alignment (@sec-scoring), pose graphs
+(@sec-graph-pose) and the GTSAM Jacobian it warns about, the sliding window of @sec-vio-window, the failure atlas
+(@sec-failure-atlas) and the protocol for reading a paper (@sec-orbslam3-protocol). If one of them is shaky, reread
+it before you start the clock, not during the exam.
+
+## What "independent" means here {#sec-exam-why}
+
+The course claims that a reader who finishes it can work alone: build an estimator, tell when it is wrong, and find
+out why. An exam is the only place that claim meets evidence, so this one is built like the labs. Each task has an
+answer that does not come from the reader's code: the EuRoC ground truth, a second solver, injected labels, or a
+paper's own pages. Each tolerance was written into `tolerances.json` before the secret parts were drawn and before
+any answer was graded, with a reason, and `validate.py` checks that each one sits above the reference's own spread
+and below the error of a typical wrong answer. Where that check failed, the chapter says so.
+
+## How to take it {#sec-exam-rules}
+
+Allowed: this course, its code (`slamkit`), the papers and books it cites, library documentation, and your own
+notes. Not allowed: another person's help, and searching for solutions to these particular data. There are no hints:
+this chapter states each task and how it is graded, never the method. Worked solutions exist, but they live with the
+answer key outside the repository.
+
+Plan on five working days, one per task, and write the hours you spent into each answer file; a task that takes much
+longer is a finding about the course, and the owner wants to know it. Do the tasks in any order. Tasks 2 and 3 you can
+grade yourself at once; tasks 1 and 4 need the key (@sec-exam-grading); task 5 needs a person.
+
+## The data {#sec-exam-data}
+
+The table of contents planned the exam on EuRoC V2_03 and a held-out KITTI sequence. Neither works. Chapter 31 ran
+DPVO on V2_03, so it is not unseen, and the only KITTI odometry sequence on disk is 00, which half the course uses;
+another one needs the 22 GB odometry archive. The exam uses instead a flight no chapter touches: EuRoC
+V1_02_medium, 1710 stereo frames and 84 s of ground truth in Vicon room 1, where every earlier chapter flew in
+room 2. ETH's research collection serves room 1 only as one 6.0 GB archive; `fetch_data.py` reads the archive's index
+and then only the 668 MB member it needs, with HTTP range requests, and checks its sha256.
+
+```bash
+set -a; source .env.local; set +a; source .venv/bin/activate
+python chapters/36-exam/fetch_data.py     # V1_02_medium into $SLAM_EXTRA/euroc_heldout, CSAIL.g2o into $SLAM_EXTRA/exam
+```
+
+Task 2 uses CSAIL.g2o from the SE-Sync repository, a 2D pose graph of {{< var ch36.t2_n >}} poses and
+{{< var ch36.t2_m >}} relative-pose measurements that chapters 12, 13, 14 and 33 never loaded. Task 1's estimate and
+task 4's runs are in the repository under `chapters/36-exam/exam-data/`. Task 5's paper is on arXiv (below).
+
+## The five tasks {#sec-exam-tasks}
+
+These are the statements as the reader gets them.
+
+### Task 1: two clocks, two scales {#sec-exam-task1}
+
+`exam-data/task1_estimate.txt` is a trajectory of V1_02_medium written by an odometry system, in TUM format, with
+timestamps in seconds on the system's own clock and positions in the system's own units and world frame. Score it
+against the EuRoC ground truth. Report:
+
+- `epoch_s`: the ground-truth time (EuRoC nanoseconds over $10^9$) of the estimate's time zero
+- `scale`: the metres per estimate unit of a single Sim(3) alignment of the whole trajectory at your epoch, with
+  pairs within 10 ms
+- `ate_m`: the ATE RMSE after that alignment
+- what the alignment hid: `hidden_kind`, one of `none`, `scale change`, `position jump`, `time offset change`,
+  `heading drift`, `missing segment`; `hidden_time_s`, when it happens on the estimate's clock; `hidden_size`, its size
+  (a scale change: metres per unit after over before; a jump: metres; a time offset change: seconds; a heading
+  drift: degrees per minute; a missing segment: seconds); and `note`, one sentence a colleague could act on
+
+### Task 2: a pose graph solver from a specification {#sec-exam-task2}
+
+Write a solver, in any language, for this problem, and hand in its poses. The graph is CSAIL.g2o. Each pose is
+$X_k = (x_k, y_k, \theta_k)$. Each `EDGE_SE2 i j` line gives a measurement $Z_{ij} = (x, y, \theta)$ and the upper
+triangle of a $3 \times 3$ information matrix $\Omega_{ij}$, in the order $\Omega_{11}, \Omega_{12}, \Omega_{13},
+\Omega_{22}, \Omega_{23}, \Omega_{33}$. Treat a pose as the rigid motion $T(X) = \begin{bmatrix} R(\theta) & (x,
+y)^\top \\ 0 & 1 \end{bmatrix}$. The residual of an edge is the $(x, y, \theta)$ of the motion
+$T(Z_{ij})^{-1} T(X_i)^{-1} T(X_j)$, with the angle wrapped to $(-\pi, \pi]$, and the cost is
+
+$$
+F(X) = \sum_{(i, j)} e_{ij}(X)^\top \, \Omega_{ij} \, e_{ij}(X), \qquad
+e_{ij} = \operatorname{xy\theta}\!\left(T(Z_{ij})^{-1} T(X_i)^{-1} T(X_j)\right).
+$$ {#eq-exam-cost}
+
+Start from the composed odometry: $X_0 = (0, 0, 0)$ and each $X_{k+1}$ is $X_k$ composed with edge $(k, k+1)$. Hold
+$X_0$ fixed. Iterate until no update exceeds $10^{-9}$ (m or rad). Hand in `task2_poses.txt`: one line per pose,
+`id x y theta`, with at least 9 decimals.
+
+### Task 3: your odometry on a flight you never saw {#sec-exam-task3}
+
+Run your own visual, visual-inertial or stereo odometry over the whole of V1_02_medium, without loop closure and
+without the ground truth, and hand in the body (IMU) frame trajectory in TUM format with EuRoC timestamps in seconds
+(`task3_traj.txt`), and `task3.json` with `"mode": "se3"`, or `"sim3"` only if your odometry is monocular and
+visual-only. Code from the course is allowed; it is your system once you run it.
+
+### Task 4: three faults {#sec-exam-task4}
+
+`exam-data/task4/` holds the logged outputs of six runs of chapter 34's instrumented window on 30 s segments of
+V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a`, `run_b`, `run_c` have one each. The faults come from
+the six that chapter 34 found visible above clean runs (@tbl-atlas-summary): time offset, intrinsics (focal length),
+moving object, texture loss, dropped stream, false loop. `slamkit.exam.load_run(path)` returns the dict
+`slamkit.faults.signature` reads; ground truth and the configuration are not in the files. Hand in `task4.json`,
+`{"run_a": label, "run_b": label, "run_c": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
+output that decided each one.
+
+### Task 5: a paper you have not read {#sec-exam-task5}
+
+Read von Stumberg and Cremers, "DM-VIO: Delayed Marginalization Visual-Inertial Odometry" (RA-L 2022,
+arXiv:2201.04114v1) [@vonstumberg2022dmvio] in full. Hand in `task5.md` with four parts, each claim with the PDF page
+it rests on (page 1 of the arXiv PDF is a cover page): the assumptions the method needs, stated or not; the data and
+protocol behind its numbers; one claimed number with its page; and one condition under which it fails, with the
+mechanism.
+
+## What you hand in {#sec-exam-handin}
+
+| File | Task | Graded by |
+|:--|:--|:--|
+| `task1.json` | 1 | script, needs the key |
+| `task2_poses.txt` | 2 | script, no key |
+| `task3_traj.txt`, `task3.json` | 3 | script, no key |
+| `task4.json`, `task4.md` | 4 | script on the labels, needs the key |
+| `task5.md` | 5 | a person, with the rubric below |
+
+: The submission folder. Put it in `chapters/36-exam/submission/` or pass `--dir`. {#tbl-exam-handin}
+
+## The tolerances {#sec-exam-tolerances}
+
+One rule made every number below, and it was written first: a tolerance is three times the reference's own spread,
+rounded up to one significant digit, never below the instrument floor, and at most a third of the error of a typical
+wrong answer. The reference's spread is whichever applies: the error of a correct method on 20 practice draws that
+are not the exam's (task 1), the disagreement of two independent solvers (task 2), or the movement of the reference
+when an allowed choice changes, such as the pairing window. @fig-exam-tolerances puts each tolerance between the
+two.
+
+| Task | Quantity | Tolerance | Reason | Spread | Wrong answer |
+|:--|:--|--:|:--|--:|--:|
+| 1 | epoch | 10 ms | floor: an offset scan at 10 ms pairing resolves about 10 ms (chapter 02, S4) | {{< var ch36.t1_epoch_s_p95 >}} s | {{< var ch36.t1_epoch_s_wrong >}} s |
+| 1 | Sim(3) scale | 0.02 % | its change for 10 ms of epoch or a 5 to 20 ms pairing window | {{< var ch36.t1_scale_rel_p95 >}} | {{< var ch36.t1_scale_rel_wrong >}} |
+| 1 | ATE | 2 % | the same, for the ATE | {{< var ch36.t1_ate_rel_p95 >}} | {{< var ch36.t1_ate_rel_wrong >}} |
+| 1 | hidden time | 3 s | the pilot method's error, limited by the estimator's own errors | {{< var ch36.t1_hidden_time_s_p95 >}} s | {{< var ch36.t1_hidden_time_s_wrong >}} s |
+| 1 | hidden size | 3 % | the same method | {{< var ch36.t1_hidden_size_rel_p95 >}} | {{< var ch36.t1_hidden_size_rel_wrong >}} |
+| 2 | positions | $2 \times 10^{-5}$ m | two minimisers of @eq-exam-cost | {{< var ch36.t2_pos_spread >}} m | {{< var ch36.t2_pos_log >}} m |
+| 2 | headings | $7 \times 10^{-7}$ rad | the same | {{< var ch36.t2_theta_spread >}} rad | {{< var ch36.t2_theta_gtsam >}} rad |
+| 2 | cost | $10^{-6}$ relative | the same; room for a reader's stopping rule | {{< var ch36.t2_cost_spread >}} | {{< var ch36.t2_cost_gtsam >}} |
+| 3 | ATE (SE(3), 10 ms) | {{< var ch36.t3_bound_mm >}} mm | 4 times the median of five ORB-SLAM3 runs (chapter 20's rule M3) | floor {{< var ch36.t3_floor_mm >}} mm | {{< var ch36.t3_wrong_mm >}} mm |
+| 3 | flight covered | 85 % | the reference system's worst run covers 90 % | | |
+| 4 | runs named | 2 of 3 | guessing passes {{< var ch36.t4_guess_pct >}} % of the time | | |
+| 5 | rubric items | 4 of 4 | each item is a separate step of reading a paper | | |
+
+: Tolerances as written in `tolerances.json` on 2026-12-19. Spread and wrong answer are measured by `validate.py`:
+task 1's wrong answer is the naive epoch (the estimate's first pose at the first ground-truth sample), a guess at the
+middle of the flight for the time and "no change" for the size; task 2's is the nearer of GTSAM's own answer and
+the minimum of chapter 13's Lie-log residual; task 3's is the pilot's trajectory with its scale 5 % off.
+{#tbl-exam-tolerances}
+
+![Each tolerance against the reference's own spread (circles) and a typical wrong answer (crosses), as multiples of
+the tolerance. The dotted lines are the rule's limits, a third and three times. The hidden time of task 1 sits
+inside the right-hand limit (check A1 fails); task 3's wrong answer fails the bound but is not three times
+it.](figures/exam-tolerances.png){#fig-exam-tolerances}
+
+Two of these deserve a second look. Task 3's bound is not a property of the flight: it is chapter 20's rule M3, fixed
+before chapter 20's first run, applied to five runs of ORB-SLAM3 v1.0 stereo-inertial on V1_02_medium
+({{< var ch36.orb_runs_mm >}} mm, median {{< var ch36.orb_median_mm >}} mm). The reference floor, the Vicon lever arm
+times chapter 22's extrinsic error, is {{< var ch36.t3_floor_mm >}} mm, under a third of the bound, so the bound is
+not inside the ground truth's own error. And the 5 % scale error that fails it does so by a factor of
+{{< var ch36.t3_wrong_mm >}} over {{< var ch36.t3_bound_mm >}}, not three: a bound four times a good system's error
+cannot also reject every answer that is merely mediocre.
+
+Task 2's second minimiser had to be found the hard way, and the reason is worth a worked example.
+
+### One residual by hand {#sec-exam-hand}
+
+Take $X_i = (1, 2, 0.3)$, $X_j = (1.8, 2.9, 1.4)$ and $Z_{ij} = (0.5, 0.7, 0.9)$. The motion $T(X_i)^{-1}T(X_j)$ has
+translation $R(-0.3)\,(0.8, 0.9)^\top$. With $\cos 0.3 = 0.955336$ and $\sin 0.3 = 0.295520$ that is
+$(0.764269 + 0.265968, -0.236416 + 0.859803) = (1.030237, 0.623387)$ and angle $1.1$. Removing $Z_{ij}$ means
+subtracting $(0.5, 0.7)$ and rotating by $-0.9$ ($\cos 0.9 = 0.621610$, $\sin 0.9 = 0.783327$):
+
+$$
+e_{xy} = \begin{bmatrix} 0.621610 & 0.783327 \\ -0.783327 & 0.621610 \end{bmatrix}
+\begin{bmatrix} 0.530237 \\ -0.076613 \end{bmatrix} = \begin{bmatrix} 0.269588 \\ -0.462972 \end{bmatrix},
+\qquad e_\theta = 1.1 - 0.9 = 0.2 .
+$$
+
+`exam.spec_residual` prints `[0.26958756 -0.46297281 0.2]` for these poses, and `tests/test_exam.py` checks it
+against GTSAM's `BetweenFactorPose2` on random poses to $10^{-12}$:
+
+```{.python filename="slamkit/exam.py"}
+def spec_residual(x, e):
+    """The specification's residual of every edge, e_ij = (dx, dy, wrap(dtheta)) of Z_ij^-1 X_i^-1 X_j, where X is a
+    pose (x, y, theta). It is the error g2o's EDGE_SE2 and GTSAM's BetweenFactorPose2 compute."""
+    xi, xj, z = x[e["i"]], x[e["j"]], e["z"]
+    c, s = np.cos(xi[:, 2]), np.sin(xi[:, 2])
+    dx, dy = xj[:, 0] - xi[:, 0], xj[:, 1] - xi[:, 1]
+    lx, ly = c * dx + s * dy - z[:, 0], -s * dx + c * dy - z[:, 1]
+    cz, sz = np.cos(z[:, 2]), np.sin(z[:, 2])
+    return np.stack([cz * lx + sz * ly, -sz * lx + cz * ly, wrap(xj[:, 2] - xi[:, 2] - z[:, 2])], 1)
+```
+
+The SE(2) logarithm of the same motion, which chapter 13's `graph.PoseGraph` uses, is $(0.222391, -0.488387, 0.2)$:
+same angle, different translation, because the log divides the translation by $V(\theta)$. A solver built on it
+minimises another function. Its minimum on CSAIL lies {{< var ch36.t2_pos_log >}} m from the specification's, which
+is why that is one of task 2's wrong answers.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+GTSAM computes exactly @eq-exam-cost (chapter 13 read its Pose2 chart). Will its Levenberg-Marquardt, run to
+$10^{-12}$ relative change from the specification's start, end at the minimum? If not, how far off, in millimetres?
+:::
+
+It does not. GTSAM stops at $F$ = {{< var ch36.t2_F_gtsam >}} against {{< var ch36.t2_F >}}, with poses up to
+{{< var ch36.t2_gtsam_mm >}} mm away. Its `BetweenFactor` linearises without the Jacobian of the chart
+[@gtsam42between, BetweenFactor.h lines 108 to 121], so the point where its step vanishes is not where the gradient
+of $F$ vanishes. The test that settles it needs no Jacobian at all: the central-difference gradient of $F$ is
+{{< var ch36.g2_grad_gtsam >}} at GTSAM's answer and {{< var ch36.g2_grad_min >}} at the grader's (check G2). The
+grader therefore starts from GTSAM and finishes with Gauss-Newton on the exact Jacobian, and the independent second
+minimiser is scipy's `least_squares` with finite differences, which agrees to {{< var ch36.t2_pos_spread >}} m.
+
+## How grading works {#sec-exam-grading}
+
+The graders are `slamkit/exam.py`, and `exercise.py` runs them on a submission folder:
+
+```bash
+python chapters/36-exam/exercise.py --task 2 --dir submission/
+```
+
+```
+quantity                                 yours       reference  tolerance             ok
+cost F                                 40.5551         40.5551  +-1e-06 relative      yes
+max position diff (m)              4.85585e-11               0  <= 2e-05 m            yes
+max heading diff (rad)             1.05294e-12               0  <= 7e-07 rad          yes
+task 2: PASS
+```
+
+That is the pilot's answer. A task passes when every row passes; task 4 passes on its count. Each reference is
+computed where it can be: task 2's from the graph with GTSAM and the exact Jacobian, task 3's from the EuRoC ground
+truth with `slamkit.repro.score`, which agrees with evo to rounding on the five ORB-SLAM3 runs (G3); task 1's
+scale and ATE the same way at the key's epoch, against evo again (G1).
+
+Task 1's epoch and hidden defect, and task 4's labels, must stay secret, so they are in an answer key outside the
+repository (`$SLAM_EXTRA/exam_key/key.json`). The repository holds only `key_digest.json`, a SHA-256 of each task's
+part of the key with a random salt, written when the key was drawn; `exam.open_key` refuses a key that does not
+match it, so the key cannot be changed after a reader has started. A teacher who holds the key runs
+`exercise.py --task 1` and `--task 4`; a reader without it gets a message saying so. When the key is published,
+anyone can check it against the digests committed on 2026-12-19. The date of publication is the owner's to set.
+
+Task 5 is graded by a person with this rubric, each item 0 or 1, all four needed:
+
+| Item | Scores 1 when |
+|:--|:--|
+| Assumptions | at least two the method needs, each tied to a page or an equation; an unstated one counts if the page shows where it is needed |
+| Data | the datasets and how the numbers were made from them (runs, alignment, statistic), with pages |
+| Claimed number | one number, the table or sentence it is in, and its page |
+| Failure condition | a condition, the mechanism by which it breaks the method, and the page that supports it |
+
+: Task 5's rubric. A page that does not hold the claim makes the item 0. {#tbl-exam-rubric}
+
+A graded sample, on a paper the course has read (ORB-SLAM3, chapter 35), so it gives nothing of DM-VIO away:
+
+> Assumptions: the body-to-camera transform is known from calibration, and IMU biases are constant during
+> initialisation [@campos2021orbslam3, pdf p. 7]. Data: all 11 EuRoC sequences, median of 10 runs, RMS ATE after
+> SE(3) alignment (pdf p. 11). Claimed number: 0.014 m on V2_02, stereo-inertial (pdf p. 12). Failure condition: it
+> fails in fast motion.
+
+Assumptions 1, data 1, claimed number 1, failure condition 0: "fast motion" has no mechanism and no page, where the
+paper itself names low-texture scenes as the main failure and a new map after 5 s without visual tracking
+[@campos2021orbslam3, pdf pp. 15 and 8]. Three of four: not a pass.
+
+## The pilot {#sec-exam-pilot}
+
+The exam's author took it with the course's own code, to show that each task can be solved and graded. Before the
+secret draw, the methods for tasks 1 and 4 were written and saved with the key; the draw then came from
+`os.urandom`, and the two scripts ran on its output unchanged.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you run
+
+Chapter 20's window scored {{< var ch20.v202_tight_mm >}} mm on V2_02 against ORB-SLAM3's {{< var ch20.v202_orb_mm >}}.
+On a flight it was never tuned on, with a bound of four times ORB-SLAM3, will it pass task 3, and by how much?
+:::
+
+| Task | Pilot | Result |
+|:--|:--|:--|
+| 1 | a script written before the draw, kept with the key | pass: epoch off by {{< var ch36.p1_epoch_err_ms >}} ms, time by {{< var ch36.p1_time_err_s >}} s, size by {{< var ch36.p1_size_err_pct >}} % |
+| 2 | `slamkit.opt.solve` (chapter 05's LM) on a problem object with a hand-derived Jacobian | pass: poses within {{< var ch36.p2_pos_m >}} m |
+| 3 | chapter 20's stereo-inertial window, whole flight | pass: {{< var ch36.p3_ate_mm >}} mm against {{< var ch36.t3_bound_mm >}} mm ({{< var ch36.p3_ratio >}} of the bound), {{< var ch36.p3_cover_pct >}} % covered |
+| 4 | a script written before the draw, kept with the key | pass: {{< var ch36.p4_n >}} of 3; one drift fault named as another |
+| 5 | read in full, answered, graded against the key by the same person | {{< var ch36.p5_n >}} of 4 |
+
+: The pilot, graded by the graders. {#tbl-exam-pilot}
+
+Task 3 passed at {{< var ch36.p3_ratio >}} of the bound, so chapter 20's window is close to the edge of what the exam accepts, which is
+where an exam for a course built on it should put it. Task 4 named two of three, and the miss was the confusion
+chapter 34 measured: a fault that adds drift also raises the offset feature, and the rule that fires first takes it.
+Task 5's pilot is not blind (the grader wrote the key), and task 2's and 3's answers were computed before the
+tolerance file was written; the rules that set their tolerances had no free parameter left, but that is a statement
+about the author, not something a script verified.
+
+## Lab {#sec-exam-lab}
+
+`validate.py` needs the key, because the pilot's answers and the practice draws of task 1 live with it; without it
+the script stops and says so. It checks the key against the digests, the graders against independent answers, every
+tolerance against the rule, and grades the pilot. `--smoke` thins the trajectories of tasks 1 and 3 to every fifth
+pose and runs the rest in full; it takes under a minute, the full run about the same. No run raised a warning under
+`python -W error`. Checks: {{< var ch36.status >}}.
+
+| Check | What is compared | Independent answer | Threshold (written before the run) | Outcome |
+|:--|:--|:--|:--|:--|
+| K1 | key on disk | committed salted SHA-256 | equal | pass |
+| G1 | task 1 scale and ATE | evo | $10^{-6}$, same pairs | pass |
+| G2 | task 2 minimum | finite-difference gradient | below $10^{-4}$; GTSAM's above $10^{-2}$ | pass |
+| G3 | task 3 ATE on ORB-SLAM3 runs | evo | $10^{-6}$ m, same pairs | pass |
+| G4 | task 4 grader | the injected labels and their reorderings | 3 of 3; reorderings fail | pass |
+| A1 | task 1 tolerances | 20 practice draws | 3 spread $\le$ tol $\le$ wrong / 3 | fail |
+| A2 | task 2 tolerances | scipy, GTSAM, chapter 13's log residual | the same | pass |
+| A3 | task 3 bound | floor, ORB-SLAM3 runs, a 5 % scale error | floor $\le$ bound / 3; runs pass; error fails | pass |
+| A4 | task 4 pass mark | binomial, 1 in 6 | at most 10 % by guessing | pass |
+| P1 to P5 | the pilot | the graders, the rubric | each passes | pass |
+
+: The checks of `validate.py`, in its order. {#tbl-exam-checks}
+
+`exercise.py --reference` grades the pilot's answers through the same graders and prints "all agree" when every one
+passes. It needs the key, so it cannot run in the published repository's CI; there it prints that it needs the key.
+
+## When your numbers disagree {#sec-exam-disagree}
+
+These are the disagreements met while building the exam. Each is a pattern you will meet on your own answers.
+
+Your solver and a library disagree by millimetres and both say they converged. Before deciding which is right, ask
+which function each one minimises and whether its stopping point is a stationary point of that function. The
+smallest test needs neither code's Jacobian: a central difference of the cost, a few hundred coordinates, at each
+answer. GTSAM's answer had a gradient of {{< var ch36.g2_grad_gtsam >}}; the minimum's was
+{{< var ch36.g2_grad_min >}}. A second implementation agreeing with the first proves less than one derivative taken
+by brute force.
+
+A tolerance looks reasonable but a wrong answer passes it. Put the tolerance between two measured numbers, the
+spread of correct answers and the error of a typical wrong one, before trusting it. A1 failed because the window
+between them for the hidden time is narrower than the rounding step, and the rule stepped over it; the measurement, not the
+intuition, showed it.
+
+An answer leaks. The first version of the task 1 generator sat in the repository and named what it hid, and so did
+the grader's field names. Read your public files as the person you are hiding something from. The fix was to move
+the generator to the key, give the answer neutral names, and discard the first draw unseen.
+
+A score depends on an unstated choice. Task 1's scale moved by {{< var ch36.t1_scale_rel_p95 >}} when the pairing
+window moved from 5 to 20 ms; your own scorer should state its pairing window and epoch, and you should check that
+your number does not move more than the tolerance when you change them.
+
+## What the exam cannot show {#sec-exam-cannot}
+
+With a handful of pilot readers, only very large effects on learning are detectable. The exam shows that the tasks
+are solvable and gradable; it does not show that the course makes better engineers than slambook or the SLAM
+Handbook, and nothing here compares them. Pilot readers are for finding where people get stuck, and the hours they
+write into their answers are the most useful data the exam will produce.
+
+The pilot so far is one person, the author, who also wrote the key: it shows that the course's code can pass, not
+that a reader can. One flight, one graph, one paper, and three faulted runs make a small sample of each skill; a
+reader who passes has shown each skill once. And the data stop being unseen once the first readers have them: the
+next exam needs another flight, another graph and another paper, drawn the same way and committed before anyone
+starts.
+
+## Where this stops {#sec-exam-stops}
+
+The assumption that breaks first is that one score per task measures a skill. A reader who passes task 3 at
+{{< var ch36.p3_ratio >}} of the bound and one at 0.2 both pass, and the exam cannot say which of them will be right
+on the next robot. The closest source read for this chapter, chapter 35's reading of ORB-SLAM3 and the DM-VIO paper
+it is graded against, both report a median of several runs per sequence [@vonstumberg2022dmvio, pdf p. 7]; this exam
+grades one run, because a reader's time is the scarce resource, and says so.
+
+Passing means you can do, alone and on data you did not choose, the five things the course set out to teach: score
+honestly, solve to a specification, run an estimator and bound its error, diagnose from outputs, and read a paper for
+what it does not say. It does not mean your methods are the best ones, that they would survive a different sensor,
+or that you would catch a fault the atlas never listed.

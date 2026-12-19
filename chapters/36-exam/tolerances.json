@@ -1,0 +1,43 @@
+{
+ "written": "2026-12-19, before the secret draw (make_exam.py) and before any pilot answer was graded",
+ "rule": "Each tolerance is 3 times the reference's own spread (the 95th percentile of the error of a correct method on 20 practice draws that are not the exam's, or the disagreement of two independent reference solvers, or the change of the reference itself when an allowed choice changes), rounded up to one significant digit, and never below the instrument floor named in its reason. It must also be at most a third of the error of a typical wrong answer; validate.py checks both.",
+ "task1": {
+  "epoch_s": 0.01,
+  "epoch_s_reason": "floor: an offset scan on 10 ms pairing resolves about 10 ms (chapter 02, S4); the pilot's method (kept with the key) was off by at most 1.7 ms on 20 practice draws",
+  "scale_rel": 0.0002,
+  "scale_rel_reason": "the Sim(3) scale moves by at most 4.8e-5 when the epoch moves by the 10 ms allowed or the pairing window changes from 5 to 20 ms (20 practice draws)",
+  "ate_rel": 0.02,
+  "ate_rel_reason": "the ATE moves by at most 0.44 % under the same epoch and pairing changes",
+  "hidden_time_s": 3.0,
+  "hidden_time_s_reason": "the pilot's method (kept with the key) found the time within 0.7 s (95th percentile) on 20 practice draws; the estimator's own errors limit it",
+  "hidden_size_rel": 0.03,
+  "hidden_size_rel_reason": "the same method recovered the size within 0.69 % (95th percentile)"
+ },
+ "task2": {
+  "pos_m": 2e-05,
+  "pos_m_reason": "two independent minimisers of the specification's cost (Gauss-Newton with the analytic Jacobian; scipy least_squares with finite differences, started from GTSAM's answer) agree to 6.6e-6 m",
+  "theta_rad": 7e-07,
+  "theta_rad_reason": "the same two minimisers agree to 2.2e-7 rad",
+  "cost_rel": 1e-06,
+  "cost_rel_reason": "the two minimisers' costs agree to 3e-13 relative; 1e-6 is far below a third of the nearest wrong answer measured (GTSAM's own fixed point, 1.5e-4 above the minimum) and leaves room for a reader's stopping rule"
+ },
+ "task3": {
+  "factor": 4,
+  "factor_reason": "chapter 20's rule M3, fixed before its first run from OpenVINS, S-MSCKF and VINS-Fusion's published EuRoC numbers: within 4 times the median of five ORB-SLAM3 stereo-inertial runs on the same flight, scored the same way",
+  "orbslam3_median_m": 0.018,
+  "bound_m": 0.072,
+  "bound_m_reason": "4 x 0.018 m, the median SE(3) ATE of five ORB-SLAM3 v1.0 stereo-inertial runs on V1_02_medium (14.7, 17.4, 18.0, 18.3, 19.0 mm; run_orbslam3.py, scored by slamkit.repro.score at 10 ms pairing)",
+  "min_cover": 0.85,
+  "min_cover_reason": "an estimator may need a few seconds to initialise; the reference system's worst run covers 90 % of the flight",
+  "flight_start_s": 1403715524.9071434,
+  "flight_end_s": 1403715608.4121432
+ },
+ "task4": {
+  "need": 2,
+  "need_reason": "naming 2 of 3 runs by guessing among the six faults in the draw happens with probability 7.4 %; chapter 34's rule-based reader named 21 of 48 held-out runs (44 %), which would pass about 41 % of the time"
+ },
+ "task5": {
+  "need": 4,
+  "need_reason": "four rubric items (assumptions, data, claimed number with page, one failure condition), each 0 or 1, graded by a person against the key; a pass needs all four, because each is a separate step of reading a paper"
+ }
+}

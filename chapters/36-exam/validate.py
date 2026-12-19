@@ -1,0 +1,278 @@
+"""Chapter 36 lab: the exam's graders against independent answers, each tolerance against the reference's own spread
+and against a typical wrong answer, and the pilot solutions graded.
+
+Needs the answer key ($SLAM_EXTRA/exam_key, not in git): the pilot answers and task 1's practice draws live there.
+Without it the script stops and says so.
+
+Criteria, written before the first run (2026-12-19), after tolerances.json and before any pilot answer was graded:
+  K1 the key on disk opens against key_digest.json: every task's salted SHA-256 matches
+  G1 task 1 grader against evo: at the key's epoch, slamkit's Sim(3) scale and ATE (exam.task1_reference) equal
+     evo's (associate_trajectories at 10 ms, align with correct_scale, APE translation RMSE): ATE within 1e-6 m,
+     scale within 1e-6 relative, the same number of pairs (chapter 35's E1 standard)
+  G2 task 2 reference: the finite-difference gradient of F (central, h = 1e-6, 300 random coordinates, no analytic
+     Jacobian) at the grader's minimum is below 1e-4 in every coordinate, and at GTSAM's own answer above 1e-2
+     somewhere: the grader's answer is a stationary point and GTSAM's is not
+  G3 task 3 grader against evo: on each of the five ORB-SLAM3 runs, slamkit's SE(3) ATE equals evo's within 1e-6 m
+     with the same number of pairs
+  G4 task 4 grader against the injected labels: the key's own labels as an answer pass with 3 of 3; each of the five
+     other orderings of the same labels fails
+  A1 task 1, 20 practice draws (seeds 10000 to 10019, not the exam's): for epoch, scale, ATE, hidden time and hidden
+     size, 3 x the 95th percentile of the pilot method's error <= tolerance <= wrong / 3, where wrong is the median
+     error of a typical wrong answer: the naive epoch (the estimate's first pose at the first ground-truth sample)
+     for epoch, scale and ATE; a guess at the middle of the flight for the hidden time; "no change" (size 1) for the
+     hidden size
+  A2 task 2: 3 x the disagreement of the two minimisers (G2's grader minimum against scipy least_squares with finite
+     differences from GTSAM's answer) <= tolerance <= wrong / 3 for position, heading and cost, the wrong answer
+     being the nearer of GTSAM's fixed point and the minimum of chapter 13's Lie-log residual (slamkit.graph)
+  A3 task 3: the reference floor, max(chapter 02's P6 ATE, lever arm x sin(chapter 22's extrinsic error)) on V1_02,
+     is at most a third of the bound; all five ORB-SLAM3 runs pass the grader; the pilot's trajectory with its
+     positions scaled by 1.05 about their mean (a baseline 5 % off) fails it
+  A4 task 4: the chance of passing by guessing among the six faults of the draw is at most 10 %
+  P1 to P4 each pilot answer (exam_key/pilot) passes its grader; P5 the pilot's task 5 answer, graded by hand with
+     the rubric (exam_key/pilot/task5_grade.json), scores 4 of 4
+--smoke: every check on the same data, with the trajectories of tasks 1 and 3 thinned to every 5th pose (task 1's
+pilot answer is recomputed on the thinned estimate); the 20 practice draws and both task 2 solvers run in full.
+Run: python chapters/36-exam/validate.py [--smoke]
+"""
+import itertools
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+EXTRA = Path(os.environ["SLAM_EXTRA"])
+KEYDIR = EXTRA / "exam_key"
+if not (KEYDIR / "key.json").exists():
+    sys.exit(f"validate.py needs the answer key in {KEYDIR}; the graders alone run through exercise.py --task N")
+os.environ["SLAM_EUROC"] = str(EXTRA / "euroc_heldout")
+os.environ["SLAM_EXTRA"] = str(KEYDIR / "work")                     # slamkit.faults caches under $SLAM_EXTRA
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(KEYDIR)); sys.path.insert(0, str(KEYDIR / "solutions"))
+import numpy as np                                                    # noqa: E402
+from scipy.optimize import least_squares                             # noqa: E402
+from scipy.sparse import csr_matrix                                   # noqa: E402
+from scipy.stats import binom                                         # noqa: E402
+from _common import C, REF, SMOKE, Results, plt                       # noqa: E402
+from slamkit import datasets, exam, graph, opt, repro                 # noqa: E402
+
+import make_exam                                                      # noqa: E402  (key folder: draw_task1, PILOT)
+import task1 as sol1                                                  # noqa: E402
+
+R = Results(__file__)
+HERE = Path(__file__).resolve().parent
+TOL = json.loads((HERE / "tolerances.json").read_text())
+SEQ = "V1_02_medium"
+tg, Tg, _ = datasets.euroc_groundtruth(SEQ)
+THIN = 5 if SMOKE else 1
+
+# ---- K1 ----
+committed = json.loads((HERE / "key_digest.json").read_text())
+try:
+    KEY = exam.open_key(KEYDIR / "key.json", {k: v for k, v in committed.items() if k.startswith("task")})
+    R.check("K1 key matches the committed digests", True, "task1, task4, task5")
+except ValueError as err:
+    R.check("K1 key matches the committed digests", False, str(err))
+    R.write()
+
+
+def evo_scores(t_ref, T_ref, t_est, T_est, scale):
+    from evo.core import metrics, sync, trajectory
+    ref = trajectory.PoseTrajectory3D(poses_se3=list(T_ref), timestamps=t_ref)
+    est = trajectory.PoseTrajectory3D(poses_se3=list(T_est), timestamps=t_est)
+    ref, est = sync.associate_trajectories(ref, est, max_diff=0.01)
+    _, _, s = est.align(ref, correct_scale=scale)
+    ape = metrics.APE(metrics.PoseRelation.translation_part)
+    ape.process_data((ref, est))
+    return ape.get_statistic(metrics.StatisticsType.rmse), s, est.num_poses
+
+
+# ---- task 1: G1, A1, P1 ----
+t1, T1 = exam.read_tum(HERE / "exam-data" / "task1_estimate.txt")
+t1, T1 = t1[::THIN], T1[::THIN]
+k1 = KEY["task1"]
+ref1 = exam.task1_reference(t1, T1, tg, Tg, k1["epoch_s"])
+ate_evo, s_evo, n_evo = evo_scores(tg, Tg, t1 + k1["epoch_s"], T1, True)
+d_ate, d_s = abs(ate_evo - ref1["ate_m"]), abs(s_evo / ref1["scale"] - 1)
+R.check("G1 task 1 grader equals evo", d_ate <= 1e-6 and d_s <= 1e-6 and n_evo == ref1["pairs"],
+        f"ATE {ref1['ate_m']:.6f} against {ate_evo:.6f} m, scale {ref1['scale']:.8f} against {s_evo:.8f}, "
+        f"pairs {ref1['pairs']} and {n_evo}")
+
+full = make_exam.PILOT()
+err, wrong = [], []
+for seed in range(10_000, 10_020):
+    te, Te, kk = make_exam.draw_task1(np.random.default_rng(seed), full)
+    with tempfile.TemporaryDirectory() as d:
+        exam.write_tum(f"{d}/e.txt", te, Te)
+        a = sol1.solve(f"{d}/e.txt", tg, Tg)
+    rr = exam.task1_reference(te, Te, tg, Tg, kk["epoch_s"])
+    naive = tg[0] - te[0]
+    rn = exam.task1_reference(te, Te, tg, Tg, naive)
+    mid = 0.5 * (te[0] + te[-1])
+    err.append([abs(a["epoch_s"] - kk["epoch_s"]), abs(a["scale"] / rr["scale"] - 1), abs(a["ate_m"] / rr["ate_m"] - 1),
+                abs(a["hidden_time_s"] - kk["hidden_time_s"]), abs(a["hidden_size"] / kk["hidden_size"] - 1)])
+    wrong.append([abs(naive - kk["epoch_s"]), abs(rn["scale"] / rr["scale"] - 1), abs(rn["ate_m"] / rr["ate_m"] - 1),
+                  abs(mid - kk["hidden_time_s"]), abs(1 / kk["hidden_size"] - 1)])
+p95, wmed = np.percentile(err, 95, axis=0), np.median(wrong, axis=0)
+names1 = ["epoch_s", "scale_rel", "ate_rel", "hidden_time_s", "hidden_size_rel"]
+tol1 = np.array([TOL["task1"][k] for k in names1])
+ok1 = (3 * p95 <= tol1) & (tol1 <= wmed / 3)
+R.check("A1 task 1 tolerances between spread and wrong answer", ok1.all(),
+        "; ".join(f"{k}: 3 x {p:.3g} <= {t:g} <= {w:.3g} / 3 {'yes' if o else 'NO'}"
+                  for k, p, t, w, o in zip(names1, p95, tol1, wmed, ok1)))
+R["a1_rows"] = [[k, f"{p:.2g}", f"{t:g}", f"{w:.2g}", bool(o)] for k, p, t, w, o in zip(names1, p95, tol1, wmed, ok1)]
+R["t1_mid_guess_pass_pct"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s']):.0f}"
+for k, p, w in zip(names1, p95, wmed):
+    R[f"t1_{k}_p95"], R[f"t1_{k}_wrong"] = f"{p:.2g}", f"{w:.2g}"
+
+if SMOKE:
+    with tempfile.TemporaryDirectory() as d:
+        exam.write_tum(f"{d}/e.txt", t1, T1)
+        ans1 = sol1.solve(f"{d}/e.txt", tg, Tg)
+else:
+    ans1 = json.loads((KEYDIR / "pilot" / "task1.json").read_text())
+rows1 = exam.grade_task1(ans1, k1, t1, T1, tg, Tg, TOL["task1"])
+print(exam.table(rows1))
+R.check("P1 pilot passes task 1", exam.passed(rows1, 1), "; ".join(f"{r['name']} {'ok' if r['ok'] else 'NO'}" for r in rows1))
+R["p1_ate_m"], R["p1_scale"] = f"{ref1['ate_m']:.3f}", f"{ref1['scale']:.4f}"
+R["p1_epoch_err_ms"] = f"{1e3 * abs(ans1['epoch_s'] - k1['epoch_s']):.1f}"
+R["p1_time_err_s"] = f"{abs(ans1['hidden_time_s'] - k1['hidden_time_s']):.1f}"
+R["p1_size_err_pct"] = f"{100 * abs(ans1['hidden_size'] / k1['hidden_size'] - 1):.2f}"
+
+# ---- task 2: G2, A2, P2 ----
+e2 = exam.read_edges(EXTRA / "exam" / "CSAIL.g2o")
+n2 = int(e2["j"].max()) + 1
+xs, Fs, xg = exam.task2_reference(e2)
+idx = np.random.default_rng(1).choice(3 * (n2 - 1), 300, replace=False)
+
+
+def fd_grad(x, h=1e-6):
+    z = x[1:].ravel()
+    out = []
+    for k in idx:
+        dz = np.zeros_like(z); dz[k] = h
+        f = [exam.spec_cost(np.vstack([x[:1], (z + s * dz).reshape(-1, 3)]), e2) for s in (1, -1)]
+        out.append((f[0] - f[1]) / (2 * h))
+    return np.abs(out).max()
+
+
+g_min, g_gt = fd_grad(xs), fd_grad(xg)
+R.check("G2 task 2 reference is a stationary point, GTSAM's answer is not", g_min < 1e-4 and g_gt > 1e-2,
+        f"largest finite-difference gradient {g_min:.1e} at the grader's minimum, {g_gt:.2f} at GTSAM's answer")
+R["g2_grad_min"], R["g2_grad_gtsam"] = f"{g_min:.0e}", f"{g_gt:.1f}"
+Lw = np.linalg.cholesky(e2["info"]).transpose(0, 2, 1)
+rows_, cols_ = [], []
+for m_, (i, j) in enumerate(zip(e2["i"], e2["j"])):
+    for q in (i, j):
+        if q:
+            rows_ += [3 * m_ + a for a in range(3) for _ in range(3)]
+            cols_ += [3 * (q - 1) + b for _ in range(3) for b in range(3)]
+S = csr_matrix((np.ones(len(rows_)), (rows_, cols_)), shape=(3 * len(e2["i"]), 3 * (n2 - 1)))
+full2 = lambda z: np.vstack([xg[:1], z.reshape(-1, 3)])
+sp_ = least_squares(lambda z: np.einsum("mab,mb->ma", Lw, exam.spec_residual(full2(z), e2)).ravel(), xg[1:].ravel(),
+                    jac="3-point", jac_sparsity=S, method="trf", xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=200,
+                    tr_options=dict(atol=1e-14, btol=1e-14, maxiter=100000))
+xsc = full2(sp_.x)
+spread2 = [np.abs(xsc[:, :2] - xs[:, :2]).max(), np.abs(exam.wrap(xsc[:, 2] - xs[:, 2])).max(),
+           abs(exam.spec_cost(xsc, e2) / Fs - 1)]
+gr = graph.read_g2o(EXTRA / "exam" / "CSAIL.g2o")
+X0 = graph.odometry_chain(graph.SE2, n2, gr["factors"])
+Xl, _ = opt.solve(graph.PoseGraph(graph.SE2, n2, gr["factors"], fixed=[0]), X0.copy(), max_iter=100)
+xl = np.stack([Xl[:, 0, 2], Xl[:, 1, 2], np.arctan2(Xl[:, 1, 0], Xl[:, 0, 0])], 1)
+wrong2 = {}
+for nm, xw in (("gtsam", xg), ("lie_log", xl)):
+    xa = exam.gauge_align(xw, xs)
+    wrong2[nm] = [np.abs(xa[:, :2] - xs[:, :2]).max(), np.abs(exam.wrap(xa[:, 2] - xs[:, 2])).max(),
+                  abs(exam.spec_cost(xa, e2) / Fs - 1)]
+w2 = np.minimum(wrong2["gtsam"], wrong2["lie_log"])
+tol2 = np.array([TOL["task2"][k] for k in ("pos_m", "theta_rad", "cost_rel")])
+ok2 = (3 * np.array(spread2) <= tol2) & (tol2 <= w2 / 3)
+R.check("A2 task 2 tolerances between spread and wrong answer", ok2.all(),
+        "; ".join(f"{k}: 3 x {s:.2g} <= {t:g} <= {w:.2g} / 3 {'yes' if o else 'NO'}"
+                  for k, s, t, w, o in zip(("pos_m", "theta_rad", "cost_rel"), spread2, tol2, w2, ok2)))
+R["a2_rows"] = [[k, f"{s:.2g}", f"{t:g}", f"{w:.2g}", bool(o)] for k, s, t, w, o in
+                zip(("pos_m", "theta_rad", "cost_rel"), spread2, tol2, w2, ok2)]
+for k, sv, wg, wl in zip(("pos", "theta", "cost"), spread2, wrong2["gtsam"], wrong2["lie_log"]):
+    R[f"t2_{k}_spread"], R[f"t2_{k}_gtsam"], R[f"t2_{k}_log"] = f"{sv:.1e}", f"{wg:.1e}", f"{wl:.1e}"
+R["t2_F"], R["t2_F_gtsam"] = f"{Fs:.4f}", f"{exam.spec_cost(xg, e2):.4f}"
+R["t2_gtsam_mm"], R["t2_log_mm"] = f"{1e3 * wrong2['gtsam'][0]:.1f}", f"{1e3 * wrong2['lie_log'][0]:.1f}"
+R["t2_gtsam_rel"], R["t2_log_rel"] = f"{wrong2['gtsam'][2]:.1e}", f"{wrong2['lie_log'][2]:.1e}"
+R["t2_spread_m"], R["t2_n"], R["t2_m"] = f"{spread2[0]:.1e}", n2, len(e2["i"])
+x2 = np.loadtxt(KEYDIR / "pilot" / "task2_poses.txt")[:, 1:]
+rows2 = exam.grade_task2(x2, e2, xs, Fs, TOL["task2"])
+print(exam.table(rows2))
+R.check("P2 pilot passes task 2", exam.passed(rows2, 2), f"position {rows2[1]['yours']:.1e} m, heading {rows2[2]['yours']:.1e} rad")
+R["p2_pos_m"] = f"{rows2[1]['yours']:.0e}"
+
+# ---- task 3: G3, A3, P3 ----
+t3 = TOL["task3"]
+orb = []
+for d in sorted((EXTRA / "orbslam3_runs" / "ch36_si" / SEQ).glob("run_*")):
+    te, Te = repro.read_orbslam3_euroc(d / "f_traj.txt")
+    te, Te = te[::THIN], Te[::THIN]
+    s = repro.score(tg, Tg, te, Te, "se3", 0.01)
+    ae, _, ne = evo_scores(tg, Tg, te, Te, False)
+    orb.append((s["ate"], ae, s["pairs"], ne, exam.passed(exam.grade_task3(te, Te, "se3", tg, Tg, t3), 3)))
+d3 = max(abs(a - b) for a, b, *_ in orb)
+R.check("G3 task 3 grader equals evo on ORB-SLAM3", d3 <= 1e-6 and all(p == q for _, _, p, q, _ in orb),
+        f"largest difference {d3:.1e} m over {len(orb)} runs")
+R["orb_runs_mm"] = ", ".join(f"{a * 1e3:.1f}" for a, *_ in orb)
+R["orb_median_mm"] = f"{np.median([a for a, *_ in orb]) * 1e3:.1f}"
+lever = np.linalg.norm(datasets.euroc_vicon(SEQ)[2][:3, 3])
+CH = {c: json.loads((HERE.parent / c / "results.json").read_text())["values"] for c in ("02-scoring", "22-continuous-time")}
+floor = max(float(CH["02-scoring"]["p6_ate_mm"]) / 1e3, lever * np.sin(np.radians(float(CH["22-continuous-time"]["extr_deg"]))))
+tp, Tp = exam.read_tum(KEYDIR / "pilot" / "task3_traj.txt")
+tp, Tp = tp[::THIN], Tp[::THIN]
+Tw = Tp.copy(); Tw[:, :3, 3] = Tp[:, :3, 3].mean(0) + 1.05 * (Tp[:, :3, 3] - Tp[:, :3, 3].mean(0))
+roww = exam.grade_task3(tp, Tw, "se3", tg, Tg, t3)
+R.check("A3 task 3 bound resolvable, reference passes, a wrong answer fails",
+        floor <= t3["bound_m"] / 3 and all(o[-1] for o in orb) and not exam.passed(roww, 3),
+        f"floor {floor * 1e3:.1f} mm against bound {t3['bound_m'] * 1e3:.0f} mm; ORB-SLAM3 runs pass: "
+        f"{sum(o[-1] for o in orb)} of {len(orb)}; scale 1.05: ATE {roww[0]['yours'] * 1e3:.1f} mm")
+R["t3_floor_mm"], R["t3_bound_mm"] = f"{floor * 1e3:.1f}", f"{t3['bound_m'] * 1e3:.0f}"
+R["t3_wrong_mm"] = f"{roww[0]['yours'] * 1e3:.1f}"
+mode3 = json.loads((KEYDIR / "pilot" / "task3.json").read_text())["mode"]
+rows3 = exam.grade_task3(tp, Tp, mode3, tg, Tg, t3)
+print(exam.table(rows3))
+R.check("P3 pilot passes task 3", exam.passed(rows3, 3), f"ATE {rows3[0]['yours'] * 1e3:.1f} mm, covers {rows3[1]['yours']:.0%}")
+R["p3_ate_mm"], R["p3_cover_pct"] = f"{rows3[0]['yours'] * 1e3:.1f}", f"{100 * rows3[1]['yours']:.0f}"
+R["p3_ratio"] = f"{rows3[0]['yours'] / t3['bound_m']:.2f}"
+
+# ---- task 4: G4, A4, P4 ----
+lab = KEY["task4"]["labels"]
+t4 = TOL["task4"]
+own = exam.passed(exam.grade_task4(dict(lab), lab, t4), 4)
+perms = [dict(zip(lab, p)) for p in itertools.permutations(lab.values()) if list(p) != list(lab.values())]
+R.check("G4 task 4 grader against the injected labels", own and not any(exam.passed(exam.grade_task4(p, lab, t4), 4) for p in perms),
+        f"the key's labels pass; {len(perms)} reorderings fail")
+p_guess = float(binom.sf(t4["need"] - 1, 3, 1 / 6))
+R.check("A4 guessing passes task 4 at most 10 % of the time", p_guess <= 0.10, f"{100 * p_guess:.1f} %")
+R["t4_guess_pct"] = f"{100 * p_guess:.1f}"
+ans4 = json.loads((KEYDIR / "pilot" / "task4.json").read_text())
+rows4 = exam.grade_task4(ans4, lab, t4)
+print(exam.table(rows4))
+R.check("P4 pilot passes task 4", exam.passed(rows4, 4), f"{rows4[-1]['yours']} of 3")
+R["p4_n"] = rows4[-1]["yours"]
+
+# ---- task 5: P5 ----
+g5 = json.loads((KEYDIR / "pilot" / "task5_grade.json").read_text())
+n5 = sum(g5[k] for k in ("assumptions", "data", "claimed_number", "failure_condition"))
+R.check("P5 pilot's task 5 answer scores 4 of 4 by the rubric", n5 >= TOL["task5"]["need"], f"{n5} of 4")
+R["p5_n"] = n5
+
+# ---- figure: each tolerance between the spread and the wrong answer ----
+rows = [(f"1 {k}", p, t, w) for k, p, t, w in zip(("epoch", "scale", "ATE", "hidden time", "hidden size"), p95, tol1, wmed)]
+rows += [(f"2 {k}", s, t, w) for k, s, t, w in zip(("position", "heading", "cost"), spread2, tol2, w2)]
+rows += [("3 ATE bound", floor, t3["bound_m"], roww[0]["yours"])]
+f, ax = plt.subplots(figsize=(6.4, 3.6))
+for k, (nm, s, t, w) in enumerate(rows):
+    y = len(rows) - k
+    ax.plot([s / t, w / t], [y, y], color="#cccccc", lw=1, zorder=1)
+    ax.scatter(s / t, y, marker="o", color=C[0], zorder=2, label="reference spread" if k == 0 else None)
+    ax.scatter(w / t, y, marker="x", color=C[1], zorder=2, label="typical wrong answer" if k == 0 else None)
+ax.axvline(1, color=REF, lw=1); ax.axvline(1 / 3, color=REF, lw=0.8, ls=":"); ax.axvline(3, color=REF, lw=0.8, ls=":")
+ax.text(1, len(rows) + 0.6, "tolerance", ha="center", fontsize=8)
+ax.set_xscale("log"); ax.set_yticks(range(len(rows), 0, -1)); ax.set_yticklabels([r[0] for r in rows])
+ax.set_xlabel("multiple of the tolerance"); ax.set_ylim(0.3, len(rows) + 1); ax.legend(loc="upper left", fontsize=8)
+R.fig(f, "exam-tolerances")
+R.write()

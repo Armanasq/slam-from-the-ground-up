@@ -1,0 +1,186 @@
+{
+ "smoke": false,
+ "pass": false,
+ "checks": [
+  {
+   "name": "K1 key matches the committed digests",
+   "pass": true,
+   "detail": "task1, task4, task5"
+  },
+  {
+   "name": "G1 task 1 grader equals evo",
+   "pass": true,
+   "detail": "ATE 0.236786 against 0.236786 m, scale 1.98127513 against 1.98127513, pairs 836 and 836"
+  },
+  {
+   "name": "A1 task 1 tolerances between spread and wrong answer",
+   "pass": false,
+   "detail": "epoch_s: 3 x 0.0011 <= 0.01 <= 0.995 / 3 yes; scale_rel: 3 x 1.67e-08 <= 0.0002 <= 0.139 / 3 yes; ate_rel: 3 x 2.17e-07 <= 0.02 <= 3.2 / 3 yes; hidden_time_s: 3 x 0.7 <= 3 <= 6.7 / 3 NO; hidden_size_rel: 3 x 0.00686 <= 0.03 <= 0.189 / 3 yes"
+  },
+  {
+   "name": "P1 pilot passes task 1",
+   "pass": true,
+   "detail": "epoch_s ok; scale ok; ate_m ok; hidden_kind ok; hidden_time_s ok; hidden_size ok"
+  },
+  {
+   "name": "G2 task 2 reference is a stationary point, GTSAM's answer is not",
+   "pass": true,
+   "detail": "largest finite-difference gradient 2.3e-07 at the grader's minimum, 0.24 at GTSAM's answer"
+  },
+  {
+   "name": "A2 task 2 tolerances between spread and wrong answer",
+   "pass": true,
+   "detail": "pos_m: 3 x 6.5e-06 <= 2e-05 <= 0.0025 / 3 yes; theta_rad: 3 x 2.2e-07 <= 7e-07 <= 0.00011 / 3 yes; cost_rel: 3 x 2.8e-13 <= 1e-06 <= 0.00015 / 3 yes"
+  },
+  {
+   "name": "P2 pilot passes task 2",
+   "pass": true,
+   "detail": "position 4.9e-11 m, heading 1.1e-12 rad"
+  },
+  {
+   "name": "G3 task 3 grader equals evo on ORB-SLAM3",
+   "pass": true,
+   "detail": "largest difference 6.7e-16 m over 5 runs"
+  },
+  {
+   "name": "A3 task 3 bound resolvable, reference passes, a wrong answer fails",
+   "pass": true,
+   "detail": "floor 9.3 mm against bound 72 mm; ORB-SLAM3 runs pass: 5 of 5; scale 1.05: ATE 105.2 mm"
+  },
+  {
+   "name": "P3 pilot passes task 3",
+   "pass": true,
+   "detail": "ATE 66.8 mm, covers 100%"
+  },
+  {
+   "name": "G4 task 4 grader against the injected labels",
+   "pass": true,
+   "detail": "the key's labels pass; 5 reorderings fail"
+  },
+  {
+   "name": "A4 guessing passes task 4 at most 10 % of the time",
+   "pass": true,
+   "detail": "7.4 %"
+  },
+  {
+   "name": "P4 pilot passes task 4",
+   "pass": true,
+   "detail": "2 of 3"
+  },
+  {
+   "name": "P5 pilot's task 5 answer scores 4 of 4 by the rubric",
+   "pass": true,
+   "detail": "4 of 4"
+  }
+ ],
+ "values": {
+  "a1_rows": [
+   [
+    "epoch_s",
+    "0.0011",
+    "0.01",
+    "1",
+    true
+   ],
+   [
+    "scale_rel",
+    "1.7e-08",
+    "0.0002",
+    "0.14",
+    true
+   ],
+   [
+    "ate_rel",
+    "2.2e-07",
+    "0.02",
+    "3.2",
+    true
+   ],
+   [
+    "hidden_time_s",
+    "0.7",
+    "3",
+    "6.7",
+    false
+   ],
+   [
+    "hidden_size_rel",
+    "0.0069",
+    "0.03",
+    "0.19",
+    true
+   ]
+  ],
+  "t1_mid_guess_pass_pct": "20",
+  "t1_epoch_s_p95": "0.0011",
+  "t1_epoch_s_wrong": "1",
+  "t1_scale_rel_p95": "1.7e-08",
+  "t1_scale_rel_wrong": "0.14",
+  "t1_ate_rel_p95": "2.2e-07",
+  "t1_ate_rel_wrong": "3.2",
+  "t1_hidden_time_s_p95": "0.7",
+  "t1_hidden_time_s_wrong": "6.7",
+  "t1_hidden_size_rel_p95": "0.0069",
+  "t1_hidden_size_rel_wrong": "0.19",
+  "p1_ate_m": "0.237",
+  "p1_scale": "1.9813",
+  "p1_epoch_err_ms": "0.7",
+  "p1_time_err_s": "0.4",
+  "p1_size_err_pct": "0.74",
+  "g2_grad_min": "2e-07",
+  "g2_grad_gtsam": "0.2",
+  "a2_rows": [
+   [
+    "pos_m",
+    "6.5e-06",
+    "2e-05",
+    "0.0025",
+    true
+   ],
+   [
+    "theta_rad",
+    "2.2e-07",
+    "7e-07",
+    "0.00011",
+    true
+   ],
+   [
+    "cost_rel",
+    "2.8e-13",
+    "1e-06",
+    "0.00015",
+    true
+   ]
+  ],
+  "t2_pos_spread": "6.5e-06",
+  "t2_pos_gtsam": "5.5e-03",
+  "t2_pos_log": "2.5e-03",
+  "t2_theta_spread": "2.2e-07",
+  "t2_theta_gtsam": "1.1e-04",
+  "t2_theta_log": "5.5e-04",
+  "t2_cost_spread": "2.8e-13",
+  "t2_cost_gtsam": "1.5e-04",
+  "t2_cost_log": "4.5e-04",
+  "t2_F": "40.5551",
+  "t2_F_gtsam": "40.5612",
+  "t2_gtsam_mm": "5.5",
+  "t2_log_mm": "2.5",
+  "t2_gtsam_rel": "1.5e-04",
+  "t2_log_rel": "4.5e-04",
+  "t2_spread_m": "6.5e-06",
+  "t2_n": 1045,
+  "t2_m": 1172,
+  "p2_pos_m": "5e-11",
+  "orb_runs_mm": "18.3, 14.7, 19.0, 18.0, 17.4",
+  "orb_median_mm": "18.0",
+  "t3_floor_mm": "9.3",
+  "t3_bound_mm": "72",
+  "t3_wrong_mm": "105.2",
+  "p3_ate_mm": "66.8",
+  "p3_cover_pct": "100",
+  "p3_ratio": "0.93",
+  "t4_guess_pct": "7.4",
+  "p4_n": 2,
+  "p5_n": 4
+ }
+}

@@ -9,12 +9,14 @@ $PY -W error tools/smoke_install.py || exit 1
 $PY -m pytest -q || exit 1
 status=0
 for c in chapters/[0-9]*/validate.py; do
+  case $c in *36-exam*) [ -d "$SLAM_EXTRA/exam_key" ] || { echo "$c: skipped, needs the exam key"; continue; };; esac
   $PY -W error "$c" --smoke > /dev/null; s=$?
   $PY -W error "$c" | tail -1 | sed "s|^|$(dirname $c): |"; f=${PIPESTATUS[0]}
   [ $s -ne 0 ] || [ $f -ne 0 ] && status=1
 done
 for e in chapters/[0-9]*/exercise.py; do
   [ -f "$e" ] || continue
+  case $e in *36-exam*) [ -d "$SLAM_EXTRA/exam_key" ] || continue;; esac
   $PY "$e" --reference | grep -q "^all agree" || { echo "$e: reference run does not agree"; status=1; }
 done
 $PY tools/collect_results.py
