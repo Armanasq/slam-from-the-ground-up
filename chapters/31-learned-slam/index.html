@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -667,8 +667,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../chapters/34-failure-atlas/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Failure atlas</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
       </ul>
@@ -761,7 +767,7 @@ window.Quarto = {
 </ul>
 </div>
 </div>
-<p>Prerequisites: Gauss-Newton and its step (<a href="../05-batch-estimation/index.html#eq-gn-step" class="quarto-xref">Equation&nbsp;<span>5.4</span></a>, <a href="../05-batch-estimation/index.html#sec-batch-hand-gn" class="quarto-xref"><span>Section 5.2.1</span></a>); bundle adjustment’s cost, normal equations and Schur complement (<a href="../12-bundle-adjustment/index.html#eq-ba-cost" class="quarto-xref">Equation&nbsp;<span>12.1</span></a>, <a href="../12-bundle-adjustment/index.html#eq-ba-normal" class="quarto-xref">Equation&nbsp;<span>12.3</span></a>, <a href="../12-bundle-adjustment/index.html#eq-ba-schur" class="quarto-xref">Equation&nbsp;<span>12.4</span></a>); the photometric error of <a href="../11-direct-methods/index.html" class="quarto-xref"><span>Chapter 11</span></a>; Sim(3) alignment and why a monocular estimate needs it (<a href="../02-scoring/index.html#sec-umeyama-by-hand" class="quarto-xref"><span>Section 2.3.1</span></a>, <a href="../16-keyframe-slam/index.html#sec-sys-sim3" class="quarto-xref"><span>Section 16.7</span></a>); and the reproduction rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 34.7.1</span></a>. If the Schur complement is shaky, redo the two-camera example of <a href="../12-bundle-adjustment/index.html#sec-ba-schur-hand" class="quarto-xref"><span>Section 12.4.1</span></a> first; everything in <a href="#sec-learned-droid" class="quarto-xref"><span>Section 31.3</span></a> is that example with a network choosing the weights. The calculus needed is the chain rule and the derivative of a matrix inverse.</p>
+<p>Prerequisites: Gauss-Newton and its step (<a href="../05-batch-estimation/index.html#eq-gn-step" class="quarto-xref">Equation&nbsp;<span>5.4</span></a>, <a href="../05-batch-estimation/index.html#sec-batch-hand-gn" class="quarto-xref"><span>Section 5.2.1</span></a>); bundle adjustment’s cost, normal equations and Schur complement (<a href="../12-bundle-adjustment/index.html#eq-ba-cost" class="quarto-xref">Equation&nbsp;<span>12.1</span></a>, <a href="../12-bundle-adjustment/index.html#eq-ba-normal" class="quarto-xref">Equation&nbsp;<span>12.3</span></a>, <a href="../12-bundle-adjustment/index.html#eq-ba-schur" class="quarto-xref">Equation&nbsp;<span>12.4</span></a>); the photometric error of <a href="../11-direct-methods/index.html" class="quarto-xref"><span>Chapter 11</span></a>; Sim(3) alignment and why a monocular estimate needs it (<a href="../02-scoring/index.html#sec-umeyama-by-hand" class="quarto-xref"><span>Section 2.3.1</span></a>, <a href="../16-keyframe-slam/index.html#sec-sys-sim3" class="quarto-xref"><span>Section 16.7</span></a>); and the reproduction rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 35.7.1</span></a>. If the Schur complement is shaky, redo the two-camera example of <a href="../12-bundle-adjustment/index.html#sec-ba-schur-hand" class="quarto-xref"><span>Section 12.4.1</span></a> first; everything in <a href="#sec-learned-droid" class="quarto-xref"><span>Section 31.3</span></a> is that example with a network choosing the weights. The calculus needed is the chain rule and the derivative of a matrix inverse.</p>
 <section id="sec-learned-replace" class="level2 page-columns page-full" data-number="31.1">
 <h2 data-number="31.1" class="anchored" data-anchor-id="sec-learned-replace"><span class="header-section-number">31.1</span> What a network replaces, and what it keeps</h2>
 <p>Each classical front end in this course rests on an assumption that was written down by hand. A learned component replaces the assumption with a function fitted to training data, and the function inherits a new assumption: that the test images look like the training images. The SLAM Handbook organises the field by what the network outputs: depth and pose, correspondences, or the whole reconstruction <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;384, 390, 402</span>.</p>
@@ -1036,7 +1042,7 @@ Table&nbsp;31.1: The bundle adjustment of chapter 12 and the layer inside each l
 <div id="tbl-learned-protocol" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
 <figure class="quarto-float quarto-float-tbl figure page-columns page-full">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-protocol-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;31.2: The protocol of <a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 34.2</span></a> applied to DPVO’s EuRoC result.
+Table&nbsp;31.2: The protocol of <a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 35.2</span></a> applied to DPVO’s EuRoC result.
 </figcaption>
 <div aria-describedby="tbl-learned-protocol-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
 <table class="caption-top table">
@@ -1098,7 +1104,7 @@ Table&nbsp;31.2: The protocol of <a href="../35-reproducing-a-paper/index.html#s
 </section>
 <section id="can-the-runs-answer-the-question" class="level3">
 <h3 class="anchored" data-anchor-id="can-the-runs-answer-the-question">Can the runs answer the question?</h3>
-<p>Before any run, the authors’ own five runs per sequence decide what the rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 34.7.1</span></a> can resolve. They span 50, 53, 57, 62, 70 mm on V2_01, 38, 44, 49, 53, 74 mm on V2_02 and 151, 165, 211, 213, 226 mm on V2_03. On each sequence every run lies within a factor 1.5 of the median (check A1), so the rule’s factor is wider than the run-to-run spread and a verdict can fail only for a real shift. The same numbers limit the comparison with the reader’s M3. M3’s V2_01 ATE, 42.4 mm, lies below all five of the authors’ V2_01 runs; its V2_02 ATE, 72.3 mm, lies inside their V2_02 range, so five runs cannot order the two systems on V2_02. V2_01 gets 10 runs here, V2_02 and V2_03 the paper’s 5.</p>
+<p>Before any run, the authors’ own five runs per sequence decide what the rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 35.7.1</span></a> can resolve. They span 50, 53, 57, 62, 70 mm on V2_01, 38, 44, 49, 53, 74 mm on V2_02 and 151, 165, 211, 213, 226 mm on V2_03. On each sequence every run lies within a factor 1.5 of the median (check A1), so the rule’s factor is wider than the run-to-run spread and a verdict can fail only for a real shift. The same numbers limit the comparison with the reader’s M3. M3’s V2_01 ATE, 42.4 mm, lies below all five of the authors’ V2_01 runs; its V2_02 ATE, 72.3 mm, lies inside their V2_02 range, so five runs cannot order the two systems on V2_02. V2_01 gets 10 runs here, V2_02 and V2_03 the paper’s 5.</p>
 </section>
 <section id="the-runs" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="the-runs">The runs</h3>
@@ -1403,7 +1409,7 @@ Figure&nbsp;31.2: KITTI 00. Left: the median DPVO run and the median monocular O
 </section>
 <section id="sec-learned-reading" class="level2 page-columns page-full" data-number="31.8">
 <h2 data-number="31.8" class="anchored" data-anchor-id="sec-learned-reading"><span class="header-section-number">31.8</span> Reading a learned-SLAM result</h2>
-<p>The protocol of <a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 34.2</span></a> still applies. A learned system adds questions to it, and DPVO’s paper, read against them, gives this:</p>
+<p>The protocol of <a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 35.2</span></a> still applies. A learned system adds questions to it, and DPVO’s paper, read against them, gives this:</p>
 <div id="tbl-learned-reading" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
 <figure class="quarto-float quarto-float-tbl figure page-columns page-full">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-learned-reading-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">

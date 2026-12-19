@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -667,8 +667,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../chapters/34-failure-atlas/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Failure atlas</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../chapters/35-reproducing-a-paper/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
       </ul>
@@ -761,7 +767,7 @@ window.Quarto = {
 <h2 data-number="20.1" class="anchored" data-anchor-id="what-the-imu-adds-to-a-camera-and-what-it-cannot"><span class="header-section-number">20.1</span> What the IMU adds to a camera, and what it cannot</h2>
 <p>A stereo rig measures where points are, in metres, up to a rigid motion of the whole scene. An IMU measures specific force and angular rate, and the 20 samples between two 10 Hz keyframes predict the next pose before any image arrives (<a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 19</span></a>). Put together, they constrain every state component except four: the three coordinates of the starting position and the rotation about gravity, because neither sensor sees an absolute origin or north <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;340, eq. 11.51</span>. The tilt is observable because the accelerometer measures gravity; the scale is observable from a monocular camera only when the body accelerates, which is where initialisation fails.</p>
 <div class="no-row-height column-margin column-container"></div><p>Two families do the estimation. A sliding-window smoother keeps a fixed number of recent keyframes (ten in this course) and their landmarks as unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a Gaussian prior <span class="citation" data-cites="qin2018vinsmono"><a href="../../references.html#ref-qin2018vinsmono" role="doc-biblioref">[99]</a>, pdf p.&nbsp;8</span>. The multi-state constraint Kalman filter (MSCKF) keeps the current IMU state and a window of past camera poses in its state, and uses a feature track when it ends or when old poses are pruned; it triangulates the point only to linearise and never adds it to the state <span class="citation" data-cites="mourikis2007msckf"><a href="../../references.html#ref-mourikis2007msckf" role="doc-biblioref">[86]</a>, pdf pp.&nbsp;2 and 4 to 5</span>. This chapter builds both in <code>slamkit/vio.py</code> on the same front end, the same IMU model and the same keyframes, so their differences come from the estimators.</p>
-<p>The two systems this chapter would naturally compare with, OpenVINS (an MSCKF) and VINS-Mono (a window), are not installed on the course machine, and the course does not add dependencies. ORB-SLAM3 in stereo-inertial mode, built for <a href="../35-reproducing-a-paper/index.html" class="quarto-xref"><span>Chapter 34</span></a> and used here unmodified, stands in. It is a window smoother with the inertial initialisation of <a href="#sec-vio-init-fail" class="quarto-xref"><span>Section 20.2.2</span></a>, <a href="../35-reproducing-a-paper/index.html" class="quarto-xref"><span>Chapter 34</span></a> scored ten runs of it per sequence on this machine, and it is a harder baseline than OpenVINS: the OpenVINS paper’s own numbers for OpenVINS and for VINS-Fusion’s stereo VIO on the same two flights <span class="citation" data-cites="geneva2020openvins"><a href="../../references.html#ref-geneva2020openvins" role="doc-biblioref">[52]</a>, pdf p.&nbsp;6, Table II</span> are above ORB-SLAM3’s here (<a href="#sec-vio-m3" class="quarto-xref"><span>Section 20.7</span></a>).</p>
+<p>The two systems this chapter would naturally compare with, OpenVINS (an MSCKF) and VINS-Mono (a window), are not installed on the course machine, and the course does not add dependencies. ORB-SLAM3 in stereo-inertial mode, built for <a href="../35-reproducing-a-paper/index.html" class="quarto-xref"><span>Chapter 35</span></a> and used here unmodified, stands in. It is a window smoother with the inertial initialisation of <a href="#sec-vio-init-fail" class="quarto-xref"><span>Section 20.2.2</span></a>, <a href="../35-reproducing-a-paper/index.html" class="quarto-xref"><span>Chapter 35</span></a> scored ten runs of it per sequence on this machine, and it is a harder baseline than OpenVINS: the OpenVINS paper’s own numbers for OpenVINS and for VINS-Fusion’s stereo VIO on the same two flights <span class="citation" data-cites="geneva2020openvins"><a href="../../references.html#ref-geneva2020openvins" role="doc-biblioref">[52]</a>, pdf p.&nbsp;6, Table II</span> are above ORB-SLAM3’s here (<a href="#sec-vio-m3" class="quarto-xref"><span>Section 20.7</span></a>).</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-vio-init" class="level2 page-columns page-full" data-number="20.2">
 <h2 data-number="20.2" class="anchored" data-anchor-id="sec-vio-init"><span class="header-section-number">20.2</span> Initialisation from vision</h2>
