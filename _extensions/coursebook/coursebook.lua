@@ -73,7 +73,8 @@ function Meta(meta)
     if path ~= pandoc.path.normalize(quarto.doc.input_file) then table.insert(links, '<a href="' .. escape(relative:gsub("%.qmd$", ".html")) .. '">Road map</a>') end
   end
   local part = part_of(book)
-  local head = '<header class="cb-head"><a class="cb-head-title" href="' .. escape(root_prefix() .. "index.html") .. '">' .. html_of(pandoc.Inlines(book.title)) .. "</a>"
+  local repo = book["repo-url"] and (' data-repo="' .. escape(pandoc.utils.stringify(book["repo-url"])) .. '"') or ""
+  local head = '<header class="cb-head"' .. repo .. '><a class="cb-head-title" href="' .. escape(root_prefix() .. "index.html") .. '">' .. html_of(pandoc.Inlines(book.title)) .. "</a>"
     .. (part and ('<span class="cb-head-part">' .. part .. "</span>") or "")
     .. '<nav class="cb-head-nav" aria-label="Course">' .. table.concat(links) .. '<span class="cb-head-tools"></span></nav></header>'
   quarto.doc.include_text("before-body", head)
