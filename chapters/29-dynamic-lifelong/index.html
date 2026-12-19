@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -677,6 +677,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -769,7 +775,7 @@ window.Quarto = {
 <p>Prerequisites: the RANSAC-plus-Gauss-Newton tracking of chapter 10 (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>), which this chapter’s odometry reuses with depth in place of stereo; the chi-square gate of <a href="../06-slam-2d/index.html#sec-assoc" class="quarto-xref"><span>Section 6.4</span></a>; robust kernels (<a href="../14-robust-backends/index.html#sec-robust-mest" class="quarto-xref"><span>Section 14.3</span></a>); ATE and RPE by hand (<a href="../02-scoring/index.html#sec-ate-rpe-by-hand" class="quarto-xref"><span>Section 2.4.1</span></a>); and the log-odds update (<a href="../25-lidar-2d/index.html#sec-logodds-by-hand" class="quarto-xref"><span>Section 25.2.1</span></a>). If the chi-square gate is shaky, redo its two-dimensional case: the test in this chapter is the same gate on a pixel residual.</p>
 <section id="what-a-moving-person-does-to-slam" class="level2 page-columns page-full" data-number="29.1">
 <h2 data-number="29.1" class="anchored" data-anchor-id="what-a-moving-person-does-to-slam"><span class="header-section-number">29.1</span> What a moving person does to SLAM</h2>
-<p>The odometry of chapter 10 and the keyframe SLAM of chapter 16 estimate the camera’s motion from points they take to be fixed in the world. A person who walks through the view breaks that assumption at three places, and the TUM RGB-D benchmark lets each be measured <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a></span>. Its freiburg3 “walking” sequences show two people walking around a desk in an office while the camera stays almost still (<code>walking_static</code>), translates along its axes (<code>walking_xyz</code>) or moves over a half sphere (<code>walking_halfsphere</code>); in <code>sitting_static</code> the same two people sit and talk, and the camera hardly moves. That last sequence is the control: people in view, little motion.</p>
+<p>The odometry of chapter 10 and the keyframe SLAM of chapter 16 estimate the camera’s motion from points they take to be fixed in the world. A person who walks through the view breaks that assumption at three places, and the TUM RGB-D benchmark lets each be measured <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a></span>. Its freiburg3 “walking” sequences show two people walking around a desk in an office while the camera stays almost still (<code>walking_static</code>), translates along its axes (<code>walking_xyz</code>) or moves over a half sphere (<code>walking_halfsphere</code>); in <code>sitting_static</code> the same two people sit and talk, and the camera hardly moves. That last sequence is the control: people in view, little motion.</p>
 <div class="no-row-height column-margin column-container"></div><div id="tbl-dyn-seqs" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-seqs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -856,7 +862,7 @@ Table&nbsp;29.1: The four sequences. Frames are colour images paired with a dept
 </tr>
 </tbody>
 </table>
-<p>Three facts from the benchmark paper matter below. Depth values are stored as 16-bit PNGs, metres times 5000 <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;4</span>. Depth noise grows with range, about 1 cm at 2 m and 5 cm at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span>. The ground-truth pose is that of the colour camera, and the depth image arrives about 20 ms after the colour image with the time stamps left as recorded <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;6</span>.</p>
+<p>Three facts from the benchmark paper matter below. Depth values are stored as 16-bit PNGs, metres times 5000 <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;4</span>. Depth noise grows with range, about 1 cm at 2 m and 5 cm at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span>. The ground-truth pose is that of the colour camera, and the depth image arrives about 20 ms after the colour image with the time stamps left as recorded <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;6</span>.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-dyn-failure" class="level2 page-columns page-full" data-number="29.2">
 <h2 data-number="29.2" class="anchored" data-anchor-id="sec-dyn-failure"><span class="header-section-number">29.2</span> The failure, measured</h2>
@@ -900,7 +906,7 @@ Figure&nbsp;29.1: Position error after SE(3) alignment for the static method (so
 \Sigma = (s_0^2 + s_1^2)\,I_2 + \sigma_z^2\,\mathbf{j}\mathbf{j}^\top, \qquad
 d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
 \tag{29.2}\]</span></span></p>
-<p>The constant <span class="math inline">\(c\)</span> = 0.0028 m⁻¹ is the geometric mean of the two values Sturm et al.&nbsp;give, 0.01 m at 2 m and 0.05 m at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span>. The ego-motion’s error is left out of <span class="math inline">\(\Sigma\)</span>; the calibration check below shows whether that is acceptable.</p>
+<p>The constant <span class="math inline">\(c\)</span> = 0.0028 m⁻¹ is the geometric mean of the two values Sturm et al.&nbsp;give, 0.01 m at 2 m and 0.05 m at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span>. The ego-motion’s error is left out of <span class="math inline">\(\Sigma\)</span>; the calibration check below shows whether that is acceptable.</p>
 <div class="no-row-height column-margin column-container"></div><p>If <span class="math inline">\(\mathbf{r}\)</span> is Gaussian with covariance <span class="math inline">\(\Sigma\)</span>, <span class="math inline">\(d^2\)</span> is chi-square with two degrees of freedom, whose tail is <span class="math inline">\(P(d^2 &gt; x) = e^{-x/2}\)</span>. A threshold that flags a static point with probability <span class="math inline">\(\alpha\)</span> is therefore</p>
 <p><span id="eq-dyn-chi2"><span class="math display">\[
 \chi^2_2(\alpha) = -2\ln\alpha, \qquad \chi^2_2(0.01) = 9.21,\quad \chi^2_2(0.05) = 5.99.
@@ -947,9 +953,9 @@ d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
 <section id="what-the-test-cannot-see" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="what-the-test-cannot-see">What the test cannot see</h3>
 <p>A point that moves along the frame-0 viewing ray changes only its depth. The prediction moves along <span class="math inline">\(\mathbf{j}\)</span>, the same direction a depth error moves it, so the motion is absorbed by the <span class="math inline">\(\sigma_z^2\mathbf{j}\mathbf{j}^\top\)</span> term and by any depth error the sensor makes. A person walking straight at the camera is the worst case.</p>
-<p>With a monocular camera there is no <span class="math inline">\(z_0\)</span>, and the test that remains is the distance of <span class="math inline">\(\mathbf{u}_1\)</span> from the epipolar line of <span class="math inline">\(\mathbf{u}_0\)</span>. DS-SLAM uses it, combined with a segmentation network <span class="citation" data-cites="yu2018dsslam"><a href="../../references.html#ref-yu2018dsslam" role="doc-biblioref">[127]</a>, pdf pp.&nbsp;3–4</span>. Its residual is one-dimensional, so the threshold is <span class="math inline">\(\chi^2_1\)</span>, and it is blind to any motion along the epipolar line, not only along the ray. <code>tests/test_dynamic.py</code> builds that case: points moved 10 cm parallel to the baseline pass the epipolar test and are flagged by the reprojection test in more than half of the trials. On the walking sequences with the ground-truth ego-motion, the epipolar test’s recall is 0.09 against 0.14 for <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a>.</p>
+<p>With a monocular camera there is no <span class="math inline">\(z_0\)</span>, and the test that remains is the distance of <span class="math inline">\(\mathbf{u}_1\)</span> from the epipolar line of <span class="math inline">\(\mathbf{u}_0\)</span>. DS-SLAM uses it, combined with a segmentation network <span class="citation" data-cites="yu2018dsslam"><a href="../../references.html#ref-yu2018dsslam" role="doc-biblioref">[128]</a>, pdf pp.&nbsp;3–4</span>. Its residual is one-dimensional, so the threshold is <span class="math inline">\(\chi^2_1\)</span>, and it is blind to any motion along the epipolar line, not only along the ray. <code>tests/test_dynamic.py</code> builds that case: points moved 10 cm parallel to the baseline pass the epipolar test and are flagged by the reprojection test in more than half of the trials. On the walking sequences with the ground-truth ego-motion, the epipolar test’s recall is 0.09 against 0.14 for <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-yu2018dsslam" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[127] </div><div class="csl-right-inline">C. Yu <em>et al.</em>, <span>‘<span>DS-SLAM</span>: A semantic visual <span>SLAM</span> towards dynamic environments’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018.</div>
+<div class="csl-left-margin">[128] </div><div class="csl-right-inline">C. Yu <em>et al.</em>, <span>‘<span>DS-SLAM</span>: A semantic visual <span>SLAM</span> towards dynamic environments’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018.</div>
 </div></div></section>
 <section id="is-the-threshold-calibrated" class="level3">
 <h3 class="anchored" data-anchor-id="is-the-threshold-calibrated">Is the threshold calibrated?</h3>
@@ -1038,7 +1044,7 @@ Table&nbsp;29.2: Recall of the motion-consistency test against frame gap, with t
 <p>The masks remove every keypoint on a person; motion consistency removes only the ones that moved more than about four pixels since the last frame. On walking_xyz, which method should give the lower ATE, and by how much would two runs of the same method have to differ before you stopped trusting the comparison?</p>
 </div>
 </div>
-<p>Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion capture, whose rod length has a standard deviation of 1.96 mm <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span>. The three seeds gave identical trajectories, so that floor was 5 mm everywhere and meant nothing (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). The floor reported here is the post hoc one: the same run started 0, 1 and 2 frames late.</p>
+<p>Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion capture, whose rod length has a standard deviation of 1.96 mm <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span>. The three seeds gave identical trajectories, so that floor was 5 mm everywhere and meant nothing (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). The floor reported here is the post hoc one: the same run started 0, 1 and 2 frames late.</p>
 <div class="no-row-height column-margin column-container"></div><div id="tbl-dyn-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1276,7 +1282,7 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 </section>
 <section id="two-tools-two-definitions" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="two-tools-two-definitions">Two tools, two definitions</h3>
-<p>slamkit’s ATE equals TUM’s <code>evaluate_ate.py</code> on every sequence, and its RPE differs from <code>evaluate_rpe.py</code> by up to 2.25 %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the paper defines the error as <span class="math inline">\((Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})\)</span> <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;6</span>, while the script composes the inverse the other way round, which expresses the translation error in the other frame. They agree when the rotation error is small; walking_halfsphere rotates fastest. Quote which definition a number used.</p>
+<p>slamkit’s ATE equals TUM’s <code>evaluate_ate.py</code> on every sequence, and its RPE differs from <code>evaluate_rpe.py</code> by up to 2.25 %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the paper defines the error as <span class="math inline">\((Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})\)</span> <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;6</span>, while the script composes the inverse the other way round, which expresses the translation error in the other frame. They agree when the rotation error is small; walking_halfsphere rotates fastest. Quote which definition a number used.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="a-reference-that-disagrees-with-itself" class="level3">
 <h3 class="anchored" data-anchor-id="a-reference-that-disagrees-with-itself">A reference that disagrees with itself</h3>
@@ -1362,7 +1368,7 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <tr class="even">
 <td>A1</td>
 <td>floor on walking_xyz</td>
-<td>1.96 mm motion-capture std <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[113]</a>, pdf p.&nbsp;5</span></td>
+<td>1.96 mm motion-capture std <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span></td>
 <td>&lt; half the static ATE</td>
 <td>pass, void (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>)</td>
 </tr>
@@ -1432,7 +1438,7 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 </tbody>
 </table>
 <div class="no-row-height column-margin column-container"><div id="ref-sturm2012benchmark" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[113] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
+<div class="csl-left-margin">[114] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
 </div></div><p>The failure shown is the static method pulled by a person (<a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>). The one nobody planted is the zero spread of <a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>, which made the pre-registered comparisons look settled.</p>
 <section id="the-readers-lab" class="level3">
 <h3 class="anchored" data-anchor-id="the-readers-lab">The reader’s lab</h3>

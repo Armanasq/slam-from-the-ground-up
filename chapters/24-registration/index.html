@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
@@ -683,6 +683,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -917,9 +923,9 @@ w_i = \exp\!\left(-\tfrac12 (p_i' - \mu_i)^\top \Sigma_i^{-1} (p_i' - \mu_i)\rig
 <section id="checking-the-implementation" class="level2 page-columns page-full" data-number="24.4">
 <h2 data-number="24.4" class="anchored" data-anchor-id="checking-the-implementation"><span class="header-section-number">24.4</span> Checking the implementation</h2>
 <p>Two checks come before any KITTI pair, each with an answer known independently of the code. The first moves scan 0 (4270 points after a 1 m voxel grid) by a transform we choose, so that exact correspondences exist. Point-to-point, point-to-plane and GICP recover the transform to <span class="math inline">\(10^{-14}\)</span> m. NDT stops 2.22 cm away, above the 2 cm bound written before the run, so the check failed. A test found why: with ten times the iterations the answer does not move, and the NDT score is lower at the answer (-432.55) than at the true pose (-431.95). The minimum of the NDT cost itself is displaced from the truth, because each point is scored against cell Gaussians and not against the surface it was sampled from. The bound was a guess and was wrong; the failure stays on record.</p>
-<p>The second runs Open3D’s <code>registration_icp</code> and <code>registration_generalized_icp</code> <span class="citation" data-cites="open3d2018"><a href="../../references.html#ref-open3d2018" role="doc-biblioref">[130]</a></span> on the same clouds, from the same start, with the same <span class="math inline">\(d_{\max}\)</span>, on every KITTI pair below. Open3D shares no code with <code>slamkit</code> and estimates its own normals and covariances. Over the pairs where both converged, the median difference is 0.00 mm for point-to-plane (largest 0.0 mm over 39 pairs), 0.00 mm for point-to-point (largest 0.0 mm) and 0.00 mm for GICP (largest 0.0 mm). Two implementations of the same cost reach the same minimum, so any error against ground truth below belongs to the method and the data, not to this code.</p>
+<p>The second runs Open3D’s <code>registration_icp</code> and <code>registration_generalized_icp</code> <span class="citation" data-cites="open3d2018"><a href="../../references.html#ref-open3d2018" role="doc-biblioref">[131]</a></span> on the same clouds, from the same start, with the same <span class="math inline">\(d_{\max}\)</span>, on every KITTI pair below. Open3D shares no code with <code>slamkit</code> and estimates its own normals and covariances. Over the pairs where both converged, the median difference is 0.00 mm for point-to-plane (largest 0.0 mm over 39 pairs), 0.00 mm for point-to-point (largest 0.0 mm) and 0.00 mm for GICP (largest 0.0 mm). Two implementations of the same cost reach the same minimum, so any error against ground truth below belongs to the method and the data, not to this code.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-open3d2018" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[130] </div><div class="csl-right-inline">Q.-Y. Zhou, J. Park, and V. Koltun, <span>‘<span>Open3D</span>: A modern library for <span>3D</span> data processing’</span>. 2018.</div>
+<div class="csl-left-margin">[131] </div><div class="csl-right-inline">Q.-Y. Zhou, J. Park, and V. Koltun, <span>‘<span>Open3D</span>: A modern library for <span>3D</span> data processing’</span>. 2018.</div>
 </div></div></section>
 <section id="kitti-pairs-at-growing-gaps" class="level2" data-number="24.5">
 <h2 data-number="24.5" class="anchored" data-anchor-id="kitti-pairs-at-growing-gaps"><span class="header-section-number">24.5</span> KITTI pairs at growing gaps</h2>

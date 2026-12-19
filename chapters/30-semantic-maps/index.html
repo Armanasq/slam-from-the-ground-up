@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -677,6 +677,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -897,9 +903,9 @@ h_{t+1,i} = h_{t,i} + \sum_{z \in Z_{t+1}} l_i(z).
 <p>The lab builds the dense kind of map of <a href="#sec-semantic-dense" class="quarto-xref"><span>Section 30.3</span></a> and checks it against labels that came from somewhere else. A camera network labels the images, the labels are carried onto the Velodyne points with chapter 1’s calibration, the points go into a voxel map with the ground-truth poses, and the labels are fused per voxel. SemanticKITTI gives every Velodyne point of KITTI’s odometry sequences a label drawn by hand in 3D <span class="citation" data-cites="behley2019semantickitti"><a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">[10]</a>, pdf pp.&nbsp;1, 3–4</span>, so every point can be scored before and after fusion. Its labels are distributed separately from KITTI, under CC BY-NC-SA, without registration; <code>slamkit.semantic.fetch_semantickitti</code> pulls only sequence 00’s files out of the 179 MB archive with HTTP range requests, into <code>$SLAM_EXTRA</code>.</p>
 <div class="no-row-height column-margin column-container"></div><section id="the-network-and-what-it-can-say" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="the-network-and-what-it-can-say">The network and what it can say</h3>
-<p>The network is torchvision’s DeepLabV3-ResNet101 with the <code>COCO_WITH_VOC_LABELS_V1</code> weights. Its metadata says what it was trained on: a subset of COCO, using only the 20 categories that Pascal VOC also has, plus background, and its reported scores are an mIoU of 67.4 and a pixel accuracy of 92.4 on COCO’s validation images with the same labels <span class="citation" data-cites="torchvisionsegmentation"><a href="../../references.html#ref-torchvisionsegmentation" role="doc-biblioref">[119]</a></span>. None of that is street scenery from a car roof. VOC has no road, building or vegetation, so to this network almost everything in KITTI is background. The course therefore scores five classes that both label sets can express, with the mapping fixed before any score was computed:</p>
+<p>The network is torchvision’s DeepLabV3-ResNet101 with the <code>COCO_WITH_VOC_LABELS_V1</code> weights. Its metadata says what it was trained on: a subset of COCO, using only the 20 categories that Pascal VOC also has, plus background, and its reported scores are an mIoU of 67.4 and a pixel accuracy of 92.4 on COCO’s validation images with the same labels <span class="citation" data-cites="torchvisionsegmentation"><a href="../../references.html#ref-torchvisionsegmentation" role="doc-biblioref">[120]</a></span>. None of that is street scenery from a car roof. VOC has no road, building or vegetation, so to this network almost everything in KITTI is background. The course therefore scores five classes that both label sets can express, with the mapping fixed before any score was computed:</p>
 <div class="no-row-height column-margin column-container"><div id="ref-torchvisionsegmentation" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[119] </div><div class="csl-right-inline">TorchVision maintainers, <span>‘Torchvision 0.23 semantic segmentation models: <span>DeepLabV3</span> <span>ResNet101</span> weights trained on <span>COCO</span> with <span>VOC</span> labels’</span>. 2025.</div>
+<div class="csl-left-margin">[120] </div><div class="csl-right-inline">TorchVision maintainers, <span>‘Torchvision 0.23 semantic segmentation models: <span>DeepLabV3</span> <span>ResNet101</span> weights trained on <span>COCO</span> with <span>VOC</span> labels’</span>. 2025.</div>
 </div></div><table class="caption-top table">
 <colgroup>
 <col style="width: 33%">

@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
@@ -683,6 +683,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading and reproducing a paper</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -858,12 +864,12 @@ Figure&nbsp;25.1: Left: the far-field elevation of each ring in storage order, a
 </div></div></section>
 <section id="occupancy-from-bayes-rule" class="level2 page-columns page-full" data-number="25.2">
 <h2 data-number="25.2" class="anchored" data-anchor-id="occupancy-from-bayes-rule"><span class="header-section-number">25.2</span> Occupancy from Bayes’ rule</h2>
-<p>An occupancy grid stores, for every cell <span class="math inline">\(m\)</span>, the probability that something occupies it given the scans so far. Thrun writes the problem out in full and then makes the assumption that makes it cheap: each cell is estimated on its own, as if a measurement depended on one cell only, which he calls incorrect even in a static world because a beam sweeps several cells <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[118, p. 5]</a></span>. With that assumption and a static world, Bayes’ rule for one cell, divided by the same rule for the cell being free, leaves the odds:</p>
+<p>An occupancy grid stores, for every cell <span class="math inline">\(m\)</span>, the probability that something occupies it given the scans so far. Thrun writes the problem out in full and then makes the assumption that makes it cheap: each cell is estimated on its own, as if a measurement depended on one cell only, which he calls incorrect even in a static world because a beam sweeps several cells <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[119, p. 5]</a></span>. With that assumption and a static world, Bayes’ rule for one cell, divided by the same rule for the cell being free, leaves the odds:</p>
 <div class="no-row-height column-margin column-container"></div><p><span class="math display">\[
 \frac{p(m \mid z_{1:t})}{1 - p(m \mid z_{1:t})}
 = \frac{p(m \mid z_t)}{1 - p(m \mid z_t)}\,\frac{1 - p(m)}{p(m)}\,\frac{p(m \mid z_{1:t-1})}{1 - p(m \mid z_{1:t-1})}.
 \]</span></p>
-<p>The hard terms <span class="math inline">\(p(z_t)\)</span> and <span class="math inline">\(p(z_t \mid z_{1:t-1})\)</span> cancel in the ratio <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[118, p. 6]</a></span>. Taking logarithms, with <span class="math inline">\(l = \log\frac{p}{1-p}\)</span>,</p>
+<p>The hard terms <span class="math inline">\(p(z_t)\)</span> and <span class="math inline">\(p(z_t \mid z_{1:t-1})\)</span> cancel in the ratio <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[119, p. 6]</a></span>. Taking logarithms, with <span class="math inline">\(l = \log\frac{p}{1-p}\)</span>,</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-logodds-2d"><span class="math display">\[
 l_t = l_{t-1} + \log\frac{p(m \mid z_t)}{1 - p(m \mid z_t)} - \log\frac{p(m)}{1 - p(m)}.
 \tag{25.1}\]</span></span></p>
@@ -876,9 +882,9 @@ p(m \mid z_t) = \begin{cases} 0.7 &amp; \text{the beam ended in } m \\ 0.4 &amp;
 <p><span id="eq-recover"><span class="math display">\[
 p = \frac{e^l}{1 + e^l} = 1 - \frac{1}{1 + e^l}.
 \tag{25.3}\]</span></span></p>
-<p>Two sources print this differently. Thrun’s eq. (4) and the last line of his Table 1 give <span class="math inline">\(p = 1 - e^{-l}\)</span> <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[118, pp. 5, 7]</a></span>, which is 0 at <span class="math inline">\(l = 0\)</span>, where the cell is unknown and should read 0.5, and negative for every free cell; the “1 +” is missing. The SLAM Handbook’s eq. (5.6) writes the update as the previous log-odds plus the inverse sensor model, without the prior term <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;140</span>. That is <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> when the prior is 0.5, and wrong otherwise, while Thrun notes that the prior is commonly set between 0.2 and 0.5 <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[118, p. 7]</a></span>. The course follows <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> and <a href="#eq-recover" class="quarto-xref">Equation&nbsp;<span>25.3</span></a>, and <code>test_grid.py</code> checks the round trip and that the printed form gives 0 at <span class="math inline">\(l = 0\)</span>.</p>
+<p>Two sources print this differently. Thrun’s eq. (4) and the last line of his Table 1 give <span class="math inline">\(p = 1 - e^{-l}\)</span> <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[119, pp. 5, 7]</a></span>, which is 0 at <span class="math inline">\(l = 0\)</span>, where the cell is unknown and should read 0.5, and negative for every free cell; the “1 +” is missing. The SLAM Handbook’s eq. (5.6) writes the update as the previous log-odds plus the inverse sensor model, without the prior term <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;140</span>. That is <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> when the prior is 0.5, and wrong otherwise, while Thrun notes that the prior is commonly set between 0.2 and 0.5 <span class="citation" data-cites="thrun2003occupancy"><a href="../../references.html#ref-thrun2003occupancy" role="doc-biblioref">[119, p. 7]</a></span>. The course follows <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> and <a href="#eq-recover" class="quarto-xref">Equation&nbsp;<span>25.3</span></a>, and <code>test_grid.py</code> checks the round trip and that the printed form gives 0 at <span class="math inline">\(l = 0\)</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-thrun2003occupancy" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[118] </div><div class="csl-right-inline">S. Thrun, <span>‘Learning occupancy grid maps with forward sensor models’</span>, <em>Autonomous Robots</em>, vol. 15, no. 2, pp. 111–127, 2003.</div>
+<div class="csl-left-margin">[119] </div><div class="csl-right-inline">S. Thrun, <span>‘Learning occupancy grid maps with forward sensor models’</span>, <em>Autonomous Robots</em>, vol. 15, no. 2, pp. 111–127, 2003.</div>
 </div></div><section id="sec-logodds-by-hand" class="level3">
 <h3 class="anchored" data-anchor-id="sec-logodds-by-hand">One cell, three beams, by hand</h3>
 <p>A cell starts unknown, <span class="math inline">\(l_0 = 0\)</span>. The first beam ends in it, the second passes through it to a wall behind, the third ends in it again. With the prior at 0.5, each step of <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> adds one term of <a href="#eq-ism" class="quarto-xref">Equation&nbsp;<span>25.2</span></a>:</p>
