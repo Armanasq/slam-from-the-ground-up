@@ -65,6 +65,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 div.csl-bib-body { }
 div.csl-entry {
   clear: both;
+  margin-bottom: 0em;
 }
 .hanging-indent div.csl-entry {
   margin-left:2em;
@@ -99,14 +100,17 @@ div.csl-indent {
 <script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-78369201e7d3f35a11dbb9e2b4b8d65d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -165,7 +169,8 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
 </head>
 
 <body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
@@ -670,7 +675,7 @@ window.Quarto = {
   <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">31.11</span> Lab</a></li>
   <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">31.12</span> Exercises</a></li>
   </ul>
-<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
@@ -730,7 +735,7 @@ window.Quarto = {
 <section id="a-number-is-the-end-of-a-pipeline" class="level2 page-columns page-full" data-number="31.1">
 <h2 data-number="31.1" class="anchored" data-anchor-id="a-number-is-the-end-of-a-pipeline"><span class="header-section-number">31.1</span> A number is the end of a pipeline</h2>
 <p>A row of a results table looks like a property of a method. It is the last output of a pipeline with many settings: a code version, a configuration file, a subset of the data, a ground truth, a rule for pairing samples, an alignment, a statistic over several runs, and a machine. Change any of them and the number moves. Reading a paper well means reading that pipeline back out of the text, and noticing which settings the text does not give.</p>
-<p>This chapter does it once, in full, on a number that many SLAM papers compare against: the accuracy of ORB-SLAM3 on the EuRoC sequences V2_01, V2_02 and V2_03 <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;12)</span>. The authors published their code <span class="citation" data-cites="orbslam3code">(<a href="../../references.html#ref-orbslam3code" role="doc-biblioref">Campos et al. 2021a</a>)</span>, the data are public, and chapter 02 gave us a scorer we have already checked. If a number can be reproduced anywhere, it is here.</p>
+<p>This chapter does it once, in full, on a number that many SLAM papers compare against: the accuracy of ORB-SLAM3 on the EuRoC sequences V2_01, V2_02 and V2_03 <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;12</span>. The authors published their code <span class="citation" data-cites="orbslam3code"><a href="../../references.html#ref-orbslam3code" role="doc-biblioref">[15]</a></span>, the data are public, and chapter 02 gave us a scorer we have already checked. If a number can be reproduced anywhere, it is here.</p>
 <div class="no-row-height column-margin column-container"></div><p>The protocol is fixed before reading, so that the reader looks for each item rather than for whatever the paper chooses to show:</p>
 <ol type="1">
 <li>Problem: what the method claims to solve, in one sentence</li>
@@ -762,12 +767,12 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td>Problem</td>
-<td>Visual, visual-inertial and multi-map SLAM with monocular, stereo and RGB-D cameras; stereo-inertial reaches 3.5 cm on EuRoC on average <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;2)</span></td>
+<td>Visual, visual-inertial and multi-map SLAM with monocular, stereo and RGB-D cameras; stereo-inertial reaches 3.5 cm on EuRoC on average <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;2</span></td>
 <td></td>
 </tr>
 <tr class="even">
 <td>Assumptions</td>
-<td>A stereo rig is two cameras with a constant SE(3) between them <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;6)</span>; IMU biases follow a random walk and IMU data are preintegrated between frames (pdf p.&nbsp;6); stereo-inertial initialisation fixes the scale to one, and visual-inertial BA runs 5 and 15 s after it (pdf p.&nbsp;8)</td>
+<td>A stereo rig is two cameras with a constant SE(3) between them <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;6</span>; IMU biases follow a random walk and IMU data are preintegrated between frames (pdf p.&nbsp;6); stereo-inertial initialisation fixes the scale to one, and visual-inertial BA runs 5 and 15 s after it (pdf p.&nbsp;8)</td>
 <td>What the system does before it initialises</td>
 </tr>
 <tr class="odd">
@@ -808,9 +813,9 @@ window.Quarto = {
 </tbody>
 </table>
 <div class="no-row-height column-margin column-container"></div><p>The alignment is SE(3) for the visual-inertial runs. <a href="../../chapters/02-scoring/index.html">Chapter 02</a> argued that a camera with an IMU observes roll and pitch, so only yaw and translation should be removed. SE(3) removes two more degrees of freedom and can only lower the error. The paper’s choice is stated plainly, so the reproduction uses it, and the lab also reports the 4-DoF number to show what the choice is worth.</p>
-<p>The code that produced Table II is not the code one downloads. The arXiv version of the paper is dated 23 April 2021; the repository’s first stable release, V1.0, is dated 22 December 2021, and its changelog lists a new calibration file format, a switch from OpenCV to Eigen matrices that made tracking 16 % faster “w.r.t. times reported in the ORB-SLAM3 paper”, and “several bugs” fixed <span class="citation" data-cites="orbslam3code">(<a href="../../references.html#ref-orbslam3code" role="doc-biblioref">Campos et al. 2021a</a>)</span>. A reproduction with V1.0 tests a close relative of the published system.</p>
+<p>The code that produced Table II is not the code one downloads. The arXiv version of the paper is dated 23 April 2021; the repository’s first stable release, V1.0, is dated 22 December 2021, and its changelog lists a new calibration file format, a switch from OpenCV to Eigen matrices that made tracking 16 % faster “w.r.t. times reported in the ORB-SLAM3 paper”, and “several bugs” fixed <span class="citation" data-cites="orbslam3code"><a href="../../references.html#ref-orbslam3code" role="doc-biblioref">[15]</a></span>. A reproduction with V1.0 tests a close relative of the published system.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-orbslam3code" class="csl-entry" role="listitem">
-Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, and Juan D. Tardós. 2021a. <em><span>ORB-SLAM3</span> V1.0 Source Code, Commit 4452a3c</em>. <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a>.
+<div class="csl-left-margin">[15] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span> V1.0 source code, commit 4452a3c’</span>. 2021. Available: <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a></div>
 </div></div></section>
 <section id="what-the-code-says-that-the-paper-does-not" class="level2" data-number="31.3">
 <h2 data-number="31.3" class="anchored" data-anchor-id="what-the-code-says-that-the-paper-does-not"><span class="header-section-number">31.3</span> What the code says that the paper does not</h2>
@@ -840,7 +845,7 @@ Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, 
 </section>
 <section id="the-runs" class="level2 page-columns page-full" data-number="31.5">
 <h2 data-number="31.5" class="anchored" data-anchor-id="the-runs"><span class="header-section-number">31.5</span> The runs</h2>
-<p><code>run_orbslam3.py</code> runs the authors’ example binary <code>stereo_inertial_euroc</code> with their <code>Examples/Stereo-Inertial/EuRoC.yaml</code> and their timestamp files, 10 times per sequence, three runs at a time. The settings file asks for 1,200 ORB features per image, which matches the paper’s timing table for stereo-inertial V2_02 <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;15)</span>. The example sleeps between frames so that it never runs faster than the camera, so a run takes about as long as the sequence. The machine is a 13th Gen Intel(R) Core(TM) i9-13980HX shared with other work: the one-minute load average during the runs had a median of 24 on 32 hardware threads. For a few minutes near the end of the stereo-inertial set, the smoke runs of the other two modes ran beside them. The paper used a 4-core desktop, and says nothing about what else ran on it.</p>
+<p><code>run_orbslam3.py</code> runs the authors’ example binary <code>stereo_inertial_euroc</code> with their <code>Examples/Stereo-Inertial/EuRoC.yaml</code> and their timestamp files, 10 times per sequence, three runs at a time. The settings file asks for 1,200 ORB features per image, which matches the paper’s timing table for stereo-inertial V2_02 <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;15</span>. The example sleeps between frames so that it never runs faster than the camera, so a run takes about as long as the sequence. The machine is a 13th Gen Intel(R) Core(TM) i9-13980HX shared with other work: the one-minute load average during the runs had a median of 24 on 32 hardware threads. For a few minutes near the end of the stereo-inertial set, the smoke runs of the other two modes ran beside them. The paper used a 4-core desktop, and says nothing about what else ran on it.</p>
 <div class="no-row-height column-margin column-container"></div><p>Each run is one call of the authors’ binary in its own folder, with its output and a record of how it was made:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -888,11 +893,11 @@ Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, 
 <h3 class="anchored" data-anchor-id="sec-clock-35">The clock offset from chapter 02</h3>
 <p><a href="../../chapters/02-scoring/index.html#sec-euroc-clock">Chapter 02</a> found the raw Vicon timestamps of V2_01 about 0.2 s away from the ground-truth file. That finding predicts two things here. Against the processed ground truth, which shares the IMU’s clock, the best pairing offset should be near zero; the check allowed ±10 ms. Against the raw Vicon poses, the ATE should grow.</p>
 <p>Both held. Scanning the offset from −100 to +100 ms in 5 ms steps puts the minimum at -10, -5 and -10 ms for the three sequences (<a href="#fig-clock" class="quarto-xref">Figure&nbsp;<span>31.1</span></a>). All three lean the same way, which hints at a small offset between the camera and the IMU clock, but it buys little: on V2_03 the ATE goes from 36.6 mm at zero to 35.7 mm at the minimum, and the scan’s resolution is the ground truth’s 5 ms spacing, the same lesson as chapter 02’s plateau. The paper’s number does not depend on this.</p>
-<p>The choice of ground truth does. Scored against the raw Vicon poses moved to the body frame, the median V2_01 run has an ATE of 84.1 mm instead of 37.0 mm. Table II marks two rows, the older ORB-SLAM and ORB-SLAM-VI, as scored against raw ground truth <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;12)</span>. A shift of 47 mm is larger than the whole spread of the four stereo-inertial systems on V2_01 in that table, 30 to 70 mm.</p>
+<p>The choice of ground truth does. Scored against the raw Vicon poses moved to the body frame, the median V2_01 run has an ATE of 84.1 mm instead of 37.0 mm. Table II marks two rows, the older ORB-SLAM and ORB-SLAM-VI, as scored against raw ground truth <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;12</span>. A shift of 47 mm is larger than the whole spread of the four stereo-inertial systems on V2_01 in that table, 30 to 70 mm.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-clock" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-clock-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/clock-scan.png" class="img-fluid figure-img">
+<a href="figures/clock-scan.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;31.1: RMS ATE of the median stereo-inertial run of each sequence against the offset added to its timestamps before pairing. The minimum is near zero on all three; the steps are 5 ms, the ground truth’s sample spacing."><img src="figures/clock-scan.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-clock-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;31.1: RMS ATE of the median stereo-inertial run of each sequence against the offset added to its timestamps before pairing. The minimum is near zero on all three; the steps are 5 ms, the ground truth’s sample spacing.
@@ -1035,7 +1040,7 @@ P_k = 1 - 2 \sum_{j=0}^{k-1} \binom{n}{j} 2^{-n} .
 <div id="fig-per-run" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-per-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/per-run-ate.png" class="img-fluid figure-img">
+<a href="figures/per-run-ate.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;31.2: RMS ATE of every run after SE(3) alignment, against the value in Table II (dashed). The solid tick is our median. Stereo-inertial has 10 runs per sequence, the other two modes 5."><img src="figures/per-run-ate.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-per-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;31.2: RMS ATE of every run after SE(3) alignment, against the value in Table II (dashed). The solid tick is our median. Stereo-inertial has 10 runs per sequence, the other two modes 5.
@@ -1178,7 +1183,7 @@ Table&nbsp;31.2: The pre-registered verdict for every mode and sequence that was
 </div>
 </figure>
 </div>
-<p>The individual runs are in <a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>31.3</span></a>, with two quantities from the logs: how many loop closures each run accepted, and the largest position error in its first 15 s, before the visual-inertial BAs the paper schedules at 5 and 15 s after initialisation have run <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;8)</span>.</p>
+<p>The individual runs are in <a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>31.3</span></a>, with two quantities from the logs: how many loop closures each run accepted, and the largest position error in its first 15 s, before the visual-inertial BAs the paper schedules at 5 and 15 s after initialisation have run <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;8</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div id="tbl-runs" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-runs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1228,7 +1233,7 @@ Table&nbsp;31.3: The stereo-inertial runs. Every stereo-inertial run kept a sing
 <div id="fig-overlay" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-overlay-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/overlay.png" class="img-fluid figure-img">
+<a href="figures/overlay.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;31.3: The median stereo-inertial V2_02 run (run 3, the file exercise.py reads) after SE(3) alignment. Left: seen from above, over the ground truth. Right: its position error over time; the largest errors come in the first 30 s."><img src="figures/overlay.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-overlay-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;31.3: The median stereo-inertial V2_02 run (run 3, the file <code>exercise.py</code> reads) after SE(3) alignment. Left: seen from above, over the ground truth. Right: its position error over time; the largest errors come in the first 30 s.
@@ -1236,15 +1241,15 @@ Figure&nbsp;31.3: The median stereo-inertial V2_02 run (run 3, the file <code>ex
 </figure>
 </div>
 <p>V2_03 does not reproduce: our median is 1.55 times the paper’s 24 mm, just past the factor 1.5. The paper’s value is inside our range, but the range runs from 18.8 to 258.6 mm, and that width is itself a finding. By <a href="#eq-repro-median-ci" class="quarto-xref">Equation&nbsp;<span>31.1</span></a>, the 97.9 % interval for the true median runs from the second smallest to the second largest run in <a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>31.3</span></a>, and it holds both 24 mm and values more than twice that. The ratio of 1.55 is a sample median’s, with an uncertainty wider than the factor it is compared with; the rule, written before the runs, still reads it as not reproduced, and the chapter keeps that verdict. Three causes were tested.</p>
-<p>The two worst runs went wrong early: their largest errors come within the first 15 s (<a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>31.3</span></a>). The damage stays in the map. With the first 15 s of every run left out of the score, the runs score 42.7, 19.6, 18.0, 24.2, 46.2, 35.6, 220.2, 82.9, 35.3, 36.9 mm, and the median barely moves, to 36.3 mm. A poor start explains the tail, not the median. Loop closure does not separate the runs either: every V2_03 run accepted exactly one loop and rejected a varying number. Those rejections come from a test the paper describes as “pitch and roll angles below a threshold” <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;9)</span>; the code sets it at 0.008 rad, under half a degree (<code>src/LoopClosing.cc</code>, line 240), a number the paper does not give.</p>
-<div class="no-row-height column-margin column-container"></div><p>The third test asked whether running three copies at a time on a shared machine was the cause. Five more V2_03 runs, one at a time, were scored with the rule written before they ran: their median falls to 36 mm or less (22.6 mm; runs 19.1, 36.9, 26.5, 20.8, 22.6), below the paper’s factor 1.5 and close to its 24 mm. That points at load, but it does not settle it. Five runs can only show which of the two clusters of <a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>31.3</span></a> is the majority, as <code>validate.py</code> states beside the rule, and a rank test of the five serial runs against the ten parallel ones gives a one-sided p of 0.08, a test chosen after the result was seen. The verdict on V2_03 stays the one the pre-registered rule gave to the ten runs. What the result does show is that “hardware” in a real-time system includes what else the machine is doing, and the paper reports only the processor <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;11)</span>.</p>
+<p>The two worst runs went wrong early: their largest errors come within the first 15 s (<a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>31.3</span></a>). The damage stays in the map. With the first 15 s of every run left out of the score, the runs score 42.7, 19.6, 18.0, 24.2, 46.2, 35.6, 220.2, 82.9, 35.3, 36.9 mm, and the median barely moves, to 36.3 mm. A poor start explains the tail, not the median. Loop closure does not separate the runs either: every V2_03 run accepted exactly one loop and rejected a varying number. Those rejections come from a test the paper describes as “pitch and roll angles below a threshold” <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;9</span>; the code sets it at 0.008 rad, under half a degree (<code>src/LoopClosing.cc</code>, line 240), a number the paper does not give.</p>
+<div class="no-row-height column-margin column-container"></div><p>The third test asked whether running three copies at a time on a shared machine was the cause. Five more V2_03 runs, one at a time, were scored with the rule written before they ran: their median falls to 36 mm or less (22.6 mm; runs 19.1, 36.9, 26.5, 20.8, 22.6), below the paper’s factor 1.5 and close to its 24 mm. That points at load, but it does not settle it. Five runs can only show which of the two clusters of <a href="#tbl-runs" class="quarto-xref">Table&nbsp;<span>31.3</span></a> is the majority, as <code>validate.py</code> states beside the rule, and a rank test of the five serial runs against the ten parallel ones gives a one-sided p of 0.08, a test chosen after the result was seen. The verdict on V2_03 stays the one the pre-registered rule gave to the ten runs. What the result does show is that “hardware” in a real-time system includes what else the machine is doing, and the paper reports only the processor <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;11</span>.</p>
 <p>The causes that were not tested are the code version, the machine, and the timestamp file. The repository has two for V2_03, <code>V203.txt</code> and <code>V203_2.txt</code>, the second starting later in the sequence, and nothing in the paper or the repository says which one Table II used. The <code>euroc_examples.sh</code> script the README tells the reader to run, which would answer it, is not in commit 4452a3c.</p>
 </section>
 <section id="monocular-inertial-and-stereo" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="monocular-inertial-and-stereo">Monocular-inertial and stereo</h3>
 <p>Both modes ran 5 times per sequence with the authors’ settings, through copies of their example programs that differ in one argument, the viewer switched off (the stereo-inertial example already has it off). Five runs make the range condition stricter than it looks: with a tight spread, the paper’s value can fall just outside it while our median agrees within a few millimetres.</p>
 <p>Monocular-inertial reproduces on V2_02 and V2_03 and fails on V2_01, where the paper’s 42 mm lies below all five of our runs (53.3, 43.9, 59.8, 51.1, 50.5 mm). One V2_02 run discarded its first map and initialised again later, which left too few frames in the file; it counts as failed, as the worst of the five, and the median still reproduces.</p>
-<p>Pure stereo is the weakest. On V2_01 it passes the rule with a ratio of 1.40. On V2_02 our median is 2.27 times the paper’s and every run lies above it. On V2_03 every run lost tracking and started new maps (up to 3), and no file kept 90 % of the frames (median coverage 85.0 %), so all five count as failed. Scored over the frames that are in the files, their ATEs are 1008, 574, 888, 341, 349 mm, a range that contains the paper’s 521 mm. The paper says the stereo system solves V2_03 “in most executions” by starting new maps <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;11)</span>; its number is most likely an ATE over a partial trajectory too, which our rule refuses to count as a success.</p>
+<p>Pure stereo is the weakest. On V2_01 it passes the rule with a ratio of 1.40. On V2_02 our median is 2.27 times the paper’s and every run lies above it. On V2_03 every run lost tracking and started new maps (up to 3), and no file kept 90 % of the frames (median coverage 85.0 %), so all five count as failed. Scored over the frames that are in the files, their ATEs are 1008, 574, 888, 341, 349 mm, a range that contains the paper’s 521 mm. The paper says the stereo system solves V2_03 “in most executions” by starting new maps <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;11</span>; its number is most likely an ATE over a partial trajectory too, which our rule refuses to count as a success.</p>
 <div class="no-row-height column-margin column-container"></div><p>The stereo files also broke two of our own checks. When stereo tracking fails, ORB-SLAM3 repeats the last pose with the last timestamp for each untracked frame (<code>src/Tracking.cc</code>, lines 2313 to 2317), up to 130 repeated rows in one file. Check F1 caught them. evo pairs every copy and <code>slamkit</code> pairs each ground-truth sample once, so the two scorers disagreed (check E1). The test of that cause: with the repeated rows dropped from those files, evo and <code>slamkit</code> differ by at most 7e-16 m with the same number of pairs, and the authors’ own script, which reads the file into a dictionary keyed by time, keeps one copy as <code>slamkit</code> does. The left-camera ground truth in the repository has its own surprise: its positions match ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera’s position in the world (check G2). ATE never looks at rotations, so the authors’ numbers are unaffected; a reader computing rotation errors from that file would not be.</p>
 </section>
 </section>
@@ -1253,7 +1258,7 @@ Figure&nbsp;31.3: The median stereo-inertial V2_02 run (run 3, the file <code>ex
 <p>What was reproduced. With the authors’ V1.0 code, their settings files and timestamp files, their alignment and their ground truth, the stereo-inertial accuracy on V2_01 and V2_02 matches Table II under a rule written before the runs, and so does the scale error on all three sequences. The scorer agrees with evo to 1e-15 m wherever the file has no repeated rows, and the ground truth is byte-for-byte the authors’ evaluation file.</p>
 <p>What was not. The stereo-inertial V2_03 median is 1.55 times the paper’s, outside the pre-registered factor, with a tail of runs far worse than the table suggests; five runs made one at a time had a median of 22.6 mm, which points at machine load without proving it. Monocular-inertial V2_01 and stereo V2_02 do not reproduce, for causes not tested here. Stereo V2_03 cannot be reproduced under a rule that requires a run to cover 90 % of its frames, because no run did.</p>
 <p>What the paper does not let a reader check. How a failed or partial run enters the median; that the file holds only the largest map and starts after a motion-triggered wait of several seconds; the pairing tolerance; the loop-closure gravity threshold; which of two timestamp files was used on V2_03; and the compiler, which on a current Linux decides whether the program runs at all.</p>
-<p>What a reader should believe afterwards. The V2_01 and V2_02 stereo-inertial numbers describe what the released code does, within a few millimetres, on a different machine. The V2_03 number is a median of a wide distribution whose tail reaches 7 times the median; 2 of our 10 runs scored more than twice the paper’s value, and the table gives no hint of such runs (its Fig. 4 shows the ten runs only as colours on a 0 to 0.5 m scale, <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;11)</span>). Differences of a few millimetres between systems in Table II are below what this protocol can resolve: the alignment choice alone moves the V2_02 keyframes from 12.9 to 17.4 mm, and the ground-truth choice moves V2_01 by 47 mm.</p>
+<p>What a reader should believe afterwards. The V2_01 and V2_02 stereo-inertial numbers describe what the released code does, within a few millimetres, on a different machine. The V2_03 number is a median of a wide distribution whose tail reaches 7 times the median; 2 of our 10 runs scored more than twice the paper’s value, and the table gives no hint of such runs (its Fig. 4 shows the ten runs only as colours on a 0 to 0.5 m scale, <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;11</span>). Differences of a few millimetres between systems in Table II are below what this protocol can resolve: the alignment choice alone moves the V2_02 keyframes from 12.9 to 17.4 mm, and the ground-truth choice moves V2_01 by 47 mm.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-repro-disagree" class="level2" data-number="31.9">
 <h2 data-number="31.9" class="anchored" data-anchor-id="sec-repro-disagree"><span class="header-section-number">31.9</span> When your numbers disagree</h2>
@@ -1285,9 +1290,9 @@ Figure&nbsp;31.3: The median stereo-inertial V2_02 run (run 3, the file <code>ex
 </section>
 <section id="sec-repro-stops" class="level2 page-columns page-full" data-number="31.10">
 <h2 data-number="31.10" class="anchored" data-anchor-id="sec-repro-stops"><span class="header-section-number">31.10</span> Where this stops</h2>
-<p>The assumption that breaks first is that the runs are independent draws from one distribution, the premise of <a href="#eq-repro-median-ci" class="quarto-xref">Equation&nbsp;<span>31.1</span></a> and of the paper’s median of ten. Runs three at a time on a shared machine and runs one at a time gave different V2_03 medians, so the load on the machine is part of what is being sampled, and neither the paper nor this chapter controlled it. No later chapter relaxes it: that needs a machine with nothing else on it and the load reported with the result. The closest source read for this chapter is the ORB-SLAM3 paper itself, which reports the median of ten executions per sequence and shows their spread only as colours in its Fig. 4 <span class="citation" data-cites="campos2021orbslam3">(<a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">Campos et al. 2021b</a>, pdf p.&nbsp;11)</span>. This chapter reports every run, names the protocol items that the paper and the code leave open, and measures which of them move the number by more than the differences Table II ranks.</p>
+<p>The assumption that breaks first is that the runs are independent draws from one distribution, the premise of <a href="#eq-repro-median-ci" class="quarto-xref">Equation&nbsp;<span>31.1</span></a> and of the paper’s median of ten. Runs three at a time on a shared machine and runs one at a time gave different V2_03 medians, so the load on the machine is part of what is being sampled, and neither the paper nor this chapter controlled it. No later chapter relaxes it: that needs a machine with nothing else on it and the load reported with the result. The closest source read for this chapter is the ORB-SLAM3 paper itself, which reports the median of ten executions per sequence and shows their spread only as colours in its Fig. 4 <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[16]</a>, pdf p.&nbsp;11</span>. This chapter reports every run, names the protocol items that the paper and the code leave open, and measures which of them move the number by more than the differences Table II ranks.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-campos2021orbslam3" class="csl-entry" role="listitem">
-Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, and Juan D. Tardós. 2021b. <span>‘<span>ORB-SLAM3</span>: An Accurate Open-Source Library for Visual, Visual-Inertial and Multi-Map <span>SLAM</span>’</span>. <em>IEEE Transactions on Robotics</em> 37 (6): 1874–90. <a href="https://doi.org/10.1109/TRO.2021.3075644">https://doi.org/10.1109/TRO.2021.3075644</a>.
+<div class="csl-left-margin">[16] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
 </div></div></section>
 <section id="lab" class="level2" data-number="31.11">
 <h2 data-number="31.11" class="anchored" data-anchor-id="lab"><span class="header-section-number">31.11</span> Lab</h2>
@@ -1402,16 +1407,48 @@ Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, 
 </section>
 
 </main> <!-- /main -->
-<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="cb-progress" aria-hidden="true"></div>
+<a class="cb-top" href="#" aria-label="Back to top" title="Back to top">↑</a>
 <script>
-(() => {
-  const b = document.getElementById('to-top');
-  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
-  addEventListener('scroll', sync, { passive: true }); sync();
-  b.addEventListener('click', () => {
-    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+(function () {
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
   });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var progress = document.querySelector(".cb-progress");
+  var top = document.querySelector(".cb-top");
+  var main = document.querySelector("main");
+  var pending = false;
+  function update() {
+    pending = false;
+    var height = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0;
+    progress.style.transform = "scaleX(" + ratio + ")";
+    progress.classList.toggle("cb-hidden", !main || height < window.innerHeight * 0.5);
+    top.classList.toggle("cb-visible", window.scrollY > window.innerHeight * 1.5);
+  }
+  window.addEventListener("scroll", function () { if (!pending) { pending = true; window.requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener("resize", update);
+  top.addEventListener("click", function (event) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    var title = document.querySelector("main h1");
+    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+  });
+  update();
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
@@ -1536,6 +1573,24 @@ Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, 
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -1550,6 +1605,12 @@ Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, 
           if (link.dataset.originalHref !== undefined) {
             link.href = link.dataset.originalHref;
           }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
           if (!link.classList.contains('no-external-icon')) {
           }
         }
@@ -1958,12 +2019,44 @@ Campos, Carlos, Richard Elvira, Juan J. Gómez Rodríguez, José M. M. Montiel, 
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
 </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 

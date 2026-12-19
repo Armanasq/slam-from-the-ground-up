@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Arman Asgharpoor">
-<meta name="dcterms.date" content="2026-12-18">
+<meta name="dcterms.date" content="2026-12-19">
 
 <title>SLAM from the Ground Up</title>
 <style>
@@ -32,6 +32,7 @@ ul.task-list li input[type="checkbox"] {
 div.csl-bib-body { }
 div.csl-entry {
   clear: both;
+  margin-bottom: 0em;
 }
 .hanging-indent div.csl-entry {
   margin-left:2em;
@@ -65,14 +66,17 @@ div.csl-indent {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-78369201e7d3f35a11dbb9e2b4b8d65d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -131,7 +135,8 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
 </head>
 
 <body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
@@ -626,12 +631,13 @@ window.Quarto = {
   <li><a href="#preface" id="toc-preface" class="nav-link active" data-scroll-target="#preface">Preface</a>
   <ul class="collapse">
   <li><a href="#how-a-chapter-is-organised" id="toc-how-a-chapter-is-organised" class="nav-link" data-scroll-target="#how-a-chapter-is-organised">How a chapter is organised</a></li>
+  <li><a href="#road-map" id="toc-road-map" class="nav-link" data-scroll-target="#road-map">Road map</a></li>
   <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data</a></li>
   <li><a href="#licences" id="toc-licences" class="nav-link" data-scroll-target="#licences">Licences</a></li>
   <li><a href="#conventions-used-throughout" id="toc-conventions-used-throughout" class="nav-link" data-scroll-target="#conventions-used-throughout">Conventions used throughout</a></li>
   </ul></li>
   </ul>
-<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
@@ -657,7 +663,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">18 December 2026</p>
+      <p class="date">19 December 2026</p>
     </div>
   </div>
   
@@ -671,37 +677,37 @@ window.Quarto = {
 
 <section id="preface" class="level1 unnumbered page-columns page-full">
 <h1 class="unnumbered">Preface</h1>
-<div class="landing">
-<h1 class="display">Build a SLAM system, and check every piece of it against something you did not write</h1>
-<p class="lede">A course in simultaneous localization and mapping, from frames and Lie groups to visual-inertial and LiDAR
-odometry. Every chapter adds code to one small library, runs it on real KITTI and EuRoC data, and prints a check you can
-compare with ours.</p>
-<div class="cta"><a class="btn-go" href="chapters/00-slam-problem/index.html">Start the course</a>
-<a href="https://github.com/Armanasq/slam-from-the-ground-up">Repository</a>
-<a href="SLAM-from-the-Ground-Up.pdf">PDF</a></div>
-<p class="meta">Python · NumPy · GTSAM · KITTI odometry · EuRoC MAV</p>
+<div class="cb-landing">
+<div class="cb-display">
+<p>Build a SLAM system, and check every piece of it against something you did not write</p>
+</div>
+<div class="cb-lede">
+<p>A course in simultaneous localization and mapping, from frames and Lie groups to visual-inertial and LiDAR odometry. Every chapter adds code to one small library, runs it on real KITTI and EuRoC data, and prints a check you can compare with ours.</p>
+</div>
+<div class="cb-actions">
+<p><a href="./chapters/00-slam-problem/index.html" class="cb-start">Start with the first chapter</a> <a href="https://github.com/Armanasq/slam-from-the-ground-up">Source on GitHub</a> <a href="SLAM-from-the-Ground-Up.pdf">PDF edition</a></p>
+</div>
+<div class="cb-facts">
+<ul>
+<li><strong>32</strong> chapters in 7 parts, each with a lab on real data</li>
+<li><strong>482</strong> checks written before the code first ran</li>
+<li><strong>95</strong> of them failed, and stay on the page with the reason</li>
+<li><strong>3724 m</strong> of KITTI 00 driving, the first dataset you load</li>
+</ul>
+</div>
 </div>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="chapters/00-slam-problem/figures/drift-topview.png" class="img-fluid figure-img" style="width:100.0%"></p>
+<p><a href="chapters/00-slam-problem/figures/drift-topview.png" class="lightbox" data-gallery="figures" title="Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about."><img src="chapters/00-slam-problem/figures/drift-topview.png" class="img-fluid figure-img" style="width:100.0%" alt="Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about."></a></p>
 <figcaption>Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about.</figcaption>
 </figure>
-</div>
-<div class="landing">
-<div class="kpis">
-<div class="kpi"><div class="v">37</div><div class="k">chapters, each with a lab on real data</div></div>
-<div class="kpi"><div class="v">482</div><div class="k">checks written before the code first ran</div></div>
-<div class="kpi"><div class="v">95</div><div class="k">of them failed, and stay on the page with the reason</div></div>
-<div class="kpi"><div class="v">3724 m</div><div class="k">of KITTI 00 driving, the first dataset you load</div></div>
-</div>
-<h2 class="anchored" data-anchor-id="preface">The course</h2>
-<ol class="path"><li><div class="part">Foundations<small>Frames, scoring, Lie groups, estimation</small></div><ol><li><a href="chapters/00-slam-problem/index.html"><span class="n">00</span>The SLAM problem</a></li><li><a href="chapters/01-frames/index.html"><span class="n">01</span>Frames, poses and conventions</a></li><li><a href="chapters/02-scoring/index.html"><span class="n">02</span>Scoring a trajectory</a></li><li><a href="chapters/03-lie-groups/index.html"><span class="n">03</span>Lie groups and Jacobians</a></li><li><a href="chapters/04-probability/index.html"><span class="n">04</span>Probability and recursive estimation</a></li><li><a href="chapters/05-batch-estimation/index.html"><span class="n">05</span>Least squares on manifolds</a></li><li><a href="chapters/06-slam-2d/index.html"><span class="n">06</span>SLAM in 2D</a></li></ol></li><li><div class="part">Visual front end<small>From pixels to relative motion</small></div><ol><li><a href="chapters/07-cameras/index.html"><span class="n">07</span>Camera models and calibration</a></li><li><a href="chapters/08-features/index.html"><span class="n">08</span>Features and matching</a></li><li><a href="chapters/09-two-view/index.html"><span class="n">09</span>Two-view geometry</a></li><li><a href="chapters/10-visual-odometry/index.html"><span class="n">10</span>Visual odometry</a></li><li><a href="chapters/11-direct-methods/index.html"><span class="n">11</span>Direct and semi-direct methods</a></li></ol></li><li><div class="part">Back end and full SLAM<small>Optimisation, loops, a working system</small></div><ol><li><a href="chapters/12-bundle-adjustment/index.html"><span class="n">12</span>Bundle adjustment</a></li><li><a href="chapters/13-factor-graphs/index.html"><span class="n">13</span>Factor graphs and pose graphs</a></li><li><a href="chapters/14-robust-backends/index.html"><span class="n">14</span>Outliers and robust back ends</a></li><li><a href="chapters/15-loop-closure/index.html"><span class="n">15</span>Place recognition and loop closure</a></li><li><a href="chapters/16-keyframe-slam/index.html"><span class="n">16</span>A keyframe SLAM system</a></li><li><a href="chapters/17-real-time/index.html"><span class="n">17</span>Running in real time</a></li></ol></li><li><div class="part">Inertial and proprioceptive<small>IMU, preintegration, time</small></div><ol><li><a href="chapters/18-imu/index.html"><span class="n">18</span>The IMU</a></li><li><a href="chapters/19-preintegration/index.html"><span class="n">19</span>Preintegration</a></li><li><a href="chapters/20-visual-inertial/index.html"><span class="n">20</span>Visual-inertial estimation</a></li><li><a href="chapters/21-calibration-time/index.html"><span class="n">21</span>Calibration and time offset</a></li><li><a href="chapters/22-continuous-time/index.html"><span class="n">22</span>Continuous-time trajectories</a></li><li><a href="chapters/23-wheels-legs-gnss/index.html"><span class="n">23</span>Wheels, legs and GNSS</a></li></ol></li><li><div class="part">Range sensors<small>Point clouds and grids</small></div><ol><li><a href="chapters/24-registration/index.html"><span class="n">24</span>Point cloud registration</a></li><li><a href="chapters/25-lidar-2d/index.html"><span class="n">25</span>2D LiDAR SLAM</a></li><li><a href="chapters/26-lidar-3d/index.html"><span class="n">26</span>3D LiDAR odometry</a></li><li><a href="chapters/27-radar-events/index.html"><span class="n">27</span>Radar and event cameras</a></li></ol></li><li><div class="part">Maps and the world in them<small>What a map is for</small></div><ol><li><a href="chapters/28-maps-for-purpose/index.html"><span class="n">28</span>Maps for a purpose</a></li><li><a href="chapters/29-dynamic-lifelong/index.html"><span class="n">29</span>Dynamic scenes and lifelong maps</a></li><li><a href="chapters/30-semantic-maps/index.html"><span class="n">30</span>Semantic maps and spatial AI</a></li><li><a href="chapters/31-learned-slam/index.html"><span class="n">31</span>Learned SLAM</a></li></ol></li><li><div class="part">Trust and independence<small>Knowing when to believe it</small></div><ol><li><a href="chapters/32-consistency/index.html"><span class="n">32</span>Consistency and uncertainty</a></li><li><a href="chapters/33-certificates/index.html"><span class="n">33</span>Initialisation and certificates</a></li><li><a href="chapters/34-failure-atlas/index.html"><span class="n">34</span>Failure atlas</a></li><li><a href="chapters/35-reproducing-a-paper/index.html"><span class="n">35</span>Reading and reproducing a paper</a></li><li><a href="chapters/36-exam/index.html"><span class="n">36</span>Exam</a></li></ol></li></ol>
 </div>
 <p>This course teaches simultaneous localization and mapping (SLAM) by building it. Each chapter adds one piece to a small Python library, <code>slamkit</code>, runs that piece on real data, and checks the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. When a check fails, the chapter says so and shows what the failure taught.</p>
 <p>The reader I have in mind programs in Python and knows linear algebra and basic probability. No robotics is assumed. Rotations, Lie groups, filtering and least squares are taught where they are first needed.</p>
 <section id="how-a-chapter-is-organised" class="level2">
 <h2 class="anchored" data-anchor-id="how-a-chapter-is-organised">How a chapter is organised</h2>
 <p>Every chapter has the same few parts, in this order:</p>
+<div class="cb-anatomy">
 <ul>
 <li>what you can do after the chapter, stated as tasks</li>
 <li>the text, with the equations you will implement and the sources they come from, cited beside the paragraph</li>
@@ -709,24 +715,112 @@ compare with ours.</p>
 <li>the checks that script makes, each written down before its first run, and their outcome</li>
 <li>exercises; most ask you to predict a number before you run the code that measures it</li>
 </ul>
+</div>
 <p>The numbers quoted in the text are read from <code>results.json</code> when the book is built, so the text cannot quote a number the code did not produce. A chapter with a failed check shows a notice at its top naming the check, and the file <code>LEDGER.md</code> in the repository explains each one.</p>
+</section>
+<section id="road-map" class="level2">
+<h2 class="anchored" data-anchor-id="road-map">Road map</h2>
+<p>Each chapter names its prerequisites, the earlier sections it builds on, before its text begins.</p>
+<div class="cb-roadmap">
+<div class="cb-part">
+<div class="cb-part-head">
+<span class="cb-part-label">Part I</span> <span class="cb-part-title">Foundations</span> <span class="cb-part-note">Frames, scoring, Lie groups, estimation</span>
+</div>
+<ul>
+<li><a href="./chapters/00-slam-problem/index.html"><span class="cb-ch-n"></span> <span class="cb-ch-title">The SLAM problem</span></a></li>
+<li><a href="./chapters/01-frames/index.html"><span class="cb-ch-n">1</span> <span class="cb-ch-title">Frames, poses and conventions</span></a></li>
+<li><a href="./chapters/02-scoring/index.html"><span class="cb-ch-n">2</span> <span class="cb-ch-title">Scoring a trajectory</span></a></li>
+<li><a href="./chapters/03-lie-groups/index.html"><span class="cb-ch-n">3</span> <span class="cb-ch-title">Lie groups and the Jacobians you will need</span></a></li>
+<li><a href="./chapters/04-probability/index.html"><span class="cb-ch-n">4</span> <span class="cb-ch-title">Probability and recursive estimation</span></a></li>
+<li><a href="./chapters/05-batch-estimation/index.html"><span class="cb-ch-n">5</span> <span class="cb-ch-title">Batch estimation: least squares on manifolds</span></a></li>
+<li><a href="./chapters/06-slam-2d/index.html"><span class="cb-ch-n">6</span> <span class="cb-ch-title">The SLAM problem in 2D: EKF-SLAM, FastSLAM and data association</span></a></li>
+</ul>
+</div>
+<div class="cb-part">
+<div class="cb-part-head">
+<span class="cb-part-label">Part II</span> <span class="cb-part-title">Visual front end</span> <span class="cb-part-note">From pixels to relative motion</span>
+</div>
+<ul>
+<li><a href="./chapters/07-cameras/index.html"><span class="cb-ch-n">7</span> <span class="cb-ch-title">Camera models and calibration</span></a></li>
+<li><a href="./chapters/08-features/index.html"><span class="cb-ch-n">8</span> <span class="cb-ch-title">Features and matching</span></a></li>
+<li><a href="./chapters/09-two-view/index.html"><span class="cb-ch-n">9</span> <span class="cb-ch-title">Two-view geometry</span></a></li>
+<li><a href="./chapters/10-visual-odometry/index.html"><span class="cb-ch-n">10</span> <span class="cb-ch-title">Visual odometry</span></a></li>
+<li><a href="./chapters/11-direct-methods/index.html"><span class="cb-ch-n">11</span> <span class="cb-ch-title">Direct and semi-direct methods</span></a></li>
+</ul>
+</div>
+<div class="cb-part">
+<div class="cb-part-head">
+<span class="cb-part-label">Part III</span> <span class="cb-part-title">Back end and full SLAM</span> <span class="cb-part-note">Optimisation, loops, a working system</span>
+</div>
+<ul>
+<li><a href="./chapters/12-bundle-adjustment/index.html"><span class="cb-ch-n">12</span> <span class="cb-ch-title">Bundle adjustment</span></a></li>
+<li><a href="./chapters/13-factor-graphs/index.html"><span class="cb-ch-n">13</span> <span class="cb-ch-title">Factor graphs, pose graphs and incremental smoothing</span></a></li>
+<li><a href="./chapters/14-robust-backends/index.html"><span class="cb-ch-n">14</span> <span class="cb-ch-title">Outliers and robust back ends</span></a></li>
+<li><a href="./chapters/15-loop-closure/index.html"><span class="cb-ch-n">15</span> <span class="cb-ch-title">Place recognition, loop closure, relocalisation and multi-session maps</span></a></li>
+<li><a href="./chapters/16-keyframe-slam/index.html"><span class="cb-ch-n">16</span> <span class="cb-ch-title">A keyframe SLAM system (milestone M2)</span></a></li>
+</ul>
+</div>
+<div class="cb-part">
+<div class="cb-part-head">
+<span class="cb-part-label">Part IV</span> <span class="cb-part-title">Inertial and proprioceptive sensors</span> <span class="cb-part-note">IMU, preintegration, time</span>
+</div>
+<ul>
+<li><a href="./chapters/18-imu/index.html"><span class="cb-ch-n">17</span> <span class="cb-ch-title">The IMU</span></a></li>
+<li><a href="./chapters/19-preintegration/index.html"><span class="cb-ch-n">18</span> <span class="cb-ch-title">Preintegration</span></a></li>
+<li><a href="./chapters/20-visual-inertial/index.html"><span class="cb-ch-n">19</span> <span class="cb-ch-title">Visual-inertial estimation (milestone M3)</span></a></li>
+<li><a href="./chapters/21-calibration-time/index.html"><span class="cb-ch-n">20</span> <span class="cb-ch-title">Calibration and time offset</span></a></li>
+<li><a href="./chapters/22-continuous-time/index.html"><span class="cb-ch-n">21</span> <span class="cb-ch-title">Continuous-time trajectories</span></a></li>
+<li><a href="./chapters/23-wheels-legs-gnss/index.html"><span class="cb-ch-n">22</span> <span class="cb-ch-title">Wheels, legs and GNSS</span></a></li>
+</ul>
+</div>
+<div class="cb-part">
+<div class="cb-part-head">
+<span class="cb-part-label">Part V</span> <span class="cb-part-title">Range sensors</span> <span class="cb-part-note">Point clouds and grids</span>
+</div>
+<ul>
+<li><a href="./chapters/24-registration/index.html"><span class="cb-ch-n">23</span> <span class="cb-ch-title">Point cloud registration</span></a></li>
+<li><a href="./chapters/25-lidar-2d/index.html"><span class="cb-ch-n">24</span> <span class="cb-ch-title">2D LiDAR SLAM with occupancy grids</span></a></li>
+<li><a href="./chapters/26-lidar-3d/index.html"><span class="cb-ch-n">25</span> <span class="cb-ch-title">3D LiDAR and LiDAR-inertial odometry</span></a></li>
+<li><a href="./chapters/27-radar-events/index.html"><span class="cb-ch-n">26</span> <span class="cb-ch-title">Radar and event cameras</span></a></li>
+</ul>
+</div>
+<div class="cb-part">
+<div class="cb-part-head">
+<span class="cb-part-label">Part VI</span> <span class="cb-part-title">Maps and the world in them</span> <span class="cb-part-note">What a map is for</span>
+</div>
+<ul>
+<li><a href="./chapters/28-maps-for-purpose/index.html"><span class="cb-ch-n">27</span> <span class="cb-ch-title">Maps for a purpose</span></a></li>
+<li><a href="./chapters/30-semantic-maps/index.html"><span class="cb-ch-n">28</span> <span class="cb-ch-title">Semantic maps and spatial AI</span></a></li>
+</ul>
+</div>
+<div class="cb-part">
+<div class="cb-part-head">
+<span class="cb-part-label">Part VII</span> <span class="cb-part-title">Trust and independence</span> <span class="cb-part-note">Knowing when to believe it</span>
+</div>
+<ul>
+<li><a href="./chapters/32-consistency/index.html"><span class="cb-ch-n">29</span> <span class="cb-ch-title">Consistency and uncertainty</span></a></li>
+<li><a href="./chapters/33-certificates/index.html"><span class="cb-ch-n">30</span> <span class="cb-ch-title">Initialisation, global optimality and certificates</span></a></li>
+<li><a href="./chapters/35-reproducing-a-paper/index.html"><span class="cb-ch-n">31</span> <span class="cb-ch-title">Reading and reproducing a paper</span></a></li>
+</ul>
+</div>
+</div>
 </section>
 <section id="data" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="data">Data</h2>
 <p>The course uses two public datasets, read where you keep them:</p>
 <ul>
-<li>KITTI odometry sequence 00: a car driving 3.7 km on public roads, with stereo images, Velodyne scans and ground-truth poses <span class="citation" data-cites="geiger2012kitti">(<a href="references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>)</span></li>
-<li>EuRoC V2_01 to V2_03: a micro aerial vehicle in a room with a Vicon motion-capture system, with stereo images, an IMU and ground truth <span class="citation" data-cites="burri2016euroc">(<a href="references.html#ref-burri2016euroc" role="doc-biblioref">Burri et al. 2016</a>)</span></li>
+<li>KITTI odometry sequence 00: a car driving 3.7 km on public roads, with stereo images, Velodyne scans and ground-truth poses <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[47]</a></span></li>
+<li>EuRoC V2_01 to V2_03: a micro aerial vehicle in a room with a Vicon motion-capture system, with stereo images, an IMU and ground truth <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[13]</a></span></li>
 </ul>
 <div class="no-row-height column-margin column-container"></div><p>Point the environment variables <code>SLAM_KITTI</code> and <code>SLAM_EUROC</code> at the folders that hold them, as the README describes.</p>
 </section>
 <section id="licences" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="licences">Licences</h2>
-<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti">(<a href="references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>)</span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. Figures computed from EuRoC <span class="citation" data-cites="burri2016euroc">(<a href="references.html#ref-burri2016euroc" role="doc-biblioref">Burri et al. 2016</a>)</span> show numbers derived from it, not its images; its licence had not been confirmed when this book was published. No dataset is redistributed here.</p>
+<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[47]</a></span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. Figures computed from EuRoC <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[13]</a></span> show numbers derived from it, not its images; its licence had not been confirmed when this book was published. No dataset is redistributed here.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
-Geiger, Andreas, Philip Lenz, and Raquel Urtasun. 2012. <span>‘Are We Ready for Autonomous Driving? The <span>KITTI</span> Vision Benchmark Suite’</span>. <em>IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</em>, 3354–61. <a href="https://doi.org/10.1109/CVPR.2012.6248074">https://doi.org/10.1109/CVPR.2012.6248074</a>.
+<div class="csl-left-margin">[47] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
 </div><div id="ref-burri2016euroc" class="csl-entry" role="listitem">
-Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>EuRoC</span> Micro Aerial Vehicle Datasets’</span>. <em>The International Journal of Robotics Research</em> 35 (10): 1157–63. <a href="https://doi.org/10.1177/0278364915620033">https://doi.org/10.1177/0278364915620033</a>.
+<div class="csl-left-margin">[13] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
 </div></div></section>
 <section id="conventions-used-throughout" class="level2">
 <h2 class="anchored" data-anchor-id="conventions-used-throughout">Conventions used throughout</h2>
@@ -772,16 +866,48 @@ Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>Eu
 </section>
 
 </main> <!-- /main -->
-<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="cb-progress" aria-hidden="true"></div>
+<a class="cb-top" href="#" aria-label="Back to top" title="Back to top">↑</a>
 <script>
-(() => {
-  const b = document.getElementById('to-top');
-  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
-  addEventListener('scroll', sync, { passive: true }); sync();
-  b.addEventListener('click', () => {
-    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+(function () {
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
   });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var progress = document.querySelector(".cb-progress");
+  var top = document.querySelector(".cb-top");
+  var main = document.querySelector("main");
+  var pending = false;
+  function update() {
+    pending = false;
+    var height = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0;
+    progress.style.transform = "scaleX(" + ratio + ")";
+    progress.classList.toggle("cb-hidden", !main || height < window.innerHeight * 0.5);
+    top.classList.toggle("cb-visible", window.scrollY > window.innerHeight * 1.5);
+  }
+  window.addEventListener("scroll", function () { if (!pending) { pending = true; window.requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener("resize", update);
+  top.addEventListener("click", function (event) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    var title = document.querySelector("main h1");
+    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+  });
+  update();
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
@@ -906,6 +1032,24 @@ Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>Eu
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -920,6 +1064,12 @@ Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>Eu
           if (link.dataset.originalHref !== undefined) {
             link.href = link.dataset.originalHref;
           }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
           if (!link.classList.contains('no-external-icon')) {
           }
         }
@@ -1325,12 +1475,44 @@ Burri, Michael, Janosch Nikolic, Pascal Gohl, et al. 2016. <span>‘The <span>Eu
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
 </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 

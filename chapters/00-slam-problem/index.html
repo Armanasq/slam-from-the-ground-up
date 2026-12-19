@@ -65,6 +65,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 div.csl-bib-body { }
 div.csl-entry {
   clear: both;
+  margin-bottom: 0em;
 }
 .hanging-indent div.csl-entry {
   margin-left:2em;
@@ -99,14 +100,17 @@ div.csl-indent {
 <script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-78369201e7d3f35a11dbb9e2b4b8d65d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -165,7 +169,8 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
 </head>
 
 <body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
@@ -668,7 +673,7 @@ window.Quarto = {
   <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab">Lab</a></li>
   <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a></li>
   </ul>
-<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/00-slam-problem/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/00-slam-problem/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/00-slam-problem/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
@@ -714,11 +719,11 @@ window.Quarto = {
 <p>Prerequisites: none from this book. You need the product of two matrices and the variance of a sum of independent random variables. The code uses the transform notation <span class="math inline">\(T_{AB}\)</span> of <a href="../01-frames/index.html" class="quarto-xref"><span>1&nbsp; Frames, poses and conventions</span></a>; if a line such as <code>pose.inv_T(T[:-1]) @ T[1:]</code> is opaque, read the first section of that chapter and come back.</p>
 <section id="a-car-that-only-counts-its-steps" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="a-car-that-only-counts-its-steps">A car that only counts its steps</h2>
-<p>KITTI sequence 00 is 4541 stereo frames recorded by a car over 471 s and 3724 m of streets <span class="citation" data-cites="geiger2012kitti">(<a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">Geiger et al. 2012</a>)</span>. Its ground-truth poses come from a GPS/IMU system with RTK corrections, which the devkit describes as accurate to better than 10 cm <span class="citation" data-cites="kittidevkit">(<a href="../../references.html#ref-kittidevkit" role="doc-biblioref">Geiger et al., n.d.</a>)</span>. This chapter takes them as the truth. Later chapters test that description and find two places where it does not hold: the first 13 frames are a constant-velocity stretch the car did not drive (<a href="../24-registration/index.html" class="quarto-xref"><span>23&nbsp; Point cloud registration</span></a>), and at one revisit the two passes disagree by up to about a metre (<a href="../28-maps-for-purpose/index.html#sec-gt-revisit" class="quarto-xref"><span>The reference disagrees with itself</span></a>).</p>
+<p>KITTI sequence 00 is 4541 stereo frames recorded by a car over 471 s and 3724 m of streets <span class="citation" data-cites="geiger2012kitti"><a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">[47]</a></span>. Its ground-truth poses come from a GPS/IMU system with RTK corrections, which the devkit describes as accurate to better than 10 cm <span class="citation" data-cites="kittidevkit"><a href="../../references.html#ref-kittidevkit" role="doc-biblioref">[48]</a></span>. This chapter takes them as the truth. Later chapters test that description and find two places where it does not hold: the first 13 frames are a constant-velocity stretch the car did not drive (<a href="../24-registration/index.html" class="quarto-xref"><span>23&nbsp; Point cloud registration</span></a>), and at one revisit the two passes disagree by up to about a metre (<a href="../28-maps-for-purpose/index.html#sec-gt-revisit" class="quarto-xref"><span>The reference disagrees with itself</span></a>).</p>
 <div class="no-row-height column-margin column-container"><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
-Geiger, Andreas, Philip Lenz, and Raquel Urtasun. 2012. <span>‘Are We Ready for Autonomous Driving? The <span>KITTI</span> Vision Benchmark Suite’</span>. <em>IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</em>, 3354–61. <a href="https://doi.org/10.1109/CVPR.2012.6248074">https://doi.org/10.1109/CVPR.2012.6248074</a>.
+<div class="csl-left-margin">[47] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
 </div><div id="ref-kittidevkit" class="csl-entry" role="listitem">
-Geiger, Andreas, Philip Lenz, and Raquel Urtasun. n.d. <em><span>KITTI</span> Visual Odometry / <span>SLAM</span> Benchmark Development Kit</em>. Readme.txt and cpp/evaluate_odometry.cpp in devkit_odometry.zip, cvlibs.net.
+<div class="csl-left-margin">[48] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘<span>KITTI</span> visual odometry / <span>SLAM</span> benchmark development kit’</span>. readme.txt and cpp/evaluate_odometry.cpp in devkit_odometry.zip, cvlibs.net.</div>
 </div></div><p>Suppose the car knew only how it moved between consecutive frames, as wheel encoders or a visual odometry front end would tell it. The pose at frame <span class="math inline">\(k\)</span> is then the product of all the steps before it, so an error in any step is carried into every pose after it. How far it is carried depends on the kind of error, and the simplest case can be done by hand.</p>
 </section>
 <section id="sec-heading-by-hand" class="level2">
@@ -727,7 +732,7 @@ Geiger, Andreas, Philip Lenz, and Raquel Urtasun. n.d. <em><span>KITTI</span> Vi
 <p><span id="eq-heading-chord"><span class="math display">\[
 \|e\| = 2r\sin\frac{\theta}{2} \approx r\,\theta ,
 \tag{1}\]</span></span></p>
-<p>with <span class="math inline">\(r\)</span> measured in the plane perpendicular to the rotation axis. For <span class="math inline">\(\theta = 1°\)</span>, <span class="math inline">\(2\sin 0.5° = 0.017452\)</span>. After 100 m of straight road the car is 1.75 m from where it believes it is; after 1 km, 17.5 m. A 1 % error in the length of the same first step would cost 1 cm, once, and never grow. Even a 1 % error in the length of every step costs only 1 m per 100 m, and it lies along the road, where it is harmless until the car has to find a junction.</p>
+<p>with <span class="math inline">\(r\)</span> measured in the plane perpendicular to the rotation axis. For <span class="math inline">\(\theta = 1^\circ\)</span>, <span class="math inline">\(2\sin 0.5^\circ = 0.017452\)</span>. After 100 m of straight road the car is 1.75 m from where it believes it is; after 1 km, 17.5 m. A 1 % error in the length of the same first step would cost 1 cm, once, and never grow. Even a 1 % error in the length of every step costs only 1 m per 100 m, and it lies along the road, where it is harmless until the car has to find a junction.</p>
 <p>The heading error grows with <span class="math inline">\(r\)</span>, the straight-line distance from the place of the mistake, not with the distance driven. A route that comes back towards that place brings the error back down.</p>
 <div class="callout callout-style-simple callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -815,7 +820,7 @@ Geiger, Andreas, Philip Lenz, and Raquel Urtasun. n.d. <em><span>KITTI</span> Vi
 <div id="fig-drift-topview" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-drift-topview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/drift-topview.png" class="img-fluid figure-img">
+<a href="figures/drift-topview.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1: Dead reckoning on KITTI 00, three runs of each noise type. Left: translation noise of 2 cm per frame; the runs cover the ground truth at this scale. Right: heading noise of 0.057° per frame; the runs leave the road within the first few hundred metres."><img src="figures/drift-topview.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-drift-topview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;1: Dead reckoning on KITTI 00, three runs of each noise type. Left: translation noise of 2 cm per frame; the runs cover the ground truth at this scale. Right: heading noise of 0.057° per frame; the runs leave the road within the first few hundred metres.
@@ -831,11 +836,11 @@ Figure&nbsp;1: Dead reckoning on KITTI 00, three runs of each noise type. Left: 
 e_k = \sum_{i=0}^{k-1} R_{W B_i}\, n_i ,
 \tag{2}\]</span></span></p>
 <p>where <span class="math inline">\(R_{WB_i}\)</span> is the true rotation at step <span class="math inline">\(i\)</span>. A rotation does not change the length of an isotropic Gaussian, and the <span class="math inline">\(n_i\)</span> are independent, so <span class="math inline">\(\mathbb{E}\,\|e_k\|^2 = 3k\sigma_t^2\)</span> and the RMS error grows as <span class="math inline">\(\sqrt{3k}\,\sigma_t\)</span>. For the full sequence that is 2.33 m; the simulation gives 2.24 m. Had the errors added up in one direction, the drift would have been 157 m. They mostly cancel.</p>
-<p>A heading error does not cancel in the same way, because it changes the direction of every step that follows. Gao and Zhang give the simplest case: a robot that turns left by 90° and right by 90° but estimates the first turn as 89° will never return to its starting point, however well it measures the rest of the path <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;30)</span>. That is <a href="#sec-heading-by-hand">the hand example</a> with the error made once. With a random heading error at every step the effect compounds. On a straight road at speed <span class="math inline">\(v\)</span> per frame, the heading error after <span class="math inline">\(i\)</span> frames is a random walk with variance <span class="math inline">\(i\sigma_r^2\)</span>, and the sideways position error is the sum of <span class="math inline">\(v\)</span> times those headings. Its variance grows as <span class="math inline">\(v^2\sigma_r^2 k^3/3\)</span>, so the RMS error grows as <span class="math inline">\(k^{3/2}\)</span> instead of <span class="math inline">\(k^{1/2}\)</span>.</p>
+<p>A heading error does not cancel in the same way, because it changes the direction of every step that follows. Gao and Zhang give the simplest case: a robot that turns left by 90° and right by 90° but estimates the first turn as 89° will never return to its starting point, however well it measures the rest of the path <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[46]</a>, pdf p.&nbsp;30</span>. That is <a href="#sec-heading-by-hand">the hand example</a> with the error made once. With a random heading error at every step the effect compounds. On a straight road at speed <span class="math inline">\(v\)</span> per frame, the heading error after <span class="math inline">\(i\)</span> frames is a random walk with variance <span class="math inline">\(i\sigma_r^2\)</span>, and the sideways position error is the sum of <span class="math inline">\(v\)</span> times those headings. Its variance grows as <span class="math inline">\(v^2\sigma_r^2 k^3/3\)</span>, so the RMS error grows as <span class="math inline">\(k^{3/2}\)</span> instead of <span class="math inline">\(k^{1/2}\)</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-drift-growth" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-drift-growth-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/drift-growth.png" class="img-fluid figure-img">
+<a href="figures/drift-growth.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;2: RMS position error against frame number, on log axes. Translation noise follows the hand-calculated \sqrt{3k}\,\sigma_t; heading noise grows faster and overtakes it at frame 68."><img src="figures/drift-growth.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-drift-growth-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;2: RMS position error against frame number, on log axes. Translation noise follows the hand-calculated <span class="math inline">\(\sqrt{3k}\,\sigma_t\)</span>; heading noise grows faster and overtakes it at frame 68.
@@ -859,16 +864,16 @@ Figure&nbsp;2: RMS position error against frame number, on log axes. Translation
 </section>
 <section id="what-slam-adds" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="what-slam-adds">What SLAM adds</h2>
-<p>Cadena et al.&nbsp;define SLAM as estimating the state of a robot from its on-board sensors while building a model of the environment those sensors perceive <span class="citation" data-cites="cadena2016past">(<a href="../../references.html#ref-cadena2016past" role="doc-biblioref">Cadena et al. 2016</a>, pdf p.&nbsp;2)</span>. The state is at least the pose, and may include velocity, sensor biases and calibration. What separates SLAM from odometry, in their words, is the loop closure: “if we sacrifice loop closures, SLAM reduces to odometry” <span class="citation" data-cites="cadena2016past">(<a href="../../references.html#ref-cadena2016past" role="doc-biblioref">Cadena et al. 2016</a>, pdf p.&nbsp;3)</span>. A loop closure is the recognition that the robot is back somewhere it has been, which turns the long chain of relative steps into a network with a constraint across it. The heading error that <a href="#fig-drift-topview" class="quarto-xref">Figure&nbsp;<span>1</span></a> accumulated over hundreds of metres can then be corrected, because the map says where the car must be.</p>
-<div class="no-row-height column-margin column-container"></div><p>The same authors note that visual-inertial odometry is a reduced SLAM system with place recognition switched off, and that it already drifts by less than 0.5% of the distance travelled <span class="citation" data-cites="cadena2016past">(<a href="../../references.html#ref-cadena2016past" role="doc-biblioref">Cadena et al. 2016</a>, pdf p.&nbsp;3)</span>. Odometry is therefore a part of SLAM: chapters 7 to 10 build odometry, and chapters 12 to 16 close the loop.</p>
+<p>Cadena et al.&nbsp;define SLAM as estimating the state of a robot from its on-board sensors while building a model of the environment those sensors perceive <span class="citation" data-cites="cadena2016past"><a href="../../references.html#ref-cadena2016past" role="doc-biblioref">[14]</a>, pdf p.&nbsp;2</span>. The state is at least the pose, and may include velocity, sensor biases and calibration. What separates SLAM from odometry, in their words, is the loop closure: “if we sacrifice loop closures, SLAM reduces to odometry” <span class="citation" data-cites="cadena2016past"><a href="../../references.html#ref-cadena2016past" role="doc-biblioref">[14]</a>, pdf p.&nbsp;3</span>. A loop closure is the recognition that the robot is back somewhere it has been, which turns the long chain of relative steps into a network with a constraint across it. The heading error that <a href="#fig-drift-topview" class="quarto-xref">Figure&nbsp;<span>1</span></a> accumulated over hundreds of metres can then be corrected, because the map says where the car must be.</p>
+<div class="no-row-height column-margin column-container"></div><p>The same authors note that visual-inertial odometry is a reduced SLAM system with place recognition switched off, and that it already drifts by less than 0.5% of the distance travelled <span class="citation" data-cites="cadena2016past"><a href="../../references.html#ref-cadena2016past" role="doc-biblioref">[14]</a>, pdf p.&nbsp;3</span>. Odometry is therefore a part of SLAM: chapters 7 to 10 build odometry, and chapters 12 to 16 close the loop.</p>
 </section>
 <section id="the-parts-of-a-system" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="the-parts-of-a-system">The parts of a system</h2>
-<p>A SLAM system has two parts <span class="citation" data-cites="cadena2016past carlone2026handbook">(<a href="../../references.html#ref-cadena2016past" role="doc-biblioref">Cadena et al. 2016</a>, pdf p.&nbsp;4; <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;22–23)</span>. The front end turns raw sensor data into quantities an estimator can use: feature tracks, relative poses, loop-closure candidates. The back end estimates the trajectory and the map from those quantities.</p>
+<p>A SLAM system has two parts <span class="citation" data-cites="cadena2016past carlone2026handbook"><a href="../../references.html#ref-cadena2016past" role="doc-biblioref">[14]</a>, pdf p.&nbsp;4, <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;22–23</span>. The front end turns raw sensor data into quantities an estimator can use: feature tracks, relative poses, loop-closure candidates. The back end estimates the trajectory and the map from those quantities.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-cadena2016past" class="csl-entry" role="listitem">
-Cadena, Cesar, Luca Carlone, Henry Carrillo, et al. 2016. <span>‘Past, Present, and Future of Simultaneous Localization and Mapping: Toward the Robust-Perception Age’</span>. <em>IEEE Transactions on Robotics</em> 32 (6): 1309–32. <a href="https://doi.org/10.1109/TRO.2016.2624754">https://doi.org/10.1109/TRO.2016.2624754</a>.
+<div class="csl-left-margin">[14] </div><div class="csl-right-inline">C. Cadena <em>et al.</em>, <span>‘Past, present, and future of simultaneous localization and mapping: Toward the robust-perception age’</span>, <em>IEEE Transactions on Robotics</em>, vol. 32, no. 6, pp. 1309–1332, 2016, doi: <a href="https://doi.org/10.1109/TRO.2016.2624754">10.1109/TRO.2016.2624754</a>.</div>
 </div><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
-Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+<div class="csl-left-margin">[19] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div></div><table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -933,9 +938,9 @@ z ground plane 0.055 m, vertical 0.013 m</code></pre>
 </section>
 <section id="where-this-stops" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="where-this-stops">Where this stops</h2>
-<p>The simulated noise is white: independent from step to step, zero-mean, and of one size throughout. Real odometry breaks that first, through biases. A scale error stretches every step the same way, so its position error grows in proportion to the distance, not as <span class="math inline">\(\sqrt{k}\)</span>. A constant gyroscope bias makes <a href="#sec-heading-by-hand">the hand example</a> happen at every step in the same direction: the heading error grows linearly in time and the position error as its square. <a href="../10-visual-odometry/index.html" class="quarto-xref"><span>10&nbsp; Visual odometry</span></a> measures the drift of a real stereo front end on this sequence, and <a href="../18-imu/index.html" class="quarto-xref"><span>17&nbsp; The IMU</span></a> models the biases of an IMU. Gao and Zhang make this chapter’s point with the 89° turn <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;30)</span>; this chapter puts numbers on it, derives the <span class="math inline">\(k^{1/2}\)</span> and <span class="math inline">\(k^{3/2}\)</span> growth laws, and checks the first against a simulation on KITTI 00.</p>
+<p>The simulated noise is white: independent from step to step, zero-mean, and of one size throughout. Real odometry breaks that first, through biases. A scale error stretches every step the same way, so its position error grows in proportion to the distance, not as <span class="math inline">\(\sqrt{k}\)</span>. A constant gyroscope bias makes <a href="#sec-heading-by-hand">the hand example</a> happen at every step in the same direction: the heading error grows linearly in time and the position error as its square. <a href="../10-visual-odometry/index.html" class="quarto-xref"><span>10&nbsp; Visual odometry</span></a> measures the drift of a real stereo front end on this sequence, and <a href="../18-imu/index.html" class="quarto-xref"><span>17&nbsp; The IMU</span></a> models the biases of an IMU. Gao and Zhang make this chapter’s point with the 89° turn <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[46]</a>, pdf p.&nbsp;30</span>; this chapter puts numbers on it, derives the <span class="math inline">\(k^{1/2}\)</span> and <span class="math inline">\(k^{3/2}\)</span> growth laws, and checks the first against a simulation on KITTI 00.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
-Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
+<div class="csl-left-margin">[46] </div><div class="csl-right-inline">X. Gao and T. Zhang, <em>Introduction to visual <span>SLAM</span>: From theory to practice</em>. Springer Nature Singapore, 2021.</div>
 </div></div></section>
 <section id="lab" class="level2">
 <h2 class="anchored" data-anchor-id="lab">Lab</h2>
@@ -963,16 +968,48 @@ Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: F
 
 
 </main> <!-- /main -->
-<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="cb-progress" aria-hidden="true"></div>
+<a class="cb-top" href="#" aria-label="Back to top" title="Back to top">↑</a>
 <script>
-(() => {
-  const b = document.getElementById('to-top');
-  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
-  addEventListener('scroll', sync, { passive: true }); sync();
-  b.addEventListener('click', () => {
-    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+(function () {
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
   });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var progress = document.querySelector(".cb-progress");
+  var top = document.querySelector(".cb-top");
+  var main = document.querySelector("main");
+  var pending = false;
+  function update() {
+    pending = false;
+    var height = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0;
+    progress.style.transform = "scaleX(" + ratio + ")";
+    progress.classList.toggle("cb-hidden", !main || height < window.innerHeight * 0.5);
+    top.classList.toggle("cb-visible", window.scrollY > window.innerHeight * 1.5);
+  }
+  window.addEventListener("scroll", function () { if (!pending) { pending = true; window.requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener("resize", update);
+  top.addEventListener("click", function (event) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    var title = document.querySelector("main h1");
+    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+  });
+  update();
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
@@ -1097,6 +1134,24 @@ Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: F
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -1111,6 +1166,12 @@ Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: F
           if (link.dataset.originalHref !== undefined) {
             link.href = link.dataset.originalHref;
           }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
           if (!link.classList.contains('no-external-icon')) {
           }
         }
@@ -1519,12 +1580,44 @@ Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: F
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/00-slam-problem/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/00-slam-problem/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/00-slam-problem/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
 </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 

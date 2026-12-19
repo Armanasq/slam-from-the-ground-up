@@ -65,6 +65,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 div.csl-bib-body { }
 div.csl-entry {
   clear: both;
+  margin-bottom: 0em;
 }
 .hanging-indent div.csl-entry {
   margin-left:2em;
@@ -99,14 +100,17 @@ div.csl-indent {
 <script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-78369201e7d3f35a11dbb9e2b4b8d65d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -167,7 +171,8 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
 </head>
 
 <body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
@@ -672,7 +677,7 @@ window.Quarto = {
   <li><a href="#sec-imu-stops" id="toc-sec-imu-stops" class="nav-link" data-scroll-target="#sec-imu-stops"><span class="header-section-number">17.11</span> Where this stops</a></li>
   <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">17.12</span> Exercises</a></li>
   </ul>
-<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
@@ -733,12 +738,12 @@ window.Quarto = {
 <p>The data are the three EuRoC V2 flights, the code is <code>slamkit/imu.py</code>, and two references are independent of it: the ground-truth biases of EuRoC’s batch fit and GTSAM’s preintegration. The chapter converts the datasheet numbers into per-sample noise, asks which of them two minutes of flight can confirm, estimates the biases from the seconds before take-off, and integrates the samples into position to measure how fast each bias makes it drift.</p>
 <section id="what-the-two-sensors-measure" class="level2 page-columns page-full" data-number="17.1">
 <h2 data-number="17.1" class="anchored" data-anchor-id="what-the-two-sensors-measure"><span class="header-section-number">17.1</span> What the two sensors measure</h2>
-<p>An accelerometer does not measure acceleration. Its proof mass is pulled by gravity exactly as the case is, so free fall reads zero and a sensor lying on a table reads <span class="math inline">\(g\)</span> upwards. What it measures is the specific force, the acceleration minus gravity, written in the sensor’s own frame. A gyroscope measures the angular rate of its frame relative to an inertial frame, also in its own frame. The SLAM Handbook writes both with an additive bias and white noise <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;322)</span>:</p>
+<p>An accelerometer does not measure acceleration. Its proof mass is pulled by gravity exactly as the case is, so free fall reads zero and a sensor lying on a table reads <span class="math inline">\(g\)</span> upwards. What it measures is the specific force, the acceleration minus gravity, written in the sensor’s own frame. A gyroscope measures the angular rate of its frame relative to an inertial frame, also in its own frame. The SLAM Handbook writes both with an additive bias and white noise <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;322</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-imu-model"><span class="math display">\[
 \tilde a = R_{WB}^\top \left(a_W - g_W\right) + b_a + \eta_a, \qquad
 \tilde\omega = \omega_B + b_g + \eta_g, \qquad g_W = \begin{bmatrix} 0 \\ 0 \\ -g \end{bmatrix}.
 \tag{17.1}\]</span></span></p>
-<p><span class="math inline">\(R_{WB}\)</span> is the orientation of the body in a <span class="math inline">\(z\)</span>-up world, <span class="math inline">\(a_W\)</span> the acceleration of the body in the world, and <span class="math inline">\(\omega_B\)</span> its angular rate in the body frame. The biases <span class="math inline">\(b_a\)</span> and <span class="math inline">\(b_g\)</span> change slowly and are modelled as random walks; <span class="math inline">\(\eta_a\)</span> and <span class="math inline">\(\eta_g\)</span> are white. The Handbook treats the world as inertial, since the Earth’s rotation is negligible against the measurement noise <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;321)</span>. One turn per sidereal day of 86164 s is <span class="math inline">\(7.3\times10^{-5}\)</span> rad/s; for the IMU in this chapter that is a thousandth of the gyroscope bias, and the lab carries it only as a bound. It also lists what <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>17.1</span></a> leaves out: scale factors, misalignment between the axes, and the gyroscope’s sensitivity to acceleration <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;322)</span>.</p>
+<p><span class="math inline">\(R_{WB}\)</span> is the orientation of the body in a <span class="math inline">\(z\)</span>-up world, <span class="math inline">\(a_W\)</span> the acceleration of the body in the world, and <span class="math inline">\(\omega_B\)</span> its angular rate in the body frame. The biases <span class="math inline">\(b_a\)</span> and <span class="math inline">\(b_g\)</span> change slowly and are modelled as random walks; <span class="math inline">\(\eta_a\)</span> and <span class="math inline">\(\eta_g\)</span> are white. The Handbook treats the world as inertial, since the Earth’s rotation is negligible against the measurement noise <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;321</span>. One turn per sidereal day of 86164 s is <span class="math inline">\(7.3\times10^{-5}\)</span> rad/s; for the IMU in this chapter that is a thousandth of the gyroscope bias, and the lab carries it only as a bound. It also lists what <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>17.1</span></a> leaves out: scale factors, misalignment between the axes, and the gyroscope’s sensitivity to acceleration <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;322</span>.</p>
 <div class="no-row-height column-margin column-container"></div><p>EuRoC’s V2 sequences use the VI-Sensor’s ADIS16448, sampled at 200 Hz (the <code>comment</code> and <code>rate_hz</code> lines of <code>imu0/sensor.yaml</code>). Standing on the ground before take-off in V2_01, the mean accelerometer reading is (9.40, -0.08, -2.70) m/s², of norm 9.78 m/s². So the IMU’s <span class="math inline">\(x\)</span> axis points roughly up, about 16° off the vertical, and the reading is positive along it, as <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>17.1</span></a> says it must be for a body at rest.</p>
 </section>
 <section id="noise-densities-continuous-and-discrete" class="level2 page-columns page-full" data-number="17.2">
@@ -785,7 +790,7 @@ window.Quarto = {
 <p><span id="eq-walk-discrete"><span class="math display">\[
 \sigma_{bd} = \sigma_b\sqrt{\Delta t}.
 \tag{17.3}\]</span></span></p>
-<p>The two conversions put <span class="math inline">\(\sqrt{\Delta t}\)</span> on opposite sides, so using one in place of the other is off by a factor <span class="math inline">\(1/\Delta t\)</span> in standard deviation. The Kalibr wiki gives the same two formulas <span class="citation" data-cites="kalibrimunoise">(<a href="../../references.html#ref-kalibrimunoise" role="doc-biblioref">ETH Zurich Autonomous Systems Lab 2026</a>)</span>, and the Handbook gives the first as <span class="math inline">\(\mathrm{Cov}(\eta_d) = \mathrm{Cov}(\eta)/\Delta t\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;325)</span>.</p>
+<p>The two conversions put <span class="math inline">\(\sqrt{\Delta t}\)</span> on opposite sides, so using one in place of the other is off by a factor <span class="math inline">\(1/\Delta t\)</span> in standard deviation. The Kalibr wiki gives the same two formulas <span class="citation" data-cites="kalibrimunoise"><a href="../../references.html#ref-kalibrimunoise" role="doc-biblioref">[34]</a></span>, and the Handbook gives the first as <span class="math inline">\(\mathrm{Cov}(\eta_d) = \mathrm{Cov}(\eta)/\Delta t\)</span> <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;325</span>.</p>
 <div class="no-row-height column-margin column-container"></div><section id="sec-imu-hand" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-imu-hand">One sample at 200 Hz, by hand</h3>
 <p>The EuRoC IMU samples at 200 Hz, so <span class="math inline">\(\Delta t\)</span> = 0.005 s and <span class="math inline">\(1/\sqrt{\Delta t} = \sqrt{200} = 14.142\)</span>. The gyroscope density from the table gives, by <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>17.2</span></a>,</p>
@@ -796,7 +801,7 @@ window.Quarto = {
 <p>and the accelerometer density <span class="math inline">\(2.0\times10^{-3} \times 14.142 = 0.02828\)</span> m/s². The gyroscope random walk goes the other way, by <a href="#eq-walk-discrete" class="quarto-xref">Equation&nbsp;<span>17.3</span></a>: <span class="math inline">\(1.9393\times10^{-5} \times \sqrt{0.005} = 1.9393\times10^{-5} \times 0.070711 =
 1.3713\times10^{-6}\)</span> rad/s per step, and the accelerometer’s <span class="math inline">\(3.0\times10^{-3} \times 0.070711 = 2.121\times10^{-4}\)</span> m/s².</p>
 <p>The units check the direction. A density in rad/s/√Hz is rad/√s, and only multiplying by <span class="math inline">\(\sqrt{\text{Hz}} =
-1/\sqrt{\text{s}}\)</span> leaves rad/s, the unit of a gyroscope sample. A random-walk density in rad/s²/√Hz is rad/s/√s, and only multiplying by <span class="math inline">\(\sqrt{\text{s}}\)</span> leaves rad/s, the unit of a bias step. The numbers can be checked a second way. Averaging the 200 samples of one second divides their standard deviation by <span class="math inline">\(\sqrt{200}\)</span>, which gives back <span class="math inline">\(2.3996\times10^{-3}/14.142 = 1.6968\times10^{-4}\)</span> rad/s: the density is the standard deviation of a one-second average, which is why the white-noise line of an Allan plot is read at <span class="math inline">\(\tau\)</span> = 1 s (<a href="#sec-imu-allan" class="quarto-xref"><span>Section 17.3</span></a>). Woodman’s rectangular-rule integration of the samples gives the same number as an angle, <span class="math inline">\(\sigma_{gd}\sqrt{\Delta t\cdot t}\)</span> after <span class="math inline">\(t\)</span> seconds <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;11)</span>, so a datasheet that quotes an angle random walk in °/√h states the same density: divide by 60 for °/√s, then convert degrees to radians.</p>
+1/\sqrt{\text{s}}\)</span> leaves rad/s, the unit of a gyroscope sample. A random-walk density in rad/s²/√Hz is rad/s/√s, and only multiplying by <span class="math inline">\(\sqrt{\text{s}}\)</span> leaves rad/s, the unit of a bias step. The numbers can be checked a second way. Averaging the 200 samples of one second divides their standard deviation by <span class="math inline">\(\sqrt{200}\)</span>, which gives back <span class="math inline">\(2.3996\times10^{-3}/14.142 = 1.6968\times10^{-4}\)</span> rad/s: the density is the standard deviation of a one-second average, which is why the white-noise line of an Allan plot is read at <span class="math inline">\(\tau\)</span> = 1 s (<a href="#sec-imu-allan" class="quarto-xref"><span>Section 17.3</span></a>). Woodman’s rectangular-rule integration of the samples gives the same number as an angle, <span class="math inline">\(\sigma_{gd}\sqrt{\Delta t\cdot t}\)</span> after <span class="math inline">\(t\)</span> seconds <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;11</span>, so a datasheet that quotes an angle random walk in °/√h states the same density: divide by 60 for °/√s, then convert degrees to radians.</p>
 <div class="no-row-height column-margin column-container"></div><p>The lab’s values are 2.40e-03 rad/s and 0.028 m/s² per sample, and 1.37e-06 rad/s and 2.1e-04 m/s² per bias step. The two functions below reproduce all four hand numbers to the digits shown.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -828,7 +833,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Solà’s error-state notes write the velocity impulse of one IMU step as <span class="math inline">\(V_i = \sigma_{\tilde a_n}^2\Delta t^2 I\)</span>, with <span class="math inline">\(\sigma_{\tilde a_n}\)</span> in m/s², while the bias impulse <span class="math inline">\(A_i = \sigma_{a_w}^2\Delta t I\)</span> takes <span class="math inline">\(\sigma_{a_w}\)</span> in m/s²√s <span class="citation" data-cites="sola2017quaternion">(<a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf p.&nbsp;60)</span>. So his measurement noise is a per-sample standard deviation and his bias noise is a continuous density. The formulas are consistent with <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>17.2</span></a>: <span class="math inline">\(\sigma_{\tilde a_n}^2\Delta t^2 =
+<p>Solà’s error-state notes write the velocity impulse of one IMU step as <span class="math inline">\(V_i = \sigma_{\tilde a_n}^2\Delta t^2 I\)</span>, with <span class="math inline">\(\sigma_{\tilde a_n}\)</span> in m/s², while the bias impulse <span class="math inline">\(A_i = \sigma_{a_w}^2\Delta t I\)</span> takes <span class="math inline">\(\sigma_{a_w}\)</span> in m/s²√s <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[95]</a>, pdf p.&nbsp;60</span>. So his measurement noise is a per-sample standard deviation and his bias noise is a continuous density. The formulas are consistent with <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>17.2</span></a>: <span class="math inline">\(\sigma_{\tilde a_n}^2\Delta t^2 =
 (\sigma_a/\sqrt{\Delta t})^2\Delta t^2 = \sigma_a^2\Delta t\)</span>. With the hand numbers above, the velocity impulse of one step has a standard deviation of <span class="math inline">\(0.02828 \times 0.005 = 1.414\times10^{-4}\)</span> m/s. A reader who copies the <code>sensor.yaml</code> density straight into <span class="math inline">\(\sigma_{\tilde a_n}\)</span> gets <span class="math inline">\(2.0\times10^{-3} \times 0.005 = 1.0\times10^{-5}\)</span> m/s, fourteen times too small, and a filter whose velocity variance is 200 times too small. This course stores densities, as the files do, and converts with <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>17.2</span></a> and <a href="#eq-walk-discrete" class="quarto-xref">Equation&nbsp;<span>17.3</span></a> where a step size is known.</p>
 </div>
 </div>
@@ -836,11 +841,11 @@ window.Quarto = {
 </section>
 <section id="sec-imu-allan" class="level2 page-columns page-full" data-number="17.3">
 <h2 data-number="17.3" class="anchored" data-anchor-id="sec-imu-allan"><span class="header-section-number">17.3</span> Allan deviation</h2>
-<p>The Allan deviation measures how much the average of <span class="math inline">\(\tau\)</span> seconds of a signal differs from the average of the next <span class="math inline">\(\tau\)</span> seconds. Split the record into clusters of <span class="math inline">\(m\)</span> samples, <span class="math inline">\(\tau = m\Delta t\)</span>, average each cluster, and take half the mean squared difference of adjacent averages <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;18)</span>:</p>
+<p>The Allan deviation measures how much the average of <span class="math inline">\(\tau\)</span> seconds of a signal differs from the average of the next <span class="math inline">\(\tau\)</span> seconds. Split the record into clusters of <span class="math inline">\(m\)</span> samples, <span class="math inline">\(\tau = m\Delta t\)</span>, average each cluster, and take half the mean squared difference of adjacent averages <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;18</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-avar"><span class="math display">\[
 \sigma^2(\tau) = \frac{1}{2}\,\mathrm E\!\left[\left(\bar\Omega_{k+m}(\tau) - \bar\Omega_k(\tau)\right)^2\right].
 \tag{17.4}\]</span></span></p>
-<p>The overlapping version uses every start sample <span class="math inline">\(k\)</span>, not only multiples of <span class="math inline">\(m\)</span> <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;96)</span>. On a log-log plot each noise process has its own slope. White noise of density <span class="math inline">\(N\)</span> gives <span class="math inline">\(\sigma = N/\sqrt\tau\)</span>, slope <span class="math inline">\(-\tfrac12\)</span>, read at <span class="math inline">\(\tau = 1\)</span> s <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;105)</span>. A bias random walk of density <span class="math inline">\(K\)</span> gives <span class="math inline">\(\sigma = K\sqrt{\tau/3}\)</span>, slope <span class="math inline">\(+\tfrac12\)</span>, read at <span class="math inline">\(\tau = 3\)</span> s <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;109)</span>. Between them, bias instability gives a flat region.</p>
+<p>The overlapping version uses every start sample <span class="math inline">\(k\)</span>, not only multiples of <span class="math inline">\(m\)</span> <span class="citation" data-cites="hou2004allan"><a href="../../references.html#ref-hou2004allan" role="doc-biblioref">[58]</a>, pdf p.&nbsp;96</span>. On a log-log plot each noise process has its own slope. White noise of density <span class="math inline">\(N\)</span> gives <span class="math inline">\(\sigma = N/\sqrt\tau\)</span>, slope <span class="math inline">\(-\tfrac12\)</span>, read at <span class="math inline">\(\tau = 1\)</span> s <span class="citation" data-cites="hou2004allan"><a href="../../references.html#ref-hou2004allan" role="doc-biblioref">[58]</a>, pdf p.&nbsp;105</span>. A bias random walk of density <span class="math inline">\(K\)</span> gives <span class="math inline">\(\sigma = K\sqrt{\tau/3}\)</span>, slope <span class="math inline">\(+\tfrac12\)</span>, read at <span class="math inline">\(\tau = 3\)</span> s <span class="citation" data-cites="hou2004allan"><a href="../../references.html#ref-hou2004allan" role="doc-biblioref">[58]</a>, pdf p.&nbsp;109</span>. Between them, bias instability gives a flat region.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>slamkit/imu.py</strong></pre>
@@ -852,10 +857,10 @@ window.Quarto = {
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> avg[mm:] <span class="op">-</span> avg[:<span class="op">-</span>mm]                    <span class="co"># adjacent clusters</span></span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>        ad.append(np.sqrt(<span class="fl">0.5</span> <span class="op">*</span> np.mean(d <span class="op">**</span> <span class="dv">2</span>, axis<span class="op">=</span><span class="dv">0</span>)))   <span class="co"># eq-avar</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>Two sources read that flat region differently. Woodman takes the bias instability as the minimum of the curve <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;19)</span>. IEEE Std 952, as Hou derives it, shows that flicker noise of coefficient <span class="math inline">\(B\)</span> levels off at <span class="math inline">\(0.664B\)</span>, so the minimum must be divided by 0.664 <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;107)</span>. The two differ by a factor of 1.5. This course follows IEEE 952, because Hou’s value comes from integrating the flicker spectrum and Woodman gives no derivation. Neither reading is used below, for a reason the next section gives.</p>
+<p>Two sources read that flat region differently. Woodman takes the bias instability as the minimum of the curve <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;19</span>. IEEE Std 952, as Hou derives it, shows that flicker noise of coefficient <span class="math inline">\(B\)</span> levels off at <span class="math inline">\(0.664B\)</span>, so the minimum must be divided by 0.664 <span class="citation" data-cites="hou2004allan"><a href="../../references.html#ref-hou2004allan" role="doc-biblioref">[58]</a>, pdf p.&nbsp;107</span>. The two differ by a factor of 1.5. This course follows IEEE 952, because Hou’s value comes from integrating the flicker spectrum and Woodman gives no derivation. Neither reading is used below, for a reason the next section gives.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-hou2004allan" class="csl-entry" role="listitem">
-Hou, Haiying. 2004. <span>‘Modeling Inertial Sensors Errors Using <span>Allan</span> Variance’</span>. Master’s thesis, University of Calgary. <a href="https://www.ucalgary.ca/engo_webdocs/NES/04.20201.HaiyingHou.pdf">https://www.ucalgary.ca/engo_webdocs/NES/04.20201.HaiyingHou.pdf</a>.
-</div></div><p>How far an Allan deviation can be trusted depends on how many clusters went into it. With <span class="math inline">\(n\)</span> samples and clusters of <span class="math inline">\(m\)</span>, its relative standard error is <span class="math inline">\(1/\sqrt{2(n/m - 1)}\)</span> <span class="citation" data-cites="hou2004allan">(<a href="../../references.html#ref-hou2004allan" role="doc-biblioref">Hou 2004</a>, pdf p.&nbsp;116)</span>. Woodman asks for at least nine clusters <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;18)</span>. A V2 sequence is about two minutes long, so even if the whole of it were usable, <span class="math inline">\(\tau\)</span> would stop at 13 s, with an error of 25% there.</p>
+<div class="csl-left-margin">[58] </div><div class="csl-right-inline">H. Hou, <span>‘Modeling inertial sensors errors using <span>Allan</span> variance’</span>, Master’s thesis, University of Calgary, 2004. Available: <a href="https://www.ucalgary.ca/engo_webdocs/NES/04.20201.HaiyingHou.pdf">https://www.ucalgary.ca/engo_webdocs/NES/04.20201.HaiyingHou.pdf</a></div>
+</div></div><p>How far an Allan deviation can be trusted depends on how many clusters went into it. With <span class="math inline">\(n\)</span> samples and clusters of <span class="math inline">\(m\)</span>, its relative standard error is <span class="math inline">\(1/\sqrt{2(n/m - 1)}\)</span> <span class="citation" data-cites="hou2004allan"><a href="../../references.html#ref-hou2004allan" role="doc-biblioref">[58]</a>, pdf p.&nbsp;116</span>. Woodman asks for at least nine clusters <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;18</span>. A V2 sequence is about two minutes long, so even if the whole of it were usable, <span class="math inline">\(\tau\)</span> would stop at 13 s, with an error of 25% there.</p>
 <section id="sec-imu-answerable" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-imu-answerable">What this data can resolve</h3>
 <div class="callout callout-style-simple callout-tip callout-titled">
@@ -885,7 +890,7 @@ Hou, Haiying. 2004. <span>‘Modeling Inertial Sensors Errors Using <span>Allan<
 <div id="fig-allan" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-allan-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/allan.png" class="img-fluid figure-img">
+<a href="figures/allan.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.1: Allan deviation of the V2_01 IMU. Solid and dotted blue: the windows before take-off and after landing (x axis bold); dashed orange: the flight. The black lines are the sensor.yaml models. Every measured curve lies above the white-noise line, so that line is consistent with the data but not measured by it. The grey band is beyond nine clusters of the whole sequence."><img src="figures/allan.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-allan-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;17.1: Allan deviation of the V2_01 IMU. Solid and dotted blue: the windows before take-off and after landing (x axis bold); dashed orange: the flight. The black lines are the <code>sensor.yaml</code> models. Every measured curve lies above the white-noise line, so that line is consistent with the data but not measured by it. The grey band is beyond nine clusters of the whole sequence.
@@ -893,34 +898,34 @@ Figure&nbsp;17.1: Allan deviation of the V2_01 IMU. Solid and dotted blue: the w
 </figure>
 </div>
 <p>Check A1 tests the implementation where the answer is known: on synthetic white noise at the <code>sensor.yaml</code> densities, as long as V2_01, every point with at least nine clusters lies within 2.8 standard errors of <span class="math inline">\(N/\sqrt\tau\)</span> (check A1). <code>tests/test_imu.py</code> also checks a hand-computed case and a random walk.</p>
-<p>Whether the <code>sensor.yaml</code> values were inflated is a separate question. The Kalibr wiki says that a noise model identified from static data is optimistic, because it leaves out scale-factor errors and temperature effects, and that for the lowest-cost sensors “increasing the noise model parameters by a factor of 10x or more may be necessary” <span class="citation" data-cites="kalibrimunoise">(<a href="../../references.html#ref-kalibrimunoise" role="doc-biblioref">ETH Zurich Autonomous Systems Lab 2026</a>)</span>. It says nothing about EuRoC, and no source read for this chapter says that the EuRoC values were inflated, or by how much. This data cannot settle it either. The white-noise densities are consistent with the measured upper bound, which only shows they are not too large. One indirect comparison exists: over each sequence, the ground-truth biases change by at most 0.67 (gyroscope) and 0.39 (accelerometer) of <span class="math inline">\(K\sqrt{T}\)</span>, the change the <code>sensor.yaml</code> random walk predicts. That suggests the random walks are at least as large as needed. It proves little, because the batch estimator that produced the ground truth had its own prior on the bias. The EuRoC configuration shipped with ORB-SLAM3 v1.0 copies all four values unchanged.</p>
+<p>Whether the <code>sensor.yaml</code> values were inflated is a separate question. The Kalibr wiki says that a noise model identified from static data is optimistic, because it leaves out scale-factor errors and temperature effects, and that for the lowest-cost sensors “increasing the noise model parameters by a factor of 10x or more may be necessary” <span class="citation" data-cites="kalibrimunoise"><a href="../../references.html#ref-kalibrimunoise" role="doc-biblioref">[34]</a></span>. It says nothing about EuRoC, and no source read for this chapter says that the EuRoC values were inflated, or by how much. This data cannot settle it either. The white-noise densities are consistent with the measured upper bound, which only shows they are not too large. One indirect comparison exists: over each sequence, the ground-truth biases change by at most 0.67 (gyroscope) and 0.39 (accelerometer) of <span class="math inline">\(K\sqrt{T}\)</span>, the change the <code>sensor.yaml</code> random walk predicts. That suggests the random walks are at least as large as needed. It proves little, because the batch estimator that produced the ground truth had its own prior on the bias. The EuRoC configuration shipped with ORB-SLAM3 v1.0 copies all four values unchanged.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-kalibrimunoise" class="csl-entry" role="listitem">
-ETH Zurich Autonomous Systems Lab. 2026. <em>Kalibr Wiki: <span>IMU</span> Noise Model</em>. <a href="https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model" class="uri">Https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model</a>.
+<div class="csl-left-margin">[34] </div><div class="csl-right-inline">ETH Zurich Autonomous Systems Lab, <span>‘Kalibr wiki: <span>IMU</span> noise model’</span>. <a href="https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model" class="uri">https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model</a>, 2026.</div>
 </div></div></section>
 </section>
 <section id="sec-imu-bias" class="level2 page-columns page-full" data-number="17.4">
 <h2 data-number="17.4" class="anchored" data-anchor-id="sec-imu-bias"><span class="header-section-number">17.4</span> Biases from a still IMU</h2>
-<p>A gyroscope bias can be estimated by averaging the output while the sensor does not rotate <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;11)</span>. EuRoC’s <code>state_groundtruth_estimate0</code> carries a gyroscope bias estimated by a batch fit to the Vicon and IMU data, which makes it a second answer from a different method. In V2_01 it is (-2.3, 24.9, 81.7) mrad/s, a norm of 85.4 mrad/s or 4.9°/s. The mean of the IMU before take-off is (-2.1, 19.4, 83.1) mrad/s. The file headers name the bias columns <code>b_w_RS_S</code> but do not give its sign; the match shows the bias enters as in <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>, <span class="math inline">\(\tilde\omega = \omega + b_g\)</span>, since the opposite sign would miss by twice the bias.</p>
+<p>A gyroscope bias can be estimated by averaging the output while the sensor does not rotate <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;11</span>. EuRoC’s <code>state_groundtruth_estimate0</code> carries a gyroscope bias estimated by a batch fit to the Vicon and IMU data, which makes it a second answer from a different method. In V2_01 it is (-2.3, 24.9, 81.7) mrad/s, a norm of 85.4 mrad/s or 4.9°/s. The mean of the IMU before take-off is (-2.1, 19.4, 83.1) mrad/s. The file headers name the bias columns <code>b_w_RS_S</code> but do not give its sign; the match shows the bias enters as in <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>, <span class="math inline">\(\tilde\omega = \omega + b_g\)</span>, since the opposite sign would miss by twice the bias.</p>
 <div class="no-row-height column-margin column-container"></div><p>Check B1 asked for agreement within <span class="math inline">\(3u + 7.3\times10^{-5}\)</span> rad/s per axis, where <span class="math inline">\(u\)</span> is the standard error of the window mean read off the window’s own Allan deviation at <span class="math inline">\(T_w/9\)</span>. It failed: 10 of 15 window-axes are outside, by up to 1.74 times the bound (<a href="#fig-gyro-bias" class="quarto-xref">Figure&nbsp;<span>17.2</span></a>). The check assumed that a vehicle standing on the ground does not turn. The ground truth says otherwise: inside the windows the body turns by 0.09° to 0.83°, at up to 4.9 mrad/s, as the rotors spin up and the vehicle settles on its legs. Subtracting that rate leaves at most 1.40 mrad/s, 1.6% of the bias. Still outside the bound are 2 window-axes (V2_01 end y; V2_03 start z), and on the <span class="math inline">\(y\)</span> axis the residual has the same sign in all five windows (-0.60, -1.18, -1.40, -0.24, -0.84 mrad/s). A test ruled out the bound being too tight (<code>ledger.md</code>). The cause is not known; a temperature-dependent bias, and a ground-truth bias that absorbs scale-factor terms during flight, are both possible and untested. This is the same lesson chapter 1 learned with its gravity check (<a href="../01-frames/index.html#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>): on a quadrotor, “on the ground” does not mean “still”.</p>
 <div id="fig-gyro-bias" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gyro-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/gyro-bias.png" class="img-fluid figure-img">
+<a href="figures/gyro-bias.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.2: IMU mean minus ground-truth gyroscope bias in each ground window of V2_01..03, with the pre-registered bound. The large negative y values before take-off are rotation the ground truth also sees."><img src="figures/gyro-bias.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gyro-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;17.2: IMU mean minus ground-truth gyroscope bias in each ground window of V2_01..03, with the pre-registered bound. The large negative <span class="math inline">\(y\)</span> values before take-off are rotation the ground truth also sees.
 </figcaption>
 </figure>
 </div>
-<p>The accelerometer bias is harder. At rest, <span class="math inline">\(\tilde a = R_{WB}^\top g\,e_z + b_a\)</span>, and a small tilt error <span class="math inline">\(\delta\theta\)</span> changes the first term by about <span class="math inline">\(g\,\delta\theta\)</span> in the horizontal plane. Woodman notes that the orientation must be known precisely to measure an accelerometer bias for this reason <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;15)</span>. EuRoC’s biases are 0.092 to 0.148 m/s², the same as a tilt of up to 0.86°, and chapter 1 measured a median disagreement of 0.54° between this IMU and the ground-truth attitude. So only the component along gravity can be checked. For that component a tilt error enters as <span class="math inline">\(g(1 - \cos\delta\theta)\)</span>, which is under 2 mm/s² for 1°. Check B2 passes: along the ground-truth up axis, the mean reading minus the ground-truth bias equals 9.81 m/s² to within 0.020 m/s². The horizontal part of the same estimate is 0.032 to 0.181 m/s², a tilt of up to 1.05°, and from a still IMU nothing tells it apart from a tilt. The Handbook’s static alignment makes the same choice in the other direction: it takes the whole reading as gravity and sets roll and pitch from it <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;323)</span>.</p>
+<p>The accelerometer bias is harder. At rest, <span class="math inline">\(\tilde a = R_{WB}^\top g\,e_z + b_a\)</span>, and a small tilt error <span class="math inline">\(\delta\theta\)</span> changes the first term by about <span class="math inline">\(g\,\delta\theta\)</span> in the horizontal plane. Woodman notes that the orientation must be known precisely to measure an accelerometer bias for this reason <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;15</span>. EuRoC’s biases are 0.092 to 0.148 m/s², the same as a tilt of up to 0.86°, and chapter 1 measured a median disagreement of 0.54° between this IMU and the ground-truth attitude. So only the component along gravity can be checked. For that component a tilt error enters as <span class="math inline">\(g(1 - \cos\delta\theta)\)</span>, which is under 2 mm/s² for 1°. Check B2 passes: along the ground-truth up axis, the mean reading minus the ground-truth bias equals 9.81 m/s² to within 0.020 m/s². The horizontal part of the same estimate is 0.032 to 0.181 m/s², a tilt of up to 1.05°, and from a still IMU nothing tells it apart from a tilt. The Handbook’s static alignment makes the same choice in the other direction: it takes the whole reading as gravity and sets roll and pitch from it <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;323</span>.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-imu-strapdown" class="level2 page-columns page-full" data-number="17.5">
 <h2 data-number="17.5" class="anchored" data-anchor-id="sec-imu-strapdown"><span class="header-section-number">17.5</span> Strapdown integration</h2>
-<p>Solve <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>17.1</span></a> for the motion and integrate it, holding the measurements constant over each sample, and you get the step the Handbook and Solà both use <span class="citation" data-cites="carlone2026handbook sola2017quaternion">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;325; <a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">Solà 2017</a>, pdf p.&nbsp;60)</span>:</p>
+<p>Solve <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>17.1</span></a> for the motion and integrate it, holding the measurements constant over each sample, and you get the step the Handbook and Solà both use <span class="citation" data-cites="carlone2026handbook sola2017quaternion"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;325, <a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[95]</a>, pdf p.&nbsp;60</span>:</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
-Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+<div class="csl-left-margin">[19] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div><div id="ref-sola2017quaternion" class="csl-entry" role="listitem">
-Solà, Joan. 2017. <em>Quaternion Kinematics for the Error-State <span>K</span>alman Filter</em>. <a href="https://arxiv.org/abs/1711.02508">https://arxiv.org/abs/1711.02508</a>.
+<div class="csl-left-margin">[95] </div><div class="csl-right-inline">J. Solà, <span>‘Quaternion kinematics for the error-state <span>K</span>alman filter’</span>. 2017. Available: <a href="https://arxiv.org/abs/1711.02508">https://arxiv.org/abs/1711.02508</a></div>
 </div></div><p><span id="eq-strapdown"><span class="math display">\[
 \begin{aligned}
 a_k &amp;= R_k(\tilde a_k - b_a) + g_W,\\
@@ -946,8 +951,8 @@ R_{k+1} &amp;= R_k \operatorname{Exp}\!\big((\tilde\omega_k - b_g)\Delta t\big).
 </section>
 <section id="sec-imu-drift" class="level2 page-columns page-full" data-number="17.6">
 <h2 data-number="17.6" class="anchored" data-anchor-id="sec-imu-drift"><span class="header-section-number">17.6</span> How fast it drifts</h2>
-<p>With both biases removed, the median position error after 1 s is 5.1 cm (90th percentile 9.5 cm), and after 4 s 0.77 m. That error was predicted. Chapter 1 found a median angle of 0.54° between the measured specific force and the one the ground truth implies. A tilt <span class="math inline">\(\epsilon\)</span> leaves <span class="math inline">\(g\sin\epsilon\)</span> of gravity in the horizontal acceleration <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;24)</span>, which after 1 s is <span class="math inline">\(\tfrac12 g\sin\epsilon\,t^2\)</span> = 4.6 cm (check S3). If the error came from tilt, it should lie in the horizontal plane, and it does: the vertical part is 0.15 of it after 4 s (median).</p>
-<div class="no-row-height column-margin column-container"></div><p>Now leave a bias in. An accelerometer bias is integrated twice, <span class="math inline">\(\delta p = \tfrac12 b_a t^2\)</span> <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;15)</span>. A gyroscope bias is integrated once into an attitude error that grows linearly, <span class="math inline">\(\delta\theta = b_g t\)</span> <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;11)</span>. Woodman stops there for attitude and treats tilt as a fixed angle. Taking the next step: a tilt that grows as <span class="math inline">\(b_g t\)</span> leaves a horizontal acceleration error <span class="math inline">\(g\,b_g t\)</span>, and integrating that twice gives</p>
+<p>With both biases removed, the median position error after 1 s is 5.1 cm (90th percentile 9.5 cm), and after 4 s 0.77 m. That error was predicted. Chapter 1 found a median angle of 0.54° between the measured specific force and the one the ground truth implies. A tilt <span class="math inline">\(\epsilon\)</span> leaves <span class="math inline">\(g\sin\epsilon\)</span> of gravity in the horizontal acceleration <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;24</span>, which after 1 s is <span class="math inline">\(\tfrac12 g\sin\epsilon\,t^2\)</span> = 4.6 cm (check S3). If the error came from tilt, it should lie in the horizontal plane, and it does: the vertical part is 0.15 of it after 4 s (median).</p>
+<div class="no-row-height column-margin column-container"></div><p>Now leave a bias in. An accelerometer bias is integrated twice, <span class="math inline">\(\delta p = \tfrac12 b_a t^2\)</span> <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;15</span>. A gyroscope bias is integrated once into an attitude error that grows linearly, <span class="math inline">\(\delta\theta = b_g t\)</span> <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;11</span>. Woodman stops there for attitude and treats tilt as a fixed angle. Taking the next step: a tilt that grows as <span class="math inline">\(b_g t\)</span> leaves a horizontal acceleration error <span class="math inline">\(g\,b_g t\)</span>, and integrating that twice gives</p>
 <p><span id="eq-drift"><span class="math display">\[
 \delta p_{\text{gyro}}(t) = \int_0^t\!\!\int_0^s g\,b_g\,u\;du\,ds = \frac{g\,b_g\,t^3}{6}, \qquad
 \delta p_{\text{acc}}(t) = \frac{b_a\,t^2}{2}.
@@ -970,7 +975,7 @@ R_{k+1} &amp;= R_k \operatorname{Exp}\!\big((\tilde\omega_k - b_g)\Delta t\big).
 <div id="fig-drift" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-drift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/drift.png" class="img-fluid figure-img">
+<a href="figures/drift.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.3: Position error against integration time, median over 63 windows. Dots: extra error from leaving the gyroscope bias in, with Equation&nbsp;eq-drift as the line. Squares: the same for the accelerometer bias. Triangles: error against the ground truth with both biases removed."><img src="figures/drift.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-drift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;17.3: Position error against integration time, median over 63 windows. Dots: extra error from leaving the gyroscope bias in, with <a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>17.6</span></a> as the line. Squares: the same for the accelerometer bias. Triangles: error against the ground truth with both biases removed.
@@ -1093,7 +1098,7 @@ Figure&nbsp;17.3: Position error against integration time, median over 63 window
 <div id="fig-gravity-sign" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gravity-sign-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/gravity-sign.png" class="img-fluid figure-img">
+<a href="figures/gravity-sign.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;17.4: The first V2_01 window integrated for 1 s with the correct gravity and with its sign flipped. The ground truth and the correct integration overlap at this scale."><img src="figures/gravity-sign.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gravity-sign-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;17.4: The first V2_01 window integrated for 1 s with the correct gravity and with its sign flipped. The ground truth and the correct integration overlap at this scale.
@@ -1272,12 +1277,12 @@ Figure&nbsp;17.4: The first V2_01 window integrated for 1 s with the correct gra
 </section>
 <section id="sec-imu-stops" class="level2 page-columns page-full" data-number="17.11">
 <h2 data-number="17.11" class="anchored" data-anchor-id="sec-imu-stops"><span class="header-section-number">17.11</span> Where this stops</h2>
-<p>Every integration in this chapter starts from the ground-truth state and subtracts the ground-truth biases. That is the assumption that breaks first: without them, the horizontal 79.7 mrad/s of the gyroscope bias alone puts the position 1.02 m off after 2 s (median), and the tilt that <a href="../01-frames/index.html#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a> measured costs 5.1 cm after 1 s. A real system must estimate the biases and the attitude from another sensor, and must do it every fraction of a second. <a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 18</span></a> summarises the samples between two keyframes in a form whose bias can be corrected without integrating again (<a href="../19-preintegration/index.html#sec-preint-bias" class="quarto-xref"><span>Section 18.4</span></a>), which is what a visual-inertial back end needs. The constant bias is the next assumption to go: B1’s <span class="math inline">\(y\)</span> residual is a bias that the ground truth and a still IMU do not agree on, and this data cannot say why. The closest source read for this chapter is Woodman’s report <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;24)</span>, which measures strapdown drift on a stationary Xsens device over 500 recordings and attributes nearly all of it to an error in orientation; this chapter derives the <span class="math inline">\(t^3\)</span> term that a growing tilt adds, measures its slope on a flying vehicle, and separates the two biases by integrating the same windows three times.</p>
+<p>Every integration in this chapter starts from the ground-truth state and subtracts the ground-truth biases. That is the assumption that breaks first: without them, the horizontal 79.7 mrad/s of the gyroscope bias alone puts the position 1.02 m off after 2 s (median), and the tilt that <a href="../01-frames/index.html#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a> measured costs 5.1 cm after 1 s. A real system must estimate the biases and the attitude from another sensor, and must do it every fraction of a second. <a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 18</span></a> summarises the samples between two keyframes in a form whose bias can be corrected without integrating again (<a href="../19-preintegration/index.html#sec-preint-bias" class="quarto-xref"><span>Section 18.4</span></a>), which is what a visual-inertial back end needs. The constant bias is the next assumption to go: B1’s <span class="math inline">\(y\)</span> residual is a bias that the ground truth and a still IMU do not agree on, and this data cannot say why. The closest source read for this chapter is Woodman’s report <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;24</span>, which measures strapdown drift on a stationary Xsens device over 500 recordings and attributes nearly all of it to an error in orientation; this chapter derives the <span class="math inline">\(t^3\)</span> term that a growing tilt adds, measures its slope on a flying vehicle, and separates the two biases by integrating the same windows three times.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="exercises" class="level2 page-columns page-full" data-number="17.12">
 <h2 data-number="17.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">17.12</span> Exercises</h2>
 <ol type="1">
-<li>Before computing it: a gyroscope with the EuRoC white-noise density is integrated for 60 s with no bias. What is the standard deviation of the heading error, in degrees? Use Woodman’s angle random walk <span class="citation" data-cites="woodman2007inertial">(<a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">Woodman 2007</a>, pdf p.&nbsp;11)</span> and <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>17.2</span></a></li>
+<li>Before computing it: a gyroscope with the EuRoC white-noise density is integrated for 60 s with no bias. What is the standard deviation of the heading error, in degrees? Use Woodman’s angle random walk <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[106]</a>, pdf p.&nbsp;11</span> and <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>17.2</span></a></li>
 <li>Predict the <span class="math inline">\(\tau\)</span> at which a record of 12 hours at 100 Hz would let you read a random walk of <span class="math inline">\(K\)</span> = 1.9393e-05 rad/s²/√Hz, and how many clusters you would have there. Then simulate it with <code>imu.allan_deviation</code></li>
 <li>Repeat B1 with the ground-truth rotation rate subtracted. Which windows still fail, and what single test would tell a temperature effect from a ground-truth bias that is wrong on the ground?</li>
 <li>Derive the position error from a constant vertical gyroscope bias <span class="math inline">\(b_z\)</span> on a vehicle moving at constant speed <span class="math inline">\(v\)</span>, and compare its size with <a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>17.6</span></a> for the EuRoC biases at <span class="math inline">\(v\)</span> = 1 m/s</li>
@@ -1286,21 +1291,53 @@ Figure&nbsp;17.4: The first V2_01 window integrated for 1 s with the correct gra
 
 
 <div class="no-row-height column-margin column-container"><div id="ref-woodman2007inertial" class="csl-entry" role="listitem">
-Woodman, Oliver J. 2007. <em>An Introduction to Inertial Navigation</em>. UCAM-CL-TR-696. University of Cambridge, Computer Laboratory. <a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf">https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf</a>.
+<div class="csl-left-margin">[106] </div><div class="csl-right-inline">O. J. Woodman, <span>‘An introduction to inertial navigation’</span>, University of Cambridge, Computer Laboratory, UCAM-CL-TR-696, 2007. Available: <a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf">https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf</a></div>
 </div></div>
 </section>
 
 </main> <!-- /main -->
-<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="cb-progress" aria-hidden="true"></div>
+<a class="cb-top" href="#" aria-label="Back to top" title="Back to top">↑</a>
 <script>
-(() => {
-  const b = document.getElementById('to-top');
-  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
-  addEventListener('scroll', sync, { passive: true }); sync();
-  b.addEventListener('click', () => {
-    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+(function () {
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
   });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var progress = document.querySelector(".cb-progress");
+  var top = document.querySelector(".cb-top");
+  var main = document.querySelector("main");
+  var pending = false;
+  function update() {
+    pending = false;
+    var height = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0;
+    progress.style.transform = "scaleX(" + ratio + ")";
+    progress.classList.toggle("cb-hidden", !main || height < window.innerHeight * 0.5);
+    top.classList.toggle("cb-visible", window.scrollY > window.innerHeight * 1.5);
+  }
+  window.addEventListener("scroll", function () { if (!pending) { pending = true; window.requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener("resize", update);
+  top.addEventListener("click", function (event) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    var title = document.querySelector("main h1");
+    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+  });
+  update();
 })();
 </script>
 <script type="ojs-module-contents">
@@ -1436,6 +1473,24 @@ window._ojs.runtime.interpretFromScriptTags();
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -1450,6 +1505,12 @@ window._ojs.runtime.interpretFromScriptTags();
           if (link.dataset.originalHref !== undefined) {
             link.href = link.dataset.originalHref;
           }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
           if (!link.classList.contains('no-external-icon')) {
           }
         }
@@ -1858,12 +1919,44 @@ window._ojs.runtime.interpretFromScriptTags();
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
 </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 

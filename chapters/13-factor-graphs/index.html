@@ -65,6 +65,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 div.csl-bib-body { }
 div.csl-entry {
   clear: both;
+  margin-bottom: 0em;
 }
 .hanging-indent div.csl-entry {
   margin-left:2em;
@@ -99,14 +100,17 @@ div.csl-indent {
 <script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-78369201e7d3f35a11dbb9e2b4b8d65d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -171,7 +175,8 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
 </head>
 
 <body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
@@ -675,7 +680,7 @@ window.Quarto = {
   <li><a href="#sec-graph-stops" id="toc-sec-graph-stops" class="nav-link" data-scroll-target="#sec-graph-stops"><span class="header-section-number">13.10</span> Where this stops</a></li>
   <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">13.11</span> Exercises</a></li>
   </ul>
-<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
@@ -735,12 +740,12 @@ window.Quarto = {
 <p><a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a> solved a pose graph in one batch: build <span class="math inline">\(J\)</span>, form <span class="math inline">\(H = J^\top J\)</span>, factor it, step, repeat. It left the factorisation to SuperLU and its column ordering. Here the factorisation is done on the graph. The order in which unknowns are eliminated decides how much memory and time the factor needs, marginalising unknowns is the same operation stopped halfway, and an incremental solver keeps the factor from one measurement to the next because a new measurement changes only a small part of it. Each of these is measured on KITTI 00 and on four public pose-graph benchmarks, with GTSAM 4.2 and SE-Sync’s certified optima as the independent answers. The code is <code>slamkit/graph.py</code>, built on <code>slamkit/opt.py</code> from <a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a>.</p>
 <section id="sec-graph-picture" class="level2 page-columns page-full" data-number="13.1">
 <h2 data-number="13.1" class="anchored" data-anchor-id="sec-graph-picture"><span class="header-section-number">13.1</span> The factor graph is a picture of the MAP problem</h2>
-<p>A factor graph has two kinds of node: variables (the unknown poses and landmarks) and factors (one per measurement or prior), with an edge between a factor and every variable its measurement depends on. It is a picture of a factorisation of the posterior <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;38)</span>:</p>
+<p>A factor graph has two kinds of node: variables (the unknown poses and landmarks) and factors (one per measurement or prior), with an edge between a factor and every variable its measurement depends on. It is a picture of a factorisation of the posterior <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;38</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-graph-map"><span class="math display">\[
 p(X \mid Z) \propto \prod_i \phi_i(X_i), \qquad
 X^\star = \arg\min_X \sum_i \tfrac12 \lVert L_i\, r_i(X_i) \rVert^2 ,
 \tag{13.1}\]</span></span></p>
-<p>where <span class="math inline">\(X_i\)</span> is the set of variables factor <span class="math inline">\(i\)</span> touches, <span class="math inline">\(r_i\)</span> its residual and <span class="math inline">\(L_i^\top L_i = \Sigma_i^{-1}\)</span> its information, as in <a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a>. The graph carries no numbers. It says which unknowns appear together in a term, and that is all the structure the sparse solver uses. Each factor contributes one block row to <span class="math inline">\(J\)</span>, with non-zero blocks only in the columns of its own variables <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;52)</span>, so <span class="math inline">\(H = J^\top J\)</span> has a non-zero block <span class="math inline">\((a, b)\)</span> exactly when some factor touches both <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span>. The graph of <span class="math inline">\(H\)</span> is the factor graph with every factor replaced by a clique on its variables <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;53)</span>. For a pose graph, where every factor joins two poses, the two graphs are the same.</p>
+<p>where <span class="math inline">\(X_i\)</span> is the set of variables factor <span class="math inline">\(i\)</span> touches, <span class="math inline">\(r_i\)</span> its residual and <span class="math inline">\(L_i^\top L_i = \Sigma_i^{-1}\)</span> its information, as in <a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a>. The graph carries no numbers. It says which unknowns appear together in a term, and that is all the structure the sparse solver uses. Each factor contributes one block row to <span class="math inline">\(J\)</span>, with non-zero blocks only in the columns of its own variables <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;52</span>, so <span class="math inline">\(H = J^\top J\)</span> has a non-zero block <span class="math inline">\((a, b)\)</span> exactly when some factor touches both <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span>. The graph of <span class="math inline">\(H\)</span> is the factor graph with every factor replaced by a clique on its variables <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;53</span>. For a pose graph, where every factor joins two poses, the two graphs are the same.</p>
 <div class="no-row-height column-margin column-container"></div><div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div id="fig-graph-mermaid" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -791,9 +796,9 @@ r_{ij} &amp;= \operatorname{Log}\!\left(Z_{ij}^{-1}\, T_i^{-1} T_j\right), \\
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    Jinv <span class="op">=</span> G.jr_inv(r) <span class="cf">if</span> exact <span class="cf">else</span> np.eye(G.dim)</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r, <span class="op">-</span>Jinv <span class="op">@</span> G.Ad(G.inv(Tj) <span class="op">@</span> Ti), Jinv</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>The same function serves SE(3), with <code>slamkit.lie</code> from <a href="../03-lie-groups/index.html" class="quarto-xref"><span>Chapter 3</span></a>, and SE(2), which <code>slamkit/graph.py</code> adds because two of the benchmarks are planar. With tangent <span class="math inline">\(\xi = (\rho_x, \rho_y, \theta)\)</span>, <span class="math inline">\(a = \sin\theta/\theta\)</span> and <span class="math inline">\(b = (1-\cos\theta)/\theta\)</span>, SE(2) has <span class="citation" data-cites="sola2018micro">(<a href="../../references.html#ref-sola2018micro" role="doc-biblioref">Solà et al. 2018, 16</a>, eqs. 158 to 163)</span></p>
+<p>The same function serves SE(3), with <code>slamkit.lie</code> from <a href="../03-lie-groups/index.html" class="quarto-xref"><span>Chapter 3</span></a>, and SE(2), which <code>slamkit/graph.py</code> adds because two of the benchmarks are planar. With tangent <span class="math inline">\(\xi = (\rho_x, \rho_y, \theta)\)</span>, <span class="math inline">\(a = \sin\theta/\theta\)</span> and <span class="math inline">\(b = (1-\cos\theta)/\theta\)</span>, SE(2) has <span class="citation" data-cites="sola2018micro"><a href="../../references.html#ref-sola2018micro" role="doc-biblioref">[96, p. 16]</a>, eqs. 158 to 163</span></p>
 <div class="no-row-height column-margin column-container"><div id="ref-sola2018micro" class="csl-entry" role="listitem">
-Solà, Joan, Jeremie Deray, and Dinesh Atchuthan. 2018. <em>A Micro <span>L</span>ie Theory for State Estimation in Robotics</em>. <a href="https://arxiv.org/abs/1812.01537">https://arxiv.org/abs/1812.01537</a>.
+<div class="csl-left-margin">[96] </div><div class="csl-right-inline">J. Solà, J. Deray, and D. Atchuthan, <span>‘A micro <span>L</span>ie theory for state estimation in robotics’</span>. 2018. Available: <a href="https://arxiv.org/abs/1812.01537">https://arxiv.org/abs/1812.01537</a></div>
 </div></div><p><span id="eq-graph-expse2"><span class="math display">\[
 \operatorname{Exp}(\xi) = \begin{bmatrix} R(\theta) &amp; V(\theta)\rho \\ 0 &amp; 1\end{bmatrix},\qquad
 V(\theta) = \begin{bmatrix} a &amp; -b \\ b &amp; a\end{bmatrix},
@@ -811,7 +816,7 @@ a &amp; b &amp; \big(\rho_x(\theta - \sin\theta) - \rho_y(1 - \cos\theta)\big)/\
 <p>The unit tests in <code>tests/test_graph.py</code> check all three against numerical differentiation, and <a href="#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a> against finite differences on both groups.</p>
 <section id="information-matrices-and-the-g2o-format" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="information-matrices-and-the-g2o-format">Information matrices and the g2o format</h3>
-<p>The benchmarks come as g2o files: one line per vertex with an initial pose, one line per edge with the measured relative pose and the upper triangle of its information matrix <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf p.&nbsp;250)</span>. The course reads that matrix in its own SE(3) tangent order, (translation, rotation), so the file’s <span class="math inline">\(\Omega\)</span> is used as it stands. GTSAM orders its Pose3 tangent (rotation, translation) and its reader swaps the blocks to match. R1 compares <code>slamkit.graph.read_g2o</code> with <code>gtsam.readG2o</code> on every file; the poses and measurements agree to 1e-15 on sphere2500 and the information matrices to <span class="math inline">\(10^{-9}\)</span> relative. R1 still fails, on a wrong expectation: manhattan has no vertices, the check required GTSAM’s reader to return none, and it returns 3500, made by composing the odometry from the identity <span class="citation" data-cites="gtsam42between">(<a href="../../references.html#ref-gtsam42between" role="doc-biblioref">Dellaert and GTSAM contributors 2023b</a>, dataset.cpp lines 536 to 541)</span>. They equal <code>graph.odometry_chain</code>, with a largest difference of 0 (R1b, post hoc). The four files are the versions in the SE-Sync repository; the paper reports certified global optima for sphere2500 and parking-garage <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;24)</span>. Intel and manhattan (M3500) are planar, sphere2500 and parking-garage are SE(3).</p>
+<p>The benchmarks come as g2o files: one line per vertex with an initial pose, one line per edge with the measured relative pose and the upper triangle of its information matrix <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[46]</a>, pdf p.&nbsp;250</span>. The course reads that matrix in its own SE(3) tangent order, (translation, rotation), so the file’s <span class="math inline">\(\Omega\)</span> is used as it stands. GTSAM orders its Pose3 tangent (rotation, translation) and its reader swaps the blocks to match. R1 compares <code>slamkit.graph.read_g2o</code> with <code>gtsam.readG2o</code> on every file; the poses and measurements agree to 1e-15 on sphere2500 and the information matrices to <span class="math inline">\(10^{-9}\)</span> relative. R1 still fails, on a wrong expectation: manhattan has no vertices, the check required GTSAM’s reader to return none, and it returns 3500, made by composing the odometry from the identity <span class="citation" data-cites="gtsam42between"><a href="../../references.html#ref-gtsam42between" role="doc-biblioref">[25]</a>, dataset.cpp lines 536 to 541</span>. They equal <code>graph.odometry_chain</code>, with a largest difference of 0 (R1b, post hoc). The four files are the versions in the SE-Sync repository; the paper reports certified global optima for sphere2500 and parking-garage <span class="citation" data-cites="rosen2019sesync"><a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">[88]</a>, pdf p.&nbsp;24</span>. Intel and manhattan (M3500) are planar, sphere2500 and parking-garage are SE(3).</p>
 <div class="no-row-height column-margin column-container"></div><div id="tbl-graph-bench" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-graph-bench-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -890,23 +895,23 @@ Table&nbsp;13.1: The four g2o benchmarks solved by <code>opt.solve</code> (Leven
 <div id="fig-graph-benchmarks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-graph-benchmarks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/benchmarks.png" class="img-fluid figure-img">
+<a href="figures/benchmarks.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;13.2: The four benchmarks before (grey) and after (dark) Levenberg-Marquardt. Intel and manhattan are planar; sphere2500 is drawn in its x-z plane and parking-garage from above. All four converge from the file’s start, and on sphere2500 and parking-garage a local solve of SE-Sync’s objective from the answer reaches SE-Sync’s certified optimum (B2)."><img src="figures/benchmarks.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-graph-benchmarks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;13.2: The four benchmarks before (grey) and after (dark) Levenberg-Marquardt. Intel and manhattan are planar; sphere2500 is drawn in its x-z plane and parking-garage from above. All four converge from the file’s start, and on sphere2500 and parking-garage a local solve of SE-Sync’s objective from the answer reaches SE-Sync’s certified optimum (B2).
 </figcaption>
 </figure>
 </div>
-<p>A converged gradient says the answer is a stationary point, not that it is the global minimum. SE-Sync settles that: it solves a convex relaxation, certifies when the relaxation is tight, and published the optimal value of its own objective for sphere2500 and parking-garage <span class="citation" data-cites="rosen2019sesync">(<a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">Rosen et al. 2017</a>, pdf p.&nbsp;24, Table 1)</span>. Its objective weighs rotations by the chordal distance <span class="math inline">\(\lVert R_j - R_i \tilde R_{ij}\rVert_F^2\)</span> with isotropic weights taken from the file, so it is a different cost from ours with a nearby minimiser. B2 starts a local solve of SE-Sync’s objective, written in <code>graph.SyncProblem</code>, from slamkit’s answer. On sphere2500 it ends at 1687.01 against the published 1687, and on parking-garage at 1.26252 against 1.263. The poses move by up to 1.2 and 2.5 m on the way, because the two costs weigh rotation and translation differently. This does not prove that slamkit’s answer is the global minimum of its own cost, which is a different function. It shows that the answer lies in the basin of SE-Sync’s certified optimum: from a point in another basin the local solve would end above the published value.</p>
+<p>A converged gradient says the answer is a stationary point, not that it is the global minimum. SE-Sync settles that: it solves a convex relaxation, certifies when the relaxation is tight, and published the optimal value of its own objective for sphere2500 and parking-garage <span class="citation" data-cites="rosen2019sesync"><a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">[88]</a>, pdf p.&nbsp;24, Table 1</span>. Its objective weighs rotations by the chordal distance <span class="math inline">\(\lVert R_j - R_i \tilde R_{ij}\rVert_F^2\)</span> with isotropic weights taken from the file, so it is a different cost from ours with a nearby minimiser. B2 starts a local solve of SE-Sync’s objective, written in <code>graph.SyncProblem</code>, from slamkit’s answer. On sphere2500 it ends at 1687.01 against the published 1687, and on parking-garage at 1.26252 against 1.263. The poses move by up to 1.2 and 2.5 m on the way, because the two costs weigh rotation and translation differently. This does not prove that slamkit’s answer is the global minimum of its own cost, which is a different function. It shows that the answer lies in the basin of SE-Sync’s certified optimum: from a point in another basin the local solve would end above the published value.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-rosen2019sesync" class="csl-entry" role="listitem">
-Rosen, David M., Luca Carlone, Afonso S. Bandeira, and John J. Leonard. 2017. <em><span>SE-Sync</span>: A Certifiably Correct Algorithm for Synchronization over the Special <span>Euclidean</span> Group</em>.
+<div class="csl-left-margin">[88] </div><div class="csl-right-inline">D. M. Rosen, L. Carlone, A. S. Bandeira, and J. J. Leonard, <span>‘<span>SE-Sync</span>: A certifiably correct algorithm for synchronization over the special <span>Euclidean</span> group’</span>. 2017.</div>
 </div></div></section>
 <section id="what-gtsam-and-gao-leave-out-of-the-jacobian" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="what-gtsam-and-gao-leave-out-of-the-jacobian">What GTSAM and Gao leave out of the Jacobian</h3>
-<p>GTSAM 4.2’s <code>BetweenFactor</code> computes the residual exactly but linearises it as if <span class="math inline">\(J_r^{-1}(r) = I\)</span>, unless the library is built with <code>GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR</code> <span class="citation" data-cites="gtsam42between">(<a href="../../references.html#ref-gtsam42between" role="doc-biblioref">Dellaert and GTSAM contributors 2023b</a>, BetweenFactor.h lines 108 to 121)</span>. <a href="../05-batch-estimation/index.html#sec-gtsam" class="quarto-xref"><span>Section 5.7</span></a> measured the consequence on a KITTI graph; here it is on all four benchmarks. At a converged answer the residuals are not zero, so <span class="math inline">\(J_r^{-1}(r) \neq I\)</span> there, and Barfoot keeps the full Jacobian for exactly this reason <span class="citation" data-cites="barfoot2026state">(<a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">Barfoot 2026</a>, pdf p.&nbsp;433)</span>. Gao derives the same Jacobians with left perturbations, then approximates <span class="math inline">\(J_r^{-1}(e)\)</span> to first order and notes that setting it to <span class="math inline">\(I\)</span> loses accuracy because the residuals stay non-zero <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;247 to 248)</span>.</p>
+<p>GTSAM 4.2’s <code>BetweenFactor</code> computes the residual exactly but linearises it as if <span class="math inline">\(J_r^{-1}(r) = I\)</span>, unless the library is built with <code>GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR</code> <span class="citation" data-cites="gtsam42between"><a href="../../references.html#ref-gtsam42between" role="doc-biblioref">[25]</a>, BetweenFactor.h lines 108 to 121</span>. <a href="../05-batch-estimation/index.html#sec-gtsam" class="quarto-xref"><span>Section 5.7</span></a> measured the consequence on a KITTI graph; here it is on all four benchmarks. At a converged answer the residuals are not zero, so <span class="math inline">\(J_r^{-1}(r) \neq I\)</span> there, and Barfoot keeps the full Jacobian for exactly this reason <span class="citation" data-cites="barfoot2026state"><a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">[9]</a>, pdf p.&nbsp;433</span>. Gao derives the same Jacobians with left perturbations, then approximates <span class="math inline">\(J_r^{-1}(e)\)</span> to first order and notes that setting it to <span class="math inline">\(I\)</span> loses accuracy because the residuals stay non-zero <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[46]</a>, pdf pp.&nbsp;247 to 248</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
-Barfoot, Timothy D. 2026. <em>State Estimation for Robotics</em>. 2nd edn. Cambridge University Press.
-</div></div><p>B3 expected <code>graph.PoseGraph(..., exact=False)</code>, which drops the same term, to reach GTSAM’s Gauss-Newton answer from the same start. It does on KITTI 00 graph A, to 2e-06 m, but not on the benchmarks: on manhattan the two differ by 5e-03 m and on sphere2500 by 4e-04, and the check fails. Two tests found why. GTSAM’s optimizer stops as soon as an iteration raises the error, and from the exact optimum the approximate step always raises it, so GTSAM ran a single iteration. And on SE(2) GTSAM’s between residual is not Log: the Pose2 chart returns <span class="math inline">\((x, y, \theta)\)</span> of the error pose <span class="citation" data-cites="gtsam42pose2">(<a href="../../references.html#ref-gtsam42pose2" role="doc-biblioref">Dellaert and GTSAM contributors 2023a, Pose2.cpp</a> lines 111 to 121)</span>, so on intel and manhattan GTSAM minimises a different cost. For Pose3 the residual is Log. With GTSAM iterated one step at a time and slamkit given GTSAM’s Pose2 residual, the two fixed points agree within 5e-12 m on manhattan, 4e-13 on sphere2500 and 1e-12 m on KITTI 00 (B3b, post hoc).</p>
+<div class="csl-left-margin">[9] </div><div class="csl-right-inline">T. D. Barfoot, <em>State estimation for robotics</em>, 2nd edn. Cambridge University Press, 2026.</div>
+</div></div><p>B3 expected <code>graph.PoseGraph(..., exact=False)</code>, which drops the same term, to reach GTSAM’s Gauss-Newton answer from the same start. It does on KITTI 00 graph A, to 2e-06 m, but not on the benchmarks: on manhattan the two differ by 5e-03 m and on sphere2500 by 4e-04, and the check fails. Two tests found why. GTSAM’s optimizer stops as soon as an iteration raises the error, and from the exact optimum the approximate step always raises it, so GTSAM ran a single iteration. And on SE(2) GTSAM’s between residual is not Log: the Pose2 chart returns <span class="math inline">\((x, y, \theta)\)</span> of the error pose <span class="citation" data-cites="gtsam42pose2"><a href="../../references.html#ref-gtsam42pose2" role="doc-biblioref">[23, p. Pose2.cpp]</a> lines 111 to 121</span>, so on intel and manhattan GTSAM minimises a different cost. For Pose3 the residual is Log. With GTSAM iterated one step at a time and slamkit given GTSAM’s Pose2 residual, the two fixed points agree within 5e-12 m on manhattan, 4e-13 on sphere2500 and 1e-12 m on KITTI 00 (B3b, post hoc).</p>
 <p>GTSAM’s answer is therefore not the optimum of the cost in <a href="#eq-graph-map" class="quarto-xref">Equation&nbsp;<span>13.1</span></a>. It lies 9.7e-03 from it on sphere2500 and 1.6e-03 m on parking-garage, where the dropped <span class="math inline">\(J_r^{-1}\)</span> is the only difference, and the cost there is higher by 4.2e-02 and 2.5e-07. On intel and manhattan, where the residual differs as well, the distance is 1.0e-03 m and 8.9e-03 m. The difference grows with the residuals, so it matters most on an inconsistent graph, which is also where a robust kernel is at work. A comparison with GTSAM on planar data therefore has to give both sides the same residual before it compares their answers, as B3b does.</p>
 </section>
 </section>
@@ -917,7 +922,7 @@ Barfoot, Timothy D. 2026. <em>State Estimation for Robotics</em>. 2nd edn. Cambr
 <div id="fig-graph-gauge" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-graph-gauge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/gauge.png" class="img-fluid figure-img">
+<a href="figures/gauge.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;13.3: Singular values of J, smallest first, relative to the largest, with no pose held. The SE(3) graph has six at rounding level and the SE(2) graph three: one per degree of freedom of a rigid motion of the whole map. Every value above the gap is a direction some measurement constrains."><img src="figures/gauge.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-graph-gauge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;13.3: Singular values of <span class="math inline">\(J\)</span>, smallest first, relative to the largest, with no pose held. The SE(3) graph has six at rounding level and the SE(2) graph three: one per degree of freedom of a rigid motion of the whole map. Every value above the gap is a direction some measurement constrains.
@@ -938,7 +943,7 @@ R_{vS} = R_{vv}^{-\top} H_{vS}, \\
 H_{SS} &amp;\leftarrow H_{SS} - H_{Sv} H_{vv}^{-1} H_{vS}.
 \end{aligned}
 \tag{13.6}\]</span></span></p>
-<p>The row of the factor that belongs to <span class="math inline">\(v\)</span> has non-zero blocks exactly at <span class="math inline">\(S\)</span>, and the update couples every pair in <span class="math inline">\(S\)</span>. In graph terms, eliminating <span class="math inline">\(v\)</span> removes it and joins its remaining neighbours into a clique; in probability terms it turns the factors on <span class="math inline">\(v\)</span> into a conditional <span class="math inline">\(p(x_v \mid x_S)\)</span> and one new factor on <span class="math inline">\(S\)</span> <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;56 to 57)</span>. The new edges are the fill-in <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf pp.&nbsp;56 to 57)</span>. The answer does not depend on the order; the fill does <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;54)</span>.</p>
+<p>The row of the factor that belongs to <span class="math inline">\(v\)</span> has non-zero blocks exactly at <span class="math inline">\(S\)</span>, and the update couples every pair in <span class="math inline">\(S\)</span>. In graph terms, eliminating <span class="math inline">\(v\)</span> removes it and joins its remaining neighbours into a clique; in probability terms it turns the factors on <span class="math inline">\(v\)</span> into a conditional <span class="math inline">\(p(x_v \mid x_S)\)</span> and one new factor on <span class="math inline">\(S\)</span> <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;56 to 57</span>. The new edges are the fill-in <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf pp.&nbsp;56 to 57</span>. The answer does not depend on the order; the fill does <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;54</span>.</p>
 <div class="no-row-height column-margin column-container"></div><section id="sec-graph-hand-elim" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-graph-hand-elim">Four poses by hand</h3>
 <p>Take four poses on a line, scalar positions <span class="math inline">\(x_0, \dots, x_3\)</span>, with a prior on <span class="math inline">\(x_0\)</span>, odometry between consecutive poses and one loop closure from <span class="math inline">\(x_3\)</span> back to <span class="math inline">\(x_1\)</span>, every factor with unit information. An odometry factor <span class="math inline">\(x_j - x_i - z\)</span> adds <span class="math inline">\(\begin{bmatrix}1 &amp; -1\\ -1 &amp; 1\end{bmatrix}\)</span> to the rows and columns of <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span>, and the prior adds 1 at <span class="math inline">\((0, 0)\)</span>, so</p>
@@ -978,7 +983,7 @@ H = \begin{bmatrix} 2 &amp; -1 &amp; 0 &amp; 0 \\ -1 &amp; 3 &amp; -1 &amp; -1 \
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        gone <span class="op">|=</span> <span class="dv">1</span> <span class="op">&lt;&lt;</span> v</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">sum</span>(sep), sep</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>Finding the order with the least fill is NP-hard <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;54)</span>, so solvers use heuristics. The oldest is minimum degree: eliminate next the unknown with the fewest remaining neighbours, since it creates the smallest clique. Multiple minimum degree and approximate minimum degree (AMD) make it fast on large graphs, and nested dissection cuts the graph along small separators and eliminates the separators last <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf pp.&nbsp;57 to 59)</span>. On planar graphs nested dissection is provably good, <span class="math inline">\(O(n^{1.5})\)</span> <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf p.&nbsp;64)</span>, and in the comparison Dellaert and Kaess report, COLAMD (column approximate minimum degree) and METIS did best on SLAM problems <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf p.&nbsp;66)</span>. Ordering whole pose blocks instead of scalars gains about a factor of two <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf pp.&nbsp;61 to 63)</span>; every order in this chapter is on blocks.</p>
+<p>Finding the order with the least fill is NP-hard <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;54</span>, so solvers use heuristics. The oldest is minimum degree: eliminate next the unknown with the fewest remaining neighbours, since it creates the smallest clique. Multiple minimum degree and approximate minimum degree (AMD) make it fast on large graphs, and nested dissection cuts the graph along small separators and eliminates the separators last <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf pp.&nbsp;57 to 59</span>. On planar graphs nested dissection is provably good, <span class="math inline">\(O(n^{1.5})\)</span> <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf p.&nbsp;64</span>, and in the comparison Dellaert and Kaess report, COLAMD (column approximate minimum degree) and METIS did best on SLAM problems <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf p.&nbsp;66</span>. Ordering whole pose blocks instead of scalars gains about a factor of two <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf pp.&nbsp;61 to 63</span>; every order in this chapter is on blocks.</p>
 <div class="no-row-height column-margin column-container"></div><p><code>graph.min_degree_order</code> is the plain greedy rule with exact degrees. With <code>largest=True</code> it picks the pose with the most neighbours first, a deliberately bad order:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -1100,7 +1105,7 @@ Table&nbsp;13.2: Off-diagonal blocks of the Cholesky factor of <span class="math
 <div id="fig-graph-fillin" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-graph-fillin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/fillin.png" class="img-fluid figure-img">
+<a href="figures/fillin.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;13.4: The intel information matrix and its factor in five orders. Top left: H in pose order. Then the factor L in pose order, maximum degree and a random order (top), COLAMD and minimum degree (bottom), each drawn in its own elimination order. A black dot is a non-zero 3×3 block. The pose-order factor fills the band between each loop closure and the diagonal, maximum degree fills most of the triangle, and the good orders keep a few thin columns."><img src="figures/fillin.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-graph-fillin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;13.4: The intel information matrix and its factor in five orders. Top left: <span class="math inline">\(H\)</span> in pose order. Then the factor <span class="math inline">\(L\)</span> in pose order, maximum degree and a random order (top), COLAMD and minimum degree (bottom), each drawn in its own elimination order. A black dot is a non-zero 3×3 block. The pose-order factor fills the band between each loop closure and the diagonal, maximum degree fills most of the triangle, and the good orders keep a few thin columns.
@@ -1183,7 +1188,7 @@ Figure&nbsp;13.4: The intel information matrix and its factor in five orders. To
 <p><span id="eq-graph-schur"><span class="math display">\[
 H' = H_{kk} - H_{kd} H_{dd}^{-1} H_{dk}, \qquad b' = b_k - H_{kd} H_{dd}^{-1} b_d .
 \tag{13.7}\]</span></span></p>
-<p><span class="math inline">\(H'\)</span> is the information of the marginal <span class="math inline">\(p(x_k)\)</span>, exactly for a linear Gaussian <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf pp.&nbsp;73 to 74)</span>; for a nonlinear problem it inherits the linearisation and holds to first order around the linearisation point. M1 tests the “exactly”: on KITTI 00 graph A at its solution, <span class="math inline">\(H'^{-1}\)</span> equals the corresponding block of the dense <span class="math inline">\(H^{-1}\)</span> to the rounding the condition number allows, for both marginalisations below.</p>
+<p><span class="math inline">\(H'\)</span> is the information of the marginal <span class="math inline">\(p(x_k)\)</span>, exactly for a linear Gaussian <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf pp.&nbsp;73 to 74</span>; for a nonlinear problem it inherits the linearisation and holds to first order around the linearisation point. M1 tests the “exactly”: on KITTI 00 graph A at its solution, <span class="math inline">\(H'^{-1}\)</span> equals the corresponding block of the dense <span class="math inline">\(H^{-1}\)</span> to the rounding the condition number allows, for both marginalisations below.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>slamkit/graph.py</strong></pre>
@@ -1199,11 +1204,11 @@ H' = H_{kk} - H_{kd} H_{dd}^{-1} H_{dk}, \qquad b' = b_k - H_{kd} H_{dd}^{-1} b_
 <span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">0.5</span> <span class="op">*</span> (Hk <span class="op">+</span> Hk.T), bk, keep</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The cost is sparsity. Marginalising is eliminating, so the fill follows the elimination rule applied to all of <span class="math inline">\(d\)</span>: two kept poses become coupled if they already shared a factor, or if a path joins them through marginalised poses only. Each connected piece of the marginalised part therefore turns its kept neighbours into one clique. That predicts the pattern of <span class="math inline">\(H'\)</span> before any number is computed, and M2 checks the prediction block for block.</p>
-<p>Which poses are dropped decides how much fills. Keeping the last 100 keyframes of KITTI 00, a sliding window, marginalises one long connected stretch of the past; its kept neighbours are the oldest kept pose and every kept pose with a loop closure into the past, and they become one clique. On KITTI 00 few loop closures reach into the last 100 keyframes, so the window had 99 off-diagonal blocks and has 100 afterwards (2.0 % of dense). A route that kept revisiting old places from inside the window would make that clique large. Keeping every 10th keyframe instead (45 kept) marginalises short runs of nine; a run joins only its two kept ends, so the chain stays a chain, and fill appears only where loop closures reach: 0 blocks before, 64 after (6.5 %). On manhattan, keeping the last 500 poses turns 780 blocks into 830 (0.7 %). The window already holds most of its own loops, and only the few kept poses with a factor into the dropped past are joined. What decides the fill is how many kept poses touch the marginalised part, not how many poses are marginalised. Gao describes the same effect for a keyframe window: marginalising an old keyframe couples the landmarks and keyframes it was linked to <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;244 to 245)</span>.</p>
+<p>Which poses are dropped decides how much fills. Keeping the last 100 keyframes of KITTI 00, a sliding window, marginalises one long connected stretch of the past; its kept neighbours are the oldest kept pose and every kept pose with a loop closure into the past, and they become one clique. On KITTI 00 few loop closures reach into the last 100 keyframes, so the window had 99 off-diagonal blocks and has 100 afterwards (2.0 % of dense). A route that kept revisiting old places from inside the window would make that clique large. Keeping every 10th keyframe instead (45 kept) marginalises short runs of nine; a run joins only its two kept ends, so the chain stays a chain, and fill appears only where loop closures reach: 0 blocks before, 64 after (6.5 %). On manhattan, keeping the last 500 poses turns 780 blocks into 830 (0.7 %). The window already holds most of its own loops, and only the few kept poses with a factor into the dropped past are joined. What decides the fill is how many kept poses touch the marginalised part, not how many poses are marginalised. Gao describes the same effect for a keyframe window: marginalising an old keyframe couples the landmarks and keyframes it was linked to <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[46]</a>, pdf pp.&nbsp;244 to 245</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-graph-schur" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-graph-schur-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/schur.png" class="img-fluid figure-img">
+<a href="figures/schur.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;13.5: The information matrix of the kept poses after marginalising the rest; a black dot is a non-zero block. Left: KITTI 00, the last 100 keyframes kept. Middle: every 10th KITTI 00 keyframe kept; the chain survives, with fill only where loop closures reach. Right: the last 500 poses of manhattan, with the window’s own loops and a small clique where it touched the past."><img src="figures/schur.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-graph-schur-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;13.5: The information matrix of the kept poses after marginalising the rest; a black dot is a non-zero block. Left: KITTI 00, the last 100 keyframes kept. Middle: every 10th KITTI 00 keyframe kept; the chain survives, with fill only where loop closures reach. Right: the last 500 poses of manhattan, with the window’s own loops and a small clique where it touched the past.
@@ -1213,10 +1218,10 @@ Figure&nbsp;13.5: The information matrix of the kept poses after marginalising t
 </section>
 <section id="sec-graph-isam2" class="level2 page-columns page-full" data-number="13.6">
 <h2 data-number="13.6" class="anchored" data-anchor-id="sec-graph-isam2"><span class="header-section-number">13.6</span> iSAM2 and the Bayes tree</h2>
-<p>Eliminating a factor graph in some order turns it into a Bayes net, one conditional <span class="math inline">\(p(x_v \mid x_{S_v})\)</span> per variable <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;61)</span>. Because the graph after elimination is chordal, the conditionals group into cliques that form a tree, the Bayes tree, with the last-eliminated variables in the root <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;62 to 63)</span>. Back substitution runs from the root down. A new factor on some variables changes only the cliques that contain them and the path from those cliques to the root; the rest of the tree, and the work stored in it, stays valid <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;64)</span>.</p>
+<p>Eliminating a factor graph in some order turns it into a Bayes net, one conditional <span class="math inline">\(p(x_v \mid x_{S_v})\)</span> per variable <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;61</span>. Because the graph after elimination is chordal, the conditionals group into cliques that form a tree, the Bayes tree, with the last-eliminated variables in the root <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;62 to 63</span>. Back substitution runs from the root down. A new factor on some variables changes only the cliques that contain them and the path from those cliques to the root; the rest of the tree, and the work stored in it, stays valid <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;64</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
-Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
-</div></div><p>iSAM2 builds on that <span class="citation" data-cites="kaess2012isam2">(<a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">Kaess et al. 2012</a>)</span>. On each update it removes the affected top of the tree, turns it back into factors, adds the new ones, re-eliminates them with a constrained COLAMD that puts the newest variables last (so the next update touches a small top), and re-attaches the untouched subtrees <span class="citation" data-cites="kaess2012isam2">(<a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">Kaess et al. 2012</a>, pdf pp.&nbsp;8–10)</span>. It relinearises a variable only when its accumulated step exceeds a threshold <span class="math inline">\(\beta\)</span> (fluid relinearisation), and updates the estimate only where the change passed down from the root exceeds a threshold <span class="math inline">\(\alpha\)</span> (partial back substitution) <span class="citation" data-cites="kaess2012isam2 carlone2026handbook">(<a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">Kaess et al. 2012</a>, pdf pp.&nbsp;9 to 10; <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;66 to 67)</span>. During exploration without loop closures an update costs a constant amount; a loop closure reaches deep into the tree and costs more <span class="citation" data-cites="kaess2012isam2">(<a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">Kaess et al. 2012</a>, pdf p.&nbsp;11)</span>.</p>
+<div class="csl-left-margin">[19] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
+</div></div><p>iSAM2 builds on that <span class="citation" data-cites="kaess2012isam2"><a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">[65]</a></span>. On each update it removes the affected top of the tree, turns it back into factors, adds the new ones, re-eliminates them with a constrained COLAMD that puts the newest variables last (so the next update touches a small top), and re-attaches the untouched subtrees <span class="citation" data-cites="kaess2012isam2"><a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">[65]</a>, pdf pp.&nbsp;8–10</span>. It relinearises a variable only when its accumulated step exceeds a threshold <span class="math inline">\(\beta\)</span> (fluid relinearisation), and updates the estimate only where the change passed down from the root exceeds a threshold <span class="math inline">\(\alpha\)</span> (partial back substitution) <span class="citation" data-cites="kaess2012isam2 carlone2026handbook"><a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">[65]</a>, pdf pp.&nbsp;9 to 10, <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;66 to 67</span>. During exploration without loop closures an update costs a constant amount; a loop closure reaches deep into the tree and costs more <span class="citation" data-cites="kaess2012isam2"><a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">[65]</a>, pdf p.&nbsp;11</span>.</p>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div id="fig-graph-isam2-update" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1259,7 +1264,7 @@ Figure&nbsp;13.6: One iSAM2 update. Only the cliques that hold a variable of a n
 <div id="fig-graph-isam2" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-graph-isam2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/isam2.png" class="img-fluid figure-img">
+<a href="figures/isam2.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;13.7: Left: time of each iSAM2 update on KITTI 00 graph B against the step, dots without a loop closure and crosses with one, a batch Levenberg-Marquardt solve of the graph so far (squares), and one linearise and eliminate of the graph so far (triangles, dashed). The iSAM2 time stays flat while the batch work grows with the graph; the squares bend where Levenberg-Marquardt spends its time rejecting steps. Right: the number of variables iSAM2 re-eliminated in each step; a loop closure re-eliminates the stretch from the revisited place to the present."><img src="figures/isam2.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-graph-isam2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;13.7: Left: time of each iSAM2 update on KITTI 00 graph B against the step, dots without a loop closure and crosses with one, a batch Levenberg-Marquardt solve of the graph so far (squares), and one linearise and eliminate of the graph so far (triangles, dashed). The iSAM2 time stays flat while the batch work grows with the graph; the squares bend where Levenberg-Marquardt spends its time rejecting steps. Right: the number of variables iSAM2 re-eliminated in each step; a loop closure re-eliminates the stretch from the revisited place to the present.
@@ -1270,9 +1275,9 @@ Figure&nbsp;13.7: Left: time of each iSAM2 update on KITTI 00 graph B against th
 </section>
 <section id="sec-graph-fixedlag" class="level2 page-columns page-full" data-number="13.7">
 <h2 data-number="13.7" class="anchored" data-anchor-id="sec-graph-fixedlag"><span class="header-section-number">13.7</span> Fixed-lag smoothing and what it loses</h2>
-<p>A fixed-lag smoother keeps the poses of the last <span class="math inline">\(\ell\)</span> steps and marginalises older ones with <a href="#eq-graph-schur" class="quarto-xref">Equation&nbsp;<span>13.7</span></a>. The Kalman filter is the case <span class="math inline">\(\ell = 1\)</span>, and simply dropping the oldest pose instead of marginalising it would lose what the earlier measurements said about the poses still in the window <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf pp.&nbsp;74 to 76)</span>. The bound on the window is a bound on the work per step. Gao calls the same idea a sliding window and concludes that it suits odometry rather than large-scale mapping <span class="citation" data-cites="gao2021slam">(<a href="../../references.html#ref-gao2021slam" role="doc-biblioref">Gao and Zhang 2021</a>, pdf pp.&nbsp;242, 246)</span>. The lab measures why.</p>
+<p>A fixed-lag smoother keeps the poses of the last <span class="math inline">\(\ell\)</span> steps and marginalises older ones with <a href="#eq-graph-schur" class="quarto-xref">Equation&nbsp;<span>13.7</span></a>. The Kalman filter is the case <span class="math inline">\(\ell = 1\)</span>, and simply dropping the oldest pose instead of marginalising it would lose what the earlier measurements said about the poses still in the window <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf pp.&nbsp;74 to 76</span>. The bound on the window is a bound on the work per step. Gao calls the same idea a sliding window and concludes that it suits odometry rather than large-scale mapping <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[46]</a>, pdf pp.&nbsp;242, 246</span>. The lab measures why.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
-Gao, Xiang, and Tao Zhang. 2021. <em>Introduction to Visual <span>SLAM</span>: From Theory to Practice</em>. Springer Nature Singapore.
+<div class="csl-left-margin">[46] </div><div class="csl-right-inline">X. Gao and T. Zhang, <em>Introduction to visual <span>SLAM</span>: From theory to practice</em>. Springer Nature Singapore, 2021.</div>
 </div></div><p>A loop closure to a pose that has left the window has nothing to attach to: the old pose is gone, folded into a prior on the window. GTSAM’s <code>IncrementalFixedLagSmoother</code> with a lag of 100 frames runs on graph B with every factor whose older pose is still in the window; a loop closure that reaches further back is dropped. Before the first loop closure, at frame 1558, the smoother and the full iSAM2 agree: the newest pose differs by 0 m and its covariance by 0 relative (F1). Marginalising loses nothing while there is nothing to come back to.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -1334,7 +1339,7 @@ Table&nbsp;13.3: Position error on KITTI 00 graph B against the ground truth the
 <div id="fig-graph-fixedlag" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-graph-fixedlag-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/fixedlag.png" class="img-fluid figure-img">
+<a href="figures/fixedlag.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;13.8: Left: online position error of the newest pose on graph B; grey lines mark loop closures. Right: position σ of the newest pose. The 100-frame window cannot use any loop closure and coincides with dead reckoning, its σ growing without bound; the full smoother’s drops whenever a loop closes."><img src="figures/fixedlag.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-graph-fixedlag-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;13.8: Left: online position error of the newest pose on graph B; grey lines mark loop closures. Right: position σ of the newest pose. The 100-frame window cannot use any loop closure and coincides with dead reckoning, its σ growing without bound; the full smoother’s drops whenever a loop closes.
@@ -1467,7 +1472,7 @@ Table&nbsp;13.4: Checks of the chapter 13 lab. The outcome column is that of the
 <tr class="even">
 <td>I2</td>
 <td>log-log slope of step time</td>
-<td>complexity <span class="citation" data-cites="kaess2012isam2">(<a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">Kaess et al. 2012</a>, pdf p.&nbsp;11)</span></td>
+<td>complexity <span class="citation" data-cites="kaess2012isam2"><a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">[65]</a>, pdf p.&nbsp;11</span></td>
 <td>iSAM2 <span class="math inline">\(\le 0.3\)</span>, batch LM <span class="math inline">\(\ge 0.7\)</span></td>
 <td>fail</td>
 </tr>
@@ -1502,7 +1507,7 @@ Table&nbsp;13.4: Checks of the chapter 13 lab. The outcome column is that of the
 </tbody>
 </table>
 <div class="no-row-height column-margin column-container"><div id="ref-kaess2012isam2" class="csl-entry" role="listitem">
-Kaess, Michael, Hordur Johannsson, Richard Roberts, Viorela Ila, John J. Leonard, and Frank Dellaert. 2012. <span>‘<span class="nocase">iSAM2</span>: Incremental Smoothing and Mapping Using the <span>Bayes</span> Tree’</span>. <em>The International Journal of Robotics Research</em> 31 (2): 216–35. <a href="https://doi.org/10.1177/0278364911430419">https://doi.org/10.1177/0278364911430419</a>.
+<div class="csl-left-margin">[65] </div><div class="csl-right-inline">M. Kaess, H. Johannsson, R. Roberts, V. Ila, J. J. Leonard, and F. Dellaert, <span>‘<span class="nocase">iSAM2</span>: Incremental smoothing and mapping using the <span>Bayes</span> tree’</span>, <em>The International Journal of Robotics Research</em>, vol. 31, no. 2, pp. 216–235, 2012, doi: <a href="https://doi.org/10.1177/0278364911430419">10.1177/0278364911430419</a>.</div>
 </div></div></div>
 </figure>
 </div>
@@ -1511,21 +1516,21 @@ Kaess, Michael, Hordur Johannsson, Richard Roberts, Viorela Ila, John J. Leonard
 <section id="sec-graph-disagree" class="level2 page-columns page-full" data-number="13.9">
 <h2 data-number="13.9" class="anchored" data-anchor-id="sec-graph-disagree"><span class="header-section-number">13.9</span> When your numbers disagree</h2>
 <p>Three checks of this lab failed, and none of the failures was a bug in slamkit or GTSAM. Each time the first question was whether the two sides of the check measure the same quantity, and the smallest test answered it by printing one intermediate that the check had folded into a single number. The entries are from <code>ledger.md</code>.</p>
-<p>A reader comparison fails while every number it compares agrees. R1 failed on manhattan with measurements, keys and information matrices agreeing to 3e-18. Print the size of each container the two readers return, separately: the factor counts matched and the vertex counts did not, 0 against 3500. GTSAM’s reader composes vertices from the odometry when a file has none <span class="citation" data-cites="gtsam42between">(<a href="../../references.html#ref-gtsam42between" role="doc-biblioref">Dellaert and GTSAM contributors 2023b</a>, dataset.cpp lines 536 to 541)</span>, so the expectation was wrong. The fix is a check of what the library does (R1b: its vertices equal <code>graph.odometry_chain</code> within 0), not a change to either reader.</p>
+<p>A reader comparison fails while every number it compares agrees. R1 failed on manhattan with measurements, keys and information matrices agreeing to 3e-18. Print the size of each container the two readers return, separately: the factor counts matched and the vertex counts did not, 0 against 3500. GTSAM’s reader composes vertices from the odometry when a file has none <span class="citation" data-cites="gtsam42between"><a href="../../references.html#ref-gtsam42between" role="doc-biblioref">[25]</a>, dataset.cpp lines 536 to 541</span>, so the expectation was wrong. The fix is a check of what the library does (R1b: its vertices equal <code>graph.odometry_chain</code> within 0), not a change to either reader.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-gtsam42between" class="csl-entry" role="listitem">
-Dellaert, Frank, and GTSAM contributors. 2023b. <em><span>GTSAM</span> 4.2 Source: Gtsam/Slam/BetweenFactor.h and Gtsam/Slam/Dataset.cpp</em>. <a href="https://github.com/borglab/gtsam/tree/4.2/gtsam/slam">https://github.com/borglab/gtsam/tree/4.2/gtsam/slam</a>.
+<div class="csl-left-margin">[25] </div><div class="csl-right-inline">F. Dellaert and GTSAM contributors, <span>‘<span>GTSAM</span> 4.2 source: Gtsam/slam/BetweenFactor.h and gtsam/slam/dataset.cpp’</span>. 2023. Available: <a href="https://github.com/borglab/gtsam/tree/4.2/gtsam/slam">https://github.com/borglab/gtsam/tree/4.2/gtsam/slam</a></div>
 </div><div id="ref-gtsam42pose2" class="csl-entry" role="listitem">
-Dellaert, Frank, and GTSAM contributors. 2023a. <em><span>GTSAM</span> 4.2 Source: Gtsam/Geometry/Pose2.cpp</em>. <a href="https://github.com/borglab/gtsam/blob/4.2.0/gtsam/geometry/Pose2.cpp">https://github.com/borglab/gtsam/blob/4.2.0/gtsam/geometry/Pose2.cpp</a>.
-</div></div><p>Two solvers from the same start end at different points. B3 put slamkit with GTSAM’s simplified Jacobian beside GTSAM’s Gauss-Newton and found 5e-03 m on manhattan. Two tests separate the causes a reader should suspect. First, count the iterations each solver ran: GTSAM ran one and stopped because the error rose, which its convergence test treats as converged, so run it one iteration per call. Second, evaluate both residual functions at the same random poses: GTSAM’s Pose2 residual is <span class="math inline">\((x, y, \theta)\)</span> of the error pose, not Log, and the two differ whenever the error pose has both a rotation and a translation <span class="citation" data-cites="gtsam42pose2">(<a href="../../references.html#ref-gtsam42pose2" role="doc-biblioref">Dellaert and GTSAM contributors 2023a, Pose2.cpp</a> lines 111 to 121)</span>. With both causes removed the fixed points agree within 5e-12 m (B3b). Neither cause shows in the final distance, and each showed in a test of a few lines.</p>
+<div class="csl-left-margin">[23] </div><div class="csl-right-inline">F. Dellaert and GTSAM contributors, <span>‘<span>GTSAM</span> 4.2 source: Gtsam/geometry/Pose2.cpp’</span>. 2023. Available: <a href="https://github.com/borglab/gtsam/blob/4.2.0/gtsam/geometry/Pose2.cpp">https://github.com/borglab/gtsam/blob/4.2.0/gtsam/geometry/Pose2.cpp</a></div>
+</div></div><p>Two solvers from the same start end at different points. B3 put slamkit with GTSAM’s simplified Jacobian beside GTSAM’s Gauss-Newton and found 5e-03 m on manhattan. Two tests separate the causes a reader should suspect. First, count the iterations each solver ran: GTSAM ran one and stopped because the error rose, which its convergence test treats as converged, so run it one iteration per call. Second, evaluate both residual functions at the same random poses: GTSAM’s Pose2 residual is <span class="math inline">\((x, y, \theta)\)</span> of the error pose, not Log, and the two differ whenever the error pose has both a rotation and a translation <span class="citation" data-cites="gtsam42pose2"><a href="../../references.html#ref-gtsam42pose2" role="doc-biblioref">[23, p. Pose2.cpp]</a> lines 111 to 121</span>. With both causes removed the fixed points agree within 5e-12 m (B3b). Neither cause shows in the final distance, and each showed in a test of a few lines.</p>
 <p>A timing slope misses its bound. I2 required the batch solve’s per-step time to grow with slope at least 0.7, and it grew with 0.69; the smoke run had passed. Before reading the slope, count the iterations inside each timed call. Levenberg-Marquardt made zero iterations at 16 of the 25 steps, because iSAM2’s estimate was already the optimum, and the timer measured its rejected trial steps. Timing the unit of work every batch solver repeats, one linearise and eliminate, gives 1.13 (I2b). Repeated full runs of I2 gave different slopes, all below the bound, so a slope fitted to 25 timed steps also needs several runs before a bound near it means anything.</p>
 <p>An estimate that should improve gets worse. On seed 0 the online iSAM2 error exceeds dead reckoning (<a href="#tbl-graph-fixedlag" class="quarto-xref">Table&nbsp;<span>13.3</span></a>). Rerun the measurement on other draws before looking for a bug: the same code beats dead reckoning on 20 of 20 other seeds. Then explain the one draw with the quantity the method acts on, here the dead-reckoned error at both ends of each loop closure.</p>
 <p>A sentence in the text can fail like a check. The first draft said a 1000-frame lag reaches most loop closures; counting the spans of graph B’s closures showed that most are longer (<a href="#sec-graph-fixedlag" class="quarto-xref"><span>Section 13.7</span></a>), and the text was corrected before the full run.</p>
 </section>
 <section id="sec-graph-stops" class="level2 page-columns page-full" data-number="13.10">
 <h2 data-number="13.10" class="anchored" data-anchor-id="sec-graph-stops"><span class="header-section-number">13.10</span> Where this stops</h2>
-<p>Every factor in this chapter is correct. The odometry and loop closures are drawn from the noise their information matrices claim, so least squares is the right cost and the optimum is the right answer. The first assumption to break on real data is that every loop closure is true: one false closure folds the KITTI 00 trajectory (<a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a>), and <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> injects them at known rates into the same graphs and measures which back ends survive. The second is that a local solve from the given start finds the global optimum; B2 checked it against SE-Sync’s published optimum for two graphs, and <a href="../33-certificates/index.html" class="quarto-xref"><span>Chapter 30</span></a> builds the certificate. The closest source read for this chapter is Dellaert and Kaess’s monograph, which explains elimination, ordering and fixed-lag smoothing on small examples and cites Agarwal and Olson for the ordering comparison on SLAM problems <span class="citation" data-cites="dellaert2017factor">(<a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">Dellaert and Kaess 2017</a>, pdf pp.&nbsp;66, 75 to 76)</span>. This chapter counts the fill of six orders on real graphs and checks the count against the factor SuperLU produces, checks a Schur complement against the dense inverse, and measures what a 100- and a 1000-frame lag lose on KITTI 00.</p>
+<p>Every factor in this chapter is correct. The odometry and loop closures are drawn from the noise their information matrices claim, so least squares is the right cost and the optimum is the right answer. The first assumption to break on real data is that every loop closure is true: one false closure folds the KITTI 00 trajectory (<a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a>), and <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> injects them at known rates into the same graphs and measures which back ends survive. The second is that a local solve from the given start finds the global optimum; B2 checked it against SE-Sync’s published optimum for two graphs, and <a href="../33-certificates/index.html" class="quarto-xref"><span>Chapter 30</span></a> builds the certificate. The closest source read for this chapter is Dellaert and Kaess’s monograph, which explains elimination, ordering and fixed-lag smoothing on small examples and cites Agarwal and Olson for the ordering comparison on SLAM problems <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[30]</a>, pdf pp.&nbsp;66, 75 to 76</span>. This chapter counts the fill of six orders on real graphs and checks the count against the factor SuperLU produces, checks a Schur complement against the dense inverse, and measures what a 100- and a 1000-frame lag lose on KITTI 00.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-dellaert2017factor" class="csl-entry" role="listitem">
-Dellaert, Frank, and Michael Kaess. 2017. <span>‘Factor Graphs for Robot Perception’</span>. <em>Foundations and Trends in Robotics</em> 6 (1-2): 1–139. <a href="https://doi.org/10.1561/2300000043">https://doi.org/10.1561/2300000043</a>.
+<div class="csl-left-margin">[30] </div><div class="csl-right-inline">F. Dellaert and M. Kaess, <span>‘Factor graphs for robot perception’</span>, <em>Foundations and Trends in Robotics</em>, vol. 6, no. 1–2, pp. 1–139, 2017, doi: <a href="https://doi.org/10.1561/2300000043">10.1561/2300000043</a>.</div>
 </div></div></section>
 <section id="exercises" class="level2" data-number="13.11">
 <h2 data-number="13.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">13.11</span> Exercises</h2>
@@ -1543,16 +1548,48 @@ Dellaert, Frank, and Michael Kaess. 2017. <span>‘Factor Graphs for Robot Perce
 </section>
 
 </main> <!-- /main -->
-<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="cb-progress" aria-hidden="true"></div>
+<a class="cb-top" href="#" aria-label="Back to top" title="Back to top">↑</a>
 <script>
-(() => {
-  const b = document.getElementById('to-top');
-  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
-  addEventListener('scroll', sync, { passive: true }); sync();
-  b.addEventListener('click', () => {
-    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+(function () {
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
   });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var progress = document.querySelector(".cb-progress");
+  var top = document.querySelector(".cb-top");
+  var main = document.querySelector("main");
+  var pending = false;
+  function update() {
+    pending = false;
+    var height = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0;
+    progress.style.transform = "scaleX(" + ratio + ")";
+    progress.classList.toggle("cb-hidden", !main || height < window.innerHeight * 0.5);
+    top.classList.toggle("cb-visible", window.scrollY > window.innerHeight * 1.5);
+  }
+  window.addEventListener("scroll", function () { if (!pending) { pending = true; window.requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener("resize", update);
+  top.addEventListener("click", function (event) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    var title = document.querySelector("main h1");
+    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+  });
+  update();
 })();
 </script>
 <script type="ojs-module-contents">
@@ -1688,6 +1725,24 @@ window._ojs.runtime.interpretFromScriptTags();
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -1702,6 +1757,12 @@ window._ojs.runtime.interpretFromScriptTags();
           if (link.dataset.originalHref !== undefined) {
             link.href = link.dataset.originalHref;
           }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
           if (!link.classList.contains('no-external-icon')) {
           }
         }
@@ -2110,12 +2171,44 @@ window._ojs.runtime.interpretFromScriptTags();
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
 </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 

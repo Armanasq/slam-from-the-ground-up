@@ -65,6 +65,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 div.csl-bib-body { }
 div.csl-entry {
   clear: both;
+  margin-bottom: 0em;
 }
 .hanging-indent div.csl-entry {
   margin-left:2em;
@@ -99,14 +100,17 @@ div.csl-indent {
 <script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-5ad7117800522b2e0c36a1e93a7e571f.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-5e0b38c60c4b0c7a886d5eef98a1616c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-59a134f8bab4f57fa538d61b8ca90cd4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-66423a8bbda09cc7c8859b2c29e71fb2.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-78369201e7d3f35a11dbb9e2b4b8d65d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-7ef6e1cb34f1f7f3357f1f5521577376.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -167,7 +171,8 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
 </head>
 
 <body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
@@ -671,7 +676,7 @@ window.Quarto = {
   <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">28.10</span> Exercises</a></li>
   <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">28.11</span> Where this stops</a></li>
   </ul>
-<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
@@ -717,12 +722,12 @@ window.Quarto = {
 <p>Prerequisites: Bayes’ rule for a discrete state and the recursive update it gives (<a href="../04-probability/index.html" class="quarto-xref"><span>Chapter 4</span></a>); the log-odds occupancy update and voxel addressing of <a href="../28-maps-for-purpose/index.html" class="quarto-xref"><span>Chapter 27</span></a> (<a href="../28-maps-for-purpose/index.html#eq-logodds" class="quarto-xref">Equation&nbsp;<span>27.1</span></a>), which this chapter extends from two states to five classes; and the chain that carries a Velodyne point into a camera image (<a href="../01-frames/index.html#sec-frames-chain" class="quarto-xref"><span>Section 1.3.3</span></a>). If <a href="../28-maps-for-purpose/index.html#eq-logodds" class="quarto-xref">Equation&nbsp;<span>27.1</span></a> is unfamiliar, work the three beams of <a href="../25-lidar-2d/index.html#sec-logodds-by-hand" class="quarto-xref"><span>Section 24.2.1</span></a> first: the label fusion below is the same sum with one column per class.</p>
 <section id="what-a-label-adds-to-a-map" class="level2 page-columns page-full" data-number="28.1">
 <h2 data-number="28.1" class="anchored" data-anchor-id="what-a-label-adds-to-a-map"><span class="header-section-number">28.1</span> What a label adds to a map</h2>
-<p>A geometric map answers “is this space free?”. A task such as “drive to the parking space beside the white van” also needs to know which occupied cells are a van. The SLAM Handbook gives three uses for labels in a map: task specification (“navigate to the laptop in the office”), traversability costs that differ between road, pavement and vegetation, and data association, because a labelled object is easier to recognise again from a new viewpoint than an image-gradient keypoint <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;470)</span>.</p>
-<div class="no-row-height column-margin column-container"></div><p>Its chapter 16 restricts itself to closed-set labels, a fixed dictionary of 100 to 1000 classes chosen when the network was trained, and leaves open-set semantics to chapter 17 <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;471)</span>. This chapter follows the same split. It is a reading chapter: four ways of putting labels into a map, each with what it assumes and what it costs, and then a lab on one of them, built on real data and scored against labels that a different group produced by hand.</p>
+<p>A geometric map answers “is this space free?”. A task such as “drive to the parking space beside the white van” also needs to know which occupied cells are a van. The SLAM Handbook gives three uses for labels in a map: task specification (“navigate to the laptop in the office”), traversability costs that differ between road, pavement and vegetation, and data association, because a labelled object is easier to recognise again from a new viewpoint than an image-gradient keypoint <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;470</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Its chapter 16 restricts itself to closed-set labels, a fixed dictionary of 100 to 1000 classes chosen when the network was trained, and leaves open-set semantics to chapter 17 <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;471</span>. This chapter follows the same split. It is a reading chapter: four ways of putting labels into a map, each with what it assumes and what it costs, and then a lab on one of them, built on real data and scored against labels that a different group produced by hand.</p>
 </section>
 <section id="objects-as-landmarks" class="level2 page-columns page-full" data-number="28.2">
 <h2 data-number="28.2" class="anchored" data-anchor-id="objects-as-landmarks"><span class="header-section-number">28.2</span> Objects as landmarks</h2>
-<p>The sparse approach replaces the point landmark of a factor graph with an object. The Handbook defines an object landmark as a tuple of a semantic category, a pose in SE(3), a scale and a shape vector <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;472)</span>. The residual compares a detection with the object’s predicted appearance, and the representations differ in what they compare:</p>
+<p>The sparse approach replaces the point landmark of a factor graph with an object. The Handbook defines an object landmark as a tuple of a semantic category, a pose in SE(3), a scale and a shape vector <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;472</span>. The residual compares a detection with the object’s predicted appearance, and the representations differ in what they compare:</p>
 <div class="no-row-height column-margin column-container"></div><table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -765,30 +770,30 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>Three of the four assume a category-level prior: an average shape for keypoints and meshes <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;473, 478)</span>, or a decoder trained offline on many instances of the category, with only the shape code of a new instance estimated online <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;482)</span>. The ellipsoid carries no learned shape <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;474–475)</span>. An object outside the trained categories has no model to fit.</p>
-<div class="no-row-height column-margin column-container"></div><p>The cost is in the discrete variables. Once the class of each landmark and the association of each detection are unknowns, the MAP problem is non-convex as before and also combinatorial: in the worst case one continuous problem per assignment of the discrete states <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;483–484)</span>. The practical answers trade optimality for time. DC-SAM alternates between the discrete and the continuous variables; Bowman et al.&nbsp;run expectation maximisation with soft associations; multi-hypothesis solvers prune a search tree <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;486)</span>. Each can converge to a wrong association with confidence, and none comes with a certificate. What the sparse map stores is a pose, a scale and a shape vector per object <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;472)</span>, and it offers an interface that suits manipulation, where dense maps suit free space and traversability <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;498)</span>.</p>
+<p>Three of the four assume a category-level prior: an average shape for keypoints and meshes <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;473, 478</span>, or a decoder trained offline on many instances of the category, with only the shape code of a new instance estimated online <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;482</span>. The ellipsoid carries no learned shape <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;474–475</span>. An object outside the trained categories has no model to fit.</p>
+<div class="no-row-height column-margin column-container"></div><p>The cost is in the discrete variables. Once the class of each landmark and the association of each detection are unknowns, the MAP problem is non-convex as before and also combinatorial: in the worst case one continuous problem per assignment of the discrete states <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;483–484</span>. The practical answers trade optimality for time. DC-SAM alternates between the discrete and the continuous variables; Bowman et al.&nbsp;run expectation maximisation with soft associations; multi-hypothesis solvers prune a search tree <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;486</span>. Each can converge to a wrong association with confidence, and none comes with a certificate. What the sparse map stores is a pose, a scale and a shape vector per object <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;472</span>, and it offers an interface that suits manipulation, where dense maps suit free space and traversability <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;498</span>.</p>
 </section>
 <section id="sec-semantic-dense" class="level2 page-columns page-full" data-number="28.3">
 <h2 data-number="28.3" class="anchored" data-anchor-id="sec-semantic-dense"><span class="header-section-number">28.3</span> Dense metric-semantic maps</h2>
-<p>The dense approach keeps the occupancy or distance map of chapter 28 and gives every element a distribution over classes. For voxels the Handbook generalises log-odds occupancy to <span class="math inline">\(K + 1\)</span> classes, with free space as class 0 and each cell storing the vector of log-ratios against it. A range-category measurement adds an observation log-odds vector to every cell its ray touches <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;489–491)</span>:</p>
+<p>The dense approach keeps the occupancy or distance map of chapter 28 and gives every element a distribution over classes. For voxels the Handbook generalises log-odds occupancy to <span class="math inline">\(K + 1\)</span> classes, with free space as class 0 and each cell storing the vector of log-ratios against it. A range-category measurement adds an observation log-odds vector to every cell its ray touches <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;489–491</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-multiclass-logodds"><span class="math display">\[
 h_{t+1,i} = h_{t,i} + \sum_{z \in Z_{t+1}} l_i(z).
 \tag{28.1}\]</span></span></p>
-<p>The observation model <span class="math inline">\(l_i\)</span> has to be chosen. The Handbook’s example is piecewise constant along the ray, with parameter vectors set “through manual tuning” or learned from data <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;491)</span>. Those vectors decide how fast a cell changes its mind, so a reported dense map always carries a tuning choice.</p>
-<div class="no-row-height column-margin column-container"></div><p>The memory cost is linear in the number of classes per cell. An octree recovers some of it by merging children with equal log-odds, but the chance that eight cells agree on a whole vector of class log-odds falls as the number of classes grows, so implementations clamp the log-odds and keep only the few most likely classes per cell <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;492–493)</span>. A second cost appears at loop closure: a voxel grid cannot be bent to follow a corrected trajectory without removing and re-integrating the old measurements. Meshes can, which is why the PGMO approach attaches a deformation graph to the mesh and the trajectory and solves both as one pose graph <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;495–498)</span>.</p>
-<p>Two systems show how the label update is done in practice. SemanticFusion keeps a class distribution per surfel and multiplies in each new network output, then renormalises <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf p.&nbsp;3, eq. 1)</span>. Kimera builds, for each bundle of rays, a vector of label frequencies and applies a Bayesian update along the ray near the surface only <span class="citation" data-cites="rosinol2020kimera">(<a href="../../references.html#ref-rosinol2020kimera" role="doc-biblioref">Rosinol et al. 2020</a>, pdf p.&nbsp;4)</span>. On LiDAR, SuMa++ lowers a surfel’s confidence when its label conflicts with new observations, and Chen et al.&nbsp;found that removing every potentially moving class from the map was worse than removing only the surfels whose labels conflict, because parked cars help ICP <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;487–488)</span>.</p>
+<p>The observation model <span class="math inline">\(l_i\)</span> has to be chosen. The Handbook’s example is piecewise constant along the ray, with parameter vectors set “through manual tuning” or learned from data <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;491</span>. Those vectors decide how fast a cell changes its mind, so a reported dense map always carries a tuning choice.</p>
+<div class="no-row-height column-margin column-container"></div><p>The memory cost is linear in the number of classes per cell. An octree recovers some of it by merging children with equal log-odds, but the chance that eight cells agree on a whole vector of class log-odds falls as the number of classes grows, so implementations clamp the log-odds and keep only the few most likely classes per cell <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;492–493</span>. A second cost appears at loop closure: a voxel grid cannot be bent to follow a corrected trajectory without removing and re-integrating the old measurements. Meshes can, which is why the PGMO approach attaches a deformation graph to the mesh and the trajectory and solves both as one pose graph <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;495–498</span>.</p>
+<p>Two systems show how the label update is done in practice. SemanticFusion keeps a class distribution per surfel and multiplies in each new network output, then renormalises <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[74]</a>, pdf p.&nbsp;3, eq. 1</span>. Kimera builds, for each bundle of rays, a vector of label frequencies and applies a Bayesian update along the ray near the surface only <span class="citation" data-cites="rosinol2020kimera"><a href="../../references.html#ref-rosinol2020kimera" role="doc-biblioref">[89]</a>, pdf p.&nbsp;4</span>. On LiDAR, SuMa++ lowers a surfel’s confidence when its label conflicts with new observations, and Chen et al.&nbsp;found that removing every potentially moving class from the map was worse than removing only the surfels whose labels conflict, because parked cars help ICP <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;487–488</span>.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="d-scene-graphs" class="level2 page-columns page-full" data-number="28.4">
 <h2 data-number="28.4" class="anchored" data-anchor-id="d-scene-graphs"><span class="header-section-number">28.4</span> 3D scene graphs</h2>
-<p>A scene graph stores symbols once instead of in every voxel. The Handbook makes the memory argument with two orders: <span class="math inline">\(O(L\,V/\delta^3)\)</span> for <span class="math inline">\(L\)</span> symbols stored in voxels of size <span class="math inline">\(\delta\)</span> over a volume <span class="math inline">\(V\)</span>, against <span class="math inline">\(O(V/\delta^3 + N_{\text{objects}} + N_{\text{rooms}} + \dots)\)</span> when objects, rooms and buildings become nodes of a graph whose edges record containment <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;500)</span>. A graph whose layers satisfy three conditions (one parent per node, edges only between adjacent layers, disjoint children) has a treewidth bounded by one more than that of its largest set of siblings, which is what makes inference on it tractable <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;501)</span>.</p>
-<div class="no-row-height column-margin column-container"></div><p>Armeni et al.&nbsp;introduced the layered form with four layers: building, rooms, objects and cameras <span class="citation" data-cites="armeni2019scenegraph">(<a href="../../references.html#ref-armeni2019scenegraph" role="doc-biblioref">Armeni et al. 2019</a>, pdf p.&nbsp;4)</span>. Hydra builds one online: objects come from Euclidean clustering of the labelled mesh vertices of each class, and places are obstacle-free nodes sparsified from a generalised Voronoi diagram of the distance field, later grouped into rooms <span class="citation" data-cites="hughes2022hydra">(<a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">Hughes et al. 2022</a>, pdf pp.&nbsp;3–4)</span>.</p>
-<p>What a scene graph assumes is a layer structure written by a person. The Handbook says so: the layers are usually hard-coded, and in generic outdoor environments they are harder to define and build <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;504)</span>. A road has no rooms. The lab below builds the two lowest layers outdoors and says what is missing.</p>
+<p>A scene graph stores symbols once instead of in every voxel. The Handbook makes the memory argument with two orders: <span class="math inline">\(O(L\,V/\delta^3)\)</span> for <span class="math inline">\(L\)</span> symbols stored in voxels of size <span class="math inline">\(\delta\)</span> over a volume <span class="math inline">\(V\)</span>, against <span class="math inline">\(O(V/\delta^3 + N_{\text{objects}} + N_{\text{rooms}} + \dots)\)</span> when objects, rooms and buildings become nodes of a graph whose edges record containment <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;500</span>. A graph whose layers satisfy three conditions (one parent per node, edges only between adjacent layers, disjoint children) has a treewidth bounded by one more than that of its largest set of siblings, which is what makes inference on it tractable <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;501</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Armeni et al.&nbsp;introduced the layered form with four layers: building, rooms, objects and cameras <span class="citation" data-cites="armeni2019scenegraph"><a href="../../references.html#ref-armeni2019scenegraph" role="doc-biblioref">[4]</a>, pdf p.&nbsp;4</span>. Hydra builds one online: objects come from Euclidean clustering of the labelled mesh vertices of each class, and places are obstacle-free nodes sparsified from a generalised Voronoi diagram of the distance field, later grouped into rooms <span class="citation" data-cites="hughes2022hydra"><a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">[62]</a>, pdf pp.&nbsp;3–4</span>.</p>
+<p>What a scene graph assumes is a layer structure written by a person. The Handbook says so: the layers are usually hard-coded, and in generic outdoor environments they are harder to define and build <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;504</span>. A road has no rooms. The lab below builds the two lowest layers outdoors and says what is missing.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="open-vocabulary-maps" class="level2 page-columns page-full" data-number="28.5">
 <h2 data-number="28.5" class="anchored" data-anchor-id="open-vocabulary-maps"><span class="header-section-number">28.5</span> Open-vocabulary maps</h2>
-<p>A closed-set map can only answer questions in its training vocabulary. Open-vocabulary maps store, instead of a class, a feature vector from a model trained to align images and text, such as CLIP, and answer a text query by cosine similarity between the query’s text embedding and every map element <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;517–519)</span>. ConceptFusion fuses per-pixel features into each map point with a running weighted average whose weight falls with the pixel’s distance from the image centre <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;518)</span>, the dense counterpart of <a href="#eq-multiclass-logodds" class="quarto-xref">Equation&nbsp;<span>28.1</span></a> with averaging in place of a Bayesian update.</p>
-<div class="no-row-height column-margin column-container"></div><p>Three assumptions sit under these maps. The Handbook’s treatment assumes posed RGB-D frames of a static scene, so the geometry comes from an upstream SLAM system <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;516–517)</span>. An open-vocabulary detector queried while the map is built does not make the map open: the vocabulary is fixed at that moment <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;510)</span>. And the right object granularity depends on the task, a piano being one object to move and ninety to play <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;527–528)</span>.</p>
-<p>The costs are memory and query semantics. Language embeddings are long (768 numbers in the Handbook’s example), so LangSplat trains a per-scene autoencoder that takes its 512-number CLIP vectors down to 3, and object maps keep one feature per object <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf pp.&nbsp;520, 526–527)</span>. Negation is lost: “something to drink other than a soda can” will likely still match the soda can’s features <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;522)</span>.</p>
+<p>A closed-set map can only answer questions in its training vocabulary. Open-vocabulary maps store, instead of a class, a feature vector from a model trained to align images and text, such as CLIP, and answer a text query by cosine similarity between the query’s text embedding and every map element <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;517–519</span>. ConceptFusion fuses per-pixel features into each map point with a running weighted average whose weight falls with the pixel’s distance from the image centre <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;518</span>, the dense counterpart of <a href="#eq-multiclass-logodds" class="quarto-xref">Equation&nbsp;<span>28.1</span></a> with averaging in place of a Bayesian update.</p>
+<div class="no-row-height column-margin column-container"></div><p>Three assumptions sit under these maps. The Handbook’s treatment assumes posed RGB-D frames of a static scene, so the geometry comes from an upstream SLAM system <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;516–517</span>. An open-vocabulary detector queried while the map is built does not make the map open: the vocabulary is fixed at that moment <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;510</span>. And the right object granularity depends on the task, a piano being one object to move and ninety to play <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;527–528</span>.</p>
+<p>The costs are memory and query semantics. Language embeddings are long (768 numbers in the Handbook’s example), so LangSplat trains a per-scene autoencoder that takes its 512-number CLIP vectors down to 3, and object maps keep one feature per object <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf pp.&nbsp;520, 526–527</span>. Negation is lost: “something to drink other than a soda can” will likely still match the soda can’s features <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;522</span>.</p>
 <div class="no-row-height column-margin column-container"></div><table class="caption-top table">
 <colgroup>
 <col style="width: 20%">
@@ -841,28 +846,28 @@ h_{t+1,i} = h_{t,i} + \sum_{z \in Z_{t+1}} l_i(z).
 <section id="sec-semantic-questions" class="level2 page-columns page-full" data-number="28.6">
 <h2 data-number="28.6" class="anchored" data-anchor-id="sec-semantic-questions"><span class="header-section-number">28.6</span> Questions to ask of a reported result</h2>
 <p>A semantic-mapping paper reports a number such as “accuracy 94 %”. Before comparing it with anything, find out five things.</p>
-<p>What produced the reference labels, and what did they cost? SemanticKITTI’s point labels took over 1,400 hours of annotation plus 10 to 60 minutes of verification per 100 m tile, 1,700 hours in total, at 4.5 hours per residential tile and 1.5 per highway tile <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf p.&nbsp;4)</span>. Armeni et al.&nbsp;timed their own pipeline: fully automatic labelling reached an AP of 0.389 at no human cost, and manual verification brought it to 0.97 for 3 h 18 min per building model, against 12 h 44 min for fully manual 2D annotation <span class="citation" data-cites="armeni2019scenegraph">(<a href="../../references.html#ref-armeni2019scenegraph" role="doc-biblioref">Armeni et al. 2019</a>, pdf p.&nbsp;7)</span>. Labels that cheap usually come from a second network, and then the score measures agreement between two networks.</p>
+<p>What produced the reference labels, and what did they cost? SemanticKITTI’s point labels took over 1,400 hours of annotation plus 10 to 60 minutes of verification per 100 m tile, 1,700 hours in total, at 4.5 hours per residential tile and 1.5 per highway tile <span class="citation" data-cites="behley2019semantickitti"><a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">[10]</a>, pdf p.&nbsp;4</span>. Armeni et al.&nbsp;timed their own pipeline: fully automatic labelling reached an AP of 0.389 at no human cost, and manual verification brought it to 0.97 for 3 h 18 min per building model, against 12 h 44 min for fully manual 2D annotation <span class="citation" data-cites="armeni2019scenegraph"><a href="../../references.html#ref-armeni2019scenegraph" role="doc-biblioref">[4]</a>, pdf p.&nbsp;7</span>. Labels that cheap usually come from a second network, and then the score measures agreement between two networks.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-armeni2019scenegraph" class="csl-entry" role="listitem">
-Armeni, Iro, Zhi-Yang He, JunYoung Gwak, et al. 2019. <span>‘<span>3D</span> Scene Graph: A Structure for Unified Semantics, <span>3D</span> Space, and Camera’</span>. <em>IEEE/CVF International Conference on Computer Vision (ICCV)</em>.
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline">I. Armeni <em>et al.</em>, <span>‘<span>3D</span> scene graph: A structure for unified semantics, <span>3D</span> space, and camera’</span>, in <em>IEEE/CVF international conference on computer vision (ICCV)</em>, 2019.</div>
 </div><div id="ref-rosinol2020kimera" class="csl-entry" role="listitem">
-Rosinol, Antoni, Marcus Abate, Yun Chang, and Luca Carlone. 2020. <span>‘Kimera: An Open-Source Library for Real-Time Metric-Semantic Localization and Mapping’</span>. <em>IEEE International Conference on Robotics and Automation (ICRA)</em>.
-</div></div><p>Is the reference independent of the system? Kimera’s semantic evaluation uses a simulator’s ground-truth 2D segmentation as input, “to avoid biasing the results towards a particular 2D semantic segmentation method” <span class="citation" data-cites="rosinol2020kimera">(<a href="../../references.html#ref-rosinol2020kimera" role="doc-biblioref">Rosinol et al. 2020</a>, pdf p.&nbsp;6)</span>. Its accuracy above 94 % therefore measures the 3D fusion alone and says nothing about what a real network would give. Hydra scores its objects and places against a scene graph built in batch by Kimera from ground-truth poses <span class="citation" data-cites="hughes2022hydra">(<a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">Hughes et al. 2022</a>, pdf p.&nbsp;7)</span>: a comparison with another system, not with human labels. Both choices are reasonable and stated in the papers; a reader who quotes the number without them quotes a different claim.</p>
+<div class="csl-left-margin">[89] </div><div class="csl-right-inline">A. Rosinol, M. Abate, Y. Chang, and L. Carlone, <span>‘Kimera: An open-source library for real-time metric-semantic localization and mapping’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2020.</div>
+</div></div><p>Is the reference independent of the system? Kimera’s semantic evaluation uses a simulator’s ground-truth 2D segmentation as input, “to avoid biasing the results towards a particular 2D semantic segmentation method” <span class="citation" data-cites="rosinol2020kimera"><a href="../../references.html#ref-rosinol2020kimera" role="doc-biblioref">[89]</a>, pdf p.&nbsp;6</span>. Its accuracy above 94 % therefore measures the 3D fusion alone and says nothing about what a real network would give. Hydra scores its objects and places against a scene graph built in batch by Kimera from ground-truth poses <span class="citation" data-cites="hughes2022hydra"><a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">[62]</a>, pdf p.&nbsp;7</span>: a comparison with another system, not with human labels. Both choices are reasonable and stated in the papers; a reader who quotes the number without them quotes a different claim.</p>
 <p>How is a label error counted? Per-point accuracy is dominated by the most common class. In this chapter’s lab background is 86.77 % of the scored points, so a map that called everything background would score 86.77 % overall. Per-class accuracy, IoU and the number of independent objects behind each class are the numbers to ask for.</p>
-<p>What was tuned, and on which data? Observation models are hand-tuned or learned <span class="citation" data-cites="carlone2026handbook">(<a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">Carlone et al. 2026</a>, pdf p.&nbsp;491)</span>. Hydra’s object-matching radius differs per scene and was set to roughly the mean trajectory error of each scene <span class="citation" data-cites="hughes2022hydra">(<a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">Hughes et al. 2022</a>, pdf p.&nbsp;7)</span>. In this chapter the voxel size, the frame stretch and the class mapping were chosen by the course; the stretch was chosen on the SemanticKITTI labels before the network was run, and the class mapping before any score was computed.</p>
+<p>What was tuned, and on which data? Observation models are hand-tuned or learned <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[19]</a>, pdf p.&nbsp;491</span>. Hydra’s object-matching radius differs per scene and was set to roughly the mean trajectory error of each scene <span class="citation" data-cites="hughes2022hydra"><a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">[62]</a>, pdf p.&nbsp;7</span>. In this chapter the voxel size, the frame stretch and the class mapping were chosen by the course; the stretch was chosen on the SemanticKITTI labels before the network was run, and the class mapping before any score was computed.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
-Carlone, Luca, Ayoung Kim, Timothy Barfoot, Daniel Cremers, and Frank Dellaert, eds. 2026. <em><span>SLAM</span> Handbook: From Localization and Mapping to Spatial Intelligence</em>. Cambridge University Press.
+<div class="csl-left-margin">[19] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div><div id="ref-hughes2022hydra" class="csl-entry" role="listitem">
-Hughes, Nathan, Yun Chang, and Luca Carlone. 2022. <span>‘Hydra: A Real-Time Spatial Perception System for <span>3D</span> Scene Graph Construction and Optimization’</span>. <em>Robotics: Science and Systems (RSS)</em>.
-</div></div><p>Did the views differ? Fusion helps only when views give different errors. SemanticFusion’s gain on NYUv2 was about half its gain on a dataset recorded to cover a room from many directions, which the authors put down to the mostly rotational camera paths of NYUv2 <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf p.&nbsp;5)</span>. The lab below measures how far this holds on a car driving down a street.</p>
+<div class="csl-left-margin">[62] </div><div class="csl-right-inline">N. Hughes, Y. Chang, and L. Carlone, <span>‘Hydra: A real-time spatial perception system for <span>3D</span> scene graph construction and optimization’</span>, in <em>Robotics: Science and systems (RSS)</em>, 2022.</div>
+</div></div><p>Did the views differ? Fusion helps only when views give different errors. SemanticFusion’s gain on NYUv2 was about half its gain on a dataset recorded to cover a room from many directions, which the authors put down to the mostly rotational camera paths of NYUv2 <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[74]</a>, pdf p.&nbsp;5</span>. The lab below measures how far this holds on a car driving down a street.</p>
 </section>
 <section id="sec-semantic-lab" class="level2 page-columns page-full" data-number="28.7">
 <h2 data-number="28.7" class="anchored" data-anchor-id="sec-semantic-lab"><span class="header-section-number">28.7</span> A semantic voxel map of KITTI 00</h2>
-<p>The lab builds the dense kind of map of <a href="#sec-semantic-dense" class="quarto-xref"><span>Section 28.3</span></a> and checks it against labels that came from somewhere else. A camera network labels the images, the labels are carried onto the Velodyne points with chapter 1’s calibration, the points go into a voxel map with the ground-truth poses, and the labels are fused per voxel. SemanticKITTI gives every Velodyne point of KITTI’s odometry sequences a label drawn by hand in 3D <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf pp.&nbsp;1, 3–4)</span>, so every point can be scored before and after fusion. Its labels are distributed separately from KITTI, under CC BY-NC-SA, without registration; <code>slamkit.semantic.fetch_semantickitti</code> pulls only sequence 00’s files out of the 179 MB archive with HTTP range requests, into <code>$SLAM_EXTRA</code>.</p>
+<p>The lab builds the dense kind of map of <a href="#sec-semantic-dense" class="quarto-xref"><span>Section 28.3</span></a> and checks it against labels that came from somewhere else. A camera network labels the images, the labels are carried onto the Velodyne points with chapter 1’s calibration, the points go into a voxel map with the ground-truth poses, and the labels are fused per voxel. SemanticKITTI gives every Velodyne point of KITTI’s odometry sequences a label drawn by hand in 3D <span class="citation" data-cites="behley2019semantickitti"><a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">[10]</a>, pdf pp.&nbsp;1, 3–4</span>, so every point can be scored before and after fusion. Its labels are distributed separately from KITTI, under CC BY-NC-SA, without registration; <code>slamkit.semantic.fetch_semantickitti</code> pulls only sequence 00’s files out of the 179 MB archive with HTTP range requests, into <code>$SLAM_EXTRA</code>.</p>
 <div class="no-row-height column-margin column-container"></div><section id="the-network-and-what-it-can-say" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="the-network-and-what-it-can-say">The network and what it can say</h3>
-<p>The network is torchvision’s DeepLabV3-ResNet101 with the <code>COCO_WITH_VOC_LABELS_V1</code> weights. Its metadata says what it was trained on: a subset of COCO, using only the 20 categories that Pascal VOC also has, plus background, and its reported scores are an mIoU of 67.4 and a pixel accuracy of 92.4 on COCO’s validation images with the same labels <span class="citation" data-cites="torchvisionsegmentation">(<a href="../../references.html#ref-torchvisionsegmentation" role="doc-biblioref">TorchVision maintainers 2025</a>)</span>. None of that is street scenery from a car roof. VOC has no road, building or vegetation, so to this network almost everything in KITTI is background. The course therefore scores five classes that both label sets can express, with the mapping fixed before any score was computed:</p>
+<p>The network is torchvision’s DeepLabV3-ResNet101 with the <code>COCO_WITH_VOC_LABELS_V1</code> weights. Its metadata says what it was trained on: a subset of COCO, using only the 20 categories that Pascal VOC also has, plus background, and its reported scores are an mIoU of 67.4 and a pixel accuracy of 92.4 on COCO’s validation images with the same labels <span class="citation" data-cites="torchvisionsegmentation"><a href="../../references.html#ref-torchvisionsegmentation" role="doc-biblioref">[102]</a></span>. None of that is street scenery from a car roof. VOC has no road, building or vegetation, so to this network almost everything in KITTI is background. The course therefore scores five classes that both label sets can express, with the mapping fixed before any score was computed:</p>
 <div class="no-row-height column-margin column-container"><div id="ref-torchvisionsegmentation" class="csl-entry" role="listitem">
-TorchVision maintainers. 2025. <em>Torchvision 0.23 Semantic Segmentation Models: <span>DeepLabV3</span> <span>ResNet101</span> Weights Trained on <span>COCO</span> with <span>VOC</span> Labels</em>.
+<div class="csl-left-margin">[102] </div><div class="csl-right-inline">TorchVision maintainers, <span>‘Torchvision 0.23 semantic segmentation models: <span>DeepLabV3</span> <span>ResNet101</span> weights trained on <span>COCO</span> with <span>VOC</span> labels’</span>. 2025.</div>
 </div></div><table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -904,9 +909,9 @@ TorchVision maintainers. 2025. <em>Torchvision 0.23 Semantic Segmentation Models
 </tr>
 </tbody>
 </table>
-<p>SemanticKITTI’s own unlabeled and outlier points (2.3 % of the points in view) are not scored. Two definitions differ between the label sets and the mapping cannot reconcile them. SemanticKITTI labels a rider and the bicycle together as bicyclist <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf p.&nbsp;3)</span>, while a VOC network calls the rider a person. And SemanticKITTI’s car includes vans with a continuous body, its truck includes vans with a separate cabin, and other-vehicle includes caravans and trailers <span class="citation" data-cites="behley2019semantickitti">(<a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">Behley et al. 2019</a>, pdf p.&nbsp;13)</span>; VOC has no truck or trailer at all.</p>
+<p>SemanticKITTI’s own unlabeled and outlier points (2.3 % of the points in view) are not scored. Two definitions differ between the label sets and the mapping cannot reconcile them. SemanticKITTI labels a rider and the bicycle together as bicyclist <span class="citation" data-cites="behley2019semantickitti"><a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">[10]</a>, pdf p.&nbsp;3</span>, while a VOC network calls the rider a person. And SemanticKITTI’s car includes vans with a continuous body, its truck includes vans with a separate cabin, and other-vehicle includes caravans and trailers <span class="citation" data-cites="behley2019semantickitti"><a href="../../references.html#ref-behley2019semantickitti" role="doc-biblioref">[10]</a>, pdf p.&nbsp;13</span>; VOC has no truck or trailer at all.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-behley2019semantickitti" class="csl-entry" role="listitem">
-Behley, Jens, Martin Garbade, Andres Milioto, et al. 2019. <span>‘<span>SemanticKITTI</span>: A Dataset for Semantic Scene Understanding of <span>LiDAR</span> Sequences’</span>. <em>IEEE/CVF International Conference on Computer Vision (ICCV)</em>.
+<div class="csl-left-margin">[10] </div><div class="csl-right-inline">J. Behley <em>et al.</em>, <span>‘<span>SemanticKITTI</span>: A dataset for semantic scene understanding of <span>LiDAR</span> sequences’</span>, in <em>IEEE/CVF international conference on computer vision (ICCV)</em>, 2019.</div>
 </div></div><p>The stretch is frames 600 to 1599 of KITTI 00, 782 m of residential streets. It was chosen on the SemanticKITTI labels alone, before the network had been run, as the 1000-frame window with the most two-wheelers.</p>
 <div class="callout callout-style-simple callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -918,7 +923,7 @@ Behley, Jens, Martin Garbade, Andres Milioto, et al. 2019. <span>‘<span>Semant
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The stretch holds 196 cars but only 51 two-wheelers, 9 people and 5 other vehicles, counted as SemanticKITTI instances. Thousands of points on one car are not thousands of independent trials. Which classes can show a change of 2 to 5 percentage points, the size SemanticFusion reports <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf pp.&nbsp;4–5)</span>?</p>
+<p>The stretch holds 196 cars but only 51 two-wheelers, 9 people and 5 other vehicles, counted as SemanticKITTI instances. Thousands of points on one car are not thousands of independent trials. Which classes can show a change of 2 to 5 percentage points, the size SemanticFusion reports <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[74]</a>, pdf pp.&nbsp;4–5</span>?</p>
 </div>
 </div>
 <div class="no-row-height column-margin column-container"></div><p>The arithmetic was done before any check was written, on the instances with at least 20 points in view in some frame (181 cars, 28 two-wheelers, 5 people and 3 other vehicles). With <span class="math inline">\(n\)</span> independent objects and a per-object standard deviation of the change of about 0.2, the smallest change a two-sided 5 % test detects with 80 % power is <span class="math inline">\(2.8 \times 0.2/\sqrt n\)</span>: 0.042 for the cars, about 0.11 for the two-wheelers, and 0.25 or more for people and other vehicles. Only the car result can resolve an effect of the reported size, so only car and the overall figure carry checks; the rare classes are reported and not tested.</p>
@@ -933,7 +938,7 @@ Behley, Jens, Martin Garbade, Andres Milioto, et al. 2019. <span>‘<span>Semant
 <div id="fig-frame-labels" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-frame-labels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/frame-labels.png" class="img-fluid figure-img">
+<a href="figures/frame-labels.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.1: Frame 1000. Top: the network’s label at each projected Velodyne point. Bottom: SemanticKITTI’s label of the same points. Look at the edges of the parked cars, where points on the hedge or wall behind a car take the car’s label."><img src="figures/frame-labels.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-frame-labels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;28.1: Frame 1000. Top: the network’s label at each projected Velodyne point. Bottom: SemanticKITTI’s label of the same points. Look at the edges of the parked cars, where points on the hedge or wall behind a car take the car’s label.
@@ -964,7 +969,7 @@ p(m \mid y_{1:n}) \propto p(m) \prod_{t=1}^{n} p(y_t \mid m).
 p(m \mid I_{1:n}) \propto p(m)^{1-n} \prod_t s_t(m), \qquad
 \hat m = \arg\max_m \sum_t \log s_t(m).
 \tag{28.6}\]</span></span></p>
-<p>The right-hand rule, which is SemanticFusion’s recursive update <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf p.&nbsp;3, eq. 1)</span>, drops <span class="math inline">\(p(m)^{1-n}\)</span>: it assumes the training classes were equally frequent. They were not (COCO’s background dominates), so with every extra view the product leans a little further toward the classes the training set made common. The lab does not correct for it, because COCO’s class frequencies under this labelling are not published with the weights.</p>
+<p>The right-hand rule, which is SemanticFusion’s recursive update <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[74]</a>, pdf p.&nbsp;3, eq. 1</span>, drops <span class="math inline">\(p(m)^{1-n}\)</span>: it assumes the training classes were equally frequent. They were not (COCO’s background dominates), so with every extra view the product leans a little further toward the classes the training set made common. The lab does not correct for it, because COCO’s class frequencies under this labelling are not published with the weights.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-semantic-by-hand" class="level3">
 <h3 class="anchored" data-anchor-id="sec-semantic-by-hand">Three views of one voxel, by hand</h3>
@@ -1280,7 +1285,7 @@ Table&nbsp;28.2: Car accuracy by depth in camera 2 (post hoc diagnostic). “Fus
 <div id="fig-confusion" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-confusion-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/confusion.png" class="img-fluid figure-img">
+<a href="figures/confusion.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.2: Confusion matrices in percent of each SemanticKITTI class, single view (left) and after log-probability fusion of all views (right). Rows sum to 100. Fusion empties the background-to-car cell and leaves the two-wheeler row almost as it was."><img src="figures/confusion.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-confusion-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;28.2: Confusion matrices in percent of each SemanticKITTI class, single view (left) and after log-probability fusion of all views (right). Rows sum to 100. Fusion empties the background-to-car cell and leaves the two-wheeler row almost as it was.
@@ -1297,7 +1302,7 @@ Figure&nbsp;28.2: Confusion matrices in percent of each SemanticKITTI class, sin
 <div id="fig-scene-graph" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-scene-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/scene-graph.png" class="img-fluid figure-img">
+<a href="figures/scene-graph.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.3: One street of the scene graph, seen from above. Blue dots are object nodes whose voxels lie mostly on SemanticKITTI cars, open orange circles the rest; black squares are places on the driven path, grey lines the object-place edges."><img src="figures/scene-graph.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-scene-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;28.3: One street of the scene graph, seen from above. Blue dots are object nodes whose voxels lie mostly on SemanticKITTI cars, open orange circles the rest; black squares are places on the driven path, grey lines the object-place edges.
@@ -1436,25 +1441,57 @@ Figure&nbsp;28.3: One street of the scene graph, seen from above. Blue dots are 
 </section>
 <section id="where-this-stops" class="level2 page-columns page-full" data-number="28.11">
 <h2 data-number="28.11" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">28.11</span> Where this stops</h2>
-<p>The assumption that breaks first is the one under <a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>28.3</span></a>: that views are independent given the class. The lab measured roughly half the gain that independence promises, and the hand example of <a href="#sec-semantic-by-hand" class="quarto-xref"><span>Section 28.7.4</span></a> shows how two views a fraction of a second apart vote twice for one error. No later chapter of this course relaxes it; exercise 3 replaces the symmetric likelihood with a measured confusion matrix, which corrects the likelihood but not the correlation, and a model of the correlation would have to know which views share a range, an angle and an occluder. The other assumptions the lab leaves standing are the ground-truth poses, so nothing here is corrected after a loop closure (<a href="../28-maps-for-purpose/index.html#sec-double-wall" class="quarto-xref"><span>Section 27.5</span></a> shows what that costs a map), and a closed set of five classes. The closest source read for this chapter is SemanticFusion, whose recursive update is <a href="#eq-fuse-logprob" class="quarto-xref">Equation&nbsp;<span>28.6</span></a>. It calls the independence assumption naive and answers it with a fully connected CRF over the surfels, weighted by the map geometry <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf p.&nbsp;3)</span>, which regularises in space, and reports the gain from fusion on two indoor datasets <span class="citation" data-cites="mccormac2017semanticfusion">(<a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">McCormac et al. 2017</a>, pdf pp.&nbsp;4-5)</span>. This chapter measures what the assumption costs across views, against labels with simulated independent errors and the voxel oracle, and separates the errors fusion removes from those it cannot.</p>
+<p>The assumption that breaks first is the one under <a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>28.3</span></a>: that views are independent given the class. The lab measured roughly half the gain that independence promises, and the hand example of <a href="#sec-semantic-by-hand" class="quarto-xref"><span>Section 28.7.4</span></a> shows how two views a fraction of a second apart vote twice for one error. No later chapter of this course relaxes it; exercise 3 replaces the symmetric likelihood with a measured confusion matrix, which corrects the likelihood but not the correlation, and a model of the correlation would have to know which views share a range, an angle and an occluder. The other assumptions the lab leaves standing are the ground-truth poses, so nothing here is corrected after a loop closure (<a href="../28-maps-for-purpose/index.html#sec-double-wall" class="quarto-xref"><span>Section 27.5</span></a> shows what that costs a map), and a closed set of five classes. The closest source read for this chapter is SemanticFusion, whose recursive update is <a href="#eq-fuse-logprob" class="quarto-xref">Equation&nbsp;<span>28.6</span></a>. It calls the independence assumption naive and answers it with a fully connected CRF over the surfels, weighted by the map geometry <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[74]</a>, pdf p.&nbsp;3</span>, which regularises in space, and reports the gain from fusion on two indoor datasets <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[74]</a>, pdf pp.&nbsp;4-5</span>. This chapter measures what the assumption costs across views, against labels with simulated independent errors and the voxel oracle, and separates the errors fusion removes from those it cannot.</p>
 
 
 <div class="no-row-height column-margin column-container"><div id="ref-mccormac2017semanticfusion" class="csl-entry" role="listitem">
-McCormac, John, Ankur Handa, Andrew Davison, and Stefan Leutenegger. 2017. <span>‘<span>SemanticFusion</span>: Dense <span>3D</span> Semantic Mapping with Convolutional Neural Networks’</span>. <em>IEEE International Conference on Robotics and Automation (ICRA)</em>.
+<div class="csl-left-margin">[74] </div><div class="csl-right-inline">J. McCormac, A. Handa, A. Davison, and S. Leutenegger, <span>‘<span>SemanticFusion</span>: Dense <span>3D</span> semantic mapping with convolutional neural networks’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2017.</div>
 </div></div>
 </section>
 
 </main> <!-- /main -->
-<button id="to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="cb-progress" aria-hidden="true"></div>
+<a class="cb-top" href="#" aria-label="Back to top" title="Back to top">↑</a>
 <script>
-(() => {
-  const b = document.getElementById('to-top');
-  const sync = () => b.classList.toggle('show', scrollY > innerHeight);
-  addEventListener('scroll', sync, { passive: true }); sync();
-  b.addEventListener('click', () => {
-    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    (document.querySelector('main h1, main') || document.body).focus?.({ preventScroll: true });
+(function () {
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
   });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  var progress = document.querySelector(".cb-progress");
+  var top = document.querySelector(".cb-top");
+  var main = document.querySelector("main");
+  var pending = false;
+  function update() {
+    pending = false;
+    var height = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0;
+    progress.style.transform = "scaleX(" + ratio + ")";
+    progress.classList.toggle("cb-hidden", !main || height < window.innerHeight * 0.5);
+    top.classList.toggle("cb-visible", window.scrollY > window.innerHeight * 1.5);
+  }
+  window.addEventListener("scroll", function () { if (!pending) { pending = true; window.requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener("resize", update);
+  top.addEventListener("click", function (event) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    var title = document.querySelector("main h1");
+    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+  });
+  update();
 })();
 </script>
 <script type="ojs-module-contents">
@@ -1590,6 +1627,24 @@ window._ojs.runtime.interpretFromScriptTags();
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/slam-from-the-ground-up\/");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -1604,6 +1659,12 @@ window._ojs.runtime.interpretFromScriptTags();
           if (link.dataset.originalHref !== undefined) {
             link.href = link.dataset.originalHref;
           }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
           if (!link.classList.contains('no-external-icon')) {
           }
         }
@@ -2012,12 +2073,44 @@ window._ojs.runtime.interpretFromScriptTags();
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>KITTI-derived figures: CC BY-NC-SA 3.0</p>
 </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 
