@@ -1,0 +1,571 @@
+---
+description: "Seven faults injected into a visual-inertial run, their signatures in its own outputs, and a blind diagnosis scored on held-out runs"
+---
+
+
+# Failure atlas {#sec-failure-atlas}
+
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Checks: {{< var ch34.status >}}. See the lab section and `ledger.md`. Each failure has a cause found by a test. The
+blind diagnosis (B1) is the chapter's main result and it failed: a loop-closure test fires on every fault that adds
+drift. A1 says that a bias step of up to 0.4 m/s² is not visible above the clean runs' spread; P5, P9 and D1 are
+predictions that were wrong for reasons the ledger measures.
+:::
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- inject one of seven faults into chapter 20's visual-inertial window with `slamkit.faults.inject`, at a magnitude you
+  chose before the run, and say what the injection changes in the estimator's inputs
+- predict, from the physics of a fault, which of a run's outputs moves first and by roughly how much, and write that
+  prediction down before you look
+- decide whether a fault of a given size can be seen at all, by comparing its signature with the spread of clean runs
+- estimate a camera-IMU time offset from the rotational residual and the angular rate alone, and test a loop closure
+  against its chi² bound
+- read the outputs of an unknown run and name its fault, and know how often a rule-based reading of this kind is
+  wrong on data it was not tuned on
+:::
+
+Prerequisites: the window of @sec-vio-window, whose outputs every fault below is read from; the time offset in the
+pixel and in the rotations (@sec-calib-pixel, @sec-calib-rot) and its 10 ms failure in @sec-calib-failure; the chi²
+band and what a test can detect (@sec-consistency-power); a false loop closure in a pose graph (@sec-robust-fold);
+frames a real-time system drops (@sec-rt-drops); points on a moving person (@sec-dyn-failure); degenerate
+initialisation (@sec-vio-init-fail). If only one of these is shaky, reread @sec-vio-window: every number in this
+chapter comes out of that estimator.
+
+## Why the prediction comes first {#sec-atlas-why}
+
+A run that went wrong rarely says how. The trajectory is a bit off, a residual is a bit high, and every engineer who
+looks at it has a favourite cause. The course's own ledgers show the pattern: chapter 21 first explained its 10 ms
+failure with a lag in quadrature and withdrew it after the full run (@sec-calib-failure); chapter 17 assumed dropped
+frames only misplace poses in the bookkeeping, and they broke tracking instead (@sec-rt-drops); chapter 32's first test
+blamed timestamp pairing twice before the record length turned out to be the cause. In each case the explanation was
+written after the symptom was seen.
+
+Fault injection turns that around. The fault is put in on purpose, so its identity and size are known exactly, and
+the injected label is the independent answer against which a diagnosis is scored. That only teaches something if the
+signature is predicted from the physics of the fault before the run: otherwise any pattern that appears will look like
+the signature. Every prediction in this chapter is a check in `validate.py`, written before the first run,
+with the theory it came from.
+
+The SLAM Handbook lists where gross errors come from: wrong data association, which includes loop closures between
+places that only look alike; objects that move although the model assumes a static world; and sensors that fail or
+degrade [@carlone2026handbook, pdf p. 92]. It then shows that one such measurement in a least-squares problem can bend
+the whole estimate [@carlone2026handbook, pdf p. 93]. That chapter is about removing outliers once they are suspected.
+This one is about the step before: from the outputs of a finished run, which of those causes is it?
+
+## One system, seven faults {#sec-atlas-system}
+
+Every run is chapter 20's stereo-inertial sliding window on EuRoC, fed by chapter 20's KLT front end, on a 30 s
+segment (300 keyframes at 10 Hz). Six segments of V2_01 start at keyframes 0, 160, 320, 480, 640 and 800 and are used
+for training; the same six starts on V2_02 are held out. A fault changes the window's inputs and nothing else:
+
+| Fault | What `faults.apply` changes | Magnitude unit |
+|:--|:--|:--|
+| time offset | every image stamped $d$ early (`calib.shift_tracks`) | s |
+| intrinsics | focal length the estimator uses off by a factor $1+e$ (even seeds), or every pixel moved radially as a $k_1$ error would (odd seeds) | relative, or $k_1$ |
+| bias step | a constant added to the accelerometer along a random axis from a random keyframe on | m/s² |
+| moving object | a rigid cluster of points 2 to 3 m ahead, crossing the view at 0.5 m/s for 3 s, tracked like any feature | points |
+| texture loss | for 3 s only a strip at the left of the image keeps its tracks; tracks lost there come back as new tracks | width fraction |
+| dropped stream | the camera delivers nothing for a while; tracks after the gap are new tracks | s |
+| false loop | the pose-graph stage after the window receives one loop whose relative pose is off by a translation | m |
+
+The pose-graph stage needs a word. Chapter 20's window has no loop closure, so `faults.loop_stage` adds one after the
+run: odometry factors between consecutive keyframes from the window's poses, and loop factors wherever the ground
+truth says the drone came back within 0.5 m more than 5 s later, measured from the ground truth with 1 cm and 0.01 rad
+of noise. That is a place recognition that is always right, the same device chapter 14 used to isolate the back end
+(@sec-robust-fold). The odometry noise is the RMS one-step error of the clean training runs,
+{{< var ch34.odo_sig_mrad >}} mrad and {{< var ch34.odo_sig_mm >}} mm per keyframe.
+
+### What a run leaves behind {#sec-atlas-outputs}
+
+A deployed estimator does not know the ground truth, so the diagnosis may only read what it could log. `faults.run`
+returns, per keyframe: the state $(R, p, v, b_g, b_a)$ as it left the window; the number of tracks and how many are
+new; the median reprojection residual, separately inside 150 px of the principal point and outside 250 px; the share
+of observations with a residual above 3 px; the chi² of the IMU factor to the next keyframe, taken inside the window
+at marginalisation; the gyro rate in the camera frame; the processing time of the keyframe; and, from the loop
+stage, every loop factor's chi² after the solve. The error against the ground truth is kept apart under `truth` and
+no signature reads it. The call that the next sections repeat for every fault:
+
+```python
+from slamkit import faults
+cfg = faults.inject(faults.segment("V2_01_easy", k0=160, n=300), "time_offset", 0.010, seed=1)
+out = faults.run(cfg, sig_odo=(1.41e-3, 1.30e-3))
+sig = faults.signature(out)
+print({k: round(v, 3) for k, v in sig.items()})
+print(round(out["truth"]["ate_m"] * 1e3, 1), "mm")
+```
+
+```
+{'gap': 1.0, 'tracks_min': 0.516, 'loop_max': 0.585, 'outlier_max': 0.084, 'ba_step': 0.557, 'offset_ms': 4.354,
+ 'radial': 1.113, 'imu_chi2': 240.939, 'res_px': 0.51, 'ms_p95': 266.636}
+69.1 mm
+```
+
+`ms_p95` here is the 95th percentile of keyframe time while thirty runs shared the machine; alone the window takes
+{{< var ch34.ms_median >}} ms per keyframe (median, {{< var ch34.ms_p95 >}} ms at the 95th percentile). The
+instrumented window is a subclass of chapter 20's, `faults.LoggedWindow`, that records the residuals of each keyframe
+just before it is marginalised. Check R1 confirms that the instrumentation changes nothing: on the whole of V2_01 it
+gives {{< var ch34.r1_mm >}} mm, chapter 20's {{< var ch20.v201_tight_mm >}} mm. Check R2 confirms the injection: with
+the camera stamped 10 ms early it gives {{< var ch34.r2_mm >}} mm, chapter 21's {{< var ch21.td10_mm >}} mm.
+
+## Two signatures by hand {#sec-atlas-hand}
+
+A time offset $d$ means the image stamped $t$ was taken at $t+d$. If the estimate follows the gyro, the camera was
+really rotated by $\omega\,d$ further than the estimate says, and every feature sits where that small rotation moves
+it. A small camera rotation $\delta$ moves a feature at normalised coordinates $(x, y)$ by
+
+$$
+\Delta u = f\,J(x, y)\,\delta, \qquad
+J(x, y) = \begin{pmatrix} xy & -(1+x^2) & y \\ 1+y^2 & -xy & -x \end{pmatrix},
+$$ {#eq-atlas-rotflow}
+
+independent of the feature's depth (derived from the pinhole model in `tests/test_faults.py`, which checks it against
+an exact rotation). Take one feature at the image centre, $x = y = 0$, a rate of 0.5 rad/s about the camera's $y$ axis
+and $d$ = 10 ms. The rotation is $\delta = (0, 0.005, 0)$ rad, and with $f$ = 458 px the feature is displaced by
+$\Delta u = -458 \times 0.005 = -2.29$ px, $\Delta v = 0$. Observed minus predicted is that displacement.
+
+To turn many such residuals back into an offset, collect per keyframe $a_k = \sum_i J_i^\top r_i$ and
+$B_k = \sum_i J_i^\top J_i$ over its observations (both scaled by $f$), and fit one $d$ to all keyframes:
+
+$$
+\hat d = \frac{\sum_k \tilde\omega_k^\top a_k}{\sum_k \tilde\omega_k^\top B_k\, \tilde\omega_k},
+$$ {#eq-atlas-offset}
+
+where $\tilde\omega_k$ is the camera-frame rate with its centred 9-keyframe mean removed. With the one feature above,
+$a = f J^\top r = (0, 458 \times 2.29, 0)$ and $B = f^2 J^\top J$ has $458^2$ in its middle entry, so
+$\hat d = 0.5 \times 1048.8 / (0.25 \times 209\,764) = 0.0100$ s. Check H1 runs `faults.offset_estimate` on this
+example and gets 10 ms to 1e-9 s; the residual it builds is {{< var ch34.h_res_px >}} px, the hand value.
+
+Why remove the mean rate? The window can absorb a slow lag. If every pose is late by $\omega\,d$ and $\omega$ changes
+slowly, the vision residuals vanish and only the IMU factors between keyframes see a mismatch, of size
+$(\omega_{k+1} - \omega_k)\,d$, which is why chapter 21 found the damage where the rate changes
+(@sec-calib-failure). The gyro factor is much stiffer than the vision term (about $5 \times 10^{-5}$ rad per 0.1 s
+against roughly $2 \times 10^{-4}$ rad from a hundred 1 px features), so the estimate follows the gyro over a few
+keyframes and lets vision carry what changes faster. The high-pass picks that part. The price is attenuation: the
+estimate should see only a fraction of $d$, so the prediction (P1) was written as 0.3 to 1.2 of the injected offset.
+Qin and Shen model the same lag on the whole feature velocity, $z(t_d) = z + t_d V$ [@qin2018td, pdf p. 3, eq. 4],
+and estimate $t_d$ inside the optimiser; @eq-atlas-offset only reads a finished run's residuals.
+
+The second signature is simpler. A loop factor's residual $r$ after the solve, whitened by its covariance, has chi²
+$r^\top\Sigma^{-1} r$ with 6 degrees of freedom if the loop and the odometry are both right; above the 99 % point,
+16.81, the loop disagrees with everything else [@mangelson2018pcm, pdf p. 3]. A 0.3 m error in $x$ with 0.05 m of
+standard deviation per axis gives $(0.3/0.05)^2 = 36 > 16.81$ (check H2):
+
+$$
+\chi^2 = r^\top \Sigma^{-1} r \;>\; \chi^2_{6,\,0.99} = 16.81 .
+$$ {#eq-atlas-loopgate}
+
+## Can the fault be seen at all? {#sec-atlas-answer}
+
+Before the faults were run, the chapter fixed how it would decide whether each one is visible: the fault's own
+feature must cross a threshold set from the six clean training runs alone (1.25 times their largest value; for track
+counts, their smallest divided by 1.25; for loops, the chi² bound) on at least five of the six training segments. Each
+fault was run at three magnitudes, and the smallest that crosses is the magnitude $m^*$ the held-out runs then use,
+drawn between $m^*$ and $2m^*$.
+
+::: {.callout-tip}
+## Predict before you run
+
+The clean runs' estimated offset sits somewhere above zero (chapter 21 found 2.4 ms of effective offset from the way
+the gyro is integrated). How many of the six segments will show a 5 ms offset clearly? And a bias step of
+0.1 m/s², when the accelerometer bias of a 30 s segment starts at zero and has to converge to EuRoC's true value?
+:::
+
+![Each fault's own feature against its injected magnitude, one line per training segment. The grey band is the range
+of the six clean runs, the dashed line the threshold. Intrinsics: focal error in percent (solid) or $k_1$ times 100
+(dashed). The bias step never leaves the band.](figures/atlas_answer.png){#fig-atlas-answer}
+
+@fig-atlas-answer gives the answer. Time offset, moving object, texture loss and the dropped stream are visible at the
+smallest magnitude on every segment, so their $m^*$ is the bottom of the ladder: {{< var ch34.m_time_offset >}} s,
+{{< var ch34.m_dynamic >}} points, a strip {{< var ch34.m_texture >}} of the width, a gap of {{< var ch34.m_dropped >}}
+s. The false loop needs {{< var ch34.m_false_loop >}} m. Intrinsics crossed on {{< var ch34.ans_intrinsics_n >}} segments at the three
+steps, so $m^*$ is the largest, {{< var ch34.m_intrinsics >}}. The bias step crossed on {{< var ch34.ans_bias_step_n >}} (check A1
+fails): the clean runs' accelerometer bias itself moves by up to the threshold within 3 s while it converges from
+zero, so a step of 0.4 m/s² hides inside that settling. The held-out bias runs were made at 0.4 to 0.8 m/s² anyway,
+and the confusion matrix below shows what that buys.
+
+## The atlas, fault by fault {#sec-atlas-faults}
+
+The interactive figure shows each fault on the training segment that starts at keyframe 160, at every ladder
+magnitude, against the clean run of the same segment. Choose a fault, predict which panel moves, then look.
+
+::: {.content-visible when-format="html"}
+```{ojs}
+//| echo: false
+atlas = FileAttachment("data/atlas_series.json").json()
+viewof fault = Inputs.select(Object.keys(atlas.series).filter(k => k !== "clean"),
+  {label: "fault", format: k => atlas.names[k], value: "time_offset"})
+viewof mag = Inputs.select(Object.keys(atlas.series[fault]), {label: "magnitude"})
+```
+
+```{ojs}
+//| echo: false
+run = atlas.series[fault][mag] ?? atlas.series[fault][Object.keys(atlas.series[fault])[0]]
+cl = atlas.series.clean["0"]
+rows = (s, key) => s.t.map((t, i) => ({t, v: s[key][i]})).filter(d => d.v >= 0)
+panel = (key, label, type = "linear", domain = undefined) => Plot.plot({
+  width: 330, height: 170, marginLeft: 50, y: {label, type, grid: true, domain}, x: {label: "time in segment (s)"},
+  marks: [Plot.line(rows(cl, key), {x: "t", y: "v", stroke: "#999999", strokeDasharray: "3,2"}),
+          Plot.line(rows(run, key), {x: "t", y: "v", stroke: "#257de0"})]})
+scatter = Plot.plot({width: 330, height: 170, marginLeft: 50, x: {label: "|high-passed rate| (rad/s)"},
+  y: {label: "rot. residual (mrad)"}, marks: [
+  Plot.dot(cl.wn.map((w, i) => ({w, r: cl.rot[i]})).slice(20), {x: "w", y: "r", r: 1.5, fill: "#999999"}),
+  Plot.dot(run.wn.map((w, i) => ({w, r: run.rot[i]})).slice(20), {x: "w", y: "r", r: 2, stroke: "#257de0", symbol: "triangle"})]})
+loops = Plot.plot({width: 330, height: 170, marginLeft: 50, x: {label: "loop factor", ticks: []},
+  y: {label: "chi² after solve", type: "log",
+       domain: [0.1, Math.max(3 * atlas.bound, ...run.loops.map(l => 2 * l[2]))]},
+  marks: [Plot.ruleY([atlas.bound], {stroke: "#f47230", strokeDasharray: "4,3"}),
+          Plot.text([atlas.bound], {x: () => Math.max(0, run.loops.length - 1), y: d => d, text: () => "99 % bound", dy: -7, textAnchor: "end", fill: "#191919"}),
+          Plot.dot(run.loops.map((l, i) => ({i, x2: Math.max(l[2], 1e-2), kind: l[3] ? "false loop" : "true loop"})),
+                   {x: "i", y: "x2", symbol: "kind", stroke: d => d.kind === "false loop" ? "#257de0" : "#191919", r: 4})]})
+html`<div style="display:flex;flex-wrap:wrap;gap:6px">
+${panel("tracks", "tracks")}${panel("dt", "keyframe interval (s)", "linear", [0, Math.max(0.3, 1.1 * Math.max(...run.dt))])}${panel("out", "share |r| > 3 px")}
+${panel("chi", "IMU chi²", "log")}${panel("ba", "b_a change (m/s²)")}${scatter}${loops}${panel("err", "error vs truth (mm)")}
+</div>
+<p style="font-size:0.85em">Blue: the run with the fault. Dashed grey line and grey dots: the clean run of the same
+segment. Loop factors: triangles are false loops, circles true ones. The last panel needs ground truth; the others
+are outputs.</p>`
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+![Each fault at its magnitude $m^*$ on the training segment that starts at keyframe 160 (blue), against the clean
+run of the same segment (dotted grey).](figures/atlas_panels.png){#fig-atlas-panels-pdf}
+:::
+
+### Time offset {#sec-atlas-timeoffset}
+
+```{.python filename="slamkit/faults.py"}
+    if f == "time_offset":
+        tr = calib.shift_tracks(tr, m)                         # image taken at IMU time t is stamped t - m
+```
+
+::: {.callout-tip}
+## Predict before you run
+
+With @eq-atlas-offset and the attenuation argument above: what will $\hat d$ be on a clean run, and how much will it
+rise for a 10 ms offset? Write down a range before reading on.
+:::
+
+The clean runs give $\hat d$ = {{< var ch34.p2_clean_ms >}} ms (median; range {{< var ch34.p2_clean_range_ms >}} ms),
+inside the 0.7 to 2.9 ms that chapter 21's 2.4 ms half-sample lag predicts after attenuation (P2). A 10 ms offset
+raises it by {{< var ch34.p1_10_ms >}} ms and a 20 ms offset by {{< var ch34.p1_20_ms >}} ms (P1): about a third of
+the injected offset reaches the residual, at both sizes, and on all six segments within a fraction of a millisecond
+(@fig-atlas-timeoffset). On the whole of V2_01 the estimate moves from {{< var ch34.full_offset_ms >}} to
+{{< var ch34.full_offset10_ms >}} ms. So the feature tells offsets apart reliably, but it is not a calibration: a
+reader who reported $\hat d$ as the offset would be wrong by a factor of three. Chapter 21's estimator
+(@sec-calib-rot), which fits camera rotations to the gyro directly, is the tool for the number; this one is the
+alarm. Chapter 21's check C3 would have caught it too, given the camera rotations.
+
+![Left: per-keyframe rotational residual about the camera $y$ axis against the high-passed rate, clean (circles) and
+with a 20 ms offset (triangles), with the fitted slopes of @eq-atlas-offset. Right: the estimate on the six training
+segments at each injected offset; the dashed line is what the estimate would be without
+attenuation.](figures/atlas_timeoffset.png){#fig-atlas-timeoffset}
+
+### Intrinsics {#sec-atlas-intrinsics}
+
+A focal length that is too large by a factor $1+e$ makes the estimator expect $1+e$ times more image motion for a
+given rotation. The gyro fixes the rotation, so the remainder appears as a residual of about $e\,f\,\lVert\omega\rVert
+\Delta t$ per keyframe interval $\Delta t$:
+
+$$
+r_{\text{focal}} \approx e\, f\, \lVert\omega\rVert\, \Delta t ,
+$$ {#eq-atlas-focal}
+
+0.5 px at $e$ = 4 %, 0.3 rad/s and 0.1 s. Stereo depth also scales by $1+e$ while the accelerometer does not, so
+the translation disagrees with the IMU as well. The prediction was that the median IMU chi² rises at least 1.5 times
+at $e$ = 4 % (P8); it rose {{< var ch34.p8_ratios >}} times on the three segments. On the 10 s segments of the smoke
+run it failed on the hover at the start of V2_01, which barely turns, as @eq-atlas-focal says it should (ledger,
+P8).
+
+The $k_1$ variant failed its prediction (P9). Moving every pixel radially by $k_1 r^3$ puts 8 px at the corner for
+$k_1$ = 0.02, and the prediction assumed the residual would keep that. The ratio of outer to inner residual rose only
+{{< var ch34.p9_ratios >}} times. A regression of every observation's residual on the displacement injected into it
+found that about a tenth of the displacement reaches the residual (ledger, P9): the landmarks take the average displacement of their own track and the poses
+take part of the rest, so only how the displacement changes along a track survives. A distortion error is mostly
+absorbed into a slightly wrong map, which is why chapter 07 calibrates with a target whose geometry is known.
+
+### Bias step {#sec-atlas-bias}
+
+```{.python filename="slamkit/faults.py"}
+    elif f == "bias_step":
+        ax = rng.normal(size=3); ax /= np.linalg.norm(ax)
+        acc = acc.copy()
+        acc[t_imu >= tr[kon][0]] += m * ax
+```
+
+The window has to move $b_a$ by the step to explain the accelerometer, and it did: on all six segments the bias
+estimate moved by at least half of a 0.4 m/s² step within 3 s (P6 passes). The trouble is that it moves that much
+without a fault. Each segment starts the bias at zero, and the clean runs' $b_a$ was off EuRoC's estimate by up to
+{{< var ch34.a1_ba_err_k20 >}} m/s² per axis at keyframe 20 and by {{< var ch34.a1_ba_err_end >}} m/s² at the end, so
+the clean runs' 3 s bias change spans {{< var ch34.a1_clean_ba_step >}} m/s² and the threshold sits at
+{{< var ch34.a1_ba_th >}} m/s². A step is visible as a step only against a bias that
+has already settled, which in this set-up means segments longer than 30 s or a bias carried over from a previous run.
+The error against the ground truth does show it: the held-out bias-step runs have a median ATE of
+{{< var ch34.ate_bias_step_mm >}} mm against {{< var ch34.ate_clean_mm >}} mm clean, the largest of any fault. A fault
+that costs the most and shows the least in the outputs is the one to worry about. Chapter 32's NEES test is the check
+that sees it with ground truth: an overconfident bias model is what made its EuRoC velocity NEES fail (E2).
+
+### Moving object {#sec-atlas-dynamic}
+
+The object's points are tracked like any other, so they enter the window as landmarks and disagree with the static
+map as soon as the object moves. The Huber kernel bounds their pull and leaves them as large residuals: the share of
+residuals above 3 px rose by {{< var ch34.p7_rise >}} (median over segments) for 80 points, more than the half of the
+object's share of the tracks that was predicted (P7). The signature is local in time, a plateau lasting as long as the object is in
+view, which tells it apart from the faults above. Chapter 29's motion-consistency test (@sec-dyn-mc) is the check that
+looks at the same residual per point instead of per keyframe. The held-out set held a warning: one moving-object run
+on V2_02 diverged to an ATE of {{< var ch34.dyn_max_ate_m >}} m, so a bounded kernel does not guarantee a bounded
+error.
+
+### Texture loss and a dropped stream {#sec-atlas-texture}
+
+These two are the easy ones, and the reason is instructive. Both remove measurements, and the outputs count
+measurements directly. A strip $q$ of the width keeps a share of tracks close to $q$ (P4); a gap of $m$ seconds is
+$m/0.1$ keyframe intervals in the timestamps (P3, exact on every segment). Neither needs a model of the estimator.
+
+```{.python filename="slamkit/faults.py"}
+    elif f == "dropped":                                       # the camera stream stops for m seconds
+        t_on = tr[kon][0]
+        keep = [k for k in range(n) if not (t_on < tr[k][0] < t_on + m)]
+```
+
+What they cost differs from what chapter 17 found (@sec-rt-drops): there, gaps broke the constant-velocity prediction
+of a stereo-only tracker and it lost the map. Here the IMU bridges the gap and the held-out runs keep a median ATE of
+{{< var ch34.ate_dropped_mm >}} mm against {{< var ch34.ate_clean_mm >}} mm. A dropped stream is cheap in a
+visual-inertial system and expensive in a visual one, so whether chapter 17's check D3 (dropped frames must not be
+silent) matters depends on the estimator.
+
+### False loop {#sec-atlas-falseloop}
+
+False loops of 0.1, 0.3 and 1.0 m exceeded the chi² bound on {{< var ch34.ans_false_loop_n >}} of the six training
+segments (@fig-atlas-falseloop). The other half of the check failed (P5): {{< var ch34.p5_true_pct >}} % of the
+{{< var ch34.p5_true_n >}} true loops also exceeded the bound, against at most 5 % allowed. The test measured why:
+between the two ends of a loop, the window had drifted up to {{< var ch34.p5_drift_ratio_max >}} times what the
+one-step noise model predicts when its errors are added as independent steps. The window's error is correlated from keyframe to keyframe
+(it follows the bias and tilt estimates), so a covariance built from one-step errors is too small over 75 keyframes.
+The chi² test assumes Gaussian noise with the stated covariance [@mangelson2018pcm, pdf p. 3]; the odometry here does
+not have it.
+
+![Loop factor chi² after the solve: the 20 true loops of the clean training runs, and the false loop at each of three
+magnitudes on six segments. The dashed line is the 99 % bound for 6 degrees of
+freedom.](figures/atlas_falseloop.png){#fig-atlas-falseloop}
+
+### Degenerate motion {#sec-atlas-degenerate}
+
+Degenerate motion cannot be injected into a recorded flight, so it is shown on chapter 20's simulator and on a
+synthetic two-view pair. Under constant velocity the accelerometer sees only gravity, and the free-scale alignment of
+@sec-vio-init has nothing to fix the scale with; the Handbook lists constant acceleration, which includes constant
+velocity, among the motions that leave the scale unobservable [@carlone2026handbook, pdf pp. 341 to 342, Table
+11.1]. The prediction (D1) was that the
+scale error at constant velocity would be at least five times the figure eight's with 1 cm of noise on the vision
+positions. It failed: {{< var ch34.d1_const >}} against {{< var ch34.d1_fig8 >}}. A sweep of the noise shows why. Noise in the
+positions biases the least-squares scale towards zero: the figure eight gives $s$ = {{< var ch34.d1_fig8_s >}} at 1 cm,
+{{< var ch34.d1_figure8_1mm_s >}} at 1 mm and {{< var ch34.d1_figure8_0mm_s >}} without noise. At constant velocity the
+scale is {{< var ch34.d1_const_0mm_s >}} without noise and {{< var ch34.d1_const_1mm_s >}} already at 1 mm: it collapses
+to zero rather than wandering. That is the signature to look for: an
+initialisation that reports a scale near zero, or one that changes a lot when the noise changes, did not see enough
+acceleration. For monocular initialisation the analogue is a pure rotation: the homography explains the two views
+exactly and ORB-SLAM's score $R_H$ picks it, {{< var ch34.d2_rh_rot >}} for a 5° rotation against
+{{< var ch34.d2_rh_trans >}} for a 0.3 m translation (D2), and the features' depths cannot be recovered, the pure
+rotation row of the same table [@carlone2026handbook, pdf p. 342]. Chapter 09's $R_H$
+test and chapter 20's initialisation checks are the ones that catch these. Li and Mourikis show the time-offset
+version of the same problem: under constant angular velocity the offset cannot be identified from rotations at all
+[@li2014online, pdf p. 9].
+
+## The atlas on one page {#sec-atlas-table}
+
+| Fault | Where the signature shows first | Test that catches it | Visible at | Chapter that teaches it |
+|:--|:--|:--|:--|:--|
+| time offset | rotational residual that follows the high-passed rate | @eq-atlas-offset against clean runs | {{< var ch34.ans_time_offset_n >}} | 21 (C3, F1) |
+| focal length | IMU chi² rising with rotation rate | median IMU chi² against clean | {{< var ch34.ans_intrinsics_n >}} (with $k_1$) | 07, 21 |
+| distortion $k_1$ | barely: most of it absorbed into the map | outer/inner residual ratio (weak) | as above | 07 (target calibration) |
+| bias step | ATE; in outputs, a bias change no larger than clean settling | none in this set-up | {{< var ch34.ans_bias_step_n >}} | 18 (B1), 32 (E2, with truth) |
+| moving object | share of large residuals, a plateau while it is in view | outlier share against clean | {{< var ch34.ans_dynamic_n >}} | 29 (motion consistency) |
+| texture loss | track count | track count against clean | {{< var ch34.ans_texture_n >}} | 10, 17 |
+| dropped stream | keyframe interval | timestamp gaps | {{< var ch34.ans_dropped_n >}} | 17 (D1, D3) |
+| false loop | the loop factor's chi² after the solve | @eq-atlas-loopgate | {{< var ch34.ans_false_loop_n >}} | 14, 15 |
+| degenerate motion | free scale near zero; $R_H$ above 0.45 | alignment singular value; $R_H$ | simulation only | 09, 20 (I2, F1) |
+
+: Each fault, where it shows, and the test. "Visible at" counts the training segments (of six) on which the fault's feature crossed the threshold set from clean runs, at the small, middle and large magnitude. {#tbl-atlas-summary}
+
+## Diagnosing a run from its outputs alone {#sec-atlas-mystery}
+
+One held-out run was chosen for this section before any run was made: segment 320 of V2_02, with a fault drawn by a
+fixed seed. Its outputs are in @fig-atlas-mystery, without the label. Read them before the paragraph below.
+
+![The mystery run's outputs, no ground truth. Top: tracks, keyframe interval, share of residuals above 3 px, IMU
+factor chi². Bottom: accelerometer bias change, rotational residual against the high-passed rate, loop factors with
+the 99 % bound, processing time per keyframe.](figures/atlas_mystery.png){#fig-atlas-mystery}
+
+::: {.callout-tip}
+## Predict before you run
+
+Go through the panels in the order of @tbl-atlas-summary's cheapest tests first: timestamps, track counts, loops,
+then residuals. Which fault is it, and which panel would you need ground truth to confirm?
+:::
+
+The keyframe interval is flat at 0.1 s, so no stream dropped. The lowest five-keyframe track count is {{< var ch34.myst_tracks_min >}} of the median, within what clean runs do.
+The share of large residuals peaks at {{< var ch34.myst_outlier_max >}}, with no plateau. Then the loops: one factor of five sits at {{< var ch34.myst_loop_max >}} times the bound, the
+rest below it. That is a candidate false loop, and the obvious objection is the one the confusion matrix below
+supports: any fault that adds drift makes a correct loop look wrong. The residual panels decide it. The rotational
+residual against the rate has a slope that gives an offset {{< var ch34.myst_offset_dev >}} ms from the clean
+reference, inside the clean spread; the IMU chi² median is {{< var ch34.myst_imu_chi2 >}}, inside it too; the bias
+moves by {{< var ch34.myst_ba_step >}} m/s² over 3 s, less than clean runs settle. Nothing but the one loop is
+abnormal, so the loop itself is wrong. The label: {{< var ch34.myst_fault >}}, {{< var ch34.myst_mag >}} m; the rule
+said {{< var ch34.myst_pred >}}. The ATE, {{< var ch34.myst_ate_mm >}} mm, is that of the clean run, because the
+loop stage runs after the window and does not feed back into it. The processing time per keyframe (median {{< var ch34.myst_ms_med >}} ms)
+is not a fault either: thirty runs shared the machine, and chapter 17 found the same load dependence
+(@sec-rt-profile).
+
+The method generalises. Check the measurements that need no model first (timestamps, counts), then the tests with a
+known distribution (chi² of loops and factors), and only then the residual patterns whose clean level must be learned.
+Before naming a fault from one abnormal output, check that the outputs a competing fault would also move are normal.
+
+## A blind diagnosis, scored {#sec-atlas-blind}
+
+`faults.diagnose` writes that method down as rules: the first feature in a fixed order that crosses its threshold
+names the fault, and no crossing means clean. The thresholds come from the six clean training runs and nothing else.
+
+```{.python filename="slamkit/faults.py"}
+ORDER = [("dropped", "gap", 1), ("texture", "tracks_min", -1), ("false_loop", "loop_max", 1),
+         ("dynamic", "outlier_max", 1), ("bias_step", "ba_step", 1), ("time_offset", "offset_dev", 1),
+         ("intrinsics", "radial_dev", 1), ("intrinsics", "imu_chi2", 1)]
+```
+
+The held-out set is 48 runs on V2_02, a sequence the thresholds never saw: each of the eight classes on each of the
+six segments, with different seeds and magnitudes between $m^*$ and $2m^*$. The prediction was at least 50 %
+correct (B1). The rules got {{< var ch34.b1_correct >}} of {{< var ch34.b1_n >}}, {{< var ch34.b1_acc_pct >}} %,
+against 12.5 % by chance and {{< var ch34.train_acc_pct >}} % on the training runs at $m^*$.
+
+![Confusion matrix of the blind diagnosis on the 48 held-out V2_02 runs. Rows: injected fault; columns: diagnosis.
+The false-loop column takes most of the runs whose fault adds drift.](figures/atlas_confusion.png){#fig-atlas-confusion}
+
+@fig-atlas-confusion shows two failures. Texture loss, the dropped stream and the false loop are right on all six
+segments: they are the faults whose signatures need no learned clean level. The drift faults (time offset, intrinsics,
+bias step, moving object) went to "false loop" on {{< var ch34.b1_time_offset_as_false_loop >}},
+{{< var ch34.b1_intrinsics_as_false_loop >}}, {{< var ch34.b1_bias_step_as_false_loop >}} and
+{{< var ch34.b1_dynamic_as_false_loop >}} of 6. Counting, in those runs, the true loops above the bound (no false
+loop was injected into them) gives {{< var ch34.b1_time_offset_trueloop_over >}},
+{{< var ch34.b1_intrinsics_trueloop_over >}}, {{< var ch34.b1_bias_step_trueloop_over >}} and
+{{< var ch34.b1_dynamic_trueloop_over >}} of 6 runs with at least one. A fault that adds drift makes correct loops disagree
+with the odometry, and the loop rule comes before the residual rules in the order. The chi² test answers "does this
+loop disagree with the odometry?", which is not the question "is this loop wrong?" unless the odometry is known to be
+fine. Second, {{< var ch34.b1_clean_as_intrinsics >}} of six clean V2_02 runs were called intrinsics: the
+outer-to-inner residual ratio of four clean V2_02 runs differs from V2_01's by {{< var ch34.b1_radial_dev_clean_test >}},
+against a threshold of {{< var ch34.b1_radial_th >}} learned on V2_01. A feature whose clean level
+depends on the sequence cannot be thresholded on another sequence.
+
+Both point to the same repair, which was not run and would need its own held-out set: test the cheap, model-free
+signatures first, then the estimator's own consistency (offset, chi² of the IMU factors), and the loops last, only
+when the rest is clean. The order in `ORDER` encodes a belief about which failures are independent, and on this data
+that belief was wrong.
+
+## Two cases from the owner's projects {#sec-atlas-cases}
+
+The owner's quadruped projects record faults of the same kinds in their own task logs, measured on a simulated Go2
+in Gazebo and MuJoCo. Two are close enough to this chapter to compare; both are quoted from the documentation as
+written, not re-run here.
+
+A dropped stream that was not a dropped camera: in go2-nav-sim the IMU and the point-cloud callbacks shared one
+thread, so while a registration ran the IMU samples queued up and were dropped from the next scan's integration
+window, yaw was under-integrated in turns and the odometry diverged [@asgharpoor2026go2navsim,
+`docs/09-state-estimation.md`, lines 636 to 639]. The fix (a cumulative yaw history looked up by timestamp, separate
+callback groups) is a scheduling fix. The atlas's keyframe-interval test would not see it, because the scans kept
+arriving on time; what would have shown it is a count of IMU samples per integration window, the timestamp
+accounting of chapter 20's check E2.
+
+Degenerate motion in a lidar corridor: in the same project's task 7.15 the scan registration was degenerate in 98 to
+100 % of scans between two parallel walls, the along-corridor error reached 2.80 to 5.60 m, and the filter reported 1.1
+to 1.6 cm of uncertainty along the corridor [@asgharpoor2026go2navsim, `tasks/s07_state-estimation/README.md`, lines 49
+and 1009]. The smallest eigenvalue of the registration's information, the test there, is the lidar form of the
+alignment singular value in @sec-atlas-degenerate, and the reported σ against the error is the NEES failure of
+chapter 32. In the owner's go2-estimator-policy the opposite inconsistency appears: an EKF whose NEES/3 of 0.33 to
+0.56 means a velocity covariance two to three times too large [@asgharpoor2026go2estimator, `REPORT.md`, line 62].
+
+## Lab {#sec-atlas-lab}
+
+`validate.py` builds the front end of V2_01 and V2_02 once (cached under `$SLAM_EXTRA/ch34_cache`), reproduces
+chapters 20 and 21, runs the six clean training segments and the ladder of each fault, fixes the thresholds and
+$m^*$, writes them to `data/magnitudes.json`, and only then runs the 48 held-out runs. In all it is
+{{< var ch34.n_runs >}} runs; the estimator part of each is cached by configuration and the source of
+`slamkit/faults.py`, so a rerun after a text change takes about a minute and a cold run about ten on 30 processes.
+`--smoke` uses 10 s segments, the same number of runs, and chapter 20 and 21's smoke values for R1 and R2. No run raised
+a warning. Checks: {{< var ch34.status >}}.
+
+| Check | What is compared | Independent answer | Threshold (written before the run) | Outcome |
+|:--|:--|:--|:--|:--|
+| R1 | clean window, all of V2_01 | chapter 20's ATE | 0.1 mm | pass |
+| R2 | 10 ms offset, all of V2_01 | chapter 21's ATE | 0.1 mm | pass |
+| H1 | offset from one centred feature | hand calculation | 1e-9 s | pass |
+| H2 | loop chi² against the bound | hand calculation | exact | pass |
+| P1 | offset estimate rise for 10 and 20 ms | the injection, attenuated | 0.3 to 1.2 of $d$ | pass |
+| P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | pass |
+| P3 | largest keyframe gap | timestamp accounting | $m/0.1$ to $m/0.1 + 1.5$ | pass |
+| P4 | lowest track share | the strip width | $\le 2q + 0.05$ | pass |
+| P5 | false loops above, true loops below the bound | chi² with 6 dof | 5 of 6; at most 5 % | fail |
+| P6 | bias estimate change after a 0.4 m/s² step | the injection | half the step, 5 of 6 | pass |
+| P7 | rise of the outlier share, 80 points | share of object points | half of it | pass |
+| P8 | IMU chi² ratio, focal 4 % | translation and rotation conflict | 1.5, all three | pass |
+| P9 | radial ratio, $k_1$ 0.02 | $r^3$ displacement kept | 2, all three | fail |
+| A1 | every fault's feature crosses on its ladder | clean spread | 5 of 6 at some step | fail |
+| B1 | blind diagnosis, 48 held-out runs | the injected labels | 50 % | fail |
+| D1 | free scale at constant velocity against figure eight | Handbook Table 11.1 | 5 times | fail |
+| D2 | $R_H$ for pure rotation and translation | chapter 09's rule | 0.45 | pass |
+
+: The checks of `validate.py`, in its order. {#tbl-atlas-checks}
+
+The reader's lab is `exercise.py`: write `offset_estimate` (@eq-atlas-offset) and `loop_test` (@eq-atlas-loopgate),
+and the script runs them on six fixed V2_01 segments (three with a 10 ms offset, three clean) and on the loop factors
+of four runs (two with a 0.3 m false loop), and prints your offsets and verdicts beside the book's. Agreement is every
+offset within 0.002 ms and every verdict equal; `--reference` must print "all agree".
+
+## When your numbers disagree {#sec-atlas-disagree}
+
+The failures of this chapter were all predictions that met an estimator doing something the prediction left out. The
+method that found each cause can be reused.
+
+A signature is smaller than the physics says (P9, P1's attenuation). The estimator has absorbed part of it into other
+states. The separating test is a regression of the residual on the injected quantity, per observation: a slope near 1
+means the residual carries the fault, a slope near 0 means another state took it. For $k_1$ about a tenth reached the residual;
+regressing on the injected quantity minus its mean along each track then showed where the rest went (the landmarks).
+
+A test fires on clean data (P5, the clean V2_02 runs called intrinsics). The test's distribution is not the one
+assumed. Compare the quantity the test sums (the drift between loop ends) with what its covariance predicts, on clean
+runs with ground truth; a ratio far from 1 names the broken assumption (here, independent one-step errors). If the
+clean level differs between sequences, the threshold must come from the same sequence or be normalised.
+
+A fault is invisible (A1, the bias step). Before concluding that the feature is wrong, measure what the clean runs do
+with that state over the same window. If the clean state moves as much as the fault would move it, no threshold will
+work, and the fault needs a different window (longer segments, a converged start) or a different sensor.
+
+A diagnosis is confidently wrong (B1). Check whether the competing faults move the winning feature too. A rule that
+fires for several causes is a symptom, not a diagnosis, and its place in the order decides which cause it is blamed on.
+
+## Where this stops {#sec-atlas-stops}
+
+The assumption that breaks first is that one run has one fault. Real failures stack: a time offset in a system that
+also drifts makes every loop look false, which is the B1 result in another form. The atlas also reads only outputs a
+deployed estimator logs; the faults that cost the most here, the bias step and the $k_1$ error, are the ones the
+outputs hide best, and finding them takes ground truth (chapter 32's NEES) or a calibration target (chapter 07).
+Chapter 35 turns the same discipline on other people's numbers, and chapter 36's task 4 asks the reader to name the
+fault in three runs made with this module. The closest source read for this chapter, the Handbook's chapter on
+outliers [@carlone2026handbook, pdf pp. 91 to 94], explains why a wrong measurement bends a least-squares estimate and
+how to make the back end resist it; this chapter measures, on one estimator, which faults can be told apart from its
+outputs at all, and finds that the most damaging one cannot.
+
+## Exercises {#sec-atlas-exercises}
+
+1. Predict $\hat d$ for a 40 ms offset on the training segments from the ratio P1 measured, then run
+   `faults.inject(..., "time_offset", 0.040, seed)` on two of them. Does the attenuation stay constant?
+2. Replace the loop stage's odometry noise by one fitted to the drift over 75 keyframes instead of one. Predict how
+   many of the 20 true loops stay above the bound, then rerun the loop stage on the cached runs (it does not rerun
+   the window).
+3. Move the false-loop rule to the end of `ORDER` and score the 48 held-out runs again. Before you run, write down
+   which cells of @fig-atlas-confusion you expect to change and by how much.
+4. Start each segment at the bias the previous segment ended with, or use 60 s segments, and ask how large a bias
+   step must be to cross the clean spread on five of six segments; predict it from the clean settling first
+5. The mystery run's processing time was 200 to 300 ms per keyframe. Rerun it alone and measure the time; what would a
+   diagnosis that read timing as a fault have concluded from the parallel run?

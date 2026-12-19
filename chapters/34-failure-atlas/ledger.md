@@ -1,0 +1,104 @@
+# Chapter 34 ledger
+
+One entry per failed check: what failed, the test that found the cause, status. Checks were written in
+`validate.py` on 2026-12-19 before the first run and have not been changed since. Scratch tests named here are in
+`/tmp/claude-1000/s/642954028139/scratchpad/ch34-tests/` (t1.py to t3.py) and are summarised so they can be redone.
+
+## Smoke run 1 (10 s segments), 2026-12-19
+
+Passed: H1, H2, R1 (26.18 mm against chapter 20's 26.2 mm), R2 (45.03 mm against chapter 21's 45.0 mm), P1, P2, P3,
+P4, P6, P7, B1 (33 of 48), D2. Failed: P5, P8, P9, A1, D1. No warnings were raised by the runs.
+
+### P5 one true loop in four exceeded the chi^2 bound (smoke)
+
+Symptom: 1 of 4 true loops above the 99 % bound (chi^2 27.3; another at 16.6, just under 16.81).
+Test (t1.py): the drift of the window between the two loop keyframes, against ground truth, compared with what the
+odometry noise model of the loop stage predicts (per-keyframe RMS from `faults.odo_sigma`, accumulated as white
+noise). Loop 15 to 90 on segment 320: 90.9 mm and 115.8 mrad of drift against 16.1 mm and 19.9 mrad predicted; the
+loops under the bound drifted 11 to 22 mm, close to the prediction.
+Cause: the window's error is correlated from keyframe to keyframe (it follows the bias and tilt estimates, which
+converge over the first seconds of a segment: b_a errors of up to 0.31 m/s^2 at keyframe 20, t2.py), so a white-noise
+model fitted to one-step errors understates the drift over 75 keyframes by a factor of five. Open.
+
+### P8 a 4 % focal-length error raised the IMU chi^2 by less than 1.5 times on one segment (smoke)
+
+Symptom: ratios 1.17, 2.38, 1.83 on segments 0, 320, 640.
+Test: the ratio against the segment's mean rotation rate, and the per-keyframe chi^2 increase against |w|^2.
+Segment 0 (the hover at the start of V2_01) turns at 0.092 rad/s against 0.289 and 0.383 for the other two; the
+increase correlates with |w|^2 at 0.54 and 0.68 on two segments and -0.18 on the third.
+Cause, in part: a wrong focal length scales the rotation the camera reports (eq-atlas-focal), so its conflict with
+the gyro grows with the rate, and a hovering segment barely shows it. The third segment's correlation is not
+explained. Open.
+
+### P9 a k1 error of 0.02 raised the radial residual ratio by at most 1.47 times (smoke)
+
+Symptom: ratios 1.47, 1.15, 1.10; the prediction assumed that the injected displacement (8 px at the corner) stays in
+the residual.
+Test (t3.py, segment 160, 10 840 observations): regression of each observation's residual on the displacement
+injected into it: slope 0.10. On the displacement relative to the track's mean displacement: slope 0.20.
+Cause: the window absorbs about 90 % of a radial error. Landmarks average the displacement of their own track, and
+the poses take part of the rest, so only the variation of the displacement along a track (median 0.45 px) can show.
+Open: the prediction was wrong, not the code.
+
+### A1 two faults not answerable on their ladders (smoke)
+
+Symptom: bias_step crossed its threshold on 0, 0, 1 of 6 segments at 0.1, 0.2, 0.4 m/s^2; intrinsics on 0, 2, 4.
+Test (t1.py, t2.py): the clean runs' ba_step is 0.15 to 0.88 m/s^2, because b_a starts at zero and converges over
+the first seconds (error at keyframe 20 up to 0.31 m/s^2, at the end at most 0.08). The threshold (1.25 times the
+largest clean value) is 1.1 m/s^2, above most of the injected steps. Intrinsics: P8 and P9.
+Cause: on 10 s segments the bias estimate's own settling is as large as the step; the signature is below the clean
+spread. Open (the full run decides at 30 s).
+
+### D1 the free scale under constant velocity did not come out loose relative to the figure eight (smoke)
+
+Symptom: median |s - 1| 1.000 at constant velocity against 0.432 for the figure eight (5 times was predicted).
+Test (t2.py): the same simulations with the vision positions' noise at 0, 1 mm and 1 cm. Figure eight: |s - 1| 0.002,
+0.006, 0.43 (s near 0.57 at 1 cm). Constant velocity: 0.43 without noise, then s = 0.00 at 1 mm and 1 cm.
+Cause: noise in the regressor shrinks the least-squares scale towards zero (errors in variables). At 1 cm over 2 s
+even the figure eight is biased by 43 %, and at constant velocity the scale collapses to zero rather than wandering.
+The check's assumption that 1 cm leaves the figure eight well determined was wrong. Open.
+
+## Full run (30 s segments), 2026-12-19
+
+Passed: H1, H2, R1 (42.36 mm against 42.4 mm), R2 (62.26 mm against 62.3 mm), P1 (3.43 ms for 10 ms, 6.86 ms for
+20 ms), P2 (0.86 ms), P3, P4, P6, P7, P8 (ratios 1.69, 1.98, 1.71; the smoke run's P8 failure did not recur at
+30 s), D2. Failed: P5, P9, A1, B1, D1. No warnings in any of the 182 runs. 8.8 minutes on 30 processes.
+
+### P5 true loops above the bound: 3 of 20 (full run)
+
+Symptom: 15 % of true loops above the 99 % bound (median chi^2 2.98, so most are below); false loops of 0.3 m above
+it on 5 of 6 segments.
+Test: the smoke run's (drift between the loop's ends against the white-noise prediction), which found the drift up
+to five times the model; on the held-out V2_02 the same rule gives 1 of 20 (t4.py).
+Cause: as in the smoke entry, correlated drift. The loop stage's noise model is one-step RMS and has no term for
+correlation. Open.
+
+### P9 radial ratio rose 1.15 to 1.39 times for k1 off by 0.02 (full run)
+
+Same cause as the smoke entry (t3.py): the window absorbs about 90 % of a radial displacement. Open.
+
+### A1 the bias step is not answerable on its ladder (full run)
+
+Symptom: ba_step crossed the threshold on 0 of 6 segments at 0.1, 0.2 and 0.4 m/s^2. Intrinsics crossed on 4, 4, 6
+and the false loop on 3, 5, 6, so their m* are the largest and the middle ladder steps.
+Test: the smoke run's (t2.py): clean b_a errors at keyframe 20 up to 0.31 m/s^2, converging to below 0.08; the
+clean ba_step spans 0.14 to 0.88 m/s^2 (results.json thresholds: 1.105).
+Cause: the bias estimate's own settling after the initialisation is larger than a 0.4 m/s^2 step, so this feature
+cannot see the step on 30 s segments. The held-out runs used 0.4 to 0.8 m/s^2. Open.
+
+### B1 blind diagnosis 21 of 48 held-out runs (44 %), predicted at least 50 % (full run)
+
+Symptom: the time-offset, intrinsics, bias-step and moving-object runs were diagnosed as a false loop on 4, 5, 5 and
+5 of 6 segments; 4 of 6 clean V2_02 runs were diagnosed as intrinsics. Texture, dropped stream and false loop: 6 of 6
+each.
+Test 1 (t5.py): rebuild the held-out configurations and count, in each faulted run, the true loops (no false loop
+injected) above the chi^2 bound. Time offset 4 of 6 runs, intrinsics 5 of 6, bias step 5 of 6, moving object 5 of 6.
+Each of those faults adds drift (held-out ATE 50 to 409 mm against 42 mm clean, one moving-object run diverged to
+23 m), and the drift makes correct loops disagree with the odometry. The false-loop rule sits third in the order, so
+it claims those runs.
+Test 2 (t4.py): the clean V2_02 runs' radial ratio differs from the V2_01 reference by 0.24 to 0.37 on four of six
+segments, against a threshold of 0.049 set on V2_01; the intrinsics rule fires on them.
+Cause: the loop test detects disagreement between loop and odometry, which any drift fault produces, not a wrong
+loop; and the radial feature's clean level depends on the sequence. Open.
+
+### D1 the same failure as in the smoke run (the simulation does not depend on segment length). Open.
