@@ -1,9 +1,12 @@
+profile:
+  default: classic
+
 project:
   type: book
   output-dir: _book
   resources:
-    - "chapters/*/data/*.json"
-    - "chapters/*/media/*"
+    - "/chapters/*/data/*.json"
+    - "/chapters/*/media/*"
 
 book:
   title: "SLAM from the Ground Up"
@@ -77,32 +80,6 @@ link-citations: true
 lang: en-GB
 
 format:
-  html:
-    theme:
-      light: [cosmo, assets/light.scss]
-      dark: [cosmo, assets/dark.scss]
-    css: assets/style.css
-    include-after-body: assets/to-top.html
-    respect-user-color-scheme: true
-    mermaid:
-      theme: neutral
-    toc: true
-    toc-depth: 2
-    toc-title: "In this chapter"
-    toc-expand: true
-    number-sections: true
-    number-depth: 2
-    citations-hover: true
-    footnotes-hover: true
-    crossrefs-hover: true
-    reference-location: margin
-    citation-location: margin
-    code-copy: true
-    code-overflow: wrap
-    fig-cap-location: bottom
-    html-math-method: mathjax
-    grid:
-      body-width: 760px
   pdf:
     documentclass: scrbook
     papersize: a4
