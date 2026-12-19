@@ -9,8 +9,11 @@
     if (search) tools.appendChild(search);
     var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
     if (buttons) {
-      buttons.querySelectorAll("a.quarto-navigation-tool").forEach(function (link) {
-        var label = link.getAttribute("aria-label") || link.getAttribute("title");
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
         if (label) link.textContent = label;
       });
       tools.appendChild(buttons);
@@ -49,5 +52,20 @@
     node.textContent = node.textContent.slice(match[0].length);
     caption.insertBefore(label, node);
   });
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
