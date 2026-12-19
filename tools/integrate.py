@@ -24,7 +24,7 @@ for d in new:
 ready = sorted(listed | new)
 
 # 1. chapter list
-lines = ["  chapters:", "    - index.qmd"]
+lines = ["  chapters:", "    - index.qmd", "    - roadmap.qmd"]
 for name, a, b in PARTS:
     chs = [d for d in ready if a <= int(d.name[:2]) <= b]
     if chs:
@@ -73,3 +73,8 @@ for d in ready:
         if lab in seen and seen[lab] != d.name:
             print(f"DUPLICATE label {lab}: {seen[lab]} and {d.name}")
         seen.setdefault(lab, d.name)
+
+# 5. the road map (coursebook format) shows each chapter's description line
+for d in ready:
+    if not re.match(r"---\n(?:.*\n)*?description:", (d / "index.qmd").read_text()):
+        print(f"NO description in {d.name}/index.qmd front matter (the road map needs one)")
