@@ -141,6 +141,21 @@ FAIL is never fixed by changing the check or the threshold: it stays in `results
 and the chapter shows it. A check added after seeing results is labelled `(post hoc)` in its name. Warnings during a
 run (NaN, overflow, dtype, convergence) are findings: investigate them.
 
+### Owner rulings on failed checks
+
+Only the owner rules on a failed check. A ruling is recorded in `chapters/NN-slug/decisions.json` (format in
+`tools/collect_results.py`); `results.json` stays the measured record and is never edited by hand.
+
+- `finding`: the failure is a true fact about an outside reference (ground truth, a tool, a library, a paper). The
+  text presents it as a finding with its evidence, not as an open failure
+- `retired`: the check could not pass as written. It is replaced by a new check, named after it with an `r`
+  (`K3` → `K3r`), that obeys "Before writing a check". The replacement's docstring states its derivation and its
+  data, which must be data the replacement's author has not looked at: other seeds, another frame range or another
+  sequence, declared before the run. It is labelled `(registered after the owner's ruling of YYYY-MM-DD)`, and its
+  result stands whatever it is. A check that already exists as a `(post hoc)` companion may serve as the design, but
+  it must be rerun on such data to count
+- a failure that is a real limit of the method gets no ruling: it stays open and the text says what it shows
+
 ### Before writing a check
 
 Of the 118 checks that failed across the first full course, about 9 were bugs in the course's code and about 90 were
