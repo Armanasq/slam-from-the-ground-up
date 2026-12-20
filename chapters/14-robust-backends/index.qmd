@@ -11,8 +11,11 @@ found its cause. P1 and P1b fail because switchable constraints with $\Xi = 1$ h
 M3500, away from the least-squares one, with or without false closures. P2 fails at a few ratios on intel because
 GNC-TLS keeps one or two false closures, once because the truncated cost prefers it and once because the continuation
 went wrong. P3 fails at 70 % because {{< var ch14.nout70_intel >}} rejected closures still pull DCS by up to
-{{< var ch14.p3_max >}} m. The failed checks stay
-failed until the course owner decides on them.
+{{< var ch14.p3_max >}} m. On 20 December 2026 the course owner retired P1, whose reference $X^\star$ is not switchable
+constraints' answer even without false closures, and its replacement P1r, measured from that method's own clean
+answer, failed on one of its three new draws. The owner also ruled P2 a finding about intel's underconfident loop
+information; the ruling was not applied, because one of P2's three failing cases is a continuation failure of GNC
+itself and one was never examined (`ledger.md`), so P2 stays open with P1b and P3.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -611,7 +614,8 @@ closure is any edge with $j \ne i + 1$. False closures are injected by `robust.i
 to 2500 frames, intel to 600 poses and M3500 to 1000, and keeps every ratio, seed, method and check. The full run
 took {{< var ch14.run_min >}} min on a machine shared with other jobs. Checks: {{< var ch14.status >}}.
 
-The thresholds were written in `validate.py` before the first run. A design probe had run every method once on intel
+The thresholds were written in `validate.py` before the first run, P1r's on 20 December 2026, after the owner
+retired P1 and before P1r's first run. A design probe had run every method once on intel
 at 30 % before the script existed; the docstring says what it saw, and no threshold uses a number from it. After the
 first smoke run three things changed, none of them an existing check or threshold: the iteration cap went from 300 to 1000, M3500 was cut,
 and the post hoc checks below were added. `ledger.md` has one entry per failed check with the test that found its
@@ -626,8 +630,9 @@ cause, and an entry for a runtime change that was tried and reverted because it 
 | M1 | greedy clique on every KITTI 00 consistency graph | networkx exact maximum clique | same size | pass |
 | M2 | true pairs above the 99 % gate, 20 noise draws | $\chi^2_6$ | 0.5 to 2 % | pass |
 | M2b (post hoc) | the same over 400 draws | $\chi^2_6$ | 0.5 to 2 % | pass |
-| P1 | SC on M3500, random, up to 30 % | [@sunderhauf2012switchable, pdf p. 4] | 0.1 from $X^\star$ | fail |
+| P1 | SC on M3500, random, up to 30 % | [@sunderhauf2012switchable, pdf p. 4] | 0.1 from $X^\star$ | fail, retired, replaced by P1r |
 | P1b (post hoc) | the same | SC's own answer without false closures | 0.1 | fail |
+| P1r | SC on M3500, random, up to 30 %, seeds 3 to 5 | its own clean answer; injected labels | recall 1; distance and true rejections within how far the start alone moves them | fail |
 | P2 | GNC-TLS on intel, random, up to 40 % | [@yang2020gnc, pdf p. 6] | 0.1 m from $X^\star$ | fail |
 | P3 | DCS on intel, both policies, every ratio | [@agarwal2013dcs, pdf p. 4] | 0.1 m from $X^\star$ | fail |
 | P4 | PCM on KITTI 00, random, every ratio | [@carlone2026handbook, pdf p. 98] | no false closure accepted | pass |
@@ -649,7 +654,17 @@ The P checks test published claims, and three fail here. P1: switchable constrai
 {{< var ch14.p1b_max >}} from their own clean answer. P2: GNC-TLS on intel fails {{< var ch14.p2_fail >}} of
 {{< var ch14.p2_n >}} cases, largest {{< var ch14.p2_max >}} from $X^\star$. P3: DCS on intel fails
 {{< var ch14.p3_fail >}} of {{< var ch14.p3_n >}} cases, all at 70 %, largest {{< var ch14.p3_max >}}. P4 holds: PCM
-accepts no random false closure on KITTI 00 at any ratio. {{< var ch14.n_unconverged >}} solves stopped at the
+accepts no random false closure on KITTI 00 at any ratio.
+
+P1r replaces P1 with the reference the ledger asked for, switchable constraints' own answer on the clean graph from
+the same start, and with bounds measured in the same run: how far that clean answer moves between a start at dead
+reckoning and a start at $X^\star$, {{< var ch14.p1r_dfloor >}}, and how far its count of rejected true closures moves,
+{{< var ch14.p1r_tfloor >}} around {{< var ch14.p1r_tr0 >}}. On three new draws at five ratios it rejected every false
+closure (recall {{< var ch14.p1r_recmin >}}), and the true rejections stayed between {{< var ch14.p1r_trmin >}} and
+{{< var ch14.p1r_trmax >}}. It failed on distance in {{< var ch14.p1r_nbad >}} of 15 cases, all on one draw at 10 % and
+above, up to {{< var ch14.p1r_dmax >}} from the clean answer. With every false closure rejected, that is the
+many-minimum behaviour P1b found, now larger than the start's own effect; P1r stays open. Two of its solves stopped
+at the iteration cap. {{< var ch14.n_unconverged >}} solves of the main sweep stopped at the
 1000-iteration cap; the four the log names are Geman-McClure and switchable constraints on M3500 at 20 to 40 %. The
 run raised no warning.
 
@@ -680,7 +695,10 @@ The method ends at different places on graphs that differ only in closures it re
 accepted and compare its final cost with the cost of its clean answer on the same graph. When nothing false is
 accepted and the clean answer costs less, the solve reached a different stationary point, and the distance measures
 the path, not the rejection. Switchable constraints on M3500 behave this way: started from their own clean answer they
-still move by more than a unit, with every false closure's $\chi^2$ in the thousands (`ledger.md`, P1b).
+still move by more than a unit, with every false closure's $\chi^2$ in the thousands (`ledger.md`, P1b). Measure the
+path's own effect before bounding a distance by it: P1r took that effect from two starts on the clean graph, and one
+new draw still went three times further while rejecting every false closure, so two starts underestimate how far the
+path can carry this cost.
 
 GNC keeps one false closure at full weight. Compare the final truncated cost with the cost at $X^\star$ on the same
 graph. Lower means the cost itself prefers the false closure, and no continuation schedule will remove it; higher

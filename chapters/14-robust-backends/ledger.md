@@ -153,3 +153,30 @@
   GNC keeps two false closures and ends with a cost above that at X* (2990.8 against 2989.2): there the continuation,
   not the cost, failed. The 30 % case was not run
 - Status: open
+
+### Owner's ruling (2026-12-20): P1 retired and replaced by P1r; P2 not acted on; P1b and P3 open
+
+- Ruling (Arman, 2026-12-20): P1 retired (wrong reference, `decisions.json`); P2 a finding (intel's loop information
+  about 90 times underconfident); P1b and P3 stay open. `results.json` keeps every check as measured.
+- P2 was not recorded as a finding. The ruling was checked against this ledger and does not cover every failing case:
+  at 40 %, seed 0, GNC-TLS ends at a cost above X*'s (2990.8 against 2989.2), so the continuation failed, which is
+  the method; the 30 % case was never run. intel's underconfidence (mean loop chi2 0.033 at X* against 3) is a fact,
+  but no test shows it causes all three failures. The test that would decide it: rerun the three failing cases with
+  intel's loop information scaled by 3 / 0.033; if all hold, P2 is a finding about the file. P2 stays open until the
+  owner rules again.
+- P1r, written in the docstring before its first run: SC on M3500 (1500-pose cut), random false closures at 1 to
+  30 %, held-out draws seeds 3, 4, 5, from dead reckoning; in every case recall 1, distance from SC's own clean answer
+  at most d0, and true closures rejected within t0 of the clean count, where d0 and t0 are how far SC's clean answer
+  and its count move between the two starts (dead reckoning and X*) in the same run. The P1r solves are kept out of
+  `n_unconverged` and counted in `p1r_unconverged`.
+- Smoke (1000 poses): P1r PASS: recall 1.000 in all 15 cases, distance up to 6 against d0 = 6.6, true closures
+  rejected 140 to 188 against 144 clean, t0 = 81. The floor t0 is wide because the start alone moves SC's count by
+  81 closures: P1r can see an accepted false closure or a move beyond the start's effect, not a change of a few true
+  rejections. The smoke failed M2, P1, P2, P3, P1b as before.
+- Full run (1500-pose M3500 cut, load averages near 100): P1r FAIL. Recall 1.000 in all 15 cases (no false closure
+  accepted); true closures rejected 239 to 348 against 258 clean, inside t0 = 151; distance from SC's clean answer up
+  to 19 against d0 = 5.9, failing (10 %, seed 5), (20 %, seed 5), (30 %, seed 5). Two P1r solves stopped at the
+  1000-iteration cap. P1r stays open and unchanged. Reading, not tested: with every false closure rejected this is
+  P1b's many-minimum behaviour; two starts on the clean graph underestimate how far the path moves SC on M3500, so a
+  distance bound built from them cannot hold. The rejection counts are the part of the claim that held.
+- Other checks: M2 passed in the full run as before; P1, P2, P3, P1b failed as before; no warning.

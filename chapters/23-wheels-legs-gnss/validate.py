@@ -44,6 +44,18 @@ Post hoc, written 2026-12-17 after M1 and O1 failed in the smoke run (ledger.md)
   PM1 the first scenario-T graph with the orientation of pose 0 pinned (rotation sigma 1e-8 rad, position free):
       marginals at M1's two nodes and at the gap middle within M1's 2 % of the closed forms
   PM2 (written after PM1 failed in the smoke run) as PM1, with the relative rotation sigma 1e-7 rad instead of 1e-5
+Replacement registered after the owner's ruling of 2026-12-20 (written that day before its first run; M1 retired by that
+ruling and kept in results.json as measured):
+  M1r (T) the graph built with the closed form's assumptions, the comparison rule 3 asks for: the orientation of pose 0
+      pinned (1e-8 rad, position free) and the relative rotation sigma 1e-7 rad, so that the absolute orientation is
+      known, as the closed form assumes. Held-out data: a noise draw with seed 777000 (the Monte Carlo uses 0 to 199,
+      1000 to 1199 and 50000 to 50199, the gauge diagnostics 7) and new nodes, the fix nodes nearest a quarter and three quarters
+      through the steady region and 5 frames after each (M1, PM1 and PM2 used the middle and the gap middle).
+      Per node, translation variance per axis (trace / 3) against 1/(2/P- + 1/r) at a fix node and (P+ + 5 q)/2 at
+      5 frames after one, within exp(-D / L): D the node's distance in frames from the nearest end of the sequence or
+      of the outage, L = sqrt(R / q) the smoother's averaging length, the edge effect used in the answerability note
+      above (4 % at 3.2 lengths); the 1e-7 rad rotation noise contributes about 1e-5 relative (PM2's measurement),
+      far below it
 Real-time ("causal") estimate in the outage: the graph solved with frames 0..790 only, then chained odometry.
 Run: python chapters/23-wheels-legs-gnss/validate.py [--smoke]   (--smoke: frames 0..2999, same 200 runs)
 """
@@ -66,6 +78,7 @@ if SMOKE:
 n = len(T)
 p = T[:, :3, 3]
 SIG_T, SIG_R, SIG_G, EVERY, SIG_RHO = 0.02, 0.001, 1.0, 10, 1.0
+M1R_SEED = 777000                                   # held-out noise draw for M1r (docstring)
 GAP, F0, F1 = (800, 1300), 790, 1300
 RUNS, MARGIN = 200, 500
 B, EPS = 1.6, 0.005
@@ -275,6 +288,31 @@ R["pm1_ratio_fix"], R["pm1_ratio_gap"] = f"{pm1_ratio[0]:.3f}", f"{pm1_ratio[2]:
 R["m1_ratio_fix"], R["m1_ratio_gap"] = f"{m1_ratio[0]:.3f}", f"{m1_gap / pm1_pred[2]:.3f}"
 R["m1_rot0_mrad"] = f"{1e3 * m1_rot0.max():.1f}"
 R["m1_rot0_deg"] = f"{np.degrees(m1_rot0.max()):.2f}"
+
+# ---- M1r (registered after the owner's ruling of 2026-12-20; docstring): the graph given the closed form's
+# assumptions (orientation of pose 0 pinned, relative rotation sigma 1e-7 rad), held-out nodes and noise draw ----
+st_ = np.flatnonzero(steady)
+q_nodes = [int(np.round((st_[0] + f_ * (st_[-1] - st_[0])) / EVERY) * EVERY) for f_ in (0.25, 0.75)]
+m1r_nodes = [k + o for k in q_nodes for o in (0, 5)]
+L_sm = np.sqrt(Rc / qc)                                       # the smoother's averaging length, frames
+rng = np.random.default_rng(M1R_SEED)
+odo = fusion.noisy_odometry(T, SIG_T, 0.0, rng)
+fixes = fusion.gnss_fixes(T, EVERY, SIG_G, rng, gap=GAP)
+g3, v3 = fusion.build_graph(odo, fixes, np.r_[[1e-7] * 3, [SIG_T] * 3], SIG_G)
+g3.add(gtsam.PriorFactorPose3(0, gtsam.Pose3(T[0]), gtsam.noiseModel.Diagonal.Sigmas(np.array([1e-8] * 3 + [1e6] * 3))))
+M3 = gtsam.Marginals(g3, gtsam.LevenbergMarquardtOptimizer(g3, v3, lsq).optimize())
+m1r = []
+for k in m1r_nodes:
+    got = np.trace(M3.marginalCovariance(k)[3:, 3:]) / 3
+    want = rw["at_fix"] if k % EVERY == 0 else (rw["Pp"] + 5 * qc) / 2
+    D_ = min(k, n - 1 - k, abs(k - (F1 - 1)), abs(k - F0))
+    m1r.append((k, got / want, np.exp(-D_ / L_sm)))
+R.check("M1r (registered after the owner's ruling of 2026-12-20) (T) with the closed form's assumptions, GTSAM "
+        "marginals equal it", all(abs(r_ - 1) <= b_ for _, r_, b_ in m1r),
+        "; ".join(f"node {k}: ratio {r_:.5f}, bound 1 +- {b_:.4f}" for k, r_, b_ in m1r) + f" (noise seed {M1R_SEED})")
+R["m1r_dev_max_pct"] = f"{100 * max(abs(r_ - 1) for _, r_, _ in m1r):.3f}"
+R["m1r_bound_min_pct"] = f"{100 * min(b_ for *_, b_ in m1r):.2f}"
+R["m1r_nodes"] = ", ".join(str(k) for k in m1r_nodes)
 R.check("O1 (T) outage, real time and smoother", abs(ratio["O1c"] - 1) <= 0.15 and abs(ratio["O1s"] - 1) <= 0.15,
         f"real time {meas['O1c']:.3f} vs {pred['O1c']:.3f} m; smoother at the gap middle {meas['O1s']:.3f} vs {pred['O1s']:.3f} m")
 R.check("O2 (H) outage, real time", abs(ratio["O2"] - 1) <= 0.25,

@@ -72,6 +72,45 @@ Added after the first smoke run (post hoc; K2, K3 and K5 failed there, causes in
   K3b the drift of K3 measured from the copy of the gauge-fixed map nearest the start (similarity fit to the start's
       points) instead of from the gauge-fixed map itself: Marquardt's is larger than Levenberg's
   K5b K5's map comparison without the points that have fewer than 3 rows in the window: RMS 1 mm after the SE(3) fit
+Replacements (registered after the owner's ruling of 2026-12-20, written 2026-12-20 before their first run; K2, K3,
+K4 and K5 were retired by that ruling and stay in results.json as measured). Held-out data, declared here: synthetic
+monocular scenes with seeds 1000 to 1009 (the script's other scenes use seeds 0, 1, 3, 7, 100 to 149 and the T1 sizes),
+BAL problem-21-11315 (Trafalgar, fetched 2026-12-20 and not opened before this was written), and a KITTI 00 window
+from a separate run on frames 2000 to 2199 (held-out frames, never drawn as a window before). Smoke and full use the
+same held-out data (each is small).
+  K2r the rounding floor of the step's gauge part, every accepted LM step on the 10 held-out scenes, Marquardt and
+      Levenberg. Derivation: with G^T H = 0 and G^T g = 0 in exact arithmetic, the computed step satisfies
+      mu G^T D dx = -G^T (e_g + e_H dx + e_s), where e_g, e_H are the rounding errors of g = J^T r and H = J^T J and
+      e_s the solve's backward error. A sum of m products has error <= m eps sum |terms| (Higham's gamma_m), so
+      |e_g| <= m eps |g_abs| with g_abs = |J|^T |r|, |e_H| <= m eps tr(H) (since | |J|^T |J| |_F <= |J|_F^2 = tr H),
+      and the Cholesky backward error is <= N eps |H + mu D| |dx| <= N eps tr(H + mu D) |dx|. Bound, per step:
+      mu |G^T D dx| <= eps |G|_F (m + N) (|g_abs| + tr(H + mu D) |dx|), m = 2 x the most observations of one camera,
+      N = the state dimension, every factor computed at the state the step started from. The check is tested on a
+      case that must pass (seed 0's first step) and one that must fail (the same step plus a gauge component of 1e-4
+      of its length) before the held-out run. The first smoke used 1e-6 for the must-fail case and it passed (0.66 of
+      the floor): these worst-case rounding bounds put the floor near 1e-6 of the step, so K2r resolves a gauge part
+      of the step above about that size and no smaller (the original K2 asked for 1e-8)
+  K3r the drift measured from the gauge-equivalent copy of the gauge-fixed minimum nearest the start (K3b's design),
+      on the 10 held-out scenes: in every scene both free runs reach the gauge-fixed cost (1e-9 relative) and its map
+      after a similarity fit (RMS 1e-5 m), as in K3; and Marquardt's drift exceeds Levenberg's in at least 9 of 10.
+      Derivation: by eq-ba-gauge-step a Levenberg step (D = I) has no Euclidean component along the gauge, so to
+      first order the free run stays at the copy nearest the start; a Marquardt step (D = diag H) does not. The map
+      metric is not the parameter metric, so the prediction is a sign, not a size; 9 of 10 has probability 0.011
+      under no difference (one-sided sign test)
+  K4r the mu = 0 case: BAL problem-21 with nothing held, the reduced camera matrix S without damping (the matrix
+      Gauss-Newton factorises), Jacobi-scaled, at the start has exactly 7 eigenvalues of size at most its rounding
+      floor, eps (m + n) |q |U| q + q |Y| |E|^T q|_2 (n = 9 C the size of S, m the most points seen by one camera,
+      q the Jacobi scaling, |Y| |E|^T bounding the Schur products entrywise; Higham's gamma bounds for the sums and
+      for the symmetric eigensolver). Damping makes S + mu diag(S) positive definite for any mu > 0 in exact
+      arithmetic, so only the mu = 0 case has a known answer. Whether Cholesky stops at a pivot of rounding size
+      depends on its sign, so Gauss-Newton's failed factorisation is reported, not checked. Tested before the
+      held-out run on problem-49 with nothing held (must give 7) and with the gauge held (must give 0)
+  K5r K5 on the held-out KITTI window (frames 2000 to 2199, the 30th keyframe), comparing the points with 3 rows or
+      more and the camera centres: the free and held runs reach the same cost (1e-6 relative, as K5) and, after an
+      SE(3) fit on those points, the points' RMS difference and the largest camera-centre difference are both at
+      most a tenth of the smallest standard deviation any of those points can have: z sigma / (f sqrt(n_obs)) per
+      point (its lateral pixel noise at its nearest observation, averaged over its observations), minimised over
+      the points. Gauss-Newton's failed factorisation is reported, not checked (see K4r)
 Run: python chapters/12-bundle-adjustment/validate.py [--smoke]
 """
 import os
@@ -116,6 +155,9 @@ WIN, ITERS, SNAP = 10, 5, 40                 # chosen on frames 0 to 999 (docstr
 BAL = Path(os.environ["SLAM_EXTRA"]) / "bal"
 BAL_B1 = BAL / ("problem-49-7776-pre.txt.bz2" if SMOKE else "problem-16-22106-pre.txt.bz2")
 CHI2 = {2: np.sqrt(5.991), 3: np.sqrt(7.815)}
+BAL_K4R = BAL / "problem-21-11315-pre.txt.bz2"     # held-out for K4r (docstring)
+K5R_FRAMES, K5R_SNAP = (2000, 2200), 30          # held-out KITTI window for K5r (docstring)
+K2R_SEEDS = range(1000, 1010)                    # held-out scenes for K2r and K3r (docstring)
 
 
 def kitti_frames(i0, i1):
@@ -194,6 +236,8 @@ JOBS = {
     "bal_free": ("bal", "free"),
     "bal_gtsam": ("bal", "gtsam"),
     "bal49": ("bal49", None),                  # reported, not checked: what the prototype showed, measured here
+    "k4r": ("k4r", None),                      # registered after the owner's ruling of 2026-12-20 (docstring)
+    "kitti_k5r": ("kitti_k5r", dict(window=WIN, iters=ITERS, snap=K5R_SNAP)),
 }
 
 
@@ -205,6 +249,32 @@ def run_job(item):
         out = {}
         if kind == "kitti":
             out["T"], out["st"] = ba.stereo_vo_ba(kitti_frames(0, NK), K, B_M, **kw)
+        elif kind == "kitti_k5r":
+            out["T"], out["st"] = ba.stereo_vo_ba(kitti_frames(*K5R_FRAMES), K, B_M, **kw)
+        elif kind == "k4r":
+            def null_count(p, s, fixed=()):
+                """Eigenvalues of the Jacobi-scaled, undamped reduced camera matrix (free coordinates) at or below
+                its rounding floor (K4r's docstring); returns (count, floor, eigenvalues / largest)."""
+                U, V, W, gc, gp = ba.normal_blocks(p, s)
+                S, Y, E, _ = ba.reduced_camera_matrix(U, V, W, p.ci, p.pj)
+                fr = ba.free_mask(len(s.T), p.cdim, fixed)
+                Sab = np.abs((abs(Y) @ abs(E).T).toarray())
+                i = np.arange(len(U))
+                Sab.reshape(len(U), p.cdim, len(U), p.cdim)[i, :, i, :] += np.abs(U)
+                q = 1 / np.sqrt(np.diag(S)[fr])
+                Ss = S[np.ix_(fr, fr)] * q[:, None] * q[None, :]
+                Sa = Sab[np.ix_(fr, fr)] * q[:, None] * q[None, :]
+                m = np.bincount(p.ci, minlength=len(s.T)).max()
+                floor = np.finfo(float).eps * (m + len(Ss)) * np.linalg.norm(Sa, 2)
+                e = np.linalg.eigvalsh(Ss)
+                return int((np.abs(e) <= floor).sum()), floor, e / e[-1]
+            p49, s49, _, _ = bal_problem(BAL / "problem-49-7776-pre.txt.bz2")      # the check's own test (seen data)
+            out["self_free"] = null_count(p49, s49)[0]
+            out["self_held"] = null_count(p49, s49, ba.gauge_fix(p49, s49))[0]
+            p, s, _, _ = bal_problem(BAL_K4R)
+            out["count"], out["floor"], out["eig"] = null_count(p, s)
+            out["n"], out["C"], out["P"], out["obs"] = 9 * len(s.T), len(s.T), len(s.X), len(p.ci)
+            out["gn_singular"] = ba.solve(p, s, method="gn", max_iter=1)[1]["singular"]
         elif kind == "euroc":
             maps, Ke, be, files, _, _ = euroc_setup()
             out["T"], out["st"] = ba.stereo_vo_ba(euroc_frames(maps, files), Ke, be, **kw)
@@ -522,6 +592,65 @@ R["k3_near_fix"] = f"{1000 * np.sqrt(((X_near - sFx.X) ** 2).sum(1).mean()):.0f}
 R["k3_cost"], R["k3_fit"] = f"{max(km['cost'], kl['cost']):.0e}", f"{max(km['fit'], kl['fit']):.0e}"
 R["k3_iters_m"], R["k3_iters_l"], R["k3_iters_fix"] = km["iters"], kl["iters"], len(hFx["cost"]) - 1
 
+
+# ---------------------------------------------------------------- K2r, K3r (registered after the owner's ruling of 2026-12-20)
+def gauge_floor(p, s_, step, D, mu):
+    """K2r: mu |G^T D dx| over its rounding floor eps |G|_F (m + N) (|g_abs| + tr(H + mu D) |dx|) (docstring)."""
+    G = ba.gauge_basis(p, s_, scale=p.b is None)
+    r_, Jc_, Jp_ = p.blocks(s_)
+    ga = np.zeros((len(s_.T), p.cdim)); gpa = np.zeros((len(s_.X), 3))
+    np.add.at(ga, p.ci, np.einsum("nid,ni->nd", np.abs(Jc_), np.abs(r_)))
+    np.add.at(gpa, p.pj, np.einsum("nid,ni->nd", np.abs(Jp_), np.abs(r_)))
+    trH = (Jc_ ** 2).sum() + (Jp_ ** 2).sum()
+    m, N = 2 * np.bincount(p.ci).max(), len(step)
+    floor = np.finfo(float).eps * np.linalg.norm(G) * (m + N) * (
+        np.linalg.norm(np.r_[ga.ravel(), gpa.ravel()]) + (trH + mu * D.sum()) * np.linalg.norm(step))
+    return mu * np.linalg.norm(G.T @ (D * step)) / floor
+
+
+sM, hM = ba.solve(p, s0, max_iter=1, keep_steps=True)                # the check's own test on seed 0 (seen data)
+dcx, dpx, D0, mu0 = hM["steps"][0]
+st0 = np.r_[dcx, dpx]
+G0 = ba.gauge_basis(p, s0, scale=True)
+bad = st0 + G0 @ np.ones(7) * 1e-4 * np.linalg.norm(st0) / np.linalg.norm(G0 @ np.ones(7))
+k2r_self = (gauge_floor(p, s0, st0, D0, mu0), gauge_floor(p, s0, bad, D0, mu0))
+assert k2r_self[0] <= 1 < k2r_self[1], f"K2r's own test: {k2r_self}"
+k2r, k3r = [], []
+for sd in K2R_SEEDS:
+    sc_ = ba.synthetic_scene(n_cams=8, n_pts=200, seed=sd)
+    pr, s0r = sc_["prob"], sc_["init"]
+    sFxr, hFxr = ba.solve(pr, s0r, fixed=ba.gauge_fix(pr, s0r), max_iter=200)
+    c_, R_, t_ = ev.umeyama(sFxr.X, s0r.X, with_scale=True)
+    Xn = c_ * sFxr.X @ R_.T + t_
+    row = {}
+    for sc in ("marquardt", "levenberg"):
+        sFr, hFr = ba.solve(pr, s0r, scaling=sc, max_iter=200, keep_steps=True)
+        s_ = s0r
+        for dcx, dpx, D, mu in hFr["steps"]:
+            k2r.append(gauge_floor(pr, s_, np.r_[dcx, dpx], D, mu))
+            s_ = pr.retract(s_, dcx, dpx)
+        c_, R_, t_ = ev.umeyama(sFr.X, sFxr.X, with_scale=True)
+        row[sc] = (abs(hFr["cost"][-1] / hFxr["cost"][-1] - 1),
+                   np.sqrt(((c_ * sFr.X @ R_.T + t_ - sFxr.X) ** 2).sum(1).mean()),
+                   np.sqrt(((sFr.X - Xn) ** 2).sum(1).mean()))
+    k3r.append(row)
+k2r = np.array(k2r)
+R.check("K2r (registered after the owner's ruling of 2026-12-20) the step's gauge part is at its rounding floor",
+        k2r.max() <= 1, f"largest mu |G^T D dx| / floor {k2r.max():.2g} over {len(k2r)} steps, seeds "
+        f"{K2R_SEEDS[0]} to {K2R_SEEDS[-1]}; own test: {k2r_self[0]:.1g} (must pass), {k2r_self[1]:.1g} (must fail)")
+R["k2r_worst"], R["k2r_steps"], R["k2r_median"] = f"{k2r.max():.1g}", len(k2r), f"{np.median(k2r):.0e}"
+k3r_cost = max(v[s][0] for v in k3r for s in v)
+k3r_fit = max(v[s][1] for v in k3r for s in v)
+k3r_wins = sum(v["marquardt"][2] > v["levenberg"][2] for v in k3r)
+R.check("K3r (registered after the owner's ruling of 2026-12-20) drift from the nearest copy: Marquardt > Levenberg",
+        k3r_cost <= 1e-9 and k3r_fit <= 1e-5 and k3r_wins >= 9,
+        f"cost {k3r_cost:.0e}, fit RMS {k3r_fit:.0e} m; Marquardt drifts further in {k3r_wins} of {len(k3r)} scenes "
+        f"(median {1000 * np.median([v['marquardt'][2] for v in k3r]):.0f} mm against "
+        f"{1000 * np.median([v['levenberg'][2] for v in k3r]):.0f} mm)")
+R["k3r_wins"], R["k3r_n"] = k3r_wins, len(k3r)
+R["k3r_med_m"] = f"{1000 * np.median([v['marquardt'][2] for v in k3r]):.0f}"
+R["k3r_med_l"] = f"{1000 * np.median([v['levenberg'][2] for v in k3r]):.0f}"
+
 # ================================================================ R1: robust kernels
 kc = np.sqrt(5.991)
 kernels = {"L2": opt.L2, "Huber": opt.huber(kc), "Cauchy": opt.cauchy(kc)}
@@ -589,6 +718,15 @@ R["b49_behind0"], R["b49_reader_rel"] = B49["behind0"], f"{B49['reader_rel']:.0e
 R["b49_default_cost"], R["b49_default_behind"], R["b49_obs"] = f"{B49['default_cost']:.0f}", B49["default_behind"], B49["n_obs"]
 R["b49_overfix"], R["b49_gaugefix"] = f"{B49['overfix']:.1f}", f"{B49['gaugefix']:.1f}"
 R["k4_mu"], R["k4_cost"] = f"{Gf['hist']['mu'][-1]:.0e}", f"{Gf['hist']['cost'][-1]:.3f}"
+K4 = RES["k4r"]
+assert K4["self_free"] == 7 and K4["self_held"] == 0, f"K4r's own test: {K4['self_free']}, {K4['self_held']}"
+R.check("K4r (registered after the owner's ruling of 2026-12-20) mu = 0, nothing held: 7 eigenvalues at rounding level",
+        K4["count"] == 7, f"problem-21-11315: {K4['count']} of {K4['n']} at or below the floor {K4['floor']:.1e}; "
+        f"8 smallest / largest {', '.join(f'{x:.0e}' for x in K4['eig'][:8])}; Gauss-Newton failed to factorise: "
+        f"{K4['gn_singular']} (reported); own test on problem-49: {K4['self_free']} free, {K4['self_held']} held")
+R["k4r_count"], R["k4r_floor"], R["k4r_eig8"] = K4["count"], f"{K4['floor']:.0e}", f"{K4['eig'][7]:.0e}"
+R["k4r_eig7"] = f"{np.abs(K4['eig'][:7]).max():.0e}"
+R["k4r_gn"], R["k4r_cams"], R["k4r_pts"] = K4["gn_singular"], K4["C"], K4["P"]
 
 # ================================================================ KITTI
 
@@ -684,6 +822,33 @@ R.check("K5b (post hoc) the same, without the points seen in fewer than 3 rows",
         f"{weak.sum()} of {len(weak)} points have fewer than 3 rows; without them {1000 * k5bfit:.1e} mm RMS")
 R["k5_weak"], R["k5_pts"], R["k5b_fit_mm"] = int(weak.sum()), len(weak), f"{1000 * k5bfit:.0e}"
 R["k5_iters_free"], R["k5_iters_held"] = len(hN["cost"]) - 1, len(hH["cost"]) - 1
+
+# K5r (registered after the owner's ruling of 2026-12-20): K5 on the held-out window, points of 3 rows or more and
+# camera centres, against a tenth of the smallest standard deviation any of those points can have (docstring)
+kfT, Xs, ob = RES["kitti_k5r"]["st"]["snap"]
+pf, sf, _, _, _, _ = ba.local_problem(kfT, Xs, ob, K, B_M, window=WIN, fix_gauge=False)
+sH, hH = ba.solve(pf, sf, hub, fixed=[0], max_iter=100)
+sN, hN = ba.solve(pf, sf, hub, max_iter=100)
+_, hG = ba.solve(pf, sf, hub, method="gn", max_iter=5)
+rows_pt = np.bincount(pf.pj, weights=np.where(np.isnan(pf.z[:, 2]), 2, 3), minlength=len(sH.X))
+ok = rows_pt >= 3
+zc = np.einsum("nij,nj->ni", sH.T[pf.ci, :3, :3], sH.X[pf.pj])[:, 2] + sH.T[pf.ci, 2, 3]
+zmin = np.full(len(sH.X), np.inf); np.minimum.at(zmin, pf.pj, zc * pf.s)
+nobs = np.bincount(pf.pj, minlength=len(sH.X))
+k5r_bound = 0.1 * (zmin[ok] / (F_PX * np.sqrt(nobs[ok]))).min()
+_, Rk, tk = ev.umeyama(sN.X[ok], sH.X[ok])
+k5r_pts = np.sqrt(((sN.X[ok] @ Rk.T + tk - sH.X[ok]) ** 2).sum(1).mean())
+cN = np.array([pose.inv_T(T)[:3, 3] for T in sN.T]) @ Rk.T + tk
+cH = np.array([pose.inv_T(T)[:3, 3] for T in sH.T])
+k5r_cam = np.linalg.norm(cN - cH, axis=1).max()
+k5r_c = abs(hN["cost"][-1] / hH["cost"][-1] - 1)
+R.check("K5r (registered after the owner's ruling of 2026-12-20) a held-out KITTI window with nothing held",
+        k5r_c <= 1e-6 and max(k5r_pts, k5r_cam) <= k5r_bound,
+        f"frames {K5R_FRAMES[0]} to {K5R_FRAMES[1] - 1}, keyframe {K5R_SNAP}: cost {k5r_c:.0e}; {ok.sum()} of {len(ok)} "
+        f"points with 3 rows or more, RMS {1000 * k5r_pts:.1e} mm, camera centres {1000 * k5r_cam:.1e} mm, bound "
+        f"{1000 * k5r_bound:.2f} mm; Gauss-Newton failed to factorise: {hG['singular']} (reported)")
+R["k5r_pts_mm"], R["k5r_cam_mm"], R["k5r_bound_mm"] = f"{1000 * k5r_pts:.0e}", f"{1000 * k5r_cam:.0e}", f"{1000 * k5r_bound:.2f}"
+R["k5r_cost"], R["k5r_weak"], R["k5r_n"], R["k5r_gn"] = f"{k5r_c:.0e}", int((~ok).sum()), len(ok), hG["singular"]
 
 # W1
 warn = sorted({w_ for r_ in RES.values() for w_ in r_["warnings"]} |

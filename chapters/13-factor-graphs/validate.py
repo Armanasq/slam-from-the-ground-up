@@ -84,6 +84,16 @@ Post hoc, added on 2026-12-17 after the first smoke run failed R1 and B3; R1 and
      from iSAM2's estimate, makes 0 iterations on the loop-free chain (steps 87 to 1470) and spends its time on
      rejected trial steps, so I2 timed LM's damping loop. I2b: one linearise + eliminate of the graph so far (best of
      three) at the same 25 steps, log-log slope at least 0.7, I2's bound
+Replacement registered after the owner's ruling of 2026-12-20 (written that day before its first run; I2 retired by
+that ruling, R1 and B3 recorded as findings about GTSAM 4.2; all three stay in results.json as measured).
+  I2r graph B rebuilt with noise seed 1000 (held-out: never generated before; seeds 0 to 20 were), the same frames, the
+     same 25 log-spaced steps and the same bins as I2. iSAM2 with GTSAM's defaults, one step per frame: the slope of
+     the median step time of steps without a loop closure is at most 0.3 (I2's first half, unchanged); the slope of one
+     linearise + eliminate of the graph so far, best of 5 (the batch solve's work without LM's damping loop, which
+     I2b's test found made 0 iterations on the loop-free chain), is at least 0.7. Bounds from the complexity argument
+     above (Kaess et al. 2012, pdf p. 11): O(1) against O(n), slopes 0 and 1, 1.7 decades apart over the range; best of
+     5 removes the upward outliers that load adds (AUTHORING rule 9). The load average at the start and end of the
+     measurement and the core count are recorded with the result
 Measurement added with them (no check): graph B with 20 more noise seeds, the RMS error of dead reckoning, online
 iSAM2 and smoothed iSAM2, because a test showed that seed 0 of the smoke cut is a draw where smoothing does not beat
 dead reckoning (ch13-fail/t_online.py: 20 of 20 other seeds do).
@@ -531,6 +541,7 @@ loop_at = {j for i, j in GB["loops"]}
 first_loop = min(loop_at)
 R["bkit_n"], R["bkit_loops"], R["bkit_first_loop"] = NB, len(GB["loops"]), first_loop
 PRIOR = gtsam.noiseModel.Diagonal.Sigmas(np.full(6, 1e-3))
+I2R_SEED = 1000                                  # held-out noise seed for I2r (docstring)
 print(f"KITTI B: {NB} poses, {len(GB['loops'])} loop closures, the first at frame {first_loop}")
 
 
@@ -539,18 +550,20 @@ def gfactor(i, j, Z, L):
     return gtsam.BetweenFactorPose3(i, j, gtsam.Pose3(Z), gtsam.noiseModel.Gaussian.Covariance(P6 @ Cv @ P6.T))
 
 
-def run_isam(prm, n, cov_at=(), timing=False, batch_at=()):
+def run_isam(prm, n, cov_at=(), timing=False, batch_at=(), g=None, reps=3, lm=True):
+    """g: (true poses, dead reckoning, factors by later pose) of another graph (I2r); default graph B."""
+    Xt_, X0_, byj_ = g or (XtB, X0B, by_j)
     isam = gtsam.ISAM2(prm)
     out = dict(t=np.zeros(n), reelim=np.zeros(n, int), online=np.zeros((n, 3)), cov={}, batch={}, lin={}, lm_it={})
     allf = gtsam.NonlinearFactorGraph()
     for k in range(n):
         gr, v = gtsam.NonlinearFactorGraph(), gtsam.Values()
         if k == 0:
-            gr.add(gtsam.PriorFactorPose3(0, gtsam.Pose3(XtB[0]), PRIOR))
-            v.insert(0, gtsam.Pose3(X0B[0]))
+            gr.add(gtsam.PriorFactorPose3(0, gtsam.Pose3(Xt_[0]), PRIOR))
+            v.insert(0, gtsam.Pose3(X0_[0]))
         else:
-            v.insert(k, gtsam.Pose3(isam.calculateEstimatePose3(k - 1).matrix() @ by_j[k][0][2]))
-        for f in by_j.get(k, []):
+            v.insert(k, gtsam.Pose3(isam.calculateEstimatePose3(k - 1).matrix() @ byj_[k][0][2]))
+        for f in byj_.get(k, []):
             if f[0] < n:
                 gr.add(gfactor(*f))
         if timing:
@@ -565,10 +578,12 @@ def run_isam(prm, n, cov_at=(), timing=False, batch_at=()):
             out["cov"][k] = P6.T @ isam.marginalCovariance(k) @ P6
         if k in batch_at:
             est = isam.calculateEstimate()
-            opz = gtsam.LevenbergMarquardtOptimizer(allf, est, gtsam.LevenbergMarquardtParams())
-            t0 = time.perf_counter(); opz.optimize(); out["batch"][k] = time.perf_counter() - t0
-            out["lm_it"][k] = opz.iterations()
-            out["lin"][k] = best_time(lambda: allf.linearize(est).eliminateMultifrontal(), budget=1.0)  # I2b
+            if lm:
+                opz = gtsam.LevenbergMarquardtOptimizer(allf, est, gtsam.LevenbergMarquardtParams())
+                t0 = time.perf_counter(); opz.optimize(); out["batch"][k] = time.perf_counter() - t0
+                out["lm_it"][k] = opz.iterations()
+            out["lin"][k] = best_time(lambda: allf.linearize(est).eliminateMultifrontal(), budget=1.0 if reps <= 3 else 1e9,
+                                      reps=reps)  # I2b, I2r
     out["isam"] = isam
     return out
 
@@ -634,6 +649,27 @@ R["i2_isam_max_ms"], R["i2_isam_loopmed_ms"] = f"{ra['t'].max() * 1e3:.0f}", f"{
 R["i2_batch_last_ms"] = f"{ra['batch'][bk_[-1]] * 1e3:.0f}"
 R["i2_batch_gn_s"] = f"{t_bB:.2f}"
 R["i3_loop"], R["i3_free"] = f"{re_loop:.0f}", f"{re_free:.0f}"
+
+# ---- I2r (registered after the owner's ruling of 2026-12-20): graph B with noise seed 1000, best of 5 ----
+GB2 = opt.kitti_pose_graph(T, stride=1, sig_odo=(0.02, 0.001), sig_loop=(0.1, 0.005), radius=5.0, gap=500,
+                           spacing=20, seed=I2R_SEED)
+byj2 = {}
+for f in GB2["factors"]:
+    byj2.setdefault(f[1], []).append(f)
+load0 = os.getloadavg()
+r2 = run_isam(gtsam.ISAM2Params(), NB, timing=True, batch_at=batch_at, g=(GB2["X"], GB2["X0"], byj2), reps=5, lm=False)
+load1 = os.getloadavg()
+loop2 = np.isin(ks, [j for i, j in GB2["loops"]])
+bins2 = [(ks >= a) & (ks < b) & ~loop2 for a, b in zip(edges[:-1], edges[1:])]
+s2_isam = np.polyfit(np.log([np.median(ks[m]) for m in bins2]), np.log([np.median(r2["t"][m]) for m in bins2]), 1)[0]
+s2_lin = np.polyfit(np.log(bk_), np.log([r2["lin"][k] for k in bk_]), 1)[0]
+R.check("I2r (registered after the owner's ruling of 2026-12-20) iSAM2 flat, one batch linearise and eliminate growing",
+        s2_isam <= 0.3 and s2_lin >= 0.7, f"noise seed {I2R_SEED}: iSAM2 slope {s2_isam:+.2f} (bound 0.3), linearise + "
+        f"eliminate slope {s2_lin:+.2f} (bound 0.7, best of 5); load average {load0[0]:.0f} at the start, "
+        f"{load1[0]:.0f} at the end, {os.cpu_count()} cores")
+R["i2r_slope_isam"], R["i2r_slope_lin"] = f"{s2_isam:.2f}", f"{s2_lin:.2f}"
+R["i2r_load0"], R["i2r_load1"], R["i2r_cores"] = f"{load0[0]:.0f}", f"{load1[0]:.0f}", os.cpu_count()
+R["i2r_lin_last_ms"] = f"{r2['lin'][bk_[-1]] * 1e3:.0f}"
 R["i_isam_vs_batch_mm"] = f"{pose_diff(lie.SE3, X_ia, X_bB)[0] * 1e3:.1f}"
 ate = lambda P_: float(np.sqrt(np.mean(np.sum((P_ - XtB[:len(P_), :3, 3]) ** 2, 1))))
 R["f_ate_dr_m"], R["f_ate_isam_online_m"] = f"{ate(X0B[:, :3, 3]):.2f}", f"{ate(ra['online']):.2f}"

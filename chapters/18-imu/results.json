@@ -43,6 +43,11 @@
    "detail": "gap ratio dt : dt/2 1.9969 to 2.0020; slamkit vs scipy 4.3e-15 rad"
   },
   {
+   "name": "S1r (registered after the owner's ruling of 2026-12-20) the rotation gap to GTSAM is first order in dt",
+   "pass": true,
+   "detail": "64 held-out segments: gap ratio dt : dt/2 1.9989 to 2.0016, dt/2 : dt/4 1.9995 to 2.0008; tolerance 2 w_max dt 0.0035 to 0.0206 (half of it for the second ratio); gap at dt up to 1.4e-04 rad"
+  },
+  {
    "name": "S2 gravity sign error moves the position by g t^2",
    "pass": true,
    "detail": "9.810000 m after 1 s, max relative error 1.7e-15"
@@ -120,6 +125,13 @@
   "s1_rot_rad": "1.3e-04",
   "ps1_ratio": "2.000",
   "ps1_scipy_rad": "4e-15",
+  "s1r_n": 64,
+  "s1r_r1_min": "1.9989",
+  "s1r_r1_max": "2.0016",
+  "s1r_r2_min": "1.9995",
+  "s1r_r2_max": "2.0008",
+  "s1r_tol_min": "0.0035",
+  "s1r_gap_max": "1.4e-04",
   "s2_flip_1s_m": "9.81",
   "s2_flip_err_1s_m": "9.81",
   "s3_median_1s_cm": "5.1",

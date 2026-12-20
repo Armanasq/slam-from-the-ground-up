@@ -24,8 +24,8 @@
   },
   {
    "name": "T1 Schur scales linearly in the points, dense does not",
-   "pass": true,
-   "detail": "slopes Schur 1.03, sparse 1.53, dense 2.41; dense/Schur at 2400 points 19"
+   "pass": false,
+   "detail": "slopes Schur 1.31, sparse 2.11, dense 2.91; dense/Schur at 2400 points 54"
   },
   {
    "name": "G1 equals GTSAM's projection factors",
@@ -63,6 +63,16 @@
    "detail": "Marquardt 63.4 mm, Levenberg 34.2 mm; that copy is 452 mm from the gauge-fixed map"
   },
   {
+   "name": "K2r (registered after the owner's ruling of 2026-12-20) the step's gauge part is at its rounding floor",
+   "pass": true,
+   "detail": "largest mu |G^T D dx| / floor 3.3e-06 over 168 steps, seeds 1000 to 1009; own test: 3e-08 (must pass), 7e+01 (must fail)"
+  },
+  {
+   "name": "K3r (registered after the owner's ruling of 2026-12-20) drift from the nearest copy: Marquardt > Levenberg",
+   "pass": true,
+   "detail": "cost 4e-15, fit RMS 2e-09 m; Marquardt drifts further in 10 of 10 scenes (median 77 mm against 29 mm)"
+  },
+  {
    "name": "R1 robust kernels with 10 % outliers",
    "pass": true,
    "detail": "point RMS clean 33.3 mm; 10 %: L2 287.1, Huber 72.6, Cauchy 37.2 mm"
@@ -81,6 +91,11 @@
    "name": "K4 (post hoc) BAL with nothing held fails to factorise",
    "pass": false,
    "detail": "ended singular: False after 16 iterations at mu 6e+02, cost 18033.9035"
+  },
+  {
+   "name": "K4r (registered after the owner's ruling of 2026-12-20) mu = 0, nothing held: 7 eigenvalues at rounding level",
+   "pass": true,
+   "detail": "problem-21-11315: 7 of 189 at or below the floor 2.2e-10; 8 smallest / largest -2e-15, -8e-16, -3e-16, -2e-16, 9e-17, 3e-16, 8e-16, 2e-05; Gauss-Newton failed to factorise: True (reported); own test on problem-49: 7 free, 0 held"
   },
   {
    "name": "KB0 window 0 reproduces chapter 10",
@@ -118,6 +133,11 @@
    "detail": "163 of 4317 points have fewer than 3 rows; without them 1.3e-04 mm RMS"
   },
   {
+   "name": "K5r (registered after the owner's ruling of 2026-12-20) a held-out KITTI window with nothing held",
+   "pass": true,
+   "detail": "frames 2000 to 2199, keyframe 30: cost 2e-15; 4311 of 4371 points with 3 rows or more, RMS 3.9e-06 mm, camera centres 2.3e-06 mm, bound 0.62 mm; Gauss-Newton failed to factorise: True (reported)"
+  },
+  {
    "name": "W1 no warnings",
    "pass": true,
    "detail": "0 distinct: []"
@@ -133,14 +153,14 @@
   "s4_cost": "2e-15",
   "s4_state": "2e-11",
   "s4_iters": 9,
-  "t1_slope_schur": "1.03",
-  "t1_slope_sparse": "1.53",
-  "t1_slope_dense": "2.41",
-  "t1_ratio": "19",
+  "t1_slope_schur": "1.31",
+  "t1_slope_sparse": "2.11",
+  "t1_slope_dense": "2.91",
+  "t1_ratio": "54",
   "t1_n": 2400,
-  "t1_ms_schur": "223",
-  "t1_ms_sparse": "604",
-  "t1_ms_dense": "4146",
+  "t1_ms_schur": "586",
+  "t1_ms_sparse": "4864",
+  "t1_ms_dense": "31629",
   "g1_cost": "3e-16",
   "g1_pose": "3e-09",
   "g1_pts": "4e-09",
@@ -169,6 +189,13 @@
   "k3_iters_m": 7,
   "k3_iters_l": 12,
   "k3_iters_fix": 13,
+  "k2r_worst": "3e-06",
+  "k2r_steps": 168,
+  "k2r_median": "2e-07",
+  "k3r_wins": 10,
+  "k3r_n": 10,
+  "k3r_med_m": "77",
+  "k3r_med_l": "29",
   "r1_l2_mm": "287.1",
   "r1_huber_mm": "72.6",
   "r1_cauchy_mm": "37.2",
@@ -180,8 +207,8 @@
   "ex_cost": "4.214130e+02",
   "ex_iters": 6,
   "ex_pt_rms_mm": "59.4988",
-  "main_min": "0.6",
-  "run_minutes": "13.7",
+  "main_min": "3.4",
+  "run_minutes": "63.9",
   "bal_drop_obs": 0,
   "bal_drop_pts": 0,
   "bal_name": "problem-16-22106",
@@ -195,8 +222,8 @@
   "bal_iters_mine": 30,
   "bal_iters_gtsam": 12,
   "bal_px_rms": "0.46",
-  "bal_sec_mine": "65",
-  "bal_sec_gtsam": "18",
+  "bal_sec_mine": "268",
+  "bal_sec_gtsam": "73",
   "b49_behind0": 31,
   "b49_reader_rel": "4e-08",
   "b49_default_cost": "2399",
@@ -206,6 +233,13 @@
   "b49_gaugefix": "13308.4",
   "k4_mu": "6e+02",
   "k4_cost": "18033.903",
+  "k4r_count": 7,
+  "k4r_floor": "2e-10",
+  "k4r_eig8": "2e-05",
+  "k4r_eig7": "2e-15",
+  "k4r_gn": true,
+  "k4r_cams": 21,
+  "k4r_pts": 11315,
   "kb_w0_terr": "1.53",
   "kb_ba_terr": "1.12",
   "kb_w0_held": "1.59",
@@ -221,10 +255,10 @@
   "kb_ba_cams": 27,
   "kb_ba_pts": 4318,
   "kb_ba_obs": 8163,
-  "kb_ba_ms": "216",
-  "kb_ba_total_s": "347",
-  "kb_ms_frame_w0": "143",
-  "kb_ms_frame_ba": "181",
+  "kb_ba_ms": "1105",
+  "kb_ba_total_s": "1495",
+  "kb_ms_frame_w0": "569",
+  "kb_ms_frame_ba": "844",
   "eu_w0_ate": "0.118",
   "eu_ba_ate": "0.049",
   "eu_lost": 109,
@@ -241,8 +275,8 @@
   "snap_obs": 8410,
   "s1_syn": "3e-13",
   "s1_real": "3e-13",
-  "snap_ms_schur": "13",
-  "snap_ms_sparse": "76",
+  "snap_ms_schur": "77",
+  "snap_ms_sparse": "456",
   "snap_dim": 13011,
   "k5_drift_mm": "14.5",
   "k5_fit_mm": "2.54",
@@ -252,6 +286,13 @@
   "k5b_fit_mm": "1e-04",
   "k5_iters_free": 11,
   "k5_iters_held": 16,
-  "ojs_max_cams": 40
+  "k5r_pts_mm": "4e-06",
+  "k5r_cam_mm": "2e-06",
+  "k5r_bound_mm": "0.62",
+  "k5r_cost": "2e-15",
+  "k5r_weak": 60,
+  "k5r_n": 4371,
+  "k5r_gn": true,
+  "ojs_max_cams": 30
  }
 }

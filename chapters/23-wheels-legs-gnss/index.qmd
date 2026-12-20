@@ -6,12 +6,13 @@ description: "Wheel and leg odometry, GNSS fixes as factors, and a long outage o
 # Wheels, legs and GNSS {#sec-wheels-legs-gnss}
 
 ::: {.callout-warning appearance="simple"}
-## Open check in this chapter
+## Retired check in this chapter
 
 Checks: {{< var ch23.status >}}. See the lab section and `ledger.md`. M1 compared GTSAM's marginal covariances with a
 closed form that assumes the orientation of the whole trajectory is known. A graph with only odometry and position
-fixes has to estimate that orientation, and its marginals come out larger than the closed form (@sec-wlg-m1). The
-check stays recorded as failed until the course owner decides on it.
+fixes has to estimate that orientation, and its marginals come out larger than the closed form (@sec-wlg-m1). On
+20 December 2026 the course owner retired M1. Its replacement M1r gives the graph the closed form's assumptions, uses
+a noise draw and nodes no earlier check had used, and passes.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -721,8 +722,13 @@ determined, and the marginals say how poorly.
 The Monte Carlo checks F1 and O1 pass despite the same effect because their bounds are on RMS errors at 10 % and 15 %,
 and an excess of {{< var ch23.m1_ratio_max_pct >}} % in variance is about half that in sigma. M1's 2 % bound on a variance was the tightest in the lab, and
 the only one that could see this. It was set without first asking what the closed form assumes that the graph does
-not know; that question would have found the problem before the run. PM1 and PM2 are post hoc checks, labelled so,
-and M1 stays failed.
+not know; that question would have found the problem before the run. PM1 and PM2 are post hoc checks, labelled so.
+The course owner retired M1, and its replacement M1r was written before its first run. It builds the graph PM2's way,
+orientation of the first pose pinned and relative rotation sigma $10^{-7}$ rad, so that the graph holds what the closed
+form holds, and compares at nodes {{< var ch23.m1r_nodes >}}, a quarter and three quarters through the steady region,
+on a noise draw no other run used. Its bound is not M1's 2 % but the edge effect the answerability note already
+used, $e^{-D/L}$, with $D$ the distance to the nearest end of the sequence or of the outage and $L = \sqrt{R/q}$ = 158
+frames: at least {{< var ch23.m1r_bound_min_pct >}} % here. The largest departure was {{< var ch23.m1r_dev_max_pct >}} %.
 
 ## Loose and tight coupling {#sec-wlg-tight}
 
@@ -798,7 +804,7 @@ python chapters/23-wheels-legs-gnss/validate.py          # all frames
 ```
 
 Checks: {{< var ch23.status >}}. Every threshold below was written in `validate.py` before the first run, except PM1
-and PM2. The smoke run failed M1, O1 and PM1; `ledger.md` records the tests that found the cause.
+and PM2, and M1r, written on 20 December 2026 after the owner retired M1 and before M1r's first run. The smoke run failed M1, O1 and PM1; `ledger.md` records the tests that found the cause.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -811,9 +817,10 @@ and PM2. The smoke run failed M1, O1 and PM1; `ledger.md` records the tests that
 | D2 | dead reckoning, last frame, H | @eq-drift-chord | 15 % | pass |
 | F1 | fused, steady state, T | @eq-rw-smooth | 10 % | pass |
 | F2 | fused, steady state, H | @eq-lat-smooth | 15 % | pass |
-| M1 | GTSAM marginals, T | @eq-rw-smooth | 2 % | fail, open |
+| M1 | GTSAM marginals, T | @eq-rw-smooth | 2 % | fail, retired, replaced by M1r |
 | PM1 (post hoc) | M1 with the first orientation pinned | @eq-rw-smooth, @eq-gap-smooth | 2 % | pass (smoke: fail) |
 | PM2 (post hoc) | PM1 with a $10^{-7}$ rad rotation sigma | @eq-rw-smooth, @eq-gap-smooth | 2 % | pass |
+| M1r | PM2's graph, new noise draw, four new nodes | @eq-rw-smooth | $e^{-D/L}$ | pass |
 | O1 | outage, real time and smoother, T | @eq-rw-fix, @eq-gap-smooth | 15 % | pass (smoke: fail) |
 | O2 | outage, real time, H | @eq-outage | 25 % | pass |
 | T1 | canyon end, tight against loose | tight lower | sign | pass |
@@ -847,8 +854,8 @@ the odometry's small rotation sigma barely moved the ratio; changing the path fr
 a bug would not care about the path. Pinning the orientation of the first pose brought the ratio to
 {{< var ch23.pm1_ratio_fix >}}, so the cause is the orientation of the whole trajectory, which the closed form assumes
 and the graph infers from {{< var ch23.sig_g_m >}} m fixes (@sec-wlg-m1). The fix is in the comparison, not in the graph: pin what the closed
-form assumes, or derive a closed form that carries it. Before writing a tight bound on a comparison between a model and
-a solver, list what the model takes as known.
+form assumes, or derive a closed form that carries it. M1r does the first, on nodes and noise the failure had not
+touched. Before writing a tight bound on a comparison between a model and a solver, list what the model takes as known.
 
 A check fails on the smoke frames and passes on the full run. O1's smoother at the middle of the outage failed its
 15 % bound on frames 0 to 2999 and passed on all frames with a ratio of {{< var ch23.o1s_ratio >}}. Before reading

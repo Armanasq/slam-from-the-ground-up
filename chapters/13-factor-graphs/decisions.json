@@ -1,0 +1,18 @@
+{
+  "R1": {
+    "ruling": "finding",
+    "date": "2026-12-20",
+    "reason": "gtsam.readG2o (GTSAM 4.2, dataset.cpp lines 536 to 541) invents 3500 vertices for manhattan, which has none, by composing the odometry from the identity; they equal graph.odometry_chain to 0 (R1b), and measurements and information agree to 3.5e-18 and 2.2e-16"
+  },
+  "B3": {
+    "ruling": "finding",
+    "date": "2026-12-20",
+    "reason": "GTSAM 4.2's GaussNewtonOptimizer stops after one iteration when the error rises, and its Pose2 BetweenFactor residual is (x, y, theta) of the error pose, not Log (Pose2.cpp lines 111 to 121); with both accounted for the fixed points agree to 5e-12 m (B3b)"
+  },
+  "I2": {
+    "ruling": "retired",
+    "date": "2026-12-20",
+    "reason": "Timed once, under a load average near 44, a Levenberg-Marquardt solve warm-started at the optimum that made 0 iterations at 16 of the 25 steps, so it timed LM's rejected trial steps; three full runs gave batch slopes 0.60, 0.54, 0.69",
+    "replaced_by": "I2r"
+  }
+}

@@ -34,3 +34,22 @@
   of the same constant-rate rotations to 5e-15 rad. My 1e-4 bound was a guess, not derived.
 - Post hoc check PS1 records the test. S1 stays failed as written.
 - Cost: about 10 minutes. Detectable before the run: yes, by reading TangentPreintegration.cpp before writing the bound.
+
+## 2026-12-20 owner's ruling: S1 retired and replaced by S1r (PASS); B1 left open, no replacement registered
+
+- Ruling (Arman, 2026-12-20): S1 retired (its bound was not derived; the gap is GTSAM's first-order tangent
+  integration, PS1); B1 retired, to be replaced by a check on windows chosen by the ground-truth rate with a bound
+  that carries the Allan estimate's own relative error. Recorded in `decisions.json`; `results.json` keeps S1 and B1
+  as measured.
+- S1r, written before its first run (docstring): 1 s segments starting 2.5 s after each of S1's, never integrated
+  before; every sample split into 2 and 4 sub-steps; |e(h)/e(h/2) - 2| <= 2 w_max h and |e(h/2)/e(h/4) - 2| <= w_max h.
+  Smoke (V2_01, 21 segments): PASS, ratios 1.9997 to 2.0003. Full (64 segments): PASS, ratios 1.9989 to 2.0016 and
+  1.9995 to 2.0008 against tolerances from 0.0035; the gap at h reaches 1.4e-4 rad.
+- B1r was not registered. Answerability, computed 2026-12-20 from window counts and bounds only (the gyroscope mean
+  minus the bias was not computed): the five ground windows are the only still data in V2_01 to V2_03 and all five
+  showed the failure. Tiling the rest of the three sequences into 1.5 s and 3 s windows outside them, 2 to 7 windows
+  per sequence have a ground-truth rate below u on every axis, all in flight, and on those the bound
+  3 u (1 + 3 e) + |w_gt| + Earth rate is 1.1 to 22 times the ground-truth bias norm: a gyroscope with no bias
+  correction would pass. Not answerable on the data held; B1 stays open (no ruling in `decisions.json`, which needs a
+  replacement for a retired check). Other still data (EuRoC MH or V1 ground segments) would make it answerable.
+- Self-reported for review: none of the above changed an existing check or threshold. Cost: about 30 minutes.

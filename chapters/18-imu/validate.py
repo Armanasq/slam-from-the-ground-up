@@ -36,6 +36,21 @@ ground-truth sample; windows shorter than 1 s are skipped and reported.
      windows, grows with a log-log slope in [2.7, 3.3] over t = 0.25 to 4 s, and at t = 2 s is within [0.5, 1.5] of
      g |b_g,tilt| t^3 / 6 (eq-drift-gyro), with b_g,tilt the horizontal part of R_WB b_g at the window start
   D2 uncompensated accelerometer bias: the same with slope in [1.8, 2.2] and ratio at 2 s in [0.5, 1.5] of |b_a| t^2 / 2
+Replacement registered after the owner's ruling of 2026-12-20 (written that day before its first run; S1 retired by that
+ruling and kept in results.json as measured).
+  S1r the rotation gap between slamkit.imu.strapdown and GTSAM's PreintegratedImuMeasurements is a first-order
+     discretisation difference: slamkit's product of exponentials is exact for a rate held constant over a sample,
+     GTSAM 4.2 integrates theta + J_r^-1(theta) w dt in the tangent space (Euler, first order). Held-out data: 1 s
+     segments starting 2.5 s after each of S1's (flight start + 3.5 s, every 5 s; S1's segments end 1.5 s before
+     them), every sample split into 2 and 4 equal sub-steps (the same piecewise-constant input). For a gap
+     e(h) = c h + d h^2 the ratio e(h) / e(h/2) = 2 + (d/c) h, and the second-order term is relative to the first by
+     the rotation of one sample, so (d/c) h ~ w_max h; tolerance on every segment |e(h)/e(h/2) - 2| <= 2 w_max h and
+     |e(h/2)/e(h/4) - 2| <= w_max h, w_max the segment's largest bias-corrected rate, h = 5 ms (a factor 2 margin on
+     the order estimate)
+  B1 was ruled retired as well, but no replacement is registered: the only data not yet looked at are windows in
+     flight, and on every such window whose ground-truth rate is below its noise the bound 3 u (1 + 3 e) is 1.1 to 22
+     times the ground-truth bias norm (answerability computed 2026-12-20 from counts and bounds only), so a check
+     there could not see the bias. B1 stays open until the owner names other data (ledger.md)
 Run: python chapters/18-imu/validate.py [--smoke]     (--smoke: V2_01 only)
 """
 import sys
@@ -303,6 +318,42 @@ R.check("PS1 (post hoc) the S1 gap is first order in dt, and slamkit equals scip
         all(abs(x - 2) < 0.05 for x in gaps) and sc < 1e-12, f"gap ratio dt : dt/2 {min(gaps):.4f} to {max(gaps):.4f}; slamkit vs scipy {sc:.1e} rad")
 R["ps1_ratio"] = f"{np.median(gaps):.3f}"
 R["ps1_scipy_rad"] = f"{sc:.0e}"
+
+# ---- S1r (registered after the owner's ruling of 2026-12-20; docstring): held-out 1 s segments, 2.5 s after each of
+# S1's, the rotation gap to GTSAM at dt, dt/2 and dt/4 ----
+def rot_gap(s, rep):
+    W, F = np.repeat(s["gyro"], rep, 0), np.repeat(s["acc"], rep, 0)
+    Rm, _, _ = imu.strapdown(s["R0"], s["v0"], s["p0"], W, F, DT / rep, bg=s["bg"], ba=s["ba"])
+    pim = gtsam.PreintegratedImuMeasurements(pim_p, gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
+    for x, y_ in zip(F, W):
+        pim.integrateMeasurement(x, y_, DT / rep)
+    st = pim.predict(gtsam.NavState(gtsam.Rot3(s["R0"]), gtsam.Point3(*s["p0"]), s["v0"]),
+                     gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
+    return np.linalg.norm(gtsam.Rot3.Logmap(gtsam.Rot3(Rm[-1]).between(st.attitude())))
+
+
+s1r = []
+for seq in SEQS:
+    d = load(seq)
+    for t0 in np.arange(d["flight"][0] + 3.5, d["flight"][1] - 1.0, 5.0):
+        k0 = int(np.searchsorted(d["ti"], t0))
+        j = int(np.argmin(np.abs(d["tg"] - d["ti"][k0])))
+        if abs(d["tg"][j] - d["ti"][k0]) > 1e-4:
+            continue
+        s = dict(R0=d["Tg"][j, :3, :3], p0=d["raw"][j, 1:4], v0=d["raw"][j, 8:11], bg=d["raw"][j, 11:14],
+                 ba=d["raw"][j, 14:17], gyro=d["gyro"][k0:k0 + n1s], acc=d["acc"][k0:k0 + n1s])
+        g1, g2, g4 = (rot_gap(s, rep) for rep in (1, 2, 4))
+        tol = 2 * np.linalg.norm(s["gyro"] - s["bg"], axis=1).max() * DT
+        s1r.append((g1 / g2, g2 / g4, tol, g1))
+s1r = np.array(s1r)
+s1r_ok = np.all(np.abs(s1r[:, 0] - 2) <= s1r[:, 2]) and np.all(np.abs(s1r[:, 1] - 2) <= s1r[:, 2] / 2)
+R.check("S1r (registered after the owner's ruling of 2026-12-20) the rotation gap to GTSAM is first order in dt",
+        s1r_ok, f"{len(s1r)} held-out segments: gap ratio dt : dt/2 {s1r[:, 0].min():.4f} to {s1r[:, 0].max():.4f}, "
+        f"dt/2 : dt/4 {s1r[:, 1].min():.4f} to {s1r[:, 1].max():.4f}; tolerance 2 w_max dt {s1r[:, 2].min():.4f} to "
+        f"{s1r[:, 2].max():.4f} (half of it for the second ratio); gap at dt up to {s1r[:, 3].max():.1e} rad")
+R["s1r_n"], R["s1r_r1_min"], R["s1r_r1_max"] = len(s1r), f"{s1r[:, 0].min():.4f}", f"{s1r[:, 0].max():.4f}"
+R["s1r_r2_min"], R["s1r_r2_max"] = f"{s1r[:, 1].min():.4f}", f"{s1r[:, 1].max():.4f}"
+R["s1r_tol_min"], R["s1r_gap_max"] = f"{s1r[:, 2].min():.4f}", f"{s1r[:, 3].max():.1e}"
 
 # ---- S2: gravity sign ----
 dflip = np.linalg.norm(p_flip[:, n1s] - pb[:, n1s], axis=1)

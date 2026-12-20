@@ -10,7 +10,9 @@ Checks: {{< var ch13.status >}}. See the lab section (@sec-graph-lab) and `ledge
 found its cause. Two are wrong expectations about GTSAM: its g2o reader invents vertices for a file that has none
 (R1), and its Gauss-Newton optimizer stops when the error rises while its Pose2 factor uses a different residual (B3).
 The third timed Levenberg-Marquardt's rejected steps instead of a batch solve (I2). The post hoc checks R1b, B3b and
-I2b test those explanations. The failed checks stay failed until the course owner decides on them.
+I2b test those explanations. On 20 December 2026 the course owner recorded R1 and B3 as findings about GTSAM 4.2, not
+open failures, and retired I2 in favour of I2r, which times one linearise and eliminate, best of five, on a graph with
+noise the lab had not drawn before, and records the machine's load beside the result.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -139,7 +141,9 @@ to match. R1 compares `slamkit.graph.read_g2o` with `gtsam.readG2o` on every fil
 {{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on a wrong
 expectation: manhattan has no vertices, the check required GTSAM's reader to return none, and it returns 3500, made
 by composing the odometry from the identity [@gtsam42between, dataset.cpp lines 536 to 541]. They equal
-`graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). The four files are the versions in the SE-Sync repository; the paper reports certified global optima for sphere2500 and
+`graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). The course owner
+recorded R1 as a finding about GTSAM's reader: a reader that fills in vertices a file does not have is a fact to know
+before comparing starts, not an error in either reader. The four files are the versions in the SE-Sync repository; the paper reports certified global optima for sphere2500 and
 parking-garage [@rosen2019sesync, pdf p. 24]. Intel and manhattan (M3500) are planar, sphere2500 and parking-garage are
 SE(3).
 
@@ -198,7 +202,8 @@ difference, and the cost there is higher by {{< var ch13.b4_spher_dcost >}} and 
 intel and manhattan, where the residual differs as well, the distance is {{< var ch13.b4_intel_dp >}} m and
 {{< var ch13.b4_manha_dp >}} m. The difference grows with the residuals, so it matters most on an inconsistent graph,
 which is also where a robust kernel is at work. A comparison with GTSAM on planar data therefore has to give both
-sides the same residual before it compares their answers, as B3b does.
+sides the same residual before it compares their answers, as B3b does. The course owner recorded B3 as a finding
+about GTSAM 4.2 for these two reasons, its early stop and its Pose2 residual.
 
 ## The gauge is the null space of the Jacobian {#sec-graph-gauge}
 
@@ -541,7 +546,12 @@ part of the run iSAM2's estimate is already the optimum, so Levenberg-Marquardt 
 makes zero iterations at {{< var ch13.i2_lm_zero_it >}} of the 25 steps, and spends its time on rejected trial steps
 while raising its damping. Its time there counts those trials, not the size of the graph. One linearise and
 eliminate of the graph so far, the unit of work of any batch solver, grows with slope {{< var ch13.i2b_slope_lin >}}
-and takes {{< var ch13.i2b_lin_last_ms >}} ms at the end (I2b, post hoc). The right panel of
+and takes {{< var ch13.i2b_lin_last_ms >}} ms at the end (I2b, post hoc). The course owner retired I2, and its
+replacement I2r, written before its first run, measures that unit of work on a graph whose noise the lab had not drawn
+before (seed 1000), as the best of five timings, with the machine's load average written beside the result. iSAM2's
+steps without a loop closure grow with slope {{< var ch13.i2r_slope_isam >}} and one linearise and eliminate with
+slope {{< var ch13.i2r_slope_lin >}}, at a load average of {{< var ch13.i2r_load0 >}} on
+{{< var ch13.i2r_cores >}} cores: a shared machine, so the best of five removes much of the load but not all. The right panel of
 @fig-graph-isam2 shows why: a step without a loop closure re-eliminates a median of {{< var ch13.i3_free >}}
 variables, a step with one {{< var ch13.i3_loop >}} (I3). A few steps without a loop closure re-eliminate almost as many.
 They are probably relinearisations after a large correction, which GTSAM checks every few steps, but the lab does
@@ -629,7 +639,8 @@ sha256 in its `SOURCE.yaml` (the script checks the hashes), and two pose graphs 
 truth by `opt.kitti_pose_graph`: graph A as in @sec-batch-estimation ({{< var ch13.a_n >}} keyframes, every 10th pose,
 {{< var ch13.a_loops >}} loop closures) and graph B (every pose). The smoke run cuts KITTI 00 to its first 2500 poses
 and keeps the benchmarks and every check unchanged. The full run takes {{< var ch13.run_min >}} min. Checks:
-{{< var ch13.status >}}. The thresholds were written in `validate.py` before the first run. Fill counts and timings
+{{< var ch13.status >}}. The thresholds were written in `validate.py` before the first run, I2r's on 20 December
+2026, after the owner retired I2 and before I2r's first run. Fill counts and timings
 were seen in a design probe before then, so they are reported as measurements and no check has a threshold on them.
 
 The KITTI 00 ground truth is itself inconsistent by 1 to 2 m where the route revisits a place (@sec-loop-truth,
@@ -648,11 +659,11 @@ ground-truth trajectory, so they test the solver and not the accuracy of what it
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
-| R1 | `graph.read_g2o` on all four files | `gtsam.readG2o` | $10^{-12}$; information $10^{-9}$ relative; no vertices where the file has none | fail |
+| R1 | `graph.read_g2o` on all four files | `gtsam.readG2o` | $10^{-12}$; information $10^{-9}$ relative; no vertices where the file has none | fail, finding about GTSAM |
 | R1b (post hoc) | GTSAM's vertices for manhattan | `graph.odometry_chain` | $10^{-9}$ m, $10^{-9}$ rad | pass |
 | B1 | LM from the file's start | its own start gradient | gradient $\le 10^{-6}$ of start | pass |
 | B2 | SE-Sync's objective from slamkit's answer | published certified optimum | half a unit in the last digit | pass |
-| B3 | slamkit `exact=False` GN | GTSAM 4.2 `GaussNewtonOptimizer` | $10^{-6}$ m, $10^{-8}$ rad | fail |
+| B3 | slamkit `exact=False` GN | GTSAM 4.2 `GaussNewtonOptimizer` | $10^{-6}$ m, $10^{-8}$ rad | fail, finding about GTSAM |
 | B3b (post hoc) | the same, GTSAM's Pose2 residual in slamkit | GTSAM GN one iteration at a time | $10^{-6}$ m, $10^{-8}$ rad | pass |
 | K1 | SVD of $J$, KITTI 00, nothing held | rigid motions $\operatorname{Ad}(T_k^{-1})$ | 6 values $\le 10^{-8}\sigma_{\max}$, gap $\ge 10^3$, angle $\le 10^{-6}$ | pass |
 | K2 | SVD of $J$, intel, 500 poses | rigid motions | 3 values, same gap and angle | pass |
@@ -661,8 +672,9 @@ ground-truth trajectory, so they test the solver and not the accuracy of what it
 | M1 | $H'^{-1}$ from the Schur complement | dense $H^{-1}$ | $100\,\kappa(H)\,\varepsilon$ | pass |
 | M2 | non-zero blocks of $H'$ | path rule through marginalised poses | exact | pass |
 | I1 | iSAM2 with $\beta = 0$, 2500 frames | GTSAM batch Gauss-Newton | $10^{-6}$ m, $10^{-8}$ rad | pass |
-| I2 | log-log slope of step time | complexity [@kaess2012isam2, pdf p. 11] | iSAM2 $\le 0.3$, batch LM $\ge 0.7$ | fail |
+| I2 | log-log slope of step time | complexity [@kaess2012isam2, pdf p. 11] | iSAM2 $\le 0.3$, batch LM $\ge 0.7$ | fail, retired, replaced by I2r |
 | I2b (post hoc) | slope of one batch linearise and eliminate | complexity | $\ge 0.7$ | pass |
+| I2r | I2b best of 5 and iSAM2's slope, noise seed 1000, load recorded | complexity | iSAM2 $\le 0.3$, linearise and eliminate $\ge 0.7$ | pass |
 | I3 | variables re-eliminated | loop steps against the rest | median ratio $\ge 10$ | pass |
 | F1 | lag 100 before the first loop | iSAM2 | $10^{-6}$ m, covariance $10^{-6}$ | pass |
 | F2 | lag 100 at the last frame | dead reckoning, `lie.propagate_cov` | $10^{-6}$ m, covariance $10^{-5}$ | pass |
@@ -707,7 +719,8 @@ inside each timed call. Levenberg-Marquardt made zero iterations at {{< var ch13
 because iSAM2's estimate was already the optimum, and the timer measured its rejected trial steps. Timing the unit of
 work every batch solver repeats, one linearise and eliminate, gives {{< var ch13.i2b_slope_lin >}} (I2b). Repeated
 full runs of I2 gave different slopes, all below the bound, so a slope fitted to 25 timed steps also needs several runs
-before a bound near it means anything.
+before a bound near it means anything. I2r, the replacement, times the unit of work as the best of five and records
+the load beside it, so a reader can tell a slope from a busy machine.
 
 An estimate that should improve gets worse. On seed 0 the online iSAM2 error exceeds dead reckoning
 (@tbl-graph-fixedlag). Rerun the measurement on other draws before looking for a bug: the same code beats dead

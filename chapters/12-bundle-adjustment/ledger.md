@@ -2,6 +2,30 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-20 owner's ruling: K2, K3, K4, K5 retired; K2r, K3r, K4r, K5r registered and run
+
+- Ruling (Arman, 2026-12-20): all four retired (`decisions.json`); `results.json` keeps them as measured. The
+  replacements were written into the docstring before their first run, on data declared there and not used before:
+  synthetic scenes with seeds 1000 to 1009 (K2r, K3r), BAL problem-21-11315 (Trafalgar), fetched for K4r on 2026-12-20
+  into `$SLAM_EXTRA/bal` with its sha256 in `SOURCE.yaml` and not opened before (K4r), and a KITTI 00 window from a
+  separate run over frames 2000 to 2199, keyframe 30 (K5r).
+- Self-found during the first smoke of the replacements: K2r's own test, meant to fail, passed. The must-fail step
+  carried a gauge component of 1e-6 of its length and came out at 0.66 of the floor: the worst-case rounding bounds put
+  the floor near 1e-6 of the step on seed 0. The run stopped at that assertion, before any held-out scene was solved.
+  The must-fail case was changed to 1e-4 (73 times the floor) and the docstring says what K2r cannot resolve: a gauge
+  part below about 1e-6 of the step (the retired K2 asked for 1e-8). No bound was changed.
+- Smoke (second run): K2r PASS (worst 3.3e-6 of the floor over 168 steps), K3r PASS (Marquardt further in 10 of 10,
+  medians 77 mm and 29 mm), K4r PASS (7 of 189 eigenvalues at or below the floor 2.2e-10, all within 2e-15 of zero
+  relative to the largest, the eighth 2e-5; Gauss-Newton failed to factorise, reported), K5r PASS (4311 of 4371 points
+  kept, 3.9e-6 mm RMS and camera centres 2.3e-6 mm against 0.62 mm). The smoke failed K2, K3, K5 as before.
+- Full run (load average 100 to 800 from other jobs on 32 cores): K2r, K3r, K4r, K5r PASS with the same
+  numbers as the smoke (the same data in both). K2, K3, K4, K5 failed as before. B1, B2, E1, KB0, W1 pass as before.
+- New failure, open: T1 failed in this full run, Schur slope 1.31 against 1.3 (sparse 2.11, dense 2.91, ratio 54).
+  The same mechanism as smoke run 5 (single-shot timings at the largest sizes under load, tested there with three
+  alone runs at slopes 0.95 to 0.99), but no isolated repeat was possible today: the machine never fell below a load
+  average of about 90. The check is unchanged; the owner decides. A rerun on an idle machine, or T1 timed as best of
+  N with the load recorded (rule 9), would separate load from scaling.
+
 ## 2026-12-17 smoke runs 6 and 7, full runs 3 and 4: figure-only changes (KITTI legend placement)
 
 - The code changed only in the KITTI figure's right panel (legend and y range). Smoke runs 6 and 7: the same

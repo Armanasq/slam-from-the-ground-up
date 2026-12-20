@@ -80,6 +80,17 @@ Changes after the first smoke run (2026-12-17), none to a check or threshold; le
 - Post hoc: M2b (M2 over 400 draws); P1b; dev0, the distance from the same method's answer without false loop
   closures, from the same start.
 
+Replacement registered after the owner's ruling of 2026-12-20 (written that day before its first run). P1 is retired:
+its reference X* is not SC's answer even without false closures (ledger.md). P2 is recorded as a finding about intel
+(its loop information is about 90 times underconfident); P1b and P3 stay open.
+  P1r SC on M3500 (the same 1500-pose cut), random false closures at 1, 5, 10, 20 and 30 %, held-out draws seeds 3, 4
+     and 5 (seeds 0 to 2 showed the failure), from dead reckoning. In every case: (a) rejection recall 1, every false
+     closure above the 99 % gate at the answer (Sünderhauf and Protzel's claim, pdf p. 4; an exact count); (b) the
+     answer's distance from SC's own answer on the clean graph from the same start at most the floor d0, the distance
+     between SC's clean answers from dead reckoning and from X* (rule 2: how far the reference itself moves with the
+     start alone, measured in the same run); (c) the number of true closures rejected within the floor t0 of the
+     clean run's count, t0 the difference between the clean counts from the two starts. Three draws per ratio decide
+     "holds" per case, not a rate (A0 above)
 Smoke (--smoke): KITTI 00 cut to its first 2500 frames (250 keyframes), intel to its first 600 poses, M3500 to its
 first 1000; ratios, seeds, policies, methods and every check unchanged. Smoke pass: every check passes and the run
 raises no warning.
@@ -113,6 +124,7 @@ CUT = {"kitti": 2500, "intel": 600, "manhattan": 1000}
 FULL_CUT = {"manhattan": 1500}                            # declared subset of the full run (runtime), see the docstring
 RATIOS = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7]
 SEEDS = [0, 1, 2]
+P1R_SEEDS = [3, 4, 5]                                     # held-out draws for P1r (docstring)
 POLICIES = ["random", "group"]
 METHODS = ["L2", "Huber", "Cauchy", "GM", "DCS", "SC", "GNC-GM", "GNC-TLS", "PCM"]
 RESTART = "GNC-TLS restart"                               # GTSAM's form, in the initialisation study only
@@ -415,6 +427,9 @@ for nm in ("manhattan", "intel", "kitti"):
         jobs.append((nm, "random", 0.0, 0, st, METHODS + [RESTART]))
         for pol in POLICIES:
             jobs.append((nm, pol, 0.1, 0, st, METHODS + [RESTART]))
+for r in RATIOS:                                          # P1r (registered after the owner's ruling of 2026-12-20)
+    if r <= 0.3:
+        jobs += [("manhattan", "random", r, s, "dr", ["SC"]) for s in P1R_SEEDS]
 jobs.sort(key=lambda j: (NAMES[::-1].index(j[0]), -j[2]))    # slowest first: M3500, then intel, high ratios first
 def video_job(_):
     """GNC-TLS on M3500, 20 % random, seed 0, from dead reckoning, every outer iteration kept (the video)."""
@@ -496,6 +511,24 @@ R.check("P1b (post hoc) switchable constraints on M3500 stay at their own answer
         all(v <= OK_DEV for *_, v in p1b),
         f"largest distance {max(v for *_, v in p1b):.2g}; above 0.1: {[(r, s) for r, s, v in p1b if v > OK_DEV]}")
 R["p1b_max"] = f"{max(x[-1] for x in p1b):.2g}"
+# P1r (registered after the owner's ruling of 2026-12-20): the reference is SC's own clean answer, and the floor is how
+# far that answer moves with the start alone (dead reckoning against X*, the same clean graph)
+c_dr, c_op = RES[("manhattan", "random", 0.0, 0, "dr")], RES[("manhattan", "random", 0.0, 0, "opt")]
+p1r_dfloor = float(np.sqrt(np.mean(np.sum((c_dr["P"]["SC"].astype(float) - c_op["P"]["SC"]) ** 2, 1))))
+p1r_tr0 = c_dr["res"]["SC"]["true_rej"]
+p1r_tfloor = abs(p1r_tr0 - c_op["res"]["SC"]["true_rej"])
+p1r = [(r, s, get("manhattan", "random", r, s, "dr", "SC", "rec"), get("manhattan", "random", r, s, "dr", "SC", "dev0"),
+        get("manhattan", "random", r, s, "dr", "SC", "true_rej")) for r in RATIOS if r <= 0.3 for s in P1R_SEEDS]
+p1r_bad = [(r, s) for r, s, rec, d0, tr in p1r if not (rec == 1 and d0 <= p1r_dfloor and abs(tr - p1r_tr0) <= p1r_tfloor)]
+R.check("P1r (registered after the owner's ruling of 2026-12-20) switchable constraints on M3500 against their own "
+        "clean answer: every false closure rejected, within the start's spread", not p1r_bad,
+        f"seeds {P1R_SEEDS}, ratios 1 to 30 %: recall {min(x[2] for x in p1r):.3f} to {max(x[2] for x in p1r):.3f}; "
+        f"distance from the clean answer up to {max(x[3] for x in p1r):.2g} (floor {p1r_dfloor:.2g}); true closures "
+        f"rejected {min(x[4] for x in p1r)} to {max(x[4] for x in p1r)} against {p1r_tr0} clean (floor +-{p1r_tfloor}); "
+        f"failing: {p1r_bad}")
+R["p1r_dfloor"], R["p1r_tfloor"], R["p1r_tr0"] = f"{p1r_dfloor:.2g}", p1r_tfloor, p1r_tr0
+R["p1r_dmax"], R["p1r_recmin"], R["p1r_nbad"] = f"{max(x[3] for x in p1r):.2g}", f"{min(x[2] for x in p1r):.3f}", len(p1r_bad)
+R["p1r_trmin"], R["p1r_trmax"] = min(x[4] for x in p1r), max(x[4] for x in p1r)
 R["p1_min"] = f"{min(x[-1] for x in p1):.2g}"
 R["p3_fail"] = sum(v > OK_DEV for *_, v in p3)
 R["p3_n"] = len(p3)
@@ -526,6 +559,8 @@ for nm in NAMES:
     R[f"nout1_{k}"] = n_out(len(D[nm]["loops"]), 0.01)
     R[f"nout70_{k}"] = n_out(len(D[nm]["loops"]), 0.7)
 conv_bad = [(o["key"], m) for o in out for m, v in o["res"].items() if not v["conv"] and v["it"] >= 1000]
+R["p1r_unconverged"] = sum(k[3] in P1R_SEEDS for k, _ in conv_bad)            # P1r's own solves, kept apart
+conv_bad = [c for c in conv_bad if c[0][3] not in P1R_SEEDS]
 R["n_unconverged"] = len(conv_bad)
 print(f"solves stopped at the iteration cap: {len(conv_bad)} (e.g. {conv_bad[:4]})")
 

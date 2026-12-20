@@ -49,3 +49,18 @@
   and full run).
 - Full run: 1.0182, 1.0182 and 1.0187, inside the bound.
 - Cost: about 5 minutes.
+
+## 2026-12-20 owner's ruling: M1 retired and replaced by M1r
+
+- Ruling (Arman, 2026-12-20), recorded in `decisions.json`; `results.json` keeps M1 as measured. The closed form
+  assumes the absolute orientation known and the graph estimates it (tests 2 and 3 above).
+- M1r, written in the docstring before its first run: the graph given the closed form's assumptions (orientation of
+  pose 0 pinned at 1e-8 rad, relative rotation sigma 1e-7 rad, PM2's construction), a noise draw with seed 777000 that
+  no run had used, and four nodes none of M1, PM1 or PM2 had looked at: the fix nodes nearest a quarter and three
+  quarters through the steady region and 5 frames after each. Bound per node exp(-D / L), D the distance in frames
+  to the nearest end of the sequence or of the outage and L = sqrt(R / q) = 158 frames, the edge effect the
+  answerability note already used.
+- Smoke (frames 0 to 2999): M1r PASS, ratios 1.00012 to 1.00021 at nodes 1970, 1975, 2320, 2325 against bounds of
+  1.36 % to 1.44 %. The smoke failed M1, PM1 and O1 as before.
+- Full run (4541 frames, at load averages of 200 to 400 from other jobs): M1r PASS, ratios 1.00000 at nodes 2360,
+  2365, 3480, 3485 against bounds of 0.12 % to 0.13 %. M1 failed as before (1.059); O1 and PM1 passed as before.

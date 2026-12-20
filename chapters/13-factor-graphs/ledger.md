@@ -58,3 +58,22 @@
   eliminate was 1.00 (test), 0.96 and 1.13
 - Post hoc: I2b checks the slope of one linearise + eliminate against I2's bound
 - Status: open
+
+### Owner's ruling (2026-12-20): R1 and B3 findings, I2 retired and replaced by I2r
+
+- Ruling (Arman, 2026-12-20), recorded in `decisions.json`; `results.json` keeps all three as measured. R1: a finding
+  about `gtsam.readG2o`, which composes vertices for a file without them (R1b: equal to `graph.odometry_chain`). B3:
+  a finding about GTSAM 4.2, whose Gauss-Newton stops when the error rises and whose Pose2 between residual is
+  (x, y, theta) of the error pose (B3b: the fixed points then agree to 5e-12 m). I2: retired; it timed LM's rejection
+  loop once per step on a loaded machine.
+- I2r, written in the docstring before its first run: graph B rebuilt with noise seed 1000 (never drawn before; seeds
+  0 to 20 were), iSAM2 step-time slope at most 0.3 (I2's first half), and the slope of one linearise + eliminate,
+  best of 5, at least 0.7 (Kaess et al.'s O(1) against O(n)); the load average at the start and end and the core count
+  are recorded with the result. `run_isam` gained optional arguments for the graph, the repetitions and skipping LM;
+  with its defaults it runs exactly as before.
+- Smoke (2500 frames, 2494 s at load averages of 250 to 800 from other jobs): I2r PASS, iSAM2 slope +0.00,
+  linearise + eliminate slope +1.29, load 249 at the start and 250 at the end on 32 cores. The smoke failed R1 and B3
+  as before.
+- Full run: I2r PASS, iSAM2 slope -0.03, linearise + eliminate slope +1.06 (best of 5), load average 67 at the start
+  and 68 at the end on 32 cores. R1, B3 and I2 failed as before (I2's batch LM slope 0.47 this time, a fourth value
+  below the bound); I2b passed at 1.04.

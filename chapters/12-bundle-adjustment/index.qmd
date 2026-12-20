@@ -6,7 +6,7 @@ description: "Sparse BA with the Schur complement and gauge fixing; local BA clo
 # Bundle adjustment {#sec-bundle-adjustment}
 
 ::: {.callout-warning appearance="simple"}
-## Open checks in this chapter
+## Open and retired checks in this chapter
 
 Status of this chapter's lab: {{< var ch12.status >}}. See the lab section and `ledger.md`.
 All four failures are about the gauge, and in each a test found that the check assumed something the data do not
@@ -16,7 +16,10 @@ gauge-fixed map, which is another point of the same orbit, so it measured the ch
 after the prototype's BAL problem failed to factorise with a free gauge, did not hold for the full run's problem: the
 failure depends on rounding, not only on the gauge. K5 found that a window of keyframes has other flat directions
 besides the gauge: points seen only once, without a right image. The post hoc checks K3b and K5b test the explanations.
-Nothing in the solver was changed to pass a check.
+Nothing in the solver was changed to pass a check. On 20 December 2026 the course owner retired all four. Each has a
+replacement, K2r to K5r, written before its first run and run on scenes, a BAL problem and a KITTI window that no
+earlier check had used; the four replacements pass. T1, a timing check, failed in the full run of 20 December 2026
+on a heavily loaded machine and is open (@sec-ba-disagree).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -434,7 +437,18 @@ the steps are long the identity holds to {{< var ch12.k2_m_big >}} (Marquardt) a
 (Levenberg); as the steps shrink to {{< var ch12.k2_l_last_step >}} the ratio grows in proportion. At the last step
 $\mu \lvert G^\top D\delta \rvert$ equals $\lvert G^\top g \rvert$ to a factor {{< var ch12.k2_l_last_ratio >}}: the
 gauge part of the step is the gauge part of the computed gradient, which is rounding, divided by the damping. The
-identity is exact in arithmetic; the check normalised by the wrong quantity. It stays failed.
+identity is exact in arithmetic; the check normalised by the wrong quantity. The course owner retired K2, and its
+replacement K2r bounds the numerator by the rounding it inherits. A sum of $m$ products is wrong by at most
+$marepsilon$ times the sum of their absolute values, so the gradient's gauge part is at most
+$marepsilon\,\lvert G
+vert\,\lvert g_{	ext{abs}}
+vert$, with $g_{	ext{abs}} = \lvert J
+vert^	op\lvert r
+vert$; the
+same reasoning bounds the rounding of $H$ by $\operatorname{tr} H$ and the solve's by the state dimension $N$. On ten
+scenes with seeds no other check uses, every one of {{< var ch12.k2r_steps >}} steps stays within that floor, the
+worst at {{< var ch12.k2r_worst >}} of it. The floor is a worst case, near $10^{-6}$ of the step here, so K2r sees a
+gauge component of that size or larger and nothing smaller; a step given one of $10^{-4}$ of its length fails it.
 
 K3 compared the solutions with nothing held to the gauge-fixed solution of the same monocular scene. Both reach its
 cost to {{< var ch12.k3_cost >}} and its map after a similarity fit to {{< var ch12.k3_fit >}} m, but the prediction
@@ -443,7 +457,11 @@ that Marquardt's map drifts further than Levenberg's failed: measured from the g
 the orbit, the one with camera 0 where it started; the copy of it nearest the start (the similarity that best maps it
 onto the starting points) is {{< var ch12.k3_near_fix >}} mm away from it. Measured from that copy, Levenberg's map has
 moved {{< var ch12.k3_near_l >}} mm and Marquardt's {{< var ch12.k3_near_m >}} mm (K3b, post hoc). The pre-registered
-check measured the choice of gauge, not the drift.
+check measured the choice of gauge, not the drift. The course owner retired K3. Its replacement K3r measures from the
+nearest copy, as K3b did, on ten new scenes, and asks only for the sign that @eq-ba-gauge-step predicts: a Levenberg
+step has no Euclidean component along the gauge, a Marquardt step does. Nine of ten would happen by chance with
+probability 0.011. Marquardt's map drifted further in {{< var ch12.k3r_wins >}} of {{< var ch12.k3r_n >}}, with medians
+of {{< var ch12.k3r_med_m >}} mm against {{< var ch12.k3r_med_l >}} mm.
 
 Whether the free gauge stops the solver depends on the problem. On the Ladybug problem 49 of the smoke run, with
 nothing held, the damping fell to about $10^{-10}$ near the minimum and the Cholesky factorisation of $S + \mu D$
@@ -454,6 +472,15 @@ eigenvalues of the damped, scaled $S$ come from the damping alone and are propor
 are still positive at $\mu = 10^{-11}$, while on problem 49 one of them is already negative there, because rounding
 in $S$ is larger. A solver with a free gauge works or fails depending on how far $\mu$ falls before it stops, relative
 to a rounding level that nobody chose. That is the practical reason to hold the gauge.
+
+The course owner retired K4, because for any $\mu > 0$ the damped matrix is positive definite in exact arithmetic and
+only rounding can make its factorisation fail. The case with a known answer is $\mu = 0$. K4r takes a BAL problem
+fetched for it and not opened before, Trafalgar {{< var ch12.k4r_cams >}} cameras and {{< var ch12.k4r_pts >}} points,
+and counts the eigenvalues of the undamped, Jacobi-scaled $S$ with nothing held that are no larger than its rounding
+floor, the same $marepsilon$ argument applied to the Schur products. It finds {{< var ch12.k4r_count >}}, the
+dimension of the gauge, all within {{< var ch12.k4r_eig7 >}} of zero relative to the largest, while the eighth is
+{{< var ch12.k4r_eig8 >}}. Gauss-Newton's factorisation failed there too, but that is reported, not checked: a pivot
+of rounding size can come out of either sign.
 
 ::: {.callout-tip}
 ## Predict before you run
@@ -473,6 +500,13 @@ the map: after an SE(3) fit the two maps differ by
 image, so their depth along the ray is free; the damping gives each some value, different in the two runs. Without those
 points the maps agree to {{< var ch12.k5b_fit_mm >}} mm (K5b, post hoc). The local bundle adjustment of @sec-ba-local
 avoids this by including every older keyframe that sees a window point, held.
+
+The course owner retired K5. Its replacement K5r repeats it on a window from a separate run over frames 2000 to 2199,
+compares only the points with three rows or more and the camera centres, and takes its bound from the map's own
+precision: a tenth of the smallest standard deviation any of those points can have, $z\sigma/(f\sqrt{n})$ at its
+nearest observation, which is {{< var ch12.k5r_bound_mm >}} mm there. {{< var ch12.k5r_weak >}} of
+{{< var ch12.k5r_n >}} points fall out, and the rest agree to {{< var ch12.k5r_pts_mm >}} mm, the camera centres to
+{{< var ch12.k5r_cam_mm >}} mm.
 
 ## Local bundle adjustment in the odometry {#sec-ba-local}
 
@@ -582,17 +616,21 @@ adjustment has a median of {{< var ch12.kb_ba_cams >}} keyframes, {{< var ch12.k
 | S2 | $S^{-1}$ | camera block of $H^{-1}$ | $10^{-8}$ | pass |
 | S3 | $\kappa(S)$ | $\kappa(H)$ | $\le$ | pass |
 | S4 | Schur LM, cost per iteration | `slamkit.opt.solve` | $10^{-9}$, $\pm 1$ iteration | pass |
-| T1 | time against points | slopes 1 and 3 | Schur $\le 1.3$, dense $\ge 2$, ratio $\ge 10$ | pass |
+| T1 | time against points | slopes 1 and 3 | Schur $\le 1.3$, dense $\ge 2$, ratio $\ge 10$ | fail, open (full run of 20 December 2026, under load) |
 | G1 | final cost, poses, points | GTSAM projection factors | $10^{-6}$, $10^{-6}$, $10^{-5}$ m | pass |
 | C1 | mean $2F$ over 50 draws | $\chi^2$ degrees of freedom | 3 standard errors | pass |
 | C2 | mean NEES over 50 draws | number of free parameters | 3 standard errors | pass |
 | K1 | null space of $H$ | 7, 6, 7 | $10^{-10}$ of the largest | pass |
-| K2 | $G^\top D\delta$, every step | 0 (@eq-ba-gauge-step) | $10^{-8}$ relative | fail |
-| K3 | free against fixed gauge | same cost and map; Marquardt drifts more | $10^{-9}$, $10^{-5}$ m | fail |
+| K2 | $G^\top D\delta$, every step | 0 (@eq-ba-gauge-step) | $10^{-8}$ relative | fail, retired |
+| K2r | $\mu\lvert G^\top D\delta\rvert$, every step, 10 new scenes | rounding floor | $\varepsilon\lvert G\rvert (m+N)(\lvert g_{\text{abs}}\rvert + \operatorname{tr}(H+\mu D)\lvert\delta\rvert)$ | pass |
+| K3 | free against fixed gauge | same cost and map; Marquardt drifts more | $10^{-9}$, $10^{-5}$ m | fail, retired |
 | K3b (post hoc) | drift from the copy nearest the start | Marquardt more than Levenberg | | pass |
-| K4 (post hoc) | BAL with nothing held | the factorisation fails | | fail |
-| K5 | KITTI window, nothing held | same cost and map after SE(3) | $10^{-6}$, 1 mm | fail |
+| K3r | K3b's drift, 10 new scenes | Marquardt more than Levenberg | 9 of 10; $10^{-9}$, $10^{-5}$ m | pass |
+| K4 (post hoc) | BAL with nothing held | the factorisation fails | | fail, retired |
+| K4r | undamped $S$, nothing held, new BAL problem | 7 gauge eigenvalues | rounding floor | pass |
+| K5 | KITTI window, nothing held | same cost and map after SE(3) | $10^{-6}$, 1 mm | fail, retired |
 | K5b (post hoc) | the same without points of under 3 rows | same map | 1 mm | pass |
+| K5r | K5b's comparison and camera centres, new window | same map | $10^{-6}$; a tenth of the best point's $\sigma$ | pass |
 | R1 | point error with 10 % outliers | clean data | L2 $> 2\times$, Huber $<$ L2, Cauchy $\le 1.5\times$ | pass |
 | B0 | BAL start cost | GTSAM graph | $10^{-12}$ | pass |
 | B1 | BAL final cost, cheirality | GTSAM LM | $10^{-4}$, none behind | pass |
@@ -605,7 +643,8 @@ adjustment has a median of {{< var ch12.kb_ba_cams >}} keyframes, {{< var ch12.k
 : The checks of `validate.py`, written before the first run except those marked post hoc. {#tbl-ba-checks}
 
 The smoke run (`--smoke`: KITTI and EuRoC frames 0 to 299, the Ladybug BAL problem, every synthetic check at full size)
-failed K2, K3 and K5 as the full run did; the causes were found there and are in `ledger.md`.
+failed K2, K3 and K5 as the full run did; the causes were found there and are in `ledger.md`. K2r to K5r use the
+same data in the smoke and the full run and gave the same results in both.
 
 ### Your turn
 
@@ -630,7 +669,9 @@ $10^{-8}$ of $\lvert G \rvert \lvert D\delta \rvert$ and got {{< var ch12.k2_wor
 size of what it is normalised by: if it grows as $\lvert D\delta \rvert$ shrinks, the numerator is a floor, not an
 error. Then compare the numerator with the rounding it should inherit. Here $\mu \lvert G^\top D\delta \rvert$ equals
 $\lvert G^\top g \rvert$, the rounding in the gradient, to a factor {{< var ch12.k2_l_last_ratio >}}, so the identity
-holds and the check's normalisation was wrong (@sec-ba-gauge-step).
+holds and the check's normalisation was wrong (@sec-ba-gauge-step). When you replace such a check, bound the
+numerator by the rounding it inherits, and test the new check on a step that must fail: K2r's first such test, a
+gauge component of $10^{-6}$ of the step, passed, which showed where its floor lies.
 
 Two solutions have the same cost and different maps. Before calling one of them drift, ask whether the reference is
 itself one choice among many. K3 measured the free solutions from the gauge-fixed map, which is
@@ -663,7 +704,10 @@ BAL camera were, and the cause was one sign in the derivative of $-P_{xy}/P_z$ (
 
 A timing slope misses its bound once. Repeat the timing alone on the machine before reading anything into it: T1's
 Schur slope missed its bound in one smoke run that shared the machine with a second copy of the job, and three repeats
-alone were well inside it (`ledger.md`). Single-shot timings at the largest sizes carry the load of whatever else runs.
+alone were well inside it (`ledger.md`). The full run of 20 December 2026 missed it again, at 1.31, with a load average
+between 100 and 800 from other jobs on 32 cores; it stays open. Single-shot timings at the largest sizes carry the load
+of whatever else runs, which is why rule 9 of the course's check design asks for the best of several runs and the load
+recorded beside them.
 
 ## Where this stops {#sec-ba-stops}
 

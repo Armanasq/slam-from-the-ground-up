@@ -10,7 +10,11 @@ description: "Accelerometer and gyroscope models, noise from the Allan deviation
 
 Checks: {{< var ch18.status >}}. See the lab section and `ledger.md`. B1 assumed that a quadrotor standing on the
 ground does not turn, and the ground truth shows that it does (@sec-imu-bias). S1 used a rotation tolerance that was
-guessed rather than derived from GTSAM's discretisation (@sec-imu-strapdown). Both stay recorded as failed until the course owner decides on them.
+guessed rather than derived from GTSAM's discretisation (@sec-imu-strapdown). The course owner retired S1 on
+20 December 2026, and its replacement S1r, which tests the order of that discretisation on segments not used before,
+passes. B1 stays open: the owner asked for a replacement on windows that the ground truth shows to be still, and the
+three V2 flights hold none that B1 has not already used, and the slowly turning windows outside them are in flight,
+where the noise bound is larger than the bias itself.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -340,7 +344,13 @@ GTSAM's default tangent-space preintegration (`TangentPreintegration.cpp`) integ
 $\theta$, while @eq-strapdown multiplies exponentials. Halving $\Delta t$ halves the gap (ratio {{< var ch18.ps1_ratio >}},
 post hoc check PS1), so the gap is first order in $\Delta t$, and slamkit's rotation equals scipy's product of the
 same constant-rate rotations to {{< var ch18.ps1_scipy_rad >}} rad. The bound was a guess; reading GTSAM's source
-before the run would have given the right one.
+before the run would have given the right one. The check that replaced S1 after the owner's ruling, S1r, asks the
+question that source answers. On {{< var ch18.s1r_n >}} segments that start 2.5 s after S1's, it splits every sample
+into two and then four equal sub-steps with the same rate. A first-order gap $e(h) = c\,h + d\,h^2$ gives
+$e(h)/e(h/2) = 2 + (d/c)\,h$, and the second-order term is smaller than the first by about the rotation of one sample,
+$\omega_{\max} h$, so S1r allows $2\,\omega_{\max} h$ around 2. The ratios were {{< var ch18.s1r_r1_min >}} to
+{{< var ch18.s1r_r1_max >}}, and {{< var ch18.s1r_r2_min >}} to {{< var ch18.s1r_r2_max >}} one halving further,
+inside tolerances of at least {{< var ch18.s1r_tol_min >}}.
 
 ## How fast it drifts {#sec-imu-drift}
 
@@ -477,7 +487,8 @@ python chapters/18-imu/validate.py --smoke      # V2_01 only
 python chapters/18-imu/validate.py              # V2_01, V2_02, V2_03
 ```
 
-Checks: {{< var ch18.status >}}. Every threshold below was written in `validate.py` before the first run, except PS1.
+Checks: {{< var ch18.status >}}. Every threshold below was written in `validate.py` before the first run, except PS1,
+and S1r, written on 20 December 2026 after the owner retired S1 and before S1r's first run.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -485,10 +496,11 @@ Checks: {{< var ch18.status >}}. Every threshold below was written in `validate.
 | A1 | Allan deviation of synthetic white noise | $N/\sqrt\tau$ | 3 standard errors | pass |
 | A2 | Allan deviation at 25 ms on the ground | `sensor.yaml` white noise | measured ≥ yaml | pass |
 | A3 | Allan deviation at 1 s in flight | `sensor.yaml` model | measured ≥ 10 × model | pass |
-| B1 | static gyroscope mean | ground-truth gyroscope bias | $3u$ + Earth rate | fail, open |
+| B1 | static gyroscope mean | ground-truth gyroscope bias | $3u$ + Earth rate | fail, open (no held-out still data) |
 | B2 | static specific force along up, minus bias | $g$ = 9.81 m/s² | $3u$ + 0.01 + tilt term | pass |
-| S1 | strapdown after 1 s | GTSAM preintegration | 1 mm, 1 mm/s, $10^{-4}$ rad | fail, open |
+| S1 | strapdown after 1 s | GTSAM preintegration | 1 mm, 1 mm/s, $10^{-4}$ rad | fail, retired, replaced by S1r |
 | PS1 (post hoc) | the S1 gap at $\Delta t$ and $\Delta t/2$; slamkit against scipy | first-order ratio 2; scipy | ±0.05; $10^{-12}$ rad | pass |
+| S1r | rotation gap at $\Delta t$, $\Delta t/2$, $\Delta t/4$ on held-out segments | first-order ratio 2 | $\pm 2\,\omega_{\max}\Delta t$, then half | pass |
 | S2 | gravity sign flipped, 1 s | $g t^2$, @eq-gravity-sign | $10^{-9}$ relative | pass |
 | S3 | baseline error after 1 s | chapter 1's measured tilt | factor 3 | pass |
 | D1 | extra error, gyroscope bias left in | @eq-drift, slope 3 | slope 2.7 to 3.3, ratio 0.5 to 1.5 | pass |
@@ -518,7 +530,10 @@ largest difference to {{< var ch18.b1_resid_max_mrads >}} mrad/s. Then test the 
 the window's Allan deviation at $T/4$ and $T/3$ follows the white-noise line extrapolated from $T/9$, the standard
 error $u$ is not underestimated, and it does follow. What remains is a $y$ residual with the same sign in all five
 windows, and a sign that repeats over independent windows is a systematic effect, not noise. Its candidate causes are
-untested, so B1 stays failed and the rotation-corrected residual is a diagnostic, not a new check. The reusable
+untested, so B1 stays failed and the rotation-corrected residual is a diagnostic, not a new check. A replacement
+needs still windows that B1 has not seen, and these flights have none: tiled into 1.5 s and 3 s pieces, the pieces
+whose ground-truth rate is below their noise all lie in flight, where the bound comes out 1.1 to 22 times the bias
+itself (`ledger.md`). A check there would pass a gyroscope with no bias correction, so it was not written. The reusable
 step is the first one: before blaming the sensor or the estimator, use the reference to check the assumption the
 test makes about the world.
 
@@ -529,7 +544,8 @@ discretisations of different order make it shrink with $\Delta t$, and here it h
 {{< var ch18.ps1_ratio >}}), so the gap is first order. Then compare each side with an exact answer for the same
 input model, a product of constant-rate rotations in scipy, which slamkit matches to {{< var ch18.ps1_scipy_rad >}}
 rad. The fix is to the bound: GTSAM's tangent-space update was readable before the run (`ledger.md`), and a
-tolerance derived from it would have grown with rotation rate, as the gap did. A smoke run on the gentlest sequence is also the
+tolerance derived from it would have grown with rotation rate, as the gap did. S1r is that test made into a check,
+on segments the failure had not touched. A smoke run on the gentlest sequence is also the
 one least likely to show an error that grows with rate.
 
 A filter is overconfident by a round factor. If its NEES is about 200 at 200 Hz, or its errors are about 14 times
