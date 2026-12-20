@@ -60,9 +60,13 @@ One entry per failed check, false premise or warning, newest last. Only the owne
   same pairs; R our median 73 mm, range 67 to 79 mm.
 - Test that found the cause: positions of every row of the authors' files equal EuRoC's body poses moved to the left
   camera, $T_{WB} T_{BC}$ with $T_{BC}$ from `cam0/sensor.yaml`, to 2e-7 m (V2_01), 4e-7 m (V2_02) and 2e-5 m
-  (V2_03), and differ from the body positions by 66 to 69 mm, the lever arm. The unmatched rows were the test's own
-  error: the file's nanosecond stamps, read as float64, are rounded by up to 256 ns, so integer equality failed;
-  read as text they all match within 256 ns. So the authors scored DPVO's camera trajectory against the camera's
+  (V2_03), and differ from the body positions by 66 to 69 mm, the lever arm. The unmatched rows: every unmatched
+  stamp is 256 ns from a EuRoC stamp (all match within 256 ns). [Corrected 2026-12-20: this entry first blamed the
+  test for reading the stamps as float64. `gt1_stamp_cause.py` reads both files' stamps as text into int64 and finds
+  the same 672, 693 and 579 unmatched rows (V2_01, V2_02, V2_03) as the float64 path: every stamp in both files lies
+  on the float64 grid (256 ns at 1.4e18 ns, 2^8 by hand), so float64 reads them exactly. The 256 ns are in the
+  authors' file text, one float64 step from EuRoC's value, most likely written through a float conversion on their
+  side. No code change; GT1 stays failed on both counts, stamps and the lever arm.] So the authors scored DPVO's camera trajectory against the camera's
   ground truth, and slamkit, given the body's ground truth, scored the same trajectory against a reference that
   moves the lever arm with every rotation. evo and slamkit were never comparing the same thing (E1), and R measured
   the protocol difference, not DPVO.

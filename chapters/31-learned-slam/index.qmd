@@ -8,7 +8,8 @@ description: "Gradients through a Gauss-Newton solve, DPVO re-run under the cour
 ## Open checks in this chapter
 
 Status of this chapter's lab: {{< var ch31.status >}}. Each failure is explained where its topic is taught and listed
-in `ledger.md`. G3 was a badly designed check. GT1, E1 and R on V2_01 and V2_02 assumed the wrong ground truth, and P-GT1 fails on one row
+in `ledger.md`. G3 was a badly designed check. GT1, E1 and R on V2_01 and V2_02 assumed the wrong ground truth (GT1 also
+finds a third of the file's stamps 256 ns off EuRoC's, in the file itself, not in how it is read), and P-GT1 fails on one row
 of 1890. K1 misses by 0.6 m with three runs. The chapter keeps all of them failed.
 :::
 
@@ -360,7 +361,8 @@ not. Each position in the file is the body's position moved to the left camera, 
 $10^{-6}$ m. The exception, where the body is turned almost exactly 180°, is off by {{< var ch31.pgt1_cam_m >}} m
 (entry 6). The body's own position is up to {{< var ch31.pgt1_body_mm >}} mm away. The authors scored the camera
 against the camera, the fair comparison. The course scorer, given the body's ground truth, scored the same trajectory
-against a reference that carries the lever arm. GT1, E1 and R were written for the body and stay failed; the table
+against a reference that carries the lever arm. GT1 fails on the stamps too: a third of the file's are 256 ns, one
+float64 step, from EuRoC's, in the file's own text (entry 5). GT1, E1 and R were written for the body and stay failed; the table
 below gives both scorings.
 
 ### Can the runs answer the question?

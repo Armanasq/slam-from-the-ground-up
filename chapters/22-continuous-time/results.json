@@ -35,22 +35,22 @@
   {
    "name": "L4 gyro residual at dt_ref equals its predicted floor, per axis",
    "pass": true,
-   "detail": "measured (51.1, 78.7, 49.9) against predicted (42.2, 66.4, 44.2) mrad/s, ratios 1.21, 1.19, 1.13"
+   "detail": "measured (51.1, 78.7, 49.9) against predicted (43.4, 67.3, 45.4) mrad/s, ratios 1.18, 1.17, 1.10"
   },
   {
    "name": "L5 gyro residual against knot spacing follows the prediction",
-   "pass": false,
-   "detail": "measured / predicted: 0.02 s 1.55, 0.03 s 1.42, 0.05 s 1.31, 0.075 s 1.20, 0.1 s 1.18, 0.15 s 1.18, 0.2 s 1.15, 0.3 s 1.12, 0.5 s 1.01, 0.75 s 1.01, 1 s 1.00"
+   "pass": true,
+   "detail": "measured / predicted: 0.02 s 1.22, 0.03 s 1.15, 0.05 s 1.17, 0.075 s 1.15, 0.1 s 1.16, 0.15 s 1.18, 0.2 s 1.15, 0.3 s 1.12, 0.5 s 1.01, 0.75 s 1.01, 1 s 1.00"
   },
   {
    "name": "L6 gyro residual below 5 Hz",
    "pass": false,
-   "detail": "47.0 mrad/s against 1.5 x 24.1 mrad/s predicted; signal below 5 Hz 328 mrad/s"
+   "detail": "47.0 mrad/s against 1.5 x 30.2 mrad/s predicted; signal below 5 Hz 328 mrad/s"
   },
   {
    "name": "L7 accelerometer residual below 5 Hz",
    "pass": false,
-   "detail": "0.229 m/s^2 against 1.5 x 0.119 predicted; signal below 5 Hz 0.657 m/s^2"
+   "detail": "0.229 m/s^2 against 1.5 x 0.123 predicted; signal below 5 Hz 0.657 m/s^2"
   },
   {
    "name": "L8 accelerometer bias near the ground-truth bias",
@@ -65,16 +65,16 @@
   {
    "name": "P2 (post hoc) the Vicon-minus-ground-truth position below 5 Hz, differentiated twice, is most of the L7 residual",
    "pass": true,
-   "detail": "0.200 m/s^2 (axes 0.093, 0.100, 0.146) against the 0.229 m/s^2 residual; position difference in band (0.72, 0.70, 0.83) mm, white level 0.05 mm"
+   "detail": "0.200 m/s^2 (axes 0.093, 0.100, 0.146) against the 0.229 m/s^2 residual; position difference in band (0.72, 0.70, 0.83) mm, white level 0.06 mm"
   }
  ],
  "values": {
   "eval_s": "105",
   "eval_n": 20907,
-  "vicon_rot_mrad": "2.1, 2.7, 1.8",
-  "vicon_pos_mm": "0.15",
+  "vicon_rot_mrad": "2.8, 3.3, 2.5",
+  "vicon_pos_mm": "0.20",
   "vicon_hz": "100",
-  "naive_w_noise_rads": "0.55",
+  "naive_w_noise_rads": "0.71",
   "d3_w_err": "6e-09",
   "d3_a_err": "9e-09",
   "d2_err": "2e-13",
@@ -90,17 +90,17 @@
   "bg_gt_mrads": "-2.3, 24.9, 81.6",
   "bg_diff_max_mrads": "0.1",
   "g_meas_0p02": "399",
-  "g_pred_0p02": "257",
+  "g_pred_0p02": "328",
   "g_meas_0p03": "220",
-  "g_pred_0p03": "155",
+  "g_pred_0p03": "191",
   "g_meas_0p05": "136",
-  "g_pred_0p05": "104",
+  "g_pred_0p05": "116",
   "g_meas_0p075": "111",
-  "g_pred_0p075": "92",
+  "g_pred_0p075": "97",
   "g_meas_0p1": "106",
-  "g_pred_0p1": "90",
+  "g_pred_0p1": "92",
   "g_meas_0p15": "109",
-  "g_pred_0p15": "92",
+  "g_pred_0p15": "93",
   "g_meas_0p2": "114",
   "g_pred_0p2": "99",
   "g_meas_0p3": "135",
@@ -112,27 +112,27 @@
   "g_meas_1": "222",
   "g_pred_1": "222",
   "g_ref_axes": "51, 79, 50",
-  "g_ref_pred_axes": "42, 66, 44",
-  "g_ref_ratio": "1.21, 1.19, 1.13",
+  "g_ref_pred_axes": "43, 67, 45",
+  "g_ref_ratio": "1.18, 1.17, 1.10",
   "g_vib_axes": "41, 65, 43",
-  "g_vicon_axes": "11, 16, 12",
+  "g_vicon_axes": "15, 19, 16",
   "g_signal": "341",
   "best_dt_meas": "0.1",
   "best_dt_pred": "0.1",
   "knee_dt": "0.3",
-  "ratio_range": "1.00 to 1.55",
+  "ratio_range": "1.00 to 1.22",
   "n_ctrl_ref": 1143,
   "n_imu_total": 22800,
   "g_lo": "47.0",
-  "g_lo_pred": "24.1",
+  "g_lo_pred": "30.2",
   "g_lo_signal": "328",
   "a_lo": "0.229",
-  "a_lo_pred": "0.119",
+  "a_lo_pred": "0.123",
   "a_lo_signal": "0.66",
   "a_lo_explained_pct": "88",
   "a_raw": "1.65",
   "a_tilt_term": "0.092",
-  "a_vicon_term": "0.039",
+  "a_vicon_term": "0.050",
   "ba": "-0.023, 0.183, 0.078",
   "ba_gt": "-0.021, 0.122, 0.079",
   "ba_diff_max": "0.062",
@@ -147,7 +147,7 @@
   "l2_scale_sv": "0.994, 0.981, 0.910",
   "p2_a_from_p": "0.20",
   "p2_p_band_mm": "0.7, 0.7, 0.8",
-  "p2_white_mm": "0.05",
+  "p2_white_mm": "0.06",
   "w95": "0.65",
   "v95": "0.62",
   "offset_deg_at_w95": "7.9",

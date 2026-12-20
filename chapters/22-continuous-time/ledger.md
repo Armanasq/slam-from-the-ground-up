@@ -1,6 +1,23 @@
 # Chapter 22 ledger
 
-## 2026-12-17 L4, L5, L6 predicted gyro floor: smoke FAIL (L4, L5, L6), full-run FAIL (L5, L6), open
+## 2026-12-20 L5 knot-spacing curve: the Vicon noise level was the MAD, not the standard deviation (fixed); L5 passes, L6 and L7 stay failed
+
+- Cause (verified): `validate.py` set the Vicon rotation and position noise (sig_th, sig_p) from the median absolute
+  deviation of the 4th differences. A least-squares spline passes the noise's full variance, and the noise is
+  heavy-tailed (T1 below): the standard deviation is 1.33, 1.21, 1.41 times the MAD level on x, y, z (rotation 2.8,
+  3.3, 2.5 mrad against 2.1, 2.7, 1.8). The Vicon term, which dominates at short spacings, was predicted too small
+  by that factor, which is where L5 failed.
+- Fix: sig_th and sig_p are the standard deviation of the same 4th differences, divided by sqrt(70) as before.
+  Thresholds and checks unchanged.
+- Outcome, full run: L5 passes, measured / predicted 1.00 to 1.22 (before 1.00 to 1.55). L4 still passes (1.18, 1.17,
+  1.10; before 1.21, 1.19, 1.13). L6 still fails, 47.0 against 1.5 x 30.2 mrad/s (before 1.5 x 24.1): the
+  coloured 0.2 to 5 Hz reference error of the entry below, which P1 accounts for, is not in the white-noise model.
+  L7 still fails, 0.229 against 1.5 x 0.123 m/s^2 (before 0.119), same cause (P2) plus the open remainder (T8).
+  Smoke (first 40 s): L4 and L5 pass, L6 and L7 fail. L2 unchanged (fails, its own entry).
+- Cost: detectable before the run; T1 measured the 1.2 to 1.4 ratio on 2026-12-17 without it reaching the
+  prediction.
+
+## 2026-12-17 L4, L5, L6 predicted gyro floor: smoke FAIL (L4, L5, L6), full-run FAIL (L5, L6), open (L5 fixed 2026-12-20, entry above)
 
 - Criterion (written before the run): the gyro residual equals a floor predicted from the gyro spectrum the spline
   cannot follow plus the Vicon noise carried through the fit, with the Vicon noise taken as white at the robust

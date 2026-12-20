@@ -314,9 +314,10 @@ post hoc one: the same run started 0, 1 and 2 frames late.
 : ATE RMSE of the three methods (seed runs) and the range over starts 0, 1 and 2 frames late. A difference from the
 static method counts only when it exceeds twice the larger of the two ranges. {#tbl-dyn-ate}
 
-Every verdict is unresolved. The medians from the seed runs suggest that both kinds of rejection lower the ATE on
-walking_static and walking_halfsphere and raise it on walking_xyz, but a start one or two frames later moves the same
-method's ATE by more than those differences. The extreme case is motion consistency on walking_xyz: one of its three
+Every verdict is unresolved. The verdicts compare medians over the three starts. The seed runs in the table suggest
+that both kinds of rejection lower the ATE on walking_static and walking_halfsphere and raise it on walking_xyz; the
+start-frame medians do not even agree on the direction (mask lowers it on walking_xyz, both raise it slightly on
+walking_static). A start one or two frames later moves the same method's ATE by more than those differences. The extreme case is motion consistency on walking_xyz: one of its three
 starts ends at {{< var ch29.ats_mc_walking_xyz_max_cm >}} cm, a range of {{< var ch29.ats_mc_walking_xyz_range_cm >}} cm.
 Even the static method on walking_static spans {{< var ch29.ats_static_walking_static_range_cm >}} cm, because one start
 avoids the episode of @fig-dyn-pull and the others do not. Only sitting_static, with ranges of a few millimetres, could

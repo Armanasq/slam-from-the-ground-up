@@ -412,7 +412,7 @@ for m, a, b in (("mc", "R1", "R2"), ("mask", "M1", "M2")):
 
 # A1b, R1b, M1b (post hoc, ledger.md): the seeds above give identical runs (OpenCV's RANSAC finds the same inlier set
 # whatever its sample order), so their range is zero and the floor above is the motion capture alone. The spread here
-# is that of the same run started 0, 1 or 2 frames later; the medians compared are those of the seed runs
+# is that of the same run started 0, 1 or 2 frames later, and the medians compared are over those start-frame runs
 ATS = {(s, m): np.array([SC[s, m, 0]["ate"]] + [SC[s, m, "start", n0]["ate"] for n0 in STARTS]) for s in SEQS for m in METHODS}
 FLb = {(s, m): max(FLOOR_GT, 2 * max(np.ptp(ATS[s, "static"]), np.ptp(ATS[s, m]))) for s in SEQS for m in ("mc", "mask")}
 for s in SEQS:
@@ -428,7 +428,7 @@ R.check("A1b (post hoc) answerable on walking_xyz, start-frame spread", fb < 0.5
 
 
 def verdict_b(s, m):
-    d = np.median(ATE[s, m]) - np.median(ATE[s, "static"])
+    d = np.median(ATS[s, m]) - np.median(ATS[s, "static"])
     return d, ("lower" if d < -FLb[s, m] else "higher" if d > FLb[s, m] else "unresolved")
 
 

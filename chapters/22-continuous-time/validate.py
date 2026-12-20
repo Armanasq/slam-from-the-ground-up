@@ -4,6 +4,7 @@ predicts, compared with the real IMU, which the fit never sees.
 Answerability, worked out on 2026-12-17 before any check below was written, from the raw files only (no spline fitted
 to the data, no IMU compared with the Vicon):
   Vicon noise from 4th differences: rotation 2.1, 2.7, 1.8 mrad per sample (white: 2nd differences give the same),
+  [2026-12-20: those are MAD levels; the prediction now uses the standard deviation, 2.8, 3.3, 2.5 mrad, ledger.md]
   position 0.15 mm. Differentiating rotations 10 ms apart would give ~0.3 rad/s of noise, so the spline must smooth.
   The gyroscope in flight carries 40, 61, 36 mrad/s (x, y, z) above 10 Hz: rotor vibration, which neither the Vicon
   nor any smooth trajectory can follow. sensor.yaml white noise is 2.4 mrad/s per sample, 20 times smaller. So the
@@ -85,10 +86,11 @@ R["eval_n"] = len(te)
 
 # ---- Vicon noise (4th differences: binomial weights, variance factor 70) ----
 rv = spline.log_so3_batch(np.swapaxes(Tv[:-1, :3, :3], 1, 2) @ Tv[1:, :3, :3])     # increments in the marker frame
-mad = lambda x: np.median(np.abs(x), 0) / 0.6745
-sig_th = mad(rv[3:] - 3 * rv[2:-1] + 3 * rv[1:-2] - rv[:-3]) / np.sqrt(70)
+# standard deviation, not MAD: a least-squares spline passes the full variance, and the noise is heavy-tailed (RMS 1.2-1.4 x MAD)
+sd = lambda x: np.std(x, 0)
+sig_th = sd(rv[3:] - 3 * rv[2:-1] + 3 * rv[1:-2] - rv[:-3]) / np.sqrt(70)
 P_v = Tv[:, :3, 3]
-sig_p = mad(P_v[4:] - 4 * P_v[3:-1] + 6 * P_v[2:-2] - 4 * P_v[1:-3] + P_v[:-4]) / np.sqrt(70)
+sig_p = sd(P_v[4:] - 4 * P_v[3:-1] + 6 * P_v[2:-2] - 4 * P_v[1:-3] + P_v[:-4]) / np.sqrt(70)
 var_wB = np.diag(T_BS[:3, :3] @ np.diag(sig_th ** 2) @ T_BS[:3, :3].T)
 R["vicon_rot_mrad"] = ", ".join(f"{1e3 * x:.1f}" for x in sig_th)
 R["vicon_pos_mm"] = f"{1e3 * sig_p.mean():.2f}"

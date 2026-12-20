@@ -136,3 +136,17 @@ One entry per failed check. Status stays open until the course owner closes it.
   The pre-registered A1, R1 and M1 passes are not evidence; the chapter reports A1b, R1b and M1b
 - Hours: about 0.4 h. Detectable at: the first smoke run (the range column was printed there)
 - Status: open
+
+## R1b, M1b: the verdicts compared the seed medians, not the start-frame medians (fixed 2026-12-20; checks still fail)
+
+- Cause (read in the code): `verdict_b` took the floor from the start-frame runs (ATS) but the difference from the
+  medians of the seed runs (ATE), which are three copies of one run (entry A1). Difference and floor described
+  different samples.
+- Fix: `verdict_b` takes the medians of ATS. Floors, thresholds and criteria unchanged.
+- Outcome, full run (load average 79 at start, 32 cores): all eight verdicts still unresolved, before and after.
+  Start-frame median differences, mc: sitting_static -0.2, walking_static +0.3, walking_xyz +24.9,
+  walking_halfsphere -8.2 cm (floors 0.7, 8.9, 176.0, 24.8); mask: +0.1, +0.4, -8.9, -12.6 cm (floors 0.5, 8.9,
+  35.8, 24.6). R1b and M1b fail; A1b still fails (floor 176 cm against half the static ATE, 6.9 cm), so the
+  comparison stays unanswerable with three unpaired starts, not a finding against either method. Smoke: same, all
+  unresolved. No other check changed.
+- Status: open (A1)

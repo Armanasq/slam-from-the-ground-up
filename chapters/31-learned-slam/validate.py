@@ -337,7 +337,8 @@ for s in EUROC:
     hit = ns[k] == a[:, 0].astype(np.int64)
     gt1_missing += int((~hit).sum())
     gt1_worst = max(gt1_worst, float(np.abs(a[hit, 1:8] - raw[k[hit], 1:8]).max()))
-    # P-GT1 (post hoc, ledger entry 5): the file's stamps read as text (as floats they lose 256 ns), its positions
+    # P-GT1 (post hoc, ledger entry 5): stamps nearest within 1000 ns (a third of the file's are 256 ns, one float64 step,
+    # off EuRoC's in the file's own text; gt1_stamp_cause.py), its positions
     # against EuRoC's ground truth moved to cam0, T_WB T_BC
     ns_txt = np.array([int(l.split()[0].split(".")[0]) for l in (DPVO / "datasets" / "euroc_groundtruth" / f"{s}.txt")
                        .read_text().splitlines() if l and not l.startswith("#")])
