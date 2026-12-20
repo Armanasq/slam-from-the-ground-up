@@ -5,17 +5,17 @@
   {
    "name": "S1 noise-free simulation recovered exactly",
    "pass": true,
-   "detail": "t_d error 4.0e-16 s, R_BC 1.6e-14 deg, bias 1.5e-16 rad/s"
+   "detail": "t_d error 1.5e-16 s, R_BC 4.3e-14 deg, bias 2.4e-17 rad/s"
   },
   {
    "name": "O1 one rotation axis: R_BC unobservable, t_d identifiable",
    "pass": true,
-   "detail": "R_BC eigenvalue ratio 3.6e-21, t_d kept 4.33 of its information"
+   "detail": "R_BC eigenvalue ratio 4.7e-21, t_d kept 4.33 of its information"
   },
   {
    "name": "O2 constant rate: t_d unidentifiable",
    "pass": true,
-   "detail": "t_d kept 7.5e-24 of its information"
+   "detail": "t_d kept 8.5e-24 of its information"
   },
   {
    "name": "O3 three-axis motion: both observable",
@@ -39,8 +39,8 @@
   },
   {
    "name": "V1 Vicon-to-IMU offset equals chapter 22's",
-   "pass": true,
-   "detail": "0.2141 s (grid 0.210 s) against 0.2140 s"
+   "pass": false,
+   "detail": "0.2116 s (grid 0.210 s) against 0.2140 s"
   },
   {
    "name": "V2 Vicon marker rotation equals the ground truth's",
@@ -49,8 +49,8 @@
   },
   {
    "name": "C1 camera-IMU offset on V2_01 is zero",
-   "pass": false,
-   "detail": "t_d = 2.52 ms (sd 0.04 ms)"
+   "pass": true,
+   "detail": "t_d = 0.02 ms (sd 0.04 ms)"
   },
   {
    "name": "C2 camera rotation equals sensor.yaml",
@@ -65,17 +65,17 @@
   {
    "name": "F1 the 10 ms residual sits at the largest rate changes",
    "pass": true,
-   "detail": "mean increase 2.06 mrad (top 5 % of |dw|, above 0.28 rad/s) against 0.782 mrad (lower half)"
+   "detail": "mean increase 1.73 mrad (top 5 % of |dw|, above 0.28 rad/s) against 0.663 mrad (lower half)"
   },
   {
    "name": "S2 t_d NEES inside the 99 % band",
-   "pass": false,
-   "detail": "mean 2.85, band 0.37 to 2.00 (20 runs)"
+   "pass": true,
+   "detail": "mean 1.06, band 0.37 to 2.00 (20 runs)"
   },
   {
    "name": "S2 R_BC NEES inside the 99 % band",
    "pass": true,
-   "detail": "mean 2.36, band 1.78 to 4.60 (20 runs)"
+   "detail": "mean 2.39, band 1.78 to 4.60 (20 runs)"
   },
   {
    "name": "M1 rebuilt window equals chapter 20's",
@@ -89,13 +89,13 @@
   }
  ],
  "values": {
-  "s1_td_err": "4e-16",
-  "s1_rot_err": "2e-14",
-  "o2_rot_max_rel": "3e-15",
-  "o1_rot_ratio": "4e-21",
+  "s1_td_err": "2e-16",
+  "s1_rot_err": "4e-14",
+  "o2_rot_max_rel": "2e-15",
+  "o1_rot_ratio": "5e-21",
   "o1_td_kept": "4.33",
-  "o2_rot_ratio": "-4e-01",
-  "o2_td_kept": "7e-24",
+  "o2_rot_ratio": "-3e-01",
+  "o2_td_kept": "8e-24",
   "o3_rot_ratio": "0.52",
   "o3_td_kept": "0.97",
   "h1_f": "436.24",
@@ -118,14 +118,14 @@
   "f_mean": "9.26, 0.03, -3.10",
   "n_kf": 1140,
   "dur_s": "114",
-  "v1_td": "0.2141",
-  "v1_td_ms": "214.1",
+  "v1_td": "0.2116",
+  "v1_td_ms": "211.6",
   "v1_grid": "0.210",
   "v1_sd_ms": "0.48",
   "v2_deg": "0.50",
   "v2_yaml_deg": "3.48",
-  "c1_mid_td_ms": "0.02",
-  "c1_td_ms": "2.52",
+  "c1_mid_td_ms": "-2.48",
+  "c1_td_ms": "0.02",
   "c1_sd_ms": "0.04",
   "c2_deg": "0.07",
   "c_sigma_mrad": "0.29",
@@ -141,8 +141,8 @@
   "win_rot_worst_min": "0.04",
   "win_rot_worst_max": "0.10",
   "win_frac_td10": "100",
-  "f1_hi_mrad": "2.06",
-  "f1_lo_mrad": "0.782",
+  "f1_hi_mrad": "1.73",
+  "f1_lo_mrad": "0.663",
   "f1_q95": "0.28",
   "f1_ratio": "3",
   "f1_sigma_mrad": "0.29",
@@ -150,11 +150,11 @@
   "f1_tmax": "21.9",
   "f1_wmax": "0.74",
   "f1_dwmax": "0.70",
-  "f1_incmax_mrad": "7.9",
-  "s2_sd_ratio": "1.66",
-  "s2_sd_ratio_low": "1.01",
-  "s2_nees_td": "2.85",
-  "s2_nees_rot": "2.36",
+  "f1_incmax_mrad": "7.0",
+  "s2_sd_ratio": "0.99",
+  "s2_sd_ratio_low": "1.00",
+  "s2_nees_td": "1.06",
+  "s2_nees_rot": "2.39",
   "warnings": 0,
   "base_mm": "42.4",
   "base_true_mm": "42.4",
@@ -196,13 +196,13 @@
   "rot5_dba": "0.031, -0.097, 0.088",
   "rot5_dba_pred": "0.157, -0.623, 0.465",
   "rot5_dba_frac": "0.17",
-  "vio_sec": "296",
+  "vio_sec": "969",
   "tr_base_med": "0.26",
   "tr_10_med": "0.57",
   "tr_diff_p99": "2.00",
   "ex_td_ms": "15.135",
   "ex_sd_ms": "0.114",
   "ex_jac0": "-118.7039",
-  "run_min": "11.7"
+  "run_min": "39.1"
  }
 }

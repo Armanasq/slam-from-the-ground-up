@@ -8,10 +8,10 @@ description: "Camera-IMU extrinsics and time offset: what a wrong value costs, a
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch21.status >}}. See the lab section and `ledger.md`. Each failure has a cause found by a test. C1's
-offset is half an IMU sample put there by the integration convention; S2's excess spread comes from gyro noise inside
-the $t_d$ Jacobian; M2 is the chapter's failure, a 10 ms offset that was predicted to stay below the reference floor
-and did not.
+Checks: {{< var ch21.status >}}. See the lab section and `ledger.md`. C1 and S2 failed until the gyro integration was
+fixed: it held each sample over the interval after its stamp, half a sample late, and both pass on their original
+criteria since. The same fix moved V1 out of its bound; its cause is not found yet (ledger V1). M2 is the chapter's
+failure, a 10 ms offset that was predicted to stay below the reference floor and did not.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -204,8 +204,11 @@ $$ {#eq-td-rot-jac}
 which is zero when the rate is constant and has the size of the change of rate over the interval otherwise. That one
 line carries the chapter's failure (@sec-calib-failure) and half of its observability story (@sec-calib-obs).
 
-`calib.calibrate_rotation` minimises the sum of Huber-weighted $\lVert r_k\rVert^2$ by Gauss-Newton. The gyro is held
-constant over each sample interval, the scheme of `slamkit.imu.strapdown_step`, so a noise-free simulation is
+`calib.calibrate_rotation` minimises the sum of Huber-weighted $\lVert r_k\rVert^2$ by Gauss-Newton. A gyro sample is
+the rate at its own stamp, so each sample is held constant over the interval centred on that stamp, from halfway after
+the previous sample to halfway before the next (the midpoint rule). Holding it over the interval after its stamp
+instead, the scheme of `slamkit.imu.strapdown_step`, delays the integrated rotation by half a sample, and that half
+sample lands in $t_d$ (ledger C1). The simulations are built with the same centred hold, so a noise-free simulation is
 reproduced exactly at any offset, including offsets between IMU samples:
 
 ```{.python filename="slamkit/calib.py"}
@@ -220,14 +223,13 @@ reproduced exactly at any offset, including offsets between IMU samples:
 On a noise-free simulated flight with $t_d$ = 12.5 ms, a start 3° off in $R_{BC}$ and an unknown bias, it returns
 $t_d$ to {{< var ch21.s1_td_err >}} s and $R_{BC}$ to {{< var ch21.s1_rot_err >}}° (check S1). With the gyro's white
 noise at EuRoC's density, 20 simulated runs give a mean NEES of {{< var ch21.s2_nees_rot >}} for $R_{BC}$ (3 degrees
-of freedom), inside the 99 % band, and {{< var ch21.s2_nees_td >}} for $t_d$ (1 degree), outside it, so check S2
-fails for $t_d$. The spread of the $t_d$ estimates is {{< var ch21.s2_sd_ratio >}} times the standard deviation the
-solve reports; at a tenth of the gyro noise the ratio is {{< var ch21.s2_sd_ratio_low >}} (post hoc). A ratio that
-falls to one as the noise falls points at noise inside the Jacobian: @eq-td-rot-jac reads the measured rate at the
-interval ends. Read every reported $t_d$ uncertainty below as too small by about that factor. The simulations add no
-noise to the camera rotations either; noise on one camera rotation enters two neighbouring intervals with opposite
-signs, so the residuals of real data are correlated, and the reported covariance is a lower bound for that reason too,
-by an amount this chapter did not measure.
+of freedom), and {{< var ch21.s2_nees_td >}} for $t_d$ (1 degree), both inside the 99 % band (check S2). The spread
+of the $t_d$ estimates is {{< var ch21.s2_sd_ratio >}} times the standard deviation the solve reports, and
+{{< var ch21.s2_sd_ratio_low >}} times at a tenth of the gyro noise (post hoc). With the earlier forward hold, the
+same check failed for $t_d$, with a spread well above the reported value (ledger S2). The simulations add no noise to
+the camera rotations; noise on one camera rotation enters two neighbouring intervals with opposite signs, so the
+residuals of real data are correlated, and the reported covariance is a lower bound for that reason, by an amount this
+chapter did not measure.
 
 ### On V2_01, and on the Vicon {#sec-calib-euroc}
 
@@ -239,23 +241,26 @@ out = calib.calibrate_rotation(t_vis, R_vis, datasets.euroc_imu("V2_01_easy"), T
 ```
 
 returns $t_d$ = {{< var ch21.c1_td_ms >}} ms with a standard deviation of {{< var ch21.c1_sd_ms >}} ms over
-{{< var ch21.c_n >}} intervals. Check C1 expected zero on synchronised data and fails. The 2.5 ms is half an IMU
-sample: the gyro is held constant over the interval after each stamp, which delays the integrated rotation by half a
-sample if a sample is the rate at its stamp, and with the IMU stamps moved back by 2.5 ms the same solve returns
-{{< var ch21.c1_mid_td_ms >}} ms (post hoc; @sec-calib-disagree). Chapter 20's preintegration uses the same hold. The
+{{< var ch21.c_n >}} intervals. Check C1 expected zero on synchronised data and passes. It failed at first, by half
+an IMU sample, when each gyro sample was held over the interval after its stamp (@sec-calib-disagree). Moving the IMU
+stamps back by 2.5 ms now gives {{< var ch21.c1_mid_td_ms >}} ms (post hoc): the estimate follows the half sample in
+either direction. Chapter 20's preintegration still uses the forward hold. The
 rotation is {{< var ch21.c2_deg >}}° from the `sensor.yaml` rotation (check C2), about two and a half of the
 standard deviations reported below for its weakest direction, which are lower bounds. The residual level is
 {{< var ch21.c_sigma_mrad >}} mrad per 0.1 s interval, almost all of it from the vision rotations; the gyro's white noise over 0.1 s is about 0.05 mrad. Shifting the stamps
 by −17, 3, 10 and 25 ms moves the estimate by the injected amounts to within {{< var ch21.c3_max_ms >}} ms (check C3).
-A 10 ms offset is {{< var ch21.c_td10_z >}} reported standard deviations on the whole flight; even with S2's factor
-and the correlation above, V2_01 determines a 10 ms offset by a wide margin.
+A 10 ms offset is {{< var ch21.c_td10_z >}} reported standard deviations on the whole flight; even with the correlation
+above, V2_01 determines a 10 ms offset by a wide margin.
 
-The same function, given the Vicon's marker rotations in place of the camera's, finds the Vicon clock that chapter 22
-found with a spline: {{< var ch21.v1_td >}} s against {{< var ch22.offset_s >}} s (check V1), after a grid search on the
-angular speed alone put it at {{< var ch21.v1_grid >}} s. Its marker rotation is {{< var ch21.v2_deg >}}° from the
+The same function, given the Vicon's marker rotations in place of the camera's, puts the Vicon clock at
+{{< var ch21.v1_td >}} s against the {{< var ch22.offset_s >}} s chapter 22 found with a spline (check V1), after a grid
+search on the angular speed alone put it at {{< var ch21.v1_grid >}} s. The gap is outside V1's 2 ms. With the forward
+hold, the two agreed; the hold's half sample moved this estimate and not the spline's, which reads the gyro at its
+stamps. The cost over $t_d$ is nearly flat across those milliseconds, and the cause of the gap is not found
+(ledger V1). Its marker rotation is {{< var ch21.v2_deg >}}° from the
 rotation between the Vicon and the ground-truth orientations (check V2) and {{< var ch21.v2_yaml_deg >}}° from the
 Vicon `sensor.yaml`. Two methods that share no code, a spline fit against the gyro and a hand-eye solve on rotation
-increments, agree on the clock.
+increments, agree on the clock to a few milliseconds, not to V1's bound.
 
 ## What the motion makes observable {#sec-calib-obs}
 
@@ -445,17 +450,17 @@ Every threshold below was written in `validate.py` before its first run.
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
 | S1 | noise-free simulation, $t_d$ = 12.5 ms, $R_{BC}$ 3° off | exact truth | $10^{-9}$ s, $10^{-7}$° | {{< var ch21.s1_td_err >}} s, pass |
-| S2 | NEES of $t_d$ and $R_{BC}$, 20 noisy simulations | exact truth | $\chi^2$ 99 % band | {{< var ch21.s2_nees_td >}} fail, {{< var ch21.s2_nees_rot >}} pass |
+| S2 | NEES of $t_d$ and $R_{BC}$, 20 noisy simulations | exact truth | $\chi^2$ 99 % band | {{< var ch21.s2_nees_td >}} pass, {{< var ch21.s2_nees_rot >}} pass |
 | H1 | @sec-calib-hand through `project_td` | hand calculation | $10^{-9}$ px, 0.01 px | pass |
 | J1 | @eq-td-jac | central differences | $10^{-6}$ relative | {{< var ch21.j1_err >}}, pass |
 | J2 | feature velocity over 50 ms against @eq-td-jac | Qin and Shen eq. 2 | 5 % | {{< var ch21.j2_pct >}} %, pass |
 | O1 | one-axis rotation | Li and Mourikis p. 10 | $10^{-9}$, $10^{-2}$ | pass |
 | O2 | constant rate | Lemma 6.1 | $10^{-9}$ | pass |
 | O3 | three-axis rotation | prediction | $10^{-2}$ | pass |
-| C1 | $t_d$ on V2_01 | Qin and Shen p. 6 (synchronised) | 2 ms | {{< var ch21.c1_td_ms >}} ms, fail |
+| C1 | $t_d$ on V2_01 | Qin and Shen p. 6 (synchronised) | 2 ms | {{< var ch21.c1_td_ms >}} ms, pass |
 | C2 | $R_{BC}$ against `sensor.yaml` | the dataset's calibration | 0.5° | {{< var ch21.c2_deg >}}°, pass |
 | C3 | injected offsets | the injection | 0.5 ms | {{< var ch21.c3_max_ms >}} ms, pass |
-| V1 | Vicon clock | chapter 22's spline fit | 2 ms | {{< var ch21.v1_td >}} s, pass |
+| V1 | Vicon clock | chapter 22's spline fit | 2 ms | {{< var ch21.v1_td >}} s, fail |
 | V2 | Vicon marker rotation | ground-truth orientations | 0.5° | {{< var ch21.v2_deg >}}°, pass at the bound |
 | M1 | rebuilt window, nominal calibration | chapter 20's ATE | 1 mm | {{< var ch21.base_mm >}} mm, pass |
 | M2 | 10 ms offset, ATE change | prediction (lag) | 9.3 mm | {{< var ch21.m2_change_mm >}} mm, fail |
@@ -464,11 +469,8 @@ Every threshold below was written in `validate.py` before its first run.
 : Checks of chapter 21, all written before the first run. {#tbl-calib-checks}
 
 The smoke run failed C1, M2, S2 and V2; each was traced to a cause by a test before the full run (`ledger.md`).
-C1's 2.5 ms is half an IMU sample (@sec-calib-disagree). S2's spread is
-{{< var ch21.s2_sd_ratio >}} times the reported standard deviation at EuRoC's gyro noise and
-{{< var ch21.s2_sd_ratio_low >}} times at a tenth of it (post hoc), so the excess comes from noise in the gyro samples
-that the $t_d$ Jacobian reads at the interval ends; the reported $t_d$ uncertainties in this chapter are too small by
-about that factor. M2 is @sec-calib-failure.
+C1's offset was half an IMU sample from the gyro integration (@sec-calib-disagree); with the integration fixed, C1 and
+S2 pass on their original criteria and V1 fails, its cause not yet found (ledger). M2 is @sec-calib-failure.
 
 ### Your turn: `exercise.py`
 
@@ -487,16 +489,19 @@ that found every cause in this chapter's ledger: change the one input that a hyp
 the hypothesis predicts, and see whether the disagreement moves by that amount.
 
 An offset estimate is a few milliseconds off on data that should have none. Ask what convention the integrator uses
-for a sample's time. Here the solve returned {{< var ch21.c1_td_ms >}} ms on synchronised EuRoC data. The zero-order
-hold applies each gyro sample over the interval after its stamp, so if the sample is the rate at its stamp, the
-integrated rotation runs half a sample late. Moving the IMU stamps back by 2.5 ms, a prediction made before running,
-moved the estimate to {{< var ch21.c1_mid_td_ms >}} ms (ledger C1). Before believing a measured latency, measure it
-again with the other convention; if it moves by half a sample, it is the convention.
+for a sample's time. Here the first solve put about half an IMU sample into $t_d$ on synchronised EuRoC data. The
+integrator held each gyro sample over the interval after its stamp, so if the sample is the rate at its stamp, the
+integrated rotation ran half a sample late. Moving the IMU stamps back by half a sample, a prediction made before
+running, moved the estimate to zero; a test with a known rotation then showed the forward hold's error shrinking only
+in proportion to the sample spacing, against its square for a hold centred on each stamp (ledger C1). With the centred
+hold the solve returns {{< var ch21.c1_td_ms >}} ms. Before believing a measured latency, measure it again with the
+other convention; if it moves by half a sample, it is the convention.
 
 An estimator's reported uncertainty disagrees with its spread over repeated runs. Scale the noise down by ten and
 repeat. If the ratio of spread to reported value stays, the residual model is wrong (correlated or mis-weighted
-residuals); if it falls to one, as it did here ({{< var ch21.s2_sd_ratio >}} becoming
-{{< var ch21.s2_sd_ratio_low >}}), a noisy quantity sits inside the Jacobian (ledger S2).
+residuals); if it falls to one, a noisy quantity may sit inside the Jacobian. Here the excess went away with the
+integration fix instead, so that reading was wrong for this chapter (ledger S2): change the integrator before the
+noise model.
 
 A score gets worse by much more than a calibration error's direct effect predicts. Score the same estimate at the
 times its data were really taken, then rerun with the error confined to one stage at a time. The 10 ms run scored at
@@ -528,7 +533,7 @@ flight. The closest source read for this chapter is Li and Mourikis [@li2014onli
 an EKF's state, derive its Jacobian and prove when it is identifiable. This chapter turns their identifiability
 conditions into eigenvalues on simulated and real motion, shows on EuRoC that a solve on rotations alone recovers the
 Vicon clock chapter 22 found by another method, and measures what a wrong offset or extrinsic does to an estimator
-that does not estimate them, including the integration convention that puts half a sample into $t_d$.
+that does not estimate them, including an integration convention that put half a sample into $t_d$ until it was fixed.
 
 ## Exercises
 

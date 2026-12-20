@@ -19,7 +19,8 @@ def test_gyro_delta_piecewise_by_hand():
     t = np.array([0.0, 0.01, 0.02, 0.03])
     gyro = np.array([[1.0, 0, 0], [0, 2.0, 0], [0, 0, 3.0], [0, 0, 0]])
     D = calib.gyro_delta(t, gyro, np.array([0.004]), np.array([0.025]), np.zeros(3))[0]
-    hand = exp_so3([0.006, 0, 0]) @ exp_so3([0, 0.02, 0]) @ exp_so3([0, 0, 0.015])
+    # centred cells: sample 0 over [0, 5) ms, 1 over [5, 15), 2 over [15, 25), 3 over [25, 30)
+    hand = exp_so3([0.001, 0, 0]) @ exp_so3([0, 0.02, 0]) @ exp_so3([0, 0, 0.03])
     assert np.abs(D - hand).max() < 1e-14
 
 
@@ -62,3 +63,21 @@ def test_noise_free_simulation_recovers_offset_rotation_and_bias():
     assert abs(o["td"] + 0.0071) < 1e-9
     assert np.linalg.norm(log_so3(o["R_BC"].T @ R_BC)) < 1e-9
     assert np.abs(o["bg"] - bg).max() < 1e-9
+
+
+def test_gyro_delta_is_second_order_against_analytic_rotation():
+    """Samples are the rate at their own stamps. About a fixed axis the rotation is exp(u * integral of a(t)), known in
+    closed form. A centred (midpoint) hold errs by O(dt^2), here below 2 dt^2 rad (bound from max|a'| dt^2 / 4 at the
+    two ends plus T max|a''| dt^2 / 24); a forward hold errs by O(dt), dt/2 (a(tb) - a(ta)), a half-sample lag."""
+    u = np.array([2.0, -1.0, 2.0]) / 3.0
+    a = lambda t: 1.0 + 0.8 * np.sin(3.0 * t)
+    A = lambda t: t - 0.8 / 3.0 * np.cos(3.0 * t)
+    ta, tb = np.array([0.1234, 0.5, 1.01]), np.array([1.1271, 1.3333, 1.9])
+    errs = []
+    for dt in (0.005, 0.0025):
+        t = np.arange(0, 2.5, dt)
+        D = calib.gyro_delta(t, a(t)[:, None] * u, ta, tb, np.zeros(3))
+        err = max(np.linalg.norm(log_so3(D[k].T @ exp_so3(u * (A(tb[k]) - A(ta[k]))))) for k in range(3))
+        assert err < 2 * dt ** 2, (dt, err)
+        errs.append(err)
+    assert errs[0] / errs[1] > 3.0                                  # halving dt quarters the error

@@ -8,8 +8,9 @@ Conventions (chapters 01, 20; Li and Mourikis 2014, pdf p. 3):
   run early. Injecting an offset t_d therefore subtracts t_d from the true camera stamps.
 - T_BC is the camera in the body (IMU) frame, R_WC = R_WB R_BC. The rotation estimate is R_BC = Exp(phi) R_BC0, a
   body-frame (left) perturbation of a starting value.
-- Gyro samples are held constant over each sample interval (zero-order hold), the scheme slamkit.imu.strapdown_step
-  and slamkit.vio.simulate use, so a noise-free simulation is reproduced exactly at any offset.
+- A gyro sample is the rate at its own stamp; gyro_delta holds it over the interval centred on that stamp (midpoint
+  rule), and simulate_rotation builds its truth the same way, so a noise-free simulation is reproduced exactly at any
+  offset. (slamkit.imu.strapdown_step and slamkit.preint hold each sample forward over [t_k, t_k+1), a half-sample lag.)
 """
 import numpy as np
 from .lie import exp_so3, log_so3, hat
@@ -42,19 +43,22 @@ def log_batch(R):
 
 
 def gyro_delta(t_imu, gyro, ta, tb, bg):
-    """Body rotation from IMU time ta to tb (arrays of intervals), integrating (gyro - bg) held constant over each
-    sample interval. Vectorised over intervals: at most a few dozen batched products. eq-td-rot"""
+    """Body rotation from IMU time ta to tb (arrays of intervals), integrating (gyro - bg) with each sample held over
+    the interval centred on its own stamp (edges halfway between samples; the first and last samples cover half an
+    interval inside the record). A sample is the rate at its stamp, so this is the midpoint rule, O(dt^2); a forward
+    hold over [t_k, t_k+1) lags the rotation by half a sample. Vectorised over intervals. eq-td-rot"""
     t_imu = np.asarray(t_imu)
-    j0 = np.searchsorted(t_imu, ta, "right") - 1
-    j1 = np.searchsorted(t_imu, tb, "right") - 1
-    if j0.min() < 0 or j1.max() >= len(t_imu) - 1:
+    edges = np.r_[t_imu[0], 0.5 * (t_imu[:-1] + t_imu[1:]), t_imu[-1]]     # sample j covers [edges[j], edges[j+1])
+    if np.min(ta) < t_imu[0] or np.max(tb) >= t_imu[-1]:
         raise ValueError("interval outside the IMU record")
+    j0 = np.searchsorted(edges, ta, "right") - 1
+    j1 = np.searchsorted(edges, tb, "right") - 1
     w = gyro - bg
     D = np.tile(np.eye(3), (len(ta), 1, 1))
     for m in range(int((j1 - j0).max()) + 1):
         j = np.minimum(j0 + m, j1)
-        s = np.maximum(t_imu[j], ta)
-        e = np.minimum(t_imu[j + 1], tb)
+        s = np.maximum(edges[j], ta)
+        e = np.minimum(edges[j + 1], tb)
         dur = np.where(j0 + m <= j1, np.clip(e - s, 0, None), 0.0)
         D = D @ _exp_batch(w[j] * dur[:, None])
     return D
@@ -236,8 +240,8 @@ def transfer_residual(tracks, K, b, T_BC, t_est, R_WB, p_WB, min_disp=3.0):
 
 def simulate_rotation(omega, duration, R_BC, td=0.0, imu_hz=200.0, cam_every=20, gyro_sd=0.0, cam_sd=0.0, bg=None,
                       seed=0):
-    """Gyro and camera rotations for a body turning at omega(t) (body frame, rad/s), integrated with the zero-order
-    hold of gyro_delta. Camera frames every cam_every IMU samples, stamped t_true - td. gyro_sd is the white noise per
+    """Gyro and camera rotations for a body turning at omega(t) (body frame, rad/s), integrated with the centred hold
+    of gyro_delta. Camera frames every cam_every IMU samples, stamped t_true - td. gyro_sd is the white noise per
     sample (rad/s), cam_sd the rotation noise per frame (rad). Returns imu = (t, gyro, acc=None), t_cam, R_WC."""
     rng = np.random.default_rng(seed)
     dt = 1.0 / imu_hz
@@ -245,7 +249,7 @@ def simulate_rotation(omega, duration, R_BC, td=0.0, imu_hz=200.0, cam_every=20,
     w = np.array([omega(tt) for tt in t])
     R = [np.eye(3)]
     for k in range(len(t) - 1):
-        R.append(R[-1] @ exp_so3(w[k] * dt))
+        R.append(R[-1] @ exp_so3(w[k] * dt / 2) @ exp_so3(w[k + 1] * dt / 2))
     R = np.array(R)
     ks = np.arange(cam_every, len(t) - cam_every, cam_every)
     R_WC = R[ks] @ R_BC

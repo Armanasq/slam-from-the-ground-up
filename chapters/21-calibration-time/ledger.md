@@ -69,3 +69,61 @@ hoc value o2_rot_max_rel (largest eigenvalue against O3's) replaces it in the te
 unaffected.
 
 Cost: two full runs (8 min each, one killed by a pkill that matched its own shell) and one more for the post hoc value.
+
+## Fix of C1's cause (2026-12-20): slamkit.calib.gyro_delta integrates with a centred hold
+
+C1, root cause. `gyro_delta` held each gyro sample over [t_k, t_k+1), the interval after its stamp. For a sample
+that is the rate at its stamp, that is a rectangle rule with a first-order error: the integrated rotation lags by half
+a sample (2.5 ms at 200 Hz), and the solve moves that lag into t_d. Test, written before the fix and failing on the
+old code: `tests/test_calib.py::test_gyro_delta_is_second_order_against_analytic_rotation`. A rotation about a fixed
+axis at a(t) = 1 + 0.8 sin 3t has a closed-form angle; the expected error of a centred hold is O(dt^2), bounded by
+2 dt^2 rad. The forward hold gave 3.5e-3 rad at dt = 5 ms (bound 5e-5). Its effective lag on the same signal is 2.48 ms.
+
+Fix. Each sample is held over the interval centred on its stamp, with edges halfway between samples (the midpoint
+rule); the API is unchanged. On the same test: 9.1e-6 rad at 5 ms and 2.3e-6 rad at 2.5 ms (ratio 4.0, second order),
+with an effective lag of -0.02 ms. `simulate_rotation` builds its truth with the same hold, so S1 stays exact. The
+by-hand test `test_gyro_delta_piecewise_by_hand` pinned the forward hold; its hand product now uses the centred cells.
+A continuous-truth simulation (50 substeps per sample, gyro read at its stamps, true t_d = 0) returns 3e-5 ms.
+
+Outcome on the original criteria (smoke, then full run, thresholds unchanged):
+- C1 passes: t_d = -0.09 ms (smoke) and 0.02 ms (sd 0.04 ms, full), was 2.41 and 2.52 ms. c1_mid_td_ms is now -2.48:
+  moving the stamps back by half a sample now moves the estimate by half a sample, as predicted.
+- S2 (t_d) passes: mean NEES 1.06 (was 2.85), spread over reported sd 0.99 at EuRoC's noise (was 1.66), 1.00 at a
+  tenth. The smoke entry's account, an errors-in-variables effect in the t_d Jacobian, is withdrawn: the excess went
+  with the integration fix. Simulation and estimator changed together, so which of the two carried it is not isolated.
+- V1 now fails, see below. C2, C3, F1, M1, O1-O3, S1, H1, J1, J2 keep their outcomes. V2 passes at its bound (0.500 deg),
+  and M2 still fails (62.3 mm against 42.4 mm); the window does not use gyro_delta.
+
+Status: C1 and S2 pass after the fix; closing them is the owner's decision.
+
+## V1 fails after the C1 fix (2026-12-20): open
+
+V1. 0.2116 s against chapter 22's 0.2140 s (bound 2 ms), and 0.2103 s in the smoke. It was 0.2141 s with the forward
+hold. Tests:
+(a) An independent estimate: centred differences of the Vicon rotations, Log(R_k-1^T R_k+1) / 2 dt, the rate at t_k,
+against the linearly interpolated |gyro|, gives 0.2138 s. Chapter 22's value is confirmed by a method that shares
+none of its code.
+(b) On the same data, the solve depends on its start: 0.2116 s from the grid's 0.210 s and 0.2138 s from 0.214 s, with
+no change at 60 iterations. Over the whole IMU record: 0.2126 and 0.2145 s.
+(c) The cost profile over t_d (R_BC and bias re-solved at each value, 0.5 ms grid) is almost flat. Mean r^2 changes by
+0.24 % between 211 and 214 ms, with its least-squares minimum near 211.2 ms; the Huber-weighted solve stops where it
+starts on that plateau.
+Finding: the rotation solve on 0.1 s Vicon increments, now unbiased against analytic and simulated truth, disagrees by
+about 2.5 ms with two point-sample methods on the same Vicon and gyro data. With the forward hold the half sample
+cancelled that gap. Which side carries the 2.5 ms (a time convention in the Vicon poses, or something in the
+integrated solve) is not separated. Status: open.
+
+## Sibling modules with the same forward hold (measured; not changed in this task)
+
+Each holds sample k over [t_k, t_k+1). Effective lag on the analytic signal above, 5 ms samples over 1 s: 2.48 ms in
+every case. slamkit/imu.py:75 (`strapdown_step`, R @ so3_exp(w dt) and the velocity and position updates) and
+slamkit/preint.py:66 and 97-99 (dR, dv, dp; the dv lag is also 2.48 ms). In slamkit/vio.py, `imu_between` (268-273)
+passes the samples to preint, `simulate` (152) and the MSCKF `propagate` (710) call `strapdown_step`. Chapter 20's
+window therefore sees the IMU 2.5 ms late. Short test on V2_02, first 400 frames, chapter 20's window, ATE at SE(3):
+IMU as shipped 58.6 mm; samples replaced by (g_k + g_k+1)/2, so the forward hold becomes the midpoint rule (checked:
+lag -0.02 ms on the analytic signal) 25.0 mm; control with the same smoothing and a 7.5 ms lag, (g_k-1 + g_k)/2,
+88.2 mm. The ATE rises with the lag, not with the smoothing. A first test that shifted the camera stamps by 2.5 ms was
+invalid: `imu_between` selects whole samples, so sub-sample shifts either change nothing or move a full sample. How
+much of chapter 20's 72.3 mm on the whole V2_02 flight comes from this lag was not measured.
+
+Cost: smoke 4 min, full run 39 min (shared machine, load above 100), about 25 min of tests.
