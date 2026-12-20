@@ -2,6 +2,20 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-20 owner's ruling: Z1 a finding, Z2 retired and replaced by Z2r
+
+- Ruling (decisions.json): Z1 is a finding about Zhang's paper (the printed geometry cannot give the printed
+  accuracy; OpenCV agrees, entry Z1 below). Z2 is retired: its covariance predicts 0.325 % in alpha, above its 0.3 %
+  bound (entry Z2 below). Z2r replaces it, written in the docstring before its first run: measured mean error over
+  the covariance prediction, 100 trials from a new generator (seed 20261220), band 1 +- 2.5 x 0.756 / sqrt(n).
+- Smoke run (2026-12-20): Z2r passed, ratios 0.949, 0.950, 0.955, 1.083 in [0.811, 1.189]; predicted 0.325 %,
+  0.330 %, 1.49 px, 0.89 px, the values the Z2 entry's test computed independently. Every other check as before; no
+  warnings.
+- The text quoted the measured Z2 value where it meant the predicted one ("predicts a mean absolute error of" used
+  z10_alpha_pct); it now quotes z2r_pred_alpha. Self-found error in the prose, no number changed.
+- Full run (2026-12-20, 35 min on the shared machine, no warnings): Z1 and Z2 failed as before, Z2r passed with the
+  smoke's numbers (its generator is its own), every other check passed. exercise.py --reference: all agree.
+
 ## 2026-12-17 self-found error: slamkit's covariance reported 0 px for an unobservable focal length (fixed)
 
 - Seen in the smoke values: on the 15 parallel views, slamkit's standard deviation of fx was 0 px (OpenCV's 0.010 px)

@@ -39,6 +39,14 @@ Answerability of K3, computed before building (Velodyne points of the 51 frames 
 points per bin from 10 to 40 m; the predicted spread rises 16 times over that range (0.10 to 0.91 m at 0.25 px); a
 change of 0.3 in p changes the 40 m / 12.5 m ratio by 1.4 times, far above a per-bin error of a few percent even if
 correlated points cut the effective count a hundredfold.
+Registered after the owner's ruling of 2026-12-20 (decisions.json), written before it was run:
+  Z2r (replaces Z2) in Z2's geometry (every t_z of Zhang's planes divided by 10), the bound comes from the estimator's
+     own noise floor instead of Zhang's printed numbers: the covariance 0.5^2 (J^T J)^-1 at the truth (J from a fit to
+     the noise-free corners) gives a standard deviation s per parameter, and the mean absolute error of a Gaussian is
+     sqrt(2 / pi) s. 100 trials with a new generator (seed 20261220): measured mean error over predicted, for alpha,
+     beta (relative) and u0, v0 (px), each within 1 +- 2.5 x 0.756 / sqrt(n), n the trials with a closed form. 0.756
+     is the standard deviation of |e| over its mean for a Gaussian, sqrt(1 - 2/pi) / sqrt(2/pi); 2.5 is the two-sided
+     5 % point for four parameters (Bonferroni). First order holds here: 0.5 px against a pattern about 450 px wide
 Run: python chapters/07-cameras/validate.py [--smoke]    (smoke: 5 KITTI frames instead of 51; everything else equal)
 """
 import os
@@ -165,6 +173,32 @@ R.check("Z2 (post hoc) Zhang's result with every t_z divided by 10",
 R["z10_alpha_pct"], R["z10_beta_pct"] = f"{100 * errs10[0]:.2f}", f"{100 * errs10[1]:.2f}"
 R["z10_u0_px"], R["z10_v0_px"], R["z10_fail"] = f"{errs10[2]:.2f}", f"{errs10[3]:.2f}", z_fail10
 R["z10_extent_px"] = f"{z_extent10[0]:.0f} x {z_extent10[1]:.0f}"
+# ---- Z2r, registered after the owner's ruling of 2026-12-20 (docstring): measured over predicted error, new seed
+rng_z = np.random.default_rng(20261220)
+truth10 = [cam.project(PZ @ pose.rotvec_to_R(np.radians(r)).T + np.multiply(t, [1, 1, 0.1]), KZ) for r, t in planes]
+fit0 = cam.calibrate(PZ, np.array(truth10), n_dist=0, skew=True)
+sd_z = np.sqrt(np.diag(cam.covariance(fit0["J"], 0.5 ** 2))[:4])
+pred_z = np.sqrt(2 / np.pi) * sd_z / np.array([1250, 900, 1, 1])          # E|e| of a Gaussian, alpha and beta relative
+ez, nz_fail = [], 0
+for _ in range(100):
+    obs = np.array([u + rng_z.normal(0, 0.5, u.shape) for u in truth10])
+    try:
+        Ke = cam.calibrate(PZ, obs, n_dist=0, skew=True, uncertainty=False)["K"]
+    except ValueError:
+        nz_fail += 1
+        continue
+    ez.append([abs(Ke[0, 0] / 1250 - 1), abs(Ke[1, 1] / 900 - 1), abs(Ke[0, 2] - 255), abs(Ke[1, 2] - 255)])
+ratio_z = np.mean(ez, 0) / pred_z
+tol_z = 2.5 * np.sqrt(1 - 2 / np.pi) / np.sqrt(2 / np.pi) / np.sqrt(len(ez))
+R.check("Z2r Zhang's geometry with t_z / 10: mean error / covariance prediction (registered after the owner's ruling "
+        "of 2026-12-20)", bool(np.all(np.abs(ratio_z - 1) <= tol_z)),
+        f"ratios alpha {ratio_z[0]:.3f}, beta {ratio_z[1]:.3f}, u0 {ratio_z[2]:.3f}, v0 {ratio_z[3]:.3f} in "
+        f"[{1 - tol_z:.3f}, {1 + tol_z:.3f}]; predicted {100 * pred_z[0]:.3f} %, {100 * pred_z[1]:.3f} %, "
+        f"{pred_z[2]:.2f} px, {pred_z[3]:.2f} px; closed form failed in {nz_fail} of 100")
+R["z2r_ratio"] = ", ".join(f"{q:.2f}" for q in ratio_z)
+R["z2r_lo"], R["z2r_hi"] = f"{1 - tol_z:.2f}", f"{1 + tol_z:.2f}"
+R["z2r_pred_alpha"], R["z2r_pred_beta"] = f"{100 * pred_z[0]:.3f}", f"{100 * pred_z[1]:.3f}"
+R["z2r_pred_u0"], R["z2r_pred_v0"] = f"{pred_z[2]:.2f}", f"{pred_z[3]:.2f}"
 fails = {}
 for deg in (5, 45):           # Zhang's orientation experiment, closed form only, in the t_z / 10 geometry of Z2
     n_fail = 0

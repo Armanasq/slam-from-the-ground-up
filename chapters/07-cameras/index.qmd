@@ -8,9 +8,12 @@ description: "Pinhole and distortion models, calibration, and stereo rectificati
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch07.status >}}. See the lab section and `ledger.md`. Both failures are in reproducing a simulation
-printed by Zhang, and both causes were found by tests (@sec-zhang-repro): the geometry as printed cannot give the
-accuracy as printed. Every check on the camera models, the calibration and the KITTI stereo passes.
+Checks: {{< var ch07.status >}}. See the lab section and `ledger.md`. No check is open. Both failures are in
+reproducing a simulation printed by Zhang, and both causes were found by tests (@sec-zhang-repro). Z1 is a finding
+about the paper: the geometry as printed cannot give the accuracy as printed. Z2, a reading of that geometry with
+every $t_z$ divided by ten, asked for an accuracy below its own noise floor; the owner retired it on 2026-12-20, and
+Z2r, which compares the measured error with that floor, passes. Every check on the camera models, the calibration and
+the KITTI stereo passes.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -405,10 +408,18 @@ same geometry fails the same way. With every $t_z$ divided by ten the pattern co
 {{< var ch07.z10_extent_px >}} px, and slamkit gives {{< var ch07.z10_alpha_pct >}}% and
 {{< var ch07.z10_beta_pct >}}% in $\alpha$ and $\beta$ and {{< var ch07.z10_u0_px >}} px and
 {{< var ch07.z10_v0_px >}} px in $u_0, v_0$. That second check (Z2, written after Z1 failed) also misses the 0.3% by
-a few hundredths, and a further test explains it: @eq-calib-cov at the truth predicts a mean absolute error of {{< var ch07.z10_alpha_pct >}}%
-for this geometry, so the estimator is at its noise floor and no unbiased estimator gets below 0.3% there. Zhang's
-setup is not printed completely enough to reproduce their numbers to that precision. Both checks stay failed in
-`results.json`.
+a few hundredths, and a further test explains it: @eq-calib-cov at the truth predicts a mean absolute error of
+{{< var ch07.z2r_pred_alpha >}}% in $\alpha$ for this geometry, so the estimator is at its noise floor and no unbiased
+estimator gets below 0.3% there. Zhang's setup is not printed completely enough to reproduce their numbers to that
+precision.
+
+Both results stay in `results.json`, and the owner ruled on them on 2026-12-20. Z1 is recorded as a finding about the
+paper: two independent implementations agree that the printed geometry cannot give the printed accuracy. Z2 is
+retired, because its bound lay below the floor its own geometry sets. Z2r replaces it with a bound derived from that
+floor: on 100 new trials the mean errors in $\alpha$, $\beta$, $u_0$ and $v_0$ are {{< var ch07.z2r_ratio >}} times
+the predicted ones ({{< var ch07.z2r_pred_alpha >}}%, {{< var ch07.z2r_pred_beta >}}%, {{< var ch07.z2r_pred_u0 >}} px,
+{{< var ch07.z2r_pred_v0 >}} px), inside the {{< var ch07.z2r_lo >}} to {{< var ch07.z2r_hi >}} that the Monte Carlo
+error of a mean of 100 absolute errors allows.
 
 ### When every view faces the camera {#sec-parallel}
 
@@ -618,7 +629,7 @@ $1/\cos$ of the ray's angle off axis. Check which one a sensor stores before con
 
 ## When your numbers disagree
 
-Five things went wrong while this chapter was built; two are open checks. Each paragraph below is a symptom you may
+Five things went wrong while this chapter was built; two were failed checks, now a finding and a retired check. Each paragraph below is a symptom you may
 meet on your own data, the test that split its causes, the cause and the fix.
 
 A reproduction misses by a factor of a hundred. Z1 rebuilt Zhang's simulation and got {{< var ch07.z_alpha_pct >}}% in
@@ -627,14 +638,15 @@ a second implementation written by someone else, on the same input. OpenCV's `ca
 the code was cleared and the input became the suspect. Then compute what the input implies before trusting it: the
 printed planes at $t_z \approx 500$ put the pattern on {{< var ch07.z_extent_px >}} px of the image, far too small to
 calibrate from. A cheaper suspect, poor conditioning of Zhang's linear system, was tested first by pre-scaling the
-pixel coordinates; it changed nothing, and was dropped. The fix was not to the check: Z1 stays failed, and Z2 states a
-different reading of the geometry and is labelled post hoc.
+pixel coordinates; it changed nothing, and was dropped. The fix was not to the check: Z1 stays failed in `results.json`, recorded as a finding about the paper, and Z2
+states a different reading of the geometry and is labelled post hoc.
 
 A reproduction misses by a little. Z2 gave {{< var ch07.z10_alpha_pct >}}% against 0.3%. Before suspecting anything,
 ask what a perfect implementation would get. @eq-calib-cov at the true parameters gives the error any unbiased
-estimator has on that geometry and noise, and here it predicts a mean absolute error of {{< var ch07.z10_alpha_pct >}}%. The estimator is at its
+estimator has on that geometry and noise, and here it predicts a mean absolute error of {{< var ch07.z2r_pred_alpha >}}%. The estimator is at its
 floor, so the threshold cannot be met, and C4 had already shown that slamkit's spread equals its covariance. When the
-floor sits above the threshold, the source is underspecified, and no amount of debugging will close the gap.
+floor sits above the threshold, the source is underspecified, and no amount of debugging will close the gap. Test the
+estimator against its floor instead, as Z2r does, and the reproduction becomes a check that can pass or fail.
 
 A standard deviation is too good to be true. On the parallel views the first slamkit covariance reported 0 px for a
 focal length that had drifted to {{< var ch07.free_par_fx >}} px, and OpenCV still reports
@@ -674,7 +686,7 @@ python chapters/07-cameras/validate.py            # 51 KITTI frames, about ten m
 ```
 
 Status: {{< var ch07.status >}}. Each check was written in `validate.py` before its first run, except Z2, which is
-labelled post hoc.
+labelled post hoc, and Z2r, registered after the owner's ruling of 2026-12-20 and written before its first run.
 
 | Check | What is compared | Independent answer | Threshold | Outcome |
 |---|---|---|---|---|
@@ -682,8 +694,9 @@ labelled post hoc.
 | P2 | equidistant projection and Jacobian | `cv2.fisheye.projectPoints` | 1e-6 px, 1e-6 relative | pass |
 | P3 | Newton undistortion of every EuRoC pixel | round trip; `cv2.undistortPointsIter` | 1e-6 px; 1e-4 px | pass |
 | P4 | undistortion map | `cv2.initUndistortRectifyMap` | 1e-3 px | pass |
-| Z1 | Zhang's simulation as printed | Zhang, pdf p. 10 | 0.3 %, 2 px | fail, @sec-zhang-repro |
-| Z2 (post hoc) | the same, $t_z$ / 10 | Zhang, pdf p. 10 | 0.3 %, 2 px | fail, @sec-zhang-repro |
+| Z1 | Zhang's simulation as printed | Zhang, pdf p. 10 | 0.3 %, 2 px | finding about the paper, @sec-zhang-repro |
+| Z2 (post hoc) | the same, $t_z$ / 10 | Zhang, pdf p. 10 | 0.3 %, 2 px | retired, @sec-zhang-repro |
+| Z2r (registered after the ruling) | the same, measured over predicted error | @eq-calib-cov at the truth | {{< var ch07.z2r_lo >}} to {{< var ch07.z2r_hi >}} | pass |
 | C1 | calibration on rendered corners | `cv2.calibrateCamera` | 0.01 px, 1e-4 | pass |
 | C2 | the same calibration | the true camera | 3σ | pass |
 | C3 | standard deviations | OpenCV's `stdDeviationsIntrinsics` | 10 % | pass |

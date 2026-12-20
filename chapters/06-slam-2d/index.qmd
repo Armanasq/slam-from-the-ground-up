@@ -9,14 +9,13 @@ description: "EKF-SLAM, FastSLAM and data association in a simulator where the t
 ## Open checks in this chapter
 
 Status of this chapter's lab: {{< var ch06.status >}}. Each failure has a test that found its cause, in `ledger.md`
-and in the sections below. J1b compared Julier and Uhlmann's single run with a median over 50 (@sec-ekfslam-julier).
-E1b looked for the EKF's overconfidence at the last pose, after the robot had repaired it (@sec-ekfslam-loop). E1d and
-G1 met one run where Levenberg-Marquardt from dead reckoning stops in a wrong minimum (@sec-slam2d-batch). Q1a
-timed a map that crosses a cache boundary on a shared machine (@sec-ekfslam-cost). A1a and A1c
-assumed every association error would be a swap between mapped landmarks, and A1b had one old landmark in view where
-joint compatibility needs two (@sec-assoc-twins). X1 measured a map the EKF had repaired, and X2 a map with duplicates
-that its metric did not count (@sec-assoc-failure). The checks stay failed
-until the course owner decides on them.
+and in the sections below. Two checks are open. E1d meets one run where Levenberg-Marquardt from dead reckoning stops
+in a true local minimum, a limit of that starting point (@sec-slam2d-batch). E1br, which reads the EKF's NEES two
+poses after the loop closes, fails because its control, the ideal EKF, is itself above the band there
+({{< var ch06.e1br_ideal >}}, @sec-ekfslam-loop). On 2026-12-20 the owner retired nine checks that could not pass as
+written, and each was replaced by a check registered after the ruling, on fresh seeds; every replacement but E1br
+passes. One of the nine, the wall-clock check Q1a, passed in the run this page shows, so only its replacement Q1ar is
+recorded beside it. @sec-slam2d-disagree says briefly why each was retired.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -333,16 +332,21 @@ here: slope {{< var ch06.q_slope_joseph >}} (Q1c), and {{< var ch06.q_t_joseph_s
 Joseph form's guarantee of a positive semi-definite result; the lab symmetrises $P$ after each update and none of its
 runs lost definiteness.
 
-Q1a asked for a slope between 1.7 and 2.3, and the timing has failed it twice: 2.54 in
-the first smoke run, on maps of 100 to 400 landmarks, and {{< var ch06.q_slope_update >}}, above 2.3 before rounding, in the full run whose
-numbers this page shows, while an earlier full run gave 1.98. The update reads and writes all of $P$ a few times and does
+Q1a asked for a slope between 1.7 and 2.3, and the timing has failed it twice, 2.54 in
+the first smoke run on maps of 100 to 400 landmarks and 2.30 in a full run, and passed twice, 1.98 and
+{{< var ch06.q_slope_update >}} in the full run whose numbers this page shows. The update reads and writes all of $P$ a few times and does
 little arithmetic per entry, so its speed is the speed of memory. The test that found why timed a plain copy of $P$ at
 the same sizes, with the machine shared with other jobs as it was during the run: per entry, the copy costs about
 0.25 ns from 200 to 800 landmarks and 1.5 ns at 1600, where $P$ (82 MB) no longer fits in the 36 MB last-level
 cache. The update's own cost per entry rises from 3.7 ns at 400 landmarks to 6.3 ns at 1600, and ten repeats of the full run's
 timing gave slopes from 2.6 to 2.9 under that load. The largest map crosses a cache boundary, and how much it costs
-depends on what else the machine is running. The quadratic growth is there; this check cannot isolate it on a shared
-machine, and it stays failed (`ledger.md`).
+depends on what else the machine is running. The quadratic growth is there, but a wall-clock check cannot isolate it on a shared
+machine: whether Q1a passes depends on the other jobs (`ledger.md`). Q1ar, registered after the owner's ruling of
+2026-12-20, counts bytes instead of seconds: the peak memory one update allocates grows with slope
+{{< var ch06.q1r_slope >}} in the size of the state, within the {{< var ch06.q1r_tol >}} of 2 that its lower-order
+terms allow, and the same counter gives 2 for an outer product and 1 for a vector, as it must. At
+{{< var ch06.q_n_max >}} landmarks the update allocates {{< var ch06.q1r_mb >}} MB, {{< var ch06.q1r_per_entry >}}
+bytes per entry of $P$: two copies of it.
 
 ![Time of one call against the number of landmarks, one BLAS thread, with the fitted slopes over the three largest
 sizes. The dense Joseph form of chapter 04 is run up to {{< var ch06.q_nj_max >}} landmarks.](figures/ekfslam-cost.png){#fig-ekfslam-cost}
@@ -389,7 +393,9 @@ heading NEES after 2000 updates averages {{< var ch06.j1_nees >}} against a band
 {{< var ch06.j1_hi >}}] (J1c). The check that asked for their 6 % in the median failed (J1b). Across the runs the
 ratio is wide: the 10th percentile is {{< var ch06.j1_p10 >}} and {{< var ch06.j1_n_below >}} of 50 runs end below 6 %.
 Their figure is one run, and my criterion compared it with a median. The spurious information is reproduced; how much
-of it a single run gathers is not a property of the filter.
+of it a single run gathers is not a property of the filter. What one printed run can be compared with is the share of
+runs that reach it: on {{< var ch06.j1r_n >}} fresh runs {{< var ch06.j1r_k >}} end below 6 %, a share of
+{{< var ch06.j1r_lo >}} to {{< var ch06.j1r_hi >}} % at 95 %, and the ideal EKF none (J1br, which replaced J1b).
 
 ![Left: the stationary vehicle; heading variance over its initial value for the EKF (median and 10 to 90 %) and the
 ideal EKF, with Julier and Uhlmann's 6 % dotted. Middle: mean pose NEES over 50 runs against pose at
@@ -425,7 +431,11 @@ A post hoc check on {{< var ch06.nmc >}} fresh runs looked two poses after the c
 {{< var ch06.ph_ideal_kc2 >}}, inside the band (E1e, post hoc). The ideal EKF is not clean either: at the closure pose itself
 its mean NEES reaches {{< var ch06.e1_ideal_peak >}}, because its mean update, a large correction through a nonlinear
 $h$, is still first order. Its covariance never gains the false heading information, and it recovers within two
-poses where the EKF needs dozens.
+poses where the EKF needs dozens. E1br, registered after the owner retired E1b, repeated E1e on new seeds: the EKF is
+at {{< var ch06.e1br_ekf >}}, far above the band, and the ideal EKF at {{< var ch06.e1br_ideal >}}, just above it, so
+the check fails on its control. On 500 more seeds the ideal EKF's mean NEES two poses after the closure is 3.7, with a
+tail of single runs above 10, and four of ten disjoint groups of 50 runs lie above the band: E1e passed by chance, and
+"the ideal EKF inside the band" was never a safe control at the closure. E1br stays open.
 
 Julier and Uhlmann show the same effect on a moving vehicle [@julier2001counter, p. 6]. Here it is short because the
 robot sees landmarks at every pose. A robot that loses
@@ -449,7 +459,10 @@ LM from there reaches the right minimum. Two post hoc checks, written after the 
 EKF's estimate (its filtered poses and final map) instead: it reaches the same minimum as from the truth in every run
 at every level (G1b, post hoc), and the batch NEES is inside the band everywhere (E1f, post hoc). G1 also failed on its gradient
 tolerance: the largest gradient entry when LM stops is up to {{< var ch06.e_1p6_g_grad >}}, above the $10^{-6}$ I
-asked for, and ten more Gauss-Newton steps from there change the cost by less than its rounding (`ledger.md`). In
+asked for, and ten more Gauss-Newton steps from there change the cost by less than its rounding (`ledger.md`). A gradient entry
+has no scale; the step still to go does. G1r, which replaced G1, measures it as the Newton decrement, the distance to
+the optimum in standard deviations of the estimate: at most {{< var ch06.g1r_dec_max >}} on fresh seeds at every
+level, against a bound of $10^{-3}$ that would move a pose NEES by under 0.004. In
 these runs a filter was a reliable initialiser for a batch solver, and dead reckoning over a lap with 1.6° per step
 was not.
 
@@ -612,7 +625,8 @@ but it is not the only one. The predictions written into `validate.py` missed on
 At $k_c$ one old site is in view; at $k_{c2}$ two. {#tbl-assoc-rates}
 
 I predicted that nearest neighbour's errors would rise as $d$ shrinks and stay below 5 % at 2 m, and that JCBB would
-halve them wherever they reached 20 %. All three checks failed (A1a to A1c), for two reasons that tests found.
+halve them wherever they reached 20 %. All three checks failed (A1a to A1c), for two reasons that tests found, and the
+owner retired them; their replacements are described after the reasons.
 
 At 2 m most of nearest neighbour's errors are not swaps. Twins 2 m apart enter the 6 m sensor range at
 different poses, and at $k_c$ the robot often measures for the first time a landmark whose twin is already mapped and
@@ -629,7 +643,15 @@ old sites, $k_{c2}$ (median pose {{< var ch06.a2_kc2 >}}), and closes the loop t
 {{< var ch06.a2_0p7_nn >}} of scans at 0.7 m. JCBB errs in
 {{< var ch06.a2_0p7_jc >}}, at every spacing at most a fifth of nearest neighbour's rate. That is Neira and Tardós's
 result, and it needs what their experiment had: several features of the old map in view at once
-[@neira2001jcbb, pp. 5 to 6].
+[@neira2001jcbb, pp. 5 to 6]. A1br, which replaced A1b, repeats A2 on new seeds: at 0.7 m nearest neighbour errs in
+{{< var ch06.a1br_0p7_nn >}} of scans and JCBB in {{< var ch06.a1br_0p7_jc >}}.
+
+A1ar and A1cr, which replaced A1a and A1c, place the twins by the gate instead of by guesswork. The 99 % gate of an old
+landmark at $k_c$ has a radius of {{< var ch06.a1r_rgate >}} m (90th percentile over a pilot of 50 runs), so 2 m twins
+sat inside it. With twins two gate radii apart, a pairing with the twin needs an innovation of one gate radius towards
+it, and the bound on swaps and merges per scan is {{< var ch06.a1r_bound >}}; nearest neighbour and JCBB make none in
+200 trials. Scored separately from merges, nearest neighbour's swaps rise from {{< var ch06.a3_2_nn_swap >}} there to
+{{< var ch06.a3_0p15_nn_swap >}} at 0.15 gate radii.
 
 ### One wrong association {#sec-assoc-failure}
 
@@ -641,7 +663,10 @@ a quarter of the landmarks would end outside their 99 % ellipses. The median fra
 the same as without the error ({{< var ch06.x_clean_frac >}}), and the map RMS error is {{< var ch06.x_wrong_rms >}} m
 against {{< var ch06.x_clean_rms >}} m. The test that found why compared the two runs pose by pose: the wrong update
 moves the robot about 1.1 m, twice its σ, and the next quarter lap of correct measurements pulls the map back to within
-a decimetre (`ledger.md`). One error followed by correct associations is repaired here.
+a decimetre (`ledger.md`). One error followed by correct associations is repaired here. X1r, which replaced X1, reads
+the damage where it is, right after the wrong update: on fresh seeds the mean pose NEES at $k_c$ is
+{{< var ch06.x1r_wrong >}} against {{< var ch06.x1r_clean >}} for the clean runs, above the clean value in
+{{< var ch06.x1r_up >}} of {{< var ch06.x1r_n >}} runs.
 
 The damage comes when association stays in the loop, because a robot that has been pulled to the wrong place then
 pairs its next measurements from there. A post hoc check (X2) ran nearest neighbour and JCBB at every pose of the twin
@@ -651,7 +676,11 @@ per run, and both leave {{< var ch06.x2_nn_slots >}} and {{< var ch06.x2_jc_slot
 error is {{< var ch06.x2_nn_pos >}} m and {{< var ch06.x2_jc_pos >}} m against {{< var ch06.x2_known_pos >}} m with
 known association. My criterion asked for a quarter of the map slots outside their 99 % ellipses; the median is
 {{< var ch06.x2_nn_frac >}}, because a duplicate sits near the landmark that created it, and X2 failed. The map is
-corrupted, in the form of duplicates, and the metric I chose did not count them.
+corrupted, in the form of duplicates, and the metric I chose did not count them. X2r, which replaced X2, counts them
+on fresh seeds: nearest neighbour leaves a median of {{< var ch06.x2r_nn_dup >}} duplicate slots and
+{{< var ch06.x2r_nn_merge >}} merged ones (fed by two landmarks) per run, known association none, and scored at the slot
+that fits it best, a true landmark lies outside its 99 % ellipse more often with nearest neighbour than with known
+association in {{< var ch06.x2r_up >}} runs and less often in {{< var ch06.x2r_dn >}}.
 
 The batch estimator was given X1's corrupted data too. With one wrong measurement among about 1400 its map RMS error is
 {{< var ch06.x_bl2_rms >}} m, against {{< var ch06.x_bclean_rms >}} m clean and {{< var ch06.x_bcauchy_rms >}} m with
@@ -744,6 +773,14 @@ measurements pulled the map back. When association stays in the loop the damage 
 does not count: {{< var ch06.x2_nn_slots >}} map slots for 60 landmarks. Check that a metric can see the failure by
 computing it on a hand-made failure before trusting a zero.
 
+The owner retired these checks on 2026-12-20 for the reasons above, and each replacement fixes the one thing that made
+its check unpassable, on seeds no earlier run had used: J1br compares the printed run with the share of runs that reach
+it, E1br reads the NEES at the closure, G1r measures the remaining step in standard deviations, Q1ar counts bytes,
+A1ar and A1cr space the twins by the gate radius and score swaps and merges apart, A1br closes the loop with two old
+sites in view, X1r reads the pose right after the wrong update, and X2r counts duplicates and merges. A replacement can
+fail too: E1br did, on its control, and stays open. Its lesson is this section's first one again, one level down: test
+the control before trusting it as one.
+
 ## Lab {#sec-slam2d-lab}
 
 ```bash
@@ -757,34 +794,43 @@ python chapters/06-slam-2d/exercise.py
 The full run took {{< var ch06.t_total_s >}} s on 32 cores. The smoke run uses the same world, steps, runs and trials, and
 only three heading levels, three spacings and maps up to 400 landmarks for the timing. Status:
 {{< var ch06.status >}}. Every threshold was written in `validate.py` before the first run; the post hoc checks were
-written after the first smoke run and before they were run.
+written after the first smoke run and before they were run, and the checks registered after the owner's ruling of
+2026-12-20 were written before their first run, on seeds no earlier run used.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
 | T1 | simulator, noise removed and noise drawn | exact ground truth; the generating parameters | $10^{-9}$; within 5 % | pass |
 | J1a | ideal EKF, stationary vehicle | Julier and Uhlmann's theorem | heading variance kept to $10^{-9}$ | pass |
-| J1b | EKF heading variance after 2000 updates | Julier and Uhlmann's printed 6 % | median below 0.06 | fail |
+| J1b | EKF heading variance after 2000 updates | Julier and Uhlmann's printed 6 % | median below 0.06 | retired |
 | J1c | EKF heading NEES, same runs | $\chi^2_{50}/50$ band | above | pass |
 | E1a | EKF pose NEES, 0.1° per step | $\chi^2_{150}/50$ band | inside | pass |
-| E1b | EKF pose NEES, 1.6° per step | same band | above | fail |
+| E1b | EKF pose NEES, 1.6° per step | same band | above | retired |
 | E1c | ideal EKF, every level | same band | inside | pass |
 | E1d | batch from dead reckoning, every level | same band | inside | fail |
 | E2 | EKF and batch last pose, 0.1° | batch covariance | median distance below 0.25 | pass |
 | C1a | correlations deleted, 0.1° | pose and map bands | above both | pass |
 | C1b | full EKF map NEES, 0.1° | map band | inside | pass |
 | C1c | map RMS with and without correlations | paired runs | larger in 40 of 50 | pass |
-| Q1a | update time against map size | operation count | slope in [1.7, 2.3] | fail |
+| Q1a | update time against map size | operation count | slope in [1.7, 2.3] | pass this run (failed at 2.30 before) |
 | Q1b, Q1c | prediction and dense Joseph update | operation counts | slope at most 1.3; at least 2.5 | pass |
 | F1a | FastSLAM ancestors at pose 0 | ancestry tracer checked on a hand-traced example | at most 10 | pass |
 | F1b | FastSLAM NEES of the first landmarks | map band | above | pass |
-| A1a, A1b, A1c | NN and JCBB at $k_c$ | true identities | see @sec-assoc-twins | fail |
-| X1 | one wrong pairing | clean run, same data | a quarter of the map outside 99 % | fail |
-| G1 | LM from dead reckoning | LM from the truth | same cost in 49 of 50; gradient below $10^{-6}$ | fail |
+| A1a, A1b, A1c | NN and JCBB at $k_c$ | true identities | see @sec-assoc-twins | retired |
+| X1 | one wrong pairing | clean run, same data | a quarter of the map outside 99 % | retired |
+| G1 | LM from dead reckoning | LM from the truth | same cost in 49 of 50; gradient below $10^{-6}$ | retired |
 | E1e (post hoc) | NEES at $k_c + 2$, fresh runs | pose band | EKF above, ideal inside | pass |
 | G1b (post hoc) | LM from the EKF estimate | LM from the truth | same cost in 50 of 50, stationary | pass |
 | E1f (post hoc) | batch from the EKF estimate | pose band | inside at every level | pass |
 | A2 (post hoc) | NN and JCBB at $k_{c2}$, fresh trials | true identities | JCBB at most half NN where NN errs in 20 % | pass |
-| X2 (post hoc) | association in the loop | known association | a quarter of the map outside 99 % | fail |
+| X2 (post hoc) | association in the loop | known association | a quarter of the map outside 99 % | retired |
+| J1br (registered after the ruling) | share of 200 fresh runs ending below 6 % | Julier and Uhlmann's one run; ideal EKF | 95 % interval above 0; ideal 0 | pass |
+| E1br (registered after the ruling) | NEES at $k_c + 2$, new seeds, 1.6° | pose band | EKF above, ideal inside | fail: ideal {{< var ch06.e1br_ideal >}} |
+| G1r (registered after the ruling) | LM from dead reckoning, new seeds | LM from the truth | same cost in 49 of 50; Newton decrement below $10^{-3}$ | pass |
+| Q1ar (registered after the ruling) | bytes allocated by the update | outer product (2), vector (1) | slope within {{< var ch06.q1r_tol >}} of 2 | pass |
+| A1ar, A1cr (registered after the ruling) | swaps and merges, twins spaced by the gate radius | true identities | rise beyond chance; at most {{< var ch06.a1r_bound >}} at 2 gate radii | pass |
+| A1br (registered after the ruling) | A2 on new seeds | true identities | JCBB at most half NN where NN errs in 20 % | pass |
+| X1r (registered after the ruling) | pose NEES right after one wrong pairing | clean runs | above the band; sign test 5 % | pass |
+| X2r (registered after the ruling) | duplicates, merges, best-slot NEES | known association | at least 1 per run; sign test 5 % | pass |
 
 : Checks of the chapter 06 lab. The outcome column is that of the full run; the status line above is generated from
 it. {#tbl-slam2d-checks}

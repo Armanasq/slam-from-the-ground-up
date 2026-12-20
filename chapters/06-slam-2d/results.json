@@ -69,18 +69,18 @@
   },
   {
    "name": "Q1a EKF update grows with the square of the map",
-   "pass": false,
-   "detail": "slope 2.30"
+   "pass": true,
+   "detail": "slope 2.26"
   },
   {
    "name": "Q1b EKF prediction grows linearly",
    "pass": true,
-   "detail": "slope 0.95"
+   "detail": "slope 0.33"
   },
   {
    "name": "Q1c dense Joseph update grows with the cube",
    "pass": true,
-   "detail": "slope 2.95"
+   "detail": "slope 3.06"
   },
   {
    "name": "F1a FastSLAM: at most 10 distinct ancestors at pose 0",
@@ -136,6 +136,51 @@
    "name": "X2 (post hoc) NN in the loop corrupts the map",
    "pass": false,
    "detail": "median fraction outside 99 %: known 0.00, NN 0.14, JCBB 0.14"
+  },
+  {
+   "name": "J1br EKF ends below 6 % of the initial heading variance in a share of runs above zero (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "EKF 41 of 200 runs, 95 % interval 15.1 to 26.8 %; ideal EKF (must be 0) 0 of 200"
+  },
+  {
+   "name": "E1br EKF above and ideal EKF inside the band two poses after the loop closes (registered after the owner's ruling of 2026-12-20)",
+   "pass": false,
+   "detail": "seeds 5500 + r at 1.6 deg: EKF 7.02, ideal 3.86, band [2.36, 3.72]"
+  },
+  {
+   "name": "G1r LM from dead reckoning reaches the optimum from the truth, Newton step below 1e-3 sigma (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "0.1: 50/50, Newton decrement up to 3.2e-07; 0.2: 50/50, Newton decrement up to 1.1e-06; 0.4: 50/50, Newton decrement up to 5.9e-07; 0.8: 50/50, Newton decrement up to 2.7e-07; 1.6: 50/50, Newton decrement up to 8.6e-07"
+  },
+  {
+   "name": "Q1ar bytes allocated by the EKF update grow with the square of the state (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "slope 1.994 in [1.975, 2.025]; controls: outer product 1.983 (must pass), vector 0.983 (must fail)"
+  },
+  {
+   "name": "A1ar NN swaps rise from twins two gate radii apart to 0.15 gate radii (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "gate radius 1.78 m; NN swap rate 0.000 at 3.55 m, 0.630 at 0.27 m; difference 0.630 against 0.056"
+  },
+  {
+   "name": "A1cr swaps and merges rare for both at two gate radii (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "at 3.55 m: NN swap 0.000, merge 0.000; JCBB swap 0.000, merge 0.000; bound 0.025"
+  },
+  {
+   "name": "A1br JCBB at most half NN's errors with two old sites in view (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "2 m: NN 0.105, JCBB 0.010 (n 200); 1.4 m: NN 0.335, JCBB 0.020 (n 200); 1 m: NN 0.585, JCBB 0.020 (n 200); 0.7 m: NN 0.780, JCBB 0.030 (n 200); 0.5 m: NN 0.835, JCBB 0.050 (n 200); 0.35 m: NN 0.905, JCBB 0.050 (n 200)"
+  },
+  {
+   "name": "X1r one wrong association: pose NEES above the band right after it (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "50 runs: mean NEES at k_c 75.03 (clean 3.13), band to 3.72; wrong above clean in 50 runs (sign test p = 8.9e-16)"
+  },
+  {
+   "name": "X2r NN in the loop duplicates and merges landmarks and leaves them outside their ellipse (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "known association: no duplicate or merge in any run (True); NN median 18 duplicates and merges per run; best-slot fraction outside 99 % NN > known in 30 runs, < in 0 (sign test p = 9.3e-10)"
   }
  ],
  "values": {
@@ -149,7 +194,7 @@
   "levels": "0.1, 0.2, 0.4, 0.8, 1.6",
   "acc_head_lo": "1.4",
   "acc_head_hi": "22",
-  "t_runs_s": "86",
+  "t_runs_s": "777",
   "t1_dr": "0.0e+00",
   "t1_inv": "3.6e-15",
   "t1_ratio_min": "0.992",
@@ -291,15 +336,15 @@
   "g_bad_dr_head": "18",
   "g_rest_nees": "2.52",
   "dr_head_max": "74",
-  "q_slope_update": "2.30",
-  "q_slope_predict": "0.95",
-  "q_slope_joseph": "2.95",
+  "q_slope_update": "2.26",
+  "q_slope_predict": "0.33",
+  "q_slope_joseph": "3.06",
   "q_n_max": 1600,
-  "q_t_update_ms": "79.9",
-  "q_t_update_small_us": "64",
+  "q_t_update_ms": "577.9",
+  "q_t_update_small_us": "160",
   "q_nj_max": 800,
-  "q_t_joseph_s": "0.91",
-  "q_t_update_nj_ms": "18.4",
+  "q_t_joseph_s": "5.08",
+  "q_t_update_nj_ms": "46.3",
   "f_anc0_med": "1",
   "f_anc0_max": "1",
   "f_anc_half": "1",
@@ -406,12 +451,93 @@
   "j1_n_below": 5,
   "ex_nees": "2.801222",
   "mid": 0.4,
+  "j1r_k": 41,
+  "j1r_n": 200,
+  "j1r_share": "20.5",
+  "j1r_lo": "15.1",
+  "j1r_hi": "26.8",
+  "j1r_median": "0.147",
+  "e1br_ekf": "7.02",
+  "e1br_ideal": "3.86",
+  "g1r_dec_max": "1e-06",
+  "g1r_grad_max": "1e-05",
+  "g1r_same_min": 50,
+  "q1r_slope": "1.994",
+  "q1r_tol": "0.025",
+  "q1r_mb": "157",
+  "q1r_per_entry": "16.0",
+  "a3_2_nn_swap": "0.000",
+  "a3_2_jc_swap": "0.000",
+  "a3_2_nn_merge": "0.000",
+  "a3_2_jc_merge": "0.000",
+  "a3_2_nn_dup": "0.070",
+  "a3_2_jc_dup": "0.070",
+  "a3_2_d": "3.55",
+  "a3_1_nn_swap": "0.045",
+  "a3_1_jc_swap": "0.035",
+  "a3_1_nn_merge": "0.665",
+  "a3_1_jc_merge": "0.175",
+  "a3_1_nn_dup": "0.055",
+  "a3_1_jc_dup": "0.195",
+  "a3_1_d": "1.77",
+  "a3_0p5_nn_swap": "0.265",
+  "a3_0p5_jc_swap": "0.270",
+  "a3_0p5_nn_merge": "0.000",
+  "a3_0p5_jc_merge": "0.000",
+  "a3_0p5_nn_dup": "0.045",
+  "a3_0p5_jc_dup": "0.055",
+  "a3_0p5_d": "0.89",
+  "a3_0p25_nn_swap": "0.450",
+  "a3_0p25_jc_swap": "0.440",
+  "a3_0p25_nn_merge": "0.000",
+  "a3_0p25_jc_merge": "0.000",
+  "a3_0p25_nn_dup": "0.030",
+  "a3_0p25_jc_dup": "0.050",
+  "a3_0p25_d": "0.44",
+  "a3_0p15_nn_swap": "0.630",
+  "a3_0p15_jc_swap": "0.480",
+  "a3_0p15_nn_merge": "0.000",
+  "a3_0p15_jc_merge": "0.000",
+  "a3_0p15_nn_dup": "0.015",
+  "a3_0p15_jc_dup": "0.015",
+  "a3_0p15_d": "0.27",
+  "a1r_rgate": "1.78",
+  "a1r_margin": "0.056",
+  "a1r_bound": "0.025",
+  "a1r_m": "6.0",
+  "a1br_2_nn": "0.105",
+  "a1br_2_jc": "0.010",
+  "a1br_1p4_nn": "0.335",
+  "a1br_1p4_jc": "0.020",
+  "a1br_1_nn": "0.585",
+  "a1br_1_jc": "0.020",
+  "a1br_0p7_nn": "0.780",
+  "a1br_0p7_jc": "0.030",
+  "a1br_0p5_nn": "0.835",
+  "a1br_0p5_jc": "0.050",
+  "a1br_0p35_nn": "0.905",
+  "a1br_0p35_jc": "0.050",
+  "x1r_n": 50,
+  "x1r_wrong": "75.0",
+  "x1r_clean": "3.13",
+  "x1r_hi": "3.72",
+  "x1r_up": 50,
+  "x1r_shift": "1.08",
+  "x2r_nn_dup": "16",
+  "x2r_nn_merge": "2",
+  "x2r_jc_dup": "19",
+  "x2r_jc_merge": "2",
+  "x2r_known_best": "0.00",
+  "x2r_nn_best": "0.11",
+  "x2r_jc_best": "0.12",
+  "x2r_up": 30,
+  "x2r_dn": 0,
   "kc0": 169,
   "g_nnz_hess": "2.4",
   "g_dense_cov": "99",
   "g_dense_info": "21",
   "g_n_var": 768,
   "video_mb": "0.05",
-  "t_total_s": "99"
+  "t_total_s": "846"
  }
 }

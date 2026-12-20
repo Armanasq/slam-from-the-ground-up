@@ -8,12 +8,13 @@ description: "Essential and fundamental matrices, RANSAC and triangulation, agai
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status of this chapter's lab: {{< var ch09.status >}}. See the lab section and `ledger.md`. Each failure has a cause
-found by a test, and none of them is an error in the course's geometry: C1 compared two estimators that do not
-compute the same thing (OpenCV returns a five-match model without refitting it), C2 misses its EuRoC limit at one
-gap ({{< var ch09.et_c_euroc_16 >}}° against 3°), T3 and T3c measure the error of KITTI's ground-truth poses more
-than the triangulation (the same code on stereo pairs passes, T3b), and P2 found that OpenCV's RANSAC ignores the
-global random seed.
+Status of this chapter's lab: {{< var ch09.status >}}. See the lab section and `ledger.md`. P2 is a finding about
+OpenCV 4.10: `findEssentialMat` ignores the global random seed. The owner retired four checks on 2026-12-20 that could
+not pass as written: C1 compared two estimators that do not compute the same thing (OpenCV returns a five-match model
+without refitting it), C2 let a pair with a 1 mm baseline into a median of twenty, and T3 and T3c measured the error of
+KITTI's ground-truth poses more than the triangulation. Their replacements ran on held-out frames. C2r passes. C1r
+fails on EuRoC, where 35 pairs cannot place the course's rotation within 0.05° of OpenCV's; T3r fails in its nearest
+bin only, and T3cr in its three nearest. These three are open, and @sec-two-view-disagree says what each shows.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -672,7 +673,12 @@ different inlier set, or a different quantity would all do it. The separating te
 every pair exactly five distinct matches have a Sampson residual below $10^{-9}$ px (check C1b), so OpenCV returns the
 model of its best minimal sample and never refits it to the inliers. The two answers differ by the error of a
 five-match solution, and neither is wrong. Before comparing with a reference library, find out what it returns, then
-compare both with an answer neither produced, here the ground truth (check C2).
+compare both with an answer neither produced, here the ground truth. The owner retired C1 for this reason, and C1r
+compares the two errors against ground truth pair by pair on held-out frames, so that the ground truth's own error
+cancels. On KITTI the course is the more accurate by {{< var ch09.c1r_rot_kitti >}}° in rotation (median of
+{{< var ch09.c1r_n_kitti >}} pairs). On EuRoC the median difference is {{< var ch09.c1r_rot_euroc >}}°, but its 95 %
+interval reaches {{< var ch09.c1r_rot_hi_euroc >}}°, past C1's 0.05°, so C1r stays open: those
+{{< var ch09.c1r_n_euroc >}} pairs cannot show the two equally accurate to that margin.
 
 ### A median misses its limit by a few per cent
 
@@ -680,8 +686,10 @@ C2 failed at one cell, EuRoC gap 16, with a direction error of {{< var ch09.et_c
 errors run from under a degree to tens of degrees, and one of the twenty pairs is the MAV at rest, where no direction
 exists. Refitting the eight-point solver to OpenCV's own inliers gave the same median, so the gap to OpenCV is in the
 refit and not in the consensus set. Twenty pairs this spread cannot separate a median of {{< var ch09.et_c_euroc_16 >}}°
-from 3°: the miss is recorded and nothing is fixed. Read a near miss against the spread of the sample before reading it
-against the method.
+from 3°. Read a near miss against the spread of the sample before reading it against the method. The owner retired C2
+on 2026-12-20; C2r keeps its limits, drops pairs with a baseline under 0.15 m and fails a cell only when the bootstrap
+interval of its median lies wholly above the limit. On held-out frames every cell passes; EuRoC gap 16 gives medians of
+{{< var ch09.c2r_euroc_16 >}}.
 
 ### A prediction holds on one kind of pair and fails on another
 
@@ -693,13 +701,18 @@ The per-pair median of triangulated over lidar depth then differs from 1 by a di
 what an error in the length of the ground-truth baseline does. Chapter 08's trust test does not catch it (T3c still
 fails, {{< var ch09.t3c_ratio >}}), because it measures the pose's error across the epipolar lines and a baseline-length
 error lies along them. Swap one input at a time and hold the code fixed; and a reference that passes one test is cleared
-only along the direction that test looks.
+only along the direction that test looks. The owner retired T3 and T3c. On held-out frames the stereo version, T3r,
+gives ratios {{< var ch09.t3r_ratio >}} (slope {{< var ch09.t3r_slope >}}): every bin inside the band except the one of
+smallest predicted spread, where the prediction is a few centimetres and the lidar's own range noise, which the
+formula leaves out, is a suspect not yet tested. T3cr keeps only trusted pairs whose median depth ratio is within the
+scale error the bins can absorb ({{< var ch09.t3cr_pairs >}} of {{< var ch09.t3cr_trusted >}}) and still gives
+{{< var ch09.t3cr_ratio >}}. Both stay open.
 
 ### A random seed that changes nothing
 
 P2 measured a spread of {{< var ch09.w_spread >}}° for OpenCV's direction over twenty seeds. `findEssentialMat`
 returned the bit-identical $E$ for every value of `cv2.setRNGSeed`, and a different $E$ once the matches were
-permuted, so its sampler ignores the global seed. Two calls with two seeds, made before any statistic is built on
+permuted, so its sampler ignores the global seed. That is a fact about OpenCV 4.10, and P2 is recorded as a finding. Two calls with two seeds, made before any statistic is built on
 the seed, would have shown it. P2b permutes the matches instead and finds {{< var ch09.w_spread_p >}}°.
 
 ### A refinement that throws away the consensus
@@ -738,28 +751,34 @@ triangulates against the Velodyne and runs PnP. The checks were written before t
 | R1 | @eq-ransac-k | Fischler and Bolles' printed 35.7 | 0.05 | pass |
 | H1 | $\kappa$ in pixels | @eq-kappa-bound | bound holds on every pair | pass |
 | H2 | $\kappa$ with and without normalisation | Hartley's Fig. 6 | factor ≥ 1e4 | pass |
-| C1 | course eight-point against OpenCV five-point, baselines ≥ 0.15 m | a second library | 0.05°, 1° | fail: {{< var ch09.c1_rot_kitti >}}°, {{< var ch09.c1_t_kitti >}}° (KITTI); {{< var ch09.c1_rot_euroc >}}°, {{< var ch09.c1_t_euroc >}}° (EuRoC) |
+| C1 | course eight-point against OpenCV five-point, baselines ≥ 0.15 m | a second library | 0.05°, 1° | retired: {{< var ch09.c1_rot_kitti >}}°, {{< var ch09.c1_t_kitti >}}° (KITTI); {{< var ch09.c1_rot_euroc >}}°, {{< var ch09.c1_t_euroc >}}° (EuRoC) |
 | C1b (post hoc) | matches OpenCV's E fits exactly | a minimal sample has five | five on every pair | pass |
-| C2 | course estimate, medians per cell | ground truth | KITTI gaps 1 to 8: 0.2°, 2°; EuRoC gaps 16, 32: 0.3°, 3° | fail: EuRoC gap 16 direction {{< var ch09.et_c_euroc_16 >}}° |
+| C2 | course estimate, medians per cell | ground truth | KITTI gaps 1 to 8: 0.2°, 2°; EuRoC gaps 16, 32: 0.3°, 3° | retired: EuRoC gap 16 direction {{< var ch09.et_c_euroc_16 >}}° |
 | T1 | linear and midpoint triangulation; linear against OpenCV | exact data; `cv2.triangulatePoints` | 1e-9; 1e-6 | pass |
 | T2 | @eq-tri-sigma | Monte Carlo, 4000 runs | ratio 0.9 to 1.1 | pass, {{< var ch09.t2_ratio >}} |
-| T3 | depth spread on temporal pairs, ground-truth pose | Velodyne | ratio 0.67 to 1.5 per bin; slope 0.8 to 1.2 | fail: {{< var ch09.t3_ratio >}}, slope {{< var ch09.t3_slope >}} |
+| T3 | depth spread on temporal pairs, ground-truth pose | Velodyne | ratio 0.67 to 1.5 per bin; slope 0.8 to 1.2 | retired: {{< var ch09.t3_ratio >}}, slope {{< var ch09.t3_slope >}} |
 | T3b (post hoc) | the same on stereo pairs | Velodyne | as T3 | pass: {{< var ch09.t3b_ratio >}}, slope {{< var ch09.t3b_slope >}} |
-| T3c (post hoc) | T3 on pairs passing chapter 08's trust test | Velodyne | as T3 | fail: {{< var ch09.t3c_ratio >}}, slope {{< var ch09.t3c_slope >}} |
+| T3c (post hoc) | T3 on pairs passing chapter 08's trust test | Velodyne | as T3 | retired: {{< var ch09.t3c_ratio >}}, slope {{< var ch09.t3c_slope >}} |
 | N1 | Gauss-Newton PnP | OpenCV's iterative PnP | 1e-6 m, 1e-5° | pass |
 | N2 | PnP at KITTI gap 1 | ground truth | 0.05 m, 0.1° | pass: {{< var ch09.pnp_et_1 >}} m, {{< var ch09.pnp_er_1 >}}° |
 | M1 | $R_H$ on KITTI pairs with baselines ≥ 2.5 m | the paper's rule | $R_H$ < 0.45 on 90 % | pass, {{< var ch09.m1_pct >}} % |
 | P1 | rotation and inliers on the warped pair | the warp's rotation | 0.1°; 90 % | pass |
-| P2 | spread of OpenCV's direction over 20 seeds | random directions | median > 20° | fail: {{< var ch09.w_spread >}}° (seed ignored) |
+| P2 | spread of OpenCV's direction over 20 seeds | random directions | median > 20° | finding: {{< var ch09.w_spread >}}° (OpenCV ignores the seed) |
 | P2b (post hoc) | the same over 20 permutations of the matches | random directions | median > 20° | pass, {{< var ch09.w_spread_p >}}° |
 | P3 | $R_H$ on the warped pair; parallax | @eq-rh-rot at the measured noise | 0.02; 1 px | pass |
 | P4 | Gauss-Newton direction spread on the warped pair | the derivation in @sec-pure-rotation | below 10° (fails to flag) | pass, {{< var ch09.w_tsig >}}° |
+| C1r (registered after the ruling) | course minus OpenCV error, paired, held-out pairs ≥ 0.15 m | ground truth | 95 % bound within 0.05°, 1° | fail: EuRoC rotation to {{< var ch09.c1r_rot_hi_euroc >}}° |
+| C2r (registered after the ruling) | C2's cells, held-out pairs ≥ 0.15 m | ground truth | bootstrap interval reaches below C2's limits | pass |
+| T3r (registered after the ruling) | T3b's test on held-out stereo pairs | Velodyne | as T3 | fail: {{< var ch09.t3r_ratio >}}, slope {{< var ch09.t3r_slope >}} |
+| T3cr (registered after the ruling) | T3c, held-out, depth-ratio filter | Velodyne | as T3 | fail: {{< var ch09.t3cr_ratio >}}, slope {{< var ch09.t3cr_slope >}} |
 
 : Checks of `validate.py`, written before the first run except those marked post hoc, which were added after a
-failure to record the test that found its cause. {#tbl-twoview-checks}
+failure to record the test that found its cause, and those registered after the owner's ruling of 2026-12-20, written
+before their first run on held-out frames (KITTI reference frames 25 later, EuRoC 50 earlier). {#tbl-twoview-checks}
 
-C1 compared two estimators that do not compute the same thing, C2 misses by less than twenty pairs can resolve, T3 and
-T3c measure KITTI's baseline error, and P2 varied a seed OpenCV does not use. @sec-two-view-disagree takes each apart
+C1 compared two estimators that do not compute the same thing, C2 missed by less than twenty pairs can resolve, T3 and
+T3c measured KITTI's baseline error (all four retired and replaced), and P2 found a seed OpenCV does not use (a
+finding). @sec-two-view-disagree takes each apart
 with the test that found its cause; `ledger.md` has the numbers.
 
 @tbl-twoview-results and @fig-baseline give the errors against ground truth per frame gap. KITTI's ground truth limits

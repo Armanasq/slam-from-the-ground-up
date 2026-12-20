@@ -1,0 +1,7 @@
+{
+  "C1": {"ruling": "retired", "date": "2026-12-20", "reason": "compared OpenCV's unrefitted five-match minimal model (C1b: 178 of 178 pairs) with the course's refit to all inliers, so the two need not agree to 0.05 deg (ledger smoke run 2)", "replaced_by": "C1r"},
+  "C2": {"ruling": "retired", "date": "2026-12-20", "reason": "lacked C1's baseline filter, so a 1 mm EuRoC pair (frame 2224) with no direction entered a median of 20 pairs too spread to separate 3.06 deg from 3 deg (ledger full run 3)", "replaced_by": "C2r"},
+  "T3": {"ruling": "retired", "date": "2026-12-20", "reason": "treated KITTI's ground-truth pose as error-free; its per-pair bias inflates the spread while the same code on stereo pairs passes (T3b), ledger smoke run 2", "replaced_by": "T3r"},
+  "T3c": {"ruling": "retired", "date": "2026-12-20", "reason": "the trust test cannot see a baseline-length error along the epipolar lines; per-pair depth ratios 0.98 to 1.04 remained (ledger smoke run 3)", "replaced_by": "T3cr"},
+  "P2": {"ruling": "finding", "date": "2026-12-20", "reason": "OpenCV 4.10's findEssentialMat ignores cv2.setRNGSeed: bit-identical E for three seeds, a different E when the matches are permuted (ledger smoke run 2; P2b passes)"}
+}

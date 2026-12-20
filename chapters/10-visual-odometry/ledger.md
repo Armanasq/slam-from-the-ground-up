@@ -2,6 +2,15 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-20 owner's ruling: V3 is a finding about the devkit
+
+- Ruling (decisions.json): V3 records a true fact about the KITTI devkit, not a fault of the course's metric: the
+  devkit writes r_err with `%f`, six decimals, for values of 5e-5 to 1e-4 rad/m, and its own file differs from its
+  in-memory means by more than the course does (full run 2 entry). V3b (course against the in-memory means) passes.
+- Smoke and full runs repeated on 2026-12-20 with the cached ORB-SLAM3 outputs (ORB-SLAM3 not rerun): smoke failed D1
+  and S2 as before (300 frames hold no answer), full run failed only V3 with the same numbers (r 1.1e-4), no
+  warnings in the VO runs. exercise.py --reference: all agree. No check or threshold changed.
+
 ## 2026-12-17 full run 4: same outcome as run 3 (figures only changed)
 
 - Figure changes (parallax range, legend placement, video axes); every check and number as in run 3. 14.5 min in

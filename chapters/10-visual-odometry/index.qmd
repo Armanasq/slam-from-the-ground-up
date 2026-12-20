@@ -8,11 +8,12 @@ description: "Stereo and monocular VO on KITTI 00 and EuRoC, scored against ORB-
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status of this chapter's lab: {{< var ch10.status >}}. See the lab section and `ledger.md`. Check V3 failed in the full
-run: the course's KITTI rotation error and the devkit's output file differ by {{< var ch10.v3_rel_r >}} of their mean
-against a limit of 1e-4. A test found the cause in the devkit's output, which writes each rotation error (of order 1e-4
-rad/m) with six decimals; against the means the devkit computes before writing, the difference is
-{{< var ch10.v3b_rel_r >}} (V3b, post hoc). The smoke run also failed D1 and S2, because its 300 frames hold no answer
+Status of this chapter's lab: {{< var ch10.status >}}. See the lab section and `ledger.md`. No check is open. Check V3
+failed in the full run: the course's KITTI rotation error and the devkit's output file differ by
+{{< var ch10.v3_rel_r >}} of their mean against a limit of 1e-4. The cause is in the devkit's output, which writes each
+rotation error (of order 1e-4 rad/m) with six decimals; against the means the devkit computes before writing, the
+difference is {{< var ch10.v3b_rel_r >}} (V3b, post hoc). The owner ruled on 2026-12-20 that V3 records a fact about
+the devkit's file, not a fault in the course's metric, so it is listed as a finding. The smoke run also failed D1 and S2, because its 300 frames hold no answer
 to them; both pass in the full run. Nothing in the odometry was changed to pass a check.
 :::
 
@@ -455,8 +456,9 @@ difference of {{< var ch10.v3_rel_r >}}, against a limit of 1e-4. Three causes f
 or the way the devkit reports. The test compared each with the means the devkit computes in memory, printed by a small
 driver with nine decimals. The course's metric is {{< var ch10.v3b_rel_r >}} from them (V3b), while the devkit's own
 file is {{< var ch10.v3_file_rel_r >}} from them: it writes each segment's rotation error, of order $10^{-4}$ rad/m,
-with six decimals, which keeps two or three significant digits. The cause is the file, and V3 stays failed because
-its threshold was finer than the file can carry. Compare at the deepest point two programs share, not at what one of
+with six decimals, which keeps two or three significant digits. The cause is the file. V3's threshold was finer than
+the file can carry, and V3 is recorded as a finding about the devkit (owner's ruling of 2026-12-20), not as an open
+failure. Compare at the deepest point two programs share, not at what one of
 them prints. Chapter 02's S3 reads the same file and passes, because its errors are larger and its drift is constant
 (@sec-scoring explains both effects with each chapter's numbers). Chapter 26's comparison of the same
 metric with the same devkit failed for a second reason, segment ends one frame apart where the devkit's
@@ -617,7 +619,7 @@ The checks were written in `validate.py` before its first run, with the threshol
 |:--|:--|:--|:--|:--|
 | V1 | stereo disparity and depth on 10 KITTI frames | Velodyne, $f b / z$ | median within 0.25 px and 2 % | pass: {{< var ch10.v1_dd >}} px, ratio {{< var ch10.v1_zr >}} |
 | V2 | robust Gauss-Newton (@eq-vo-robust) on 20 frames | `scipy.optimize.least_squares`, Huber | 1e-4 m, 1e-3° | pass: {{< var ch10.v2_dt >}} m, {{< var ch10.v2_dr >}}° |
-| V3 | course segment error | KITTI devkit's output file | same count; means within 1e-4 relative | fail: r_err {{< var ch10.v3_rel_r >}} |
+| V3 | course segment error | KITTI devkit's output file | same count; means within 1e-4 relative | finding: r_err {{< var ch10.v3_rel_r >}}, the file's `%f` |
 | V3b (post hoc) | the same | the devkit's in-memory means | 1e-4 relative | pass: {{< var ch10.v3b_rel_r >}} |
 | V4 | every trajectory: one finite pose per frame, orthonormal | accounting | 1e-9 | pass |
 | V5 | one-frame RPE, KITTI frames 14 on | ground truth | 0.05 m, 0.1° | pass: {{< var ch10.st_rpe1_m >}} m, {{< var ch10.st_rpe1_deg >}}° |
@@ -635,7 +637,7 @@ The checks were written in `validate.py` before its first run, with the threshol
 test that found its cause. Held-out means segments starting at frame {{< var ch10.held_from >}} or later.
 {#tbl-vo-checks}
 
-V3 failed because the devkit's output file rounds what it computed, and D1 and S2 failed in the smoke run because its
+V3 failed because the devkit's output file rounds what it computed, a finding about the devkit, and D1 and S2 failed in the smoke run because its
 300 frames hold no answer to them. @sec-vo-disagree gives the test behind each.
 
 ### Your turn: `exercise.py`

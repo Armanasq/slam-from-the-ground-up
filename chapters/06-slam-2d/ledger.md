@@ -6,6 +6,38 @@ found each cause. The tests are in the scratch folder `ch06-tests` (t_a1.py, t_a
 their findings are copied here. Every check stays as written; the post hoc checks named below were written before
 they were run, and those that test a pattern seen in the smoke use fresh seeds.
 
+## 2026-12-20 owner's ruling and the replacement checks
+
+- Ruling (decisions.json): J1b, E1b, G1, Q1a, A1a, A1b, A1c, X1 and X2 are retired, each replaced by a check named
+  with an r and registered after the ruling, written in the docstring before its first run, on seeds no earlier run
+  used. E1d stays open: its wrong minimum is a true local minimum of the cost from that start (entry below), a limit
+  of starting LM from dead reckoning.
+- Smoke run (2026-12-20, 9.5 min on a machine shared with other jobs, load about 270): J1br, G1r, A1ar, A1cr, A1br,
+  X1r and X2r passed; E1br and Q1ar failed. No warnings. Every old check had the same outcome as in its earlier smoke
+  run (Q1a, a wall-clock slope, measured 3.40 this time).
+- E1br (smoke FAIL): the EKF was above the band (7.02) as required, but the ideal EKF, the control, was 3.86, above
+  the band's 3.72. Test (scratch `e1br_test.py`, ideal EKF only, 1.6 deg per step, pose k_c + 2): on 500 further
+  seeds (5600 to 6099) the ideal EKF's mean NEES is 3.68, not 3; its per-run values have a heavy tail (up to 14.7 in
+  the 50 runs of E1br), so the standard deviation of a 50-run mean is 0.57 against the 0.35 the chi-square band
+  assumes, and 4 of 10 disjoint 50-run means lie above 3.72. The control is not consistent at the closure, where the
+  update's mean is still evaluated at the estimate; the condition "ideal inside the band" fails about 40 % of the
+  time whatever the EKF does. The full run uses the same seeds at the same level, so E1br will fail there; it is not
+  changed and stays open. E1e passed on seeds 5000 + r by the same chance.
+- Q1ar (smoke FAIL): the update's slope was 1.927, inside [1.901, 2.099], but the control that must pass, np.outer,
+  gave 1.773. Test (scratch `q1r_test.py`): tracemalloc counts np.outer's array exactly (8 N^2 bytes) plus a constant
+  132,288 bytes at every size (a fixed internal buffer of numpy), and a plain vector exactly 8 N plus 200 bytes. The
+  counter is right; the derivation in the docstring left out a constant term c, which at N = 203 is 40 % of the
+  array and flattens the slope. At the full run's sizes (N = 803 to 3203) the same constant is 2.6 % at the smallest
+  size and the expected np.outer slope is 1.979, inside [1.975, 2.025]. The check is not changed; the full run decides.
+- Full run (2026-12-20, 14 min under a load of about 270 from other jobs, no warnings): every old check gave its
+  earlier result except Q1a, which passed this time (slope 2.26, inside [1.7, 2.3]; it had failed at 2.30). Because
+  Q1a passes in results.json, the owner's ruling on it cannot be recorded (collect_results.py refuses a ruling on a
+  passing check); Q1ar stands beside it as the operation count Q1a should have been, and Q1a's pass says only that
+  the load allowed it this time. New checks: J1br, G1r, Q1ar (slope 1.994; np.outer 1.983, vector 0.983), A1ar,
+  A1cr, A1br, X1r and X2r passed; E1br failed (EKF 7.02, ideal 3.86, as in the smoke, same seeds) and stays open.
+- Still open: E1d (a true local minimum from dead reckoning, no ruling) and E1br (its control is not consistent at
+  the closure, entry above).
+
 ## 2026-12-17 J1b: Julier and Uhlmann's "less than 6 %" is one run, not the median, open
 
 - Criterion: median over 50 runs of the final heading variance over the initial, after 2000 updates, below 0.06

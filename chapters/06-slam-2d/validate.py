@@ -82,6 +82,57 @@ pattern seen in the smoke, and leave every check above as written:
       fraction of map slots whose final estimate lies outside the 99 % ellipse around the landmark whose measurement
       created it: median at least 0.25 for NN, and at least the known-association median + 0.2. JCBB in the loop is
       reported without a criterion
+
+Checks registered after the owner's ruling of 2026-12-20 (decisions.json), written before they were run. Each
+replaces a retired check, named with an r, and uses seeds no earlier run of this script has used:
+  J1br (replaces J1b) Julier and Uhlmann printed one run that ended "less than 6%"; one run is one draw from the
+       distribution of final ratios, so what it can be compared with is the share of runs that end below 0.06, not a
+       median. 200 runs of J1's vehicle, seeds 8000 + r: the exact (Clopper-Pearson) 95 % interval of the share of EKF
+       runs below 0.06 has a lower end above zero (at least one run of 200), and the ideal EKF, the case that must
+       fail, ends below 0.06 in none. Answerability: a share of 1.5 % or more gives at least one run in 200 with
+       probability 0.95
+  E1br (replaces E1b) E1e's design on new seeds 5500 + r, 50 runs at the largest heading noise: the mean pose NEES at
+       k_c + 2 is above the band [2.36, 3.72] for the EKF and inside it for the ideal EKF (the control). The band is
+       chi^2_150 / 50, as in E1; the pose is read where the closure acts, not at the last pose after a quarter lap of
+       repair
+  G1r (replaces G1) at every level, 50 runs on seeds 20000 + 1000 i + r: in at least 49, LM from dead reckoning and
+       from the truth reach the same cost within 1e-9 relative (G1's first part), and in every run the Newton
+       decrement sqrt(g^T H^-1 g) at LM's answer, the length of the remaining step to the optimum in standard
+       deviations of the estimate (the residuals are whitened, so H is the information matrix), is below 1e-3. A step
+       of 1e-3 sigma moves a 3-dof NEES of about 3 by at most 2 sqrt(3) 1e-3 + 1e-6 = 0.0035, 1/200 of the band's
+       half-width; G1's raw gradient bound of 1e-6 has no such meaning and lay below LM's stopping accuracy
+  Q1ar (replaces Q1a) count bytes instead of seconds: the peak memory tracemalloc records during one ekf_update, at
+       the sizes of Q1 (state data from seed 12). The update allocates a few N x N arrays (N = 3 + 2n) and fewer than
+       20 vectors of length N per N x N array, so bytes = a N^2 + b N + c with b / a < 20, and the log-log slope over
+       the three largest sizes lies within 20 / N of 2 (N at the smallest of the three). The counter is tested in the
+       same check: np.outer on a length-N vector (N^2, must pass) and 2 * vector (N, must fail)
+  A1ar, A1cr (replace A1a, A1c) twin spacings derived from the gate: a pilot of 50 runs (twin world d = 1.0 m, seeds
+       52000 + r) measures, for every old landmark measured at k_c, the radius in metres of the largest axis of its
+       99 % gate, sqrt(chi^2_2(0.99) lambda_max(J S J^T)) with J the polar-to-Cartesian Jacobian; r_g is the 90th
+       percentile. Twins are placed at 2, 1, 0.5, 0.25 and 0.15 r_g (smoke: 2, 0.5, 0.15), 200 trials each on seeds
+       52000 + r, nearest neighbour and JCBB at k_c as in A1. Each scan is scored for three kinds of error separately:
+       a swap (a mapped landmark paired with another slot), a merge (a new landmark paired with a mapped slot) and a
+       duplicate (a mapped landmark declared new, reported only).
+       A1ar: NN's swap rate at 0.15 r_g exceeds its rate at 2 r_g by more than 1.645 times the standard error of the
+       difference of two proportions of 200 (one-sided 5 %).
+       A1cr: at 2 r_g, NN's and JCBB's swap and merge rates are each at most p + 3 sqrt(p (1 - p) / 200), with
+       p = m Q(sqrt(chi^2_2(0.99))) the union bound over the m measurements of a scan (m: their mean at 2 r_g): with
+       its twin at least two gate radii away, a measurement reaches the twin's gate only if its own innovation, along
+       the line to the twin, exceeds one gate radius, probability Q(3.03) = 0.0012 in one dimension. The bound covers
+       twins only; pairings with another site's landmark also count, so the check is conservative
+  A1br (replaces A1b) A2's design on new seeds 53000 + r, 200 trials per spacing of A1: the loop first closed at the
+       first pose with two old sites in view; at every spacing where NN's wrong-scan rate is at least 0.2, JCBB's is
+       at most half of it (a halving from 0.2 is resolved by 200 trials, A0)
+  X1r (replaces X1) X1's injection (twin world d = 1.0 m, 50 runs, seeds 62000 + r), measured right after it: the
+       pose NEES at k_c, after the wrong update. The mean over the runs that have a candidate is above the band
+       chi^2_{3 n} / n, and the wrong run's NEES exceeds the clean run's in more runs than a one-sided sign test at 5 %
+       allows by chance
+  X2r (replaces X2) X2's runs on new seeds 63000 + r (d = 0.7 m, 50 runs), scored by what a per-slot metric cannot
+       see: duplicates (slots beyond one per true landmark) and merges (slots fed by measurements of two or more true
+       landmarks), and, for every observed true landmark, the NEES at the slot that fits it best. Known association
+       has no duplicate or merge in any run (by construction, the control); NN's median of duplicates plus merges
+       per run is at least 1; and the fraction of true landmarks whose best slot lies outside its 99 % ellipse is
+       larger with NN than with known association in more runs than a one-sided sign test at 5 % allows by chance
 Smoke (--smoke): the same world, steps, runs and trials; only the levels 0.1, 0.4, 1.6 deg, the spacings above, the
 timing sizes to 400 and no video. Checks on levels or spacings the smoke does not run are evaluated on those it does.
 Run: python chapters/06-slam-2d/validate.py [--smoke]
@@ -90,11 +141,13 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import sys
 import time
+import tracemalloc
+from functools import partial
 from multiprocessing import Pool
 from pathlib import Path
 import numpy as np
 from scipy.sparse.linalg import splu
-from scipy.stats import chi2
+from scipy.stats import binomtest, chi2, norm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
@@ -108,6 +161,8 @@ NMC, NA = 50, 200
 LEVELS = [0.1, 0.4, 1.6] if SMOKE else [0.1, 0.2, 0.4, 0.8, 1.6]
 SPACINGS = [2.0, 0.7, 0.35] if SMOKE else [2.0, 1.4, 1.0, 0.7, 0.5, 0.35]
 MID = 0.4
+NJ_R = 200                                         # J1br: runs of Julier and Uhlmann's vehicle on fresh seeds
+GATE_MULT = [2.0, 0.5, 0.15] if SMOKE else [2.0, 1.0, 0.5, 0.25, 0.15]   # A1ar: twin spacings in gate radii
 NSITE = 30
 L_MAIN, _ = assoc.make_world(n_sites=NSITE, seed=0)
 SIM = dict(n_steps=235, steps_per_loop=188)
@@ -212,9 +267,9 @@ def one_run(task):
     return out
 
 
-def julier_run(r, ideal, n_upd=2000):
+def julier_run(r, ideal, n_upd=2000, base=7000):
     """Julier and Uhlmann's stationary vehicle with one beacon, pdf p. 5."""
-    rng = np.random.default_rng(7000 + r)
+    rng = np.random.default_rng(base + r)
     P0 = np.diag([0.7**2, 0.7**2, np.radians(5) ** 2])
     Rj = np.diag([0.25, np.radians(1) ** 2])
     xt = rng.multivariate_normal(np.zeros(3), P0)
@@ -307,9 +362,9 @@ def fast_run(r):
                 sim=sim if r == 0 else None)
 
 
-def closure_run(r):
-    """E1e: fresh seeds at the largest heading noise, NEES at k_c + 2."""
-    sim = assoc.simulate(L_MAIN, sig_u=(0.02, 0.01, LEVELS[-1]), seed=5000 + r, **SIM)
+def closure_run(r, base=5000):
+    """E1e (and E1br, base 5500): fresh seeds at the largest heading noise, NEES at k_c + 2."""
+    sim = assoc.simulate(L_MAIN, sig_u=(0.02, 0.01, LEVELS[-1]), seed=base + r, **SIM)
     kc, _ = loop_closure_pose(sim)
     out = {"kc": kc}
     for name, kw in (("ekf", {}), ("ideal", dict(ideal=True))):
@@ -318,11 +373,11 @@ def closure_run(r):
     return out
 
 
-def assoc_trial2(task):
-    """A2: the loop first closed at k_c2, the first pose that measures two old sites."""
+def assoc_trial2(task, base=51000):
+    """A2 (and A1br, base 53000): the loop first closed at k_c2, the first pose that measures two old sites."""
     d, r = task
     L, site = assoc.make_world(n_sites=NSITE, seed=0, twin=d)
-    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=51000 + r, **SIM)
+    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=base + r, **SIM)
     kc, olds = loop_closure_pose(sim)
     kc2 = next((k for k in range(kc, len(sim["obs"]))
                 if len({int(site[i]) for i in sim["obs"][k][0] if int(i) in olds}) >= 2), None)
@@ -343,10 +398,10 @@ def assoc_trial2(task):
     return res
 
 
-def loop_run(r, d=0.7):
-    """X2: association in the loop at every pose."""
+def loop_run(r, d=0.7, base=61000):
+    """X2 (and X2r, base 63000): association in the loop at every pose."""
     L, _ = assoc.make_world(n_sites=NSITE, seed=0, twin=d)
-    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=61000 + r, **SIM)
+    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=base + r, **SIM)
     out = {}
     for name, fn in (("known", None), ("nn", lambda mu, P, Z, R_: assoc.nearest_neighbour(mu, P, Z, R_)),
                      ("jc", lambda mu, P, Z, R_: assoc.jcbb(mu, P, Z, R_)[0])):
@@ -365,11 +420,99 @@ def loop_run(r, d=0.7):
                     else:
                         bad += creator[h] != int(i)
             out[f"{name}_bad"] = bad
+            # X2r: slots fed by more than one true landmark (merges), slots beyond one per landmark (duplicates)
+            fed, it = [set() for _ in creator], iter(log)
+            for ids_k, Z in sim["obs"]:
+                if not len(Z):
+                    continue
+                for i, h in zip(ids_k, next(it)):
+                    if h >= 0:
+                        fed[h].add(int(i))
+            for a, c in enumerate(creator):
+                fed[a].add(c)
+            out[f"{name}_merge"] = int(sum(len(f_) > 1 for f_ in fed))
+            out[f"{name}_dup"] = len(creator) - len(set(creator))
+        else:
+            out["known_merge"] = out["known_dup"] = 0          # one slot per landmark by construction
+        # X2r: every observed true landmark scored at the slot that fits it best, whichever landmark created it
+        mu_s, P_s = e["mu"][3:].reshape(n, 2), e["P"][3:, 3:]
+        seen = np.unique(np.concatenate([o[0] for o in sim["obs"]]))
+        best = [min(nees(mu_s[a] - L[l], P_s[2 * a:2 * a + 2, 2 * a:2 * a + 2]) for a in range(n)) for l in seen]
+        out[f"{name}_bestfrac"] = float(np.mean(np.array(best) > chi2.ppf(0.99, 2)))
         _, per, rms = map_stats(e["mu"][3:].reshape(n, 2), e["P"][3:, 3:], e["ids"], L)
         out[f"{name}_frac"], out[f"{name}_slots"] = float(np.mean(per > chi2.ppf(0.99, 2))), n
         out[f"{name}_pos"] = float(np.hypot(*(e["mu"][:2] - sim["x"][-1, :2])))
         if r == 0:
             out[f"{name}_e"], out["L"], out["sim"] = e, L, sim
+    return out
+
+
+# ---------- checks registered after the owner's ruling of 2026-12-20 ----------
+
+def g_run(task):
+    """G1r: LM from dead reckoning and from the truth on fresh seeds; Newton decrement at the answer."""
+    li, r, sth = task
+    sim = assoc.simulate(L_MAIN, sig_u=(0.02, 0.01, sth), seed=20000 + 1000 * li + r, **SIM)
+    ids = assoc.run_ekf(sim)["ids"]
+    g, v, h = solve_batch(sim, ids, lambda g: g.dead_reckoning(sim))
+    _, _, h_t = solve_batch(sim, ids, lambda g: np.r_[sim["x"].ravel(), L_MAIN[ids].ravel()])
+    c1, c2 = h["cost"][-1], h_t["cost"][-1]
+    grad = g.jacobian(v).T @ g.residual(v).ravel()
+    dec = float(np.sqrt(grad @ splu(opt.hessian(g, v).tocsc()).solve(grad)))
+    return dict(same=abs(c1 - c2) <= 1e-9 * max(c1, c2), dec=dec, grad=float(np.abs(grad).max()))
+
+
+def gate_radius_run(r, d=1.0):
+    """A1ar pilot: the 99 % gate of each old landmark measured at k_c, as a radius in metres (largest axis)."""
+    L, _ = assoc.make_world(n_sites=NSITE, seed=0, twin=d)
+    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=52000 + r, **SIM)
+    kc, olds = loop_closure_pose(sim)
+    st = assoc.run_ekf(sim, stop=kc)
+    zhat, _, _, S = assoc._predict_all(st["mu"], st["P"], sim["R"])
+    out = []
+    for i in sim["obs"][kc][0]:
+        if int(i) in olds and int(i) in st["slot"]:
+            j = st["slot"][int(i)]
+            rg, b = zhat[j]
+            Jp = np.array([[np.cos(b), -rg * np.sin(b)], [np.sin(b), rg * np.cos(b)]])   # polar -> Cartesian
+            out.append(np.sqrt(chi2.ppf(0.99, 2) * np.linalg.eigvalsh(Jp @ S[j] @ Jp.T).max()))
+    return out
+
+
+def assoc_trial3(task):
+    """A1ar, A1cr: as assoc_trial on fresh seeds, each wrong answer scored by kind."""
+    d, r = task
+    L, _ = assoc.make_world(n_sites=NSITE, seed=0, twin=d)
+    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=52000 + r, **SIM)
+    kc, _ = loop_closure_pose(sim)
+    st = assoc.run_ekf(sim, stop=kc)
+    ids_k, Z = sim["obs"][kc]
+    truth = np.array([st["slot"].get(int(i), -1) for i in ids_k])
+    res = {"m": len(Z)}
+    for name, h in (("nn", assoc.nearest_neighbour(st["mu"], st["P"], Z, sim["R"])),
+                    ("jc", assoc.jcbb(st["mu"], st["P"], Z, sim["R"])[0])):
+        res[f"{name}_swap"] = bool(np.any((truth >= 0) & (h >= 0) & (h != truth)))    # mapped, paired with another
+        res[f"{name}_merge"] = bool(np.any((truth < 0) & (h >= 0)))                   # new, paired with a mapped one
+        res[f"{name}_dup"] = bool(np.any((truth >= 0) & (h < 0)))                     # mapped, declared new
+    return res
+
+
+def wrong_run2(r, d=1.0):
+    """X1r: X1's injection on fresh seeds, the pose NEES read at k_c, right after the wrong update."""
+    L, _ = assoc.make_world(n_sites=NSITE, seed=0, twin=d)
+    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=62000 + r, **SIM)
+    kc, olds = loop_closure_pose(sim)
+    st = assoc.run_ekf(sim, stop=kc)
+    twin = lambda i: (i + NSITE) % (2 * NSITE)
+    cand = [int(i) for i in sim["obs"][kc][0] if int(i) in olds and twin(int(i)) in st["slot"]]
+    if not cand:
+        return {"has": False}
+    out = {"has": True}
+    for name, wr in (("clean", None), ("wrong", (kc, cand[0], twin(cand[0])))):
+        e = assoc.run_ekf(sim, wrong=wr)
+        out[name] = nees(pose_err(e["pose"][kc], sim["x"][kc]), e["Ppose"][kc])
+        out[f"{name}_xy"] = e["pose"][kc][:2]
+    out["shift"] = float(np.hypot(*(out["wrong_xy"] - out["clean_xy"])))
     return out
 
 
@@ -384,6 +527,16 @@ with Pool(min(32, os.cpu_count())) as pool:
     clos = pool.map(closure_run, range(NMC))
     trials2 = pool.map(assoc_trial2, [(d, r) for d in SPACINGS for r in range(NA)])
     loops = pool.map(loop_run, range(NMC))
+    # registered after the owner's ruling of 2026-12-20: fresh seeds, declared in the docstring before the run
+    jul_r = pool.starmap(julier_run, [(r, ideal, 2000, 8000) for ideal in (False, True) for r in range(NJ_R)])
+    clos_r = pool.map(partial(closure_run, base=5500), range(NMC))
+    g_r = pool.map(g_run, [(li, r, s) for li, s in enumerate(LEVELS) for r in range(NMC)])
+    r_gate = float(np.percentile(np.concatenate(pool.map(gate_radius_run, range(NMC))), 90))
+    SP_R = [round(c * r_gate, 3) for c in GATE_MULT]
+    trials3 = pool.map(assoc_trial3, [(d, r) for d in SP_R for r in range(NA)])
+    trials2r = pool.map(partial(assoc_trial2, base=53000), [(d, r) for d in SPACINGS for r in range(NA)])
+    wrong_r = pool.map(wrong_run2, range(NMC))
+    loops_r = pool.map(partial(loop_run, base=63000), range(NMC))
 R["t_runs_s"] = f"{time.time() - t0:.0f}"
 by = {s: [o for o in runs[li * NMC:(li + 1) * NMC]] for li, s in enumerate(LEVELS)}
 
@@ -611,6 +764,131 @@ R["j1_p10"] = f"{np.percentile(var_e[:, -1] / v0, 10):.3f}"
 R["j1_n_below"] = int(np.sum(var_e[:, -1] / v0 < 0.06))
 R["ex_nees"] = f"{tab[MID]['ekf']:.6f}"
 R["mid"] = MID
+
+# ---------- registered after the owner's ruling of 2026-12-20 (docstring: derivations and data) ----------
+TAG = "(registered after the owner's ruling of 2026-12-20)"
+fr_r = np.array([v[-1] for v, _ in jul_r[:NJ_R]]) / v0
+fr_ri = np.array([v[-1] for v, _ in jul_r[NJ_R:]]) / v0
+k_r, k_ri = int(np.sum(fr_r < 0.06)), int(np.sum(fr_ri < 0.06))
+ci_r = binomtest(k_r, NJ_R).proportion_ci(0.95, method="exact")
+R["j1r_k"], R["j1r_n"], R["j1r_share"] = k_r, NJ_R, f"{100 * k_r / NJ_R:.1f}"
+R["j1r_lo"], R["j1r_hi"] = f"{100 * ci_r.low:.1f}", f"{100 * ci_r.high:.1f}"
+R["j1r_median"] = f"{np.median(fr_r):.3f}"
+R.check(f"J1br EKF ends below 6 % of the initial heading variance in a share of runs above zero {TAG}",
+        ci_r.low > 0 and k_ri == 0,
+        f"EKF {k_r} of {NJ_R} runs, 95 % interval {100 * ci_r.low:.1f} to {100 * ci_r.high:.1f} %; "
+        f"ideal EKF (must be 0) {k_ri} of {NJ_R}")
+
+ce_r, ci_r2 = np.mean([c["ekf"] for c in clos_r]), np.mean([c["ideal"] for c in clos_r])
+R["e1br_ekf"], R["e1br_ideal"] = f"{ce_r:.2f}", f"{ci_r2:.2f}"
+R.check(f"E1br EKF above and ideal EKF inside the band two poses after the loop closes {TAG}",
+        ce_r > hi3 and inb(ci_r2), f"seeds 5500 + r at {s1:g} deg: EKF {ce_r:.2f}, ideal {ci_r2:.2f}, band [{lo3:.2f}, {hi3:.2f}]")
+
+gr = {s: g_r[li * NMC:(li + 1) * NMC] for li, s in enumerate(LEVELS)}
+gr_same = {s: int(sum(o["same"] for o in v)) for s, v in gr.items()}
+gr_dec = {s: max(o["dec"] for o in v) for s, v in gr.items()}
+R["g1r_dec_max"] = f"{max(gr_dec.values()):.0e}"
+R["g1r_grad_max"] = f"{max(max(o['grad'] for o in v) for v in gr.values()):.0e}"
+R["g1r_same_min"] = min(gr_same.values())
+R.check(f"G1r LM from dead reckoning reaches the optimum from the truth, Newton step below 1e-3 sigma {TAG}",
+        all(gr_same[s] >= NMC - 1 and gr_dec[s] < 1e-3 for s in LEVELS),
+        "; ".join(f"{s:g}: {gr_same[s]}/50, Newton decrement up to {gr_dec[s]:.1e}" for s in LEVELS))
+
+
+def peak_bytes(f):
+    tracemalloc.start()
+    base_ = tracemalloc.get_traced_memory()[0]
+    f()
+    peak = tracemalloc.get_traced_memory()[1] - base_
+    tracemalloc.stop()
+    return peak
+
+
+rng_q = np.random.default_rng(12)
+qb = {"update": [], "outer": [], "vector": []}
+for n in NS:
+    N = 3 + 2 * n
+    B = rng_q.normal(size=(N, 8))
+    P = 0.01 * B @ B.T + np.eye(N)
+    mu = np.r_[0, 0, 0.1, rng_q.uniform(-20, 20, 2 * n)]
+    z = assoc.observe(mu[:3], mu[3:5])[0]
+    qb["update"].append(peak_bytes(lambda: assoc.ekf_update(mu, P, z, 0, Rz)))
+    qb["outer"].append(peak_bytes(lambda: np.outer(mu, mu)))           # known N^2: must pass
+    qb["vector"].append(peak_bytes(lambda: 2.0 * mu))                  # known N: must fail
+Nq = [3 + 2 * n for n in NS]
+sl_q = {k: slope(Nq, v) for k, v in qb.items()}
+dq = 20 / Nq[-3]
+inq = lambda v: 2 - dq <= v <= 2 + dq
+R["q1r_slope"], R["q1r_tol"] = f"{sl_q['update']:.3f}", f"{dq:.3f}"
+R["q1r_mb"] = f"{qb['update'][-1] / 2**20:.0f}"
+R["q1r_per_entry"] = f"{qb['update'][-1] / Nq[-1] ** 2:.1f}"
+R.check(f"Q1ar bytes allocated by the EKF update grow with the square of the state {TAG}",
+        inq(sl_q["update"]) and inq(sl_q["outer"]) and not inq(sl_q["vector"]),
+        f"slope {sl_q['update']:.3f} in [{2 - dq:.3f}, {2 + dq:.3f}]; controls: outer product {sl_q['outer']:.3f} "
+        f"(must pass), vector {sl_q['vector']:.3f} (must fail)")
+
+a3 = {}
+for a, d in enumerate(SP_R):
+    tr = trials3[a * NA:(a + 1) * NA]
+    a3[d] = {k: float(np.mean([x[k] for x in tr])) for k in tr[0]}
+    for k in ("nn_swap", "jc_swap", "nn_merge", "jc_merge", "nn_dup", "jc_dup"):
+        R[f"a3_{GATE_MULT[a]:g}_{k}".replace(".", "p")] = f"{a3[d][k]:.3f}"
+    R[f"a3_{GATE_MULT[a]:g}_d".replace(".", "p")] = f"{d:.2f}"
+far, near = SP_R[0], SP_R[-1]
+pf, pn = a3[far]["nn_swap"], a3[near]["nn_swap"]
+se_ = np.sqrt(pf * (1 - pf) / NA + pn * (1 - pn) / NA)
+R["a1r_rgate"], R["a1r_margin"] = f"{r_gate:.2f}", f"{1.645 * se_:.3f}"
+R.check(f"A1ar NN swaps rise from twins two gate radii apart to 0.15 gate radii {TAG}",
+        pn - pf > 1.645 * se_,
+        f"gate radius {r_gate:.2f} m; NN swap rate {pf:.3f} at {far:.2f} m, {pn:.3f} at {near:.2f} m; "
+        f"difference {pn - pf:.3f} against {1.645 * se_:.3f}")
+q1 = norm.sf(np.sqrt(chi2.ppf(0.99, 2)))
+p_pred = min(1.0, a3[far]["m"] * q1)
+b_far = p_pred + 3 * np.sqrt(p_pred * (1 - p_pred) / NA)
+R["a1r_bound"], R["a1r_m"] = f"{b_far:.3f}", f"{a3[far]['m']:.1f}"
+R.check(f"A1cr swaps and merges rare for both at two gate radii {TAG}",
+        all(a3[far][k] <= b_far for k in ("nn_swap", "jc_swap", "nn_merge", "jc_merge")),
+        f"at {far:.2f} m: NN swap {a3[far]['nn_swap']:.3f}, merge {a3[far]['nn_merge']:.3f}; JCBB swap "
+        f"{a3[far]['jc_swap']:.3f}, merge {a3[far]['jc_merge']:.3f}; bound {b_far:.3f}")
+
+a2r = {}
+for a, d in enumerate(SPACINGS):
+    tr = [x for x in trials2r[a * NA:(a + 1) * NA] if x["has"]]
+    a2r[d] = {"n": len(tr), "nn": float(np.mean([x["nn_wrong"] for x in tr])), "jc": float(np.mean([x["jc_wrong"] for x in tr]))}
+    tag = f"{d:g}".replace(".", "p")
+    R[f"a1br_{tag}_nn"], R[f"a1br_{tag}_jc"] = f"{a2r[d]['nn']:.3f}", f"{a2r[d]['jc']:.3f}"
+hard_r = [d for d in SPACINGS if a2r[d]["nn"] >= 0.2]
+R.check(f"A1br JCBB at most half NN's errors with two old sites in view {TAG}",
+        bool(hard_r) and all(a2r[d]["jc"] <= 0.5 * a2r[d]["nn"] for d in hard_r),
+        "; ".join(f"{d:g} m: NN {a2r[d]['nn']:.3f}, JCBB {a2r[d]['jc']:.3f} (n {a2r[d]['n']})" for d in SPACINGS))
+
+wr_ = [w for w in wrong_r if w["has"]]
+xlo, xhi = band(3 * len(wr_), len(wr_))
+xw, xc = np.mean([w["wrong"] for w in wr_]), np.mean([w["clean"] for w in wr_])
+n_up = int(sum(w["wrong"] > w["clean"] for w in wr_))
+p_up = binomtest(n_up, len(wr_), 0.5, alternative="greater").pvalue
+R["x1r_n"], R["x1r_wrong"], R["x1r_clean"], R["x1r_hi"] = len(wr_), f"{xw:.1f}", f"{xc:.2f}", f"{xhi:.2f}"
+R["x1r_up"], R["x1r_shift"] = n_up, f"{np.median([w['shift'] for w in wr_]):.2f}"
+R.check(f"X1r one wrong association: pose NEES above the band right after it {TAG}",
+        xw > xhi and p_up < 0.05,
+        f"{len(wr_)} runs: mean NEES at k_c {xw:.2f} (clean {xc:.2f}), band to {xhi:.2f}; wrong above clean in "
+        f"{n_up} runs (sign test p = {p_up:.1e})")
+
+dm = [o["nn_dup"] + o["nn_merge"] for o in loops_r]
+known0 = all(o["known_dup"] == 0 and o["known_merge"] == 0 for o in loops_r)
+up_ = sum(o["nn_bestfrac"] > o["known_bestfrac"] for o in loops_r)
+dn_ = sum(o["nn_bestfrac"] < o["known_bestfrac"] for o in loops_r)
+p_b = binomtest(up_, up_ + dn_, 0.5, alternative="greater").pvalue if up_ + dn_ else 1.0
+for k in ("nn", "jc"):
+    R[f"x2r_{k}_dup"] = f"{np.median([o[f'{k}_dup'] for o in loops_r]):.0f}"
+    R[f"x2r_{k}_merge"] = f"{np.median([o[f'{k}_merge'] for o in loops_r]):.0f}"
+for k in ("known", "nn", "jc"):
+    R[f"x2r_{k}_best"] = f"{np.median([o[f'{k}_bestfrac'] for o in loops_r]):.2f}"
+R["x2r_up"], R["x2r_dn"] = up_, dn_
+R.check(f"X2r NN in the loop duplicates and merges landmarks and leaves them outside their ellipse {TAG}",
+        known0 and np.median(dm) >= 1 and p_b < 0.05,
+        f"known association: no duplicate or merge in any run ({known0}); NN median {np.median(dm):.0f} duplicates and "
+        f"merges per run; best-slot fraction outside 99 % NN > known in {up_} runs, < in {dn_} (sign test p = {p_b:.1e})")
 
 # =================================== figures ===================================
 w0 = wrong[0]

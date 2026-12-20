@@ -10,7 +10,8 @@ description: "FAST, ORB and matching, measured by repeatability and by how often
 
 Status of this chapter's lab: {{< var ch08.status >}}. See the lab section and `ledger.md`. The failed check asked the tracker to recover a
 known subpixel shift to 0.02 px; it reaches {{< var ch08.k2_median >}} px, and a test traced the remainder to the
-bilinear image model that OpenCV's tracker shares (@sec-klt-checks). Every check of the detectors, the matcher, the
+bilinear image model that OpenCV's tracker shares (@sec-klt-checks). That remainder is a limit of the method: a tracker
+that interpolates bilinearly is biased at fractional shifts, so K2 stays open and shows it. Every check of the detectors, the matcher, the
 labels and the tracker's precision passes.
 :::
 
@@ -678,8 +679,10 @@ arithmetic or the pyramid is wrong, or the tracker's model of the image is not t
 thousandfold left the median at {{< var ch08.k2_tight_median >}} px, so it had converged. An integer shift, where
 interpolation is exact, came back to {{< var ch08.k2_int_max >}} px, so the arithmetic is right. At a half-pixel shift
 the signed error almost vanished, as an interpolation error symmetric about the pixel centre would make it, and the
-bilinear image differed from the Fourier-shifted one by more than a cubic one did (`ledger.md` has the numbers). The cause is the bilinear image model, which OpenCV shares; nothing was fixed, because the 0.02 px bound was
-a guess and not derived from the interpolation error. The lesson reaches beyond trackers: agreement with a reference
+bilinear image differed from the Fourier-shifted one by more than a cubic one did (`ledger.md` has the numbers). The cause is the bilinear image model, which OpenCV shares. K2 stays open because what it shows is a limit of
+the method, not of the check: a tracker that interpolates bilinearly converges to the minimum of its own cost, and at a
+fractional shift that minimum sits about {{< var ch08.k2_median >}} px from the true shift. Going below it takes a
+better image model (the ledger compares bilinear with cubic interpolation), not a looser bound. The lesson reaches beyond trackers: agreement with a reference
 library proves the same algorithm, and only an input with a known answer can expose a bias both carry.
 
 ### A detector scored against an identical image is not at 100%

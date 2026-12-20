@@ -49,6 +49,29 @@ Answerability, computed before building (scratch run, 10 KITTI and 10 EuRoC refe
   pairs per cell and a per-pair spread of about 1 deg in translation direction, a paired difference between two
   estimators smaller than about 0.45 deg (2 sigma / sqrt n) cannot be resolved; for rotation about 0.02 deg.
   EuRoC gap 1 (1.5 cm baseline) gives a translation direction no better than chance: the failure, on real data.
+Registered after the owner's ruling of 2026-12-20 (decisions.json), written before they were run. Held-out data:
+  KITTI reference frames k_ref + 25 and EuRoC reference frames e_ref - 50, the same gaps; none of these pairs was in
+  any earlier run (KITTI pairs end at i + 16 < i + 25; EuRoC pairs end at i - 18 and start after the previous
+  reference frame's last pair). Every estimate as in job().
+  C1r (replaces C1) OpenCV's E is a five-match minimal model, the course's a refit, so the two need not agree with each
+     other; what can be compared like with like is their error against the same ground truth on the same pair, where
+     the ground truth's own error enters both and cancels in the difference. Pairs with baseline >= 0.15 m (C1's
+     filter), per dataset: the upper end of the 95 % bootstrap interval (2000 resamples, seed 20261220) of the median
+     paired difference, course error minus OpenCV error, is at most C1's margins, 0.05 deg in rotation and 1 deg in
+     translation direction (the course is no worse than OpenCV by more than C1 allowed the two to differ)
+  C2r (replaces C2) C2's cells and limits (KITTI gaps 1 to 8: 0.2 deg and 2 deg; EuRoC gaps 16 and 32: 0.3 deg and
+     3 deg), on pairs with baseline >= 0.15 m only (C1's filter; a 1 mm baseline has no direction to estimate). A cell
+     fails only when the lower end of the 95 % bootstrap interval of its median exceeds the limit, i.e. when the
+     pairs resolve an error above it; the interval is printed so its width shows what the cell can resolve
+  T3r (replaces T3) T3b's design, which removes KITTI's ground-truth pose: the stereo pair of each held-out KITTI
+     reference frame, pose from the calibration, triangulated and scored against the Velodyne as in T3, with T3's band
+     [0.67, 1.5] per bin and slope [0.8, 1.2]
+  T3cr (replaces T3c) T3c on the held-out temporal pairs (gaps 1, 2, 4) that pass chapter 08's trust test, keeping
+     also only pairs whose scale error, |median(z / z_velodyne) - 1| over the pair's usable points, is at most 0.46
+     times the median of sigma / z. Derivation: a pair whose baseline length is off by a fraction e moves every depth
+     by e z; across pairs in one bin this adds spread of about |e| z, and below 0.46 sigma it raises the robust spread
+     by at most sqrt(1 + 0.46^2) = 1.10, a fifth of the band's upper margin. The trust test cannot see this error
+     (it lies along the epipolar lines, ledger smoke run 3). Band and slope as T3
 Run: python chapters/09-two-view/validate.py [--smoke]   (smoke: 3 reference frames per dataset instead of 20)
 """
 import os
@@ -83,6 +106,7 @@ k_ref = np.linspace(100, 4400, N_REF).round().astype(int)               # KITTI 
 e_lo = int(np.argmax(TE_OK)) + 60
 e_hi = int(len(TE_OK) - 1 - np.argmax(TE_OK[::-1])) - 40
 e_ref = np.linspace(e_lo, e_hi, N_REF).round().astype(int)
+k_ref_r, e_ref_r = k_ref + 25, e_ref - 50                                # held-out frames of C1r, C2r, T3r, T3cr
 
 
 def kitti_img(i, c=0):
@@ -378,6 +402,9 @@ if __name__ == "__main__":
            [("euroc", int(i), g) for i in e_ref for g in GAPS["euroc"]]
     with mp.get_context("spawn").Pool(min(16, os.cpu_count())) as pool:      # spawn: OpenCV threads and fork deadlock (ch. 08)
         res = pool.map(job, jobs, chunksize=1)
+        jobs_r = [("kitti", int(i), g) for i in k_ref_r for g in GAPS["kitti"]] + \
+                 [("euroc", int(i), g) for i in e_ref_r for g in GAPS["euroc"]]
+        res_r = pool.map(job, jobs_r, chunksize=1)                       # registered after the ruling of 2026-12-20
         sw_jobs = [(sc, float(b), s, 1000 * k + j) for k, sc in enumerate(("street", "room"))
                    for j, b in enumerate(np.geomspace(0.003, 3.0, 16)) for s in (0.25, 0.5, 1.0, 2.0)]
         sweep = pool.map(sweep_cell, sw_jobs, chunksize=1)
@@ -558,6 +585,69 @@ if __name__ == "__main__":
     R_.check("P2b (post hoc) the same with OpenCV's samples varied by permuting the matches", np.median(pair_ang_p) > 20,
              f"median angle {np.median(pair_ang_p):.0f} deg over 20 permutations")
     R_["w_spread_p"] = f"{np.median(pair_ang_p):.0f}"
+
+    # ================================================================ registered after the owner's ruling of 2026-12-20
+    TAG = "(registered after the owner's ruling of 2026-12-20)"
+    rr = [r for r in res_r if "failed" not in r]
+    R_["r_pairs"], R_["r_failed"] = len(rr), len(res_r) - len(rr)
+    rng_b = np.random.default_rng(20261220)
+
+    def boot_median(x, n=2000):
+        """95 % percentile-bootstrap interval of the median."""
+        x = np.asarray(x)
+        m = np.median(x[rng_b.integers(0, len(x), (n, len(x)))], axis=1)
+        return np.percentile(m, [2.5, 97.5])
+
+    c1r = {}
+    for ds in ("kitti", "euroc"):
+        v = [r for r in rr if r["ds"] == ds and r["b"] >= 0.15]
+        dr = [r["er_c"] - r["er_cv"] for r in v]
+        dt = [r["et_c"] - r["et_cv"] for r in v]
+        c1r[ds] = (np.median(dr), boot_median(dr), np.median(dt), boot_median(dt), len(v))
+        R_[f"c1r_rot_{ds}"], R_[f"c1r_rot_hi_{ds}"] = f"{c1r[ds][0]:+.3f}", f"{c1r[ds][1][1]:+.3f}"
+        R_[f"c1r_t_{ds}"], R_[f"c1r_t_hi_{ds}"] = f"{c1r[ds][2]:+.2f}", f"{c1r[ds][3][1]:+.2f}"
+        R_[f"c1r_n_{ds}"] = len(v)
+    R_.check(f"C1r course no less accurate than OpenCV against ground truth, paired, within C1's margins {TAG}",
+             all(c[1][1] <= 0.05 and c[3][1] <= 1.0 for c in c1r.values()),
+             ", ".join(f"{ds}: course - OpenCV median {c[0]:+.3f} deg (95 % to {c[1][1]:+.3f}), direction {c[2]:+.2f} deg "
+                       f"(95 % to {c[3][1]:+.2f}) over {c[4]} pairs" for ds, c in c1r.items()))
+    c2r = []
+    for ds, gs, lr, lt in (("kitti", (1, 2, 4, 8), 0.2, 2.0), ("euroc", (16, 32), 0.3, 3.0)):
+        for g in gs:
+            v = [r for r in rr if r["ds"] == ds and r["g"] == g and r["b"] >= 0.15]
+            if not v:
+                c2r.append((ds, g, 0, np.nan, [np.nan] * 2, np.nan, [np.nan] * 2, lr, lt))
+                continue
+            er, et = [r["er_c"] for r in v], [r["et_c"] for r in v]
+            c2r.append((ds, g, len(v), np.median(er), boot_median(er), np.median(et), boot_median(et), lr, lt))
+            R_[f"c2r_{ds}_{g}"] = f"{np.median(er):.3f} deg, {np.median(et):.2f} deg ({len(v)} pairs)"
+    R_.check(f"C2r course estimate against ground truth, baseline 0.15 m or more, bootstrap interval decides {TAG}",
+             all(n > 0 and ir[0] <= lr and it[0] <= lt for _, _, n, _, ir, _, it, lr, lt in c2r),
+             "; ".join(f"{ds} gap {g}: {mr:.3f} deg [{ir[0]:.3f}, {ir[1]:.3f}], {mt:.2f} deg [{it[0]:.2f}, {it[1]:.2f}] "
+                       f"({n} pairs)" for ds, g, n, mr, ir, mt, it, _, _ in c2r))
+    rbins, rratios, rslope, _, _ = tri_bins([r["tri_st"] for r in rr if "tri_st" in r])
+    R_.check(f"T3r triangulated depth spread on KITTI stereo pairs of held-out frames = eq-tri-sigma {TAG}",
+             len(rratios) > 1 and all(0.67 <= q <= 1.5 for q in rratios) and 0.8 <= rslope <= 1.2,
+             f"ratios {', '.join(f'{q:.2f}' for q in rratios)} in {len(rbins)} bins ({sum(b['n'] for b in rbins)} points); "
+             f"slope {rslope:.2f}")
+    R_["t3r_ratio"] = f"{min(rratios):.2f} to {max(rratios):.2f}" if rratios else "n/a"
+    R_["t3r_slope"], R_["t3r_n"] = f"{rslope:.2f}", int(sum(b["n"] for b in rbins))
+
+    def depth_ratio_ok(t):
+        """T3cr filter: the pair's scale error |median(z / z_velo) - 1| at most 0.46 median(sigma / z)."""
+        ok = np.isfinite(t["zv"]) & (t["zv"] > 3) & (t["zv"] < 60) & (t["z"] > 0) & (t["sig"] < 0.3 * t["z"])
+        if ok.sum() < 10:
+            return False
+        return abs(np.median(t["z"][ok] / t["zv"][ok]) - 1) <= 0.46 * np.median(t["sig"][ok] / t["z"][ok])
+    trusted_r = [r for r in rr if "tri" in r and r["trust_p90"] < 1.0 and r["trust_n"] >= 30]
+    kept_r = [r for r in trusted_r if depth_ratio_ok(r["tri"])]
+    crbins, crratios, crslope, _, _ = tri_bins([r["tri"] for r in kept_r]) if kept_r else ([], [], np.nan, None, None)
+    R_.check(f"T3cr the same on held-out temporal pairs that pass the trust test and the depth-ratio filter {TAG}",
+             len(crratios) > 1 and all(0.67 <= q <= 1.5 for q in crratios) and 0.8 <= crslope <= 1.2,
+             f"ratios {', '.join(f'{q:.2f}' for q in crratios)} in {len(crbins)} bins ({sum(b['n'] for b in crbins)} points, "
+             f"{len(kept_r)} of {len(trusted_r)} trusted pairs of {sum('tri' in r for r in rr)}); slope {crslope:.2f}")
+    R_["t3cr_ratio"] = f"{min(crratios):.2f} to {max(crratios):.2f}" if crratios else "n/a"
+    R_["t3cr_slope"], R_["t3cr_pairs"], R_["t3cr_trusted"] = f"{crslope:.2f}", len(kept_r), len(trusted_r)
     rh_pred = tv.rh_pure_rotation(sig_w)
     R_.check("P3 pure rotation: R_H = eq-rh-rot, parallax below 1 px",
              abs(pr["rh"] - rh_pred) <= 0.02 and pr["parallax"] < 1.0,

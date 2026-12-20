@@ -2,6 +2,34 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-20 owner's ruling and the replacement checks
+
+- Ruling (decisions.json): C1, C2, T3 and T3c retired and replaced by C1r, C2r, T3r and T3cr, registered after the
+  ruling, written in the docstring before their first run, on held-out frames (KITTI reference frames + 25, EuRoC
+  reference frames - 50; EuRoC references are at least 112 frames apart, so no held-out pair overlaps an old one).
+  P2 is a finding about OpenCV 4.10: `findEssentialMat` ignores `cv2.setRNGSeed` (smoke run 2 entry).
+- Smoke run (2026-12-20, 3 + 3 reference frames, no warnings): every old check as before (T3b failed again on 3 bins,
+  the smoke-size effect of the smoke run 3 entry). T3cr passed (2 of 3 trusted pairs kept by the depth-ratio filter);
+  C1r, C2r and T3r failed. C1r: KITTI course minus OpenCV -0.022 deg and -0.25 deg (course better), EuRoC +0.256 deg
+  and +1.43 deg over 2 pairs, the course worse there, as cause (2) of smoke run 2 predicts (the course's eight-match
+  samples keep fewer inliers on wide-angle EuRoC matches). C2r: the EuRoC cells hold one pair each with a baseline of
+  0.15 m or more, whose interval is a point (3.51 deg at gap 32). T3r: 133 points in 3 bins, as small as T3b's smoke.
+  The smoke has too few pairs to decide these; the full run does, and no check was changed.
+- Full run (2026-12-20, 10.4 min, no warnings): every old check gave exactly its earlier result (C1, C2, T3, T3c, P2
+  fail; the rest pass). New checks: C2r passed (every cell's interval reaches below its limit). C1r, T3r and T3cr
+  failed and stay open:
+  - C1r: KITTI course minus OpenCV -0.019 deg (95 % to -0.004) and -0.17 deg (to -0.02) over 99 pairs, the course
+    better; EuRoC +0.005 deg (95 % to +0.119) and +0.06 deg (to +0.54) over 35 pairs. The EuRoC direction is inside
+    C1's 1 deg margin, the rotation interval reaches past its 0.05 deg: 35 pairs cannot show the course within 0.05 deg
+    of OpenCV on EuRoC. Not tested further.
+  - T3r: ratios 2.09, 0.96, 1.23, 1.30, 1.35, 1.02, 0.84 in 7 bins (1367 points), slope 0.87; only the bin of the
+    smallest predicted sigma is outside [0.67, 1.5]. Untested hypothesis: there the predicted sigma is a few
+    centimetres, the size of the Velodyne's own range noise, which the band does not contain (rule 2 of "Before
+    writing a check"). Not tested, so not a cause.
+  - T3cr: ratios 2.40, 1.50, 1.53, 1.39, 1.25, 0.89, 0.64 (961 points, 9 of 19 trusted pairs kept by the filter),
+    slope 0.76. The filter removed half the trusted pairs and the near bins still sit 1.4 to 2.4 times above the
+    prediction. Not tested further.
+
 ## 2026-12-17 full run 3: C1, C2, T3, T3c and P2 failed (open; the checks stand as written)
 
 - C1 measured 0.124 deg and 0.59 deg over 96 KITTI pairs, 0.324 deg and 1.80 deg over 35 EuRoC pairs (limits
