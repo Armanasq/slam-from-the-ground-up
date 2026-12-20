@@ -40,7 +40,21 @@ Criteria, written before the first run of this script (2026-12-17). Independent 
      is at most 4 times the median ATE of ORB-SLAM3 stereo-inertial (5 runs, same alignment) on V2_01 and V2_02.
      The factor: Geneva et al. 2020 Table II puts open stereo VIO without loop closure at 1.4 to 3.4 times
      ORB-SLAM3's numbers on these two sequences (OpenVINS) and up to 12 times (S-MSCKF)
-Smoke: V2_01's first 600 frames (30 s) and the ORB-SLAM3 smoke run, simulations of 15 s, the same 16 NEES runs.
+Registered after the owner's ruling of 2026-12-20 (I2, W1 and M3 retired; derivations at the code):
+  I2r a constant-velocity flight with no rotation and t_BC = 0, its truth written in closed form (no integration):
+      the smallest singular value of the column-scaled alignment system is at most the float-rounding bound
+      ||E||_F + max(m, n) eps sigma_max, E bounded entry by entry from the operations that built it
+  W1r 16 simulated flights on seeds 500 to 515 (W1 used seed 7): the 95 % t-interval of the paired difference
+      window RMSE minus MSCKF RMSE lies below zero
+  M3r milestone M3 with the reference protocol changed by the owner: ORB-SLAM3 stereo-inertial with loop closing off
+      (loopClosing: 0, run_orbslam3.py --mode si_noloop), at least 10 runs; the window's ATE over the median of those
+      runs, with the median's distribution-free 95 % interval, must have its upper end at most 4 (the factor and its
+      derivation unchanged); no run may report a loop or a merge; only runs that started with the 1-minute load below
+      the core count count. Not judged in this pass: the window's ATE waits for the slamkit IMU hold fix (ledger.md),
+      so the script records the reference runs and the status, and no M3r check
+  W1r's result, like every simulated estimator result here, predates that fix
+Smoke: V2_01's first 600 frames (30 s) and the ORB-SLAM3 smoke runs, simulations of 15 s, the same 16 NEES runs, the
+same 16 W1r seeds and the same number of ORB-SLAM3 runs for M3r.
 Run: python chapters/20-visual-inertial/run_orbslam3.py --mode si --runs 5 (once), then this script [--smoke].
 """
 import json
@@ -56,7 +70,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np
 import cv2
 from scipy.linalg import subspace_angles
-from scipy.stats import chi2
+from scipy.stats import binom, chi2, t as student_t
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
@@ -73,6 +87,7 @@ N_MC = 16
 REC_T = 3.0 if SMOKE else 5.0
 N_INIT = 21                          # keyframes in an initialisation window: 2 s at 10 Hz
 FACTOR = 4.0
+M3R_JUDGE = False                    # M3r's verdict waits for the slamkit IMU hold fix (ledger.md, 2026-12-20)
 P0_SD = np.r_[np.full(3, 1e-3), np.full(3, 1e-3), np.full(3, 1e-2), np.full(3, 1e-3), np.full(3, 1e-2)]
 # first-keyframe prior on EuRoC. sigma_ba was 0.1 in the first smoke run, which diverged (ledger.md, entry L1/M3): at
 # the stationary start tilt and accelerometer bias are one direction, and a loose b_a prior lets it run away
@@ -159,6 +174,20 @@ def job_simcmp(_):
     out["win_err"] = [float(np.linalg.norm(x.p - sim.p[k])) for x, k in zip(xw, ks)]
     out["msckf_err"] = [float(np.linalg.norm(x.p - sim.p[k])) for x, k in zip(xm, ks)]
     return out
+
+
+W1R_SEEDS = list(range(500, 516))
+
+
+def job_w1r(seed):
+    """W1r: the window and the FEJ MSCKF on one held-out simulated flight, both started at the truth."""
+    sim = vio.simulate(SIM_T, seed=seed)
+    fr, ks = sim_frames(sim), np.array([f[0] for f in sim.frames])
+    imu, x0 = (sim.t, sim.gyro, sim.acc), vio.sim_state(sim, 0)
+    _, xw = vio.run_window(fr, sim.cam, x0, imu=imu)
+    _, xm, _, _ = vio.run_msckf(fr, sim.cam, x0, np.diag(P0_SD**2), imu, fej=True)
+    return (float(np.sqrt(np.mean([np.sum((x.p - sim.p[k]) ** 2) for x, k in zip(xw, ks)]))),
+            float(np.sqrt(np.mean([np.sum((x.p - sim.p[k]) ** 2) for x, k in zip(xm, ks)]))))
 
 
 def job_siminit(_):
@@ -272,13 +301,14 @@ a_mc = POOL.map_async(job_mc, range(N_MC))
 a_obs = POOL.apply_async(job_obs, (0,))
 a_cmp = POOL.apply_async(job_simcmp, (0,))
 a_init = POOL.apply_async(job_siminit, (0,))
+a_w1r = POOL.map_async(job_w1r, W1R_SEEDS)
 FE = dict(zip(SEQS, POOL.map(job_frontend, SEQS)))
 print(f"front end done, {time.time() - t_start:.0f} s")
 EST = POOL.map(job_estimator, [(s, k, FE[s]) for s in SEQS for k in ("tight", "msckf", "vision")] +
                [(SEQS[-1], k, FE[SEQS[-1]]) for k in ("tight20", "tight_gtba")])
 EST = {(e["seq"], e["kind"]): e for e in EST}
 print(f"estimators done, {time.time() - t_start:.0f} s")
-MC, OBS, CMP, SINIT = a_mc.get(), a_obs.get(), a_cmp.get(), a_init.get()
+MC, OBS, CMP, SINIT, W1R = a_mc.get(), a_obs.get(), a_cmp.get(), a_init.get(), np.array(a_w1r.get())
 POOL.close()
 
 R = Results(__file__)
@@ -316,6 +346,46 @@ R["i2_s_fig8_noisy"] = f"{SINIT[('figure8', True)]['s']:.3f}"
 R["i2_acc_const_mm"] = f"{SINIT[('const', False)]['acc_rms'] * 1000:.1f}"
 R["i2_acc_fig8"] = f"{SINIT[('figure8', False)]['acc_rms']:.2f}"
 R["i2_sv_const_nolever"] = f"{SINIT[('const', False)]['sv_nolever']:.0e}"
+
+# ---- I2r (registered after the owner's ruling of 2026-12-20) ----
+# I2 was retired: its "constant velocity" simulation held a 5 cm lever arm and rotation, and Euler-integrated truth
+# with 1.2 mm/s^2 of acceleration (ledger.md), each of which carries scale information. Claim: with exactly zero
+# acceleration, no rotation and t_BC = 0 the alignment system (eq-align) is singular, so its smallest singular value
+# is rounding. Data: N_INIT keyframes 0.1 s apart, R_B = I, camera positions p0 + v t in closed form, 20 IMU samples
+# per interval of the constant specific force -g (for which the preintegration sum is exact in real arithmetic).
+# Bound (Weyl): sigma_min(A + E) <= sigma_min(A) + ||E||_2 = ||E||_2 <= ||E||_F, plus the SVD's backward error
+# max(m, n) eps sigma_max. E per column of the column-scaled system: velocity columns hold +-1 and -T with T a sum of
+# 20 steps (relative error <= 20 eps); gravity columns hold B T^2 / 2 and B T (<= (2 * 20 + 8) eps); the scale column
+# holds pc_j - pc_i, each pc rounded twice, so its error is at most 4 eps max|pc| per entry against a column norm of
+# sqrt(N - 1) |v| T. Rule 8: the same system with a 0.5 m/s^2 sinusoidal acceleration along x must exceed the bound.
+def i2r_system(acc_amp):
+    N, n_s, dt = N_INIT, 20, 0.005
+    T = n_s * dt
+    tk = np.arange(N) * T
+    v, p0, w = np.array([0.4, 0.3, 0.0]), np.array([-2.0, -1.0, 0.0]), 2 * np.pi / 1.5
+    ex_ = np.array([1.0, 0.0, 0.0])
+    pc = p0 + np.outer(tk, v) + np.outer(-acc_amp / w**2 * np.sin(w * tk), ex_)
+    ts = np.arange(N * n_s) * dt
+    f = np.tile(-vio.GW, (len(ts), 1)) + np.outer(acc_amp * np.sin(w * ts), ex_)
+    pims = [pre.preintegrate(np.zeros((n_s, 3)), f[i * n_s:(i + 1) * n_s], dt, np.zeros(3), np.zeros(3))
+            for i in range(N - 1)]
+    al = vio.align(np.tile(np.eye(3), (N, 1, 1)), pc, pims, np.zeros(3))
+    eps = np.finfo(float).eps
+    g_v, g_g = n_s * eps, (2 * n_s + 8) * eps
+    g_s = np.sqrt(3) * 4 * eps * np.abs(pc).max() / (np.linalg.norm(v) * T)
+    m, ncol = 6 * (N - 1), len(al["sv"])
+    bound = np.sqrt(3 * N * g_v**2 + 2 * g_g**2 + g_s**2) + max(m, ncol) * eps * al["sv"][0]
+    return al, bound
+
+
+al_cv, bound_i2 = i2r_system(0.0)
+al_acc, _ = i2r_system(0.5)
+assert al_acc["sv"][-1] > bound_i2, "I2r self-test: an accelerating flight must exceed the rounding bound"
+R.check("I2r zero acceleration, no rotation, no lever arm: alignment singular to rounding "
+        "(registered after the owner's ruling of 2026-12-20)", al_cv["sv"][-1] <= bound_i2,
+        f"smallest singular value {al_cv['sv'][-1]:.1e}, rounding bound {bound_i2:.1e}; with 0.5 m/s^2 "
+        f"{al_acc['sv'][-1]:.1e}")
+R["i2r_sv"], R["i2r_bound"], R["i2r_sv_acc"] = f"{al_cv['sv'][-1]:.0e}", f"{bound_i2:.0e}", f"{al_acc['sv'][-1]:.0e}"
 
 # ---- O1 to O3 ----
 for name in ("truth", "std", "fej"):
@@ -360,6 +430,31 @@ R["w_win_mm"], R["w_msckf_mm"] = f"{CMP['win_rmse'] * 1000:.1f}", f"{CMP['msckf_
 R["w_win20_mm"] = f"{CMP['win20_rmse'] * 1000:.1f}"     # (post hoc) diagnostic after W1 failed in the smoke run
 R["w_win_ms"] = f"{1000 * CMP['win_s'] / CMP['n_kf']:.0f}"
 R["w_msckf_ms"] = f"{1000 * CMP['msckf_s'] / CMP['n_kf']:.0f}"
+
+# ---- W1r (registered after the owner's ruling of 2026-12-20) ----
+# W1 was retired: one seed cannot separate 39 from 32 mm. Claim: on the same simulated flight the window's position
+# RMSE is below the FEJ MSCKF's. Data: seeds 500 to 515 (W1 used 7, the NEES runs 100 to 115), declared before the
+# run. Statistic: the paired difference d = window - MSCKF per seed; pass if the two-sided 95 % t-interval of its mean
+# (15 degrees of freedom) lies wholly below zero. Answerability: W1's one seed gave |d| = 7 mm, which 16 seeds resolve
+# if the standard deviation of d is below 7 sqrt(16) / t(0.975, 15) = 13 mm; an interval across zero fails the check.
+# Rule 8: the interval code on 16 draws of N(-5, 2) mm must pass and on N(+5, 2) mm must fail (asserted).
+def w1r_ci(d):
+    h = student_t.ppf(0.975, len(d) - 1) * np.std(d, ddof=1) / np.sqrt(len(d))
+    return np.mean(d) - h, np.mean(d) + h
+
+
+_rw = np.random.default_rng(20261220)
+assert w1r_ci(_rw.normal(-5e-3, 2e-3, 16))[1] < 0, "W1r self-test: a clear improvement must pass"
+assert not w1r_ci(_rw.normal(5e-3, 2e-3, 16))[1] < 0, "W1r self-test: a clear loss must fail"
+d_w1 = W1R[:, 0] - W1R[:, 1]
+lo_w1, hi_w1 = w1r_ci(d_w1)
+R.check("W1r window below MSCKF, paired over 16 held-out seeds (registered after the owner's ruling of 2026-12-20)",
+        hi_w1 < 0, f"mean window - MSCKF {1000 * d_w1.mean():+.1f} mm, 95 % interval [{1000 * lo_w1:+.1f}, "
+        f"{1000 * hi_w1:+.1f}] mm; window {1000 * np.median(W1R[:, 0]):.1f} mm, MSCKF {1000 * np.median(W1R[:, 1]):.1f} "
+        f"mm (medians); window lower on {(d_w1 < 0).sum()} of {len(d_w1)} seeds")
+R["w1r_d_mm"], R["w1r_lo_mm"], R["w1r_hi_mm"] = f"{1000 * d_w1.mean():+.1f}", f"{1000 * lo_w1:+.1f}", f"{1000 * hi_w1:+.1f}"
+R["w1r_win_mm"], R["w1r_msckf_mm"] = f"{1000 * np.median(W1R[:, 0]):.1f}", f"{1000 * np.median(W1R[:, 1]):.1f}"
+R["w1r_nbetter"], R["w1r_n"] = int((d_w1 < 0).sum()), len(d_w1)
 
 # ---- E1, E2, I3 ----
 ro = FE["V2_01_easy"]["row_offset"]
@@ -407,6 +502,9 @@ def datasets_assoc(tg, t):
     return ev.associate(tg, t, 0.01)
 
 
+# M3r rule 8: the median interval on a hand value, P(Bin(12, 1/2) <= 2) = (1 + 12 + 66) / 4096, so for 12 runs it is
+# (x_(3), x_(10)) with coverage 1 - 2 * 79 / 4096 = 0.961
+assert abs(binom.cdf(2, 12, 0.5) - 79 / 4096) < 1e-12 and binom.cdf(3, 12, 0.5) > 0.025, "M3r self-test: binomial interval"
 SC = {}
 for s in SEQS:
     k = s[:5].replace("_", "").lower()
@@ -466,6 +564,60 @@ for s in SEQS:
     R.check(f"M3 {s} window within {FACTOR:.0f}x ORB-SLAM3 stereo-inertial", ratio <= FACTOR,
             f"{SC[(s, 'tight')]['ate'] * 1000:.1f} mm against {np.median(orb_ate) * 1000:.1f} mm, ratio {ratio:.2f}")
     R[f"{k}_m3_ratio"] = f"{ratio:.2f}"
+    # ---- M3r (registered after the owner's ruling of 2026-12-20) ----
+    # M3 was retired: ORB-SLAM3 closed a loop on V2_02 in every run, the window cannot, and 5 runs put the ratio
+    # anywhere in 2.8 to 6.1. The milestone and its factor 4 are the owner's and stay; the owner changed the reference
+    # protocol (loop closing off, run_orbslam3.py --mode si_noloop) and the run count (at least 10; 12 were started).
+    # The window's run is the one M3 scored (deterministic, not new data); the new data are the ORB-SLAM3 runs.
+    # Interval: for the median of n runs, the order statistics (x_(r), x_(n+1-r)) with the largest r such that
+    # P(Bin(n, 1/2) <= r - 1) <= 0.025 cover it with probability >= 95 % (no distribution assumed). Pass if, with at
+    # least 10 runs that exited 0 and no loop or merge in any log (premise), window ATE / x_(r) <= 4.
+    # Validity (added on 2026-12-20, before any valid run existed): a run counts only
+    # if meta.json records the load before it started and that load was below the core count (rule 9; the example
+    # paces itself to real time). With fewer than 10 valid runs M3r is not measured: no check is recorded.
+    nl, nloop, n_invalid = [], 0, 0
+    for d in sorted((EXTRA / "ch20_noloop" / ("smoke" if SMOKE else "") / s).glob("run_*")):
+        if not (d / "meta.json").exists():                   # unfinished or still waiting for a quiet machine
+            continue
+        meta = json.loads((d / "meta.json").read_text())
+        if meta["exit"] != 0:
+            continue
+        if "load_before" not in meta or meta["load_before"][0] >= os.cpu_count():
+            n_invalid += 1
+            continue
+        log = (d / "log.txt").read_text(errors="replace")
+        nloop += log.count("Loop detected") + log.count("Merge detected")
+        te, Te = repro.read_orbslam3_euroc(d / "f_traj.txt")
+        nl.append(score(s, te, Te)["ate"])
+    nl = np.sort(nl)
+    n_nl = len(nl)
+    r_nl = max([r for r in range(1, n_nl // 2 + 1) if binom.cdf(r - 1, n_nl, 0.5) <= 0.025], default=0)
+    win_ate = SC[(s, "tight")]["ate"]
+    if r_nl:
+        hi_r, lo_r = win_ate / nl[r_nl - 1], win_ate / nl[n_nl - r_nl]
+        cover = 1 - 2 * binom.cdf(r_nl - 1, n_nl, 0.5)
+    else:
+        hi_r = lo_r = cover = np.nan
+    ok_m3r = n_nl >= 10 and nloop == 0 and r_nl > 0 and hi_r <= FACTOR
+    R[f"{k}_m3r_invalid"] = n_invalid
+    # Not judged in this pass (2026-12-20): slamkit's IMU integration holds each gyro sample forward
+    # (a 2.48 ms lag; ledger.md), which moves the window's ATE; M3r is judged after that fix, on the same design.
+    if not M3R_JUDGE or n_nl < 10:
+        R[f"{k}_m3r_status"] = ("not yet measured: slamkit IMU hold fix pending (ledger)" if not M3R_JUDGE else
+                                f"not yet measured: {n_nl} runs on a quiet machine, 10 needed")
+        print(f"M3r {s}: {R.values[f'{k}_m3r_status']} ({n_nl} valid runs, {n_invalid} started under load)")
+    else:
+      R[f"{k}_m3r_status"] = "measured"
+      R.check(f"M3r {s} window within {FACTOR:.0f}x ORB-SLAM3 stereo-inertial without loop closing, "
+            f"95 % interval (registered after the owner's ruling of 2026-12-20)", ok_m3r,
+            f"{win_ate * 1000:.1f} mm against median {np.median(nl) * 1000 if n_nl else np.nan:.1f} mm of {n_nl} runs; ratio "
+            f"{win_ate / np.median(nl) if n_nl else np.nan:.2f}, interval [{lo_r:.2f}, {hi_r:.2f}] "
+            f"(coverage {cover:.3f}); loops or merges in logs: {nloop}")
+    R[f"{k}_m3r_orb_mm"] = f"{np.median(nl) * 1000:.1f}" if n_nl else "nan"
+    R[f"{k}_m3r_runs_mm"] = ", ".join(f"{a * 1000:.1f}" for a in nl)
+    R[f"{k}_m3r_n"], R[f"{k}_m3r_loops"] = n_nl, nloop
+    R[f"{k}_m3r_ratio"] = f"{win_ate / np.median(nl):.2f}" if n_nl else "nan"
+    R[f"{k}_m3r_lo"], R[f"{k}_m3r_hi"], R[f"{k}_m3r_cover"] = f"{lo_r:.2f}", f"{hi_r:.2f}", f"{cover:.3f}"
     R[f"{k}_msckf_ratio"] = f"{SC[(s, 'msckf')]['ate'] / np.median(orb_ate):.2f}"
     tg, _, raw = GT[s]                             # (post hoc) final accelerometer bias against EuRoC's estimate
     te, xe = EST[(s, "tight")]["t"], EST[(s, "tight")]["x"]

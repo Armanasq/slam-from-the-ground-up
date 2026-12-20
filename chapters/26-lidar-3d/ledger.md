@@ -3,7 +3,7 @@
 Entries D1 to D3 are from development, before `validate.py` was first run. L1 is from the first smoke run, K1 from the full run. No git
 commits were made for this chapter.
 
-## K1 The devkit's rotational mean differs from slamkit's by 1.6e-4 relative (full run, open)
+## K1 The devkit's rotational mean differs from slamkit's by 1.6e-4 relative (full run, finding)
 
 What failed: K1, bound 1e-4 relative, written before the run (the same bound chapter 02 uses). Full run: 3283
 segments in both, translational means 4.9e-6 apart, rotational means 1.6e-4 apart. The smoke run (frames 0 to 1199)
@@ -24,7 +24,8 @@ So the two programs compute the same metric and disagree on which frame ends fou
 own definition; the double-precision one is the one slamkit keeps. The bound of 1e-4 did not allow for a segment
 boundary flipping, and a single flip on a sequence with small rotational errors is enough to exceed it.
 
-Status: open. K1 stays FAIL in results.json. The same bound in chapter 02 (S3) can fail the same way on other
+Status: finding, by the owner's ruling of 2026-12-20 (`decisions.json`): the float path length is a property of the
+devkit, not a fault of slamkit's metric. K1 stays FAIL in results.json. The same bound in chapter 02 (S3) can fail the same way on other
 trajectories; reported, not changed here.
 
 ## L1 Penalty entry: an answerability rule that ignored the reference's own error (smoke run, open)

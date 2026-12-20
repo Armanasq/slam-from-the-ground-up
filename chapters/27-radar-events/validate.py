@@ -21,6 +21,9 @@ Criteria, written before the first run (2026-12-17):
      variation of a piecewise-linear path cannot grow when samples are dropped)
   E4 (consistency) the interactive figure's formula, floor(|dL| / C) with dL stored to 1e-3, gives the generator's
      count for its frame pair within 1 % at every C on its grid
+Registered after the owner's ruling of 2026-12-20 (R2 retired; derivation at the code):
+  R2r on frames 3 + 5 n of KITTI 00 with noise seeds [k, 20261220]: median |v_rs - v_gt| at most the 99th percentile
+      of 2000 Monte Carlo medians drawn from each frame's eq-doppler-cov covariance
 Added after the smoke run failed (labelled post hoc in the output, see ledger.md):
   P3 the R3 statistic on the same scans with the injected movers and ghosts left out
 Run: python chapters/27-radar-events/validate.py [--smoke]
@@ -138,6 +141,53 @@ if ex_sel.any():
     R["ex_frames"] = int(ex_sel.sum())
     R["ex_err_rs_med_ms"] = f"{np.median(e_rs[ex_sel]):.6f}"
     R["ex_err_ls_med_ms"] = f"{np.median(e_ls[ex_sel]):.6f}"
+
+# ---- R2r (registered after the owner's ruling of 2026-12-20) ----
+# R2 was retired: its 0.05 m/s bound was a guess below the 0.068 m/s vertical floor the returns' geometry allows.
+# Claim: the RANSAC velocity is as accurate as the scan geometry allows. Bound, derived from eq-doppler-cov: for each
+# frame, P_k = doppler_cov on that frame's consensus set is the first-order covariance of its error. The statistic is
+# the median over frames of |v_rs - v_gt|; under the model it is the median of one draw from N(0, P_k) per frame, so
+# NB2 = 2000 seeded Monte Carlo replicas of that median give its distribution, and the check passes if the measured
+# median is at most the replicas' 99th percentile (one-sided: a 1 % false-failure rate if the model holds). Held-out
+# data, declared before the run: frames 3 + 5 n of KITTI 00 (R2 used multiples of 5; smoke and full run alike, since
+# with 45 frames the median cannot resolve a factor 1.5, ledger.md) and noise seeds [k, 20261220], which no earlier run drew. The same simulation (movers and ghosts included),
+# filter, RANSAC gate and iterations as R2. Rule 8: the statistic on errors drawn from the model itself must pass, and
+# on those errors scaled by 1.5 must fail (asserted). The model leaves out what R3 found (slow movers inside the gate,
+# the errors-in-variables bias), so R2r can fail for those reasons; it is not adjusted for them.
+NB2 = 2000
+fr2 = np.arange(3, len(T) - 1, 5)                  # the same in the smoke run: frames are samples of the statistic
+e2, P2 = [], []
+for k in fr2:
+    v_gt, _ = ex.body_rates(TV, t, k)
+    P = datasets.kitti_velodyne(int(k))[:, :3].astype(float)
+    rr = np.linalg.norm(P, axis=1)
+    Pf = P[(np.abs(np.arctan2(P[:, 1], P[:, 0])) < cfg["fov_az"]) & (np.abs(np.arcsin(P[:, 2] / rr)) < cfg["fov_el"])
+           & (rr > cfg["r_min"]) & (rr < cfg["r_max"])]
+    rng = np.random.default_rng([int(k), 20261220])
+    s2 = ex.radar_scan(Pf, v_gt, rng)
+    v2r, in2 = ex.doppler_ransac(ex.unit_rays(s2["az"], s2["el"]), s2["vr"], 0.5, 100, rng)
+    e2.append(np.linalg.norm(v2r - v_gt))
+    P2.append(ex.doppler_cov(s2["az"][in2], s2["el"][in2], v2r))
+e2, P2 = np.array(e2), np.array(P2)
+L2 = np.linalg.cholesky(P2)
+g2 = np.random.default_rng(20261220)
+
+
+def model_errors():
+    return np.linalg.norm(np.einsum("kij,kj->ki", L2, g2.normal(size=(len(P2), 3))), axis=1)
+
+
+med_mc = np.array([np.median(model_errors()) for _ in range(NB2)])
+p99 = float(np.percentile(med_mc, 99))
+_ok = model_errors()
+assert np.median(_ok) <= p99, "R2r self-test: errors drawn from the model must pass"
+assert np.median(1.5 * _ok) > p99, "R2r self-test: errors 1.5 times the model must fail"
+R.check("R2r Doppler velocity error within the geometric floor of eq-doppler-cov, held-out frames and seeds "
+        "(registered after the owner's ruling of 2026-12-20)", np.median(e2) <= p99,
+        f"median error {np.median(e2):.4f} m/s over {len(e2)} frames; model median {np.median(med_mc):.4f} m/s, "
+        f"99th percentile {p99:.4f} m/s")
+R["r2r_med_ms"], R["r2r_model_ms"], R["r2r_p99_ms"] = f"{np.median(e2):.4f}", f"{np.median(med_mc):.4f}", f"{p99:.4f}"
+R["r2r_frames"], R["r2r_ratio"] = len(e2), f"{np.median(e2) / np.median(med_mc):.2f}"
 
 # ---- yaw rate from a single radar ----
 A = np.column_stack([W[:, 2], V[:, 0]])

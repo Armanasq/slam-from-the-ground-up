@@ -34,3 +34,27 @@ test had found each cause. No check or threshold was changed.
   criteria.
 - Cost: about 40 minutes. Detectable before the run: R2 yes, by evaluating eq-doppler-cov on the scan geometry; R3 in
   part, by asking what a 0.5 m/s gate lets through.
+
+## 2026-12-20 Owner's ruling: R2 retired and replaced by R2r; R3 stays open
+
+The owner ruled on 2026-12-20 (`decisions.json`): R2 could not pass as written and is retired; R3 (slow movers pass
+the RANSAC gate) is a limit of the method and stays open.
+
+R2r, written in `validate.py` before its first run: on held-out frames 3 + 5n of KITTI 00 and noise seeds
+[k, 20261220], the median |v_rs - v_gt| must be at most the 99th percentile of 2000 Monte Carlo medians drawn from each
+frame's eq-doppler-cov covariance. Rule-8 self-tests: errors drawn from the model pass, the same scaled by 1.5 fail.
+
+- First smoke run: stopped on the rule-8 assert (1.5 x the model passed). Test (scratch script, model errors at the
+  chapter's median standard deviations): with 45 frames the 99th percentile of the median is 1.41 x its centre, and a
+  1.5 x control passes 32 % of the time; with 907 frames, 1.07 x and never. Cause: the smoke had cut the frames, which
+  are the samples of the statistic. Fix before any R2r result: R2r uses the same 908 frames in smoke and full run. No
+  bound changed.
+- Second smoke run and full run (identical): median 0.0607 m/s over 908 frames, model median 0.0544 m/s, 99th
+  percentile 0.0587 m/s. R2r FAIL.
+- Test that found the cause (scratch script, every 4th R2r frame, same seeds; 227 frames): measured over model median
+  1.10 with the chapter's simulation and 1.11 with movers and ghosts off, so not the movers alone. With movers off and
+  the mean error removed, 0.0491 against 0.0490 (1.004): the excess without movers is the mean error, -0.025 m/s
+  vertical, the errors-in-variables bias already recorded under R3. With movers on and the mean removed, 1.063, and
+  the vertical standard deviation 0.096 against 0.075 m/s predicted: the slow movers of R3.
+- Status: R2r open. The bound is right for the first-order model; the model omits the errors-in-variables bias and
+  the movers inside the gate, as its docstring said before the run. Nothing was adjusted after the result.

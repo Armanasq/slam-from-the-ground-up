@@ -6,7 +6,16 @@ description: "Initialisation, sliding-window VIO, the MSCKF and observability on
 # Visual-inertial estimation (milestone M3) {#sec-visual-inertial}
 
 ::: {.callout-warning appearance="simple"}
-Checks: {{< var ch20.status >}}. See the lab section and LEDGER.md.
+## Open checks in this chapter
+
+Checks: {{< var ch20.status >}}. On 20 December 2026 the owner retired I2, W1 and M3, which could not pass as written,
+and replacements were registered after that ruling. I2r passes: with no acceleration, no rotation and no lever arm the
+alignment is singular to rounding. W1r compares the window with the MSCKF over 16 new seeds and could not show the
+window lower: the mean difference is {{< var ch20.w1r_d_mm >}} mm with a 95 % interval of
+[{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm. M3r, the milestone against ORB-SLAM3 with loop closing
+off over at least ten runs on a quiet machine, is not yet measured: a 2.5 ms lag in how `slamkit` integrates each gyro
+sample was found after these runs, and every estimator number in this chapter, W1r's included, predates its fix
+(`ledger.md`). M3 stays open until then.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -323,7 +332,7 @@ image. On the same simulated figure eight ({{< var ch20.sim_s >}} s), both start
 by how much?
 :::
 
-Check W1 predicted the window. On the {{< var ch20.sim_s >}} s simulation the window's position RMSE is
+Check W1, retired by the owner on 20 December 2026, predicted the window. On the {{< var ch20.sim_s >}} s simulation the window's position RMSE is
 {{< var ch20.w_win_mm >}} mm and the MSCKF's {{< var ch20.w_msckf_mm >}} mm, so W1 fails. Ten LM iterations instead
 of four leave the window where it was (ledger entry W1, smoke run), so the solve has converged; a 20-keyframe
 window brings it to {{< var ch20.w_win20_mm >}} mm, below the filter (a post hoc value). A 1 s window with a prior
@@ -332,7 +341,13 @@ order is the other way round on both flights: the window's ATE is {{< var ch20.v
 {{< var ch20.v202_tight_mm >}} mm, the MSCKF's {{< var ch20.v201_msckf_mm >}} and {{< var ch20.v202_msckf_mm >}} mm
 (@tbl-vio-euroc). The simulation has perfect data association and Gaussian pixel noise, and EuRoC does not. A
 likely reason, not tested here, is that the window's Huber kernel and repeated relinearisation absorb KLT outliers
-that the filter's single update per track, gated at 95 %, lets through. In this Python the window costs {{< var ch20.w_win_ms >}} ms per keyframe against
+that the filter's single update per track, gated at 95 %, lets through. One seed cannot separate two numbers this close, which is why the owner retired W1. Its replacement W1r flies 16
+new seeds and compares the paired difference: the window minus the MSCKF averages {{< var ch20.w1r_d_mm >}} mm, the
+window is lower on {{< var ch20.w1r_nbetter >}} of {{< var ch20.w1r_n >}} seeds, and the 95 % interval
+[{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm reaches above zero, so W1r fails: the window is not shown
+to be lower. On the 15 s flights of the smoke run the mean was 0.1 mm with a spread of 10.5 mm across seeds; at both lengths the
+difference stays inside the seed-to-seed scatter. W1r predates the fix of the IMU
+lag described in `ledger.md`. In this Python the window costs {{< var ch20.w_win_ms >}} ms per keyframe against
 {{< var ch20.w_msckf_ms >}} ms for the filter.
 
 ## Observability: four directions, and what linearisation does to them {#sec-vio-obs}
@@ -444,6 +459,15 @@ cause of the remainder is not found; the ledger entry is open. The weak link the
 the stereo-only window alone reaches {{< var ch20.v202_vision_mm >}} mm on V2_02 with an RMS tilt of
 {{< var ch20.v202_vision_tilt_deg >}}°, and the loosely coupled filter, which trusts those poses, does no better.
 
+The reference itself was the wrong protocol. ORB-SLAM3 closed a loop on V2_02 in every run, which this window
+cannot do, and five runs put the ratio anywhere between 2.8 and 6.1. On 20 December 2026 the owner retired M3, kept
+the factor 4, and changed the reference to ORB-SLAM3 stereo-inertial with loop closing off, at least ten runs
+(M3r). The window's ATE over the median of those runs must have its 95 % interval, from the runs' order statistics,
+at most 4. The runs must also start on a quiet machine: the example paces itself to real time, so under load its
+mapping falls behind, and the first no-loop runs, made at loads of 176 to 365 on 32 cores, were set aside. M3r is
+{{< var ch20.v202_m3r_status >}}: a 2.5 ms lag in `slamkit`'s IMU integration was found after this chapter's runs.
+It moves the window's ATE on part of V2_02 from 59 to 25 mm, and the milestone is judged after the fix.
+
 The MSCKF on the same tracks is at {{< var ch20.v201_msckf_ratio >}} and {{< var ch20.v202_msckf_ratio >}} times
 ORB-SLAM3. With yaw-only alignment, the 4-dof gauge of @sec-vio-obs, the window's ATE becomes
 {{< var ch20.v201_tight_yaw_mm >}} and {{< var ch20.v202_tight_yaw_mm >}} mm; the SE(3) alignment hides an RMS tilt
@@ -472,7 +496,8 @@ docstring and in `ledger.md` as entries D1 to D4.
 | S2 | window started at the noise-free truth | same | $10^{-6}$ m | {{< var ch20.s2_max >}} m, pass |
 | H1 | @sec-vio-hand through `align` | hand calculation | $10^{-9}$ | pass |
 | I1 | free-scale alignment, noise-free figure eight | exact truth | $10^{-6}$ | {{< var ch20.i1_s_err >}}, pass |
-| I2 | smallest singular value, constant velocity over figure eight | Handbook Table 11.1 | ratio $\le 10^{-6}$ | {{< var ch20.i2_ratio >}}, fail |
+| I2 | smallest singular value, constant velocity over figure eight | Handbook Table 11.1 | ratio $\le 10^{-6}$ | {{< var ch20.i2_ratio >}}, fail; retired by the owner, replaced by I2r |
+| I2r | the same with no acceleration, rotation or lever arm, truth in closed form (registered after the owner's ruling of 2026-12-20) | exact singularity; float rounding | {{< var ch20.i2r_bound >}} | {{< var ch20.i2r_sv >}}, pass |
 | I3 | gyro bias from vision, first 2 s | EuRoC ground-truth bias | 5 mrad/s | {{< var ch20.i3_v201_maxdiff >}} and {{< var ch20.i3_v202_maxdiff >}} mrad/s, pass |
 | F1 | scale error, least against most acceleration | @eq-scale-hand | ratio $\ge 2$ | {{< var ch20.f1_ratio >}}, pass (smoke: fail) |
 | O1 | null space at the true states | Huang et al. eq. 21 | 4 below $10^{-12}$, $10^{-6}$ rad | pass |
@@ -480,19 +505,25 @@ docstring and in `ledger.md` as entries D1 to D4.
 | O3 | FEJ Jacobians | analytic basis | 4, $10^{-6}$ rad | pass |
 | N1 | FEJ mean NEES at the last frame | $\chi^2$, 6 dof | 99 % band | {{< var ch20.n_fej >}}, pass |
 | N2 | standard against FEJ | prediction from O2 | half the half-width | pass |
-| W1 | window against MSCKF, simulation | prediction | window lower | fail |
+| W1 | window against MSCKF, simulation | prediction | window lower | fail; retired by the owner, replaced by W1r |
+| W1r | the same, 16 new seeds, paired (registered after the owner's ruling of 2026-12-20) | prediction | 95 % interval below zero | [{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm, fail |
 | E1 | row offset | chapter 10 | 0.05 px | pass |
 | E2 | IMU samples per keyframe interval | timestamps | 2.5 ms | pass |
 | R1 | ORB-SLAM3 median ATE | chapter 35's ten runs | inside their range | pass |
 | A1 | reference floor against M3 bound | chapter 02, chapter 22 | a third | pass |
 | L1 | window against loose EKF | prediction | window lower | pass |
 | M3 | window against ORB-SLAM3 SI | Geneva et al. Table II | 4 times | {{< var ch20.v201_m3_ratio >}} pass, {{< var ch20.v202_m3_ratio >}} fail |
+| M3r | window against ORB-SLAM3 SI without loop closing, at least 10 quiet runs (registered after the owner's ruling of 2026-12-20) | Geneva et al. Table II | upper end of the 95 % interval at most 4 | not yet measured |
 
 I2 failed because the simulator's "constant velocity" is not constant enough: the strapdown of a turning body leaves
 an RMS acceleration of {{< var ch20.i2_acc_const_mm >}} mm/s² (the figure eight has {{< var ch20.i2_acc_fig8 >}}
 m/s²), and the camera's lever arm adds information of its own; without it the smallest singular value falls from
 {{< var ch20.i2_sv_const >}} to {{< var ch20.i2_sv_const_nolever >}}. Both are post hoc tests and the check stays
-failed as written. W1 is discussed in @sec-vio-msckf.
+failed as written. The owner retired it on 20 December 2026. I2r asks the question on data where its premise holds:
+a flight with no acceleration, no rotation and no lever arm, its truth written in closed form, so that the alignment
+system is exactly singular. Its smallest singular value is {{< var ch20.i2r_sv >}}, below the bound of
+{{< var ch20.i2r_bound >}} that float rounding of the entries allows, and the same flight with 0.5 m/s² of
+acceleration gives {{< var ch20.i2r_sv_acc >}}, so the check can fail. W1 and W1r are discussed in @sec-vio-msckf.
 
 The reader's lab is `exercise.py`. Write `align` (the linear solve of @eq-align, without the gravity refinement) and
 `nullspace_project` (@eq-nullspace), then run `python chapters/20-visual-inertial/exercise.py`. It solves the first

@@ -8,10 +8,12 @@ description: "ICP and its variants, the basin of convergence, and a bias found i
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status of this chapter's lab: {{< var ch24.status >}}. R1 and R6 failed in the smoke run and were traced to their
-causes by further tests before the full run. R1 was a bound for NDT that was guessed, not derived. R6 was an uncertainty prediction that
-holds for the Gauss-Newton step and not for ICP as a whole; P6, a post hoc check written while looking for the
-cause, failed in the smoke run and passed narrowly in the full run. Both are taught in @sec-degeneracy and in @sec-registration-disagree.
+Status of this chapter's lab: {{< var ch24.status >}}. R1 stays open: NDT's minimum sits {{< var ch24.r1_ndt_cm >}} cm
+from a known transform, and a test located the cause in the score's own weights (@sec-registration-disagree). R6
+compared full ICP with a prediction that holds only for the Gauss-Newton step with fixed associations; on 20 December
+2026 the owner retired it, and R6r, registered after that ruling, tests the prediction where it applies, on three
+pairs and noise seeds no earlier run used. Its ratios were {{< var ch24.r6r_ratios >}}, within the sampling bound of
+1 ± {{< var ch24.r6r_tol >}} (@sec-degeneracy).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -233,8 +235,11 @@ exact correspondences exist. Point-to-point, point-to-plane and GICP recover the
 {{< var ch24.r1_ndt_cm >}} cm away, above the 2 cm bound written before the run, so the check failed. A test found
 why: with ten times the iterations the answer does not move, and the NDT score is lower at the answer
 ({{< var ch24.p1_score_res >}}) than at the true pose ({{< var ch24.p1_score_true >}}). The minimum of the NDT cost
-itself is displaced from the truth, because each point is scored against cell Gaussians and not against the surface
-it was sampled from. The bound was a guess and was wrong; the failure stays on record.
+itself is displaced from the truth. Scoring against neighbouring cells is not why: scored only against the cell that
+contains it, each point still leaves 2.13 cm. The weights are. With every weight set to 1 the solver returns the
+truth to $10^{-13}$ cm, because each cell mean is the mean of its own points; NDT weights each point by
+$\exp(-m/2)$, the weights differ within a cell of at most eight points, and the weighted mean moves off the cell
+mean (`ledger.md`). The bound was a guess and was wrong; the failure stays open.
 
 The second runs Open3D's `registration_icp` and `registration_generalized_icp` [@open3d2018] on the same clouds,
 from the same start, with the same $d_{\max}$, on every KITTI pair below. Open3D shares no code with `slamkit`
@@ -446,7 +451,13 @@ and repeats the noisy runs with Gauss-Newton alone: the ratio is then {{< var ch
 So @eq-crlb is exact for the Gauss-Newton step, and the association step adds the rest. When a point moves, its
 nearest target point changes, and on a 0.5 m voxel grid of surfaces that are not quite planes each change is a new
 error; ICP makes those changes at every iteration. Any covariance an ICP reports as $\sigma^2 H^{-1}$ is a lower
-bound for this reason, here by the factor R6 measured along the weakest direction.
+bound for this reason, here by the factor R6 measured along the weakest direction. R6 asked the formula about ICP
+as a whole and was retired by the owner on 20 December 2026. Its replacement R6r asks it about what it describes: on
+three pairs that no earlier run used ((2005, 2006), (3005, 3006), (4005, 4006)), with 300 noise draws each and the
+associations held fixed, the spread along the weakest direction is {{< var ch24.r6r_ratios >}} times
+$\sigma/\sqrt{\lambda_{\min}}$. The bound, 1 ± {{< var ch24.r6r_tol >}}, is three standard errors of a standard
+deviation from 300 draws; noise of $2\sigma$ against the $\sigma$ prediction gives {{< var ch24.r6r_bad_ratio >}},
+so the check can fail.
 
 ### A corridor, where it does slide
 
@@ -577,7 +588,8 @@ The full run takes about ten minutes with eight processes. Checks: {{< var ch24.
 | R3 | point-to-plane, gap 1 | KITTI ground truth | median 0.10 m, 0.2° | pass |
 | R4 | point-to-point, point-to-plane, GICP | Open3D 0.19, same clouds and start | median 0.01 m, 0.05° | pass |
 | R5 | corridor | hand answer: no axial information | axial > 0.5 m, across < 0.02 m | pass |
-| R6 | Monte Carlo spread at the weakest frame | @eq-crlb | ratio 0.67 to 1.5 | fail: {{< var ch24.crlb_ratio >}} |
+| R6 | Monte Carlo spread at the weakest frame | @eq-crlb | ratio 0.67 to 1.5 | fail: {{< var ch24.crlb_ratio >}}; retired by the owner, replaced by R6r |
+| R6r | fixed-association spread, three held-out pairs (registered after the owner's ruling of 2026-12-20) | @eq-crlb | ratio 1 ± 3/√598 | pass: {{< var ch24.r6r_ratios >}} |
 | R7 | skew test after one injected sweep | the injected sweep | $\alpha^*$ moves by 1 ± 0.3 | pass |
 
 The checks P1, P6 and P6b in `results.json` are labelled post hoc: they were written after R1 and R6 failed and

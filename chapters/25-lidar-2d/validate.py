@@ -39,6 +39,12 @@ Checks, each with an answer independent of this code:
   C9 pose-graph ATE RMSE below a third of the odometry's (after the same 2D alignment)
   C10 occupied-cell IoU with the ground-truth grid: pose graph above odometry
   N1 no NaN in any trajectory, covariance or grid (RuntimeWarnings are raised as errors)
+Registered after the owner's ruling of 2026-12-20 (C6 and C9 retired; derivations at the code), on held-out frames
+1700 to 4540 of KITTI 00, which this chapter had not used:
+  C6r mean NEES within [1.5, 6] with the ground truth's per-step error, measured by a three-cornered hat on 100 other
+      steps, added to the covariance under test
+  C9r pose-graph ATE RMSE at most the 95th percentile of 100 Monte Carlo oracle graphs (ground-truth loop edges plus
+      draws from each edge's own covariance)
 Post hoc measurements (added after C6, C8 and C9 failed in the first smoke run; they are not checks):
   three-cornered hat on the test pairs (correlative matcher, 3D ICP, ground truth; pairwise variances, independent errors
   assumed) and the NEES of the correlative covariance against 3D ICP; every accepted loop re-estimated by chapter 24's
@@ -604,8 +610,143 @@ R["smear_end_cm"] = f"{100 * np.hypot(*(local_odo[-1, :2] - local_fix[-1, :2])):
 R["smear_30m_cm"] = f"{100 * (terr[kw] + 30 * abs(ERR[kw, 2])):.0f}"
 print("smear done", time.time() - t_start)
 
+# ---------------- C6r, C9r (registered after the owner's ruling of 2026-12-20) ----------------
+# Held-out data, declared before the first run of this section: frames 1700 to 4540 of KITTI 00 (H0, H1). Neither the
+# odometry, the loops nor the graph of this chapter touched them before; the replacements' author had not looked at them.
+# The same matcher, loop rule and graph settings as above; loop candidates only within the held-out stretch. Smoke and
+# full run compute these two checks identically (fewer pairs or draws would be fewer runs of a statistic).
+H0, H1 = 1700, 4541
+HF = np.arange(H0, H1)
+GT_H = X2[H0:H1]
+N6, NMC = 200, 100                     # C6r test steps (100 floor + 100 NEES), C9r Monte Carlo draws
+
+
+def hat_var(a, b, c):
+    """Three-cornered hat: variance of a's error from the pairwise differences a-b, a-c, b-c (independent errors)."""
+    return (np.var(a - b, 0) + np.var(a - c, 0) - np.var(b - c, 0)) / 2
+
+
+def nees_mean(e, S):
+    return float(np.mean([x @ np.linalg.solve(c, x) for x, c in zip(e, S)]))
+
+
+# rule 8: the C6r machinery on cases with known outcomes (seeded, no data)
+_rg = np.random.default_rng(2026_12_20)
+_P, _Q = np.diag([0.9e-2, 0.8e-2, 2.2e-4]) ** 2, np.diag([1.4e-2, 1.3e-2, 3.0e-4]) ** 2
+_e = _rg.multivariate_normal(np.zeros(3), _P + _Q, 100)
+assert 1.5 <= nees_mean(_e, [_P + _Q] * 100) <= 6, "C6r self-test: a consistent covariance must pass"
+assert not 1.5 <= nees_mean(_e, [(_P + _Q) / 10] * 100) <= 6, "C6r self-test: a 10x optimistic covariance must fail"
+_g, _a, _b = (_rg.normal(0, s, (4000, 3)) for s in (1.0, 2.0, 0.5))
+assert np.allclose(hat_var(_g, _a, _b), 1.0, rtol=0.15), "C6r self-test: the hat must recover a known variance"
+
+odh = pmap(odo_one, [(int(i), "centroid") for i in HF[:-1]], chunksize=4)
+REL_H = np.array([o[0] for o in odh])
+COV_H = np.array([o[1] for o in odh])
+GTREL_H = np.array([gd.between(X2[i], X2[i + 1]) for i in HF[:-1]])
+ODO_H = chain(GT_H[0], REL_H)
+
+# C6r. Claim: the score-surface covariance P of an odometry step is consistent once the reference's own error is
+# counted. Derivation: with e = csm - gt, independent errors and P correct, e ~ N(0, P + Q) with Q the ground truth's
+# per-step error covariance, so E[e^T (P + Q)^-1 e] = 3 (chi-square, 3 dof); the interval [1.5, 6] is C6's (a
+# covariance off by up to a factor 2). Q is not assumed: it is measured as the instrument floor by a three-cornered hat
+# (correlative matcher, chapter 24's 3D point-to-plane ICP on the full scans, ground truth) on 100 steps (set A), and
+# the NEES is taken on 100 other steps (set B, interleaved with A, both evenly spread over the held-out stretch).
+# Answerability: with 100 steps the mean NEES has a standard error of about sqrt(6/100) = 0.25, small against the
+# interval. Premise checked in the check: every hat variance of the ground truth is positive (else Q is undefined and
+# the check fails). Residual risk, stated before the run: both matchers read the same scans, so a shared scan error is
+# booked to Q, which lowers the NEES.
+S6 = np.linspace(0, len(REL_H) - 1, N6).astype(int)
+I6 = np.array(pmap(loop_icp3d, [(int(HF[k]), int(HF[k + 1])) for k in S6]))
+e_c = step_err(REL_H[S6], GTREL_H[S6])
+A6, B6 = np.arange(0, N6, 2), np.arange(1, N6, 2)
+Qv = hat_var(GTREL_H[S6][A6], REL_H[S6][A6], I6[A6])           # the ground truth's per-step error variance
+okB = ~np.isnan(COV_H[S6[B6], 0, 0])
+nees6 = nees_mean(e_c[B6][okB], COV_H[S6[B6]][okB] + np.diag(np.maximum(Qv, 0))) if okB.any() else np.inf
+R.check("C6r score-surface covariance is consistent against ground truth with its measured floor, held-out frames "
+        "(registered after the owner's ruling of 2026-12-20)", bool((Qv > 0).all()) and 1.5 <= nees6 <= 6,
+        f"floor sd {100 * np.sqrt(max(Qv[0], 0)):.2f} cm, {100 * np.sqrt(max(Qv[1], 0)):.2f} cm, "
+        f"{1000 * np.degrees(np.sqrt(max(Qv[2], 0))):.1f} mdeg (set A); mean NEES {nees6:.2f} over {okB.sum()} steps (set B)")
+R["c6r_q_x_cm"], R["c6r_q_y_cm"] = f"{100 * np.sqrt(max(Qv[0], 0)):.2f}", f"{100 * np.sqrt(max(Qv[1], 0)):.2f}"
+R["c6r_q_th_mdeg"] = f"{1000 * np.degrees(np.sqrt(max(Qv[2], 0))):.0f}"
+R["c6r_nees"], R["c6r_n"] = f"{nees6:.1f}", int(okB.sum())
+R["c6r_nees_noq"] = f"{nees_mean(e_c[B6][okB], COV_H[S6[B6]][okB]):.1f}" if okB.any() else "nan"
+sdh = np.sqrt(np.array([np.diag(c) for c in COV_H[S6[B6]][okB]]))
+R["c6r_sd_x_cm"], R["c6r_sd_th_mdeg"] = f"{100 * np.median(sdh[:, 0]):.2f}", f"{1000 * np.degrees(np.median(sdh[:, 2])):.0f}"
+print("C6r done", time.time() - t_start)
+
+# C9r. Claim: the measured loop closures do as much for the graph as perfect loop edges at the same frames, corrupted
+# only by the noise each edge claims. Bound (rule 6, Monte Carlo, not first order): the oracle graph takes every
+# accepted loop edge from ground truth, adds a draw from that edge's own covariance (score surface plus lattice floor,
+# as the graph uses it), and is solved with the same odometry edges and Huber kernel; NMC = 100 seeded draws give a
+# distribution of ATE. The pose graph with the measured loop edges passes if its ATE RMSE is at most that
+# distribution's 95th percentile (a 5 % false-failure rate if the edges are as good as they claim). No accepted loop,
+# no answer: the check fails. Rule 8: before the real comparison, the unperturbed oracle must pass and the oracle with
+# every loop edge turned by 5 deg must fail (asserted).
+KEY_H = np.arange(0, len(HF), 10)
+cand_h = []
+for j in KEY_H:
+    prev = KEY_H[KEY_H <= j - 300]
+    if len(prev):
+        d = np.hypot(*(ODO_H[prev, :2] - ODO_H[j, :2]).T)
+        if d.min() < 15.0:
+            cand_h.append((int(prev[np.argmin(d)]), int(j)))
+
+
+def loop_one_h(a):
+    i, j = a
+    ref, Q = gd.thin(scan(HF[i]), 0.1), gd.thin(scan(HF[j]), 0.25)
+    pose, cov, info = matcher(ref, Q, gd.between(ODO_H[i], ODO_H[j]), **LOOP)
+    return pose, cov, info["score"] / len(Q), info["edge"]
+
+
+lres_h = pmap(loop_one_h, cand_h) if cand_h else []
+loops_h = [(i, j, p, c) for (i, j), (p, c, s, e) in zip(cand_h, lres_h) if s > -2.0 and not e and c is not None]
+cov_use_h = np.where(np.isnan(COV_H), 0.0, COV_H) + floor
+odo_edges_h = [(k, k + 1, REL_H[k], cov_use_h[k], False) for k in range(len(REL_H))]
+
+
+def ate_h(est):
+    G4 = gd.to_4x4(GT_H)
+    return ev.ate(G4, ev.align(G4, gd.to_4x4(est), "yaw")[0])[1]
+
+
+def oracle_draw(seed):
+    rng = np.random.default_rng(seed)
+    edges = [(i, j, gd.between(GT_H[i], GT_H[j]) + rng.multivariate_normal(np.zeros(3), c + floor), c + floor, True)
+             for i, j, p, c in loops_h]
+    return ate_h(gd.pose_graph(ODO_H, odo_edges_h + edges, huber=1.345))
+
+
+R["c9r_loops_cand"], R["c9r_loops_acc"] = len(cand_h), len(loops_h)
+R["c9r_odo_ate_m"] = f"{ate_h(ODO_H):.2f}"
+if loops_h:
+    lerr_h = np.array([step_err(p, gd.between(GT_H[i], GT_H[j])) for i, j, p, c in loops_h])
+    R["c9r_loop_err_med_cm"] = f"{100 * np.median(tn(lerr_h)):.0f}"
+    R["c9r_loop_err_max_cm"] = f"{100 * tn(lerr_h).max():.0f}"
+    R["c9r_loop_frames"] = "; ".join(f"{HF[i]}-{HF[j]}" for i, j, p, c in loops_h[:12])
+    mc = np.array(pmap(oracle_draw, list(range(NMC))))
+    p95 = float(np.percentile(mc, 95))
+
+    def graph_with(rel_of):
+        return ate_h(gd.pose_graph(ODO_H, odo_edges_h + [(i, j, rel_of(i, j, p), c + floor, True)
+                                                         for i, j, p, c in loops_h], huber=1.345))
+    a_orc = graph_with(lambda i, j, p: gd.between(GT_H[i], GT_H[j]))
+    a_bad = graph_with(lambda i, j, p: gd.between(GT_H[i], GT_H[j]) + np.array([0, 0, np.radians(5.0)]))
+    assert a_orc <= p95, f"C9r self-test: the unperturbed oracle must pass ({a_orc:.2f} > {p95:.2f} m)"
+    assert a_bad > p95, f"C9r self-test: loop edges turned by 5 deg must fail ({a_bad:.2f} <= {p95:.2f} m)"
+    a_pg = graph_with(lambda i, j, p: p)
+    R["c9r_mc_med_m"], R["c9r_p95_m"] = f"{np.median(mc):.2f}", f"{p95:.2f}"
+    R["c9r_oracle_m"], R["c9r_bad_m"], R["c9r_pg_m"] = f"{a_orc:.2f}", f"{a_bad:.2f}", f"{a_pg:.2f}"
+else:
+    p95, a_pg = np.nan, np.nan
+R.check("C9r pose-graph ATE within the oracle graph's Monte Carlo 95th percentile, held-out frames "
+        "(registered after the owner's ruling of 2026-12-20)", bool(loops_h) and a_pg <= p95,
+        f"{len(loops_h)} loops accepted of {len(cand_h)} candidates; ATE pose graph {a_pg:.2f} m, oracle draws p95 "
+        f"{p95:.2f} m, odometry {ate_h(ODO_H):.2f} m")
+print("C9r done", time.time() - t_start)
+
 # ---------------- N1 ----------------
-finite = all(np.isfinite(a).all() for a in (ODO, PG, REL, ODO_FIRST)) and all(np.isfinite(g.l).all() for g in GRIDS.values())
+finite = all(np.isfinite(a).all() for a in (ODO, PG, REL, ODO_FIRST, ODO_H, REL_H)) and all(np.isfinite(g.l).all() for g in GRIDS.values())
 R.check("N1 no NaN, no RuntimeWarning", finite, f"trajectories and grids finite: {finite}")
 
 # ---------------- data for the interactive figure: score surfaces ----------------

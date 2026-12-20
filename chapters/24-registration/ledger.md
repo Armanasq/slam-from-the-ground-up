@@ -65,3 +65,35 @@ Follow-up test, 2026-12-17: the exercise-pair gap is reference error, and the ba
   corrected.
 - Residual risk: the VO is course code checked against ground truth on frames where ICP and ground truth agree, not
   against a published VO. slamkit's conversion (eq-kitti-velo) is correct.
+
+## 2026-12-20 Owner's ruling: R1 stays open, R6 retired and replaced by R6r
+
+The owner ruled on 2026-12-20 (`decisions.json`): R1 is a real limit of the method and gets no ruling; R6 could not
+pass as written (its prediction assumes fixed associations) and is replaced by R6r, registered after the ruling.
+
+R1, neighbour-cell hypothesis, tested briefly as asked (a scratch script on R1's own setup: scan 0 at 1.0 m voxels,
+the known transform, NDT cell 2.0 m, solved to an update below 1e-11):
+
+| NDT variant | error |
+|---|---|
+| k = 2, 3 or 7 nearest cell means (slamkit uses 3) | 2.20, 2.22, 2.22 cm |
+| each point scored only against the cell that contains it | 2.13 cm, 0.021 deg |
+| own cell, eigenvalue floor 1e-6 instead of 0.01 | 1.20 cm |
+| own cell, weights exp(-m/2) replaced by 1 (floor 0.01 or 1e-6) | 7e-14 cm |
+
+Neighbour-cell scoring is not the cause: scoring against the point's own cell alone leaves 2.13 cm. The weights are:
+with every weight 1 the cost is a sum of quadratics whose gradient at the truth is exactly zero (each cell mean is
+the mean of its own points), and the solver returns the truth to 1e-13. The NDT score weights each point by
+exp(-m/2), unequal within a cell, so the weighted mean no longer sits at the cell mean and the minimum moves. The
+covariance floor changes the size of the shift (1.2 cm without it), not its existence. A 2 m cell of a 1 m voxel cloud
+holds at most eight points, which is where unequal weights move a mean most. Also found: `slamkit.registration.ndt_step`
+fails with k = 1 (cKDTree returns 1-D arrays), a latent bug, not used anywhere in the course; reported, not changed.
+Status: R1 open, cause located (the score's own weighting).
+
+R6r, written in `validate.py` before its first run: associations fixed at the converged pose, 300 noise draws of
+sigma = 0.05 m per pair, held-out pairs (2005, 2006), (3005, 3006), (4005, 4006) and seeds 20261220 + k, bound
+1 +- 3 / sqrt(2 * 299) = 1 +- 0.123 from the standard error of a standard deviation. Smoke and full run (the same
+pairs and draws): ratios 1.054, 0.953, 0.995, PASS. The rule-8 control, noise 2 sigma against the sigma prediction,
+gave 1.86 (fails, as it must). Why it is 1.86 and not 2.0 was not tested; a nonlinearity at 0.1 m noise is a
+guess, and it does not touch R6r, whose draws are at 0.05 m. Status: R6 retired (`decisions.json`), R6r passes. The smoke and full runs fail only on R1, R6 and, in
+the smoke, P6, with the numbers of 2026-12-17.

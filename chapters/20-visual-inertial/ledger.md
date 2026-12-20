@@ -84,3 +84,50 @@ W1 and I2 fail in the full run as in the smoke run (window 39.2 mm against MSCKF
 Cost: smoke runs about 1 min each (4 runs), full runs 3 min (crash) and 6.5 min, diagnosis about 1.5 h of
 single-core tests. Earliest detection: L1/M3 and W1, I2, F1 at smoke run 1; M1 at full run 1 (not reachable by the
 smoke subset); M3 V2_02 at full run 2.
+
+## 2026-12-20 Owner's ruling: I2, W1 and M3 retired; replacements registered
+
+The owner ruled on 2026-12-20 that I2, W1 and M3 could not pass as written. Their replacements were written in
+`validate.py` before their first run (designs at the code).
+
+I2r: constant velocity, R_B = I, t_BC = 0, camera positions in closed form, 20 IMU samples per interval of the
+constant specific force; the smallest singular value of the column-scaled alignment system must be at most a rounding
+bound built entry by entry (Weyl plus the SVD's backward error). Rule-8 control: the same flight with a 0.5 m/s^2
+sinusoidal acceleration must exceed it.
+
+W1r: 16 held-out seeds (500 to 515); pass if the 95 % t-interval of the paired difference window RMSE minus MSCKF RMSE
+lies below zero. Smoke (15 s flights): mean +0.1 mm, interval [-5.5, +5.7] mm, FAIL. A test of the cause (scratch
+script, the same seeds and flights): the per-seed differences run from -13.1 to +27.7 mm, sd 10.5 mm, median -3.4 mm,
+window lower on 10 of 16. Seeds 502 and 504 have the window 17 and 28 mm worse; without the largest, mean -1.7 mm, sd
+7.7 mm. No code fault: at 15 s the two estimators do not differ by more than the seed-to-seed spread. The full run
+uses 60 s flights. Its result predates the slamkit IMU hold fix (below), like every estimator number in this chapter.
+
+M3r (milestone M3; the owner kept the factor 4 and changed only the reference protocol and the run count): ORB-SLAM3
+stereo-inertial with loop closing off (the authors' EuRoC.yaml plus `loopClosing: 0`, written to
+$SLAM_EXTRA/orbslam3_runs/ch20_noloop/settings/, source untouched), at least 10 runs per sequence (12 started), each
+started only when the 1-minute load is below the 32 cores and run serially (`--jobs 1 --quiet 32`); statistic: window
+ATE over the median of the runs' ATE, with the distribution-free 95 % interval (x_(3), x_(10)) for 12 runs, coverage
+0.961; pass if the interval's upper end, window / x_(3), is at most 4 and no log reports a loop or merge.
+
+Status of M3r: not yet measured: slamkit IMU hold fix pending. The chapter 21 fixer measured a 2.48 ms forward-hold
+lag in slamkit's IMU integration (imu.py, preint.py, vio.py); on V2_02 frames 0 to 400 the window's ATE is 58.6 mm as
+shipped and 25.0 mm with the lag removed. M3r is judged after that fix and a rerun of this chapter. No ruling for M3
+is recorded in `decisions.json` until M3r has a result, so M3 stays listed as open.
+
+The reference runs. The first 12 smoke and 16 full no-loop runs (2026-12-20, 4 in parallel) started at 1-minute loads
+of 176 to 365 on 32 cores; the example paces itself to real time and its local mapping falls behind under contention
+(chapter 35's confound, AUTHORING rule 9), so they are not valid and are kept apart in ch20_noloop/under_load/ (none
+reported a loop or merge). Serial quiet-machine runs are queued (`--jobs 1 --quiet 32`, smoke then full);
+`score_noloop.py` writes each run's ATE, loads and validity to ch20_noloop/[smoke/]ates.json for reuse (checked
+against the five ch20_si V2_01 ATEs in results.json: identical to 0.1 mm).
+
+Separate finding for the owner (not fixed; slamkit/vio.py, `Window.marginalize`, lines 588 to 595): after the oldest
+keyframe is marginalised, a track that the remaining keyframes still see continues as a new landmark with its later
+observations, which are then counted twice, once inside the prior and once as factors (entry D3). The prior is
+therefore over-confident; W1 and M3's window numbers carry this approximation.
+
+Full run, 2026-12-20 (slamkit's files byte-identical before the smoke and after the full run): I2r PASS, smallest
+singular value 2.5e-16 against a rounding bound of 1.1e-13 (control with acceleration 1.1e-2). W1r FAIL on 60 s
+flights: mean window minus MSCKF -6.5 mm, 95 % interval [-13.7, +0.7] mm, window lower on 11 of 16 seeds; the
+interval crosses zero, so the claim is not shown. This result predates the slamkit IMU hold fix. M3r: not yet
+measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and open. I2, W1 and M3 fail as before.

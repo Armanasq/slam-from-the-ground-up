@@ -58,6 +58,16 @@
    "detail": "IoU pose graph 0.089, odometry 0.059"
   },
   {
+   "name": "C6r score-surface covariance is consistent against ground truth with its measured floor, held-out frames (registered after the owner's ruling of 2026-12-20)",
+   "pass": true,
+   "detail": "floor sd 1.63 cm, 2.81 cm, 122.7 mdeg (set A); mean NEES 3.12 over 100 steps (set B)"
+  },
+  {
+   "name": "C9r pose-graph ATE within the oracle graph's Monte Carlo 95th percentile, held-out frames (registered after the owner's ruling of 2026-12-20)",
+   "pass": false,
+   "detail": "15 loops accepted of 19 candidates; ATE pose graph 5.42 m, oracle draws p95 5.34 m, odometry 6.93 m"
+  },
+  {
    "name": "N1 no NaN, no RuntimeWarning",
    "pass": true,
    "detail": "trajectories and grids finite: True"
@@ -84,7 +94,7 @@
   "c3_r_deg": "0.013",
   "n_pairs": 48,
   "c4_med_um": "1.7e-08",
-  "c4_max_um": "4.7e-08",
+  "c4_max_um": "4.4e-08",
   "icp_t_cm": "2.3",
   "icp_r_deg": "0.019",
   "band_one_t_cm": "2.0",
@@ -101,15 +111,15 @@
   "csm_bias_x_pct": "+1.3",
   "icp3d_yawbias_mdeg": "+1.5",
   "icp3d_yawbias_sem_mdeg": "2.8",
-  "csm_ms": "479",
+  "csm_ms": "1820",
   "csm_frac_pct": "2.9",
   "c1_pairs": 16,
   "c2_viol": 6,
   "c2_differ": 5,
   "c2_maxdiff_cm": "20",
   "c2_maxdiff_deg": "0.144",
-  "brute_s": "4.7",
-  "two_level_s": "0.25",
+  "brute_s": "18.4",
+  "two_level_s": "1.41",
   "two_level_frac_pct": "2.9",
   "aligned_frac_pct": "2.8",
   "c5_csm_pct": "100",
@@ -244,6 +254,25 @@
   "smear_chamfer_fixed_cm": "46.1",
   "smear_end_cm": "28",
   "smear_30m_cm": "29",
+  "c6r_q_x_cm": "1.63",
+  "c6r_q_y_cm": "2.81",
+  "c6r_q_th_mdeg": "123",
+  "c6r_nees": "3.1",
+  "c6r_n": 100,
+  "c6r_nees_noq": "80.2",
+  "c6r_sd_x_cm": "0.96",
+  "c6r_sd_th_mdeg": "14",
+  "c9r_loops_cand": 19,
+  "c9r_loops_acc": 15,
+  "c9r_odo_ate_m": "6.93",
+  "c9r_loop_err_med_cm": "73",
+  "c9r_loop_err_max_cm": "105",
+  "c9r_loop_frames": "2350-3280; 2350-3290; 2360-3300; 2370-3310; 2380-3320; 2390-3330; 2400-3340; 2410-3350; 2420-3360; 2430-3370; 2430-3380; 2440-3390",
+  "c9r_mc_med_m": "5.32",
+  "c9r_p95_m": "5.34",
+  "c9r_oracle_m": "5.32",
+  "c9r_bad_m": "9.27",
+  "c9r_pg_m": "5.42",
   "surf_good_frame": 1000,
   "surf_drop": "10",
   "surf_n": 1972,
@@ -258,6 +287,6 @@
   "ex_1300_th_deg": "-0.20",
   "ex_1300_score": "-966.1",
   "video_mb": "0.1",
-  "runtime_s": "644"
+  "runtime_s": "2582"
  }
 }

@@ -19,6 +19,10 @@ A pair "converged" when its error against ground truth is below 0.5 m and 2 deg.
      Gauss-Newton prediction sigma / sqrt(lambda_min) of eq-crlb
   R7 skew detector power: adding one sweep of constant-velocity skew to both scans (alpha = -1) moves the
      residual-minimising alpha of the seam-180 family by +1 +- 0.3
+Registered after the owner's ruling of 2026-12-20 (R6 retired; derivation at the code):
+  R6r with the associations held fixed at the converged pose, 300 noise draws (sigma = 0.05 m, seeds 20261220 + k)
+      on the held-out pairs (2005, 2006), (3005, 3006), (4005, 4006): spread along the weakest direction within
+      1 +- 3 / sqrt(2 * 299) of sigma / sqrt(lambda_min)
 Measurements without a pass/fail bound: success rates against gap, the basin of convergence, lambda_min/N along
 KITTI 00 (pre-declared: "clearly degenerate" means lambda_min/N < 0.01), the slide test, and the de-skew decision
 (pre-declared: "not compensated" if the best family has |alpha*| >= 0.5 and its residual is at least 5 % below the
@@ -310,6 +314,55 @@ spread_fix = np.std(np.array(fixed) @ Vh[:, 0], ddof=1)
 R.check("P6b (post hoc) with associations held fixed, the spread matches sigma/sqrt(lambda_min)",
         0.67 <= spread_fix / pred <= 1.5, f"measured {1000 * spread_fix:.2f} mm, predicted {1000 * pred:.2f} mm, ratio {spread_fix / pred:.2f}")
 R["p6b_ratio"], R["p6b_mm"] = f"{spread_fix / pred:.2f}", f"{1000 * spread_fix:.2f}"
+
+# ---- R6r (registered after the owner's ruling of 2026-12-20) ----
+# R6 was retired: its prediction sigma / sqrt(lambda_min) (eq-crlb) is the spread of the Gauss-Newton estimate with the
+# associations held fixed, and full ICP re-associates (ledger.md). Claim: with the associations fixed at the converged
+# pose, the Monte Carlo spread along the weakest translation direction equals sigma / sqrt(lambda_min).
+# Derivation of the bound: with fixed associations the point-to-plane residual is linear in the translation and, at
+# sigma = 0.05 m and rotations of order 1e-4 rad, linear in the rotation to second order, so the only error left is
+# sampling. The standard deviation of NR = 300 normal draws has a relative standard error 1 / sqrt(2 (NR - 1)); the
+# ratio must lie within 1 +- 3 of those (+-0.12), at each pair. Held-out data, declared before the run: the pairs
+# (2005, 2006), (3005, 3006), (4005, 4006) of KITTI 00, never used by R6 or P6b (whose pair comes from the every-10th
+# degeneracy scan), and seeds 20261220 + k. The estimate is the translation of T T_hat^-1, the left increment the
+# Gauss-Newton step parameterises. Rule 8: the spread statistic must pass on NR draws from N(0, pred^2) and must fail
+# when the Monte Carlo noise is 2 sigma against the prediction at sigma (asserted on the first pair).
+NR = 300
+TOL6 = 3 / np.sqrt(2 * (NR - 1))
+_r = np.random.default_rng(20261220)
+assert abs(np.std(_r.normal(0, 1.0, NR), ddof=1) - 1) <= TOL6, "R6r self-test: draws at the predicted spread must pass"
+
+
+def fixed_mc(f, sig, seed):
+    tgt_f, src_f, _ = clouds(f, f + 1)
+    T_f = run("point_to_plane", src_f, tgt_f, None, rg.kitti_velo_relative(TC, TR, f, f + 1))
+    lf, Vf = rg.translation_information(rg.point_to_plane_hessian(src_f, tgt_f, T_f, MAXD)[0])
+    ia, ja = rg.associate(pose.transform(T_f, src_f.P), tgt_f.tree, MAXD)
+    g, out = np.random.default_rng(seed), []
+    for _ in range(NR):
+        Pn, T = src_f.P + g.normal(scale=sig, size=src_f.P.shape), T_f.copy()
+        for _ in range(50):
+            xi, _ = rg.point_to_plane_step(pose.transform(T, Pn)[ia], tgt_f.P[ja], tgt_f.N[ja])
+            T = rg.apply_update(xi, T)
+            if np.linalg.norm(xi) < 1e-10:
+                break
+        out.append((T @ np.linalg.inv(T_f))[:3, 3])
+    return np.std(np.array(out) @ Vf[:, 0], ddof=1), SIG / np.sqrt(lf[0]), lf[0] / len(ia)
+
+
+R6R_PAIRS = (2005, 3005, 4005)
+with Pool(4) as pool:
+    r6r = pool.starmap(fixed_mc, [(f, SIG, 20261220 + k) for k, f in enumerate(R6R_PAIRS)] + [(R6R_PAIRS[0], 2 * SIG, 20261229)])
+bad_ratio = r6r[-1][0] / r6r[-1][1]
+assert abs(bad_ratio - 1) > TOL6, f"R6r self-test: 2 sigma noise against the sigma prediction must fail (ratio {bad_ratio:.2f})"
+rat6 = [m / p_ for m, p_, _ in r6r[:-1]]
+R.check("R6r with associations fixed, the spread along the weakest direction matches sigma/sqrt(lambda_min), held-out "
+        "pairs (registered after the owner's ruling of 2026-12-20)", all(abs(x - 1) <= TOL6 for x in rat6),
+        "; ".join(f"pair {f}: measured {1000 * m:.2f} mm, predicted {1000 * p_:.2f} mm, ratio {m / p_:.3f}"
+                  for f, (m, p_, _) in zip(R6R_PAIRS, r6r)) + f"; bound 1 +- {TOL6:.3f}; 2-sigma control ratio {bad_ratio:.2f}")
+R["r6r_ratios"] = ", ".join(f"{x:.2f}" for x in rat6)
+R["r6r_tol"], R["r6r_bad_ratio"] = f"{TOL6:.2f}", f"{bad_ratio:.2f}"
+R["r6r_lmin_n"] = ", ".join(f"{l:.3f}" for _, _, l in r6r[:-1])
 
 # ---- scan skew: does de-skewing improve the match? ----
 X0 = datasets.kitti_velodyne(0)[:, :3]

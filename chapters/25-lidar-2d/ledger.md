@@ -52,3 +52,28 @@ values; only the pair-based numbers (48 pairs in the full run, 12 in the smoke) 
   and heading drift between them; perfect loop edges do no better than the measured ones. The threshold was not
   reachable on this route
 - Status: open
+
+## 2026-12-20 Owner's ruling: C8 a finding; C6 and C9 retired and replaced by C6r and C9r
+
+The owner ruled on 2026-12-20 (`decisions.json`). C8 is a finding about the KITTI 00 ground truth (evidence above).
+C6 and C9 could not pass as written and are replaced by checks registered after the ruling, written in `validate.py`
+before their first run, on held-out frames 1700 to 4540 of 00 (only KITTI 00 is on this machine; this chapter had
+used frames 100 to 1699). Smoke and full run compute them identically.
+
+C6r: ground-truth floor from a three-cornered hat (correlative matcher, 3D ICP, ground truth) on 100 of 200 evenly
+spread steps, mean NEES on the other 100 with that floor added. Result: floor 1.63 cm, 2.81 cm, 123 mdeg per step;
+mean NEES 3.12 over 100 steps; PASS. Weakness, stated in full: the floor exceeds the covariance under test (median
+Laplace sd about 1 cm and 13 mdeg), in heading by about ten times, so the NEES is dominated by the floor and the pass
+says little about the covariance (without the floor the NEES on the same steps is in `results.json`, c6r_nees_noq).
+The hat books any error the two matchers share to the ground truth, which lowers the NEES; that risk was declared
+before the run. C6r does not validate the covariance.
+
+C9r: the pose graph with the measured loop edges against 100 oracle graphs whose loop edges are the ground-truth
+relative poses plus a draw from each edge's own covariance; pass at or below their 95th percentile. Result: 15 loops
+accepted of 19 candidates; pose graph 5.42 m, oracle 95th percentile 5.34 m, odometry 6.93 m; FAIL. Rule-8 controls
+behaved (unperturbed oracle below, edges turned by 5 deg above). Test that found the cause (scratch script): the
+loop closures differ from the ground-truth relative poses by 73 cm median, 105 cm max, against centimetre-level
+stated noise; 3D point-to-plane ICP on the full scans, started at the ground-truth relative pose, moves 12 to 87 cm
+away from it on the 12 listed loop pairs (frames 2350 to 2440 against 3280 to 3390). The ground truth is inconsistent
+at this revisit too, so the oracle's edges carry the reference's error, which the bound does not allow for. Status:
+C9r open. Nothing was adjusted after the result.

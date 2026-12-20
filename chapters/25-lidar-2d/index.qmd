@@ -8,11 +8,14 @@ description: "Occupancy grids, correlative scan matching and a 2D LiDAR SLAM sys
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status: {{< var ch25.status >}}. C6 failed because the per-step error of the KITTI ground truth is larger than the
-covariance it was asked to test (@sec-cov-consistency). C8 failed because the ground truth disagrees with the scans at
-both revisits by up to {{< var ch25.loop_icpgt_max_cm >}} cm, which an independent 3D matcher confirms
-(@sec-loop-truth). C9 failed because even perfect loop edges leave most of the drift in place on this route. Each
-cause was found by a further test and is in `ledger.md`.
+Status: {{< var ch25.status >}}. The owner ruled on these failures on 20 December 2026. C8 is a finding about the
+reference: the KITTI ground truth disagrees with the scans at both revisits by up to
+{{< var ch25.loop_icpgt_max_cm >}} cm, which an independent 3D matcher confirms (@sec-loop-truth). C6 and C9 could
+not pass as written and were retired. Their replacements, registered after the ruling and run on frames 1700 to 4540,
+which this chapter had not used, came out one each way: C6r passed, but only because the ground truth's measured
+per-step error, added to the covariance, is larger than the covariance itself, so it says little
+(@sec-cov-consistency); C9r failed narrowly, for the reason C8 found (@sec-loop-truth). Each cause is in
+`ledger.md`.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -462,6 +465,18 @@ this level cannot settle by how much. The KITTI paper quotes its GPS/IMU at unde
 [@geiger2012kitti, pdf p. 2], an absolute figure that says nothing about the noise between consecutive poses. C6 was
 set without measuring that floor first, and the ledger records it.
 
+The owner retired C6 on 20 December 2026. Its replacement C6r, registered after the ruling, measures the floor first
+and on other data: on frames 1700 to 4540 it takes 200 steps, estimates the ground truth's per-step variance by the
+hat on every other one, and computes the mean NEES on the rest with that variance added to the covariance under
+test. The mean came out {{< var ch25.c6r_nees >}} over {{< var ch25.c6r_n >}} steps, inside [1.5, 6], so C6r passes.
+Read the pass with its floor: {{< var ch25.c6r_q_x_cm >}} cm, {{< var ch25.c6r_q_y_cm >}} cm and
+{{< var ch25.c6r_q_th_mdeg >}} mdeg per step, against a median Laplace standard deviation of
+{{< var ch25.c6r_sd_x_cm >}} cm and {{< var ch25.c6r_sd_th_mdeg >}} mdeg. The reference's term dominates the sum,
+in heading by about ten times, so the check mostly confirms the floor; without it the mean NEES on the same steps is
+{{< var ch25.c6r_nees_noq >}}. The hat also books any error the two matchers share to the ground truth, which pushes
+the NEES down. KITTI's ground truth cannot settle this covariance at the centimetre level, and C6r is the measured
+form of that statement, not a validation of the covariance.
+
 The reference has a second flaw, visible in @fig-thinning, where the heading error near frame
 {{< var ch25.gt_flat_from >}} jumps by more than a degree and comes back. For {{< var ch25.gt_flat_n >}} steps, frames
 {{< var ch25.gt_flat_from >}} to {{< var ch25.gt_flat_to >}}, the ground truth advances by the same step every frame,
@@ -586,6 +601,18 @@ That also explains part of C9. Loop closures cut the ATE from {{< var ch25.odo_a
 short of the third asked for. With every loop edge replaced by the ground-truth relative pose, held tight, the same
 graph reaches {{< var ch25.oracle_ate_m >}} m. So the target was out of reach with loops at these two places: the
 graph can only bend the odometry where a loop pins it, and the length error and heading drift between the revisits stay.
+
+On 20 December 2026 the owner ruled C8 a finding about the ground truth and retired C9. C9r, registered after the
+ruling, takes its bound from that oracle and runs on frames 1700 to 4540. The oracle graph puts the ground-truth
+relative pose on every accepted loop, adds a draw from that edge's own covariance, and is solved 100 times; the pose
+graph with the measured edges must land at or below the 95th percentile of those ATEs. It found
+{{< var ch25.c9r_loops_acc >}} loops of {{< var ch25.c9r_loops_cand >}} candidates, and the pose graph reached
+{{< var ch25.c9r_pg_m >}} m against an oracle median of {{< var ch25.c9r_mc_med_m >}} m and a 95th percentile of
+{{< var ch25.c9r_p95_m >}} m (odometry {{< var ch25.c9r_odo_ate_m >}} m), so C9r failed, narrowly. The loop closures
+differ from the ground-truth relative poses by {{< var ch25.c9r_loop_err_med_cm >}} cm in the median, many times their
+stated centimetre noise, and the test that found C8's cause applies again: 3D ICP started at the ground truth on these
+pairs moves away from it (`ledger.md`). The oracle's edges inherit the reference's inconsistency at revisits, which
+the bound does not allow for. C9r stays failed and open.
 
 ### The grids
 
@@ -755,10 +782,12 @@ before the first run:
 | C3 | consecutive scans | ground truth | median under 0.05 m and 0.07° | pass |
 | C4 | point-to-point ICP on the 2D points | Open3D 0.19 | median under 0.01 m and 0.05° | pass |
 | C5 | starts up to 1.5 m and 5° off | ground truth | 98 % within 0.1 m and 0.2° | pass |
-| C6 | Laplace covariance, mean NEES | ground truth; $\chi^2_3$ has mean 3 | within [1.5, 6] | fail (@sec-cov-consistency) |
+| C6 | Laplace covariance, mean NEES | ground truth; $\chi^2_3$ has mean 3 | within [1.5, 6] | fail; retired by the owner, replaced by C6r |
+| C6r | the same with the ground truth's measured floor added, frames 1700 to 4540 (registered after the owner's ruling of 2026-12-20) | ground truth plus a three-cornered hat on other steps | within [1.5, 6] | pass, {{< var ch25.c6r_nees >}}; the floor dominates (@sec-cov-consistency) |
 | C7 | odometry-only graph | dead reckoning | 10⁻⁶ m, 10⁻⁷ rad | pass |
-| C8 | accepted loop closures | ground truth | 90 % within 0.5 m and 1° | fail (@sec-loop-truth) |
-| C9 | ATE of the pose graph | ATE of the odometry | below a third | fail (@sec-loop-truth) |
+| C8 | accepted loop closures | ground truth | 90 % within 0.5 m and 1° | fail; a finding about the ground truth (@sec-loop-truth) |
+| C9 | ATE of the pose graph | ATE of the odometry | below a third | fail; retired by the owner, replaced by C9r |
+| C9r | ATE of the pose graph, frames 1700 to 4540 (registered after the owner's ruling of 2026-12-20) | 100 oracle graphs: ground-truth loop edges plus their own noise | at most the 95th percentile | fail, {{< var ch25.c9r_pg_m >}} m against {{< var ch25.c9r_p95_m >}} m (@sec-loop-truth) |
 | C10 | occupied-cell IoU | grid from ground-truth poses | pose graph above odometry | pass |
 | N1 | trajectories, covariances, grids | | no NaN, no runtime warning | pass |
 

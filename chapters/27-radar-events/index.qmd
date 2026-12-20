@@ -8,9 +8,12 @@ description: "Ego-velocity and yaw rate from Doppler radar, and what an event ca
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status of this chapter's lab: {{< var ch27.status >}}. Both failures are in the radar part and both were traced by a
-further test (@sec-radar-lab). One bound was a guess that the geometry cannot meet; the other found returns from moving
-objects that the error model does not describe. They stay failed until the course owner decides on them.
+Status of this chapter's lab: {{< var ch27.status >}}. The failures are in the radar part, and each was traced by a
+further test (@sec-radar-lab). R2's bound was a guess the geometry cannot meet; on 20 December 2026 the owner retired
+it, and R2r, registered after that ruling, derives the bound from @eq-doppler-cov on frames and noise seeds no earlier
+run used. R2r failed too: the median error is {{< var ch27.r2r_ratio >}} times what the covariance predicts, and a
+test traced the excess to the two effects R3 found, which the covariance leaves out. R3 (slow movers inside the
+RANSAC gate) is a limit of the method and stays open, as does R2r.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -561,6 +564,17 @@ the vertical error where the prediction put it, which clears the outliers too. T
 a threshold on an estimate, put the design (here the rays) into the covariance formula and read off what the
 estimate can reach.
 
+That is what R2r does, registered after the owner retired R2 on 20 December 2026. For each of
+{{< var ch27.r2r_frames >}} frames it never used before (3 + 5n of 00, new noise seeds) it takes the frame's own
+covariance from @eq-doppler-cov, draws one error from it per frame, takes the median, and repeats that 2000 times; the
+check asks for the measured median below the 99th percentile of those medians. The measured median was
+{{< var ch27.r2r_med_ms >}} m/s, the model's {{< var ch27.r2r_model_ms >}} m/s, and the 99th percentile
+{{< var ch27.r2r_p99_ms >}} m/s, so R2r failed. A test on every fourth of its frames split the excess. With movers and
+ghosts off the median is still about 11 % above the model; removing the mean error then brings it to the model within
+half a percent, so that part is the errors-in-variables bias described under R3. With movers on and the mean removed,
+6 % remains, and the vertical spread is 0.096 m/s against 0.075 m/s predicted: the slow movers. The bound is right
+for the model; the model leaves out two things the estimator does. The check stays failed.
+
 ### A covariance that is too small
 
 R3 found a mean normalised error of {{< var ch27.nees_mean >}} where a three-component estimate with an honest
@@ -635,6 +649,7 @@ The event half reads the EuRoC window described in @sec-events-lab.
 |---|---|---|---|---|
 | R1 | largest radial speed of a static return | $v_{\max} = \lambda/(4T)$ | below $v_{\max}$ | {{< var ch27.chk_r1 >}} |
 | R2 | Doppler velocity against the pose-derived velocity | KITTI poses and timestamps | median 3D error < 0.05 m/s, plain least squares ≥ 5× worse | {{< var ch27.chk_r2 >}} |
+| R2r | the same, frames 3 + 5n and new seeds (registered after the owner's ruling of 2026-12-20) | @eq-doppler-cov per frame, 2000 Monte Carlo medians | median at most their 99th percentile | {{< var ch27.chk_r2r >}} |
 | R3 | normalised squared error, 20 draws per frame | mean 3 for three components | mean in [2.6, 3.4] | {{< var ch27.chk_r3 >}} |
 | R4 | fast moving-object returns rejected by RANSAC | injected labels | at least 99 % | {{< var ch27.chk_r4 >}} |
 | R5 | radar yaw rate against ground-truth yaw rate | KITTI rotations, @eq-yaw | RMS within 1.5× of prediction | {{< var ch27.chk_r5 >}} |
@@ -652,7 +667,9 @@ RANSAC and least squares on the consensus set by {{< var ch27.err_rs_med_ms >}} 
 {{< var ch27.mover_n >}} returns from moving objects whose own radial speed exceeded 1 m/s.
 
 R2 failed on its first condition, the 0.05 m/s bound, and R3 on the covariance: the mean normalised error is
-{{< var ch27.nees_mean >}} over {{< var ch27.nees_n >}} draws where 3 is expected. Both stay failed as written. The
+{{< var ch27.nees_mean >}} over {{< var ch27.nees_n >}} draws where 3 is expected. The owner retired R2 on
+20 December 2026; its replacement R2r failed against the bound derived from @eq-doppler-cov
+({{< var ch27.r2r_med_ms >}} against {{< var ch27.r2r_p99_ms >}} m/s), and stays open with R3. The
 event generator failed E2 and E4 in the smoke run and passes them in the full run after a fix in `slamkit.exotic`, with
 the checks unchanged. @sec-radar-disagree takes each failure apart with the test that found its cause, and
 `ledger.md` has the numbers.
