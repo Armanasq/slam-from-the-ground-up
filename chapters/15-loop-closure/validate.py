@@ -13,7 +13,8 @@ Checks, written before the first run (2026-12-18):
   H1 the tf-idf example of the text: place.bow and place.l1_score reproduce the hand values (s = 0.39233,
      vA, vB to 5e-5), and Gao's eq. 10.9 form equals 4 s
   H2 the 3 x 4 Scan Context example: place.sc_distance gives d = 0.5560, 0.0732, 0.7327, 0.6302 for shifts 0 to 3
-     (hand values, 5e-5) and n* = 1
+     (hand values, 5e-5) and n* = 1. Fix, 2026-12-20 (ledger.md): the shift-3 value is computed from its exact form,
+     1 - (5 / sqrt(28) + 2 / sqrt(14)) / 4 = 0.63014; 0.6302 had been rounded twice. Tolerance unchanged
   B1 the inverted-index score (sum of minima) equals DBoW2's 1 - |a - b|_1 / 2 on 200 random KITTI pairs, to 1e-6
   S1 the FFT Scan Context distance equals the paper's sums shift by shift (eqs. 5 and 6, written as loops) on 100
      random KITTI pairs to 1e-9 with the same shift, and a real scan rotated by +36 deg is recovered as
@@ -120,10 +121,11 @@ d_all = [1 - np.mean([0 if not (np.any(Qh[:, j]) and np.any(Ch[:, (j + n) % 4]))
                       Qh[:, j] @ Ch[:, (j + n) % 4] / np.linalg.norm(Qh[:, j]) / np.linalg.norm(Ch[:, (j + n) % 4])
                       for j in range(4)]) for n in range(4)]
 dh, nh = place.sc_distance(Qh, Ch)
-R.check("H2 Scan Context example by hand", np.allclose(d_all, [0.5560, 0.0732, 0.7327, 0.6302], atol=5e-5)
+d3_hand = 1 - (5 / np.sqrt(28) + 2 / np.sqrt(14)) / 4         # shift 3 from its exact form (was retyped as 0.6302)
+R.check("H2 Scan Context example by hand", np.allclose(d_all, [0.5560, 0.0732, 0.7327, d3_hand], atol=5e-5)
         and abs(dh - 0.0732) < 5e-5 and nh == 1, f"d = {np.round(d_all, 4).tolist()}, best {float(dh):.4f} at n = {nh}")
 # H2b (post hoc): the smoke run failed H2 at shift 3 (0.6301 against 0.6302). Recomputed without intermediate rounding,
-# 1 - (5 / sqrt(28) + 2 / sqrt(14)) / 4 = 0.63014: the hand value had been rounded twice. H2 itself is left as written.
+# 1 - (5 / sqrt(28) + 2 / sqrt(14)) / 4 = 0.63014: the hand value had been rounded twice. H2 now uses that form (fixed 2026-12-20).
 r14, r2_ = np.sqrt(14), np.sqrt(2)
 d_exact = [1 - (6 / (2 * r14) + 1 / r14 + 0 + 2 / (2 * r2_)) / 4, 1 - (3 + 1 / r2_) / 4,
            1 - (1 / r14 + 6 / (2 * r14)) / 4, 1 - (5 / (r14 * r2_) + 2 / r14) / 4]

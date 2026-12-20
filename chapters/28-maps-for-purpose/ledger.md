@@ -29,7 +29,16 @@ One entry per failed check. Status stays open until the course owner closes it.
   (12, 6, 3, 1, 0.4 m) instead of from 3 m: 6.912 m (stride 20) and 6.918 m (stride 5), against 7.115 m predicted
 - Cause: the measurement's ICP started at a 3 m correspondence distance, smaller than the 7 m offset it had to
   measure, and converged to a local minimum. The check's procedure, not the prediction, was wrong
-- Status: open. A post hoc record with the wider capture range is in `validate.py` (P2), labelled as such
+- Full run 1 (2026-12-17): dead reckoning measured 2.125 m against 7.112 m predicted; LiDAR odometry 4.708 m against
+  4.641 m
+- Fix (2026-12-20): `icp_maps` stages its correspondence distance 12, 6, 3, 1, 0.4 m, the schedule test D2 and P2 used,
+  so the first stage can reach a 7 m offset. Criterion unchanged. `icp_maps` also serves M1
+- Outcome: M2 PASS. Smoke: dead reckoning 6.912 m against 7.115 m, odometry 4.636 m against 4.515 m. Full: 6.918 m
+  against 7.112 m, 4.707 m against 4.641 m. M1 still FAILS with the same numbers as before (full: 0.700 m against
+  0.524 m, control 0.646 m; its cause is the reference, entry above). No other check changed outcome. Load average at
+  the start: smoke (87.7, 103.7, 151.3), full (66.2, 73.9, 111.9). That full run skipped T0: `SLAM_ORB3_V1` is not
+  in `.env.local`. Rerun with it set (load 35.5, 36.5, 59.8): the same numbers, T0 FAIL as before
+- Status: fixed (owner closes)
 
 ## T0 (post hoc): the ORB-SLAM3 result file
 

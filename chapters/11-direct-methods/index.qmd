@@ -8,13 +8,12 @@ description: "Photometric alignment, pyramids and the exposure change that break
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch11.status >}}. See the lab section and `ledger.md`. L2 failed because OpenCV's ECC smooths both images
-before it aligns them; without the smoothing it agrees with the course (L2b, post hoc). L3 failed on sharp templates,
+Checks: {{< var ch11.status >}}. See the lab section and `ledger.md`. L3 failed on sharp templates,
 where the difference between OpenCV's cubic resampling and the course's bilinear sampling sets a floor under the
 quantity it measures; on the same templates blurred by 2 px it passes (L3b, post hoc). X2 and X2b failed by one image
 pair in 20: at the lowest contrast the direct alignment settles in a wrong minimum at a coarse pyramid level once,
 where the feature pipeline does not. A semi-direct odometry in the manner of SVO was written for this chapter,
-diverged on KITTI, and was cut; its cause was not found. Nothing was changed to make a check pass.
+diverged on KITTI, and was cut; its cause was not found. No threshold was changed to make a check pass.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -217,9 +216,9 @@ pyramid level, the median corner error is
 and the largest of the 20 is {{< var ch11.l1_ic_max >}} px. Corner error is the RMS distance between where the
 estimated and the true warp send the template's four corners; Baker and Matthews use the same measure on three
 canonical points for affine warps and on the four corners for homographies [@baker2004lk, p. 21]. OpenCV's `findTransformECC`
-reaches {{< var ch11.l1_ecc_med >}} px with its default settings, which smooth both images with a 5 × 5 Gaussian
-before aligning; with the smoothing switched off it reaches {{< var ch11.l1_ecc1_med >}} px and lies
-{{< var ch11.l2b_ecc_ic >}} px from the course's result.
+reaches {{< var ch11.l1_ecc5_med >}} px with its default settings, which smooth both images with a 5 × 5 Gaussian
+before aligning; with the smoothing switched off it reaches {{< var ch11.l1_ecc_med >}} px and lies
+{{< var ch11.l2_ecc_ic >}} px from the course's result, so check L2 runs it that way.
 
 The inverse form is cheaper. In the lab one iteration takes {{< var ch11.l4_ic_ms >}} ms against
 {{< var ch11.l4_fa_ms >}} ms for the forwards form, {{< var ch11.l4_ratio >}} times less, measured as the time of an
@@ -608,9 +607,10 @@ them.
 OpenCV's `findTransformECC` first missed the known warp by 135 px. On the identity warp, whose answer is exact, the
 course's conversion of OpenCV's matrix to centred parameters was wrong by a sign, $A(\mathbf{o} - \mathbf{c})$ for
 $A(\mathbf{c} - \mathbf{o})$: an error of the harness, not of ECC. With that fixed, ECC still missed by
-{{< var ch11.l1_ecc_med >}} px (check L2). A reference has defaults the comparison may not share, so list them: ECC
-smooths both images with a 5 × 5 Gaussian before aligning, and with the smoothing off it reaches
-{{< var ch11.l1_ecc1_med >}} px and lies {{< var ch11.l2b_ecc_ic >}} px from the course's result (L2b). Run the harness
+{{< var ch11.l1_ecc5_med >}} px. A reference has defaults the comparison may not share, so list them: ECC
+smooths both images with a 5 × 5 Gaussian before aligning. The template is a 96 × 96 crop, so near its border the
+smoothing sees different pixels from those the image's smoothing sees. With the smoothing off ECC reaches
+{{< var ch11.l1_ecc_med >}} px and lies {{< var ch11.l2_ecc_ic >}} px from the course's result (L2). Run the harness
 on the identity before trusting any other number it prints.
 
 ### A derivation's scaling law stops at a floor
@@ -682,7 +682,7 @@ The checks were written in `validate.py` before its first run, with the threshol
 | check | what is compared | independent answer | threshold | outcome |
 |:--|:--|:--|:--|:--|
 | L1 | FA and IC from the identity warp, 20 templates | the known warp | median 0.05 px, largest 0.2 px | pass: {{< var ch11.l1_fa_med >}}, {{< var ch11.l1_ic_med >}} px |
-| L2 | OpenCV `findTransformECC`, default settings | the known warp; IC | 0.05 px | fail: {{< var ch11.l1_ecc_med >}} px |
+| L2 | OpenCV `findTransformECC`, prefilter off | the known warp; IC | 0.05 px | pass: {{< var ch11.l1_ecc_med >}} px, {{< var ch11.l2_ecc_ic >}} px from IC |
 | L2b (post hoc) | ECC without its prefilter | the known warp; IC | 0.05 px | pass: {{< var ch11.l1_ecc1_med >}} px, {{< var ch11.l2b_ecc_ic >}} px from IC |
 | L3 | relative FA-IC step difference | first-order equivalence | below 0.1 up to 1 px | fail: {{< var ch11.l3_rel_0p25 >}} at 0.25 px |
 | L3b (post hoc) | the same, templates blurred by 2 px | first-order equivalence | below 0.1 up to 1 px | pass: {{< var ch11.l3b_rel_1p0 >}} at 1 px |
@@ -707,8 +707,10 @@ The checks were written in `validate.py` before its first run, with the threshol
 : Checks of `validate.py`. The post hoc checks were added after their parent failed, to record the test that found
 the cause; the parent's threshold was not changed. {#tbl-direct-checks}
 
-L2 and L3 are failures of the instrument, whose known answer was less clean than the check assumed; X2 is a
-prediction that one pair in 20 decided. @sec-direct-disagree gives the test behind each.
+L2 failed first because the harness ran ECC with its default prefilter, which smooths the cropped template
+differently from the image; with the prefilter off it passes on its unchanged threshold. L3 is a failure of the
+instrument, whose known answer was less clean than the check assumed; X2 is a prediction that one pair in 20
+decided. @sec-direct-disagree gives the test behind each.
 
 ### Your turn: `exercise.py`
 

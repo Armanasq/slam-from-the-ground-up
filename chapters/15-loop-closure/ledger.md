@@ -12,9 +12,14 @@ made; hours are wall-clock.
 - Test that found the cause: the four distances recomputed from exact expressions, 1 - (5 / sqrt(28) + 2 / sqrt(14)) / 4
   = 0.63014 for shift 3 (check H2b, post hoc). The code agrees with the exact values to 1e-12
 - Cause: the hand value was rounded twice (cosines to four places, then the mean), 0.63015 rounded up. The check was
-  wrong, not the code. H2 stays as written and fails
+  wrong, not the code
 - Hours: 0.1. Detectable at: before the first run, by doing the hand sum at full precision
-- Status: open
+- Fix (2026-12-20): H2's shift-3 value is computed in `validate.py` from its exact form,
+  1 - (5 / sqrt(28) + 2 / sqrt(14)) / 4 = 0.6301416, instead of the retyped 0.6302. Tolerance (5e-5) unchanged
+- Outcome: H2 PASS in the smoke run (d = 0.556, 0.0732, 0.7327, 0.6301) and in the full run (same values). No other check changed
+  outcome (the smoke run fails P1, P2, V1, R1 and M1 as before). Load average at the start: smoke (85.3, 53.2, 26.1),
+  full (594.5, 367.1, 194.4); the full run took 57 min
+- Status: fixed (owner closes)
 
 ## P1 and P2: DBoW2's default working point on KITTI 00
 

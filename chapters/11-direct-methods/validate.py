@@ -77,6 +77,7 @@ Checks (thresholds fixed here; independent answer in brackets):
   X2b (post hoc) X2 with the pyramid starting at level 2 instead of 4: same criterion as X2
   Added after smoke run 3 (post hoc, ledger.md):
   L2b (post hoc) L2 with ECC's Gaussian prefilter switched off (gaussFiltSize 1): same criterion as L2
+  Fix, 2026-12-20 (ledger.md): L2 now calls ECC with gaussFiltSize 1, as L2b does; its criterion is unchanged.
 Run: python chapters/11-direct-methods/validate.py [--smoke]
 """
 import os
@@ -188,10 +189,13 @@ def template_job(arg):
             p, _ = direct.align_affine(T, I, c, SIZE, np.zeros(6), m, levels=0)
             out[m] = direct.corner_rms(p, P_TRUE, SIZE)
             out[m + "_p"] = p
-        pe = ecc_warp(T, I, c, SIZE)
+        # gaussFiltSize 1: ECC's default 5 x 5 prefilter blurs the 96 x 96 crop (its border included) differently
+        # from the full image it is matched against (0.083 px at 5 x 5, 0.026 px off; ledger.md, smoke run 3)
+        pe = ecc_warp(T, I, c, SIZE, gauss=1)
         out["ecc"], out["ecc_ic"] = direct.corner_rms(pe, P_TRUE, SIZE), direct.corner_rms(pe, out["ic_p"], SIZE)
         pe1 = ecc_warp(T, I, c, SIZE, gauss=1)                            # L2b (post hoc)
         out["ecc1"], out["ecc1_ic"] = direct.corner_rms(pe1, P_TRUE, SIZE), direct.corner_rms(pe1, out["ic_p"], SIZE)
+        out["ecc5"] = direct.corner_rms(ecc_warp(T, I, c, SIZE, gauss=5), P_TRUE, SIZE)   # OpenCV default, for the text
         rel = np.zeros((len(EPS), len(DIRS)))
         for a, e in enumerate(EPS):
             for b_, th in enumerate(DIRS):
@@ -231,7 +235,7 @@ with mp.get_context("fork").Pool(min(20, mp.cpu_count())) as pool:
     TJ = pool.map(template_job, CEN)
 WARN = sorted({x for t in TJ for x in t["warnings"]})
 
-err = {m: np.array([t[m] for t in TJ]) for m in ("fa", "ic", "ecc", "ecc_ic", "ecc1", "ecc1_ic")}
+err = {m: np.array([t[m] for t in TJ]) for m in ("fa", "ic", "ecc", "ecc_ic", "ecc1", "ecc1_ic", "ecc5")}
 R.check("L1 FA and IC recover a known affine warp",
         max(np.median(err["fa"]), np.median(err["ic"])) < 0.05 and max(err["fa"].max(), err["ic"].max()) < 0.2,
         f"median FA {np.median(err['fa']):.4f}, IC {np.median(err['ic']):.4f} px; largest "
@@ -241,7 +245,7 @@ R.check("L2 OpenCV ECC on the same warps", np.median(err["ecc"]) < 0.05 and np.m
 R.check("L2b (post hoc) ECC without its prefilter", np.median(err["ecc1"]) < 0.05 and np.median(err["ecc1_ic"]) < 0.05,
         f"ECC median {np.median(err['ecc1']):.4f} px; ECC against IC {np.median(err['ecc1_ic']):.4f} px")
 R["l2b_ecc_ic"] = f"{np.median(err['ecc1_ic']):.3f}"
-for m in ("fa", "ic", "ecc", "ecc1"):
+for m in ("fa", "ic", "ecc", "ecc1", "ecc5"):
     R[f"l1_{m}_med"], R[f"l1_{m}_max"] = f"{np.median(err[m]):.3f}", f"{err[m].max():.3f}"
 R["l2_ecc_ic"] = f"{np.median(err['ecc_ic']):.3f}"
 

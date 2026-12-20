@@ -9,8 +9,7 @@ description: "Occupancy maps built from a trajectory, and the double wall a head
 ## Open checks in this chapter
 
 Status: {{< var ch28.status >}}. M1 failed because the KITTI ground truth is not consistent with itself where the car
-revisits a street (@sec-gt-revisit); M2 because the ICP that measures a double wall could not reach one several metres
-wide. T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found by a further
+revisits a street (@sec-gt-revisit). T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found by a further
 test and is in `ledger.md`.
 :::
 
@@ -465,12 +464,13 @@ dead reckoning, between the middle of the second pass and the nearest scan of th
 of {{< var ch28.m2_dr_pred_m >}} m. For the LiDAR odometry the prediction is {{< var ch28.m2_icp_pred_m >}} m and ICP on
 the two maps measures {{< var ch28.m2_icp_meas_m >}} m, within the pre-registered bound.
 
-For dead reckoning the measurement gave {{< var ch28.m2_dr_meas_m >}} m, and check M2 failed. The test was to repeat the
-registration with the correspondence distance started at 12 m instead of 3 m: it then measures
-{{< var ch28.p2_dr_meas_m >}} m (post hoc record P2). The ICP in the check could not reach an offset more than twice its
-starting search radius and stopped in a local minimum. The prediction was right and the measuring instrument was too
-short-sighted, a failure worth remembering for any scan-matching loop closure: a double wall wider than the matcher's
-search radius is invisible to it. The rotations agree less well than the offsets (measured
+For dead reckoning the first version of the measurement, an ICP whose correspondence distance started at 3 m, gave
+2.125 m, and check M2 failed (`ledger.md`). The test was to repeat the registration with the correspondence distance
+started at 12 m instead: it then measured {{< var ch28.p2_dr_meas_m >}} m (post hoc record P2). The ICP could not
+reach an offset more than twice its starting search radius and stopped in a local minimum. The prediction was right and
+the measuring instrument was too short-sighted, a failure worth remembering for any scan-matching loop closure: a double wall wider than the matcher's
+search radius is invisible to it. The measurement now shrinks the distance in stages from 12 m (12, 6, 3, 1 and
+0.4 m) and gives {{< var ch28.m2_dr_meas_m >}} m, so M2 passes on its unchanged bound. The rotations agree less well than the offsets (measured
 {{< var ch28.p2_dr_dyaw_deg >}}° against {{< var ch28.m2_dr_dyaw_deg >}}° predicted). The likely reason, not tested here, is that
 dead-reckoning heading also drifts within each pass, so neither copy is rigid and one rotation fits them only on average.
 
@@ -508,11 +508,11 @@ instrument that is not yours.
 
 ### A measurement that is a fraction of the prediction
 
-M2 predicted a dead-reckoning double wall {{< var ch28.m2_dr_pred_m >}} m wide and ICP measured
-{{< var ch28.m2_dr_meas_m >}} m, while the same procedure on the LiDAR odometry agreed with its prediction. A measured
+M2 predicted a dead-reckoning double wall {{< var ch28.m2_dr_pred_m >}} m wide and ICP first measured
+2.125 m, while the same procedure on the LiDAR odometry agreed with its prediction. A measured
 value well below a large predicted one is the signature of an instrument with a short reach: ICP that starts with a
 3 m correspondence distance cannot find an offset of 7 m and settles in a local minimum. Starting the same ICP at 12 m
-and shrinking the distance in stages measured {{< var ch28.p2_dr_meas_m >}} m (P2). Before trusting a measurement,
+and shrinking the distance in stages measured {{< var ch28.p2_dr_meas_m >}} m (P2), and M2 now measures that way. Before trusting a measurement,
 compare its capture range with the size of what it is asked to measure.
 
 ### An input that is not what its name says
@@ -552,7 +552,7 @@ file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the 
 | O1 | voxels hit at 0.4 m over the stretch | Open3D `VoxelGrid` of the same points | symmetric difference ≤ 10⁻⁴ | pass |
 | H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | pass |
 | M1 | 1° injected into the second pass | $r\,\delta\psi$ at 30 m = 0.524 m | within 0.10 m; control below 0.10 m | fail (@sec-gt-revisit) |
-| M2 | double-wall offset, real trajectories | prediction from the pose errors, @eq-wall-shift | within 0.15 m + 25 % | fail for dead reckoning |
+| M2 | double-wall offset, real trajectories | prediction from the pose errors, @eq-wall-shift | within 0.15 m + 25 % | pass |
 | N1 | every map and trajectory | | no NaN | pass |
 | P1 (post hoc) | injected minus control rotation | −1.000° | within 0.05° | pass |
 | P2 (post hoc) | M2 for dead reckoning, search from 12 m | the M2 prediction | the M2 bound | pass |

@@ -332,10 +332,13 @@ def icp_maps(ma, mb, v):
     reg = o3d.pipelines.registration
     a = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(maps.centres(ma.occupied(), v)))
     b = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(maps.centres(mb.occupied(), v)))
-    r = reg.registration_icp(b, a, 3.0, np.eye(4), reg.TransformationEstimationPointToPoint())
-    r = reg.registration_icp(b, a, 1.0, r.transformation, reg.TransformationEstimationPointToPoint())
-    r = reg.registration_icp(b, a, 0.4, r.transformation, reg.TransformationEstimationPointToPoint())
-    return np.asarray(r.transformation)
+    # The capture radius must exceed the offset to be recovered (7 m for dead reckoning in M2): starting at 3 m, ICP
+    # pairs each point with a wrong nearby wall and stops in a local minimum (test D2, ledger.md). Start at 12 m and
+    # shrink so the last stages refine on close pairs only.
+    T = np.eye(4)
+    for dmax in (12.0, 6.0, 3.0, 1.0, 0.4):
+        T = reg.registration_icp(b, a, dmax, T, reg.TransformationEstimationPointToPoint()).transformation
+    return np.asarray(T)
 
 
 def rms30(Tf, centre, r=30.0):

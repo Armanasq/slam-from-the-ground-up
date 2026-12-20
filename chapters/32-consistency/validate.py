@@ -21,7 +21,8 @@ probability 0.8 at lambda_up = chi2.ppf(.975, nd)/chi2.ppf(.2, nd) and lambda_dn
 Criteria, written before the first run (2026-12-18). Independent answers in brackets.
   H1 the hand example: NEES of e = (0.3, -0.15) against P = [[0.04, 0.02], [0.02, 0.09]] equals 3.375 to 1e-12, and the
      95 % band on the mean of 3 runs equals [0.4122, 4.8165] to 1e-4 [hand arithmetic in the chapter; the closed-form
-     chi2(6) CDF 1 - e^(-x/2)(1 + x/2 + x^2/8)]
+     chi2(6) CDF 1 - e^(-x/2)(1 + x/2 + x^2/8)]. Fix, 2026-12-20 (ledger.md): 0.4122 was a slip for 1.2373 / 3 =
+     0.41245; the code computes it as chi2.ppf(0.025, 6) / 3. Tolerance unchanged
   A1 power of the bands: 20000 simulated 32-run tests (d = 3) at lambda_up and lambda_dn reject with frequency
      0.80 +- 0.015 [the definition of power; chi2 draws, not the quantile function]
   L1 linear position graph on KITTI 00's keyframes with known rotations: its information matrix equals
@@ -33,7 +34,8 @@ Criteria, written before the first run (2026-12-18). Independent answers in brac
      exact covariance]
   L4 every factor entered twice: the estimate is unchanged to 1e-6 m and every draw's last-keyframe NEES is twice the
      single-entry value to 1e-6 relative [algebra: H doubles, J^T W z doubles]. 1e-6, not machine precision, because
-     the prior (weight 1e6) against edge weights of 100 to 400 makes H ill-conditioned and the two solves round apart
+     the prior (weight 1e6) against edge weights of 100 to 400 makes H ill-conditioned and the two solves round apart.
+     Fix, 2026-12-20 (ledger.md): the code had doubled the edges but entered the prior once; it now doubles the prior too
   G1 chapter 05's KITTI 00 pose graph (stride 10, seed 0, prior on keyframe 0) solved by LM: the marginal of every
      keyframe from the Cholesky factor (cov_from_factor) and from opt.marginal_cov equals the dense inverse to 1e-6
      relative (Frobenius, per block: keyframe 0's block is about 1e-6 m^2 against entries of order 1e2 m^2 elsewhere,
@@ -193,12 +195,14 @@ e_h, P_h = np.array([0.3, -0.15]), np.array([[0.04, 0.02], [0.02, 0.09]])
 nh = cs.nees(e_h, P_h)
 lo3, hi3 = cs.band(3, 2)
 F6 = lambda x: 1 - np.exp(-x / 2) * (1 + x / 2 + x ** 2 / 8)
-R.check("H1 hand example", abs(nh - 3.375) < 1e-12 and abs(lo3 - 0.4122) < 1e-4 and abs(hi3 - 4.8165) < 1e-4,
+lo3_hand = chi2.ppf(0.025, 6) / 3                    # the hand bound 1.2373 / 3, computed (was retyped as 0.4122)
+R.check("H1 hand example", abs(nh - 3.375) < 1e-12 and abs(lo3 - lo3_hand) < 1e-4 and abs(hi3 - 4.8165) < 1e-4,
         f"NEES {nh:.12f}; band [{lo3:.4f}, {hi3:.4f}], closed-form CDF there {F6(3 * lo3):.5f}, {F6(3 * hi3):.5f}")
 R["h_nees"], R["h_nees_diag"] = f"{nh:.3f}", f"{cs.nees(e_h, np.diag(np.diag(P_h))):.3f}"
 R["h_lo3"], R["h_hi3"] = f"{lo3:.3f}", f"{hi3:.3f}"
 # ---- post hoc, written 2026-12-18 after H1 failed in smoke run 1 (ledger.md): the bound 0.4122 in H1 was my
-# arithmetic, and the closed-form CDF at 3 x 0.4122 is 0.02496. H1 stays as written; H1b records the independent answer.
+# arithmetic, and the closed-form CDF at 3 x 0.4122 is 0.02496. H1b records the independent answer. Fixed 2026-12-20:
+# H1 computes the bound as chi2.ppf(0.025, 6) / 3 = 0.41245, tolerance unchanged.
 h1b = max(abs(F6(3 * lo3) - 0.025), abs(F6(3 * hi3) - 0.975))
 R.check("H1b (post hoc) the band ends are where the closed-form CDF is 0.025 and 0.975", h1b <= 1e-9,
         f"largest difference {h1b:.1e}; lower end {lo3:.5f}")
@@ -276,12 +280,11 @@ R.check("L3 linear graph: NEES inside the band",
 R["l3_last"], R["l3_lo"], R["l3_hi"] = f"{n_last.mean():.3f}", f"{blo:.3f}", f"{bhi:.3f}"
 R["l3_joint"], R["l3_jlo"], R["l3_jhi"], R["l3_d"] = f"{n_joint.mean():.1f}", f"{jlo:.1f}", f"{jhi:.1f}", 3 * nk
 R["l3_sig_last_m"] = f"{np.sqrt(np.trace(Sl)):.3f}"
-J2 = sp.vstack([J1[:-3], J1[:-3], J1[-3:]]).tocsr()            # every edge twice, the prior once
-W2 = np.r_[W1[:-3], W1[:-3], W1[-3:]]
+# every edge twice and the prior twice, as L4 states (fixed 2026-12-20: the prior had been entered once, ledger.md)
+J2 = sp.vstack([J1, J1]).tocsr()
+W2 = np.r_[W1, W1]
 H2 = (J2.T @ sp.diags(W2) @ J2).toarray()
-xh2 = solve(np.linalg.cholesky(H2), J2.T @ (W2[:, None] * np.vstack([(y_true[:-3, None] + noise[:-3]),
-                                                                         (y_true[:-3, None] + noise[:-3]),
-                                                                         (y_true[-3:, None] + noise[-3:])])))
+xh2 = solve(np.linalg.cholesky(H2), J2.T @ (W2[:, None] * np.vstack([y_true[:, None] + noise, y_true[:, None] + noise])))
 Sl2 = np.linalg.inv(H2)[-3:, -3:]
 n_last2 = cs.nees((xh2 - tt.ravel()[:, None])[-3:].T, np.broadcast_to(Sl2, (NDRAW, 3, 3)))
 dx2 = np.abs(xh2 - xh).max()
@@ -290,7 +293,7 @@ R.check("L4 double counting doubles the NEES", dx2 <= 1e-6 and np.abs(rat / 2 - 
         f"estimate moved {dx2:.1e} m; NEES ratio {rat.min():.12f} to {rat.max():.12f}")
 R["l4_mean"], R["l4_ratio"] = f"{n_last2.mean():.2f}", f"{rat.mean():.6f}"
 # ---- post hoc, written 2026-12-18 after L4 failed in smoke run 1 (ledger.md): the prior on keyframe 0 was entered
-# once, so H did not double. L4 stays as written; L4b doubles the prior as well.
+# once, so H did not double. L4b doubles the prior as well; since the fix of 2026-12-20 L4 does too.
 J3 = sp.vstack([J1, J1]).tocsr()
 W3 = np.r_[W1, W1]
 Sl3 = np.linalg.inv((J3.T @ sp.diags(W3) @ J3).toarray())[-3:, -3:]

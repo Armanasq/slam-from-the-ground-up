@@ -8,9 +8,8 @@ description: "NEES and NIS with bounds fixed in advance, marginal covariances, a
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status of this chapter's lab: {{< var ch32.status >}}. Two checks failed on numbers written into them before the
-run, an arithmetic slip in H1 and a missing prior in the algebra of L4; both are explained where their topic is taught
-(@sec-consistency-disagree), and both stay failed until the owner decides.
+Status of this chapter's lab: {{< var ch32.status >}}. E2 fails: the filter's velocity covariance on EuRoC is
+overconfident (@sec-consistency-disagree and `ledger.md`).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -90,8 +89,9 @@ Suppose the true error covariance is $\lambda \hat P$. How large must $\lambda$ 
 out of five? Write a number before reading the next paragraph. Then do the same for 32 runs.
 :::
 
-The check H1 compared the code with these numbers. It asked for a lower end of 0.4122, from a division done too
-quickly ($1.2373/3 = 0.41245$), and failed; the post hoc H1b evaluates the closed-form $F$ at the code's band ends and
+The check H1 compared the code with these numbers. It first asked for a lower end of 0.4122, from a division done too
+quickly ($1.2373/3 = 0.41245$), and failed; it now computes that end from the $\chi^2_6$ quantile and passes. The
+post hoc H1b evaluates the closed-form $F$ at the code's band ends and
 finds 0.025 and 0.975 to {{< var ch32.h1b_dev >}}. The code reproduces the NEES of all three runs exactly:
 
 ```python
@@ -300,8 +300,8 @@ resolve.
 Double counting belongs here too. Information used twice shrinks the covariance without moving the estimate. Chapter
 20's sliding window re-creates continuing tracks as new landmarks after marginalisation, so their later observations
 are counted again, an approximation that ledger names. In the linear graph above, entering every measurement and the
-prior twice leaves the estimate within {{< var ch32.l4b_dx >}} m and doubles every NEES exactly (L4b). The
-pre-registered L4 had entered the prior only once, and the NEES ratio came out {{< var ch32.l4_ratio >}}: the 1 mm
+prior twice leaves the estimate within {{< var ch32.l4b_dx >}} m and doubles every NEES exactly (L4 and L4b). The
+first version of L4 entered the prior only once, and the NEES ratio came out 1.999942 (`ledger.md`): the 1 mm
 prior's share of the last keyframe's variance is small but not zero, so $H$ did not double.
 
 ### Over-conservative
@@ -513,11 +513,12 @@ ledger was traced that way, and none was answered by changing a bound.
 
 ### A bound that misses by a digit
 
-H1 asked for 0.4122 and the code gave 0.4124. Before reading the code, evaluate the independent answer at both numbers:
+H1 first asked for 0.4122 and the code gave 0.4124. Before reading the code, evaluate the independent answer at both numbers:
 the closed-form $\chi^2_6$ distribution function is 0.02496 at $3 \times 0.4122$ and 0.02499 at $3 \times 0.4124$, so
 the check held the slip. L4 is the same lesson in algebra. "Every factor twice doubles $H$" is false when one factor,
 the gauge prior, is entered once; computing the variance ratio of the last keyframe with the prior once and twice
-({{< var ch32.l4_ratio >}} and 2) separated a wrong expectation from a wrong graph in two lines of code.
+(1.999942 and 2) separated a wrong check from a wrong graph in two lines of code. Both checks were then fixed to
+do what they state, with their thresholds unchanged, and pass.
 
 ### A crash inside code that was right
 
@@ -583,13 +584,13 @@ answerability arithmetic of @tbl-cons-mde is in the script's header and was done
 
 | check | what is compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
-| H1 | NEES and 3-run band of the hand example | hand arithmetic | $10^{-12}$; $10^{-4}$ | fails (the bound held a slip) |
+| H1 | NEES and 3-run band of the hand example | hand arithmetic | $10^{-12}$; $10^{-4}$ | passes since the slip was fixed |
 | H1b (post hoc) | band ends | closed-form $\chi^2_6$ CDF | $10^{-9}$ | {{< var ch32.h1b_dev >}} |
 | A1 | rejection rate at the detectable factors | 20000 $\chi^2$ draws | 0.8 ± 0.015 | {{< var ch32.a1_up >}}, {{< var ch32.a1_dn >}} |
 | L1 | information of the linear graph | Handbook eq. 6.52 | $10^{-9}$ | {{< var ch32.l1_max >}} |
 | L2 | marginals, linear graph | GTSAM `Marginals` | $10^{-9}$ | {{< var ch32.l2_max >}} |
 | L3 | mean NEES over 2000 draws | $\chi^2$ band | 95 % | {{< var ch32.l3_last >}}; {{< var ch32.l3_joint >}} |
-| L4 | NEES with every edge twice | algebra | $10^{-6}$ | fails ({{< var ch32.l4_ratio >}}) |
+| L4 | NEES with every factor twice | algebra | $10^{-6}$ | {{< var ch32.l4_ratio >}} |
 | L4b (post hoc) | NEES with everything twice | algebra | $10^{-6}$ | 2 |
 | G1 | marginals by recursion and column solves | dense inverse | $10^{-6}$ per block | {{< var ch32.g1_rec >}}, {{< var ch32.g1_cols >}} |
 | G2 | marginals, KITTI pose graph | GTSAM `Marginals` | $10^{-6}$ | {{< var ch32.g2_max >}} |

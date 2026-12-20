@@ -2,6 +2,17 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-20 L2 fixed: the harness ran ECC with its default prefilter (fix; passes on the unchanged criterion)
+
+- Root cause, with evidence: `ecc_warp` called `cv2.findTransformECC` with its default 5 x 5 Gaussian prefilter, which
+  smooths the 96 x 96 cropped template (its border included) differently from the full image it is matched against.
+  Test (smoke run 3, scratch `diag_smoke3.py`, the same 20 templates): median 0.083 px at 5 x 5, 0.052 px at 3 x 3,
+  0.026 px with the prefilter off; the 5 x 5 value is now recorded on every run as `l1_ecc5_med` (0.083 px).
+- Fix: L2 calls ECC with gaussFiltSize 1. Criterion and threshold unchanged.
+- Outcome: smoke and full run, L2 PASS, ECC median 0.0263 px, ECC against IC 0.0082 px (was FAIL, 0.0829 and
+  0.0811 px). No other check changed outcome. Load average at the start: smoke (5.2, 4.8, 3.9), full (54.4, 19.3, 9.1).
+- Status: fixed (owner closes).
+
 ## 2026-12-17 full runs 1 to 3: L2, L3, X2 and X2b failed, as in the smoke runs (open)
 
 - The full runs (300 frames for the odometry; every pair-based statistic is the same as in the smoke) fail the
@@ -45,7 +56,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   `diag_smoke3.py`, the same 20 templates): with ECC's Gaussian prefilter at 5 x 5 (OpenCV's default, used in L2)
   the median is 0.083 px, at 3 x 3 0.052 px, switched off 0.026 px. Cause: the prefilter, applied to a 96 x 96 crop,
   changes the template near its border differently from the image it is matched against. Post hoc L2b records the
-  run without the prefilter. Open.
+  run without the prefilter. Fixed 2026-12-20 (entry above).
 - X2b (post hoc, pyramid from level 2) failed too: 0.95 against 1.00. Test (same script, all 20 pairs at contrast
   0.12, starting levels 4, 3, 2 and 1): pair 1195 fails from levels 4 and 3 and succeeds from 2 and 1; pair 1060
   succeeds from 4 and 3 and fails from 2 and 1 (0.74 m); pairs 1030, 1105 and 1270 fail only from level 1. This

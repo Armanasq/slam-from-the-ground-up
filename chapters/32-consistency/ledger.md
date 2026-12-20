@@ -94,3 +94,18 @@ Re-run after the post hoc values were added to the script (no check, threshold o
 repeats smoke 3 (H1, L4, E1, E2 fail with the causes above). Full run 2 repeats full run 1 check by check: H1, L4 and
 E2 fail, E1 passes, no warnings, 6.0 min. Hours on the E2 and E1 diagnoses: about 1.5. The E2 failure was detectable
 at the first smoke run; it is a finding about chapter 20's filter, not a defect of this chapter's test.
+
+### Fixes of H1 and L4 (2026-12-20)
+
+H1. Root cause (entry for smoke run 1): the lower bound 0.4122 was retyped from a slip of arithmetic; the bound is
+chi2.ppf(0.025, 6) / 3 = 1.2373 / 3 = 0.41245, and the closed-form CDF there is 0.025 (H1b, 2.4e-16). Fix: H1
+computes the bound with scipy instead of the retyped number; tolerance 1e-4 unchanged. Outcome: PASS in smoke and
+full run (band [0.4124, 4.8165]). The chapter text no longer reports H1 as failed. Status: fixed (owner closes).
+
+L4. Root cause (entry for smoke run 1, test `t_l4.py`): the check states every factor is entered twice, but the code
+doubled the edges and kept the prior on keyframe 0 single, so H did not double (ratio 1.999942). Fix: L4 stacks the
+whole Jacobian twice, prior included, as the check states; tolerance 1e-6 unchanged. Outcome: PASS in smoke and full
+run (estimate moved 2.5e-11 m; NEES ratio 1.9999999998 to 2.0000000002). L4 now computes what L4b does.
+
+Smoke run 5 and full run 3: no other check changed outcome (smoke fails E1 and E2, full fails E2, as before; no
+warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3, 42.6). Status: fixed (owner closes).

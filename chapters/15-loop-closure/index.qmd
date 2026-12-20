@@ -7,7 +7,7 @@ description: "Bag of words, Scan Context, geometric verification and merging two
 
 ::: {.callout-warning appearance="simple"}
 Checks: {{< var ch15.status >}}. See the lab section (@sec-place-lab) and `ledger.md`; each failure has a test that
-found its cause. H2 was a hand value rounded twice. P1, P2 and V1 fail because two numbers taken from papers, DBoW2's
+found its cause. P1, P2 and V1 fail because two numbers taken from papers, DBoW2's
 score threshold of 0.3 and its rule of 12 inliers, mean something else with a different vocabulary and a different
 minimal solver. R1 fails because after a few metres of forward motion only distant points still match the keyframe
 behind the camera. The failed checks stay failed until the course owner decides on them.
@@ -294,7 +294,8 @@ D = 0.0732 at shift 1, yaw -90 deg
 
 The shift-3 value is where the lab's check H2 failed: it was written as 0.6302 before the first run, from cosines
 rounded to four places and then a mean rounded again. Computed exactly, $1 - (5/\sqrt{28} + 2/\sqrt{14})/4 = 0.63014$,
-and the code agrees to $10^{-12}$ (H2b, post hoc). H2 stays failed as written.
+and the code agrees to $10^{-12}$ (H2b, post hoc). H2 now computes that value from the exact form instead of the
+retyped one, with its tolerance unchanged, and passes.
 
 ## Images against the Velodyne on KITTI 00 {#sec-place-curves}
 
@@ -518,13 +519,14 @@ ground truth) and EuRoC V2_01 to V2_03 for the independent vocabulary. The smoke
 one revisit, and the same code. The full run took {{< var ch15.run_min >}} min on 24 worker processes and raised
 {{< var ch15.warnings >}} warnings. Checks: {{< var ch15.status >}}. The checks were written in `validate.py` before the
 first run; after the smoke run two things changed, neither a check nor a threshold: H2b was added, and the
-verification of DBoW2's candidates was made parallel (it had taken 500 s).
+verification of DBoW2's candidates was made parallel (it had taken 500 s). Later H2's shift-3 hand value, which had
+been rounded twice, was replaced by its exact form; its tolerance was not changed.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
 | L1 | revisit count, Kim's rule | Kim and Kim's Table I, 790 [@kim2018scancontext, pdf p. 5] | 10 % | pass |
 | H1 | tf-idf example | hand calculation | $5 \cdot 10^{-5}$ | pass |
-| H2 | 3 × 4 Scan Context example | hand calculation | $5 \cdot 10^{-5}$ | fail |
+| H2 | 3 × 4 Scan Context example | hand calculation | $5 \cdot 10^{-5}$ | pass |
 | H2b (post hoc) | the same | exact expressions | $10^{-12}$ | pass |
 | B1 | inverted-index score | @eq-bow-l1 written directly | $10^{-6}$ | pass |
 | S1 | FFT distance and shift | the paper's sums as loops; a scan rotated by 36° | $10^{-9}$ | pass |
