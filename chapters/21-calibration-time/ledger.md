@@ -127,3 +127,34 @@ invalid: `imu_between` selects whole samples, so sub-sample shifts either change
 much of chapter 20's 72.3 mm on the whole V2_02 flight comes from this lag was not measured.
 
 Cost: smoke 4 min, full run 39 min (shared machine, load above 100), about 25 min of tests.
+
+## 2026-12-20 V1: solver ruled out by a test; rerun after the slamkit IMU hold and marginalisation fixes
+
+V1 cause test (`v1_cause.py`, Vicon V2_01, the stamps validate.py uses; numbers 2026-12-20 at loads 26 to 65):
+- Huber, scale frozen after the first iteration: starts 206, 210 ms -> 211.31 ms; 214, 218 ms -> 213.51 ms.
+- Plain least squares: 206, 210 -> 211.253 ms; 214, 218 -> 213.652 ms.
+- Huber with one fixed scale (6.416e-3 rad) for both basins: 211.307 ms, cost 904.81; 213.509 ms, cost 906.91.
+- Solver as shipped (scale re-estimated each iteration, 60 iterations): 206 to 212 -> 211.555; 214 to 218 -> 213.753.
+- Profile (fix_td, 0.2 ms grid): least-squares minimum 211.2 ms, a second shallow dip at 213.6 ms.
+Finding: the cost has two local minima about 2.3 ms apart in every variant; the lower is at 211.3 ms, and the coarse
+grid's start (210 ms) lies in its basin. The solver reaches the global minimum: not a solver defect, calib.py not
+changed, the bound not touched. V1 stays FAIL (0.2116 s). Chapter 22's 0.2140 s and the point-sample 0.2138 s sit at
+the second minimum. Untested hypothesis for the owner: the Vicon stamps' median phase on the 5 ms IMU grid is
+4.16 ms, so the interval ends cross the hold's cell edges together near t_d = 213.34 ms; with a piecewise-constant
+rate, that synchronised kink can make the second dip. A test would redo the profile with a rate model that is not
+piecewise constant (linear between samples).
+
+Rerun after the fixes of chapter 20's ledger (slamkit.imu, preint, vio; this chapter's code and thresholds unchanged;
+calib.py changed only in its module docstring):
+- Smoke (load 18.7): same outcomes as before (V1, V2, M2 FAIL in the smoke as before). M1 26.2 -> 18.8 mm (chapter
+  20's smoke value), M2 change +18.8 -> +9.4 mm (floor 9.3, FAIL).
+- Full (load 13.9, 11.7 min), before -> after: V1 0.2116 s unchanged (FAIL). V2 0.500 deg unchanged (PASS).
+  C1 +0.02 -> -0.01 ms (sd 0.05), C2 0.073 -> 0.090 deg, F1 1.73 -> 1.71 against 0.663 -> 0.621 mrad (PASS).
+  M1 42.4 -> 45.5 mm, equal to chapter 20's new value (PASS). M2 ATE 62.3 -> 60.8 mm, change +19.9 -> +15.3 mm
+  against the 9.3 mm floor (FAIL, open).
+  Injection table: rotation 1/2/5 deg 62.2/91.7/199.2 -> 73.6/112.3/242.6 mm; lever arm 2/5/10 cm 46.9/62.7/99.9 ->
+  51.6/67.1/101.8 mm; offset 5/10/20/40 ms 49.0/62.3/100.8/211.9 -> 46.4/60.8/113.6/239.8 mm; -10 ms 61.7 -> 83.6 mm.
+  Accelerometer-bias share of eq-ba-absorb for 1/2/5 deg 0.22/0.22/0.17 -> 0.02/0.02/-0.00.
+- Explanations withdrawn in the prose: "the bias takes about a fifth of the mismatch" (now about none), "the same
+  damage as a 10 ms offset" for 1 deg (now more), "the damage does not depend on the sign" (-10 ms now 83.6 against
+  60.8 mm). Timings (vio_sec 969 -> 311) were taken at a different load and are not comparable.

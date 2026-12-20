@@ -453,7 +453,7 @@ for kind in ("figure8", "const"):
         ks = [f[0] for f in sim.frames][:21]
         Tbc = sim.cam.T_BC
         pc = np.einsum("nij,j->ni", sim.R[ks], Tbc[:3, 3]) + sim.p[ks]
-        pims = [pre.preintegrate(sim.gyro[a:b], sim.acc[a:b], sim.dt, sim.bg[a], sim.ba[a]) for a, b in zip(ks, ks[1:])]
+        pims = [pre.preintegrate(sim.gyro[a:b + 1], sim.acc[a:b + 1], sim.dt, sim.bg[a], sim.ba[a]) for a, b in zip(ks, ks[1:])]
         # vision's positions carry 1 cm of noise (a stereo-only window's level, chapter 20 F1)
         pcn = pc + np.random.default_rng(50 + seed).normal(0, 0.01, pc.shape)
         al = vio.align(sim.R[ks], pcn, pims, Tbc[:3, 3])
@@ -510,7 +510,7 @@ for sd, tag in ((0.001, "1mm"), (0.0, "0mm")):                  # (post hoc) the
             ks = [f[0] for f in sim.frames][:21]
             Tbc = sim.cam.T_BC
             pc = np.einsum("nij,j->ni", sim.R[ks], Tbc[:3, 3]) + sim.p[ks]
-            pims = [pre.preintegrate(sim.gyro[a:b], sim.acc[a:b], sim.dt, sim.bg[a], sim.ba[a]) for a, b in zip(ks, ks[1:])]
+            pims = [pre.preintegrate(sim.gyro[a:b + 1], sim.acc[a:b + 1], sim.dt, sim.bg[a], sim.ba[a]) for a, b in zip(ks, ks[1:])]
             pcn = pc + np.random.default_rng(50 + seed).normal(0, sd, pc.shape)
             ss.append(vio.align(sim.R[ks], pcn, pims, Tbc[:3, 3])["s"])
         R[f"d1_{kind}_{tag}_s"] = f"{np.median(ss):.2f}"

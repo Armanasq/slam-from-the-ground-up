@@ -109,3 +109,17 @@ run (estimate moved 2.5e-11 m; NEES ratio 1.9999999998 to 2.0000000002). L4 now 
 
 Smoke run 5 and full run 3: no other check changed outcome (smoke fails E1 and E2, full fails E2, as before; no
 warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3, 42.6). Status: fixed (owner closes).
+
+## 2026-12-20 rerun after the slamkit IMU hold and marginalisation fixes (chapter 20's ledger)
+
+- Cause: `slamkit.imu`, `preint` and `vio` now hold each IMU sample over the interval centred on its stamp (it was
+  held half a sample late), the MSCKF propagates in two half steps, and chapter 20's window marginalises continuing
+  tracks exactly instead of counting them twice. This chapter's code and thresholds are unchanged.
+- Smoke (load 13.9): same outcomes as before (E1, E2 FAIL as before; all others PASS). Full (load 29.7, 8.8 min):
+  same outcomes; E2 stays FAIL. Values that moved, before -> after:
+  M1 pose 6.42 -> 6.61, velocity 2.65 -> 3.20 (PASS); M2 pose 82.81 -> 95.30, velocity 38.66 -> 37.66 (PASS);
+  M3 pose 1.80 -> 1.93, velocity 0.72 -> 0.80 (PASS); R1 ATE 118.43 -> 174.00 mm, equal to chapter 20's new value
+  (PASS); E1 lag-5 s correlations -0.02/+0.08/-0.06 -> -0.01/+0.07/-0.10 (PASS); E2 mean velocity NEES 131.86 ->
+  139.27, band [2.08, 4.08] (FAIL); e_ate_mm 118.4 -> 174.0; 10x-noise run mean 9.84 -> 8.24. Timings (e_sec,
+  g_t_*) were taken at a different load and are not comparable.
+- Prose: the double-counting paragraph no longer says chapter 20 re-creates continuing tracks (it did until this fix).

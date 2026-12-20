@@ -12,7 +12,9 @@ Checks: {{< var ch34.status >}}. See the lab section and `ledger.md`. Each failu
 blind diagnosis (B1) is the chapter's main result and it failed: a loop-closure test fires on every fault that adds
 drift. P5 failed because the window's drift is correlated from keyframe to keyframe. Both stay open: they are limits
 of the method. P9, A1 and D1 could not pass as written; the course owner retired them on 20 December 2026, and their
-replacements P9r, A1r and D1r, written before their held-out runs on V2_02 and new simulation seeds, pass.
+replacements P9r, A1r and D1r were written before their held-out runs on V2_02 and new simulation seeds. A1r and D1r
+pass. P9r passed, then failed after `slamkit`'s IMU integration and the window's marginalisation were fixed on
+20 December 2026, and P2, which predicted the half-sample lag that fix removed, fails with it (`ledger.md`).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -170,8 +172,8 @@ drawn between $m^*$ and $2m^*$.
 ::: {.callout-tip}
 ## Predict before you run
 
-The clean runs' estimated offset sits somewhere above zero (chapter 21 found 2.4 ms of effective offset from the way
-the gyro is integrated). How many of the six segments will show a 5 ms offset clearly? And a bias step of
+The clean runs' estimated offset sits near zero (chapter 21's camera-IMU offset is zero to a tenth of a millisecond
+since the gyro integration was fixed). How many of the six segments will show a 5 ms offset clearly? And a bias step of
 0.1 m/s², when the accelerometer bias of a 30 s segment starts at zero and has to converge to EuRoC's true value?
 :::
 
@@ -258,12 +260,14 @@ rise for a 10 ms offset? Write down a range before reading on.
 :::
 
 The clean runs give $\hat d$ = {{< var ch34.p2_clean_ms >}} ms (median; range {{< var ch34.p2_clean_range_ms >}} ms),
-inside the 0.7 to 2.9 ms that chapter 21's 2.4 ms half-sample lag predicts after attenuation (P2). A 10 ms offset
-raises it by {{< var ch34.p1_10_ms >}} ms and a 20 ms offset by {{< var ch34.p1_20_ms >}} ms (P1): about a third of
+outside the 0.7 to 2.9 ms that P2 predicted from chapter 21's 2.4 ms half-sample lag: that lag was the IMU
+integration's, removed on 20 December 2026, and with it went the offset P2 expected (0.86 ms before the fix). P2 fails
+as registered. A 10 ms offset
+raises it by {{< var ch34.p1_10_ms >}} ms and a 20 ms offset by {{< var ch34.p1_20_ms >}} ms (P1): about half of
 the injected offset reaches the residual, at both sizes, and on all six segments within a fraction of a millisecond
 (@fig-atlas-timeoffset). On the whole of V2_01 the estimate moves from {{< var ch34.full_offset_ms >}} to
 {{< var ch34.full_offset10_ms >}} ms. So the feature tells offsets apart reliably, but it is not a calibration: a
-reader who reported $\hat d$ as the offset would be wrong by a factor of three. Chapter 21's estimator
+reader who reported $\hat d$ as the offset would be wrong by a factor of about two. Chapter 21's estimator
 (@sec-calib-rot), which fits camera rotations to the gyro directly, is the tool for the number; this one is the
 alarm. Chapter 21's check C3 would have caught it too, given the camera rotations.
 
@@ -296,8 +300,13 @@ take part of the rest, so only how the displacement changes along a track surviv
 owner retired P9, predicts the ratio from exactly that: per keyframe, the clean residual plus, in quadrature, $b$
 times the median distance of each observation's displacement from its track's mean. Fitted on the nine training runs,
 $b$ = {{< var ch34.p9r_b >}}; on six new V2_02 runs with $k_1$ off by 0.02 the predicted ratios
-({{< var ch34.p9r_pred >}}) are within {{< var ch34.p9r_band >}} in log of the measured ones
-({{< var ch34.p9r_meas >}}), and a prediction of no change would have missed. A distortion error is mostly
+({{< var ch34.p9r_pred >}}) against the measured ones ({{< var ch34.p9r_meas >}}) miss by up to 0.57 in log
+against the bound of {{< var ch34.p9r_band >}}, so P9r fails. It passed before the window's marginalisation was made
+exact on 20 December 2026. A test (`p9r_cause.py`) found why: the window now drops a continuing track's landmark with
+the oldest keyframe and starts it again from the next stereo pair, so many outer-image landmarks are seen once in the
+window and fit their observation exactly. On the smoke's third V2_02 segment, half the keyframes' outer residual is
+below 0.001 px, against 0.16 with the old policy on the same IMU integration, and the clean ratio falls from 0.50 to
+0.025. The feature P9r models is no longer the residual the window leaves. A distortion error is mostly
 absorbed into a slightly wrong map, which is why chapter 07 calibrates with a target whose geometry is known.
 
 ### Bias step {#sec-atlas-bias}
@@ -518,7 +527,7 @@ a warning. Checks: {{< var ch34.status >}}.
 | H1 | offset from one centred feature | hand calculation | 1e-9 s | pass |
 | H2 | loop chi² against the bound | hand calculation | exact | pass |
 | P1 | offset estimate rise for 10 and 20 ms | the injection, attenuated | 0.3 to 1.2 of $d$ | pass |
-| P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | pass |
+| P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | {{< var ch34.p2_clean_ms >}} ms, fail (the lag it predicts was removed on 2026-12-20) |
 | P3 | largest keyframe gap | timestamp accounting | $m/0.1$ to $m/0.1 + 1.5$ | pass |
 | P4 | lowest track share | the strip width | $\le 2q + 0.05$ | pass |
 | P5 | false loops above, true loops below the bound | chi² with 6 dof | 5 of 6; at most 5 % | fail |
@@ -529,7 +538,7 @@ a warning. Checks: {{< var ch34.status >}}.
 | A1 | every fault's feature crosses on its ladder | clean spread | 5 of 6 at some step | fail, retired |
 | B1 | blind diagnosis, 48 held-out runs | the injected labels | 50 % | fail |
 | D1 | free scale at constant velocity against figure eight | Handbook Table 11.1 | 5 times | fail, retired |
-| P9r | radial ratio on six new V2_02 runs | along-track variation, $b$ fitted on training | 3 × training RMS | pass |
+| P9r | radial ratio on six new V2_02 runs | along-track variation, $b$ fitted on training | 3 × training RMS | fail since the fixes of 2026-12-20 (exactly fitted outer residuals) |
 | A1r | bias step, faulted minus clean, V2_02 | P6's half-step | 5 of 6 at some step | pass |
 | D1r | Fisher information of $s$, seeds 10 to 19 | D1's factor 5 in sigma | at most 1/25 | pass |
 | D2 | $R_H$ for pure rotation and translation | chapter 09's rule | 0.45 | pass |

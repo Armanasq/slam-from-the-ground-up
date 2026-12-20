@@ -10,60 +10,80 @@ DT, SG, SA = 0.005, 1.7e-4, 2.0e-3
 
 
 def test_no_rotation_closed_form():
-    # w = b_g exactly, constant specific force a: Delta R = I, Delta v = a T, Delta p = a T^2 / 2, and by hand
-    # Sigma_phiphi = sg^2 T I, Sigma_vv = sa^2 T I + sg^2 dt^3 M2 (|a|^2 I - a a^T) with M2 = sum_{k,k'<n} min(k, k')
-    # = (n-1) n (2n-1) / 6, Sigma_phiv = sg^2 dt^2 n (n-1) / 2 [a]x
+    # w = b_g exactly, constant specific force a, n intervals from n + 1 samples; sample m is held over its cell
+    # (H_m = dt, the end samples dt/2), centred on t_m = m dt; each sample's noise has variance s^2 / dt. By hand:
+    # Delta R = I, Delta v = a T, Delta p = a T^2 / 2, Sigma_phiphi = sum_m sg^2 / dt H_m^2 = sg^2 (T - dt / 2). The
+    # rotation noise of cell m reaches the stamps after it, and its own stamp through the part of the cell before it,
+    # so delta v = -[a]x sum_m c_m eta_m with c_m = H_m (T - t_m - h+_m + h-_m): c_0 = dt/2 (T - dt/2), c_m = dt (T - m dt),
+    # c_n = dt^2 / 4. Sigma_vv = sa^2 (T - dt/2) I + sg^2 / dt sum_m c_m^2 (|a|^2 I - a a^T) with sum_m c_m^2 / dt =
+    # dt^3 (sum_{j<n} j^2 + (n - 1/2)^2 / 4 + 1/16), and Sigma_phiv = sg^2 / dt sum_m H_m c_m [a]x
+    # = sg^2 dt^2 (n (n - 1) / 2 + (n - 1/2) / 4 + 1/8) [a]x
     n, a, bg, ba = 80, np.array([0.3, -9.7, 1.2]), np.array([0.01, -0.02, 0.03]), np.array([0.1, 0.0, -0.2])
-    p = preint.preintegrate(np.tile(bg, (n, 1)), np.tile(a + ba, (n, 1)), DT, bg, ba, noise=(SG, SA))
+    p = preint.preintegrate(np.tile(bg, (n + 1, 1)), np.tile(a + ba, (n + 1, 1)), DT, bg, ba, noise=(SG, SA))
     T = n * DT
     assert np.allclose(p.dR, np.eye(3), atol=1e-15)
     assert np.allclose(p.dv, a * T, atol=1e-13) and np.allclose(p.dp, a * T ** 2 / 2, atol=1e-13)
     S = p.cov
-    M2 = (n - 1) * n * (2 * n - 1) / 6
-    assert np.allclose(S[:3, :3], SG ** 2 * T * np.eye(3), rtol=1e-12, atol=0)
-    Svv = SA ** 2 * T * np.eye(3) + SG ** 2 * DT ** 3 * M2 * (a @ a * np.eye(3) - np.outer(a, a))
+    M2 = DT ** 3 * ((n - 1) * n * (2 * n - 1) / 6 + (n - 0.5) ** 2 / 4 + 1 / 16)
+    assert np.allclose(S[:3, :3], SG ** 2 * (T - DT / 2) * np.eye(3), rtol=1e-12, atol=0)
+    Svv = SA ** 2 * (T - DT / 2) * np.eye(3) + SG ** 2 * M2 * (a @ a * np.eye(3) - np.outer(a, a))
     assert np.allclose(S[3:6, 3:6], Svv, rtol=1e-12, atol=1e-22)
-    assert np.allclose(S[:3, 3:6], SG ** 2 * DT ** 2 * n * (n - 1) / 2 * lie.hat(a), rtol=1e-12, atol=1e-22)
+    M1 = DT ** 2 * (n * (n - 1) / 2 + (n - 0.5) / 4 + 1 / 8)
+    assert np.allclose(S[:3, 3:6], SG ** 2 * M1 * lie.hat(a), rtol=1e-12, atol=1e-22)
 
 
 def test_accelerometer_only_position():
-    # sigma_g = 0: Sigma_pp = sa^2 (T^3/3 - T dt^2/12) I and Sigma_vp = sa^2 T^2 / 2 I, from sum (m + 1/2)^2 and sum (m + 1/2)
+    # sigma_g = 0: the accelerometer noise of cell m (length H_m, centre c_m, variance sa^2 / dt) moves the end position
+    # by R eta H_m (T - c_m) and the velocity by R eta H_m, so Sigma_pp = sa^2 / dt sum_m H_m^2 (T - c_m)^2 I and
+    # Sigma_vp = sa^2 / dt sum_m H_m^2 (T - c_m) I;
+    # cells: [0, dt/2] centred dt/4, [m dt - dt/2, m dt + dt/2] centred m dt, [T - dt/2, T] centred T - dt/4
     n = 60
-    p = preint.preintegrate(rng.normal(0, 1, (n, 3)), rng.normal(0, 5, (n, 3)), DT, np.zeros(3), np.zeros(3), noise=(0.0, SA))
+    p = preint.preintegrate(rng.normal(0, 1, (n + 1, 3)), rng.normal(0, 5, (n + 1, 3)), DT, np.zeros(3), np.zeros(3), noise=(0.0, SA))
     T = n * DT
-    assert np.allclose(p.cov[6:9, 6:9], SA ** 2 * (T ** 3 / 3 - T * DT ** 2 / 12) * np.eye(3), rtol=1e-12, atol=1e-20)
-    assert np.allclose(p.cov[3:6, 6:9], SA ** 2 * T ** 2 / 2 * np.eye(3), rtol=1e-12, atol=1e-20)
+    H = np.r_[DT / 2, np.full(n - 1, DT), DT / 2]
+    c = np.r_[DT / 4, np.arange(1, n) * DT, T - DT / 4]
+    assert np.allclose(p.cov[6:9, 6:9], SA ** 2 / DT * np.sum(H ** 2 * (T - c) ** 2) * np.eye(3), rtol=1e-12, atol=1e-20)
+    assert np.allclose(p.cov[3:6, 6:9], SA ** 2 / DT * np.sum(H ** 2 * (T - c)) * np.eye(3), rtol=1e-12, atol=1e-20)
 
 
 def test_recursion_equals_batch_sums():
-    # Forster eqs. (42)-(43) written as one linear map G from all 6n sample noises to (phi, v, p); cov = G Q G^T
+    # The batch form (Forster eqs. 42-43 for the centred hold) written as one linear map G from all 6 (n + 1) sample
+    # noises to (phi, v, p), built from rotation products, not from the recursion's A and B; cov = G Q G^T. Cell m has
+    # h-_m before its stamp and h+_m after; R_m is Delta R at stamp m, E_m = R_m Exp(w_m h+_m) at the cell's end.
     n = 40
-    w, f = rng.normal(0, 1.0, (n, 3)), rng.normal([9.8, 0, 0], 2.0, (n, 3))
+    w, f = rng.normal(0, 1.0, (n + 1, 3)), rng.normal([9.8, 0, 0], 2.0, (n + 1, 3))
     p = preint.preintegrate(w, f, DT, np.zeros(3), np.zeros(3), noise=(SG, SA))
-    Rk = [np.eye(3)]
+    hm, hp = np.r_[0, np.full(n, DT / 2)], np.r_[np.full(n, DT / 2), 0]
+    H = hm + hp
+    Rk = [lie.exp_so3(w[0] * hm[0])]
     for k in range(n):
-        Rk.append(Rk[-1] @ lie.exp_so3(w[k] * DT))
-    G = np.zeros((9, 6 * n))
-    dphi = np.zeros((n + 1, 3, 6 * n))                 # d(delta phi_ik)/d(noise)
+        Rk.append(Rk[-1] @ lie.exp_so3(w[k] * hp[k]) @ lie.exp_so3(w[k + 1] * hm[k + 1]))
+    E = [Rk[m] @ lie.exp_so3(w[m] * hp[m]) for m in range(n + 1)]
+
+    def phi_at(Rt, k):                                 # d(delta phi at a rotation Rt after cell k-1) / d(noise)
+        out = np.zeros((3, 6 * (n + 1)))
+        for m in range(k):
+            out[:, 6 * m:6 * m + 3] = (E[m].T @ Rt).T @ lie.jr_so3(w[m] * H[m]) * H[m]
+        return out
+    G = np.zeros((9, 6 * (n + 1)))
+    dv = np.zeros((3, 6 * (n + 1)))
     for k in range(n + 1):
-        for m in range(k):                             # delta phi_ik = sum_m R_{m+1,k}^T Jr_m eta_m dt
-            dphi[k, :, 6 * m:6 * m + 3] = (Rk[m + 1].T @ Rk[k]).T @ lie.jr_so3(w[m] * DT) * DT
-    dv = np.zeros((n + 1, 3, 6 * n))
-    for k in range(n):
+        phk = phi_at(Rk[k], k)
+        phk[:, 6 * k:6 * k + 3] = lie.jr_so3(w[k] * hm[k]) * hm[k]
         A = Rk[k] @ lie.hat(f[k])
-        dv[k + 1] = dv[k] - A @ dphi[k] * DT
-        dv[k + 1][:, 6 * k + 3:6 * k + 6] += Rk[k] * DT
-        G[6:9] += dv[k] * DT - 0.5 * A @ dphi[k] * DT ** 2
-        G[6:9, 6 * k + 3:6 * k + 6] += 0.5 * Rk[k] * DT ** 2
-    G[:3], G[3:6] = dphi[n], dv[n]
-    Q = np.kron(np.eye(n), np.diag([SG ** 2 / DT] * 3 + [SA ** 2 / DT] * 3))
+        G[6:9] += dv * H[k] - 0.5 * A @ phk * H[k] ** 2
+        G[6:9, 6 * k + 3:6 * k + 6] += 0.5 * Rk[k] * H[k] ** 2
+        dv = dv - A @ phk * H[k]
+        dv[:, 6 * k + 3:6 * k + 6] += Rk[k] * H[k]
+    G[:3], G[3:6] = phi_at(E[n], n + 1), dv
+    Q = np.kron(np.eye(n + 1), np.diag([SG ** 2 / DT] * 3 + [SA ** 2 / DT] * 3))
     S = G @ Q @ G.T
     assert np.allclose(p.cov, S, rtol=1e-10, atol=1e-12 * np.abs(S).max())
 
 
 def test_constant_rate_rotation_is_exact():
     w = np.array([0.4, -1.1, 0.7])
-    p = preint.preintegrate(np.tile(w, (100, 1)), np.zeros((100, 3)), DT, np.zeros(3), np.zeros(3))
+    p = preint.preintegrate(np.tile(w, (101, 1)), np.zeros((101, 3)), DT, np.zeros(3), np.zeros(3))
     assert np.allclose(p.dR, Rotation.from_rotvec(w * 0.5).as_matrix(), atol=1e-13)
 
 
@@ -101,5 +121,25 @@ def test_walk_extends_without_changing_the_9x9_block():
     p15 = preint.preintegrate(w, f, DT, np.zeros(3), np.zeros(3), noise=(SG, SA), walk=(0.0, 0.0))
     assert np.allclose(p15.cov[:9, :9], p9.cov, rtol=1e-13, atol=0) and np.abs(p15.cov[9:]).max() == 0
     pw = preint.preintegrate(w, f, DT, np.zeros(3), np.zeros(3), noise=(SG, SA), walk=(2e-5, 3e-3))
-    assert np.allclose(pw.cov[9:12, 9:12], (2e-5) ** 2 * n * DT * np.eye(3))
+    assert np.allclose(pw.cov[9:12, 9:12], (2e-5) ** 2 * (n - 1) * DT * np.eye(3))   # n samples, n - 1 intervals
     assert np.all(np.linalg.eigvalsh(pw.cov[:9, :9] - p9.cov) > -1e-20)   # a drifting bias only adds uncertainty
+
+
+def test_preintegration_is_second_order_against_closed_form():
+    """The closed-form motion of tests/test_imu.py (fixed-axis turn at 1 + 0.8 sin 3t, constant world acceleration),
+    preintegrated over [0, T] from the samples at both ends and predicted from the true state at 0: O(dt^2), as the
+    centred hold makes it (bounds as in tests/test_imu.py); a forward hold lags half a sample, O(dt)."""
+    from test_imu import _turn_and_accelerate
+    R0, v0, p0, aW = Rotation.from_rotvec([0.2, -0.4, 0.3]).as_matrix(), np.array([0.5, 0, -0.2]), np.ones(3), np.array([0.3, -0.2, 0.1])
+    errs = []
+    for dt in (0.005, 0.0025):
+        n = int(round(1.0 / dt))
+        t = np.arange(n + 1) * dt
+        w, f, _, _, _ = _turn_and_accelerate(t, R0, v0, p0, aW)
+        pim = preint.preintegrate(w, f, dt, np.zeros(3), np.zeros(3))
+        _, _, Rt, vt, pt = _turn_and_accelerate(np.array([pim.dt]), R0, v0, p0, aW)
+        Rj, vj, pj = preint.predict(R0, v0, p0, pim, np.zeros(3), np.zeros(3))
+        e = (np.linalg.norm(lie.log_so3(Rt[0].T @ Rj)), np.linalg.norm(vj - vt[0]), np.linalg.norm(pj - pt[0]))
+        assert abs(pim.dt - 1.0) < 1e-12 and e[0] < 2 * dt ** 2 and e[1] < 20 * dt ** 2 and e[2] < 20 * dt ** 2, (dt, e)
+        errs.append(e)
+    assert all(a / b > 3.0 for a, b in zip(*errs)), errs

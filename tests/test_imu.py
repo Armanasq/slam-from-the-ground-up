@@ -56,7 +56,7 @@ def test_resting_imu_stays_put_and_free_fall():
     _, v, p = imu.strapdown(R0, np.zeros(3), np.zeros(3), np.zeros((n, 3)), np.tile(f, (n, 1)), dt)
     assert np.abs(p).max() < 1e-12 and np.abs(v).max() < 1e-12
     _, _, p = imu.strapdown(R0, np.zeros(3), np.zeros(3), np.zeros((n, 3)), np.zeros((n, 3)), dt)
-    t = n * dt
+    t = (n - 1) * dt                                 # n samples span n - 1 intervals
     assert np.allclose(p[-1], [0, 0, -0.5 * imu.GRAVITY * t ** 2], atol=1e-12)   # free fall reads zero
 
 
@@ -64,7 +64,7 @@ def test_constant_rate_rotation_and_bias_removal():
     n, dt, w = 1000, 0.005, np.array([0.1, -0.4, 0.7])
     bg = np.array([0.01, 0.02, -0.03])
     R, _, _ = imu.strapdown(np.eye(3), np.zeros(3), np.zeros(3), np.tile(w + bg, (n, 1)), np.zeros((n, 3)), dt, bg=bg)
-    assert np.allclose(R[-1], Rotation.from_rotvec(w * n * dt).as_matrix(), atol=1e-10)
+    assert np.allclose(R[-1], Rotation.from_rotvec(w * (n - 1) * dt).as_matrix(), atol=1e-10)
 
 
 def test_batched_equals_single():
@@ -80,4 +80,33 @@ def test_accel_bias_gives_exact_half_t_squared():
     n, dt, ba = 200, 0.005, np.array([0.1, 0.0, 0.0])
     f = np.tile([0, 0, imu.GRAVITY], (n, 1))
     _, _, p = imu.strapdown(np.eye(3), np.zeros(3), np.zeros(3), np.zeros((n, 3)), f + ba, dt)
-    assert np.isclose(p[-1, 0], imu.drift_prediction(n * dt, 0.0, 0.1)[1])
+    assert np.isclose(p[-1, 0], imu.drift_prediction((n - 1) * dt, 0.0, 0.1)[1])
+
+
+def _turn_and_accelerate(t, R0, v0, p0, aW):
+    """Closed form: the body turns about the fixed axis U at the rate 1 + 0.8 sin 3t (angle t - 0.8/3 (cos 3t - 1))
+    while the world acceleration aW stays constant. Returns gyro, specific force and the true R, v, p at t."""
+    U = np.array([2.0, -1.0, 2.0]) / 3.0
+    ang = t - 0.8 / 3.0 * (np.cos(3.0 * t) - 1.0)
+    R = R0 @ Rotation.from_rotvec(ang[:, None] * U).as_matrix()
+    f = np.einsum("nji,j->ni", R, aW - np.array([0, 0, -imu.GRAVITY]))      # R^T (a_W - g_W)
+    return (1.0 + 0.8 * np.sin(3.0 * t))[:, None] * U, f, R, v0 + aW * t[:, None], p0 + v0 * t[:, None] + 0.5 * aW * t[:, None] ** 2
+
+
+def test_strapdown_is_second_order_against_closed_form():
+    """A sample is the rate (and specific force) at its own stamp. Holding it over the interval centred on the stamp
+    (midpoint rule) errs by O(dt^2): rotation below 2 dt^2 rad (as tests/test_calib.py bounds it), and with a constant
+    world acceleration position and velocity err only through the rotation, |a - g| T^2 / 2 times it, below 20 dt^2.
+    A forward hold over [t_k, t_k+1) lags by half a sample: an O(dt) error that fails both the bound and the ratio."""
+    R0, v0, p0, aW = Rotation.from_rotvec([0.2, -0.4, 0.3]).as_matrix(), np.array([0.5, 0, -0.2]), np.ones(3), np.array([0.3, -0.2, 0.1])
+    errs = []
+    for dt in (0.005, 0.0025):
+        n = int(round(1.0 / dt))
+        t = np.arange(n + 1) * dt
+        w, f, Rt, vt, pt = _turn_and_accelerate(t, R0, v0, p0, aW)
+        R, v, p = imu.strapdown(R0, v0, p0, w, f, dt)
+        e = (np.linalg.norm(Rotation.from_matrix(Rt[n].T @ R[n]).as_rotvec()), np.linalg.norm(v[n] - vt[n]),
+             np.linalg.norm(p[n] - pt[n]))
+        assert e[0] < 2 * dt ** 2 and e[1] < 20 * dt ** 2 and e[2] < 20 * dt ** 2, (dt, e)
+        errs.append(e)
+    assert all(a / b > 3.0 for a, b in zip(*errs)), errs                   # halving dt quarters the error

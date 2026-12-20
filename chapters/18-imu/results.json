@@ -34,33 +34,33 @@
   },
   {
    "name": "S1 strapdown equals GTSAM",
-   "pass": false,
-   "detail": "after 1 s, 63 segments: position 0.0877 mm, velocity 0.343 mm/s, rotation 0.00013 rad"
+   "pass": true,
+   "detail": "after 1 s, 63 segments: position 0.0444 mm, velocity 0.172 mm/s, rotation 6.5e-05 rad"
   },
   {
    "name": "PS1 (post hoc) the S1 gap is first order in dt, and slamkit equals scipy's rotation product",
    "pass": true,
-   "detail": "gap ratio dt : dt/2 1.9969 to 2.0020; slamkit vs scipy 4.3e-15 rad"
+   "detail": "gap ratio dt : dt/2 1.9985 to 2.0010; slamkit vs scipy 4.8e-15 rad"
   },
   {
    "name": "S1r (registered after the owner's ruling of 2026-12-20) the rotation gap to GTSAM is first order in dt",
    "pass": true,
-   "detail": "64 held-out segments: gap ratio dt : dt/2 1.9989 to 2.0016, dt/2 : dt/4 1.9995 to 2.0008; tolerance 2 w_max dt 0.0035 to 0.0206 (half of it for the second ratio); gap at dt up to 1.4e-04 rad"
+   "detail": "64 held-out segments: gap ratio dt : dt/2 1.9995 to 2.0008, dt/2 : dt/4 1.9997 to 2.0004; tolerance 2 w_max dt 0.0035 to 0.0206 (half of it for the second ratio); gap at dt up to 7.1e-05 rad"
   },
   {
    "name": "S2 gravity sign error moves the position by g t^2",
    "pass": true,
-   "detail": "9.810000 m after 1 s, max relative error 1.7e-15"
+   "detail": "9.810000 m after 1 s, max relative error 2.4e-15"
   },
   {
    "name": "S3 baseline drift after 1 s matches chapter 01's attitude disagreement",
    "pass": true,
-   "detail": "median 5.1 cm against 4.6 cm predicted, 63 windows"
+   "detail": "median 5.3 cm against 4.6 cm predicted, 63 windows"
   },
   {
    "name": "D1 uncompensated gyro bias grows as t^3",
    "pass": true,
-   "detail": "slope 3.00, measured / predicted at 2 s 0.98 (median of 63 windows)"
+   "detail": "slope 2.99, measured / predicted at 2 s 0.99 (median of 63 windows)"
   },
   {
    "name": "D2 uncompensated accelerometer bias grows as t^2",
@@ -121,26 +121,26 @@
   "gtwander_gyro_max": "0.67",
   "gtwander_acc_max": "0.39",
   "n_windows": 63,
-  "s1_pos_mm": "0.088",
-  "s1_rot_rad": "1.3e-04",
+  "s1_pos_mm": "0.044",
+  "s1_rot_rad": "6.5e-05",
   "ps1_ratio": "2.000",
-  "ps1_scipy_rad": "4e-15",
+  "ps1_scipy_rad": "5e-15",
   "s1r_n": 64,
-  "s1r_r1_min": "1.9989",
-  "s1r_r1_max": "2.0016",
-  "s1r_r2_min": "1.9995",
-  "s1r_r2_max": "2.0008",
+  "s1r_r1_min": "1.9995",
+  "s1r_r1_max": "2.0008",
+  "s1r_r2_min": "1.9997",
+  "s1r_r2_max": "2.0004",
   "s1r_tol_min": "0.0035",
-  "s1r_gap_max": "1.4e-04",
+  "s1r_gap_max": "7.1e-05",
   "s2_flip_1s_m": "9.81",
   "s2_flip_err_1s_m": "9.81",
-  "s3_median_1s_cm": "5.1",
+  "s3_median_1s_cm": "5.3",
   "s3_pred_cm": "4.6",
-  "s3_p90_1s_cm": "9.5",
-  "s3_median_4s_m": "0.77",
-  "s3_vert_share_4s": "0.15",
-  "d1_slope": "3.00",
-  "d1_ratio": "0.98",
+  "s3_p90_1s_cm": "9.0",
+  "s3_median_4s_m": "0.75",
+  "s3_vert_share_4s": "0.14",
+  "d1_slope": "2.99",
+  "d1_ratio": "0.99",
   "d2_slope": "1.99",
   "d2_ratio": "0.99",
   "d1_1s_m": "0.13",
@@ -152,7 +152,7 @@
   "ba_med": "0.100",
   "t_cross_s": "0.38",
   "d1_pred_2s_m": "1.04",
-  "d1_ratio_p10": "0.95",
+  "d1_ratio_p10": "0.96",
   "d1_ratio_p90": "1.02",
   "noise_sigma_d_gyro": "2.40e-03",
   "noise_sigma_d_acc": "0.028",
@@ -160,9 +160,9 @@
   "walk_sigma_d_acc": "2.1e-04",
   "cross_gyro_s": "26",
   "cross_acc_s": "2",
-  "ex_p1s_x": "-0.5950",
-  "ex_p1s_y": "0.1226",
-  "ex_p1s_z": "1.5678",
+  "ex_p1s_x": "-0.5947",
+  "ex_p1s_y": "0.1228",
+  "ex_p1s_z": "1.5699",
   "ex_p1s": "-0.59, 0.12, 1.57",
   "ex_gt1s": "-0.67, 0.09, 1.58",
   "ex_ad_m1": "1.4140e-02",

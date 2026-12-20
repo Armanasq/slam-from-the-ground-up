@@ -15,27 +15,27 @@
   {
    "name": "R1 clean window reproduces chapter 20",
    "pass": true,
-   "detail": "42.36 mm against 42.4 mm"
+   "detail": "45.50 mm against 45.5 mm"
   },
   {
    "name": "R2 10 ms offset reproduces chapter 21",
    "pass": true,
-   "detail": "62.26 mm against 62.3 mm"
+   "detail": "60.84 mm against 60.8 mm"
   },
   {
    "name": "P1 a 10 ms offset shows 0.3 to 1.2 of itself in the residual",
    "pass": true,
-   "detail": "median change 3.43 ms"
+   "detail": "median change 5.21 ms"
   },
   {
    "name": "P1 a 20 ms offset shows 0.3 to 1.2 of itself in the residual",
    "pass": true,
-   "detail": "median change 6.86 ms"
+   "detail": "median change 10.37 ms"
   },
   {
    "name": "P2 clean runs carry chapter 21's zero-order-hold lag",
-   "pass": true,
-   "detail": "median 0.86 ms"
+   "pass": false,
+   "detail": "median -0.12 ms"
   },
   {
    "name": "P3 the dropped stream shows as the keyframe gap",
@@ -50,32 +50,32 @@
   {
    "name": "P5 a false loop of 0.3 m or more exceeds the chi^2 bound, true loops do not",
    "pass": false,
-   "detail": "false loops above the bound: 0.1 m 3/6, 0.3 m 5/6, 1.0 m 6/6; true loops above it 15.0 % of 20"
+   "detail": "false loops above the bound: 0.1 m 3/6, 0.3 m 5/6, 1.0 m 6/6; true loops above it 20.0 % of 20"
   },
   {
    "name": "P6 a 0.4 m/s^2 bias step moves the bias estimate by half of it in 3 s",
    "pass": true,
-   "detail": "6 of 6; ba_step 0.52, 0.39, 0.88, 0.36, 0.34, 0.35 m/s^2"
+   "detail": "6 of 6; ba_step 0.56, 0.33, 1.03, 0.32, 0.26, 0.25 m/s^2"
   },
   {
    "name": "P7 a moving object raises the outlier share",
    "pass": true,
-   "detail": "median rise 0.762 against 0.174"
+   "detail": "median rise 0.687 against 0.174"
   },
   {
    "name": "P8 a 4 % focal error raises the IMU chi^2",
    "pass": true,
-   "detail": "ratios 1.69, 1.98, 1.71"
+   "detail": "ratios 1.95, 2.60, 1.97"
   },
   {
    "name": "P9 a k1 error of 0.02 doubles the radial residual ratio",
    "pass": false,
-   "detail": "ratios 1.31, 1.39, 1.15"
+   "detail": "ratios 1.25, 1.33, 1.18"
   },
   {
    "name": "A1 every fault answerable on its ladder",
    "pass": false,
-   "detail": "time_offset 6/6/6 of 6; intrinsics 4/4/6 of 6; bias_step 0/0/0 of 6; dynamic 6/6/6 of 6; texture 6/6/6 of 6; dropped 6/6/6 of 6; false_loop 3/5/6 of 6"
+   "detail": "time_offset 6/6/6 of 6; intrinsics 1/2/4 of 6; bias_step 0/0/0 of 6; dynamic 1/4/6 of 6; texture 6/6/6 of 6; dropped 6/6/6 of 6; false_loop 3/5/6 of 6"
   },
   {
    "name": "B1 blind diagnosis on held-out runs at least 50 %",
@@ -84,13 +84,13 @@
   },
   {
    "name": "P9r (registered after the owner's ruling of 2026-12-20) the k1 residual follows the along-track variation",
-   "pass": true,
-   "detail": "b 0.41, bound 0.136; |log(measured / predicted)| 0.064, 0.084, 0.014, 0.040, 0.038, 0.058; with b = 0: 0.206, 0.238, 0.222, 0.228, 0.174, 0.185"
+   "pass": false,
+   "detail": "b 0.39, bound 0.140; |log(measured / predicted)| 0.140, 0.278, 0.570, 0.147, 0.095, 0.054; with b = 0: 0.122, 0.212, 0.386, 0.520, 0.158, 0.142"
   },
   {
    "name": "A1r (registered after the owner's ruling of 2026-12-20) the bias step answerable, faulted minus clean",
    "pass": true,
-   "detail": "0.1 m/s^2: 6 of 6 reach 0.05 (0.08, 0.09, 0.10, 0.08, 0.07, 0.08); 0.2 m/s^2: 6 of 6 reach 0.10 (0.17, 0.19, 0.19, 0.17, 0.15, 0.16); 0.4 m/s^2: 6 of 6 reach 0.20 (0.34, 0.38, 0.38, 0.34, 0.29, 0.31)"
+   "detail": "0.1 m/s^2: 6 of 6 reach 0.05 (0.08, 0.09, 0.10, 0.08, 0.06, 0.06); 0.2 m/s^2: 6 of 6 reach 0.10 (0.16, 0.19, 0.19, 0.16, 0.13, 0.13); 0.4 m/s^2: 6 of 6 reach 0.20 (0.32, 0.37, 0.38, 0.33, 0.25, 0.25)"
   },
   {
    "name": "D1 constant velocity leaves the scale loose",
@@ -100,7 +100,7 @@
   {
    "name": "D1r (registered after the owner's ruling of 2026-12-20) constant velocity carries at most 1/25 of the scale information",
    "pass": true,
-   "detail": "relative information of s: constant velocity 6.34e-07, figure eight 7.55e-03, ratio 8.40e-05"
+   "detail": "relative information of s: constant velocity 2.81e-07, figure eight 7.51e-03, ratio 3.75e-05"
   },
   {
    "name": "D2 pure rotation picks the homography, translation does not",
@@ -111,44 +111,44 @@
  "values": {
   "h_res_px": "2.29",
   "h_bound": "16.81",
-  "r1_mm": "42.4",
+  "r1_mm": "45.5",
   "r1_warnings": "none",
-  "r2_mm": "62.3",
+  "r2_mm": "60.8",
   "r2_warnings": "none",
-  "full_offset_ms": "0.84",
-  "full_offset10_ms": "4.18",
-  "ms_median": "66",
-  "ms_p95": "78",
-  "odo_sig_mrad": "1.41",
-  "odo_sig_mm": "1.30",
+  "full_offset_ms": "-0.12",
+  "full_offset10_ms": "4.92",
+  "ms_median": "49",
+  "ms_p95": "54",
+  "odo_sig_mrad": "1.42",
+  "odo_sig_mm": "1.33",
   "thresholds": {
    "gap": 1.25,
    "tracks_min": 0.4128,
    "loop_max": 1.0,
-   "outlier_max": 0.1399,
-   "ba_step": 1.1051,
-   "offset_dev": 0.1836,
-   "radial_dev": 0.0489,
-   "imu_chi2": 42.0529
+   "outlier_max": 0.2889,
+   "ba_step": 1.2896,
+   "offset_dev": 0.2085,
+   "radial_dev": 0.253,
+   "imu_chi2": 5.4898
   },
   "clean_ref": {
-   "offset_ms": 0.8571,
-   "radial": 0.9032
+   "offset_ms": -0.1233,
+   "radial": 0.9002
   },
   "warnings_train": "none",
-  "p1_10_ms": "3.43",
-  "p1_20_ms": "6.86",
-  "p2_clean_ms": "0.86",
-  "p2_clean_range_ms": "0.71 to 0.92",
+  "p1_10_ms": "5.21",
+  "p1_20_ms": "10.37",
+  "p2_clean_ms": "-0.12",
+  "p2_clean_range_ms": "-0.19 to 0.04",
   "p5_true_n": 20,
-  "p5_true_pct": "15.0",
-  "p5_true_median": "2.98",
-  "p5_false_0.1_median": "15.1",
-  "p5_false_0.3_median": "107.0",
-  "p5_false_1.0_median": "1272.3",
-  "p7_rise": "0.762",
-  "p8_ratios": "1.69, 1.98, 1.71",
-  "p9_ratios": "1.31, 1.39, 1.15",
+  "p5_true_pct": "20.0",
+  "p5_true_median": "3.30",
+  "p5_false_0.1_median": "15.7",
+  "p5_false_0.3_median": "119.1",
+  "p5_false_1.0_median": "1309.3",
+  "p7_rise": "0.687",
+  "p8_ratios": "1.95, 2.60, 1.97",
+  "p9_ratios": "1.25, 1.33, 1.18",
   "answer": {
    "time_offset": [
     6,
@@ -156,9 +156,9 @@
     6
    ],
    "intrinsics": [
-    4,
-    4,
-    6
+    1,
+    2,
+    4
    ],
    "bias_step": [
     0,
@@ -166,8 +166,8 @@
     0
    ],
    "dynamic": [
-    6,
-    6,
+    1,
+    4,
     6
    ],
    "texture": [
@@ -188,9 +188,9 @@
   },
   "mstar_step": {
    "time_offset": 0,
-   "intrinsics": 2,
+   "intrinsics": null,
    "bias_step": null,
-   "dynamic": 0,
+   "dynamic": 2,
    "texture": 0,
    "dropped": 0,
    "false_loop": 1
@@ -198,10 +198,10 @@
   "m_time_offset": "0.005",
   "ans_time_offset": "yes",
   "m_intrinsics": "focal 0.04, k1 0.02",
-  "ans_intrinsics": "yes",
+  "ans_intrinsics": "no",
   "m_bias_step": "0.4",
   "ans_bias_step": "no",
-  "m_dynamic": "20",
+  "m_dynamic": "80",
   "ans_dynamic": "yes",
   "m_texture": "0.3",
   "ans_texture": "yes",
@@ -214,24 +214,24 @@
   "b1_n": 48,
   "confusion": [
    [
-    1,
+    2,
     0,
     4,
     0,
     0,
     0,
     0,
-    1
+    0
    ],
    [
     0,
-    1,
     0,
     0,
-    1,
     0,
     0,
-    4
+    0,
+    0,
+    6
    ],
    [
     0,
@@ -295,8 +295,8 @@
    ]
   ],
   "test_warnings": "none",
-  "b1_clean": 1,
-  "b1_time_offset": 1,
+  "b1_clean": 2,
+  "b1_time_offset": 0,
   "b1_intrinsics": 0,
   "b1_bias_step": 0,
   "b1_dynamic": 1,
@@ -305,29 +305,9 @@
   "b1_false_loop": 6,
   "confusion_train": [
    [
-    5,
+    4,
     0,
     0,
-    0,
-    0,
-    0,
-    0,
-    1
-   ],
-   [
-    0,
-    6,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   [
-    0,
-    2,
-    2,
     0,
     0,
     0,
@@ -335,24 +315,44 @@
     2
    ],
    [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   [
-    0,
-    0,
-    0,
     0,
     4,
     0,
     0,
+    0,
+    0,
+    0,
     2
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    4
    ],
    [
     0,
@@ -385,35 +385,35 @@
     5
    ]
   ],
-  "train_acc_pct": "81",
-  "ate_clean_mm": "42.2",
-  "ate_time_offset_mm": "80.6",
-  "ate_intrinsics_mm": "92.5",
-  "ate_bias_step_mm": "117.3",
-  "ate_dynamic_mm": "80.4",
-  "ate_texture_mm": "43.9",
-  "ate_dropped_mm": "40.7",
-  "ate_false_loop_mm": "42.2",
-  "ate_clean_train_mm": "23.3",
-  "ate_clean_train_range_mm": "18.9 to 41.9",
+  "train_acc_pct": "75",
+  "ate_clean_mm": "35.1",
+  "ate_time_offset_mm": "185.0",
+  "ate_intrinsics_mm": "84.6",
+  "ate_bias_step_mm": "164.4",
+  "ate_dynamic_mm": "521.2",
+  "ate_texture_mm": "38.3",
+  "ate_dropped_mm": "36.0",
+  "ate_false_loop_mm": "35.1",
+  "ate_clean_train_mm": "24.1",
+  "ate_clean_train_range_mm": "18.8 to 42.8",
   "myst_fault": "false_loop",
   "myst_mag": 0.3274,
   "myst_pred": "false_loop",
   "myst_gap": "1",
   "myst_tracks_min": "0.479",
-  "myst_loop_max": "4.95",
-  "myst_outlier_max": "0.0413",
-  "myst_ba_step": "0.0856",
-  "myst_offset_ms": "0.723",
-  "myst_radial": "0.535",
-  "myst_imu_chi2": "23.8",
-  "myst_res_px": "0.359",
-  "myst_ms_p95": "299",
-  "myst_offset_dev": "0.134",
-  "myst_radial_dev": "0.368",
-  "myst_ate_mm": "42.4",
-  "b1_clean_as_false_loop": 1,
-  "b1_time_offset_as_false_loop": 4,
+  "myst_loop_max": "5.01",
+  "myst_outlier_max": "0.117",
+  "myst_ba_step": "0.083",
+  "myst_offset_ms": "-0.00469",
+  "myst_radial": "0.206",
+  "myst_imu_chi2": "1.9",
+  "myst_res_px": "0.19",
+  "myst_ms_p95": "411",
+  "myst_offset_dev": "0.119",
+  "myst_radial_dev": "0.695",
+  "myst_ate_mm": "38.3",
+  "b1_clean_as_false_loop": 0,
+  "b1_time_offset_as_false_loop": 6,
   "b1_intrinsics_as_false_loop": 5,
   "b1_bias_step_as_false_loop": 5,
   "b1_dynamic_as_false_loop": 5,
@@ -421,72 +421,72 @@
   "b1_dropped_as_false_loop": 0,
   "b1_false_loop_as_false_loop": 6,
   "b1_clean_as_intrinsics": 4,
-  "b1_time_offset_trueloop_over": 4,
+  "b1_time_offset_trueloop_over": 6,
   "b1_intrinsics_trueloop_over": 5,
   "b1_bias_step_trueloop_over": 5,
   "b1_dynamic_trueloop_over": 5,
-  "b1_radial_dev_clean_test": "0.24 to 0.37",
-  "b1_radial_th": "0.05",
-  "dyn_max_ate_m": "23",
-  "p5_drift_ratio_max": "4.2",
-  "a1_ba_err_k20": "0.31",
+  "b1_radial_dev_clean_test": "0.40 to 0.69",
+  "b1_radial_th": "0.25",
+  "dyn_max_ate_m": "1",
+  "p5_drift_ratio_max": "6.4",
+  "a1_ba_err_k20": "0.22",
   "a1_ba_err_end": "0.06",
-  "a1_clean_ba_step": "0.15 to 0.88",
-  "a1_ba_th": "1.11",
+  "a1_clean_ba_step": "0.11 to 1.03",
+  "a1_ba_th": "1.29",
   "ans_time_offset_n": "6/6/6",
-  "ans_intrinsics_n": "4/4/6",
+  "ans_intrinsics_n": "1/2/4",
   "ans_bias_step_n": "0/0/0",
-  "ans_dynamic_n": "6/6/6",
+  "ans_dynamic_n": "1/4/6",
   "ans_texture_n": "6/6/6",
   "ans_dropped_n": "6/6/6",
   "ans_false_loop_n": "3/5/6",
-  "myst_ms_med": "247",
+  "myst_ms_med": "240",
   "ho_warnings": "none",
-  "p9r_b": "0.41",
-  "p9r_band": "0.136",
-  "p9r_meas": "0.75, 0.73, 0.67, 0.84, 1.03, 0.97",
-  "p9r_pred": "0.71, 0.67, 0.66, 0.80, 0.99, 0.91",
-  "p9r_clean": "0.61, 0.58, 0.54, 0.67, 0.87, 0.80",
+  "p9r_b": "0.39",
+  "p9r_band": "0.140",
+  "p9r_meas": "0.56, 0.48, 0.30, 0.53, 0.83, 0.80",
+  "p9r_pred": "0.65, 0.63, 0.53, 0.62, 0.91, 0.85",
+  "p9r_clean": "0.50, 0.38, 0.21, 0.32, 0.71, 0.70",
   "p9r_b0_would_pass": "no",
   "a1r_1_n": 6,
   "a1r_1_med": "0.08",
   "a1r_2_n": 6,
-  "a1r_2_med": "0.17",
+  "a1r_2_med": "0.16",
   "a1r_4_n": 6,
-  "a1r_4_med": "0.34",
+  "a1r_4_med": "0.32",
   "a1r_other_max": "1.26",
-  "a1r_other_med": "0.10",
+  "a1r_other_med": "0.06",
   "d1_const": "1.000",
   "d1_fig8": "0.432",
   "d1_sv_const": "3.05e-02",
   "d1_sv_fig8": "1.67e-02",
-  "d1r_const": "6.3e-07",
+  "d1r_const": "2.8e-07",
   "d1r_fig8": "7.5e-03",
-  "d1r_ratio": "8.4e-05",
+  "d1r_ratio": "3.7e-05",
   "d1_figure8_1mm_s": "0.99",
   "d1_const_1mm_s": "0.00",
   "d1_figure8_0mm_s": "1.00",
-  "d1_const_0mm_s": "1.19",
+  "d1_const_0mm_s": "1.29",
   "d1_fig8_s": "0.57",
   "d2_rh_rot": "0.48",
   "d2_rh_trans": "0.23",
   "n_runs": 182,
-  "ex_to0_ms": 4.553,
+  "ex_to0_ms": 4.93,
   "ex_to0_verdict": "offset",
-  "ex_to1_ms": 4.354,
+  "ex_to1_ms": 5.344,
   "ex_to1_verdict": "offset",
-  "ex_to2_ms": 3.893,
+  "ex_to2_ms": 5.036,
   "ex_to2_verdict": "offset",
-  "ex_to3_ms": 0.899,
+  "ex_to3_ms": -0.085,
   "ex_to3_verdict": "none",
-  "ex_to4_ms": 0.859,
+  "ex_to4_ms": 0.044,
   "ex_to4_verdict": "none",
-  "ex_to5_ms": 0.855,
+  "ex_to5_ms": -0.039,
   "ex_to5_verdict": "none",
   "ex_loop0_verdict": "false loop",
   "ex_loop1_verdict": "false loop",
   "ex_loop2_verdict": "none",
-  "ex_loop3_verdict": "none",
-  "minutes": "6.3"
+  "ex_loop3_verdict": "false loop",
+  "minutes": "10.8"
  }
 }

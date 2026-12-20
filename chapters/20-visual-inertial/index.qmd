@@ -13,9 +13,11 @@ and replacements were registered after that ruling. I2r passes: with no accelera
 alignment is singular to rounding. W1r compares the window with the MSCKF over 16 new seeds and could not show the
 window lower: the mean difference is {{< var ch20.w1r_d_mm >}} mm with a 95 % interval of
 [{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm. M3r, the milestone against ORB-SLAM3 with loop closing
-off over at least ten runs on a quiet machine, is not yet measured: a 2.5 ms lag in how `slamkit` integrates each gyro
-sample was found after these runs, and every estimator number in this chapter, W1r's included, predates its fix
-(`ledger.md`). M3 stays open until then.
+off over {{< var ch20.v201_m3r_n >}} runs per flight on a quiet machine, passes: the window's ATE is
+{{< var ch20.v201_m3r_ratio >}} and {{< var ch20.v202_m3r_ratio >}} times ORB-SLAM3's median, with 95 % intervals
+up to {{< var ch20.v201_m3r_hi >}} and {{< var ch20.v202_m3r_hi >}} against the bound of 4. Every estimator number
+here was measured after the fix of 20 December 2026 to how `slamkit` integrates each IMU sample (it lagged half a
+sample, 2.5 ms) and to the window's marginalisation (it counted continuing tracks twice); see `ledger.md`.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -250,12 +252,14 @@ $$ {#eq-schur-marg}
 
 linearised at the current estimate and never again [@qin2018vinsmono, pdf p. 9; @carlone2026handbook, pdf p. 343].
 Marginalisation fixes the linearisation points of those factors early; VINS-Mono notes that this may make the
-estimate suboptimal and argues that the effect is not critical for VIO [@qin2018vinsmono, pdf p. 9]. The course window makes one further
-approximation, stated here because check W1 points at it: a track that the remaining keyframes still see continues as
-a new landmark with the same position, so its later observations are counted twice, once inside $H_0'$ and once as
-factors. Two cleaner policies were tried first and failed: deleting those observations left new keyframes with too
-few points, and dropping instead of marginalising removed the prior's pose block and made the system singular
-(ledger entry D3).
+estimate suboptimal and argues that the effect is not critical for VIO [@qin2018vinsmono, pdf p. 9]. In the course window, the landmarks that the
+oldest keyframe sees leave the window with all their observations, so their information lives in $H_0'$ and nowhere
+else; `tests/test_vio.py::test_marginalisation_keeps_exactly_the_batch_information` checks that the window's
+information after marginalisation equals the Schur complement of the batch before it. Until 20 December 2026 a track
+that the remaining keyframes still saw was re-created as a new landmark, so its later observations were counted twice,
+once inside $H_0'$ and once as factors. That shortcut had been kept because deleting those observations left new
+keyframes with too few points (ledger entry D3); with the corrected IMU integration that loss did not recur. Dropping
+instead of marginalising removed the prior's pose block and made the system singular (D3).
 
 ```{.python filename="slamkit/vio.py"}
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
@@ -332,11 +336,11 @@ image. On the same simulated figure eight ({{< var ch20.sim_s >}} s), both start
 by how much?
 :::
 
-Check W1, retired by the owner on 20 December 2026, predicted the window. On the {{< var ch20.sim_s >}} s simulation the window's position RMSE is
-{{< var ch20.w_win_mm >}} mm and the MSCKF's {{< var ch20.w_msckf_mm >}} mm, so W1 fails. Ten LM iterations instead
-of four leave the window where it was (ledger entry W1, smoke run), so the solve has converged; a 20-keyframe
-window brings it to {{< var ch20.w_win20_mm >}} mm, below the filter (a post hoc value). A 1 s window with a prior
-linearised once and its double counting loses information that the filter keeps in its covariance. On EuRoC the
+Check W1 predicted the window; the owner retired it on 20 December 2026 while it failed, and the ruling lapsed when it passed after the IMU fix of that day. On the {{< var ch20.sim_s >}} s simulation the window's position RMSE is
+{{< var ch20.w_win_mm >}} mm and the MSCKF's {{< var ch20.w_msckf_mm >}} mm. W1 failed on its one seed before the fixes of 20 December 2026 and passes on it
+after them, with a 20-keyframe window at {{< var ch20.w_win20_mm >}} mm (a post hoc value). The earlier explanation,
+that the window's double-counted prior loses information the filter keeps, is withdrawn: the double counting is gone
+and the one-seed order flipped with the integration fix, which is the seed-to-seed scatter W1r measures. On EuRoC the
 order is the other way round on both flights: the window's ATE is {{< var ch20.v201_tight_mm >}} and
 {{< var ch20.v202_tight_mm >}} mm, the MSCKF's {{< var ch20.v201_msckf_mm >}} and {{< var ch20.v202_msckf_mm >}} mm
 (@tbl-vio-euroc). The simulation has perfect data association and Gaussian pixel noise, and EuRoC does not. A
@@ -345,9 +349,9 @@ that the filter's single update per track, gated at 95 %, lets through. One seed
 new seeds and compares the paired difference: the window minus the MSCKF averages {{< var ch20.w1r_d_mm >}} mm, the
 window is lower on {{< var ch20.w1r_nbetter >}} of {{< var ch20.w1r_n >}} seeds, and the 95 % interval
 [{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm reaches above zero, so W1r fails: the window is not shown
-to be lower. On the 15 s flights of the smoke run the mean was 0.1 mm with a spread of 10.5 mm across seeds; at both lengths the
-difference stays inside the seed-to-seed scatter. W1r predates the fix of the IMU
-lag described in `ledger.md`. In this Python the window costs {{< var ch20.w_win_ms >}} ms per keyframe against
+to be lower, and the interval is now almost all above zero. On the 15 s flights of the smoke run the mean was 0.1 mm with a spread of 10.5 mm across seeds; at both lengths the
+difference stays inside the seed-to-seed scatter. Before the fixes of 20 December 2026 the
+interval was wider and mostly below zero (`ledger.md`). In this Python the window costs {{< var ch20.w_win_ms >}} ms per keyframe against
 {{< var ch20.w_msckf_ms >}} ms for the filter.
 
 ## Observability: four directions, and what linearisation does to them {#sec-vio-obs}
@@ -448,25 +452,26 @@ fall inside the factor on both flights and S-MSCKF's do not on V2_02.
 : ATE (mm, SE(3) alignment, keyframes paired with ground truth within 10 ms) on the full flights. ORB-SLAM3 runs:
 {{< var ch20.v201_orb_runs_mm >}} mm (V2_01), {{< var ch20.v202_orb_runs_mm >}} mm (V2_02). {#tbl-vio-euroc}
 
-The window meets M3 on V2_01 at {{< var ch20.v201_m3_ratio >}} times ORB-SLAM3 and misses it on V2_02 at
-{{< var ch20.v202_m3_ratio >}}, just above the bound of 4, so check M3 fails on V2_02 and stays failed. Two tests
-were run on V2_02 after the failure, both post hoc. Starting the window at EuRoC's accelerometer bias instead of
-zero gives {{< var ch20.v202_tight_gtba_mm >}} mm, so the start is not the cause: the window ends with its $y$ bias
-{{< var ch20.v202_ba_dy_end >}} m/s² from EuRoC's estimate (on V2_01, {{< var ch20.v201_ba_dy_end >}} m/s²), and
-EuRoC's bias is itself an estimate. A 20-keyframe window gives {{< var ch20.v202_tight20_mm >}} mm, so the window
-length explains part of the gap, as in W1, and the rest is spread over the whole flight rather than one bad stretch. The
-cause of the remainder is not found; the ledger entry is open. The weak link the table points at is the front end:
-the stereo-only window alone reaches {{< var ch20.v202_vision_mm >}} mm on V2_02 with an RMS tilt of
-{{< var ch20.v202_vision_tilt_deg >}}°, and the loosely coupled filter, which trusts those poses, does no better.
+The window is within the factor 4 on both flights: {{< var ch20.v201_m3_ratio >}} times ORB-SLAM3 on V2_01 and
+{{< var ch20.v202_m3_ratio >}} on V2_02. Before the fixes of 20 December 2026 V2_02 missed at 4.04, and two post hoc
+tests looked for the cause; their values now read: starting the window at EuRoC's accelerometer bias gives
+{{< var ch20.v202_tight_gtba_mm >}} mm, the window ends with its $y$ bias {{< var ch20.v202_ba_dy_end >}} m/s² from
+EuRoC's estimate (V2_01: {{< var ch20.v201_ba_dy_end >}} m/s²), and a 20-keyframe window gives
+{{< var ch20.v202_tight20_mm >}} mm. The miss went with those fixes; the two have not been
+run separately on the full flights, so the share of each is not known. The stereo-only window changed with them too: it
+now reaches {{< var ch20.v202_vision_mm >}} mm on V2_02 with an RMS
+tilt of {{< var ch20.v202_vision_tilt_deg >}}°, and the loosely coupled filter, which trusts those poses, does no
+better.
 
 The reference itself was the wrong protocol. ORB-SLAM3 closed a loop on V2_02 in every run, which this window
 cannot do, and five runs put the ratio anywhere between 2.8 and 6.1. On 20 December 2026 the owner retired M3, kept
 the factor 4, and changed the reference to ORB-SLAM3 stereo-inertial with loop closing off, at least ten runs
 (M3r). The window's ATE over the median of those runs must have its 95 % interval, from the runs' order statistics,
 at most 4. The runs must also start on a quiet machine: the example paces itself to real time, so under load its
-mapping falls behind, and the first no-loop runs, made at loads of 176 to 365 on 32 cores, were set aside. M3r is
-{{< var ch20.v202_m3r_status >}}: a 2.5 ms lag in `slamkit`'s IMU integration was found after this chapter's runs.
-It moves the window's ATE on part of V2_02 from 59 to 25 mm, and the milestone is judged after the fix.
+mapping falls behind, and the first no-loop runs, made at loads of 176 to 365 on 32 cores, were set aside. Twelve runs per flight
+met that condition. The window's ATE is {{< var ch20.v201_m3r_ratio >}} times their median on V2_01
+(interval [{{< var ch20.v201_m3r_lo >}}, {{< var ch20.v201_m3r_hi >}}]) and {{< var ch20.v202_m3r_ratio >}} times on
+V2_02 ([{{< var ch20.v202_m3r_lo >}}, {{< var ch20.v202_m3r_hi >}}]), so M3r passes on both.
 
 The MSCKF on the same tracks is at {{< var ch20.v201_msckf_ratio >}} and {{< var ch20.v202_msckf_ratio >}} times
 ORB-SLAM3. With yaw-only alignment, the 4-dof gauge of @sec-vio-obs, the window's ATE becomes
@@ -505,20 +510,22 @@ docstring and in `ledger.md` as entries D1 to D4.
 | O3 | FEJ Jacobians | analytic basis | 4, $10^{-6}$ rad | pass |
 | N1 | FEJ mean NEES at the last frame | $\chi^2$, 6 dof | 99 % band | {{< var ch20.n_fej >}}, pass |
 | N2 | standard against FEJ | prediction from O2 | half the half-width | pass |
-| W1 | window against MSCKF, simulation | prediction | window lower | fail; retired by the owner, replaced by W1r |
+| W1 | window against MSCKF, simulation | prediction | window lower | fail before the fixes of 2026-12-20, pass after; retired by the owner while failing (ruling lapsed), W1r kept beside it |
 | W1r | the same, 16 new seeds, paired (registered after the owner's ruling of 2026-12-20) | prediction | 95 % interval below zero | [{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm, fail |
 | E1 | row offset | chapter 10 | 0.05 px | pass |
 | E2 | IMU samples per keyframe interval | timestamps | 2.5 ms | pass |
 | R1 | ORB-SLAM3 median ATE | chapter 35's ten runs | inside their range | pass |
 | A1 | reference floor against M3 bound | chapter 02, chapter 22 | a third | pass |
 | L1 | window against loose EKF | prediction | window lower | pass |
-| M3 | window against ORB-SLAM3 SI | Geneva et al. Table II | 4 times | {{< var ch20.v201_m3_ratio >}} pass, {{< var ch20.v202_m3_ratio >}} fail |
-| M3r | window against ORB-SLAM3 SI without loop closing, at least 10 quiet runs (registered after the owner's ruling of 2026-12-20) | Geneva et al. Table II | upper end of the 95 % interval at most 4 | not yet measured |
+| M3 | window against ORB-SLAM3 SI | Geneva et al. Table II | 4 times | {{< var ch20.v201_m3_ratio >}} and {{< var ch20.v202_m3_ratio >}}, pass (V2_02 failed before the fixes of 2026-12-20); retired by the owner, replaced by M3r |
+| M3r | window against ORB-SLAM3 SI without loop closing, at least 10 quiet runs (registered after the owner's ruling of 2026-12-20) | Geneva et al. Table II | upper end of the 95 % interval at most 4 | {{< var ch20.v201_m3r_hi >}} and {{< var ch20.v202_m3r_hi >}}, pass |
 
-I2 failed because the simulator's "constant velocity" is not constant enough: the strapdown of a turning body leaves
-an RMS acceleration of {{< var ch20.i2_acc_const_mm >}} mm/s² (the figure eight has {{< var ch20.i2_acc_fig8 >}}
-m/s²), and the camera's lever arm adds information of its own; without it the smallest singular value falls from
-{{< var ch20.i2_sv_const >}} to {{< var ch20.i2_sv_const_nolever >}}. Both are post hoc tests and the check stays
+I2 fails because the camera's lever arm adds information of its own. An earlier explanation also blamed a residual
+acceleration of 1.2 mm/s² in the simulator's "constant velocity" flight; that was the half-sample lag of the old IMU
+integration, and with the centred hold of 20 December 2026 the residual is {{< var ch20.i2_acc_const_mm >}} mm/s²
+(the figure eight has {{< var ch20.i2_acc_fig8 >}} m/s²) while I2 still fails. Without the lever arm the smallest
+singular value falls from
+{{< var ch20.i2_sv_const >}} to {{< var ch20.i2_sv_const_nolever >}}. This is a post hoc test and the check stays
 failed as written. The owner retired it on 20 December 2026. I2r asks the question on data where its premise holds:
 a flight with no acceleration, no rotation and no lever arm, its truth written in closed form, so that the alignment
 system is exactly singular. Its smallest singular value is {{< var ch20.i2r_sv >}}, below the bound of
@@ -561,12 +568,13 @@ were eight orders of magnitude above the absolute ridge of $10^{-9}$ added to it
 a fix that raised the absolute ridge would have worked on this point and failed on the next closer one.
 
 The estimator is worse than a simpler one on simulation. Change the parameter that the explanation depends on and see
-whether the gap moves. The window lost to the MSCKF on simulation ({{< var ch20.w_win_mm >}} against
-{{< var ch20.w_msckf_mm >}} mm); more iterations changed nothing and a twice longer window reversed the order
-(W1). The explanation then follows from the data, not the other way round.
+whether the gap moves. Before the fixes of 20 December 2026 the window lost to the MSCKF on one simulated seed;
+more iterations changed nothing and a twice longer window reversed the order, and a double-counted prior was offered
+as the cause. After the fixes the same seed gives {{< var ch20.w_win_mm >}} against {{< var ch20.w_msckf_mm >}} mm,
+the other way round, and sixteen seeds (W1r) cannot order the two. One seed could not carry the explanation.
 
 A check fails on a prediction that looked safe. Find the assumption in the prediction and measure it in the input.
-I2 assumed exactly zero acceleration; the simulator had {{< var ch20.i2_acc_const_mm >}} mm/s² and a lever arm. F1
+I2 assumed exactly zero acceleration and no other source of scale; the simulator had a lever arm. F1
 assumed the scale error is set by excitation alone. It failed in the smoke run and passed in the full one
 ({{< var ch20.f1_ratio >}}); feeding ground-truth poses in place of the stereo trajectory raised the smoke's ratio
 above 2, so the stereo pose noise adds a scale-error floor that does not depend on acceleration, and the smoke's 30 s
@@ -575,14 +583,13 @@ held too few windows to rise above it (ledger entry F1).
 A benchmark is missed on one sequence and met on the other. List the inputs that differ between the two runs and
 replace each, one at a time, by its best available value: the starting bias by EuRoC's, the window length by twice
 the default, the poses by ground truth. On V2_02 the first changed nothing and the second closed part of the gap
-(@sec-vio-m3); the third, the front end, is the test still to run, and until it runs the cause is not known.
+(@sec-vio-m3); the miss then went away with the IMU integration fix of 20 December 2026, which none of the three
+replacements tested. Check the shared code under the estimator before the estimator.
 
 ## Where this stops {#sec-vio-stops}
 
 The assumption that breaks first is the white, stationary noise behind every weight in @eq-window-cost: EuRoC's
-residuals are larger than the datasheet densities say (@sec-preint-stops), and the window's double-counted prior
-should make its covariance overconfident, which the NEES of @sec-vio-obs, run on the filter only, does not
-test. Time
+residuals are larger than the datasheet densities say (@sec-preint-stops), and the NEES of @sec-vio-obs is run on the filter only, so the window's covariance is not tested. Time
 offsets and extrinsics are held at their calibrated values here; @sec-continuous-time estimates them. The closest
 source read for this chapter is Huang, Kaess and Leonard [@huang2014towards, pdf pp. 1 to 4], who derive the
 observability matrix of VIO and its four-direction null space and propose STOC-VINS, an observability-constrained
@@ -596,8 +603,8 @@ that at EuRoC-grade noise and a minute of flight the inconsistency it predicts d
    5 % when the visual positions carry 5 mm of noise and keyframes are 0.1 s apart? Then find the threshold in the
    interactive figure
 2. Set the window to 5 and to 20 keyframes and predict the simulated RMSE of each before running, from W1's numbers
-3. Remove the double counting: marginalise continuing tracks' observations instead of re-creating the landmarks;
-   predict the effect on the window's NEES, then measure it on the Monte Carlo set
+3. Put the double counting back: re-create continuing tracks as new landmarks after marginalisation, as the window
+   did before 20 December 2026. Predict the effect on the window's NEES, then measure it on the Monte Carlo set
 4. Run the standard and FEJ MSCKF on 10-minute simulated flights with a 0.05 rad initial yaw error. At what length
    does the standard filter's yaw NEES leave the band?
 5. Feed the loose EKF the window's poses instead of the stereo-only ones. Is the gap of L1 the coupling or the

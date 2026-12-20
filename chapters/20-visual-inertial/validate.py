@@ -50,9 +50,8 @@ Registered after the owner's ruling of 2026-12-20 (I2, W1 and M3 retired; deriva
       (loopClosing: 0, run_orbslam3.py --mode si_noloop), at least 10 runs; the window's ATE over the median of those
       runs, with the median's distribution-free 95 % interval, must have its upper end at most 4 (the factor and its
       derivation unchanged); no run may report a loop or a merge; only runs that started with the 1-minute load below
-      the core count count. Not judged in this pass: the window's ATE waits for the slamkit IMU hold fix (ledger.md),
-      so the script records the reference runs and the status, and no M3r check
-  W1r's result, like every simulated estimator result here, predates that fix
+      the core count count. Judged since the slamkit IMU hold fix of 2026-12-20 (ledger.md); before it the script
+      recorded the reference runs and the status only
 Smoke: V2_01's first 600 frames (30 s) and the ORB-SLAM3 smoke runs, simulations of 15 s, the same 16 NEES runs, the
 same 16 W1r seeds and the same number of ORB-SLAM3 runs for M3r.
 Run: python chapters/20-visual-inertial/run_orbslam3.py --mode si --runs 5 (once), then this script [--smoke].
@@ -87,7 +86,7 @@ N_MC = 16
 REC_T = 3.0 if SMOKE else 5.0
 N_INIT = 21                          # keyframes in an initialisation window: 2 s at 10 Hz
 FACTOR = 4.0
-M3R_JUDGE = False                    # M3r's verdict waits for the slamkit IMU hold fix (ledger.md, 2026-12-20)
+M3R_JUDGE = True                     # the slamkit IMU hold fix is in (ledger.md, 2026-12-20); False skipped M3r
 P0_SD = np.r_[np.full(3, 1e-3), np.full(3, 1e-3), np.full(3, 1e-2), np.full(3, 1e-3), np.full(3, 1e-2)]
 # first-keyframe prior on EuRoC. sigma_ba was 0.1 in the first smoke run, which diverged (ledger.md, entry L1/M3): at
 # the stationary start tilt and accelerometer bias are one direction, and a loose b_a prior lets it run away
@@ -201,7 +200,7 @@ def job_siminit(_):
             Tbc = sim.cam.T_BC
             R_B = sim.R[ks]
             pc = np.einsum("nij,j->ni", R_B, Tbc[:3, 3]) + sim.p[ks]
-            pims = [pre.preintegrate(sim.gyro[a:b], sim.acc[a:b], sim.dt, sim.bg[a], sim.ba[a]) for a, b in zip(ks, ks[1:])]
+            pims = [pre.preintegrate(sim.gyro[a:b + 1], sim.acc[a:b + 1], sim.dt, sim.bg[a], sim.ba[a]) for a, b in zip(ks, ks[1:])]
             al = vio.align(R_B, pc, pims, Tbc[:3, 3])
             acc = np.diff(sim.v[ks], axis=0) / np.diff(ks)[:, None] / sim.dt      # (post hoc) true mean acceleration
             out[(kind, noisy)] = {"s": al["s"], "g_err": float(np.linalg.norm(al["g"] - vio.GW)), "sv_min": float(al["sv"][-1]),
@@ -212,7 +211,7 @@ def job_siminit(_):
     sim = vio.simulate(3.0, noise=None, sigma_px=0.0, walk=False)
     ks = [f[0] for f in sim.frames]
     r = max(np.abs(pre.residual(sim.R[a], sim.v[a], sim.p[a], sim.R[b], sim.v[b], sim.p[b],
-                                pre.preintegrate(sim.gyro[a:b], sim.acc[a:b], sim.dt, sim.bg[a], sim.ba[a]),
+                                pre.preintegrate(sim.gyro[a:b + 1], sim.acc[a:b + 1], sim.dt, sim.bg[a], sim.ba[a]),
                                 sim.bg[a], sim.ba[a])).max() for a, b in zip(ks, ks[1:]))
     _, xw = vio.run_window(sim_frames(sim), sim.cam, vio.sim_state(sim, 0), imu=(sim.t, sim.gyro, sim.acc))
     out["s1"] = float(r)
@@ -323,7 +322,7 @@ R.check("S2 window stays at the noise-free truth", SINIT["s2"] <= 1e-6, f"max po
 R["s1_max"], R["s2_max"] = f"{SINIT['s1']:.0e}", f"{SINIT['s2']:.0e}"
 
 dt_h, n_h = 0.005, 100                                 # the worked example: 0.5 s intervals, 2 m/s^2 along x
-pim_h = pre.preintegrate(np.zeros((n_h, 3)), np.tile([2.0, 0.0, 9.81], (n_h, 1)), dt_h, np.zeros(3), np.zeros(3))
+pim_h = pre.preintegrate(np.zeros((n_h + 1, 3)), np.tile([2.0, 0.0, 9.81], (n_h + 1, 1)), dt_h, np.zeros(3), np.zeros(3))
 hand = vio.align(np.tile(np.eye(3), (3, 1, 1)), np.array([[0, 0, 0], [0.125, 0, 0], [0.5, 0, 0.0]]), [pim_h, pim_h],
                  np.zeros(3), g=vio.GW)
 call_out = f"s = {hand['s']:.6f}, v_x = {np.round(hand['v'][:, 0], 6).tolist()} m/s"
@@ -355,7 +354,8 @@ R["i2_sv_const_nolever"] = f"{SINIT[('const', False)]['sv_nolever']:.0e}"
 # per interval of the constant specific force -g (for which the preintegration sum is exact in real arithmetic).
 # Bound (Weyl): sigma_min(A + E) <= sigma_min(A) + ||E||_2 = ||E||_2 <= ||E||_F, plus the SVD's backward error
 # max(m, n) eps sigma_max. E per column of the column-scaled system: velocity columns hold +-1 and -T with T a sum of
-# 20 steps (relative error <= 20 eps); gravity columns hold B T^2 / 2 and B T (<= (2 * 20 + 8) eps); the scale column
+# 20 steps (relative error <= 20 eps; 21 since the centred hold of 2026-12-20 takes one step per sample, both ends
+# included); gravity columns hold B T^2 / 2 and B T (<= (2 * 20 + 8) eps, now 21); the scale column
 # holds pc_j - pc_i, each pc rounded twice, so its error is at most 4 eps max|pc| per entry against a column norm of
 # sqrt(N - 1) |v| T. Rule 8: the same system with a 0.5 m/s^2 sinusoidal acceleration along x must exceed the bound.
 def i2r_system(acc_amp):
@@ -365,13 +365,13 @@ def i2r_system(acc_amp):
     v, p0, w = np.array([0.4, 0.3, 0.0]), np.array([-2.0, -1.0, 0.0]), 2 * np.pi / 1.5
     ex_ = np.array([1.0, 0.0, 0.0])
     pc = p0 + np.outer(tk, v) + np.outer(-acc_amp / w**2 * np.sin(w * tk), ex_)
-    ts = np.arange(N * n_s) * dt
+    ts = np.arange(N * n_s + 1) * dt
     f = np.tile(-vio.GW, (len(ts), 1)) + np.outer(acc_amp * np.sin(w * ts), ex_)
-    pims = [pre.preintegrate(np.zeros((n_s, 3)), f[i * n_s:(i + 1) * n_s], dt, np.zeros(3), np.zeros(3))
+    pims = [pre.preintegrate(np.zeros((n_s + 1, 3)), f[i * n_s:(i + 1) * n_s + 1], dt, np.zeros(3), np.zeros(3))
             for i in range(N - 1)]
     al = vio.align(np.tile(np.eye(3), (N, 1, 1)), pc, pims, np.zeros(3))
     eps = np.finfo(float).eps
-    g_v, g_g = n_s * eps, (2 * n_s + 8) * eps
+    g_v, g_g = (n_s + 1) * eps, (2 * (n_s + 1) + 8) * eps          # n_s + 1 steps per interval (centred hold)
     g_s = np.sqrt(3) * 4 * eps * np.abs(pc).max() / (np.linalg.norm(v) * T)
     m, ncol = 6 * (N - 1), len(al["sv"])
     bound = np.sqrt(3 * N * g_v**2 + 2 * g_g**2 + g_s**2) + max(m, ncol) * eps * al["sv"][0]
@@ -600,8 +600,8 @@ for s in SEQS:
         hi_r = lo_r = cover = np.nan
     ok_m3r = n_nl >= 10 and nloop == 0 and r_nl > 0 and hi_r <= FACTOR
     R[f"{k}_m3r_invalid"] = n_invalid
-    # Not judged in this pass (2026-12-20): slamkit's IMU integration holds each gyro sample forward
-    # (a 2.48 ms lag; ledger.md), which moves the window's ATE; M3r is judged after that fix, on the same design.
+    # Judged after the slamkit IMU hold fix (2026-12-20; before it the forward hold's 2.48 ms lag moved the window's
+    # ATE, ledger.md), on the same design.
     if not M3R_JUDGE or n_nl < 10:
         R[f"{k}_m3r_status"] = ("not yet measured: slamkit IMU hold fix pending (ledger)" if not M3R_JUDGE else
                                 f"not yet measured: {n_nl} runs on a quiet machine, 10 needed")

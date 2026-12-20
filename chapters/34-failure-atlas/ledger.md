@@ -132,3 +132,30 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 - D1r passes: the relative Fisher information of the scale is 6.3e-7 at constant velocity against 7.5e-3 for the
   figure eight (ratio 8.4e-5, the bound 4e-2). What is left at constant velocity comes from the lever arm between
   camera and IMU, which rotates with the body
+
+## 2026-12-20 rerun after the slamkit IMU hold and marginalisation fixes (chapter 20's ledger): P2 and P9r FAIL
+
+- Code changed here, no threshold or criterion: (1) `validate.py` preintegrates `sim.gyro[a:b + 1]` (two sites, D1r
+  and the D1 ladder): `preint.preintegrate` now takes both keyframe stamps, n + 1 samples for n intervals.
+  (2) `slamkit/faults.py::_key`: the run cache was keyed on this module's source only, so the first smoke after the
+  fix reused runs made before it (R1 FAIL: 26.18 mm against chapter 20's new 18.8 mm). The key now also hashes the
+  slamkit modules faults imports and vio's own (vio, preint, imu, calib, lie, datasets, graph, opt, repro, vo, pose).
+  Second smoke: R1 18.81 against 18.8 mm, R2 28.23 against 28.2 mm (PASS).
+- Smoke (load 34.8) and full (load 18.0, 10.8 min), full before -> after:
+  - P2 median clean offset 0.86 -> -0.12 ms (range -0.19 to 0.04), PASS -> FAIL against [0.7, 2.9]. Cause: P2
+    predicted chapter 21's 2.4 ms half-sample lag of the IMU integration, which the fix removed (chapter 21 C1 is now
+    -0.01 ms; the same configurations gave 0.89 ms in the smoke from the runs cached before the fix and 0.17 ms after
+    it). P2 stays FAIL as registered; the owner rules.
+  - P9r b 0.41 -> 0.39, bound 0.136 -> 0.140, |log(meas / pred)| largest 0.084 -> 0.570 (0.140, 0.278, 0.570, 0.147,
+    0.095, 0.054), PASS -> FAIL; b = 0 would still fail. Smoke also FAIL (third segment 0.935 against 0.269). Cause
+    test `p9r_cause.py` (smoke's third V2_02 segment, same centred IMU hold, marginalisation A/B): exact
+    marginalisation gives outer residual median 0.0082 px, ratio 0.025, half the keyframes below 1e-3 px; the
+    marginalisation committed before the fix gives 0.207 px, ratio 0.504, 0.16 below 1e-3 px. The exact policy drops
+    a continuing track's landmark with the oldest keyframe and restarts it from the next stereo pair, so many outer
+    landmarks have one keyframe in the window and fit exactly; the radial ratio P9r models degenerates. Not adjusted.
+  - A1r PASS (per-run values within 0.04 m/s^2 of before), D1r PASS (ratio 8.40e-5 -> 3.75e-5).
+  - R1 42.36 -> 45.50 mm, R2 62.26 -> 60.84 mm (PASS, equal to chapters 20 and 21). P1 10 ms 3.43 -> 5.21 ms, 20 ms
+    6.86 -> 10.37 ms (PASS; about half of the offset now reaches the feature, a third before). P6, P7, P8 PASS
+    (P8 ratios 1.69/1.98/1.71 -> 1.95/2.60/1.97). P5, P9, A1, B1 (44 %), D1 FAIL as before; A1 intrinsics 4/4/6 ->
+    1/2/4, dynamic 6/6/6 -> 1/4/6.
+- Prose updated: callout, the predict-before tip, P2 and P1 paragraph, P9r paragraph, table rows.

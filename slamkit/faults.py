@@ -264,7 +264,11 @@ def loop_stage(t, Tw, gt, cfg, sig_odo, gap_s=5.0, radius=0.5, max_loops=6):
 def _key(cfg, extra):
     if cfg["fault"] == "false_loop":                          # the estimator's inputs are clean; only the loops differ
         cfg = {**cfg, "fault": "clean", "mag": 0.0, "seed": 0}
-    src = Path(__file__).read_bytes() + repr(sorted(cfg.items())).encode() + repr(extra).encode()
+    # the source of this module and of the estimator modules it calls: a change to any of them must miss the cache
+    # (before 2026-12-20 only this module counted, and runs cached before the IMU hold fix were reused)
+    mods = [Path(__file__)] + [Path(__file__).with_name(m + ".py") for m in
+                               ("vio", "preint", "imu", "calib", "lie", "datasets", "graph", "opt", "repro", "vo", "pose")]
+    src = b"".join(m.read_bytes() for m in mods) + repr(sorted(cfg.items())).encode() + repr(extra).encode()
     return hashlib.sha1(src).hexdigest()[:16]
 
 

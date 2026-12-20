@@ -5,6 +5,14 @@ description: "IMU preintegration on the manifold, its Jacobians and covariance, 
 
 # Preintegration {#sec-preint}
 
+::: {.callout-warning appearance="simple"}
+## Open checks in this chapter
+
+Checks: {{< var ch19.status >}}. G2 and G3 fail since the centred hold of 20 December 2026: the course and GTSAM
+treat the end samples of an interval differently, the Monte Carlo check N1 sides with the course, and G2's bound did
+not allow for the difference (@sec-preint-gtsam, `ledger.md`). The owner rules on them.
+:::
+
 ::: {.callout-note appearance="simple"}
 ## After this chapter you can
 
@@ -99,11 +107,21 @@ $$ {#eq-predict}
 with $\omega_k = \tilde\omega_k - b_g$ and $a_k = \tilde a_k - b_a$. The order inside @eq-preint matters: position
 uses the velocity and rotation from before sample $k$.
 
+The sums above hold sample $k$ over $[t_k, t_{k+1})$, after its stamp. A sample is the rate and specific force at its
+stamp, so that rule lags by half a sample, 2.5 ms at 200 Hz (@sec-imu-strapdown). `slamkit.preint` holds each sample
+over the interval centred on its stamp, as chapter 18's strapdown does: it takes the samples at both keyframe stamps,
+$k = i, \dots, j$, and gives sample $k$ a cell of $h^-_k = \Delta t/2$ before its stamp and $h^+_k = \Delta t/2$ after
+it, except that the end samples keep only the half inside $[t_i, t_j]$. One step per sample turns $\Delta R$ by
+$\operatorname{Exp}(\omega_k h^-_k)$ to the stamp, applies @eq-preint over $H_k = h^-_k + h^+_k$ with the specific
+force rotated there, and turns on by $\operatorname{Exp}(\omega_k h^+_k)$; in the sums, $\Delta t$ becomes $H_k$ and
+$\Delta R_{ik}$ the rotation at stamp $k$. The error is of order $\Delta t^2$ (`tests/test_preint.py`, against a
+closed-form motion).
+
 ```{.python filename="slamkit/preint.py"}
         # eq-preint: the measurements themselves
-        dp = dp + dv * dt + 0.5 * _mv(dR, a) * dt ** 2
-        dv = dv + _mv(dR, a) * dt
-        dR = dR @ dRk
+        dp = dp + dv * H + 0.5 * _mv(Rc, a) * H ** 2
+        dv = dv + _mv(Rc, a) * H
+        dR = dR @ E
 ```
 
 Check B1 confirms the algebra on the data. Over all {{< var ch19.n_intervals >}} keyframe intervals of V2_01
@@ -111,51 +129,56 @@ Check B1 confirms the algebra on the data. Over all {{< var ch19.n_intervals >}}
 {{< var ch19.flight_s >}} s flight), @eq-predict from the ground-truth state at $i$ reproduces @sec-imu's
 world-frame integration to {{< var ch19.b1_max >}}, before and after a bias change.
 
-### Two samples by hand {#sec-preint-hand}
+### Three samples by hand {#sec-preint-hand}
 
-Take two samples $\Delta t = 0.1$ s apart (EuRoC samples every 0.005 s; the long step keeps the digits readable), with
-the biases already removed: both read $\omega = (0, 0, 0.5)$ rad/s, a slow turn about the body $z$ axis, and
-$a = (2, 0, 9.81)$ m/s², a forward push plus the 9.81 m/s² that holds a level body up against gravity.
+Take three samples $\Delta t = 0.1$ s apart, at $t_i$, $t_i + 0.1$ and $t_j = t_i + 0.2$ s (EuRoC samples every
+0.005 s; the long step keeps the digits readable), with the biases already removed: all read
+$\omega = (0, 0, 0.5)$ rad/s, a slow turn about the body $z$ axis, and $a = (2, 0, 9.81)$ m/s², a forward push plus
+the 9.81 m/s² that holds a level body up against gravity. Their cells are 0.05, 0.1 and 0.05 s.
 
-Sample 0 starts from $\Delta R = I$, $\Delta v = \Delta p = 0$. Position first, with the old values:
-$\Delta p = \tfrac12 a\,\Delta t^2 = (0.01, 0, 0.04905)$ m; then $\Delta v = a\,\Delta t = (0.2, 0, 0.981)$ m/s; then
-$\Delta R = R_z(0.05)$, a turn of 0.05 rad.
+Sample 0 starts from $\Delta R = I$, $\Delta v = \Delta p = 0$, at its own stamp, so it needs no turn first. Position
+first, with the old values: $\Delta p = \tfrac12 a\,(0.05)^2 = (0.0025, 0, 0.012263)$ m; then
+$\Delta v = a\,(0.05) = (0.1, 0, 0.4905)$ m/s; then $\Delta R = R_z(0.025)$, a turn of 0.025 rad.
 
-Sample 1 sees the specific force through $R_z(0.05)$, which maps $a$ to $(2\cos 0.05, 2\sin 0.05, 9.81) =
-(1.997501, 0.099958, 9.81)$:
+Sample 1 first turns $\Delta R$ by another 0.025 rad to its stamp, $R_z(0.05)$, which maps $a$ to
+$(2\cos 0.05, 2\sin 0.05, 9.81) = (1.997501, 0.099958, 9.81)$; over its 0.1 s cell
+$\Delta p = (0.0025, 0, 0.012263) + (0.1, 0, 0.4905)(0.1) + \tfrac12(1.997501, 0.099958, 9.81)(0.01) =
+(0.022488, 0.000500, 0.110363)$ m and $\Delta v = (0.299750, 0.009996, 1.4715)$ m/s, then $\Delta R = R_z(0.075)$.
+Sample 2 turns to $R_z(0.1)$, which maps $a$ to $(1.990008, 0.199667, 9.81)$, and covers the last 0.05 s:
 
 $$
 \begin{aligned}
-\Delta p &= (0.01, 0, 0.04905) + (0.2, 0, 0.981)(0.1) + \tfrac12(1.997501, 0.099958, 9.81)(0.01)
-= (0.039988, 0.000500, 0.1962)\ \text{m},\\
-\Delta v &= (0.2, 0, 0.981) + (1.997501, 0.099958, 9.81)(0.1) = (0.399750, 0.009996, 1.962)\ \text{m/s},
+\Delta p &= (0.022488, 0.000500, 0.110363) + (0.299750, 0.009996, 1.4715)(0.05) + \tfrac12(1.990008, 0.199667, 9.81)(0.0025)
+= (0.039963, 0.001249, 0.1962)\ \text{m},\\
+\Delta v &= (0.299750, 0.009996, 1.4715) + (1.990008, 0.199667, 9.81)(0.05) = (0.399250, 0.019979, 1.962)\ \text{m/s},
 \qquad \Delta R_{ij} = R_z(0.1).
 \end{aligned}
 $$
 
 $\Delta v_z = 1.962$ m/s although the body never climbs: the accelerometer saw the support force, and @eq-predict
 removes gravity in the world frame. From rest at a level $R_i = I$, $v_j = 0 + (0, 0, -9.81)(0.2) + \Delta v_{ij} =
-(0.399750, 0.009996, 0)$ m/s and $p_j = \tfrac12(0, 0, -9.81)(0.04) + \Delta p_{ij} = (0.039988, 0.000500, 0)$ m. A
+(0.399250, 0.019979, 0)$ m/s and $p_j = \tfrac12(0, 0, -9.81)(0.04) + \Delta p_{ij} = (0.039963, 0.001249, 0)$ m. A
 vertical velocity of $\pm 1.962$ m/s here is the signature of gravity added in the wrong frame or with the wrong sign.
 
 The rotation's bias Jacobian can be done by hand on the same samples. About the turning axis every factor of
-$\partial\Delta\bar R_{ij}/\partial b_g = -\sum_k\Delta\bar R_{k+1,j}^\top J_r^k\Delta t$ leaves $z$ alone, so its
-$zz$ element is $-2\Delta t = -0.2$ s: raising the gyro bias estimate by 0.01 rad/s lowers the turn by
+$\partial\Delta\bar R_{ij}/\partial b_g = -\sum_k\Delta\bar R_{k+1,j}^\top J_r^k H_k$ leaves $z$ alone, so its
+$zz$ element is $-(0.05 + 0.1 + 0.05) = -0.2$ s: raising the gyro bias estimate by 0.01 rad/s lowers the turn by
 0.002 rad, to the 0.098 rad that integrating at $\omega_z = 0.49$ gives. The velocity follows from the second sum of
-@sec-preint-bias, where only sample 1 contributes:
-$-\Delta\bar R_{i1}\,a^\wedge(-0.001\,\hat z)(0.1) = (0.0002\sin 0.05, -0.0002\cos 0.05, 0) = (0.000010, -0.000200, 0)$
-m/s. A smaller turn swings less of the 2 m/s² into $y$, so $\Delta v_y$ must fall; a Jacobian with the opposite sign
-makes it rise. Integrating again at the new bias gives the same change to $1.0\times10^{-7}$ m/s, which is
-$\tfrac12(0.001)^2(2)(0.1)$, the second-order term @sec-preint-second derives.
+@sec-preint-bias: the turn at stamp $k$ falls by $0.01\,t_k$, 0.001 rad at sample 1 and 0.002 rad at sample 2, and each
+changes its sample's term by $-\Delta\bar R_{ik}\,a^\wedge(-0.01\,t_k\,\hat z)H_k$:
+$(0.0002\sin 0.05, -0.0002\cos 0.05, 0) + (0.0002\sin 0.1, -0.0002\cos 0.1, 0) = (0.000030, -0.000399, 0)$ m/s. A
+smaller turn swings less of the 2 m/s² into $y$, so $\Delta v_y$ must fall; a Jacobian with the opposite sign makes it
+rise. Integrating again at the new bias gives the same change to $3.0\times10^{-7}$ m/s, which is
+$\tfrac12(0.001)^2(2)(0.1) + \tfrac12(0.002)^2(2)(0.05)$, the second-order term @sec-preint-second derives.
 
-`slamkit.preint` reproduces every number above to $2\times10^{-16}$:
+`slamkit.preint` reproduces every number above to the printed digits:
 
 ```python
 import numpy as np
 from slamkit import preint, lie
 np.set_printoptions(precision=6, suppress=True)
 z = np.zeros(3)                                  # zero biases, start at rest
-w, a = np.array([[0, 0, 0.5]] * 2), np.array([[2, 0, 9.81]] * 2)
+w, a = np.array([[0, 0, 0.5]] * 3), np.array([[2, 0, 9.81]] * 3)
 p = preint.preintegrate(w, a, 0.1, z, z)
 print(p.dv, p.dp, lie.log_so3(p.dR))
 print(preint.predict(np.eye(3), z, z, p, z, z)[1:])     # v_j, p_j
@@ -163,14 +186,15 @@ print(p.dR_dbg[2, 2], preint.correct(p, [0, 0, 0.01], z)[1] - p.dv)
 ```
 
 ```
-[0.39975  0.009996 1.962   ] [0.039988 0.0005   0.1962  ] [0.  0.  0.1]
-(array([0.39975 , 0.009996, 0.      ]), array([0.039988, 0.0005  , 0.      ]))
--0.2 [ 0.00001 -0.0002   0.     ]
+[0.39925  0.019979 1.962   ] [0.039963 0.001249 0.1962  ] [0.  0.  0.1]
+(array([0.39925 , 0.019979, 0.      ]), array([0.039963, 0.001249, 0.      ]))
+-0.2 [ 0.00003  -0.000399  0.      ]
 ```
 
-The integration scheme is the one the Handbook and Forster et al. use: the specific force is rotated with the
-orientation at the start of each sample, which they note is not an exact solution when the body turns
-[@carlone2026handbook, pdf p. 325; @forster2017preintegration, pdf p. 7]. Barfoot integrates each sample exactly for
+The step is the one the Handbook and Forster et al. use: the specific force is rotated with the orientation at the
+start of the step, which they note is not an exact solution when the body turns
+[@carlone2026handbook, pdf p. 325; @forster2017preintegration, pdf p. 7]. The course starts each step at the sample's
+own stamp (the centred hold above); applied from $t_k$ forward, the same step lags by half a sample. Barfoot integrates each sample exactly for
 a constant measured rate and specific force, with the left Jacobian $J$ and a second matrix $N$ multiplying the
 specific force [@barfoot2026state, pdf p. 443, eqs. 9.213 and 9.214], and GTSAM integrates the rotation in its
 tangent space (@sec-preint-gtsam). All three agree to first order in $\omega\Delta t$. The course keeps the Euler
@@ -235,7 +259,13 @@ $$
 $$ {#eq-cov-rec}
 
 Forster et al. leave $A$ and $B$ implicit [@forster2017preintegration, pdf p. 16, eqs. 62 and 63]; the blocks above
-are read off their recursions for $\delta v$ and $\delta p$ (eqs. 60 and 61). Gyroscope noise reaches the velocity through $a_k^\wedge$, and on a hovering vehicle $a_k$ is gravity, so the
+are read off their recursions for $\delta v$ and $\delta p$ (eqs. 60 and 61). With the centred hold, $\Delta t$ becomes the cell
+$H_k$, $\Delta\tilde R_{ik}$ is the rotation at stamp $k$, the $\delta\phi$ columns of the velocity and position rows
+carry a factor $\operatorname{Exp}(\omega_k h^-_k)^\top$, and the gyroscope noise of sample $k$ reaches them directly
+through the turn before its stamp, $-\Delta\tilde R_{ik}a_k^\wedge J_r(\omega_k h^-_k)h^-_k H_k$ (half of that times
+$H_k$ for position); each sample's covariance stays $\sigma^2/\Delta t$. An end sample is shared with the next interval,
+half its cell in each, and the correlation that makes between neighbouring factors is ignored. `tests/test_preint.py`
+checks the recursion against the batch sums built from rotation products. Gyroscope noise reaches the velocity through $a_k^\wedge$, and on a hovering vehicle $a_k$ is gravity, so the
 tilt uncertainty costs $g\,\sigma_\phi$ in velocity. And $\Sigma$ depends on the bias only through $a_k$ and
 $\Delta\tilde R_{ik}$, weakly. Forster et al. and GTSAM compute it once at the bias used for integration; Barfoot
 recomputes the covariance of each preintegration window at every iteration with the latest bias
@@ -294,15 +324,19 @@ and position collects the velocity Jacobians once more, $\partial\Delta\bar p_{i
 in the same loop as @eq-preint:
 
 ```{.python filename="slamkit/preint.py"}
-        # eq-bias-jac, incrementally; position first, because it uses the values at k
-        dp_dba = dp_dba + dv_dba * dt - 0.5 * dR * dt ** 2
-        dp_dbg = dp_dbg + dv_dbg * dt - 0.5 * Ra @ dR_dbg * dt ** 2
-        dv_dba = dv_dba - dR * dt
-        dv_dbg = dv_dbg - Ra @ dR_dbg * dt
-        dR_dbg = np.swapaxes(dRk, -1, -2) @ dR_dbg - Jr * dt
+        # eq-bias-jac, incrementally; position first, because it uses the values before this sample
+        dRc_dbg = EmT @ dR_dbg - Jc
+        dp_dba = dp_dba + dv_dba * H - 0.5 * Rc * H ** 2
+        dp_dbg = dp_dbg + dv_dbg * H - 0.5 * Rca @ dRc_dbg * H ** 2
+        dv_dba = dv_dba - Rc * H
+        dv_dbg = dv_dbg - Rca @ dRc_dbg * H
+        dR_dbg = np.swapaxes(E, -1, -2) @ dR_dbg - J
 ```
 
-Here `Ra` is $\Delta\bar R_{ik}a_k^\wedge$. The correction itself is
+With the centred hold the sums run over cells: `H` is a sample's cell length ($\Delta t$, or $\Delta t/2$ at the
+two ends), `Rc` is $\Delta\bar R$ at the sample's stamp, `Rca` is `Rc` times $a_k^\wedge$, `dRc_dbg` the rotation
+Jacobian at the stamp (`EmT` and `Jc` are $\operatorname{Exp}$ and $J_r$ of the part of the cell before the stamp), and
+`E`, `J` the same for the whole cell. The correction itself is
 
 $$
 \Delta\tilde R_{ij} \approx \Delta\bar R_{ij}\operatorname{Exp}\Big(\tfrac{\partial\Delta\bar R_{ij}}{\partial b_g}\delta b_g\Big),\quad
@@ -474,13 +508,18 @@ On all {{< var ch19.n_intervals >}} intervals the gaps stay inside their bounds 
 {{< var ch19.g1_rot_max >}} rad in rotation (the largest bound is {{< var ch19.g1_rot_bound_max >}} rad),
 {{< var ch19.g1_vel_max >}} m/s in velocity and {{< var ch19.g1_pos_max >}} m in position. The covariances agree to a
 largest generalised eigenvalue gap of {{< var ch19.g2_max >}} (median {{< var ch19.g2_med >}}), and splitting every
-sample into two halves divides the gap by {{< var ch19.g2_ratio_min >}} to {{< var ch19.g2_ratio_max >}} (check G2):
-it is discretisation, and the two implementations converge to the same continuous answer. The 15 × 15 covariance of
-`PreintegratedCombinedMeasurements` with the `sensor.yaml` bias random walks agrees with `preintegrate(walk=...)` to
-{{< var ch19.g3_max >}} (check G3), and GTSAM's `ImuFactor` error, converted with the last row of @tbl-gtsam, equals
+sample into two halves divides the gap by {{< var ch19.g2_ratio_min >}} to {{< var ch19.g2_ratio_max >}}. The gap is
+first order in $\Delta t$, but it is above G2's bound, so check G2 fails, and so does G3 for the 15 × 15 covariance of
+`PreintegratedCombinedMeasurements` ({{< var ch19.g3_max >}}). The cause was found by a test (`g2_cause.py`): the two
+covariances treat the two end samples differently. The course gives an end sample the variance of one sample,
+$\sigma^2/\Delta t$, held for $\Delta t/2$; GTSAM, fed the same two half steps per interval, treats each half step as
+independent noise of density $\sigma$, which doubles an end sample's share. Redone with GTSAM's convention, the
+course covariance passes G2 and fails the Monte Carlo check N1 below; as written it passes N1. The Monte Carlo draws one
+noise value per sample, as the sensor does, so the course's convention is the one that matches the samples, and G2's
+bound did not allow for an end-sample convention. The owner rules on G2 and G3. GTSAM's `ImuFactor` error, GTSAM's `ImuFactor` error, converted with the last row of @tbl-gtsam, equals
 the course's residual to {{< var ch19.g4_max >}} on the ground-truth states (check G4).
 
-The $J_r(\theta)$ conversion is what makes G2 tight. Over 0.5 s the preintegrated rotation is {{< var ch19.theta5_med >}} rad at the median and at most {{< var ch19.theta5_max >}} rad. Without the conversion the covariance gap is {{< var ch19.nojr_med >}} at the median and {{< var ch19.nojr_max >}} at worst, instead of {{< var ch19.g2_max >}}, and halving $\Delta t$ would not shrink it. It stays smaller than $\theta/2$ because the rotation noise is nearly the same in every direction, so the first-order part of $J_r(\theta)\Sigma J_r(\theta)^\top$ cancels. GTSAM's default initial-bias covariance matters far more: left at the
+The $J_r(\theta)$ conversion is still needed. Over 0.5 s the preintegrated rotation is {{< var ch19.theta5_med >}} rad at the median and at most {{< var ch19.theta5_max >}} rad. Without the conversion the covariance gap is {{< var ch19.nojr_med >}} at the median and {{< var ch19.nojr_max >}} at worst. That is no longer larger than G2's gap, because the end-sample difference now dominates G2; the ledger keeps the comparison from before the centred hold, when it isolated $J_r(\theta)$. It stays smaller than $\theta/2$ because the rotation noise is nearly the same in every direction, so the first-order part of $J_r(\theta)\Sigma J_r(\theta)^\top$ cancels. GTSAM's default initial-bias covariance matters far more: left at the
 identity it makes the position standard deviation of a 0.5 s combined measurement {{< var ch19.combined_default_pos_ratio >}}
 times larger than with it set to zero. The bias random walk inside the interval, which the combined measurement models
 and the 9 × 9 one does not, adds {{< var ch19.walk_pos_pct >}} % to the position standard deviation at 0.5 s.
@@ -613,8 +652,8 @@ answerability arithmetic that set it.
 | H1 | no rotation, constant specific force | hand calculation | $10^{-12}$; $10^{-10}$ relative | pass |
 | B1 | @eq-predict after preintegration | @sec-imu's world-frame integration | $10^{-10}$ | {{< var ch19.b1_max >}}, pass |
 | G1 | preintegrated $\Delta R$, $\Delta v$, $\Delta p$ | GTSAM `PreintegratedImuMeasurements` | 2 × derived gap | pass |
-| G2 | 9 × 9 covariance | GTSAM, mapped by @tbl-gtsam | $10\max\lvert\omega\rvert\Delta t$; halving ratio 1.6 to 2.4 | {{< var ch19.g2_max >}}, pass |
-| G3 | 15 × 15 covariance with bias walk | GTSAM `PreintegratedCombinedMeasurements` | as G2 | {{< var ch19.g3_max >}}, pass |
+| G2 | 9 × 9 covariance | GTSAM, mapped by @tbl-gtsam | $10\max\lvert\omega\rvert\Delta t$; halving ratio 1.6 to 2.4 | {{< var ch19.g2_max >}}, fail (end-sample convention; owner to rule) |
+| G3 | 15 × 15 covariance with bias walk | GTSAM `PreintegratedCombinedMeasurements` | as G2 | {{< var ch19.g3_max >}}, fail (as G2) |
 | G4 | residual @eq-residual | GTSAM `ImuFactor` error, mapped | G1's bounds | {{< var ch19.g4_max >}}, pass |
 | J1 | five bias Jacobians | central differences | $10^{-6}$ scaled | {{< var ch19.j1_max >}}, pass |
 | N1 | covariance @eq-cov-rec | Monte Carlo, $\chi^2_9$ | mean ± {{< var ch19.n1_bound >}}, 0.95 ± {{< var ch19.n1_cov_bound >}} | pass |
@@ -663,10 +702,12 @@ covariance does not.
 
 Two implementations of the same model disagree. Before comparing, convert every convention in @tbl-gtsam, then halve
 $\Delta t$ in both. Check G2's gap fell by a factor of at least {{< var ch19.g2_ratio_min >}}, so it is
-discretisation, first order in $\Delta t$; a bug leaves the gap where it was. @sec-imu learned this the expensive way:
+first order in $\Delta t$; a bug leaves the gap where it was. A gap that halves but stays above its bound, as G2's does,
+can be a convention that differs at the ends of the interval: test each convention against a Monte Carlo before
+choosing. @sec-imu learned this the expensive way:
 its check S1 used a guessed rotation tolerance and failed, while G1 here derived its bound from GTSAM's update before
 the run and passed. Two conventions dominate when they are missed: GTSAM's rotation vector needs $J_r(\theta)$, without
-which the covariance gap is {{< var ch19.nojr_max >}} at worst instead of {{< var ch19.g2_max >}}, and GTSAM's
+which the covariance gap is {{< var ch19.nojr_max >}} at worst, and GTSAM's
 default initial-bias covariance inflates the position standard deviation {{< var ch19.combined_default_pos_ratio >}}
 times.
 

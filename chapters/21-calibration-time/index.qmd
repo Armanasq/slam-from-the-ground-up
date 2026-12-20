@@ -10,7 +10,8 @@ description: "Camera-IMU extrinsics and time offset: what a wrong value costs, a
 
 Checks: {{< var ch21.status >}}. See the lab section and `ledger.md`. C1 and S2 failed until the gyro integration was
 fixed: it held each sample over the interval after its stamp, half a sample late, and both pass on their original
-criteria since. The same fix moved V1 out of its bound; its cause is not found yet (ledger V1). M2 is the chapter's
+criteria since. The same fix moved V1 out of its bound. A test ruled out the solver: the cost over $t_d$ has two shallow minima and
+the solve finds the lower one; why that one sits 2.5 ms from chapter 22's value is not found (ledger V1). M2 is the chapter's
 failure, a 10 ms offset that was predicted to stay below the reference floor and did not.
 :::
 
@@ -256,8 +257,11 @@ The same function, given the Vicon's marker rotations in place of the camera's, 
 {{< var ch21.v1_td >}} s against the {{< var ch22.offset_s >}} s chapter 22 found with a spline (check V1), after a grid
 search on the angular speed alone put it at {{< var ch21.v1_grid >}} s. The gap is outside V1's 2 ms. With the forward
 hold, the two agreed; the hold's half sample moved this estimate and not the spline's, which reads the gyro at its
-stamps. The cost over $t_d$ is nearly flat across those milliseconds, and the cause of the gap is not found
-(ledger V1). Its marker rotation is {{< var ch21.v2_deg >}}° from the
+stamps. The cost over $t_d$ is nearly flat across those milliseconds and has two local minima, near 211.3 and
+213.6 ms. A test (`v1_cause.py`) solved from starts between 206 and 218 ms with least squares and with a fixed Huber
+scale: every start ends at one of the two, the lower cost is at 211.3 ms, and the grid's start lies in its basin, so
+the solver does what it should. The second minimum is where the other two methods put the clock; which one the
+Vicon's timing supports is not found (ledger V1). Its marker rotation is {{< var ch21.v2_deg >}}° from the
 rotation between the Vicon and the ground-truth orientations (check V2) and {{< var ch21.v2_yaml_deg >}}° from the
 Vicon `sensor.yaml`. Two methods that share no code, a spline fit against the gyro and a hand-eye solve on rotation
 increments, agree on the clock to a few milliseconds, not to V1's bound.
@@ -339,10 +343,10 @@ instant its image was taken, and the last row is that value combined with the la
 taken.](figures/inject.png){#fig-calib-inject}
 
 Every injected error raises the ATE, and the extrinsic rotation is the expensive one. One degree takes the window from
-{{< var ch21.base_mm >}} to {{< var ch21.rot1_mm >}} mm, the same damage as a 10 ms offset
-({{< var ch21.td10_mm >}} mm) and as 5 cm of lever arm ({{< var ch21.tr5_mm >}} mm); 5° gives
+{{< var ch21.base_mm >}} to {{< var ch21.rot1_mm >}} mm, more than a 10 ms offset
+({{< var ch21.td10_mm >}} mm) or 5 cm of lever arm ({{< var ch21.tr5_mm >}} mm); 5° gives
 {{< var ch21.rot5_mm >}} mm. The gap between a factory and a Kalibr rotation in the ORB-SLAM3 tutorial, about 0.8°
-(@sec-calib-kalibr), sits in the range where this estimator's ATE already grows by about half. A 2 cm translation error
+(@sec-calib-kalibr), sits in the range where this estimator's ATE already grows by about half or more. A 2 cm translation error
 ({{< var ch21.tr2_mm >}} mm) and a 5 ms offset ({{< var ch21.td5_mm >}} mm) are the two injections that stay inside
 the reference floor.
 
@@ -369,12 +373,13 @@ $b_a$ to move by about $g \times 0.0175$ = 0.17 m/s² times the sine of the angl
 Chapter 20's prior on $b_a$ has a standard deviation of 0.05 m/s² at the first keyframe, and the bias random walk
 lets it drift slowly after that. Over the second half of the flight the measured shift, projected on the prediction,
 is {{< var ch21.rot1_dba_frac >}}, {{< var ch21.rot2_dba_frac >}} and {{< var ch21.rot5_dba_frac >}} of
-@eq-ba-absorb for 1, 2 and 5°. The bias takes about a fifth of the mismatch and the rest goes into attitude and position,
+@eq-ba-absorb for 1, 2 and 5°. The bias takes almost none of the mismatch (about a fifth before the IMU integration
+fix of 20 December 2026, `ledger.md`), and the rest goes into attitude and position,
 which is where the ATE of @tbl-calib-inject comes from. The reason is the size of what is asked: the bias random walk
 at chapter 20's density, 3e-3 m/s²/√s, lets $b_a$ wander by about 0.03 m/s² over the whole flight, against about
 0.16 m/s² that one degree requires along $(1,1,1)/\sqrt3$. The measured shift for 1° is
-({{< var ch21.rot1_dba >}}) m/s² against the predicted ({{< var ch21.rot1_dba_pred >}}): the same direction, a fifth
-of the size.
+({{< var ch21.rot1_dba >}}) m/s² against the predicted ({{< var ch21.rot1_dba_pred >}}), too small to compare their
+directions.
 
 ## The failure: a 10 ms offset predicted to pass unnoticed {#sec-calib-failure}
 
@@ -384,7 +389,8 @@ V2_01's ATE inside the floor, and check M2 was written to confirm it. It failed:
 of {{< var ch21.floor_mm >}} mm. Three tests located the damage (ledger M2). Scored at the instants the images were
 taken, the ATE is {{< var ch21.td10_true_mm >}} mm, so it is not the lag. Started from the initialisation of the
 correct stamps, the window on shifted stamps still gives {{< var ch21.td10_goodinit_mm >}} mm, so it is not the
-initialisation. A −10 ms offset gives {{< var ch21.tdm10_mm >}} mm, so the damage does not depend on the sign. What
+initialisation. A −10 ms offset gives {{< var ch21.tdm10_mm >}} mm, so the damage is there for both signs, larger for this one (the
+two signs gave nearly the same ATE before the IMU integration fix of 20 December 2026). What
 the prediction left out is the conflict inside the window: the IMU factors integrate over intervals shifted by 10 ms
 from the ones the images bound, and the window has to fit both. Which of its residuals carries that conflict, and
 through which states it reaches the positions, the tests did not separate; the ledger entry is open.
@@ -470,7 +476,7 @@ Every threshold below was written in `validate.py` before its first run.
 
 The smoke run failed C1, M2, S2 and V2; each was traced to a cause by a test before the full run (`ledger.md`).
 C1's offset was half an IMU sample from the gyro integration (@sec-calib-disagree); with the integration fixed, C1 and
-S2 pass on their original criteria and V1 fails, its cause not yet found (ledger). M2 is @sec-calib-failure.
+S2 pass on their original criteria and V1 fails; the solver is ruled out, the cause is not yet found (ledger). M2 is @sec-calib-failure.
 
 ### Your turn: `exercise.py`
 

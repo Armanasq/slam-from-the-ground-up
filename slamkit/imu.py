@@ -67,8 +67,9 @@ def so3_exp(w):
 
 
 def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
-    """One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a.
-    R (..., 3, 3) is R_WB, v and p are in the world frame, w and a are body-frame measurements."""
+    """One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a, held constant over dt
+    with the specific force rotated by R at the start. R (..., 3, 3) is R_WB, v and p are in the world frame, w and a
+    are body-frame measurements. strapdown() applies it to half intervals around each sample's stamp."""
     acc_w = np.einsum("...ij,...j->...i", R, a) + np.array([0.0, 0.0, -g])   # eq-strapdown: R a + g_W
     p_new = p + v * dt + 0.5 * acc_w * dt ** 2
     v_new = v + acc_w * dt
@@ -77,17 +78,22 @@ def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
 
 
 def strapdown(R0, v0, p0, gyro, acc, dt, bg=0.0, ba=0.0, g=GRAVITY):
-    """Integrate n samples from the state (R0, v0, p0). gyro, acc: (..., n, 3); bg, ba: (..., 3) or scalars.
-    Returns R (..., n+1, 3, 3), v and p (..., n+1, 3); index k is the state after k samples."""
+    """Integrate n samples taken dt apart from the state (R0, v0, p0) at the first sample's stamp. A sample is the
+    rate and specific force at its own stamp, held over the interval centred on that stamp (midpoint rule, O(dt^2)):
+    from t_k to t_k+1 the step uses sample k for dt/2, then sample k+1 for dt/2 with its specific force rotated by R at
+    t_k+1 (rotate first). A forward hold over [t_k, t_k+1) lags half a sample. gyro, acc: (..., n, 3); bg, ba:
+    (..., 3) or scalars. Returns R (..., n, 3, 3), v and p (..., n, 3); index k is the state at sample k's stamp."""
     gyro, acc = np.asarray(gyro, float), np.asarray(acc, float)
     n = gyro.shape[-2]
     w = gyro - (np.asarray(bg, float)[..., None, :] if np.ndim(bg) else bg)
     a = acc - (np.asarray(ba, float)[..., None, :] if np.ndim(ba) else ba)
     R, v, p = np.asarray(R0, float), np.asarray(v0, float), np.asarray(p0, float)
     Rs, vs, ps = [R], [v], [p]
-    for k in range(n):
-        R, v, p = strapdown_step(R, v, p, w[..., k, :], a[..., k, :], dt, g)
-        Rs.append(R); vs.append(v); ps.append(p)
+    h = 0.5 * dt
+    for k in range(n - 1):
+        R, v, p = strapdown_step(R, v, p, w[..., k, :], a[..., k, :], h, g)                    # second half of cell k
+        R, v, p = strapdown_step(R @ so3_exp(w[..., k + 1, :] * h), v, p, 0.0 * w[..., k + 1, :], a[..., k + 1, :], h, g)
+        Rs.append(R); vs.append(v); ps.append(p)                                             # first half of cell k+1
     return np.stack(Rs, -3), np.stack(vs, -2), np.stack(ps, -2)
 
 

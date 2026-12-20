@@ -114,3 +114,10 @@ settings in `validate.py` were the ones in use before D1 and were not tuned afte
 
 Shared code: `slamkit.pose.inv_T` is used in other chapters. Any loop there that composes inverted estimates without
 re-projecting can show the same growth; reported, not changed here.
+
+## 2026-12-20 rerun after the slamkit IMU hold fix (chapters 18 to 20): nothing moved
+
+This chapter imports `slamkit.imu` only for `GRAVITY`; `slamkit.lio` has its own IMU propagation (a forward hold
+that its synthetic IMU matches, not changed). Smoke (load 62.1) and full (load 18.6, 25 min) give the same checks,
+outcomes and details as before (K1 and L1 FAIL as before). Only timings changed, and `kiss_deskew_effect`
+1.5e-12 -> 8.5e-13 (rounding level).

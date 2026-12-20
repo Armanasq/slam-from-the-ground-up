@@ -184,7 +184,7 @@ def run_msckf_cov(frames, cam, x0, P0, imu, noise, n_clones=10, fej=True):
     ts, xs, Ps = [], [], []
     for n_, (t, ids, z) in enumerate(frames):
         while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
-            f.propagate(gyro[k], acc[k], t_imu[k + 1] - t_imu[k])
+            f.propagate_interval(gyro[k], acc[k], gyro[k + 1], acc[k + 1], t_imu[k + 1] - t_imu[k])
             k += 1
         f.camera(n_, ids, z)
         ts.append(t); xs.append(f.state()); Ps.append(f.P[:15, :15].copy())

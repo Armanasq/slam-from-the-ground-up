@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, lie, preint
+from slamkit import datasets, imu, lie, preint
 
 DT, T = 0.005, 0.5
 
@@ -35,8 +35,7 @@ def bias_correct(dR, dv, dp, J, dbg, dba):
 
 if "--reference" in sys.argv:
     def preint_step(dR, dv, dp, w, a, dt):                                     # noqa: F811
-        p = preint.preintegrate(w[None], a[None], dt, np.zeros(3), np.zeros(3))
-        return dR @ p.dR, dv + dR @ p.dv, dp + dv * dt + dR @ p.dp
+        return imu.strapdown_step(dR, dv, dp, w, a, dt, 0.0)               # eq-strapdown with g = 0 is eq-preint
 
     def bias_correct(dR, dv, dp, J, dbg, dba):                                 # noqa: F811
         z = np.zeros(3)
@@ -45,9 +44,12 @@ if "--reference" in sys.argv:
 
 
 def run(w, a, bg, ba):
+    """The samples at both keyframe stamps included, each held over the interval centred on its stamp: per interval,
+    sample k for dt/2, then a turn by sample k+1 over dt/2 and its specific force from there (slamkit.preint)."""
     dR, dv, dp = np.eye(3), np.zeros(3), np.zeros(3)
-    for wk, ak in zip(w, a):
-        dR, dv, dp = preint_step(dR, dv, dp, wk - bg, ak - ba, DT)
+    for k in range(len(w) - 1):
+        dR, dv, dp = preint_step(dR, dv, dp, w[k] - bg, a[k] - ba, DT / 2)
+        dR, dv, dp = preint_step(dR @ lie.exp_so3((w[k + 1] - bg) * DT / 2), dv, dp, np.zeros(3), a[k + 1] - ba, DT / 2)
     return dR, dv, dp
 
 
@@ -62,7 +64,7 @@ while True:
     if abs(tg[j0] - ti[k0]) < 1e-4 and abs(tg[j1] - ti[k0 + n]) < 1e-4:
         break
     t0 += 1.0
-w, a, bg, ba = gyro[k0:k0 + n], acc[k0:k0 + n], raw[j0, 11:14], raw[j0, 14:17]
+w, a, bg, ba = gyro[k0:k0 + n + 1], acc[k0:k0 + n + 1], raw[j0, 11:14], raw[j0, 14:17]
 
 dR, dv, dp = run(w, a, bg, ba)
 rows = []

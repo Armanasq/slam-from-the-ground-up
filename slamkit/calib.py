@@ -10,7 +10,7 @@ Conventions (chapters 01, 20; Li and Mourikis 2014, pdf p. 3):
   body-frame (left) perturbation of a starting value.
 - A gyro sample is the rate at its own stamp; gyro_delta holds it over the interval centred on that stamp (midpoint
   rule), and simulate_rotation builds its truth the same way, so a noise-free simulation is reproduced exactly at any
-  offset. (slamkit.imu.strapdown_step and slamkit.preint hold each sample forward over [t_k, t_k+1), a half-sample lag.)
+  offset. slamkit.imu.strapdown, slamkit.preint and slamkit.vio use the same centred hold (since 2026-12-20).
 """
 import numpy as np
 from .lie import exp_so3, log_so3, hat

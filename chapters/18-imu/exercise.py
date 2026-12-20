@@ -56,9 +56,13 @@ j = int(np.argmin(np.abs(tg - ti[k0])))
 R, v, p = Tg[j, :3, :3], raw[j, 8:11], raw[j, 1:4]
 bg, ba = raw[j, 11:14], raw[j, 14:17]
 Rf, vf, pf = R, v, p
-for k in range(k0, k0 + int(FS)):
-    R, v, p = strapdown_step(R, v, p, gyro[k] - bg, acc[k] - ba, DT, G)
-    Rf, vf, pf = strapdown_step(Rf, vf, pf, gyro[k] - bg, acc[k] - ba, DT, -G)    # gravity sign flipped
+for k in range(k0, k0 + int(FS)):              # sample k for dt/2, then sample k+1 for dt/2 from its stamp (centred hold)
+    w0, w1, a0, a1 = gyro[k] - bg, gyro[k + 1] - bg, acc[k] - ba, acc[k + 1] - ba
+    turn = imu.so3_exp(w1 * DT / 2)
+    R, v, p = strapdown_step(R, v, p, w0, a0, DT / 2, G)
+    R, v, p = strapdown_step(R @ turn, v, p, 0 * w1, a1, DT / 2, G)
+    Rf, vf, pf = strapdown_step(Rf, vf, pf, w0, a0, DT / 2, -G)                 # gravity sign flipped
+    Rf, vf, pf = strapdown_step(Rf @ turn, vf, pf, 0 * w1, a1, DT / 2, -G)
 for name, x in zip("xyz", p):
     rows.append((f"ex_p1s_{name}", f"{x:.4f}", 0.0, 1e-3))
 rows.append(("s2_flip_1s_m", f"{np.linalg.norm(pf - p):.2f}", 0.0, 0.006))

@@ -260,7 +260,7 @@ for seq in SEQS:
             continue
         tt = ti[k0:k0 + n_h + 1]
         segs.append(dict(seq=seq, R0=d["Tg"][j, :3, :3], p0=d["raw"][j, 1:4], v0=d["raw"][j, 8:11],
-                         bg=d["raw"][j, 11:14], ba=d["raw"][j, 14:17], gyro=d["gyro"][k0:k0 + n_h], acc=d["acc"][k0:k0 + n_h],
+                         bg=d["raw"][j, 11:14], ba=d["raw"][j, 14:17], gyro=d["gyro"][k0:k0 + n_h + 1], acc=d["acc"][k0:k0 + n_h + 1],
                          p_gt=gt_at(d, tt, [1, 2, 3]), t=tt - tt[0]))
 B = {key: np.stack([s[key] for s in segs]) for key in ("R0", "p0", "v0", "bg", "ba", "gyro", "acc", "p_gt")}
 args = (B["R0"], B["v0"], B["p0"], B["gyro"], B["acc"], DT)
@@ -273,6 +273,23 @@ R["n_windows"] = len(segs)
 
 # ---- S1: against GTSAM ----
 import gtsam
+
+
+def gtsam_steps(s, n, rep=1):
+    """slamkit.imu.strapdown's centred hold as GTSAM measurements over n intervals: per interval, sample k for dt/2,
+    then sample k+1 for dt/2 with its specific force turned to its own stamp first (GTSAM rotates after it adds the
+    specific force, so the turn Exp(w dt/2) is applied to the measurement). rep > 1 splits every half into rep equal
+    sub-steps of the same rate (the rotation input is unchanged; the specific force is not turned, since only the
+    rotation is compared then)."""
+    out, h = [], DT / 2 / rep
+    for k in range(n):
+        a1 = s["acc"][k + 1]
+        if rep == 1:
+            a1 = imu.so3_exp((s["gyro"][k + 1] - s["bg"]) * DT / 2) @ (a1 - s["ba"]) + s["ba"]
+        out += [(s["acc"][k], s["gyro"][k], h)] * rep + [(a1, s["gyro"][k + 1], h)] * rep
+    return out
+
+
 pim_p = gtsam.PreintegrationParams.MakeSharedU(G)
 pim_p.setAccelerometerCovariance(np.eye(3) * 1e-6)
 pim_p.setGyroscopeCovariance(np.eye(3) * 1e-8)
@@ -281,8 +298,8 @@ e_p = e_v = e_r = 0.0
 n1s = int(FS)
 for i, s in enumerate(segs):
     pim = gtsam.PreintegratedImuMeasurements(pim_p, gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
-    for kk in range(n1s):
-        pim.integrateMeasurement(s["acc"][kk], s["gyro"][kk], DT)
+    for a_, w_, h_ in gtsam_steps(s, n1s):
+        pim.integrateMeasurement(a_, w_, h_)
     st = pim.predict(gtsam.NavState(gtsam.Rot3(s["R0"]), gtsam.Point3(*s["p0"]), s["v0"]),
                      gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
     e_p = max(e_p, np.linalg.norm(st.position() - pb[i, n1s]))
@@ -299,19 +316,18 @@ from scipy.spatial.transform import Rotation
 gaps, sc = [], 0.0
 for i in np.argsort([-np.linalg.norm(s["gyro"][:n1s] - s["bg"], axis=1).max() for s in segs])[:5]:
     s, gi = segs[i], []
-    for rep in (1, 2):
-        W, F = np.repeat(s["gyro"][:n1s], rep, 0), np.repeat(s["acc"][:n1s], rep, 0)
-        Rm, _, _ = imu.strapdown(s["R0"], s["v0"], s["p0"], W, F, DT / rep, bg=s["bg"], ba=s["ba"])
+    Rm, _, _ = imu.strapdown(s["R0"], s["v0"], s["p0"], s["gyro"][:n1s + 1], s["acc"][:n1s + 1], DT, bg=s["bg"], ba=s["ba"])
+    for rep in (1, 2):          # slamkit's product of exponentials does not change when a held rate is split
         pim = gtsam.PreintegratedImuMeasurements(pim_p, gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
-        for x, y_ in zip(F, W):
-            pim.integrateMeasurement(x, y_, DT / rep)
+        for x, y_, h_ in gtsam_steps(s, n1s, rep):
+            pim.integrateMeasurement(x, y_, h_)
         st = pim.predict(gtsam.NavState(gtsam.Rot3(s["R0"]), gtsam.Point3(*s["p0"]), s["v0"]),
                          gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
         gi.append(np.linalg.norm(gtsam.Rot3.Logmap(gtsam.Rot3(Rm[-1]).between(st.attitude()))))
         if rep == 1:
             Rs = Rotation.from_matrix(s["R0"])
-            for x in (s["gyro"][:n1s] - s["bg"]) * DT:
-                Rs = Rs * Rotation.from_rotvec(x)
+            for x in (s["gyro"][:n1s + 1] - s["bg"]) * DT * np.r_[0.5, np.ones(n1s - 1), 0.5][:, None]:
+                Rs = Rs * Rotation.from_rotvec(x)                  # the centred cells: dt/2, dt, ..., dt, dt/2
             sc = max(sc, np.linalg.norm((Rs.inv() * Rotation.from_matrix(Rm[-1])).as_rotvec()))
     gaps.append(gi[0] / gi[1])
 R.check("PS1 (post hoc) the S1 gap is first order in dt, and slamkit equals scipy's rotation product",
@@ -322,11 +338,10 @@ R["ps1_scipy_rad"] = f"{sc:.0e}"
 # ---- S1r (registered after the owner's ruling of 2026-12-20; docstring): held-out 1 s segments, 2.5 s after each of
 # S1's, the rotation gap to GTSAM at dt, dt/2 and dt/4 ----
 def rot_gap(s, rep):
-    W, F = np.repeat(s["gyro"], rep, 0), np.repeat(s["acc"], rep, 0)
-    Rm, _, _ = imu.strapdown(s["R0"], s["v0"], s["p0"], W, F, DT / rep, bg=s["bg"], ba=s["ba"])
+    Rm, _, _ = imu.strapdown(s["R0"], s["v0"], s["p0"], s["gyro"], s["acc"], DT, bg=s["bg"], ba=s["ba"])
     pim = gtsam.PreintegratedImuMeasurements(pim_p, gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
-    for x, y_ in zip(F, W):
-        pim.integrateMeasurement(x, y_, DT / rep)
+    for x, y_, h_ in gtsam_steps(s, len(s["gyro"]) - 1, rep):
+        pim.integrateMeasurement(x, y_, h_)
     st = pim.predict(gtsam.NavState(gtsam.Rot3(s["R0"]), gtsam.Point3(*s["p0"]), s["v0"]),
                      gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
     return np.linalg.norm(gtsam.Rot3.Logmap(gtsam.Rot3(Rm[-1]).between(st.attitude())))
@@ -341,7 +356,7 @@ for seq in SEQS:
         if abs(d["tg"][j] - d["ti"][k0]) > 1e-4:
             continue
         s = dict(R0=d["Tg"][j, :3, :3], p0=d["raw"][j, 1:4], v0=d["raw"][j, 8:11], bg=d["raw"][j, 11:14],
-                 ba=d["raw"][j, 14:17], gyro=d["gyro"][k0:k0 + n1s], acc=d["acc"][k0:k0 + n1s])
+                 ba=d["raw"][j, 14:17], gyro=d["gyro"][k0:k0 + n1s + 1], acc=d["acc"][k0:k0 + n1s + 1])
         g1, g2, g4 = (rot_gap(s, rep) for rep in (1, 2, 4))
         tol = 2 * np.linalg.norm(s["gyro"] - s["bg"], axis=1).max() * DT
         s1r.append((g1 / g2, g2 / g4, tol, g1))

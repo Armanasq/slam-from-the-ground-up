@@ -25,12 +25,15 @@ Answerability, worked out before the checks below were written (2026-12-17), fro
   - theta_k - J_r^-1(theta_k) w_k dt per step, second order in w dt, so the bounds below are derived from those d_k.
 
 Criteria, written before the first run (2026-12-17):
-  H1 (hand calculation) w = b_g and constant specific force a over 100 samples: Delta R = I, Delta v = a T,
-     Delta p = a T^2 / 2 within 1e-12; Sigma_phiphi = sg^2 T I and Sigma_vv = sa^2 T I + sg^2 dt^3 (n-1) n (2n-1) / 6
-     (|a|^2 I - a a^T) within 1e-10 relative
+  H1 (hand calculation) w = b_g and constant specific force a over 100 intervals: Delta R = I, Delta v = a T,
+     Delta p = a T^2 / 2 within 1e-12; Sigma_phiphi and Sigma_vv equal the hand calculation within 1e-10 relative.
+     Written for the forward hold as sg^2 T I and sa^2 T I + sg^2 dt^3 (n-1) n (2n-1) / 6 (|a|^2 I - a a^T); since
+     2026-12-20 (centred hold, 101 samples, end cells dt/2, ledger.md) the hand calculation is sg^2 (T - dt/2) I and
+     sa^2 (T - dt/2) I + sg^2 dt^3 (sum_{j<n} j^2 + (n - 1/2)^2 / 4 + 1/16) (|a|^2 I - a a^T) (tests/test_preint.py)
   B1 brute force: predict(state_i, preintegration) equals slamkit.imu.strapdown from the ground-truth state over the
      same samples within 1e-10 (rad, m/s, m), at b_bar and again after integrating anew at b_bar + 0.1 rad/s u
-  G1 GTSAM PreintegratedImuMeasurements, same samples, biases and dt: rotation gap <= 2 D + 1e-10 rad with
+  G1 GTSAM PreintegratedImuMeasurements, same samples, biases and hold (since 2026-12-20 two half steps per interval,
+     gtsam_steps), the sums below over GTSAM's steps: rotation gap <= 2 D + 1e-10 rad with
      D = sum_k |d_k|; velocity gap <= 2 sum_k |a_k| D_k dt + 1e-10; position gap <= 2 sum_k (Dv_k dt +
      |a_k| D_k dt^2 / 2) + 1e-10 (D_k, Dv_k partial sums)
   G2 GTSAM covariance (gyro and accel covariances sg^2 I, sa^2 I; integration covariance 0), mapped to the course by
@@ -117,11 +120,12 @@ def crossing(curve):
 
 # ---------------- H1: the hand calculation (synthetic, independent of the data) ----------------
 n1, a1, bg1, ba1 = 100, np.array([9.6, 0.4, -1.3]), np.array([-0.002, 0.025, 0.082]), np.array([-0.02, 0.12, 0.07])
-p1 = preint.preintegrate(np.tile(bg1, (n1, 1)), np.tile(a1 + ba1, (n1, 1)), DT, bg1, ba1, noise=(SG, SA))
+p1 = preint.preintegrate(np.tile(bg1, (n1 + 1, 1)), np.tile(a1 + ba1, (n1 + 1, 1)), DT, bg1, ba1, noise=(SG, SA))
 T1 = n1 * DT
-Svv1 = SA ** 2 * T1 * I3 + SG ** 2 * DT ** 3 * (n1 - 1) * n1 * (2 * n1 - 1) / 6 * (a1 @ a1 * I3 - np.outer(a1, a1))
+M2 = (n1 - 1) * n1 * (2 * n1 - 1) / 6 + (n1 - 0.5) ** 2 / 4 + 1 / 16          # centred hold: end cells dt/2
+Svv1 = SA ** 2 * (T1 - DT / 2) * I3 + SG ** 2 * DT ** 3 * M2 * (a1 @ a1 * I3 - np.outer(a1, a1))
 h_mean = max(np.abs(p1.dR - I3).max(), np.abs(p1.dv - a1 * T1).max(), np.abs(p1.dp - a1 * T1 ** 2 / 2).max())
-h_cov = max(np.abs(p1.cov[:3, :3] - SG ** 2 * T1 * I3).max() / (SG ** 2 * T1), np.abs(p1.cov[3:6, 3:6] - Svv1).max() / np.abs(Svv1).max())
+h_cov = max(np.abs(p1.cov[:3, :3] - SG ** 2 * (T1 - DT / 2) * I3).max() / (SG ** 2 * T1), np.abs(p1.cov[3:6, 3:6] - Svv1).max() / np.abs(Svv1).max())
 R.check("H1 a body that does not turn: means and covariance by hand", h_mean <= 1e-12 and h_cov <= 1e-10,
         f"means {h_mean:.1e}, covariance {h_cov:.1e} relative")
 
@@ -148,7 +152,7 @@ for T in TS:
         j0, j1 = gt_index(ti[k0]), gt_index(ti[k0 + n])
         if j0 is None or j1 is None:
             continue
-        rows.append(dict(w=gyro[k0:k0 + n], a=acc[k0:k0 + n], Ri=Tg[j0, :3, :3], Rj=Tg[j1, :3, :3],
+        rows.append(dict(w=gyro[k0:k0 + n + 1], a=acc[k0:k0 + n + 1], Ri=Tg[j0, :3, :3], Rj=Tg[j1, :3, :3],
                          pi=raw[j0, 1:4], pj=raw[j1, 1:4], vi=raw[j0, 8:11], vj=raw[j1, 8:11],
                          bg=raw[j0, 11:14], ba=raw[j0, 14:17], t0=ti[k0]))
     IV[T] = {k: np.stack([r[k] for r in rows]) for k in rows[0]}
@@ -191,11 +195,22 @@ def gtsam_params(combined):
 PAR, PARC = gtsam_params(False), gtsam_params(True)
 
 
-def run_gtsam(w, a, bg, ba, dt, combined=False):
-    pim = (gtsam.PreintegratedCombinedMeasurements(PARC, gtsam.imuBias.ConstantBias(ba, bg)) if combined else
-           gtsam.PreintegratedImuMeasurements(PAR, gtsam.imuBias.ConstantBias(ba, bg)))
-    for x, y in zip(a, w):
-        pim.integrateMeasurement(x, y, dt)
+def gtsam_steps(w, a, bg, ba, dt):
+    """The course's centred hold as GTSAM measurements (a, w, h): per interval, sample k for dt/2, then sample k+1 for
+    dt/2 with its specific force turned to its own stamp first by Exp((w_k+1 - bg) dt/2), because GTSAM adds the
+    specific force before it rotates. Exact for the biases bg, ba it is built with."""
+    out = []
+    for k in range(len(w) - 1):
+        a1 = imu.so3_exp((w[k + 1] - bg) * dt / 2) @ (a[k + 1] - ba) + ba
+        out += [(a[k], w[k], dt / 2), (a1, w[k + 1], dt / 2)]
+    return out
+
+
+def run_gtsam(w, a, bg, ba, dt, combined=False, params=None):
+    pim = (gtsam.PreintegratedCombinedMeasurements(params or PARC, gtsam.imuBias.ConstantBias(ba, bg)) if combined else
+           gtsam.PreintegratedImuMeasurements(params or PAR, gtsam.imuBias.ConstantBias(ba, bg)))
+    for x, y, h in gtsam_steps(w, a, bg, ba, dt):
+        pim.integrateMeasurement(x, y, h)
     return pim
 
 
@@ -208,16 +223,17 @@ def to_course(S_g, theta, perm):
 
 
 def gap_bounds(w, a, bg, ba):
-    """Bounds on the GTSAM gap from the per-step tangent-space error d_k (see the docstring), for one interval."""
-    ws, fs = (w - bg) * DT, a - ba
+    """Bounds on the GTSAM gap from the per-step tangent-space error d_k (see the docstring), for one interval, summed
+    over the steps GTSAM is fed (gtsam_steps)."""
     Rk, th = I3, np.zeros(3)
     D = Dv = Dp = 0.0
-    for k in range(len(ws)):
-        Rk = Rk @ lie.exp_so3(ws[k])
+    for ak, wk, h in gtsam_steps(w, a, bg, ba, DT):
+        ws, fa = (wk - bg) * h, np.linalg.norm(ak - ba)
+        Rk = Rk @ lie.exp_so3(ws)
         th_next = lie.log_so3(Rk)
-        Dp += Dv * DT + 0.5 * np.linalg.norm(fs[k]) * D * DT ** 2
-        Dv += np.linalg.norm(fs[k]) * D * DT
-        D += np.linalg.norm(th_next - th - lie.jr_inv_so3(th) @ ws[k])
+        Dp += Dv * h + 0.5 * fa * D * h ** 2
+        Dv += fa * D * h
+        D += np.linalg.norm(th_next - th - lie.jr_inv_so3(th) @ ws)
         th = th_next
     return D, Dv, Dp
 
@@ -266,7 +282,9 @@ def halving(rows, combined):
     out = []
     for gap, _, T, i in sorted(rows, key=lambda r: -r[0])[:5]:
         d = IV[T]
-        w2, a2 = np.repeat(d["w"][i], 2, 0), np.repeat(d["a"][i], 2, 0)
+        # every sample twice at dt/2 (2n + 1 samples), course and GTSAM alike; with the centred hold the cells move by
+        # dt/4, so the input is close to, not equal to, the one at dt (ledger.md, 2026-12-20)
+        w2, a2 = np.repeat(d["w"][i], 2, 0)[:-1], np.repeat(d["a"][i], 2, 0)[:-1]
         pc = preint.preintegrate(w2, a2, DT / 2, d["bg"][i], d["ba"][i], noise=(SG, SA), walk=(SBG, SBA) if combined else None)
         pg = run_gtsam(w2, a2, d["bg"][i], d["ba"][i], DT / 2, combined)
         gap2 = maxdev(pc.cov, to_course(pg.preintMeasCov(), gtsam.Rot3.Logmap(pg.deltaRij()),
@@ -306,9 +324,7 @@ pcd = gtsam.PreintegrationCombinedParams.MakeSharedU(G)          # the default i
 pcd.setGyroscopeCovariance(SG ** 2 * I3); pcd.setAccelerometerCovariance(SA ** 2 * I3)
 pcd.setIntegrationCovariance(np.zeros((3, 3))); pcd.setBiasOmegaCovariance(SBG ** 2 * I3); pcd.setBiasAccCovariance(SBA ** 2 * I3)
 d = IV[0.5]
-pdef = gtsam.PreintegratedCombinedMeasurements(pcd, gtsam.imuBias.ConstantBias(d["ba"][0], d["bg"][0]))
-for x, y in zip(d["a"][0], d["w"][0]):
-    pdef.integrateMeasurement(x, y, DT)
+pdef = run_gtsam(d["w"][0], d["a"][0], d["bg"][0], d["ba"][0], DT, combined=True, params=pcd)
 R["combined_default_pos_ratio"] = f"{np.sqrt(np.trace(pdef.preintMeasCov()[3:6, 3:6]) / np.trace(P[0.5].cov[0][6:9, 6:9])):.0f}"
 p15 = preint.preintegrate(d["w"], d["a"], DT, d["bg"], d["ba"], noise=(SG, SA), walk=(SBG, SBA))
 R["walk_pos_pct"] = f"{100 * np.median(np.sqrt(np.trace(p15.cov[:, 6:9, 6:9], axis1=1, axis2=2) / np.trace(P[0.5].cov[:, 6:9, 6:9], axis1=1, axis2=2)) - 1):.1f}"
@@ -451,9 +467,7 @@ pz.setGyroscopeCovariance(I3); pz.setAccelerometerCovariance(I3); pz.setIntegrat
 d = IV[0.5]
 eg = np.zeros((len(d["t0"]), len(S_GRID)))
 for i in range(len(d["t0"])):
-    pg = gtsam.PreintegratedImuMeasurements(pz, gtsam.imuBias.ConstantBias(d["ba"][i], d["bg"][i]))
-    for x, y in zip(d["a"][i], d["w"][i]):
-        pg.integrateMeasurement(x, y, DT)
+    pg = run_gtsam(d["w"][i], d["a"][i], d["bg"][i], d["ba"][i], DT, params=pz)   # turn built at b_bar
     u = d["bg"][i] / np.linalg.norm(d["bg"][i])
     pnew = preint.preintegrate(d["w"][i], d["a"][i], DT, d["bg"][i] + S_GRID[:, None] * u, d["ba"][i])
     for k, s in enumerate(S_GRID):
@@ -467,17 +481,18 @@ R.data("bias", ojs)
 # Floating-point operations counted by hand from the code (multiply and add each 1; sin and cos not counted):
 # Exp or J_r (Rodrigues: K^2 45, two scaled sums 36) 81; 3x3 product 45; 3x3 times vector 15; vector update 6.
 EXP, MM, MV, VU = 81, 45, 15, 6
-step_mean = EXP + MM + 2 * MV + 4 * VU                          # dRk, dR dRk, dR a twice, dv, dp
-step_jac = EXP + 3 * MM + 3 * MM + 5 * 18                        # J_r, dR a^, products with dR_dbg, the 5 updates
+step_mean = 2 * EXP + 2 * MM + 2 * MV + 4 * VU                  # Exp(w h-), Exp(w H), two dR products, Rc a twice, dv, dp
+step_jac = 2 * EXP + 2 * MM + 3 * MM + 5 * 18 + 9              # two J_r, Rc a^ and Em^T dR_dbg, three products with the
+#                                                                Jacobians, the 5 updates, dRc_dbg
 step_cov = 2 * 2 * 9 ** 3 + (9 * 6 * 6 * 2 + 9 * 9 * 6 * 2)     # A S A^T, B Q B^T, dense
 corr = 5 * MV + EXP + MM + 6 * 3                                # J dbg (5 products), Exp, dR Exp, the sums
 R["op_mean"], R["op_jac"], R["op_cov"], R["op_corr"] = step_mean, step_jac, step_cov, corr
 for T in (0.1, 0.5):
     n = int(round(T / DT))
-    R[f"op_re_mean_{int(T * 10)}"] = f"{n * step_mean:,}"
-    R[f"op_re_all_{int(T * 10)}"] = f"{n * (step_mean + step_jac + step_cov):,}"
-    R[f"op_ratio_mean_{int(T * 10)}"] = f"{n * step_mean / corr:.0f}"
-    R[f"op_ratio_all_{int(T * 10)}"] = f"{n * (step_mean + step_jac + step_cov) / corr:,.0f}"
+    R[f"op_re_mean_{int(T * 10)}"] = f"{(n + 1) * step_mean:,}"                       # one step per sample, n + 1
+    R[f"op_re_all_{int(T * 10)}"] = f"{(n + 1) * (step_mean + step_jac + step_cov):,}"
+    R[f"op_ratio_mean_{int(T * 10)}"] = f"{(n + 1) * step_mean / corr:.0f}"
+    R[f"op_ratio_all_{int(T * 10)}"] = f"{(n + 1) * (step_mean + step_jac + step_cov) / corr:,.0f}"
 d, i = IV[0.5], 0
 t_a = time.perf_counter()
 for _ in range(20):

@@ -53,3 +53,29 @@
   correction would pass. Not answerable on the data held; B1 stays open (no ruling in `decisions.json`, which needs a
   replacement for a retired check). Other still data (EuRoC MH or V1 ground segments) would make it answerable.
 - Self-reported for review: none of the above changed an existing check or threshold. Cost: about 30 minutes.
+
+## 2026-12-20 centred hold in slamkit.imu.strapdown (half-sample lag removed)
+
+- Fix: `slamkit.imu.strapdown` held each sample forward over [t_k, t_k+1), half a sample (2.5 ms) late. It now holds
+  each sample over the interval centred on its stamp (midpoint rule): from t_k to t_k+1, `strapdown_step` with sample
+  k for dt/2, then a turn Exp(w_k+1 dt/2) and `strapdown_step` with sample k+1 and zero rate for dt/2. n samples now
+  give n states, index k at sample k's stamp. `strapdown_step` itself is unchanged.
+- Test, written before the fix: `tests/test_imu.py::test_strapdown_is_second_order_against_closed_form`, a fixed-axis
+  turn at 1 + 0.8 sin 3t rad/s under constant world acceleration, closed-form R, v, p after 1 s. Forward hold: FAIL
+  (rotation 2.9e-4 rad against the 2 dt^2 = 5e-5 bound, velocity 6.9 mm/s, position 3.3 mm at dt = 5 ms). Centred
+  hold: PASS (errors below 2 dt^2 and 20 dt^2, falling by more than 3 when dt halves). The old closed-form tests were
+  updated for n samples spanning n - 1 intervals.
+- validate.py: every segment now carries the sample at its end; GTSAM is fed the same hold (two half steps per
+  sample, the second sample's specific force turned to its stamp first, `gtsam_steps`). PS1 and S1r split each half
+  step into 2 and 4 sub-steps of the same rate for GTSAM; slamkit's product of exponentials does not change under the
+  split, so it is computed once. No threshold or criterion changed.
+- Full run, values that moved (before -> after): S1 (retired) rotation 1.3e-4 -> 6.5e-5 rad, position 0.088 ->
+  0.044 mm; it now passes because GTSAM's first-order gap halves with its half steps (PS1 again), not because the old
+  bound was right; S1 stays retired. S1r gap at h 1.4e-4 -> 7.1e-5 rad, ratios 1.9989-2.0016 -> 1.9995-2.0008 and
+  1.9995-2.0008 -> 1.9997-2.0004 (PASS). S3 median 5.1 -> 5.3 cm, p90 9.5 -> 9.0 cm, 4 s 0.77 -> 0.75 m (PASS).
+  D1 slope 3.00 -> 2.99, ratio 0.98 -> 0.99 (PASS). Exercise values ex_p1s 1 s position (-0.5950, 0.1226, 1.5678) ->
+  (-0.5947, 0.1228, 1.5699); `exercise.py` runs the same half steps. B1 unchanged (FAIL, open, does not integrate).
+- Smoke (V2_01) before the full run: same pattern, B1 FAIL as before (unchanged numbers), every other check PASS.
+
+- 2026-12-20, after the IMU hold fix: S1 passes on its original bound, so the owner's ruling retiring it no longer
+  applies and decisions.json is removed (a ruling applies only to a failing check). S1r stays registered beside it.

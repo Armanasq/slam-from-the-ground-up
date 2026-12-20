@@ -18,7 +18,7 @@ from typing import NamedTuple
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, qr
 from scipy.stats import chi2
-from .imu import GRAVITY, strapdown_step
+from .imu import GRAVITY, strapdown, strapdown_step
 from .lie import exp_so3, log_so3, hat, jr_so3
 from . import preint as pre
 
@@ -95,7 +95,7 @@ class Sim(NamedTuple):
     t: np.ndarray           # IMU times (n,)
     gyro: np.ndarray        # measured (n, 3)
     acc: np.ndarray
-    R: np.ndarray           # truth after k samples, (n+1, 3, 3): index k is the state at t[0] + k dt
+    R: np.ndarray           # truth at the sample stamps, (n, 3, 3): index k is the state at t[k]
     v: np.ndarray
     p: np.ndarray
     bg: np.ndarray          # true biases per sample (n, 3)
@@ -134,8 +134,8 @@ def project(cam, R, p, X):
 def simulate(duration=30.0, kind="figure8", imu_hz=200.0, cam_every=20, n_landmarks=800, noise=Noise(),
              sigma_px=1.0, bias=((0.01, -0.02, 0.015), (0.05, -0.04, 0.08)), walk=True, seed=0, max_depth=12.0):
     """IMU and stereo camera with exact truth. The true IMU samples come from trajectory(); the true states are those
-    samples integrated with slamkit.imu's strapdown step (the scheme slamkit.preint uses), so a noise-free run makes
-    every IMU factor exactly zero at the truth. Landmarks lie on the walls, floor and ceiling of a 12 x 10 x 5 m room.
+    samples integrated with slamkit.imu.strapdown (each sample held over the interval centred on its stamp, the
+    scheme slamkit.preint and Filter use), so a noise-free run makes every IMU factor exactly zero at the truth. Landmarks lie on the walls, floor and ceiling of a 12 x 10 x 5 m room.
     Measured samples add the biases (a random walk at the noise densities when walk) and white noise; pixels add
     Gaussian noise sigma_px. noise=None and sigma_px=0 give noise-free data."""
     rng = np.random.default_rng(seed)
@@ -145,12 +145,8 @@ def simulate(duration=30.0, kind="figure8", imu_hz=200.0, cam_every=20, n_landma
     _, v0, a, R_an, wb = trajectory(t, kind)
     p0 = trajectory(np.array([0.0]), kind)[0][0]
     f_true = np.einsum("nji,nj->ni", R_an, a - GW)            # specific force R^T (a - g)
-    R, v, p = R_an[0], v0[0], p0
-    Rs, vs, ps, aw = [R], [v], [p], []
-    for k in range(n):
-        aw.append(R @ f_true[k] + GW)
-        R, v, p = strapdown_step(R, v, p, wb[k], f_true[k], dt)
-        Rs.append(R); vs.append(v); ps.append(p)
+    Rs, vs, ps = strapdown(R_an[0], v0[0], p0, wb, f_true, dt)
+    aw = np.einsum("nij,nj->ni", Rs, f_true) + GW
     bg = np.tile(np.asarray(bias[0], float), (n, 1))
     ba = np.tile(np.asarray(bias[1], float), (n, 1))
     if noise is not None and walk:
@@ -174,7 +170,7 @@ def simulate(duration=30.0, kind="figure8", imu_hz=200.0, cam_every=20, n_landma
         ids = np.nonzero(ok)[0]
         zz = z[ids] + (rng.normal(0, sigma_px, (len(ids), 3)) if sigma_px > 0 else 0)
         frames.append((k, ids, zz))
-    return Sim(t, gyro, acc, np.array(Rs), np.array(vs), np.array(ps), bg, ba, np.array(aw), L, frames, cam, dt)
+    return Sim(t, gyro, acc, Rs, vs, ps, bg, ba, aw, L, frames, cam, dt)
 
 
 def sim_state(sim, k):
@@ -266,9 +262,10 @@ def gravity_rotation(g):
 # ---------------------------------------------------------------- IMU between keyframes
 
 def imu_between(t_imu, gyro, acc, t0, t1, bg, ba, noise, dt=None):
-    """Preintegrate the samples with t0 <= t < t1 (slamkit.preint, eq-preint), with covariance at the noise
-    densities. dt defaults to the median sample spacing."""
-    i0, i1 = np.searchsorted(t_imu, [t0 - 1e-6, t1 - 1e-6])
+    """Preintegrate the samples with t0 <= t <= t1, both keyframe stamps included (slamkit.preint, eq-preint; each
+    sample held over the interval centred on its stamp), with covariance at the noise densities. dt defaults to the
+    median sample spacing."""
+    i0, i1 = np.searchsorted(t_imu, [t0 - 1e-6, t1 + 1e-6])
     dt = float(np.median(np.diff(t_imu[:50]))) if dt is None else dt
     return pre.preintegrate(gyro[i0:i1], acc[i0:i1], dt, bg, ba, noise=(noise.g, noise.a))
 
@@ -586,9 +583,10 @@ class Window:
         """Marginalise the oldest keyframe and the landmarks it sees (eq-schur-marg): build the normal equations of
         every factor touching them at the current estimate (the old prior, the first IMU and bias factors, all
         observations of those landmarks), eliminate them with the Schur complement, and keep the result as the new
-        prior over the remaining keyframes, linearised here. A track that the remaining keyframes still see continues
-        as a new landmark with the same position and their observations, which are then counted twice, once in the
-        prior and once as factors (eq-schur-marg; the window's known approximation, measured in the lab)."""
+        prior over the remaining keyframes, linearised here. Every observation of those landmarks is now inside the
+        prior, so they leave the window with all their observations: keeping a continuing track's observations as
+        factors would count them twice, once in the prior and once as factors, and make the window over-confident
+        (tests/test_vio.py). A track that continues starts a new landmark from the next keyframe that sees it."""
         n = len(self.X)
         keys0 = [kk for kk in self.obs[0][0] if kk in self.L]
         Hcc = np.zeros((15 * n, 15 * n)); gc = np.zeros(15 * n)
@@ -615,16 +613,8 @@ class Window:
         self.out.append((self.t[0], self.X[0]))
         self.X, self.t, self.pims, self.obs = self.X[1:], self.t[1:], self.pims[1:], self.obs[1:]
         self.pims[0] = None
-        track = {kk: tr for tr, kk in self.key.items()}
-        renum = {}
-        for kk in keys0:                                           # continuing tracks become new landmarks
-            X = self.L.pop(kk)
-            if kk in track:
-                renum[kk] = self.next_key
-                self.L[self.next_key] = X
-                self.key[track[kk]] = self.next_key
-                self.next_key += 1
-        self.obs = [(np.array([renum.get(kk, kk) for kk in k_], int), z_) for k_, z_ in self.obs]
+        for kk in keys0:                                           # all their observations are in the prior now
+            self.L.pop(kk)
         live = set(np.concatenate([k_ for k_, _ in self.obs])) if self.obs else set()
         for kk in [kk for kk in self.L if kk not in live]:          # landmarks no keyframe sees any more
             self.L.pop(kk)
@@ -702,14 +692,28 @@ class Filter:
         self.step, self.record = 0, record
         self.Phi, self.meas = [], []                                 # records for the observability matrix
 
-    def propagate(self, w_m, a_m, dt):
-        """One IMU sample (eq-filter-prop). Mean: the strapdown step; covariance: P <- Phi P Phi^T + Q."""
+    def propagate_interval(self, w0, a0, w1, a1, dt):
+        """From the stamp of IMU sample (w0, a0) to the next one's (w1, a1), dt later: each sample held over the
+        interval centred on its stamp, as slamkit.imu.strapdown and slamkit.preint hold it. One step of the filter (and
+        of the observability records): the interval's Jacobian is the product of the two halves'."""
+        F0 = self.propagate(w0, a0, 0.5 * dt)
+        F = self.propagate(w1, a1, 0.5 * dt, to_stamp=True) @ F0
+        self.step += 1
+        if self.record:
+            self.Phi.append(F)
+
+    def propagate(self, w_m, a_m, dt, to_stamp=False):
+        """One sample held for dt (eq-filter-prop). Mean: the strapdown step, with the specific force rotated by R at
+        the start; to_stamp: the sample's stamp is at the end of dt, so the rotation comes first and the specific
+        force is rotated by R there. Covariance: P <- Phi P Phi^T + Q. Returns Phi (15 x 15)."""
         w, a = w_m - self.bg, a_m - self.ba
-        Rk, vk, pk = self.R, self.v, self.p
+        Jw = jr_so3(w * dt) * dt
+        Rk = self.R @ exp_so3(w * dt) if to_stamp else self.R
+        vk, pk = self.v, self.p
         Ra = Rk @ a
-        R1, v1, p1 = strapdown_step(Rk, vk, pk, w, a, dt)
+        R1, v1, p1 = strapdown_step(Rk, vk, pk, 0 * w if to_stamp else w, a, dt)
         F = np.eye(15)
-        F[0:3, 9:12] = -R1 @ jr_so3(w * dt) * dt
+        F[0:3, 9:12] = -R1 @ Jw
         if self.fej:                                                   # eq-fej
             F[6:9, 0:3] = -hat(v1 - self.v_fe - GW * dt)
             F[3:6, 0:3] = -hat(p1 - self.p_fe - self.v_fe * dt - 0.5 * GW * dt**2)
@@ -719,6 +723,9 @@ class Filter:
         F[3:6, 6:9] = _I3 * dt
         F[3:6, 12:15] = -0.5 * Rk * dt**2
         F[6:9, 12:15] = -Rk * dt
+        if to_stamp:                                                   # the gyro bias turned Rk before it rotated a
+            F[3:6, 9:12] = 0.5 * hat(Ra) @ Rk @ Jw * dt**2
+            F[6:9, 9:12] = hat(Ra) @ Rk @ Jw * dt
         Q = np.diag(np.r_[np.full(3, self.noise.g**2 * dt), np.full(3, 0.25 * self.noise.a**2 * dt**3),
                           np.full(3, self.noise.a**2 * dt), np.full(3, self.noise.bg**2 * dt),
                           np.full(3, self.noise.ba**2 * dt)])
@@ -729,9 +736,7 @@ class Filter:
         P[15:, :15] = P[:15, 15:].T
         self.R, self.v, self.p = R1, v1, p1
         self.p_fe, self.v_fe = p1.copy(), v1.copy()                    # the propagated value is the first estimate
-        self.step += 1
-        if self.record:
-            self.Phi.append(F)
+        return F
 
     def _correct(self, dx):
         self.R = exp_so3(dx[0:3]) @ self.R
@@ -851,7 +856,7 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
     ts, xs, Ps = [], [], []
     for n_, (t, ids, z) in enumerate(frames):
         while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
-            f.propagate(gyro[k], acc[k], t_imu[k + 1] - t_imu[k])
+            f.propagate_interval(gyro[k], acc[k], gyro[k + 1], acc[k + 1], t_imu[k + 1] - t_imu[k])
             k += 1
         keep = record_until is not None and t - frames[0][0] <= record_until
         f.camera(n_, ids, z, keep_meas=keep)
@@ -869,7 +874,7 @@ def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02):
     ts, xs = [], []
     for t, R, p in poses:
         while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
-            f.propagate(gyro[k], acc[k], t_imu[k + 1] - t_imu[k])
+            f.propagate_interval(gyro[k], acc[k], gyro[k + 1], acc[k + 1], t_imu[k + 1] - t_imu[k])
             k += 1
         f.update_pose(R, p, sig_th, sig_p)
         ts.append(t); xs.append(f.state())
@@ -921,14 +926,17 @@ def truth_records(sim, meas):
     ideal observability matrix."""
     Phis = []
     k_max = max(k for _, _, bl in meas for k, *_ in bl)
-    for k in range(k_max):
-        F = np.eye(15)
-        Ra = sim.acc_w[k] - GW
-        dt = sim.dt
-        F[6:9, 0:3], F[3:6, 0:3], F[3:6, 6:9] = -hat(Ra * dt), -hat(0.5 * Ra * dt**2), _I3 * dt
-        F[0:3, 9:12] = -sim.R[k + 1] * dt
-        F[3:6, 12:15], F[6:9, 12:15] = -0.5 * sim.R[k] * dt**2, -sim.R[k] * dt
-        Phis.append(F)
+    h = 0.5 * sim.dt
+    for k in range(k_max):                       # the two half steps of Filter.propagate_interval, at the truth
+        F = []
+        for j in (k, k + 1):
+            Fh = np.eye(15)
+            Ra = sim.acc_w[j] - GW
+            Fh[6:9, 0:3], Fh[3:6, 0:3], Fh[3:6, 6:9] = -hat(Ra * h), -hat(0.5 * Ra * h**2), _I3 * h
+            Fh[0:3, 9:12] = -sim.R[j] * h
+            Fh[3:6, 12:15], Fh[6:9, 12:15] = -0.5 * sim.R[j] * h**2, -sim.R[j] * h
+            F.append(Fh)
+        Phis.append(F[1] @ F[0])
     out = []
     cam, RCB = sim.cam, sim.cam.T_BC[:3, :3].T
     for tr, _, bl in meas:

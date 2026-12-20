@@ -11,7 +11,7 @@ description: "Accelerometer and gyroscope models, noise from the Allan deviation
 Checks: {{< var ch18.status >}}. See the lab section and `ledger.md`. B1 assumed that a quadrotor standing on the
 ground does not turn, and the ground truth shows that it does (@sec-imu-bias). S1 used a rotation tolerance that was
 guessed rather than derived from GTSAM's discretisation (@sec-imu-strapdown). The course owner retired S1 on
-20 December 2026, and its replacement S1r, which tests the order of that discretisation on segments not used before,
+20 December 2026; after the IMU hold was fixed later that day S1 passed again, so the ruling lapsed. Its replacement S1r, which tests the order of that discretisation on segments not used before,
 passes. B1 stays open: the owner asked for a replacement on windows that the ground truth shows to be still, and the
 three V2 flights hold none that B1 has not already used, and the slowly turning windows outside them are in flight,
 where the noise bound is larger than the bias itself.
@@ -324,8 +324,9 @@ $$ {#eq-strapdown}
 
 ```{.python filename="slamkit/imu.py"}
 def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
-    """One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a.
-    R (..., 3, 3) is R_WB, v and p are in the world frame, w and a are body-frame measurements."""
+    """One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a, held constant over dt
+    with the specific force rotated by R at the start. R (..., 3, 3) is R_WB, v and p are in the world frame, w and a
+    are body-frame measurements. strapdown() applies it to half intervals around each sample's stamp."""
     acc_w = np.einsum("...ij,...j->...i", R, a) + np.array([0.0, 0.0, -g])   # eq-strapdown: R a + g_W
     p_new = p + v * dt + 0.5 * acc_w * dt ** 2
     v_new = v + acc_w * dt
@@ -333,13 +334,23 @@ def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
     return R_new, v_new, p_new
 ```
 
+Which interval a sample is held over matters. A sample is the rate and specific force at its own stamp. Holding it
+over $[t_k, t_{k+1})$, after the stamp, delays everything integrated from it by half a sample, 2.5 ms at 200 Hz, an
+error of order $\Delta t$. `slamkit.imu.strapdown` holds each sample over the interval centred on its stamp (the
+midpoint rule, error of order $\Delta t^2$): from $t_k$ to $t_{k+1}$ it takes the step above with sample $k$ for
+$\Delta t/2$, then turns by $\operatorname{Exp}((\tilde\omega_{k+1} - b_g)\Delta t/2)$ and takes the step with sample
+$k+1$ and zero rate for the other $\Delta t/2$, so the specific force of sample $k+1$ is rotated by $R$ at its own
+stamp. `tests/test_imu.py` checks it against a closed-form motion (a turn at a sinusoidal rate under constant
+acceleration): the error falls by four when $\Delta t$ halves. Until 20 December 2026 the course held samples
+forward; chapters 19 to 21 measured what that lag cost (`ledger.md`).
+
 The lab starts {{< var ch18.n_windows >}} windows, one every 5 s through the three flights, from the ground-truth
 position, velocity, orientation and biases, and integrates 4 s of IMU samples. The arrays carry a window dimension, so
 all windows run in one loop over time.
 
-GTSAM's `PreintegratedImuMeasurements` is an independent implementation of the same model. After 1 s the two agree to
-{{< var ch18.s1_pos_mm >}} mm in position and {{< var ch18.s1_rot_rad >}} rad in rotation. The pre-registered bound
-on rotation was $10^{-4}$ rad, so check S1 failed. The cause is the discretisation, not an error in either code:
+GTSAM's `PreintegratedImuMeasurements` is an independent implementation of the same model. In S1's first run (17
+December 2026, forward hold, one GTSAM step per sample) the two agreed after 1 s to 0.088 mm in position and
+$1.3\times10^{-4}$ rad in rotation. The pre-registered bound on rotation was $10^{-4}$ rad, so check S1 failed. The cause is the discretisation, not an error in either code:
 GTSAM's default tangent-space preintegration (`TangentPreintegration.cpp`) integrates the rotation in its tangent space, adding $J_r^{-1}(\theta)\,\omega\Delta t$ to a rotation vector
 $\theta$, while @eq-strapdown multiplies exponentials. Halving $\Delta t$ halves the gap (ratio {{< var ch18.ps1_ratio >}},
 post hoc check PS1), so the gap is first order in $\Delta t$, and slamkit's rotation equals scipy's product of the
@@ -351,6 +362,11 @@ $e(h)/e(h/2) = 2 + (d/c)\,h$, and the second-order term is smaller than the firs
 $\omega_{\max} h$, so S1r allows $2\,\omega_{\max} h$ around 2. The ratios were {{< var ch18.s1r_r1_min >}} to
 {{< var ch18.s1r_r1_max >}}, and {{< var ch18.s1r_r2_min >}} to {{< var ch18.s1r_r2_max >}} one halving further,
 inside tolerances of at least {{< var ch18.s1r_tol_min >}}.
+
+Fed the centred hold, GTSAM takes two half steps per sample (the specific force of the second turned to its stamp
+first), and its first-order gap halves with them: after 1 s it is now {{< var ch18.s1_pos_mm >}} mm and
+{{< var ch18.s1_rot_rad >}} rad, under S1's bound. That is PS1's halving again, not evidence that the bound was right;
+S1r is the check that tests the discretisation.
 
 ## How fast it drifts {#sec-imu-drift}
 
@@ -454,7 +470,8 @@ two end positions are, in which direction, and whether the answer depends on how
 :::
 
 The flip changes $a_k$ in @eq-strapdown by $2g$ along $z$ at every step, independently of the
-attitude, so after $n$ steps the velocity differs by $2gn\Delta t$, and the position by
+attitude (with the centred hold every half step: read $2n$ steps of $\Delta t/2$ below, which gives the same
+$g\,t^2$), so after $n$ steps the velocity differs by $2gn\Delta t$, and the position by
 
 $$
 \Delta p_n = \sum_{k=0}^{n-1}\left(2gk\Delta t\cdot\Delta t + \tfrac12\,2g\Delta t^2\right)
@@ -498,7 +515,7 @@ and S1r, written on 20 December 2026 after the owner retired S1 and before S1r's
 | A3 | Allan deviation at 1 s in flight | `sensor.yaml` model | measured ≥ 10 × model | pass |
 | B1 | static gyroscope mean | ground-truth gyroscope bias | $3u$ + Earth rate | fail, open (no held-out still data) |
 | B2 | static specific force along up, minus bias | $g$ = 9.81 m/s² | $3u$ + 0.01 + tilt term | pass |
-| S1 | strapdown after 1 s | GTSAM preintegration | 1 mm, 1 mm/s, $10^{-4}$ rad | fail, retired, replaced by S1r |
+| S1 | strapdown after 1 s | GTSAM preintegration | 1 mm, 1 mm/s, $10^{-4}$ rad | fail (17 Dec); retired, replaced by S1r; under the bound since GTSAM takes half steps (20 Dec) |
 | PS1 (post hoc) | the S1 gap at $\Delta t$ and $\Delta t/2$; slamkit against scipy | first-order ratio 2; scipy | ±0.05; $10^{-12}$ rad | pass |
 | S1r | rotation gap at $\Delta t$, $\Delta t/2$, $\Delta t/4$ on held-out segments | first-order ratio 2 | $\pm 2\,\omega_{\max}\Delta t$, then half | pass |
 | S2 | gravity sign flipped, 1 s | $g t^2$, @eq-gravity-sign | $10^{-9}$ relative | pass |

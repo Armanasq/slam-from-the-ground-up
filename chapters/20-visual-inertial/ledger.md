@@ -131,3 +131,46 @@ singular value 2.5e-16 against a rounding bound of 1.1e-13 (control with acceler
 flights: mean window minus MSCKF -6.5 mm, 95 % interval [-13.7, +0.7] mm, window lower on 11 of 16 seeds; the
 interval crosses zero, so the claim is not shown. This result predates the slamkit IMU hold fix. M3r: not yet
 measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and open. I2, W1 and M3 fail as before.
+
+## 2026-12-20 centred IMU hold and exact marginalisation in slamkit.vio; M3r measured
+
+- Fix 1, centred hold: `vio.simulate` builds its truth with `imu.strapdown` (centred hold, chapter 18's ledger), the
+  filter propagates each interval in two half steps (`Filter.propagate_interval`, the product of the two Jacobians,
+  one step counted), `imu_between` includes both keyframe stamps, and the window's preintegration takes n + 1 samples
+  (chapter 19's ledger). Before, every sample was held over [t_k, t_k+1), 2.48 ms late.
+- Fix 2, marginalisation (the separate finding above, `Window.marginalize`): landmarks seen by the oldest keyframe now
+  leave the window with all their observations; continuing tracks are no longer re-created, so nothing is counted
+  twice. D3(a)'s collapse (new keyframes with too few points) did not recur: V2_02 frames 0 to 400, centred hold,
+  ATE 24.1 mm with the old double counting, 25.9 mm with exact marginalisation.
+- Tests, written before the fixes and failing on the old code: `tests/test_vio.py` simulated-truth order (error ratio
+  2.0 when the rate doubles, forward hold; 4 now), noise-free reproduction (preintegration residual and filter below
+  1e-10), `test_marginalisation_keeps_exactly_the_batch_information` (window information after marginalisation
+  against the Schur complement of the batch: 9e-4 relative before, below 1e-6 after),
+  `test_filter_interval_jacobian_against_central_differences`.
+- validate.py: preintegration slices carry the end sample; I2r's rounding bound counts n_s + 1 samples per slice. No
+  threshold or criterion changed. M3R_JUDGE set: 12 quiet runs per flight exist (all started below load 32; runs 09
+  to 11 ended at loads up to 73).
+- Smoke (load 34.5): same pass/fail pattern as before the fix; W1r FAIL +1.0 mm [-1.3, +3.3]; M3r PASS (V2_01
+  smoke ratio 1.32, [1.12, 1.54]).
+- Full run (load 40.7 at start; 21 min), before -> after:
+  - M3r V2_01: not measured -> 1.26, 95 % interval [1.18, 1.37], coverage 0.961, 12 runs (median 36.1 mm), PASS.
+    M3r V2_02: not measured -> 2.35, [2.25, 2.62], 12 runs (median 21.6 mm), PASS. No loop or merge in any log.
+  - W1r: -6.5 mm [-13.7, +0.7], lower on 11 of 16 -> +2.0 mm [-0.6, +4.7], lower on 6 of 16; FAIL (as registered).
+  - W1 (retired): window 39.2, MSCKF 32.2 mm FAIL -> 42.2, 55.5 mm PASS; 20-keyframe window 13.7 -> 29.8 mm. The
+    explanation that the double-counted prior loses information the filter keeps is withdrawn (prose updated).
+  - M3 (retired): V2_01 1.27 -> 1.37; V2_02 4.04 FAIL -> 2.82 PASS (window 72.3 -> 50.6 mm). The two fixes were not
+    run separately on the full flights.
+  - Other EuRoC values: V2_01 MSCKF 118.4 -> 174.0 mm, loose 255.5 -> 250.4, stereo only 240.4 -> 234.1; V2_02 MSCKF
+    135.8 -> 79.5, loose 713.3 -> 220.3, stereo only 665.8 -> 207.7 (tilt 12.2 -> 2.3 deg), 20-keyframe window
+    63.1 -> 44.6, EuRoC-bias start 72.3 -> 50.2. L1 PASS both. I3 within 0.1 mrad/s of before.
+  - I2 (retired): ratio 8.2e-3 -> 7.6e-3, FAIL. Residual acceleration of the constant-velocity flight 1.2 -> 0.0
+    mm/s^2: it was the forward hold; the explanation that blamed it is withdrawn; the lever arm remains (singular
+    value without it 2e-5 -> 2e-8).
+  - N1 5.92 -> 6.17, N2 std 5.50 -> 6.26 (PASS). S1 2.1e-15 -> 2.8e-15, S2 9.6e-15 -> 6.1e-14, I1 8.9e-16 -> 2e-14.
+    F1 0.044 -> 0.041 (PASS). Exercise free scale -1.379 -> -1.164.
+  - Timings (window 507 -> 232 ms per keyframe and others) were taken at different loads and are not comparable.
+- Prose: callout, W1/W1r, M3/M3r, I2, the marginalisation paragraph (exact policy now), exercise 3 (now: put the
+  double counting back), "When your numbers disagree" and table rows updated.
+
+- 2026-12-20, after the IMU hold fix: W1 passes on its original criterion, so the owner's ruling retiring it no longer
+  applies and is removed from decisions.json (a ruling applies only to a failing check). W1r stays registered beside it.

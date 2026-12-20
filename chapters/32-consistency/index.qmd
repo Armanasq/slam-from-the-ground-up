@@ -297,9 +297,10 @@ direction in the MSCKF's observability matrix, but over {{< var ch20.n_runs >}} 
 inside the band (@sec-vio-obs). The mechanism is real and, at that noise and duration, smaller than {{< var ch20.n_runs >}} runs can
 resolve.
 
-Double counting belongs here too. Information used twice shrinks the covariance without moving the estimate. Chapter
-20's sliding window re-creates continuing tracks as new landmarks after marginalisation, so their later observations
-are counted again, an approximation that ledger names. In the linear graph above, entering every measurement and the
+Double counting belongs here too. Information used twice shrinks the covariance without moving the estimate. Until
+20 December 2026 chapter 20's sliding window re-created continuing tracks as new landmarks after marginalisation, so
+their later observations were counted again; it now marginalises those tracks with all their observations (chapter
+20's ledger). In the linear graph above, entering every measurement and the
 prior twice leaves the estimate within {{< var ch32.l4b_dx >}} m and doubles every NEES exactly (L4 and L4b). The
 first version of L4 entered the prior only once, and the NEES ratio came out 1.999942 (`ledger.md`): the 1 mm
 prior's share of the last keyframe's variance is small but not zero, so $H$ did not double.
