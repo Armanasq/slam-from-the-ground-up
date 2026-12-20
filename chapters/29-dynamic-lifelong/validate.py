@@ -59,6 +59,29 @@ Checks:
       out), changed voxels in clusters of at least 10 voxels number at most 1 % of the persistent voxels
   N1  no NaN in any trajectory
   W1  no warnings in any run
+Registered after the owner's ruling of 2026-12-20 (D2 and F2 retired; written here before their first run):
+  D2r replaces D2 with D2b's statistic on held-out pairs. Data: per sequence 10 pairs (k, k + 30) drawn with seed
+      20261220 from frames 200 onwards, at least 16 frames from any D2/D2b pair (smoke: from frame 0 without the
+      exclusion, which leaves no room in 200 frames; the smoke is not evidence), so none of the
+      pairs the D2 and D2b diagnostics looked at. Statistic: median |depth difference| where the earlier frame saw
+      background at the pixel a later-frame point lands on, the later frame placed by the ground truth. Bound, per
+      pair, derived and computed in code: median over the scored points of (|n| + m) + 5 mm, where n is a draw of the
+      difference of two depth readings, N(0, sqrt(2) c z^2) with c = dy.DEPTH_C (Sturm et al. pdf p. 5); m is how far
+      each of the two cameras moves while its depth image is away from its ground-truth pose, (|v| + |w| r) dt with
+      dt = |depth stamp - colour stamp| + 20 ms (depth after colour, Sturm et al. pdf p. 6) + |ground-truth stamp -
+      colour stamp|, v and w the ground truth's speed and angular rate, r the point's range; 5 mm the motion capture
+      (as FLOOR_GT). The time offset is in the bound because it is an error of the reference (D2b, ledger.md). Pass:
+      every pair within its bound with at least 500 scored points, and both controls behave: the ground-truth pose
+      moved 3 bounds along the earlier camera's axis gives a median above the bound (must fail), the earlier frame
+      against itself gives a median within it (must pass). Unmodelled: rounding to the landing pixel, surfaces moved
+      between the frames (chairs)
+  F2r replaces F2's median with the 90th percentile (the error is an episode of about a tenth of the windows; a
+      percentile sees it when the episode's share of the high-coverage group exceeds 10 %). Data: walking_static,
+      static method, the runs started 1 and 2 frames late, never scored by window. Groups and the factor 2 as F2.
+      Pass: in both runs the 90th-percentile ratio is at least 2, with at least 30 windows per group, and the
+      known-fail control (coverage shifted by half the run against the error) gives a ratio below 2. The seed-0 run
+      F2 diagnosed is reported as the known-pass control, not as evidence. Caveat: the held-out runs are the same
+      recording, so they test the statistic and the run's sensitivity, not another episode
 Added after the full run, labelled post hoc in the output and in ledger.md: A1b, R1b, M1b (the seeds gave identical
 runs, so the spread is taken from starting each run 1 and 2 frames later), the F2 upper tail and the share of tracking
 inliers on the person label during the error episode, the P1 recall over frame gaps of 1, 3 and 10 with the
@@ -212,6 +235,77 @@ R.check("D2b (post hoc) depth difference where both frames saw background", all(
         "; ".join(f"{s}: worst median {1000 * a:.0f} mm (identity {1000 * c:.0f} mm)" for s, a, b, c in d2b))
 
 
+# D2r (registered after the owner's ruling of 2026-12-20; docstring): D2b's z-buffer depth difference on held-out
+# pairs, each judged against a bound derived for that pair from the depth noise, the depth-colour time offset and the
+# motion capture
+def gt_rate(s, t):
+    """Speed (m/s) and angular rate (rad/s) of the ground truth at time t, central difference over +-5 samples."""
+    S = SEQ[s]
+    i = int(np.clip(np.searchsorted(S["t_gt"], t), 5, len(S["t_gt"]) - 6))
+    A, B = S["T_gt"][i - 5], S["T_gt"][i + 5]
+    dt = S["t_gt"][i + 5] - S["t_gt"][i - 5]
+    return np.linalg.norm(B[:3, 3] - A[:3, 3]) / dt, rotation_angle(A[:3, :3].T @ B[:3, :3]) / dt
+
+
+def zbuf(s, k, j, rel, okk, dk, cb):
+    """Points of frame j moved by rel into frame k; |depth difference| where frame k saw background, and their range."""
+    X = cb @ rel[:3, :3].T + rel[:3, 3]
+    u = np.rint(X[:, :2] / X[:, 2:] * np.diag(K)[:2] + K[:2, 2]).astype(int)
+    ins = (X[:, 2] > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < 640) & (u[:, 1] >= 0) & (u[:, 1] < 480)
+    u, X = u[ins], X[ins]
+    both = okk[u[:, 1], u[:, 0]]
+    return np.abs(X[both, 2] - dk[u[both, 1], u[both, 0]]), np.linalg.norm(X[both], axis=1), X[both, 2]
+
+
+D2R_DELAY = 0.020                               # depth after colour, Sturm et al. pdf p. 6
+rng_d2r = np.random.default_rng(20261220)
+d2r_rows = []
+for s in SEQS:
+    Tg, ok = gt_at(s, np.arange(NFR[s]))
+    S = SEQ[s]
+    old = np.linspace(0, NFR[s] - 31, 10).astype(int)                     # D2 and D2b's pairs, excluded
+    lo_k = 0 if SMOKE else 200                                            # frames 0 to 199: the smoke diagnostics
+    cand = np.array([k for k in range(lo_k, NFR[s] - 30) if (SMOKE or np.abs(old - k).min() > 15) and ok[k] and ok[k + 30]])
+    for k in np.sort(rng_d2r.choice(cand, 10, replace=False)):
+        j = k + 30
+        dk = dy.tum_frame(S, k)[2]
+        okk = (dk > 0.1) & (dk < 3.0) & ~dy.grow(MK[s][k], BAND)
+        cb = background_cloud(s, j)
+        rel = inv_T(Tg[k]) @ Tg[j]
+        dz, rng_pts, z = zbuf(s, k, j, rel, okk, dk, cb)
+        # bound: noise of two readings (sigma = c z^2 each, sampled), plus the motion of each frame's camera over the
+        # time its depth image is away from its ground-truth pose (depth stamp offset + 20 ms + ground-truth match),
+        # at each point's range, plus the motion capture's 5 mm
+        mo = 0.0
+        for f in (k, j):
+            v, w = gt_rate(s, S["t"][f])
+            i_gt = np.argmin(np.abs(S["t_gt"] - S["t"][f]))
+            dt = abs(S["t_depth"][f] - S["t"][f]) + D2R_DELAY + abs(S["t_gt"][i_gt] - S["t"][f])
+            mo = mo + v * dt + w * dt * rng_pts
+        noise = np.abs(rng_d2r.normal(0, np.sqrt(2) * dy.DEPTH_C * z ** 2))
+        bound = np.median(noise + mo) + FLOOR_GT
+        med = np.median(dz)
+        # known-fail control: the ground-truth pose moved 3 bounds along the earlier camera's optical axis
+        relf = rel.copy(); relf[2, 3] += 3 * bound
+        medf = np.median(zbuf(s, k, j, relf, okk, dk, cb)[0])
+        # known-pass control: the earlier frame against its own background with the identity (median 0)
+        med0 = np.median(zbuf(s, k, k, np.eye(4), okk, dk, background_cloud(s, k))[0])
+        d2r_rows.append((s, int(k), med, bound, len(dz), medf, med0))
+d2r_bad = [(s, k) for s, k, m, b, n, _, _ in d2r_rows if not (m <= b and n >= 500)]
+d2r_ctl = all(mf > b for _, _, _, b, _, mf, _ in d2r_rows) and all(m0 <= b for _, _, _, b, _, _, m0 in d2r_rows)
+V = {"d2r_n_pairs": len(d2r_rows), "d2r_worst_ratio": f"{max(m / b for _, _, m, b, *_ in d2r_rows):.2f}",
+     "d2r_med_max_mm": f"{1000 * max(r[2] for r in d2r_rows):.0f}", "d2r_bound_min_mm": f"{1000 * min(r[3] for r in d2r_rows):.0f}",
+     "d2r_bound_max_mm": f"{1000 * max(r[3] for r in d2r_rows):.0f}", "d2r_n_bad": len(d2r_bad),
+     "d2r_controls": "behave" if d2r_ctl else "misbehave"}
+for k_, v_ in V.items():
+    R[k_] = v_
+R.check("D2r (registered after the owner's ruling of 2026-12-20) z-buffer depth difference on held-out pairs within "
+        "the derived bound", not d2r_bad and d2r_ctl,
+        f"{len(d2r_rows)} pairs; median |dz| up to {V['d2r_med_max_mm']} mm against per-pair bounds "
+        f"{V['d2r_bound_min_mm']} to {V['d2r_bound_max_mm']} mm, worst ratio {V['d2r_worst_ratio']}; failing "
+        f"{d2r_bad}; controls {V['d2r_controls']} (shifted pose above, self-pair below every bound)")
+
+
 # ================================================================ the runs
 def frames(s, method, n0=0, n1=None):
     n1 = NFR[s] if n1 is None else n1
@@ -357,6 +451,31 @@ if len(hi) >= 30 and len(lo) >= 30:
             f"{100 * np.median(lo):.2f} cm over {len(lo)} with < 5 %")
 else:
     R.check("F2 error follows the people (walking_static)", False, f"untestable: {len(hi)} and {len(lo)} windows")
+# F2r (registered after the owner's ruling of 2026-12-20; docstring): F2's groups judged by their 90th percentile, on
+# the two walking_static static runs started 1 and 2 frames late, which no one had scored by window before
+def tail_ratio(rt_, cov_, q=90):
+    hi_, lo_ = rt_[cov_ >= 0.20], rt_[cov_ < 0.05]
+    if len(hi_) < 30 or len(lo_) < 30:
+        return np.nan, len(hi_), len(lo_)
+    return np.percentile(hi_, q) / np.percentile(lo_, q), len(hi_), len(lo_)
+
+
+f2r = []
+for n0 in STARTS:
+    c = SC["walking_static", "static", "start", n0]
+    fr = c["i_est"] + n0
+    cov_ = np.array([COVER["walking_static"][fr[i]:fr[i + 30] + 1].mean() for i in range(len(fr) - 30)])
+    rq, nh, nl = tail_ratio(c["rpe_t"], cov_)
+    rs = tail_ratio(c["rpe_t"], np.roll(cov_, len(cov_) // 2))[0]           # known-fail control: coverage shifted
+    f2r.append((n0, rq, nh, nl, rs))
+    R[f"f2r_ratio_s{n0}"], R[f"f2r_shift_s{n0}"] = f"{rq:.1f}", f"{rs:.1f}"
+f2r_s0 = f"{tail_ratio(rt, cov)[0]:.1f}"                                   # known-pass control: the run F2 diagnosed
+R["f2r_ratio_s0"] = f2r_s0
+R.check("F2r (registered after the owner's ruling of 2026-12-20) upper tail of the error follows the people "
+        "(walking_static, start-frame runs)",
+        all(np.isfinite(x[1]) and x[1] >= 2 and not x[4] >= 2 for x in f2r),
+        "; ".join(f"start {n0}: 90th percentile ratio {rq:.1f} ({nh} and {nl} windows), coverage shifted {rs:.1f}"
+                  for n0, rq, nh, nl, rs in f2r) + f"; seed-0 run (seen) {f2r_s0}")
 rtx, covx = windows("walking_xyz")
 R["f2x_hi_cm"] = f"{100 * np.median(rtx[covx >= 0.20]):.2f}" if (covx >= 0.2).sum() else "n/a"
 R["f2x_lo_cm"] = f"{100 * np.median(rtx[covx < 0.05]):.2f}" if (covx < 0.05).sum() else "n/a"

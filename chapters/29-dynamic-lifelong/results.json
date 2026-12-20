@@ -18,6 +18,11 @@
    "detail": "sitting_static: worst median 19 mm (identity 66 mm); walking_static: worst median 32 mm (identity 188 mm); walking_xyz: worst median 31 mm (identity 340 mm); walking_halfsphere: worst median 40 mm (identity 283 mm)"
   },
   {
+   "name": "D2r (registered after the owner's ruling of 2026-12-20) z-buffer depth difference on held-out pairs within the derived bound",
+   "pass": true,
+   "detail": "40 pairs; median |dz| up to 50 mm against per-pair bounds 22 to 112 mm, worst ratio 0.87; failing []; controls behave (shifted pose above, self-pair below every bound)"
+  },
+  {
    "name": "E1 slamkit.eval equals TUM evaluate_ate/evaluate_rpe",
    "pass": false,
    "detail": "sitting_static: ATE 18.30/18.30 mm, RPE 21.72/21.72 mm; walking_static: ATE 66.25/66.25 mm, RPE 75.65/75.54 mm; walking_xyz: ATE 138.60/138.60 mm, RPE 126.60/127.63 mm; walking_halfsphere: ATE 324.72/324.72 mm, RPE 156.63/153.18 mm"
@@ -36,6 +41,11 @@
    "name": "F2 error follows the people (walking_static)",
    "pass": false,
    "detail": "median 30-frame RPE 2.42 cm over 199 windows with >= 20 % person, 2.45 cm over 145 with < 5 %"
+  },
+  {
+   "name": "F2r (registered after the owner's ruling of 2026-12-20) upper tail of the error follows the people (walking_static, start-frame runs)",
+   "pass": false,
+   "detail": "start 1: 90th percentile ratio 1.0 (199 and 145 windows), coverage shifted 0.7; start 2: 90th percentile ratio 1.2 (199 and 145 windows), coverage shifted 0.7; seed-0 run (seen) 5.1"
   },
   {
    "name": "A1 answerable on walking_xyz",
@@ -150,6 +160,13 @@
   "d2b_walking_halfsphere_mm": "40",
   "d2b_walking_halfsphere_id_mm": "283",
   "d2b_worst_mm": "40",
+  "d2r_n_pairs": 40,
+  "d2r_worst_ratio": "0.87",
+  "d2r_med_max_mm": "50",
+  "d2r_bound_min_mm": "22",
+  "d2r_bound_max_mm": "112",
+  "d2r_n_bad": 0,
+  "d2r_controls": "behave",
   "ate_static_sitting_static_cm": "1.8",
   "ate_static_sitting_static_range_cm": "0.0",
   "rpe_static_sitting_static_cm": "2.2",
@@ -198,7 +215,7 @@
   "ate_mask_walking_halfsphere_range_cm": "0.0",
   "rpe_mask_walking_halfsphere_cm": "10.7",
   "lost_mask_walking_halfsphere": 25,
-  "runtime_per_frame_ms": "299",
+  "runtime_per_frame_ms": "180",
   "e1_ate_diff_max_mm": "0.000",
   "e1_rpe_diff_max_pct": "2.25",
   "orb_ate_sitting_static_cm": "0.9",
@@ -215,6 +232,11 @@
   "f2_hi_cm": "2.42",
   "f2_lo_cm": "2.45",
   "f2_ratio": "1.0",
+  "f2r_ratio_s1": "1.0",
+  "f2r_shift_s1": "0.7",
+  "f2r_ratio_s2": "1.2",
+  "f2r_shift_s2": "0.7",
+  "f2r_ratio_s0": "5.1",
   "f2x_hi_cm": "3.87",
   "f2x_lo_cm": "11.42",
   "f2x_n_lo": 157,
@@ -398,6 +420,6 @@
   "hand_pred_u": "386.62",
   "hand_r_px": "6.38",
   "hand_d2": "20.3",
-  "runtime_s": "2478"
+  "runtime_s": "996"
  }
 }

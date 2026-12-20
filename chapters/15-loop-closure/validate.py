@@ -35,6 +35,52 @@ Checks, written before the first run (2026-12-18):
   M1 two sessions (KITTI 00 split in half by frame), anchored and merged through Scan Context loops measured by ICP
      and solved with GNC-TLS: the merged keyframe trajectory is within 3.0 m RMS of ground truth, no alignment
   M2 every inter-session loop accepted at the threshold tuned on session A alone is a true revisit (4 m)
+Replacements (registered after the owner's ruling of 2026-12-20, written 2026-12-20 before their first run; P1, P2,
+V1, R1 and M2 were retired by the owner). Only KITTI 00 is on disk, so the held-out data are frames of KITTI 00 that
+no detector, verifier or relocaliser of this script has been run on, declared here:
+  - the 2 Hz detector so far ran on frames 0, 5, 10, ... (phase 0). P1r, P2r and V1r run it on phases 1 to 4 (frames
+    1, 6, 11, ..., 2, 7, 12, ..., and so on). They are 0.1 to 0.4 s from phase-0 frames, so they are new queries, not
+    independent places: a result here says the working point does not hinge on which frames were sampled, and an
+    independent sequence (KITTI 02, 05, 08, not on disk) would be the stronger test
+  - R1 ran one loss from frame 1000; R1r runs ten losses from frames 400, 800, 1400, 1800, 2200, 2600, 3000, 3400,
+    3800, 4200 (smoke: the three inside the smoke stretch, 400, 800, 1400; declared deviation, smoke only)
+  - M2 used keyframes 0, 10, 20, ...; M2r uses keyframes 5, 15, 25, ... with the same session-A threshold
+  D_F, the distance beyond which a verified loop is false. The label radius 4 m plus the ground truth's 2 m
+  inconsistency at revisits (this docstring, above) gives 6 m, the reference's own floor. The verifier also accepts
+  views of one street taken metres apart (8.8 and 9.3 m in the smoke run, ledger.md), so D_F = min(max(6 m, reach),
+  10 m), where reach is measured in this run: for 60 random frames i, the first later frame at least s metres away
+  along the trajectory (s = 2, 4, ..., 30 m), verified with slamkit's verifier; reach is the largest s up to which
+  every bin is accepted in at least half the pairs. 10 m is the upper end of the owner's ruling ("false only beyond
+  6 to 10 m"); pairs on one street further apart than that are not counted as true
+  P1r alpha calibrated on this vocabulary: alpha_cal is the 99th percentile of the normalised score eta of phase-0
+     queries whose nearest earlier eligible frame is more than D_F away (a 1 % per-query false-candidate budget before
+     the temporal test and verification). On phases 1 to 4, at alpha_cal, k 3, verified (>= 12 inliers), at least one
+     loop is accepted and none lies more than D_F from its query. Control (known outcome, reported): alpha 0.3 on the
+     same phases
+  P2r the recall of that working point transfers: recall (queries with a 4 m revisit whose accepted loop lies within
+     D_F, over all queries with a 4 m revisit) on phases 1 to 4 pooled differs from phase 0's at alpha_cal by at most
+     1.96 standard errors of a difference of two binomial proportions (pooled p). No published band is used: the
+     30-40 % of Campos et al. comes from another system and another recall definition
+  V1r like-for-like verification, judged on precision: OpenCV's E from findEssentialMat (RANSAC, 1 px) is rescored with
+     slamkit's metric (both epipolar distances <= 1 px, slamkit.features.epipolar_distance), accept at >= 12. On the
+     held-out candidates of every alpha of the grid and alpha_cal that lie more than D_F from their query (the
+     candidates whose acceptance lowers precision), an exact two-sided McNemar test of slamkit against rescored
+     OpenCV gives p >= 0.05 (neither accepts false candidates more often). Controls, same test on the same pairs:
+     slamkit against slamkit with another RANSAC seed (must pass) and slamkit against OpenCV's own Sampson count
+     (the V1 comparison; all 58 smoke disagreements went one way, so it must fail)
+  R1r relocalisation judged against the map's own depth floor: over the ten losses, at least 30 lost frames within
+     10 m of the last map keyframe (premise), and >= 90 % of them relocalised (>= 30 PnP inliers) with position and
+     rotation errors within their per-query bound. The bound is the 99th percentile of 200 Monte Carlo draws of the
+     same Gauss-Newton PnP on the same inliers, with each map point's disparity perturbed by sigma_d and each pixel by
+     sigma_u: sigma_d is 1.4826 MAD of the disparity residual of the keyframes' stereo points against the Velodyne
+     (projected with Tr, partner within 1 px), measured in this run; sigma_u is the query's own inlier reprojection
+     RMS. A correct relocalisation then passes with probability about 0.98 per query. KITTI's relative ground truth
+     over the 10 to 30 m between query and keyframe is taken as centimetre-level and not added
+  M2r every inter-session loop accepted at the session-A threshold, on keyframes 5, 15, 25, ..., lies within 6 m
+     (the label radius plus the ground truth's 2 m inconsistency, computed in code). Control: the same rule on M2's
+     keyframes (one loop at 4.0 m, the rest within 4 m) must pass
+  V1rb (post hoc, 2026-12-20, after V1r's full run) V1r rescored OpenCV's E without transposing it into slamkit's
+     convention (ledger.md); V1rb is the same test with E transposed, after a synthetic self-test of the rescorer
 The smoke run uses frames 0 to 1699 (one revisit, 1562 to 1640) and the same code; in the smoke run session A has no
 revisit, so the merge threshold is tuned on the whole smoke stretch (declared deviation, smoke only).
 Run: python chapters/15-loop-closure/validate.py [--smoke]
@@ -367,6 +413,159 @@ R.check("V1 verification decisions against OpenCV", dec.mean() >= 0.95,
         f"{dec.sum()} of {len(dec)} candidates decided alike")
 
 
+# ================= P1r, P2r, V1r (registered after the owner's ruling of 2026-12-20; docstring) =================
+def verify_r(prs):
+    """Per pair: slamkit inliers (seed i, as verify), slamkit inliers (seed i + 10^6), OpenCV's Sampson inlier count,
+    OpenCV's E rescored with slamkit's metric (both epipolar distances <= 1 px), and (V1rb, post hoc) the same with
+    E transposed: OpenCV's E satisfies x2^T E x1 = 0, slamkit's epipolar_distance takes F with x1^T F x2 = 0."""
+    out = []
+    Ki = np.linalg.inv(K)
+    for i, j in prs:
+        Hd = features.hamming(DS[i], DS[j])
+        nn, dist = features.knn(Hd, 2)
+        ok = features.ratio_test(dist, 0.8)
+        u1, u2 = KP[i][ok].astype(float), KP[j][nn[ok, 0]].astype(float)
+        r = [0, 0, 0, 0, 0]
+        if len(u1) >= 8:
+            x1, x2 = u1 @ Ki[:2, :2].T + Ki[:2, 2], u2 @ Ki[:2, :2].T + Ki[:2, 2]
+            for k_, seed in enumerate((i, i + 10 ** 6)):
+                try:
+                    r[k_] = int(twoview.ransac_essential(x1, x2, K, thr=1.0, max_iter=2000,
+                                                         rng=np.random.default_rng(seed))[1].sum())
+                except ValueError:
+                    pass
+            E, m = cv2.findEssentialMat(u1, u2, K, cv2.RANSAC, 0.999, 1.0)
+            if E is not None:
+                r[2] = int(m.sum())
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    r[3] = int(np.sum(features.epipolar_distance(Ki.T @ E[:3] @ Ki, u1, u2) <= 1.0))
+                    r[4] = int(np.sum(features.epipolar_distance(Ki.T @ E[:3].T @ Ki, u1, u2) <= 1.0))
+        out.append(tuple(r))
+    return out
+
+
+# D_F: the verifier's reach along one street, capped as the docstring says
+rng_r = np.random.default_rng(2026)
+SEPS = np.arange(2.0, 31.0, 2.0)
+reach_pairs = []
+for i in rng_r.choice(np.arange(0, N - 300), 60, replace=False):
+    dd = np.linalg.norm(p[i + 1:i + 300] - p[i], axis=1)
+    for s in SEPS:
+        k_ = np.flatnonzero(dd >= s)
+        if len(k_):
+            reach_pairs.append((int(i), int(i + 1 + k_[0]), s))
+reach_v = pmap(verify_r, [(a, b) for a, b, _ in reach_pairs])
+frac = np.array([np.mean([v[0] >= 12 for (_, _, s_), v in zip(reach_pairs, reach_v) if s_ == s]) for s in SEPS])
+below = np.flatnonzero(frac < 0.5)
+reach = float(SEPS[below[0] - 1]) if len(below) and below[0] > 0 else (0.0 if len(below) else float(SEPS[-1]))
+D_F = min(max(RAD + 2.0, reach), 10.0)
+R["reach_m"], R["d_f"] = f"{reach:.0f}", f"{D_F:.0f}"
+R["reach_frac"] = ", ".join(f"{s:.0f} m {f:.2f}" for s, f in zip(SEPS, frac))
+log(f"verifier reach along one street {reach:.0f} m (pass fractions {R.values['reach_frac']}); D_F {D_F:.0f} m")
+
+# alpha_cal on phase 0's non-revisit queries
+nonrev = ok5 & (dmin[F5] > D_F)
+ALPHA_CAL = float(np.quantile(eta5[nonrev], 0.99))
+R["alpha_cal"], R["alpha_cal_n"] = f"{ALPHA_CAL:.2f}", int(nonrev.sum())
+R["eta_nonrev_med"] = f"{np.median(eta5[nonrev]):.2f}"
+
+
+def phase_run(o, alphas):
+    Fo = np.arange(o, N, 5)
+    So = S["euroc"][np.ix_(Fo, Fo)]
+    return Fo, {a: place.temporal_detector(So, GAP5, a, k=3)[0] for a in alphas}
+
+
+PH = {o: phase_run(o, list(ALPHAS) + [ALPHA_CAL]) for o in range(5)}
+todo_r = sorted({(int(Fo[t]), int(Fo[acc[t]])) for o, (Fo, A) in PH.items() for a, acc in A.items()
+                 if o > 0 or a == ALPHA_CAL for t in np.flatnonzero(acc >= 0)})
+GVR = dict(zip(todo_r, pmap(verify_r, todo_r)))
+log(f"held-out phases: verified {len(todo_r)} candidates")
+
+
+def working_point(o, a):
+    Fo, A = PH[o]
+    acc = A[a]
+    q = [t for t in np.flatnonzero(acc >= 0) if GVR[(int(Fo[t]), int(Fo[acc[t]]))][0] >= 12]
+    d = np.array([gt_dist(Fo[t], Fo[acc[t]]) for t in q])
+    hit = sum(has[Fo[t]] and gt_dist(Fo[t], Fo[acc[t]]) <= D_F for t in q)
+    return len(q), int(np.sum(d > D_F)), int(hit), int(has[Fo].sum()), (float(d.max()) if len(d) else 0.0)
+
+
+wp = {o: working_point(o, ALPHA_CAL) for o in range(5)}
+wp03 = [working_point(o, ALPHAS[np.argmin(np.abs(ALPHAS - 0.3))]) for o in range(1, 5)]
+n_acc, n_false = sum(wp[o][0] for o in range(1, 5)), sum(wp[o][1] for o in range(1, 5))
+R["p1r_acc"], R["p1r_false"] = n_acc, n_false
+R["p1r_dmax"] = f"{max(wp[o][4] for o in range(1, 5)):.1f}"
+R["p1r_c03_acc"], R["p1r_c03_false"] = sum(w[0] for w in wp03), sum(w[1] for w in wp03)
+R.check("P1r (registered after the owner's ruling of 2026-12-20) the calibrated working point accepts no false loop "
+        "on held-out frames", n_acc > 0 and n_false == 0,
+        f"alpha_cal {ALPHA_CAL:.2f} (99th percentile of eta on {nonrev.sum()} phase-0 non-revisit queries), phases "
+        f"1 to 4: {n_false} of {n_acc} verified loops beyond D_F = {D_F:.0f} m (largest {R.values['p1r_dmax']} m); "
+        f"control alpha 0.3: {R.values['p1r_c03_false']} of {R.values['p1r_c03_acc']}")
+h1_, n1_ = sum(wp[o][2] for o in range(1, 5)), sum(wp[o][3] for o in range(1, 5))
+h0_, n0_ = wp[0][2], wp[0][3]
+r1_, r0_ = h1_ / max(n1_, 1), h0_ / max(n0_, 1)
+pb = (h0_ + h1_) / max(n0_ + n1_, 1)
+se = np.sqrt(pb * (1 - pb) * (1 / max(n0_, 1) + 1 / max(n1_, 1)))
+R["p2r_r0"], R["p2r_r1"], R["p2r_n0"], R["p2r_n1"], R["p2r_bound"] = (f"{r0_:.3f}", f"{r1_:.3f}", n0_, n1_,
+                                                                       f"{1.96 * se:.3f}")
+R.check("P2r (registered after the owner's ruling of 2026-12-20) the calibrated working point's recall transfers to "
+        "held-out frames", n0_ > 0 and n1_ > 0 and abs(r1_ - r0_) <= 1.96 * se,
+        f"recall {r1_:.3f} of {n1_} (phases 1 to 4) against {r0_:.3f} of {n0_} (phase 0), difference "
+        f"{abs(r1_ - r0_):.3f}, bound {1.96 * se:.3f}")
+
+# V1r: McNemar on held-out candidates beyond D_F
+from scipy.stats import binomtest
+hold = [(k, v) for k, v in GVR.items() if k[0] % 5 != 0 and gt_dist(*k) > D_F]
+
+
+def mcnemar(ia, ib):
+    b = sum(v[ia] >= 12 and v[ib] < 12 for _, v in hold)
+    c = sum(v[ia] < 12 and v[ib] >= 12 for _, v in hold)
+    return b, c, (binomtest(b, b + c, 0.5).pvalue if b + c else 1.0)
+
+
+v1r, v1r_seed, v1r_samp = mcnemar(0, 3), mcnemar(0, 1), mcnemar(0, 2)
+hold_all = [v for k, v in GVR.items() if k[0] % 5 != 0]
+prec_ = lambda ix: (sum(v[ix] >= 12 and gt_dist(*k) <= D_F for k, v in GVR.items() if k[0] % 5 != 0)
+                    / max(sum(v[ix] >= 12 for v in hold_all), 1))
+R["v1r_n"], R["v1r_nfalse"] = len(hold_all), len(hold)
+R["v1r_b"], R["v1r_c"], R["v1r_p"] = v1r[0], v1r[1], f"{v1r[2]:.2g}"
+R["v1r_seed_b"], R["v1r_seed_c"], R["v1r_seed_p"] = v1r_seed[0], v1r_seed[1], f"{v1r_seed[2]:.2g}"
+R["v1r_samp_b"], R["v1r_samp_c"], R["v1r_samp_p"] = v1r_samp[0], v1r_samp[1], f"{v1r_samp[2]:.2g}"
+R["v1r_prec_sk"], R["v1r_prec_cv"], R["v1r_prec_samp"] = f"{prec_(0):.3f}", f"{prec_(3):.3f}", f"{prec_(2):.3f}"
+R["v1r_agree"] = f"{100 * np.mean([(v[0] >= 12) == (v[3] >= 12) for v in hold_all]):.1f}"
+R.check("V1r (registered after the owner's ruling of 2026-12-20) verification against OpenCV's E under slamkit's metric, "
+        "judged on false candidates", v1r[2] >= 0.05,
+        f"{len(hold)} held-out candidates beyond D_F: slamkit-only accepts {v1r[0]}, OpenCV-only {v1r[1]}, McNemar p "
+        f"{v1r[2]:.2g}; controls: another seed {v1r_seed[0]}/{v1r_seed[1]} p {v1r_seed[2]:.2g}, OpenCV's Sampson "
+        f"count {v1r_samp[0]}/{v1r_samp[1]} p {v1r_samp[2]:.2g}; precision {prec_(0):.3f} against {prec_(3):.3f}")
+# V1rb (post hoc, added 2026-12-20 after V1r failed; ledger.md): V1r rescored OpenCV's E without transposing it into
+# slamkit's convention, so its rescored counts were near zero on every pair. The same test with E transposed, after a
+# self-test of the rescorer on a synthetic pair with a known 15 deg rotation (all 200 matches must score as inliers).
+rng_s = np.random.default_rng(0)
+Xs_ = rng_s.uniform([-10, -3, 8], [10, 3, 40], (200, 3))
+a15 = np.radians(15)
+R15 = np.array([[np.cos(a15), 0, np.sin(a15)], [0, 1, 0], [-np.sin(a15), 0, np.cos(a15)]])
+px = lambda X: (X @ K.T)[:, :2] / (X @ K.T)[:, 2:]
+xs1, xs2 = px(Xs_), px(Xs_ @ R15.T + np.array([1.0, 0, 0.5]))
+Es, _ = cv2.findEssentialMat(xs1, xs2, K, cv2.RANSAC, 0.999, 1.0)
+Kinv = np.linalg.inv(K)
+self_t = int(np.sum(features.epipolar_distance(Kinv.T @ Es[:3].T @ Kinv, xs1, xs2) <= 1.0))
+self_n = int(np.sum(features.epipolar_distance(Kinv.T @ Es[:3] @ Kinv, xs1, xs2) <= 1.0))
+v1rb = mcnemar(0, 4)
+R["v1rb_self_t"], R["v1rb_self_n"] = self_t, self_n
+R["v1rb_b"], R["v1rb_c"], R["v1rb_p"] = v1rb[0], v1rb[1], f"{v1rb[2]:.2g}"
+R["v1rb_prec_cv"] = f"{prec_(4):.3f}"
+R["v1rb_agree"] = f"{100 * np.mean([(v[0] >= 12) == (v[4] >= 12) for v in hold_all]):.1f}"
+R.check("V1rb (post hoc) V1r with OpenCV's E transposed into slamkit's convention", self_t == 200 and v1rb[2] >= 0.05,
+        f"rescorer self-test {self_t} of 200 (untransposed {self_n}); {len(hold)} held-out candidates beyond D_F: "
+        f"slamkit-only {v1rb[0]}, OpenCV-only {v1rb[1]}, McNemar p {v1rb[2]:.2g}; precision {prec_(0):.3f} against "
+        f"{prec_(4):.3f}; all held-out candidates decided alike {R.values['v1rb_agree']} %")
+log(f"P1r {n_false}/{n_acc} false at alpha_cal {ALPHA_CAL:.2f}; P2r recall {r1_:.3f} vs {r0_:.3f}; V1r p {v1r[2]:.2g}")
+
+
 def raw(i):
     X = datasets.kitti_velodyne(i)[:, :3].astype(float)
     return X[np.linalg.norm(X, axis=1) > 2.5]
@@ -446,11 +645,13 @@ def stereo_points(m):
     return right[m]
 
 
-reloc = []
-r2 = []
-for q in range(K0, min(K0 + LOST, N)):
+def reloc_query(q, MAP):
+    """Relocalise frame q against the three map keyframes of MAP with the highest image score: stereo map points,
+    ratio-test matches, PnP RANSAC (2 px, >= 30 inliers), Gauss-Newton refinement. Returns the best (keyframe,
+    inlier count, T_0q estimate, inlier points, inlier pixels, T_CW of q in the keyframe) or None, and the
+    (translation, rotation) differences from cv2.solvePnP on the same inliers."""
     sims = S["euroc"][q, MAP]
-    best = None
+    best, r2q = None, []
     for m in MAP[np.argsort(-sims)[:3]]:
         X, dm = stereo_points(m)
         Hd = features.hamming(DS[q], dm)
@@ -469,16 +670,29 @@ for q in range(K0, min(K0 + LOST, N)):
         Tq, _ = twoview.pnp_gauss_newton(T0, Xm[inl], u[inl], K)
         _, rv2, tv2 = cv2.solvePnP(Xm[inl], u[inl], K, None, rv.copy(), tv.copy(), True, cv2.SOLVEPNP_ITERATIVE)
         Tc = make_T(cv2.Rodrigues(rv2)[0], tv2[:, 0])
-        r2.append((float(np.linalg.norm(Tq[:3, 3] - Tc[:3, 3])), float(np.degrees(rotation_angle(Tq[:3, :3] @ Tc[:3, :3].T)))))
+        r2q.append((float(np.linalg.norm(Tq[:3, 3] - Tc[:3, 3])), float(np.degrees(rotation_angle(Tq[:3, :3] @ Tc[:3, :3].T)))))
         if best is None or len(inl) > best[1]:
-            best = (m, len(inl), T_ALL[m] @ inv_T(Tq))
-    d_last = gt_dist(q, MAP[-1])
-    if best is None:
-        reloc.append(dict(q=q, d=d_last, ok=False, et=np.nan, er=np.nan, inl=0, m=-1))
-    else:
-        E = inv_T(T_ALL[q]) @ best[2]
-        reloc.append(dict(q=q, d=d_last, ok=True, et=float(np.linalg.norm(E[:3, 3])),
-                          er=float(np.degrees(rotation_angle(E[:3, :3]))), inl=best[1], m=int(best[0])))
+            best = (m, len(inl), T_ALL[m] @ inv_T(Tq), Xm[inl], u[inl], Tq)
+    return best, r2q
+
+
+def reloc_loss(k0):
+    MAP_ = np.arange(0, k0, 5)
+    out, r2l = [], []
+    for q in range(k0, min(k0 + LOST, N)):
+        best, r2q = reloc_query(q, MAP_)
+        r2l += r2q
+        d_last = gt_dist(q, MAP_[-1])
+        if best is None:
+            out.append(dict(q=q, d=d_last, ok=False, et=np.nan, er=np.nan, inl=0, m=-1, best=None))
+        else:
+            E = inv_T(T_ALL[q]) @ best[2]
+            out.append(dict(q=q, d=d_last, ok=True, et=float(np.linalg.norm(E[:3, 3])),
+                            er=float(np.degrees(rotation_angle(E[:3, :3]))), inl=best[1], m=int(best[0]), best=best))
+    return out, r2l
+
+
+reloc, r2 = reloc_loss(K0)
 near = [r for r in reloc if r["d"] <= 10]
 good_near = [r for r in near if r["ok"] and r["et"] <= 0.5 and r["er"] <= 1.0]
 R["rl_n"], R["rl_near"], R["rl_good_near"] = len(reloc), len(near), len(good_near)
@@ -495,6 +709,67 @@ R["r2_dt_mm"], R["r2_dr_mdeg"] = f"{1000 * r2a[:, 0].max():.2g}", f"{1000 * r2a[
 R.check("R2 PnP refinement against OpenCV", r2a[:, 0].max() <= 0.01 and r2a[:, 1].max() <= 0.01,
         f"largest difference {r2a[:, 0].max():.1e} m, {r2a[:, 1].max():.1e} deg over {len(r2)} solves")
 log(f"relocalisation: {len(good_near)}/{len(near)} near, {R.values['rl_ok_all']}/{len(reloc)} at all")
+
+# ---- R1r (registered after the owner's ruling of 2026-12-20; docstring)
+from scipy.spatial import cKDTree
+K0S = [k for k in (400, 800, 1400, 1800, 2200, 2600, 3000, 3400, 3800, 4200) if k + LOST <= N]
+rl_r = [r for k in K0S for r in reloc_loss(k)[0]]
+FB = K[0, 0] * BASE
+
+
+def disp_residuals(m):
+    """Stereo disparity of keyframe m's map points minus the disparity of the Velodyne point projected within 1 px."""
+    X, _ = stereo_points(m)
+    uv = X[:, :2] / X[:, 2:] * K[0, 0] + K[:2, 2]
+    V = datasets.kitti_velodyne(m)[:, :3].astype(float) @ TR[:3, :3].T + TR[:3, 3]
+    V = V[V[:, 2] > 1.0]
+    uvv = V[:, :2] / V[:, 2:] * K[0, 0] + K[:2, 2]
+    dist, ix = cKDTree(uvv).query(uv, distance_upper_bound=1.0)
+    ok = np.isfinite(dist)
+    return FB / X[ok, 2] - FB / V[ix[ok], 2]
+
+
+kf_used = sorted({r["m"] for r in rl_r if r["ok"]})
+res_d = np.concatenate([disp_residuals(m) for m in kf_used]) if kf_used else np.zeros(1)
+SIG_D = float(1.4826 * np.median(np.abs(res_d - np.median(res_d))))
+R["r1r_sigd"], R["r1r_biasd"], R["r1r_nd"] = f"{SIG_D:.2f}", f"{np.median(res_d):.2f}", len(res_d)
+rng_mc = np.random.default_rng(151)
+
+
+def mc_bound(best):
+    m, _, Tw, Xi, ui, Tq = best
+    proj = (Xi @ Tq[:3, :3].T + Tq[:3, 3])
+    sig_u = float(np.sqrt(np.mean(np.sum((proj[:, :2] / proj[:, 2:] * K[0, 0] + K[:2, 2] - ui) ** 2, 1)) / 2))
+    d0 = FB / Xi[:, 2]
+    et_, er_ = [], []
+    for _ in range(200):
+        d1 = d0 + SIG_D * rng_mc.standard_normal(len(d0))
+        keep = d1 > 0
+        X1 = Xi[keep] * (d0[keep] / d1[keep])[:, None]
+        u1 = ui[keep] + sig_u * rng_mc.standard_normal((keep.sum(), 2))
+        T1, _ = twoview.pnp_gauss_newton(Tq, X1, u1, K)
+        Ed = inv_T(Tw) @ (T_ALL[m] @ inv_T(T1))
+        et_.append(np.linalg.norm(Ed[:3, 3])); er_.append(np.degrees(rotation_angle(Ed[:3, :3])))
+    return float(np.quantile(et_, 0.99)), float(np.quantile(er_, 0.99)), sig_u
+
+
+near_r = [r for r in rl_r if r["d"] <= 10]
+for r in near_r:
+    if r["ok"]:
+        r["bt"], r["br"], r["su"] = mc_bound(r["best"])
+good_r = [r for r in near_r if r["ok"] and r["et"] <= r["bt"] and r["er"] <= r["br"]]
+R["r1r_losses"], R["r1r_n"], R["r1r_near"], R["r1r_good"] = len(K0S), len(rl_r), len(near_r), len(good_r)
+R["r1r_ok_near"] = sum(r["ok"] for r in near_r)
+R["r1r_05"] = sum(r["ok"] and r["et"] <= 0.5 and r["er"] <= 1.0 for r in near_r)
+bts = [r["bt"] for r in near_r if r["ok"]]
+R["r1r_bt_med"] = f"{np.median(bts):.2f}" if bts else "n/a"
+R["r1r_bt_max"] = f"{max(bts):.1f}" if bts else "n/a"
+R.check("R1r (registered after the owner's ruling of 2026-12-20) relocalisation within the map's depth floor, ten losses",
+        len(near_r) >= 30 and len(good_r) >= 0.9 * len(near_r),
+        f"{len(good_r)} of {len(near_r)} near lost frames within their bound ({R.values['r1r_ok_near']} relocalised; "
+        f"bound median {R.values['r1r_bt_med']} m, sigma_d {SIG_D:.2f} px on {len(res_d)} points); "
+        f"{R.values['r1r_05']} within 0.5 m and 1 deg")
+log(f"R1r: {len(good_r)}/{len(near_r)} near within the depth-floor bound, sigma_d {SIG_D:.2f} px")
 
 # ================= two sessions merged =================
 SPLIT = N // 2
@@ -543,6 +818,25 @@ R["m_inter_true"] = sum(l["true"] for l in inter)
 R["m_intra_true"] = sum(l["true"] for l in loops_m if not l["inter"])
 R.check("M2 inter-session loops are true revisits", len(inter) > 0 and all(l["true"] for l in inter),
         f"{R.values['m_inter_true']} of {len(inter)} inter-session loops within 4 m (threshold {TAU:.3f} from session A)")
+D_M2 = RAD + 2.0                      # label radius plus the ground truth's inconsistency at revisits (docstring)
+KF5 = np.arange(5, N, STRIDE)
+nA5 = int(np.sum(KF5 < SPLIT))
+inter5 = []
+for b in range(len(KF5)):
+    db = np.flatnonzero(KF5 <= KF5[b] - GAP)
+    if len(db):
+        d_b, _ = place.sc_distance(SC[KF5[b]], SC[KF5[db]])
+        k = int(np.argmin(d_b))
+        if d_b[k] <= TAU and (db[k] < nA5) != (b < nA5):
+            inter5.append(gt_dist(KF5[db[k]], KF5[b]))
+ctrl_m2 = all(l["d"] <= D_M2 for l in inter)
+R["m2r_n"], R["m2r_dmax"] = len(inter5), f"{max(inter5, default=0):.1f}"
+R["m2r_n4"] = int(sum(d <= RAD for d in inter5))
+R["m2r_ctrl"] = "passes" if ctrl_m2 else "fails"
+R.check("M2r (registered after the owner's ruling of 2026-12-20) inter-session loops on keyframes 5, 15, ... lie within 6 m",
+        len(inter5) > 0 and max(inter5) <= D_M2,
+        f"{sum(d <= D_M2 for d in inter5)} of {len(inter5)} within {D_M2:.0f} m (largest {max(inter5, default=0):.1f} m, "
+        f"{R.values['m2r_n4']} within 4 m); control on M2's keyframes {R.values['m2r_ctrl']}")
 merged_ok = len(inter) > 0
 if merged_ok:
     first = min(inter, key=lambda l: max(l["a"], l["b"]))

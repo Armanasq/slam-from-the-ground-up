@@ -71,3 +71,38 @@ are wall-clock.
   them in this map. Spent on them: the full run's two configurations each (about 20 min of compute) and 0.7 h of
   diagnosis; no commits. Earliest detectable: before the first full run (A3 already at the smoke run)
 - Status: open, for review by the course owner
+
+## Owner's ruling (2026-12-20): F1 retired and replaced by F1r; A3 stays open
+
+- Ruling (Arman, 2026-12-20): F1 retired (`decisions.json`): its 1 deg bound was 1.7 times the tracker's own 0.58 deg
+  over the same pair with every frame present, and one gap decided it. A3 stays open. `results.json` keeps F1 as
+  measured. Triage checked against the code before acting: agreed. Commit 9e3ad17 (constant-velocity prediction
+  across dropped frames) does not touch this chapter's runs: `system.run` calls `step` without a frame index, so every
+  call counts as one frame and the gap is bridged by the plain last motion, as before (F1 reproduced 0.25 m, 1.04 deg
+  exactly in this run)
+- F1r, written in the docstring before its first run: five held-out 15-frame gaps in KITTI 00 chosen from the ground
+  truth alone (largest rotation across the gap, at least 300 frames apart and from F1's): 579, 946, 2115, 2981, 3959;
+  runs k_gaps and k_gaps_noreloc; bound per gap e_nogap + M, with e_nogap from k_full over the same pair and M twice
+  the largest |k_full - k_jitter| over the five pairs; premise at least 3 gaps lost without relocalisation; pass when
+  every lost gap is relocalised at a+15 and within the bound; controls in the same run (no-reloc must exceed the
+  bound, jitter must pass)
+- Smoke (frames 0 to 599, gap 200 to 214): F1r (smoke) FAIL, not relocalised (6.82 m, 53.6 deg against 1.03 m,
+  1.29 deg); every other smoke check passed. Test that found the cause (ground truth only): for each gap, is there a
+  frame before the gap within 10 m and 20 deg of view of frame a+15? F1's frame 3560: yes, frames 592 to 614 (the
+  second pass over the first loop; that is the keyframe it relocalised against). Smoke gap 200 and all five full-run
+  gaps: none. Relocalisation can only find a place the map has seen, so F1r's pass condition cannot hold on these
+  gaps; its premise (rule 5) was not checked before it was written. F1r was not changed after the smoke
+- Full run (load 62, 57, 35 before; 19, 53, 55 at the end): F1r FAIL. Margin M = 0.17 m, 0.34 deg. Four of five gaps
+  lost tracking without relocalisation (2115 was bridged); none of the four was relocalised (0 of 4). Errors across
+  the gap with relocalisation on: 579 0.11 m 0.76 deg (within its bound 0.36 m 1.12 deg, but lost and not
+  relocalised), 946 109 m 32.8 deg, 2981 96 m 66.7 deg, 3959 7.4 m 49.5 deg. Controls: no-reloc exceeded the bound
+  on every lost gap (6.0 to 7.9 m, 40 to 58 deg), jitter within it. The no-gap floors were 0.47 to 0.78 deg
+- Not explained: at gap 579, k_gaps ends 0.11 m from the ground truth's relative pose and k_gaps_noreloc 6.05 m,
+  though neither relocalised and both runs should be identical up to that frame. Not tested
+- What F1r shows: relocalisation in this system recovers from a loss only where an earlier keyframe saw the place
+  (F1's gap is in a revisit). A replacement that can answer the bound question needs gaps at revisits: KITTI 00 has
+  four revisit stretches and F1 uses one. For the owner
+- Penalty (answerability, rule 5): F1r was built without checking its premise on the ground truth, a ten-line test
+  that runs in a second. Spent: one smoke (3 min of compute) and one full run (42 min, 15 jobs); no commits.
+  Detectable at: writing F1r, before the smoke
+- Status: F1r open; A3 open

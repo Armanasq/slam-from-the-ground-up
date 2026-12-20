@@ -150,3 +150,40 @@ One entry per failed check. Status stays open until the course owner closes it.
   comparison stays unanswerable with three unpaired starts, not a finding against either method. Smoke: same, all
   unresolved. No other check changed.
 - Status: open (A1)
+
+## Owner's ruling (2026-12-20): D2 and F2 retired and replaced; E1 and X1 findings; A1b, P1, X2, R1b, M1b open
+
+- Ruling (Arman, 2026-12-20): D2 and F2 retired (`decisions.json`), replaced by D2r and F2r; E1 and X1 findings about
+  outside references; A1b, P1, X2, R1b and M1b stay open. `results.json` keeps every check as measured.
+- E1 verified before recording it: TUM's `evaluate_rpe.py` (lines 285 to 287) forms
+  ominus(ominus(P_j, P_i), ominus(Q_j, Q_i)) with ominus(a, b) = a^-1 b, i.e. (P_j^-1 P_i)^-1 (Q_j^-1 Q_i) from the
+  backward motions; Sturm et al.'s eq. (1) is (Q_i^-1 Q_j)^-1 (P_i^-1 P_j). On a random pose pair with a 3 deg rotation
+  error the two translation norms are 0.029 and 0.110. The E1 entry above wrote TUM's order as (P_i^-1 P_j)^-1 (Q_i^-1
+  Q_j), which has the same norm as the paper's; the hand numbers there were computed in the script's order and stand
+- X1 recorded as a finding about the dataset: the two recordings' ground truths do not place the static office in one
+  frame (2.23 cm, 1.24 deg between sessions against 0.76 cm, 0.18 deg between the halves of one); whether the motion
+  capture or the office changed between recordings is not decided by these data
+- D2r, written in the docstring before its first run: D2b's z-buffer statistic on 10 held-out pairs per sequence (seed
+  20261220, frames 200 on, at least 16 frames from any D2/D2b pair), each against a bound derived per pair: median of
+  (sampled two-reading depth noise sqrt(2) c z^2 + each camera's motion (|v| + |w| r) over depth-stamp offset + 20 ms
+  + ground-truth match) + 5 mm. Controls: the pose moved 3 bounds along the optical axis must exceed the bound; a frame
+  against itself must not
+- Smoke (frames 0 to 199, exclusion not applied, not evidence): D2r FAIL, 2 of 40 pairs above their bound
+  (walking_static 84/114, walking_halfsphere 94/124, worst ratio 1.20); controls behaved. Test that found the cause
+  (scratch d2r_diag.py, ground truth interpolated): shifting both poses by -20 ms lowers the medians from 36 to 20 mm and
+  from 94 to 38 mm. The excess is the depth-colour delay, larger than the bound's first-order term during fast motion:
+  the angular rate over +-1 ground-truth sample (0.39 rad/s) is 2.3 times that over +-5 samples (0.17 rad/s) at frame 94.
+  D2r was not changed; the full run decides
+- Full run (load average 76 at start, 46 at end, 32 cores; 16.6 min): D2r PASS. 40 held-out pairs, medians up to 50 mm
+  against per-pair bounds 22 to 112 mm, worst ratio 0.87; both controls behaved. D2b passes again (worst 40 mm)
+- F2r, written in the docstring before its first run: F2's groups and factor 2, statistic the 90th percentile, data the
+  two walking_static static runs started 1 and 2 frames late (never scored by window); known-fail control the
+  coverage shifted by half the run (must give < 2); the seed-0 run as known-pass control (5.1, seen)
+- Smoke: F2r untestable (no window under 5 % person in 200 frames), as F2
+- Full run: F2r FAIL. 90th-percentile ratio 1.0 (start 1) and 1.2 (start 2), 199 and 145 windows; shifted control 0.7
+  in both. Reading, from the same run's numbers: the start-frame runs end with an ATE of about 2.1 cm against 6.6 cm for
+  the run started at frame 0 (range 4.5 cm), so the person did not win the consensus in them and there was no episode
+  to see. The statistic is not the problem here; the episode is a property of one run, not of the people being in view.
+  F2r stays open and unchanged
+- Other checks: as before (D2, E1, F2, A1b, R1b, M1b, P1, X1, X2 fail; no warning)
+- Status: D2r pass; F2r, A1b, R1b, M1b, P1, X2 open

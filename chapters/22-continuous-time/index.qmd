@@ -8,9 +8,10 @@ description: "Cumulative B-splines on SE(3), fitted to the Vicon on EuRoC and ch
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch22.status >}}. See the lab section and `ledger.md`. Most of each failure traces to one cause,
-found by a test: below 5 Hz the Vicon record and the ground truth disagree by a few milliradians, and the success
-level was written assuming that error was white. Part of the accelerometer residual has no cause found yet. The clock
+Checks: {{< var ch22.status >}}. See the lab section and `ledger.md`. The three failures trace to one cause, found
+by a test: below 5 Hz the Vicon record and the ground truth disagree by a few milliradians, and the success level was
+written assuming that error was white. On 20 December 2026 the course owner ruled L2, L6 and L7 findings about that
+reference error. Part of the accelerometer residual, 0.13 to 0.16 m/s², has no cause found yet. The clock
 offset, both biases and the gyro residual at the chosen knot spacing came out as predicted.
 :::
 
@@ -347,7 +348,8 @@ ground-truth estimate stays within {{< var ch22.l2_chunk_gt_deg >}}° while the 
 $\boldsymbol\omega_{\text{gyro}} = A\boldsymbol\omega_B + \mathbf b$ has singular values {{< var ch22.l2_scale_sv >}}:
 one direction is shrunk by about 9 %. That is errors-in-variables attenuation. The regressor, the spline's rate,
 carries the low-frequency Vicon error described below, and least squares shrinks the fitted map along the axis where
-that error is largest relative to the signal.
+that error is largest relative to the signal. With the ground-truth poses as regressor the same estimator recovers the
+rotation to 0.17°, inside the 0.5°, so the owner ruled L2 a finding about the reference (`ledger.md`).
 
 The bias comes out at ({{< var ch22.bg_mrads >}}) mrad/s against ({{< var ch22.bg_gt_mrads >}}) in the ground-truth
 file, a largest difference of {{< var ch22.bg_diff_max_mrads >}} mrad/s.
@@ -440,9 +442,10 @@ the ground truth. Above 5 Hz their difference is white at the expected level; be
 {{< var ch22.p1_e_band >}} mrad on the three axes, against {{< var ch22.p1_white_band >}} mrad if it were white.
 Differentiated, $2\pi f$ times that difference gives {{< var ch22.p1_from_e >}} mrad/s, and the gyro residual in the
 same band is {{< var ch22.p1_resid_band >}} mrad/s. The extra residual is a slow error in one of the two
-references. This data does not say which: the gyroscope agrees with the ground truth, but the ground truth was
-estimated from this gyroscope. The thresholds were not changed; the entries are in
-`ledger.md`.
+references, not in the gyroscope: the white noise in `imu0/sensor.yaml`, $1.7 \times 10^{-4}$ rad/s/$\sqrt{\text{Hz}}$,
+gives 0.37 mrad/s over 0.2 to 5 Hz, about 70 times less. This data does not say which reference carries it: the
+gyroscope agrees with the ground truth, but the ground truth was estimated from this gyroscope. The thresholds were
+not changed; the owner ruled L6 a finding about the reference (`ledger.md`).
 
 ### Accelerometer
 
@@ -454,7 +457,10 @@ residual is {{< var ch22.a_raw >}} m/s², mostly vibration. The bias comes out a
 and the check (L7) failed for the same reason as the gyro: the Vicon-minus-ground-truth position carries
 {{< var ch22.p2_p_band_mm >}} mm between 0.2 and 5 Hz against {{< var ch22.p2_white_mm >}} mm if white, and twice
 differentiated that is {{< var ch22.p2_a_from_p >}} m/s². What remains, about 0.13 to 0.16 m/s² that also appears
-when the spline is fitted to the ground truth instead, has no cause found yet.
+when the spline is fitted to the ground truth instead, has no cause found yet. It does not decide the check: with the
+reference error removed in quadrature the residual is about 0.11 m/s², and 0.155 m/s² with the ground-truth fit, both
+under the 0.185 m/s² the check allowed, so the owner ruled L7 a finding about the reference and the remainder stays an
+open question in `ledger.md`.
 
 ![Accelerometer (grey) and the specific force predicted from the spline (dashed), both low-passed at 5 Hz, over 20 s
 around the window of @fig-gyro-window.](figures/accel.png){#fig-accel}
@@ -511,12 +517,12 @@ stopped until tests found the cause (`ledger.md`).
 | D2 | R³ spline value, velocity, acceleration | `scipy.interpolate.BSpline` on the same control points | $10^{-9}$ relative | pass, {{< var ch22.d2_err >}} |
 | D3 | $\boldsymbol\omega$, $\boldsymbol\alpha$ from the recursions | central differences of the spline, $h = 10^{-5}$ s | $10^{-6}$ rad/s, $10^{-3}$ rad/s² | pass, {{< var ch22.d3_w_err >}}, {{< var ch22.d3_a_err >}} |
 | L1 | clock offset from the gyro | chapter 02, from the ground truth | 5 ms | pass, {{< var ch22.offset_s >}} s |
-| L2 | rotation $Q$ from the gyro | Vicon-to-ground-truth rotation | 0.5° | fail, {{< var ch22.extr_diff_deg >}}° |
+| L2 | rotation $Q$ from the gyro | Vicon-to-ground-truth rotation | 0.5° | fail, {{< var ch22.extr_diff_deg >}}°; finding about the reference |
 | L3 | gyro bias | ground-truth bias | 3 mrad/s | pass, {{< var ch22.bg_diff_max_mrads >}} mrad/s |
 | L4 | gyro residual at 0.1 s, per axis | predicted floor | ratio 0.8 to 1.25 | pass, {{< var ch22.g_ref_ratio >}} |
 | L5 | gyro residual at every spacing | predicted curve | ratio 0.67 to 1.5 | pass, {{< var ch22.ratio_range >}} |
-| L6 | gyro residual below 5 Hz (mrad/s) | predicted floor | 1.5 × prediction | fail, {{< var ch22.g_lo >}} vs {{< var ch22.g_lo_pred >}} |
-| L7 | accelerometer residual below 5 Hz (m/s²) | predicted floor | 1.5 × prediction | fail, {{< var ch22.a_lo >}} vs {{< var ch22.a_lo_pred >}} |
+| L6 | gyro residual below 5 Hz (mrad/s) | predicted floor | 1.5 × prediction | fail, {{< var ch22.g_lo >}} vs {{< var ch22.g_lo_pred >}}; finding about the reference |
+| L7 | accelerometer residual below 5 Hz (m/s²) | predicted floor | 1.5 × prediction | fail, {{< var ch22.a_lo >}} vs {{< var ch22.a_lo_pred >}}; finding about the reference |
 | L8 | accelerometer bias | ground-truth bias | 0.2 m/s² | pass, {{< var ch22.ba_diff_max >}} m/s² |
 | P1 (post hoc) | 0.2 to 5 Hz gyro residual (mrad/s) | $2\pi f$ × Vicon-minus-ground-truth orientation | ratio 0.67 to 1.5 | pass, {{< var ch22.p1_resid_band >}} vs {{< var ch22.p1_from_e >}} |
 | P2 (post hoc) | accelerometer residual below 5 Hz | Vicon-minus-ground-truth position, twice differentiated | ratio 0.5 to 1.5 | pass, {{< var ch22.p2_a_from_p >}} m/s² |

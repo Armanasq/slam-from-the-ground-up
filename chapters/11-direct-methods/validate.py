@@ -78,6 +78,30 @@ Checks (thresholds fixed here; independent answer in brackets):
   Added after smoke run 3 (post hoc, ledger.md):
   L2b (post hoc) L2 with ECC's Gaussian prefilter switched off (gaussFiltSize 1): same criterion as L2
   Fix, 2026-12-20 (ledger.md): L2 now calls ECC with gaussFiltSize 1, as L2b does; its criterion is unchanged.
+  Registered after the owner's ruling of 2026-12-20 (L3, X2, X2b retired; written before their first run):
+  L3r replaces L3. Claim (Baker and Matthews 3.2.5): the FA and IC steps agree to first order, so their relative
+     difference is rel(eps) = a + b eps, where b eps is the second-order term and a a floor from the second image not
+     being the template exactly resampled (cubic warpAffine against Scharr gradients plus bilinear sampling; L3 met
+     a = 0.14 on sharp templates). Statistic: the log-log slope s of the median rel between eps = 1 and 4 px; s = 1
+     when a = 0 and s = 0 when b = 0, and s >= 0.5 holds exactly when 2 b >= a, the second-order term at 2 px (the
+     middle of the range) at least the floor. Pass: s >= 0.5 and rel(4) > rel(0.25) on band-limited templates
+     (Gaussian blur 2 px, L3b's design). Held-out data, never run through part A: 10 templates of KITTI 00 frame
+     1250 and 10 of EuRoC V2_01_easy cam0 frame 1000. Controls on the same code, which must come out as stated or the
+     check fails: known pass, 10 templates of an analytic image (sum of sinusoids, periods 23 to 61 px, which cubic
+     resampling reproduces), s >= 0.5; known fail, the same held-out templates unblurred (the sharp texture that
+     failed L3), s < 0.5
+  X2r and X2br replace X2 and X2b. Paired design: on each pair both methods see the same degraded image; exact
+     one-sided McNemar test on the discordant pairs (b: features right and direct wrong, c: the reverse; p =
+     P(Binomial(b + c, 1/2) >= b)). Answerability first: with n pairs and discordant fraction psi, the smallest deficit
+     of direct a one-sided 5 % test finds with 80 % power is delta solving n delta^2 = (1.645 sqrt(psi) + 0.842
+     sqrt(psi - delta^2))^2. X2 and X2b each had one discordant pair in 20 (psi 0.05); at n = 200, psi 0.05 gives
+     delta 0.04 and a pessimistic psi 0.15 gives 0.07, below the 0.1 the pre-registration claimed for its success
+     rates. Held-out data: KITTI 00 start frames 1300 to 3290 in steps of 10 (200 pairs, outside part S's 1000 to
+     1299), gap 1, contrast 0.12, 2 grey levels of noise with seed 100000 + frame (X2 used seed = frame); the full
+     and smoke runs use the same pairs. Pass: p >= 0.05 and the delta computed from the measured psi at most 0.1.
+     X2r uses the pyramid from level 4 (X2), X2br from level 2 (X2b). Known fail control on the same pairs: direct
+     with one level (G1 measured 0 % at gap 1) against features must give p < 0.05; known pass control: the rule
+     applied to the level-4 direct result against itself gives p = 1
 Run: python chapters/11-direct-methods/validate.py [--smoke]
 """
 import os
@@ -258,6 +282,47 @@ R.check("L3b (post hoc) the same on templates blurred by 2 px", RELB[EPS <= 1].m
 for e, x, y in zip(EPS, REL, RELB):
     R[f"l3_rel_{str(e).replace('.', 'p')}"], R[f"l3b_rel_{str(e).replace('.', 'p')}"] = f"{x:.3f}", f"{y:.3f}"
 R["l3_slope"] = f"{np.polyfit(np.log(EPS), np.log(REL), 1)[0]:.2f}"
+
+
+# L3r (registered after the owner's ruling of 2026-12-20): slope of the relative step difference in eps
+def l3r_job(arg):
+    img, c, blur = arg
+    T = cv2.GaussianBlur(img.astype(float), (0, 0), 2) if blur else img.astype(float)
+    I = warped_image(T, c, P_TRUE)
+    rel = np.zeros((len(EPS), len(DIRS)))
+    for a, e in enumerate(EPS):
+        for b_, th in enumerate(DIRS):
+            p0 = P_TRUE + np.r_[0, 0, 0, 0, e * np.cos(th), e * np.sin(th)]
+            pf, _ = direct.align_affine(T, I, c, SIZE, p0, "fa", 0, iters=1)
+            pi, _ = direct.align_affine(T, I, c, SIZE, p0, "ic", 0, iters=1)
+            rel[a, b_] = direct.corner_rms(pf, pi, SIZE) / direct.corner_rms(pf, p0, SIZE)
+    return rel
+
+
+IMG_K3 = kimg(1250)
+IMG_E3 = cv2.imread(str(sorted((datasets.euroc_dir("V2_01_easy") / "cam0" / "data").glob("*.png"))[1000]),
+                    cv2.IMREAD_GRAYSCALE)
+yy, xx = np.mgrid[:376, :1241].astype(float)
+IMG_S = 128 + 40 * np.sin(2 * np.pi * xx / 37) * np.cos(2 * np.pi * yy / 29) + 30 * np.sin(2 * np.pi * (xx + yy) / 61) \
+    + 20 * np.cos(2 * np.pi * (xx - 2 * yy) / 23)
+HO = [(IMG_K3, c) for c in template_centers(IMG_K3)] + [(IMG_E3, c) for c in template_centers(IMG_E3)]
+JOBS3 = [(im, c, True) for im, c in HO] + [(im, c, False) for im, c in HO] + \
+    [(IMG_S, c, False) for c in template_centers(IMG_S)]
+with mp.get_context("fork").Pool(min(20, mp.cpu_count())) as pool:
+    RJ = pool.map(l3r_job, JOBS3)
+n3 = len(HO)
+L3R = {k: np.median(np.stack(v), axis=(0, 2)) for k, v in
+       (("bl", RJ[:n3]), ("sharp", RJ[n3:2 * n3]), ("smooth", RJ[2 * n3:]))}
+SLOPE = {k: float(np.log(v[EPS == 4][0] / v[EPS == 1][0]) / np.log(4)) for k, v in L3R.items()}
+R.check("L3r (registered after the owner's ruling of 2026-12-20) FA and IC step difference grows with eps above its "
+        "floor, held-out band-limited templates",
+        SLOPE["bl"] >= 0.5 and L3R["bl"][-1] > L3R["bl"][0] and SLOPE["smooth"] >= 0.5 and SLOPE["sharp"] < 0.5,
+        f"slope 1 to 4 px: band-limited {SLOPE['bl']:.2f}, known pass (analytic) {SLOPE['smooth']:.2f}, known fail "
+        f"(sharp) {SLOPE['sharp']:.2f}; band-limited rel " + ", ".join(f"{e:g} px: {x:.3f}" for e, x in
+                                                                       zip(EPS, L3R["bl"])))
+for k in L3R:
+    R[f"l3r_slope_{k}"] = f"{SLOPE[k]:.2f}"
+    R[f"l3r_{k}_0p25"], R[f"l3r_{k}_4p0"] = f"{L3R[k][0]:.3f}", f"{L3R[k][-1]:.3f}"
 
 SUCC = {k: np.stack([t["succ"][k] for t in TJ]).mean(axis=(0, 2)) for k in ("ic0", "ic3", "fa0")}
 
@@ -479,6 +544,69 @@ for s, a, b in zip(BLUR, *blur_rate.values()):
 for s, a, b in zip(CONTR, *con_rate.values()):
     key = str(s).replace(".", "p")
     R[f"x_con{key}_dir"], R[f"x_con{key}_feat"] = f"{100 * a:.0f}", f"{100 * b:.0f}"
+
+
+# X2r, X2br (registered after the owner's ruling of 2026-12-20): paired McNemar on 200 held-out pairs
+def mcnemar_mde(n, psi, z_a=1.645, z_b=0.842):
+    """Smallest deficit a one-sided 5 % McNemar test finds with 80 % power: n d^2 = (z_a sqrt(psi) + z_b sqrt(psi -
+    d^2))^2, solved by bisection."""
+    lo, hi = 0.0, np.sqrt(psi)
+    for _ in range(60):
+        d = (lo + hi) / 2
+        lo, hi = (lo, d) if n * d * d >= (z_a * np.sqrt(psi) + z_b * np.sqrt(psi - d * d)) ** 2 else (d, hi)
+    return hi
+
+
+def mcnemar(ok_a, ok_b):
+    """One-sided exact McNemar p for 'b better than a': b = b right and a wrong, c = the reverse."""
+    from scipy.stats import binom
+    b, c = int(np.sum(ok_b & ~ok_a)), int(np.sum(ok_a & ~ok_b))
+    return (float(binom.sf(b - 1, b + c, 0.5)) if b + c else 1.0), b, c
+
+
+X2R_FRAMES = np.arange(1300, 3300, 10)
+R["x2r_mde_plan_005"], R["x2r_mde_plan_015"] = (f"{mcnemar_mde(len(X2R_FRAMES), 0.05):.3f}",
+                                                f"{mcnemar_mde(len(X2R_FRAMES), 0.15):.3f}")
+
+
+def x2r_job(i):
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        L, Rr, L1, Tg = kimg(i), kimg(i, 1), kimg(i + 1), kitti_rel(i, i + 1)
+        u, z = direct.select_points(L, kitti_depth(i))
+        rng = np.random.default_rng(100000 + i)
+        m = L1.mean()
+        Lc = np.clip(np.round(0.12 * (L1 - m) + m + rng.normal(0, 2, L1.shape)), 0, 255).astype(np.uint8)
+        Tf = feature_pose(L, Rr, Lc, K, B_M)
+        out = {"feat": rel_err(Tg, Tf) if Tf is not None else (np.inf, np.inf)}
+        for lv in (4, 2, 0):
+            out[lv] = rel_err(Tg, direct.align_se3(L, Lc, u, z, K, levels=lv)[0])
+    out["warnings"] = [f"{x.category.__name__}: {x.message}" for x in w]
+    return out
+
+
+with mp.get_context("fork").Pool(20) as pool:
+    XJ = pool.map(x2r_job, X2R_FRAMES)
+WARN += sorted({x for t in XJ for x in t["warnings"]})
+ok = {k: np.array([(t[k][0] < OK_T) and (t[k][1] < OK_R) for t in XJ]) for k in ("feat", 4, 2, 0)}
+p_ctl, _, _ = mcnemar(ok[0], ok["feat"])
+p_self, _, _ = mcnemar(ok[4], ok[4])
+for name, lv, tag in (("X2r", 4, "X2"), ("X2br", 2, "X2b")):
+    p_x, b_x, c_x = mcnemar(ok[lv], ok["feat"])
+    psi = (b_x + c_x) / len(XJ)
+    mde_x = mcnemar_mde(len(XJ), max(psi, 1 / len(XJ)))
+    R.check(f"{name} (registered after the owner's ruling of 2026-12-20) low contrast, pyramid from level {lv}: "
+            "direct not worse than features, paired McNemar on 200 held-out pairs",
+            p_x >= 0.05 and mde_x <= 0.1 and p_ctl < 0.05 and p_self == 1.0,
+            f"direct {ok[lv].mean():.3f}, features {ok['feat'].mean():.3f}; discordant {b_x} (features only) and {c_x} "
+            f"(direct only), p = {p_x:.3f}, MDE {mde_x:.3f}; controls: one level {ok[0].mean():.3f} p = {p_ctl:.2g}, "
+            f"self p = {p_self:.0f}")
+    k = name.lower()
+    R[f"{k}_dir"], R[f"{k}_p"], R[f"{k}_b"], R[f"{k}_c"], R[f"{k}_mde"] = (
+        f"{100 * ok[lv].mean():.1f}", f"{p_x:.2f}", b_x, c_x, f"{mde_x:.3f}")
+R["x2r_feat"], R["x2r_flat"], R["x2r_p_ctl"], R["x2r_n"] = (f"{100 * ok['feat'].mean():.1f}",
+                                                            f"{100 * ok[0].mean():.1f}", f"{p_ctl:.2g}", len(XJ))
+R["x2r_load"] = ", ".join(f"{x:.1f}" for x in os.getloadavg())
 print(f"part S done, {time.time() - t_start:.0f} s")
 
 # ---------------------------------------------------------------- Part E: EuRoC V2_02 exposure changes

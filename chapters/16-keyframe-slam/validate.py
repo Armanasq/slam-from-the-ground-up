@@ -46,6 +46,24 @@ Checks:
   F1  the failure: frames 3545 to 3559 dropped. With relocalisation, frame 3560 is relocalised and its pose relative to
       frame 3544 is within 0.5 m and 1 deg of the ground truth's; without it (chapter 12's behaviour) the same error
       exceeds 2 m
+  F1r (registered after the owner's ruling of 2026-12-20; F1 retired: its 1 deg bound was 1.7 times the tracker's own
+      0.58 deg error over the same frames without a gap, and it rested on one gap). Written before its first run.
+      Held-out gaps: in KITTI 00 frames 300 to 4540, the 5 windows of 15 dropped frames a..a+14 whose ground-truth
+      rotation between frames a-1 and a+15 is largest, chosen greedily at least 300 frames from each other and from F1's
+      gap (3545); the selection reads only the ground truth (pick_gaps below). Runs: k_gaps (the full system without
+      the 5 windows, frames 0 to 4540) and k_gaps_noreloc (the same without relocalisation). For each gap the error
+      across it is that of the pose of a+15 relative to a-1 against the ground truth's, in m and deg (as F1).
+      Derived bound, per gap and per unit: e_nogap + M, where e_nogap is the same error of k_full (every frame present;
+      its sweep is solved, never applied, so it is the system with default settings) over the same pair, and M is the
+      chapter's run-to-run spread rule applied to that error: twice the largest |e(k_full) - e(k_jitter)| over the 5
+      pairs. A gap whose frame a+15 is not lost-and-relocalised in k_gaps (tracking bridged it, or relocalisation came
+      later) is reported. Premise: at least 3 of the 5 gaps lose tracking in k_gaps_noreloc (lost at a+15); otherwise
+      the check fails as unanswerable. Pass: every gap lost in k_gaps_noreloc is relocalised at a+15 in k_gaps and is
+      within e_nogap + M in m and deg. Controls, in the same run: known-fail, k_gaps_noreloc on the same gaps must
+      exceed e_nogap + M on each lost gap (else the check cannot see a failure and fails); known-pass, k_jitter scored
+      as if it were the gapped run must pass (|e_j| <= e_f + |e_j - e_f| by construction: tests the scorer's
+      arithmetic). Smoke form (frames 0 to 599, one gap from frames 200 to 599, k_nogap600 and k_jit600 for e_nogap and
+      M): the same code, reported as F1r (smoke) and not a pass criterion of the smoke.
   S1  monocular loop correction (synthetic circle, 1 % scale drift per keyframe): the Sim(3) graph leaves a keyframe ATE
       (Sim(3)-aligned) below a third of the SE(3) graph's
   W1  no warnings in any run
@@ -94,6 +112,24 @@ F_PX, B_M = cam.stereo_from_P(CAL["P0"], CAL["P1"])
 TG = datasets.kitti_poses("00")
 TT = datasets.kitti_times("00")
 GAP = list(range(3545, 3560))                                   # the frames dropped for the failure (docstring)
+
+
+def pick_gaps(lo, hi, n, avoid):
+    """F1r's held-out gaps from the ground truth alone: start frames a in [lo, hi - 16) of 15-frame windows a..a+14,
+    the n with the largest rotation between a-1 and a+15, greedily at least 300 frames from each other and from avoid."""
+    a_ = np.arange(lo, hi - 16)
+    ang_ = np.array([rotation_angle((inv_T(TG[a - 1]) @ TG[a + 15])[:3, :3]) for a in a_])
+    out = []
+    for k in np.argsort(-ang_):
+        if all(abs(a_[k] - g) >= 300 for g in out + list(avoid)):
+            out.append(int(a_[k]))
+        if len(out) == n:
+            break
+    return sorted(out)
+
+
+F1R_A = pick_gaps(200, 600, 1, []) if SMOKE else pick_gaps(300, len(TG), 5, [3545])
+F1R_DROP = {a + d for a in F1R_A for d in range(15)}
 NE = 300 if SMOKE else None
 INF = float("inf")
 
@@ -161,6 +197,10 @@ if SMOKE:
             "k_base300": ("kitti", list(range(300)), S(loops=False, cull=False, reloc=False)),
             "k_ch12_300": ("ch12", list(range(300)), None),
             "e_full": ("euroc", None, S(n=1200)), "e_base": ("euroc", None, S(n=1200, loops=False, cull=False, reloc=False))}
+    F1R_IX = [i for i in range(600) if i not in F1R_DROP]
+    JOBS.update({"k_gaps": ("kitti", F1R_IX, S()), "k_gaps_noreloc": ("kitti", F1R_IX, S(reloc=False)),
+                 "k_nogap600": ("kitti", list(range(600)), S()), "k_jit600": ("kitti", list(range(1, 600)), S())})
+    F1R_REF = ("k_nogap600", "k_jit600")
 else:
     ALL = list(range(len(TG)))
     GAPPED = [i for i in range(3700) if i not in GAP]
@@ -170,6 +210,9 @@ else:
             "e_full": ("euroc", None, S(n=1200)), "e_noloop": ("euroc", None, S(n=1200, loops=False)),
             "e_nolba": ("euroc", None, S(n=1200, window=0)), "e_nocull": ("euroc", None, S(n=1200, cull=False)),
             "e_base": ("euroc", None, S(n=1200, loops=False, cull=False, reloc=False))}
+    F1R_IX = [i for i in ALL if i not in F1R_DROP]
+    JOBS.update({"k_gaps": ("kitti", F1R_IX, S()), "k_gaps_noreloc": ("kitti", F1R_IX, S(reloc=False))})
+    F1R_REF = ("k_full", "k_jitter")
 
 
 def run_job(item):
@@ -493,6 +536,42 @@ if not SMOKE:
             and out["k_gap_noreloc"][0] > 2.0,
             f"relocalised {bool(rel_ok)}: error across the gap {out['k_gap'][0]:.2f} m, {out['k_gap'][1]:.2f} deg; "
             f"without relocalisation {out['k_gap_noreloc'][0]:.2f} m, {out['k_gap_noreloc'][1]:.2f} deg")
+
+# ---------------------------------------------------------------- F1r: several held-out gaps, bound from the no-gap floor
+def gap_err(nm, a):
+    """Error (m, deg) of the pose of frame a+15 relative to a-1 in run nm, against the ground truth's."""
+    ixg = RES[nm]["ix"]
+    i0, i1 = ixg.index(a - 1), ixg.index(a + 15)
+    E_ = inv_T(inv_T(TG[a - 1]) @ TG[a + 15]) @ (inv_T(RES[nm]["T"][i0]) @ RES[nm]["T"][i1])
+    return np.array([np.linalg.norm(E_[:3, 3]), np.degrees(rotation_angle(E_[:3, :3]))])
+
+
+ef = np.array([gap_err(F1R_REF[0], a) for a in F1R_A])
+ej = np.array([gap_err(F1R_REF[1], a) for a in F1R_A])
+eg = np.array([gap_err("k_gaps", a) for a in F1R_A])
+en = np.array([gap_err("k_gaps_noreloc", a) for a in F1R_A])
+M1r = 2 * np.abs(ef - ej).max(axis=0)
+bnd = ef + M1r
+at = lambda nm, a, key: bool(RES[nm]["st"][key][RES[nm]["ix"].index(a + 15)])
+lost_n = np.array([at("k_gaps_noreloc", a, "lost") for a in F1R_A])
+rel_g = np.array([at("k_gaps", a, "reloc") for a in F1R_A])
+ok_g = np.all(eg <= bnd, axis=1)
+ctl_fail = bool(np.all(np.any(en[lost_n] > bnd[lost_n], axis=1)))
+ctl_pass = bool(np.all(ej <= bnd))
+f1r = (lost_n.sum() >= (1 if SMOKE else 3) and ctl_fail and ctl_pass and bool(np.all(rel_g[lost_n] & ok_g[lost_n])))
+R["f1r_gaps"] = ", ".join(f"{a} to {a + 14}" for a in F1R_A)
+R["f1r_margin_m"], R["f1r_margin_deg"] = f"{M1r[0]:.2f}", f"{M1r[1]:.2f}"
+R["f1r_n_lost"], R["f1r_n_reloc"] = int(lost_n.sum()), int((rel_g & lost_n).sum())
+R["f1r_n_ok"] = int((rel_g & ok_g & lost_n).sum())
+R["f1r_worst_excess_deg"] = f"{(eg - bnd)[lost_n, 1].max():.2f}" if lost_n.any() else "n/a"
+R["f1r_loadavg"] = ", ".join(f"{x:.0f}" for x in os.getloadavg())
+rows_ = "; ".join(f"{a}: lost {bool(l)} reloc {bool(r_)} gap {e[0]:.2f} m {e[1]:.2f} deg, bound {b[0]:.2f} m {b[1]:.2f} deg, "
+                  f"no-gap {f[0]:.2f} m {f[1]:.2f} deg, no reloc {n[0]:.2f} m {n[1]:.2f} deg"
+                  for a, l, r_, e, b, f, n in zip(F1R_A, lost_n, rel_g, eg, bnd, ef, en))
+R.check(f"F1r{' (smoke)' if SMOKE else ''} (registered after the owner's ruling of 2026-12-20) relocalisation across "
+        "held-out gaps in turns, within the no-gap error plus the run-to-run spread", f1r,
+        f"margin {M1r[0]:.2f} m, {M1r[1]:.2f} deg; {int(lost_n.sum())} of {len(F1R_A)} gaps lost without "
+        f"relocalisation; controls: no-reloc exceeds {ctl_fail}, jitter within {ctl_pass}; {rows_}")
 
 # ---------------------------------------------------------------- W1
 warn = sorted({w_ for r_ in RES.values() for w_ in r_["warnings"]} | {f"{x.category.__name__}: {x.message}" for x in WARN})

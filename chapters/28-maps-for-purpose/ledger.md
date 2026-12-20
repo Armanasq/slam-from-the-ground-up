@@ -19,7 +19,7 @@ One entry per failed check. Status stays open until the course owner closes it.
 - Effect on the chapter: the "ground-truth map" is a reference with about 1 m of internal inconsistency at the
   revisit; double-wall offsets below that floor cannot be measured on this street
 - Hours: about 0.5 h. Detectable at: the first smoke run (no commits)
-- Status: open
+- Status: finding (owner's ruling of 2026-12-20, entry below)
 
 ## M2: double-wall offset of the dead-reckoning map
 
@@ -47,7 +47,7 @@ One entry per failed check. Status stays open until the course owner closes it.
   of 14.9 m against 3724 m for KITTI 00; `execution_time_seconds` 0.0. It is a placeholder written by a stub, not an
   ORB-SLAM3 run
 - Effect: the chapter uses LiDAR odometry (Open3D ICP) as its estimated trajectory instead
-- Status: open
+- Status: finding (owner's ruling of 2026-12-20, entry below)
 
 ## Self-correction (not a check): the cause of the low LiDAR-odometry IoU
 
@@ -57,3 +57,19 @@ One entry per failed check. Status stays open until the course owner closes it.
 - Second test: also give it the true height (vertical RMS error 1.63 m against 0.05 m for dead reckoning). IoU 0.300,
   Chamfer 0.333 m, in line with dead reckoning (0.295, 0.400 m). The chapter text states this result
 - Both are diagnostics in `validate.py`, not pass/fail checks
+
+## Owner's ruling (2026-12-20): M1 and T0 recorded as findings
+
+- Ruling (Arman, 2026-12-20): M1 and T0 are findings about outside references. Recorded in `decisions.json`;
+  `results.json` keeps both as measured.
+- Verified before recording. M1: the cause was found with a tool that shares no code with the chapter (Open3D ICP on
+  raw scans across the two passes): the KITTI 00 ground truth needs corrections growing to 0.77 m across, 1.26 m along
+  and 0.34 m up at the revisit, against under 0.02 deg between consecutive scans of one pass; the control, with nothing
+  injected, fails by itself (0.646 m at 30 m, +0.36 deg), and the injection is recovered relative to it (P1, -0.967
+  against -1.000 deg). T0: the file at `SLAM_ORB3_V1` (v1/results/orb_slam3_kitti_00/result.json) has 4480 identity
+  rotations, constant 3.3 mm steps, a 14.9 m path against 3724 m and `execution_time_seconds` 0.0; it is not a
+  trajectory of the sequence.
+- Reruns, no code changed, `SLAM_ORB3_V1` set to that file: smoke same outcomes as before (M1 0.637 against 0.524 m,
+  control 0.604 m; T0 fails); full run identical to the previous one (M1 0.700 m, control 0.646 m; T0 path 14.9 m),
+  no warnings. Load average at the start (75.7, 35.1, 19.5); the machine was shared with other chapters' runs, and no
+  check is timed (runtime_s changed only).

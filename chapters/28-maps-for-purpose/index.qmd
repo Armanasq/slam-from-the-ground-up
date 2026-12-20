@@ -8,9 +8,10 @@ description: "Occupancy maps built from a trajectory, and the double wall a head
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status: {{< var ch28.status >}}. M1 failed because the KITTI ground truth is not consistent with itself where the car
-revisits a street (@sec-gt-revisit). T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found by a further
-test and is in `ledger.md`.
+Status: {{< var ch28.status >}}. On 20 December 2026 the course owner ruled both failures findings about outside
+references. M1 failed because the KITTI ground truth is not consistent with itself where the car revisits a street
+(@sec-gt-revisit). T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found
+by a further test and is in `ledger.md`.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -551,12 +552,12 @@ file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the 
 | R2 | toy room, 20,000 beams | walls on known voxel centres | hits on walls, no free voxel outside | pass |
 | O1 | voxels hit at 0.4 m over the stretch | Open3D `VoxelGrid` of the same points | symmetric difference ≤ 10⁻⁴ | pass |
 | H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | pass |
-| M1 | 1° injected into the second pass | $r\,\delta\psi$ at 30 m = 0.524 m | within 0.10 m; control below 0.10 m | fail (@sec-gt-revisit) |
+| M1 | 1° injected into the second pass | $r\,\delta\psi$ at 30 m = 0.524 m | within 0.10 m; control below 0.10 m | fail, a finding about the ground truth (@sec-gt-revisit) |
 | M2 | double-wall offset, real trajectories | prediction from the pose errors, @eq-wall-shift | within 0.15 m + 25 % | pass |
 | N1 | every map and trajectory | | no NaN | pass |
 | P1 (post hoc) | injected minus control rotation | −1.000° | within 0.05° | pass |
 | P2 (post hoc) | M2 for dead reckoning, search from 12 m | the M2 prediction | the M2 bound | pass |
-| T0 (post hoc) | the ORB-SLAM3 file | the ground-truth path length | within 5 % | fail |
+| T0 (post hoc) | the ORB-SLAM3 file | the ground-truth path length | within 5 % | fail, a finding about the file |
 
 The failure shown is the double wall at the revisit (@fig-double-wall), and the one nobody planted is in the reference
 itself (@sec-gt-revisit). H1 gave {{< var ch28.h1_agree_pct >}} % agreement, with {{< var ch28.h1_unknown_pct >}} % of the held-out voxels unknown

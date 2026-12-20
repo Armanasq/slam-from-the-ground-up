@@ -1,0 +1,17 @@
+{
+  "L2": {
+    "ruling": "finding",
+    "date": "2026-12-20",
+    "reason": "Errors-in-variables attenuation from the reference: the spline's rate carries the coloured 0.2-5 Hz Vicon-minus-ground-truth error (about 39 mrad/s on y against a 138 mrad/s signal, 1/(1+0.28^2) = 0.93 against the measured singular value 0.91); with the ground-truth poses as regressor the same estimator recovers the rotation to 0.17 deg, inside 0.5 deg (ledger T10, T11)"
+  },
+  "L6": {
+    "ruling": "finding",
+    "date": "2026-12-20",
+    "reason": "The Vicon-minus-ground-truth orientation is coloured between 0.2 and 5 Hz (2.9, 3.9, 1.7 mrad against 0.9 mrad if white); 2 pi f times it gives 26, 38, 20 mrad/s against the 27, 39, 19 mrad/s gyro residual in that band (P1 passes). The gyro cannot carry it: sensor.yaml's 1.7e-4 rad/s/sqrt(Hz) gives 0.37 mrad/s over 0.2-5 Hz. Which of Vicon and the ground-truth batch fit carries it is not separated by this data"
+  },
+  "L7": {
+    "ruling": "finding",
+    "date": "2026-12-20",
+    "reason": "The Vicon-minus-ground-truth position carries 0.7, 0.7, 0.8 mm between 0.2 and 5 Hz against 0.06 mm if white; differentiated twice it is 0.200 of the 0.229 m/s^2 residual (P2 passes); without it the residual is at most 0.11 m/s^2 in quadrature, under the 0.185 bound. sensor.yaml's accelerometer white noise gives 4.4 mm/s^2 over the band. A remainder of 0.13 to 0.16 m/s^2 seen with the ground-truth poses (T8) has no cause found and is not part of this ruling"
+  }
+}

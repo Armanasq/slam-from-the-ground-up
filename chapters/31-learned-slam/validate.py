@@ -40,6 +40,39 @@ Criteria, written 2026-12-19 before the first run of this script and before any 
   with probability 0.75 only, so K1 is weaker than R.)
   Smoke (--smoke): H1, G1-G4, M1, S1, A1 as above; DPVO on the whole of V2_01 (the paper's number is the known
   answer), 10 runs, F1, GT1, E1 and R on V2_01; KITTI 00's first 400 images, 5 runs, F1 only.
+
+Replacements registered after the owner's ruling of 2026-12-20 (G3, E1, K1, R-V2_01, R-V2_02 retired; P-GT1 a
+finding), written here before any of them ran and before the K1r runs existed:
+  G3r the same two claims as G3 with the linear upper loss U2 = c^T x, c = (1, 2), whose gradient is not zero at the
+     truth, on held-out draws: noise and weight seeds 32 to 36 (G3 and P-G3 used seed 31), same beacons and sigma.
+     (a) zero residual: J^T W J implicit gradient against finite differences, relative error below 10 times the
+     central-difference rounding floor eps |U2| / (h max|fd|), computed in code (eps float64, h = 1e-6 of fd_grad);
+     known-pass control in the same draws: the exact-H implicit gradient is below the same bound. (b) noisy ranges
+     (sigma 0.3): the J^T W J error exceeds 100 times the exact-H error. Expected ratio from the dropped term
+     sum w r d2r against J^T W J, of order sigma / range = 0.3 / 3, over an fd floor near 1e-9: about 1e7, so 100
+     leaves five orders of margin; the noisy J^T W J gradient is also the known-fail control for (a)'s bound.
+  E1r evo 1.38 and slamkit given the same reference arrays (same frame, same stamps): Sim(3) ATE within 1e-6 m and
+     the same number of pairs. Derivation: both are float64 RMSEs after Umeyama on the same pairs, so rounding is near
+     1e-15 x ATE; one pair more or less moves the RMSE by about ATE / N, 3e-5 m at N = 2000, so 1e-6 m sees a
+     different pairing and is far below the 27 mm lever-arm effect that failed E1. Data: held out, chapter 35's
+     ORB-SLAM3 stereo-inertial runs on V2_01..V2_03 ($SLAM_EXTRA/orbslam3_runs/si, body trajectories, never scored
+     by E1) against EuRoC's body ground truth; and every DPVO EuRoC run against T_WB T_BC handed to both tools (evo
+     no longer reads the authors' file). Known-fail control: DPVO V2_01 run_00 with evo on the camera reference and
+     slamkit on the body reference must differ by more than 1e-6 m.
+  K1r KITTI 00, stride 2, 10 new runs, seeds 10 to 19 (K1 used 0 to 2, k1_cause.py 3 to 5), written by run_dpvo.py
+     to kitti_00_k1r. DPV-SLAM does not say whether 113.21 m is one run or a median (pdf p. 12), so the conservative
+     case, one run, is tested: 113.21 m inside the 99 % prediction interval of one new run from ours,
+     mean +- t(0.995, n-1) s sqrt(1 + 1/n), and our median within 1.5 times it (chapter 35's factor). Answerability,
+     computed before the runs from the six earlier runs (sd 0.67 m): half-width 3.25 x 0.67 x 1.05 = 2.3 m, so K1r
+     can see a reproduction gap above about 2 % of 113 m and no smaller; the range rule with 10 runs would fail a
+     true single draw 2 / 11 of the time, this one 1 %. Controls, on the same 10 runs: our own median must be inside
+     (must pass) and 1.05 x 113.21 m = 118.9 m must be outside (must fail; 5.7 m > 2.3 m). Smoke: the same 10 seeds
+     on the first 400 images; the controls only, as the paper has no number for that cut.
+  R-V2_01r, R-V2_02r chapter 35's rule (repro.verdict) on the camera's ground truth T_WB T_BC, the reference DPVO's
+     authors used (ledger entry 5). Data: the existing runs, rescored, as the owner's instruction of 2026-12-20 asked
+     (no new EuRoC runs); these are the runs P-R-V2_01 and P-R-V2_02 already scored, so they are not held out.
+     Answerability: if the paper's value is the median of our run distribution, all n runs fall on one side with
+     probability 2 x 0.5^n, 0.002 (n = 10) and 0.06 (n = 5).
 Run: python chapters/31-learned-slam/validate.py [--smoke]
 """
 import importlib.util
@@ -61,6 +94,7 @@ torch.set_default_dtype(torch.float64)
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent
 T0 = time.time()
+LOAD0 = os.getloadavg()                                         # M1 and fps are timing-sensitive
 
 # =============================================================== Part 1: differentiating through Gauss-Newton
 
@@ -129,6 +163,32 @@ fd2 = torch.cat([learned.fd_grad(lambda zz: U2(solve(zz, W)), Z_CLEAN), learned.
 e_pg3 = float((torch.cat(learned.implicit_grad(res, xs0, Z_CLEAN, W, c2, "gn")) - fd2).abs().max() / fd2.abs().max())
 R["pg3_rel"] = f"{e_pg3:.1e}"
 R.check("P-G3 (post hoc) J^T W J at zero residual, U2 = c^T x", e_pg3 < 1e-8, f"relative error {e_pg3:.1e} (< 1e-8)")
+
+# G3r (registered after the owner's ruling of 2026-12-20; docstring): U2 on held-out draws, seeds 32 to 36
+g3r_a, g3r_ctl, g3r_ratio, g3r_bound, g3r_gn_noisy = [], [], [], [], []
+for sd in range(32, 37):
+    g_ = torch.Generator().manual_seed(sd)
+    zn = Z_CLEAN + SIGMA * torch.randn(6, generator=g_)
+    w_ = 0.5 + torch.rand(6, generator=g_)
+    for z_, noisy in ((Z_CLEAN, False), (zn, True)):
+        x_ = solve(z_, w_).detach()
+        fd_ = torch.cat([learned.fd_grad(lambda zz: U2(solve(zz, w_)), z_), learned.fd_grad(lambda ww: U2(solve(z_, ww)), w_)])
+        err = lambda m: float((torch.cat(learned.implicit_grad(res, x_, z_, w_, c2, m)) - fd_).abs().max() / fd_.abs().max())
+        e_gn_, e_ex_ = err("gn"), err("exact")
+        if noisy:
+            g3r_ratio.append(e_gn_ / e_ex_)
+            g3r_gn_noisy.append(e_gn_)
+        else:
+            bound = 10 * torch.finfo(torch.float64).eps * float(U2(x_).abs()) / (1e-6 * float(fd_.abs().max()))
+            g3r_bound.append(bound); g3r_a.append(e_gn_ / bound); g3r_ctl.append(e_ex_ / bound)
+g3r_ok = max(g3r_a) < 1 and max(g3r_ctl) < 1 and min(g3r_ratio) > 100 and min(g3r_gn_noisy) > max(g3r_bound)
+R["g3r_bound"] = f"{max(g3r_bound):.0e}"
+R["g3r_a_max"] = f"{max(a * b for a, b in zip(g3r_a, g3r_bound)):.1e}"
+R["g3r_ratio_min"] = f"{min(g3r_ratio):.0e}"
+R.check("G3r (registered after the owner's ruling of 2026-12-20) J^T W J, U2 = c^T x, seeds 32 to 36", g3r_ok,
+        f"(a) zero residual: largest error / bound {max(g3r_a):.2f} (bound 10 x fd rounding floor, up to "
+        f"{max(g3r_bound):.1e}); known-pass exact H {max(g3r_ctl):.2f}; (b) noisy: J^T W J / exact H at least "
+        f"{min(g3r_ratio):.1e} (> 100); known-fail: noisy J^T W J error at least {min(g3r_gn_noisy):.1e} > bound")
 
 # ---- G4: truncated unrolling from the detached solution (what DPVO trains through) ----
 xd = xs.detach()
@@ -387,6 +447,43 @@ R.check("GT1 authors' ground truth", gt1_missing == 0 and gt1_worst < 1e-9,
 R.check("E1 evo against slamkit", e1_worst < 1e-6 and e1_pairs_ok and f1_n > 0,
         f"largest ATE difference {e1_worst:.1e} m over {sum(len(v) for v in scores.values())} runs; same pairs {e1_pairs_ok}")
 
+
+# E1r (registered after the owner's ruling of 2026-12-20; docstring): both tools get the same reference arrays
+def evo_ate(t_ref, T_ref, t_est, T_est):
+    ref_ = PoseTrajectory3D(poses_se3=list(T_ref), timestamps=t_ref)
+    est_ = PoseTrajectory3D(poses_se3=list(T_est), timestamps=t_est)
+    ra, ea = sync.associate_trajectories(ref_, est_, max_diff=0.01)
+    return main_ape.ape(ra, ea, PoseRelation.translation_part, align=True, correct_scale=True).stats["rmse"], ra.num_poses
+
+
+e1r_diff, e1r_pairs, e1r_n = 0.0, True, {"orb": 0, "dpvo": 0}
+for s in EUROC:
+    t_gt, T_body, _ = datasets.euroc_groundtruth(s)
+    T_cam = T_body @ datasets._yaml_T(datasets.euroc_dir(s) / "cam0" / "sensor.yaml")
+    jobs = [("dpvo", T_cam, x["t"], x["T"]) for x in scores[s]]
+    for d in sorted((EXTRA / "orbslam3_runs" / "si" / s).glob("run_*")):
+        if (d / "f_traj.txt").exists() and json.loads((d / "meta.json").read_text())["exit"] == 0:
+            t, T = repro.read_orbslam3_euroc(d / "f_traj.txt")
+            _, first = np.unique(t, return_index=True)
+            jobs.append(("orb", T_body, t[first], T[first]))       # ORB-SLAM3 SI writes the IMU body
+    for kind, T_ref, t, T in jobs:
+        e_evo, n_evo = evo_ate(t_gt, T_ref, t, T)
+        r_ = repro.score(t_gt, T_ref, t, T, mode="sim3", max_dt=0.01)
+        e1r_diff = max(e1r_diff, abs(e_evo - r_["ate"]))
+        e1r_pairs &= n_evo == r_["pairs"]
+        e1r_n[kind] += 1
+# known-fail control: evo on the camera reference, slamkit on the body reference, DPVO V2_01 run_00
+t_gt, T_body, _ = datasets.euroc_groundtruth(EUROC[0])
+x0 = scores[EUROC[0]][0]
+e1r_ctl = abs(evo_ate(t_gt, T_body @ datasets._yaml_T(datasets.euroc_dir(EUROC[0]) / "cam0" / "sensor.yaml"), x0["t"], x0["T"])[0]
+              - repro.score(t_gt, T_body, x0["t"], x0["T"], mode="sim3", max_dt=0.01)["ate"])
+R["e1r_diff"], R["e1r_ctl_mm"] = f"{e1r_diff:.0e}", f"{1e3 * e1r_ctl:.0f}"
+R["e1r_n_orb"], R["e1r_n_dpvo"] = e1r_n["orb"], e1r_n["dpvo"]
+R.check("E1r (registered after the owner's ruling of 2026-12-20) evo against slamkit on the same reference",
+        e1r_diff < 1e-6 and e1r_pairs and e1r_n["orb"] > 0 and e1r_ctl > 1e-6,
+        f"largest ATE difference {e1r_diff:.1e} m over {e1r_n['orb']} ORB-SLAM3 SI runs (held out, body) and "
+        f"{e1r_n['dpvo']} DPVO runs (camera); same pairs {e1r_pairs}; known-fail control (mixed references) {e1r_ctl:.1e} m")
+
 # floor: a perfect camera trajectory scored against the body ground truth (the lever arm), Sim(3)
 for s in EUROC:
     t_gt, T_gt, _ = datasets.euroc_groundtruth(s)
@@ -433,22 +530,28 @@ for s in EUROC:
             f"ours median {vc['median']:.3f}, range {vc['min']:.3f} to {vc['max']:.3f}" if vc else "no runs")
     R.check(f"R-{s[:5]} against DPVO Table 2", bool(v and v["reproduced"]),
             f"paper {PAPER[s]:.3f} m; ours median {v['median']:.3f}, range {v['min']:.3f} to {v['max']:.3f}" if v else "no runs")
+    if s in ("V2_01_easy", "V2_02_medium"):                    # docstring: rescored runs, not held out
+        R.check(f"R-{s[:5]}r (registered after the owner's ruling of 2026-12-20) against DPVO Table 2, camera ground "
+                "truth", bool(vc and vc["reproduced"]),
+                f"paper {PAPER[s]:.3f} m; ours median {vc['median']:.3f}, range {vc['min']:.3f} to {vc['max']:.3f}, "
+                f"{len(main)} runs" if vc else "no runs")
 
 # ---- KITTI 00 ----
-k_runs, k_ok = [], True
+k_runs, k1r_runs = [], []
 t_k = datasets.kitti_times("00")
 T_k = datasets.kitti_poses("00")
-for d, meta in runs_of("kitti_00"):
-    f1_n += 1
-    stamps = np.loadtxt(RUNS / "kitti_00" / "stamps.txt")
-    ok = meta.get("exit") == 0 and (d / "traj.txt").exists()
-    if ok:
-        t, T = read_dpvo(d)
-        ok = len(t) == len(stamps) and np.isfinite(T).all() and np.allclose(t, stamps, atol=1e-6)
-    if not ok:
-        f1_bad.append(f"kitti_00/{d.name}")
-        continue
-    k_runs.append({"run": d.name, "t": t, "T": T, "fps": meta.get("fps")})
+for kseq, kl in (("kitti_00", k_runs), ("kitti_00_k1r", k1r_runs)):
+    for d, meta in runs_of(kseq):
+        f1_n += 1
+        stamps = np.loadtxt(RUNS / kseq / "stamps.txt")
+        ok = meta.get("exit") == 0 and (d / "traj.txt").exists()
+        if ok:
+            t, T = read_dpvo(d)
+            ok = len(t) == len(stamps) and np.isfinite(T).all() and np.allclose(t, stamps, atol=1e-6)
+        if not ok:
+            f1_bad.append(f"{kseq}/{d.name}")
+            continue
+        kl.append({"run": d.name, "seed": meta["seed"], "t": t, "T": T, "fps": meta.get("fps")})
 R.check("F1 run accounting", f1_n > 0 and not f1_bad, f"{f1_n - len(f1_bad)} of {f1_n} runs complete; bad: {f1_bad}")
 
 
@@ -514,6 +617,39 @@ if k_scores and not SMOKE:
     R.fig(f, "kitti-failure")
 elif k_scores:
     R["smoke_k_median_m"] = f"{np.median([x['ate'] for x in k_scores]):.2f}"
+
+
+def k1r_rule(paper, ates):
+    """K1r (docstring): paper inside the 99 % prediction interval of one new run, and median within 1.5 times."""
+    from scipy import stats
+    a = np.asarray(ates, float)
+    n = len(a)
+    half = stats.t.ppf(0.995, n - 1) * a.std(ddof=1) * np.sqrt(1 + 1 / n)
+    return {"inside": bool(abs(paper - a.mean()) <= half), "close": bool(paper / 1.5 <= np.median(a) <= 1.5 * paper),
+            "mean": a.mean(), "half": half, "median": float(np.median(a))}
+
+
+# K1r (registered after the owner's ruling of 2026-12-20): 10 new runs, seeds 10 to 19
+k1r_ates = [kitti_eval(r["t"], r["T"])["ate"] for r in k1r_runs]
+k1r_seeds = sorted(r["seed"] for r in k1r_runs)
+if len(k1r_ates) >= 2:
+    ctl_pass = k1r_rule(float(np.median(k1r_ates)), k1r_ates)
+    ctl_fail = k1r_rule(1.05 * KITTI_PAPER, k1r_ates)
+    controls_ok = ctl_pass["inside"] and ctl_pass["close"] and not ctl_fail["inside"]
+    v1 = k1r_rule(KITTI_PAPER, k1r_ates)
+    R["k1r_runs_m"] = ", ".join(f"{a:.1f}" for a in k1r_ates)
+    R["k1r_mean_m"], R["k1r_half_m"], R["k1r_median_m"] = f"{v1['mean']:.1f}", f"{v1['half']:.1f}", f"{v1['median']:.1f}"
+    R["k1r_sd_m"] = f"{np.std(k1r_ates, ddof=1):.2f}"
+    R["k1r_n"] = len(k1r_ates)
+    ok_k1r = controls_ok and k1r_seeds == list(range(10, 20)) and (SMOKE or (v1["inside"] and v1["close"]))
+    R.check("K1r (registered after the owner's ruling of 2026-12-20) KITTI 00, 10 new seeds, prediction interval"
+            + (" (smoke: controls only)" if SMOKE else ""), ok_k1r,
+            f"seeds {k1r_seeds}; ours {R.values['k1r_runs_m']} m; mean {v1['mean']:.2f} +- {v1['half']:.2f} (99 % "
+            f"prediction, one run); paper {KITTI_PAPER} inside {v1['inside']}, median within 1.5x {v1['close']}; "
+            f"controls: own median inside {ctl_pass['inside']}, 1.05 x paper outside {not ctl_fail['inside']}")
+else:
+    R.check("K1r (registered after the owner's ruling of 2026-12-20) KITTI 00, 10 new seeds, prediction interval", False,
+            f"{len(k1r_ates)} runs")
 
 # ---- figures and OJS data for EuRoC ----
 orb_si = {}
@@ -584,6 +720,9 @@ for c in R.checks:                                              # outcomes for t
     tag = c["name"].split()[0]
     if not tag.startswith(("R-", "P-R-")):
         R["chk_" + tag.lower().replace("-", "_")] = "pass" if c["pass"] else "FAIL"
+R["load_start"] = ", ".join(f"{x:.1f}" for x in LOAD0)
+R["load_end"] = ", ".join(f"{x:.1f}" for x in os.getloadavg())
+R["dpvo_n"] = len(list(RUNS.glob("*/run_*/meta.json")))
 R["dpvo_min"] = f"{sum(json.loads(p.read_text()).get('wall_s', 0) for p in RUNS.glob('*/run_*/meta.json')) / 60:.0f}"
 R["run_min"] = f"{(time.time() - T0) / 60:.1f}"
 R.write()

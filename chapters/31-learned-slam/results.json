@@ -28,6 +28,11 @@
    "detail": "relative error 6.5e-10 (< 1e-8)"
   },
   {
+   "name": "G3r (registered after the owner's ruling of 2026-12-20) J^T W J, U2 = c^T x, seeds 32 to 36",
+   "pass": true,
+   "detail": "(a) zero residual: largest error / bound 0.07 (bound 10 x fd rounding floor, up to 1.3e-08); known-pass exact H 0.07; (b) noisy: J^T W J / exact H at least 3.8e+07 (> 100); known-fail: noisy J^T W J error at least 2.9e-02 > bound"
+  },
+  {
    "name": "G4 truncated unrolling matches eq-learned-trunc",
    "pass": true,
    "detail": "largest difference 1.3e-15; errors against exact K=1..6: 2.0e-02, 4.0e-04, 8.2e-06, 1.7e-07, 3.4e-09, 6.8e-11"
@@ -68,6 +73,11 @@
    "detail": "largest ATE difference 2.7e-02 m over 22 runs; same pairs True"
   },
   {
+   "name": "E1r (registered after the owner's ruling of 2026-12-20) evo against slamkit on the same reference",
+   "pass": true,
+   "detail": "largest ATE difference 4.2e-16 m over 30 ORB-SLAM3 SI runs (held out, body) and 22 DPVO runs (camera); same pairs True; known-fail control (mixed references) 1.7e-02 m"
+  },
+  {
    "name": "P-R-V2_01 (post hoc) against Table 2, camera ground truth",
    "pass": true,
    "detail": "ours median 0.055, range 0.046 to 0.066"
@@ -78,6 +88,11 @@
    "detail": "paper 0.057 m; ours median 0.074, range 0.069 to 0.080"
   },
   {
+   "name": "R-V2_01r (registered after the owner's ruling of 2026-12-20) against DPVO Table 2, camera ground truth",
+   "pass": true,
+   "detail": "paper 0.057 m; ours median 0.055, range 0.046 to 0.066, 10 runs"
+  },
+  {
    "name": "P-R-V2_02 (post hoc) against Table 2, camera ground truth",
    "pass": true,
    "detail": "ours median 0.050, range 0.046 to 0.079"
@@ -86,6 +101,11 @@
    "name": "R-V2_02 against DPVO Table 2",
    "pass": false,
    "detail": "paper 0.049 m; ours median 0.065, range 0.058 to 0.096"
+  },
+  {
+   "name": "R-V2_02r (registered after the owner's ruling of 2026-12-20) against DPVO Table 2, camera ground truth",
+   "pass": true,
+   "detail": "paper 0.049 m; ours median 0.050, range 0.046 to 0.079, 5 runs"
   },
   {
    "name": "P-R-V2_03 (post hoc) against Table 2, camera ground truth",
@@ -100,7 +120,7 @@
   {
    "name": "F1 run accounting",
    "pass": true,
-   "detail": "25 of 25 runs complete; bad: []"
+   "detail": "35 of 35 runs complete; bad: []"
   },
   {
    "name": "K1 KITTI 00 against DPV-SLAM Table 2",
@@ -111,6 +131,11 @@
    "name": "K2 KITTI rotation drift within 2x monocular ORB-SLAM3",
    "pass": true,
    "detail": "DPVO 0.27 deg/100 m, ORB-SLAM3 mono 0.26; ratio 1.01"
+  },
+  {
+   "name": "K1r (registered after the owner's ruling of 2026-12-20) KITTI 00, 10 new seeds, prediction interval",
+   "pass": true,
+   "detail": "seeds [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; ours 112.0, 114.8, 110.9, 109.8, 112.2, 112.2, 113.6, 113.9, 112.9, 115.0 m; mean 112.73 +- 5.69 (99 % prediction, one run); paper 113.21 inside True, median within 1.5x True; controls: own median inside True, 1.05 x paper outside True"
   }
  ],
  "values": {
@@ -137,6 +162,9 @@
   "g3_rel_clean": "1.0e+00",
   "g3_rel_noisy_pct": "2.0",
   "pg3_rel": "6.5e-10",
+  "g3r_bound": "1e-08",
+  "g3r_a_max": "8.7e-10",
+  "g3r_ratio_min": "4e+07",
   "g4_rho": "0.020",
   "g4_err_k1": "2.0e-02",
   "g4_err_k2": "4.0e-04",
@@ -146,8 +174,8 @@
   "m1_mb_per_iter": "100",
   "m1_mb_k16": "1624",
   "m1_mb_ift": "186",
-  "m1_ms_k16": "450",
-  "m1_ms_ift": "246",
+  "m1_ms_k16": "354",
+  "m1_ms_ift": "235",
   "m1_r2": "0.9996",
   "gpu": "NVIDIA GeForce RTX 4090 Laptop GPU",
   "v201_authors_runs_mm": "50, 53, 57, 62, 70",
@@ -161,6 +189,10 @@
   "v203_paper_mm": "211",
   "pgt1_body_mm": "68.6",
   "pgt1_cam_m": "1.7e-05",
+  "e1r_diff": "4e-16",
+  "e1r_ctl_mm": "17",
+  "e1r_n_orb": 30,
+  "e1r_n_dpvo": 22,
   "v201_lever_floor_mm": "52.2",
   "lever_arm_mm": "68.9",
   "v202_lever_floor_mm": "53.8",
@@ -246,6 +278,12 @@
   "k_orb_scale_range": "0.78 to 3.11",
   "k_orb_n": 3,
   "k_rerr_ratio": "1.01",
+  "k1r_runs_m": "112.0, 114.8, 110.9, 109.8, 112.2, 112.2, 113.6, 113.9, 112.9, 115.0",
+  "k1r_mean_m": "112.7",
+  "k1r_half_m": "5.7",
+  "k1r_median_m": "112.6",
+  "k1r_sd_m": "1.67",
+  "k1r_n": 10,
   "v201_orb_sim3_mm": "24.5",
   "v202_orb_sim3_mm": "13.2",
   "v203_orb_sim3_mm": "37.0",
@@ -254,6 +292,7 @@
   "chk_g2": "pass",
   "chk_g3": "FAIL",
   "chk_p_g3": "pass",
+  "chk_g3r": "pass",
   "chk_g4": "pass",
   "chk_m1": "pass",
   "chk_s1": "pass",
@@ -262,10 +301,15 @@
   "chk_p_e1": "pass",
   "chk_gt1": "FAIL",
   "chk_e1": "FAIL",
+  "chk_e1r": "pass",
   "chk_f1": "pass",
   "chk_k1": "FAIL",
   "chk_k2": "pass",
-  "dpvo_min": "28",
-  "run_min": "0.9"
+  "chk_k1r": "pass",
+  "load_start": "49.6, 51.2, 47.6",
+  "load_end": "52.4, 51.9, 48.0",
+  "dpvo_n": 35,
+  "dpvo_min": "56",
+  "run_min": "0.8"
  }
 }

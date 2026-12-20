@@ -8,11 +8,17 @@ description: "Moving people in RGB-D odometry: the failure measured, motion-cons
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status: {{< var ch29.status >}}. Most failures are of the instrument, not of the method: a depth statistic with its
-floor at its bound (D2), a median that cannot see an episode (F2), a recall bound the label cannot reach (P1), two
-definitions of RPE (E1), and two sessions whose references are offset by about a degree (X1). One changes how the
-chapter's comparisons read: the RANSAC seeds gave identical runs, so the pre-registered answerability floor rested on a
-spread of zero (@sec-dyn-seeds). Each cause was found by a further test and is in `ledger.md`.
+Status: {{< var ch29.status >}}. On 20 December 2026 the course owner ruled on the failed checks. D2, a depth
+statistic with its floor at its bound, was retired; its replacement D2r, a z-buffer depth difference on 40 new frame
+pairs against a bound derived for each pair, passed. F2, a median that cannot see an episode, was retired; its
+replacement F2r, the 90th percentile on two runs started one and two frames late, failed, because in those runs the
+person never won the consensus and there was no episode to see. E1 (TUM's script and its paper define RPE
+differently) and X1 (the two recordings' ground truths are offset by about a degree) are findings about the
+references. Still open: P1, a recall bound the label cannot reach; X2, differencing that invents change on surfaces;
+and A1b, R1b, M1b, which say that with three start frames per method the floor on walking_xyz is
+{{< var ch29.floorb_mc_walking_xyz_cm >}} cm against an effect of about 7 cm, so whether either rejection lowers the
+error cannot be answered with these data (@sec-dyn-seeds). Each cause was found by a further test and is in
+`ledger.md`.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -118,7 +124,9 @@ RPE of windows with at least 20 % person and windows with under 5 % and expected
 {{< var ch29.f2_hi_cm >}} against {{< var ch29.f2_lo_cm >}} cm and failed, because a median of windows is blind to an
 episode that covers a tenth of them. The 90th percentiles of the same two groups are {{< var ch29.f2_p90_hi_cm >}} and
 {{< var ch29.f2_p90_lo_cm >}} cm. A person in view does not make the odometry worse on average; a person who wins
-the vote does, for as long as they win it.
+the vote does, for as long as they win it. Whether they win is itself chance: the same run started one or two frames
+later never lost the vote, and its 90th percentiles of the two groups differ by a factor of
+{{< var ch29.f2r_ratio_s1 >}} and {{< var ch29.f2r_ratio_s2 >}} (F2r, below).
 
 ## Testing a point against the ego-motion {#sec-dyn-mc}
 
@@ -409,7 +417,7 @@ outcomes per submap, persistent, absent and unobserved, and lets an unobserved s
 The lab's two sessions are sitting_static and walking_static, the same office on the same day, each placed by its own
 ground truth with person pixels left out, every tenth frame, 5 cm voxels. Two checks came first, and both failed.
 
-X1 asked whether the two recordings share the motion-capture frame. Open3D's point-to-plane ICP moved the second session
+X1 asked whether the two recordings share the motion-capture frame, and the answer is a finding about the dataset. Open3D's point-to-plane ICP moved the second session
 by {{< var ch29.x1_dt_cm >}} cm and {{< var ch29.x1_drot_deg >}}° to fit the first; the same ICP between the two
 halves of sitting_static moves one by {{< var ch29.x1h_dt_cm >}} cm and {{< var ch29.x1h_drot_deg >}}°. The sessions are offset, and at 2 m a
 degree moves a surface by 3.5 cm, most of a voxel. The Handbook's advice is to register sessions before comparing them
@@ -475,7 +483,12 @@ Starting the static run on walking_xyz one or two frames later moves its ATE ove
 
 F2 expected the median error to double when people cover the image, and it did not move. @fig-dyn-pull showed why: the
 error is one episode. Before concluding that an effect is absent, plot the quantity over time and look at its tail; a
-median is the right summary only when the effect is spread over the samples.
+median is the right summary only when the effect is spread over the samples. The replacement F2r took the 90th
+percentile and ran it on the two start-frame runs nobody had scored by window. It failed: ratios of
+{{< var ch29.f2r_ratio_s1 >}} and {{< var ch29.f2r_ratio_s2 >}}, against {{< var ch29.f2r_ratio_s0 >}} on the run the
+diagnosis used. Those two runs end near 2 cm of ATE instead of {{< var ch29.ats_static_walking_static_max_cm >}} cm, so
+no person took the consensus and there was nothing for the tail to find. A statistic chosen after seeing one episode
+needs a second episode to confirm it, and a run one frame late is not guaranteed to contain one.
 
 ### A label that is not the quantity
 
@@ -488,8 +501,10 @@ gap, showed the recall rising with the person's image motion (@tbl-dyn-gap). The
 slamkit's ATE equals TUM's `evaluate_ate.py` on every sequence, and its RPE differs from `evaluate_rpe.py` by up to
 {{< var ch29.e1_rpe_diff_max_pct >}} %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the
 paper defines the error as $(Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})$ [@sturm2012benchmark, pdf p. 6], while the
-script composes the inverse the other way round, which expresses the translation error in the other frame. They agree
-when the rotation error is small; walking_halfsphere rotates fastest. Quote which definition a number used.
+script builds it from the backward motions, $(P_{i+\Delta}^{-1}P_i)^{-1}(Q_{i+\Delta}^{-1}Q_i)$, whose translation
+differs from the paper's by the rotation error acting on the step. They agree when the rotation error is small;
+walking_halfsphere rotates fastest. The owner ruled E1 a finding about the script. Quote which definition a number
+used.
 
 ### A reference that disagrees with itself
 
@@ -497,7 +512,14 @@ D2 placed background depth from frames one second apart with the ground-truth po
 {{< var ch29.d2_walking_static_mm >}} mm on walking_static. A z-buffer comparison, only where both frames saw
 background, brought the worst to {{< var ch29.d2b_worst_mm >}} mm (D2b), and shifting the ground truth by the 20 ms
 depth delay lowered the worst pairs during fast rotation (`ledger.md`). The data were consistent; the statistic compared content that only
-one frame saw. Between sessions (X1), the reference itself is offset by a degree. When a reference fails a check,
+one frame saw. D2r, registered after the owner retired D2, scored 40 pairs no diagnostic had touched, each against its
+own bound: the depth noise of two readings, plus how far each camera moves during the 20 ms delay at each point's
+range, plus 5 mm for the motion capture. The medians reached {{< var ch29.d2r_med_max_mm >}} mm against bounds of
+{{< var ch29.d2r_bound_min_mm >}} to {{< var ch29.d2r_bound_max_mm >}} mm, worst ratio {{< var ch29.d2r_worst_ratio >}};
+the same pose pushed three bounds along the optical axis failed every pair, as it must. In the smoke run two pairs in
+the first 200 frames, during fast rotation, exceeded their bounds by up to 20 %, which a -20 ms shift of the ground
+truth removed: a time offset is part of the reference's error, so put it in the bound. Between sessions (X1), the
+reference itself is offset by a degree. When a reference fails a check,
 compare it with itself on two halves of one recording before blaming either recording.
 
 ## Lab
@@ -517,17 +539,20 @@ lab takes about {{< var ch29.runtime_s >}} s on 14 processes; the odometry runs 
 {{< var ch29.runtime_per_frame_ms >}} ms a frame. TUM's `associate.py`, `evaluate_ate.py` and `evaluate_rpe.py`, ported
 to Python 3 by changing only print statements and `.keys()` calls, are the independent scorer.
 
-Checks, written before the first run unless marked post hoc:
+Checks, written before the first run unless marked post hoc; D2r and F2r were registered after the owner's ruling of
+20 December 2026 and before their first run:
 
 | Check | What is compared | Independent answer | Threshold | Outcome |
 |---|---|---|---|---|
 | D1 | frame pairs of the reader | TUM `associate.py` | identical | pass |
-| D2 | background depth 1 s apart, placed by ground truth | the motion capture | median NN distance ≤ 2 cm | fail (statistic's floor) |
+| D2 | background depth 1 s apart, placed by ground truth | the motion capture | median NN distance ≤ 2 cm | fail (statistic's floor), retired, replaced by D2r |
 | D2b (post hoc) | the same, where both frames saw background | the motion capture | ≤ 5 cm | pass |
-| E1 | ATE and RPE of slamkit | TUM `evaluate_ate.py`, `evaluate_rpe.py` | 0.5 mm, 2 % | fail (RPE definition) |
+| D2r | D2b's statistic on 40 held-out pairs | depth noise, 20 ms delay, motion capture | the bound derived per pair | pass |
+| E1 | ATE and RPE of slamkit | TUM `evaluate_ate.py`, `evaluate_rpe.py` | 0.5 mm, 2 % | fail, finding (RPE definition) |
 | O1 | ORB-SLAM3 RGB-D, 3 runs | ORB-SLAM2 0.090 to 0.459 m [@bescos2018dynaslam, pdf p. 6] | > 5 cm walking, < 3 cm sitting | pass |
 | F1 | static method, walking_xyz against sitting_static | | ≥ 5 cm and ≥ 3 × | pass |
-| F2 | 30-frame RPE with ≥ 20 % person against < 5 % | | median ≥ 2 × | fail (episode) |
+| F2 | 30-frame RPE with ≥ 20 % person against < 5 % | | median ≥ 2 × | fail (episode), retired, replaced by F2r |
+| F2r | the same, runs started 1 and 2 frames late | coverage shifted by half the run | 90th percentile ≥ 2 × | fail (no episode in these runs) |
 | A1 | floor on walking_xyz | 1.96 mm motion-capture std [@sturm2012benchmark, pdf p. 5] | < half the static ATE | pass, void (@sec-dyn-seeds) |
 | R1, M1 | ATE lower than static on 2 of 3 walking | | beyond the floor | pass, void |
 | R2, M2 | ATE not higher on sitting_static | | beyond the floor | pass, void |
@@ -535,7 +560,7 @@ Checks, written before the first run unless marked post hoc:
 | R1b, M1b (post hoc) | R1 and R2, M1 and M2 with the start-frame floor | | as R1, R2 | fail: all unresolved |
 | P1 | flags against the person label | the DeepLab mask | precision ≥ 2 × base, recall ≥ 0.2 | fail (label, @tbl-dyn-gap) |
 | C1 | background flags on sitting_static | the chi-square tail α = 1 % | 0.2 α to 5 α | pass |
-| X1 | ICP between the two sessions | the shared motion capture | < 2 cm, < 1° | fail (offset) |
+| X1 | ICP between the two sessions | the shared motion capture | < 2 cm, < 1° | fail, finding (offset) |
 | X2 | an unchanged scene differenced | no change | ≤ 1 % of persistent | fail (one beam) |
 | N1, W1 | NaN, warnings | | none | pass |
 

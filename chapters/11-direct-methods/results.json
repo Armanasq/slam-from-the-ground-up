@@ -28,6 +28,11 @@
    "detail": "relative step difference 0.25 px: 0.027, 0.5 px: 0.038, 1 px: 0.066, 2 px: 0.126, 4 px: 0.242"
   },
   {
+   "name": "L3r (registered after the owner's ruling of 2026-12-20) FA and IC step difference grows with eps above its floor, held-out band-limited templates",
+   "pass": true,
+   "detail": "slope 1 to 4 px: band-limited 1.03, known pass (analytic) 0.66, known fail (sharp) 0.37; band-limited rel 0.25 px: 0.036, 0.5 px: 0.056, 1 px: 0.109, 2 px: 0.208, 4 px: 0.452"
+  },
+  {
    "name": "L5 FA and IC converge equally often",
    "pass": true,
    "detail": "largest difference 0.062"
@@ -40,7 +45,7 @@
   {
    "name": "L4 IC cheaper per iteration than FA",
    "pass": true,
-   "detail": "FA 3.02 ms, IC 1.20 ms per iteration (2.5 times)"
+   "detail": "FA 3.70 ms, IC 1.15 ms per iteration (3.2 times)"
   },
   {
    "name": "S2 left-to-right alignment recovers the baseline",
@@ -86,6 +91,16 @@
    "name": "X2b (post hoc) low contrast, pyramid from level 2",
    "pass": false,
    "detail": "direct 0.95, features 1.00"
+  },
+  {
+   "name": "X2r (registered after the owner's ruling of 2026-12-20) low contrast, pyramid from level 4: direct not worse than features, paired McNemar on 200 held-out pairs",
+   "pass": false,
+   "detail": "direct 0.925, features 0.965; discordant 10 (features only) and 2 (direct only), p = 0.019, MDE 0.043; controls: one level 0.130 p = 5.3e-51, self p = 1"
+  },
+  {
+   "name": "X2br (registered after the owner's ruling of 2026-12-20) low contrast, pyramid from level 2: direct not worse than features, paired McNemar on 200 held-out pairs",
+   "pass": false,
+   "detail": "direct 0.835, features 0.965; discordant 27 (features only) and 1 (direct only), p = 0.000, MDE 0.065; controls: one level 0.130 p = 5.3e-51, self p = 1"
   },
   {
    "name": "E1 (prediction) the brightness model rescues exposure pairs",
@@ -137,6 +152,15 @@
   "l3_rel_4p0": "0.248",
   "l3b_rel_4p0": "0.242",
   "l3_slope": "0.20",
+  "l3r_slope_bl": "1.03",
+  "l3r_bl_0p25": "0.036",
+  "l3r_bl_4p0": "0.452",
+  "l3r_slope_sharp": "0.37",
+  "l3r_sharp_0p25": "0.171",
+  "l3r_sharp_4p0": "0.339",
+  "l3r_slope_smooth": "0.66",
+  "l3r_smooth_0p25": "0.026",
+  "l3r_smooth_4p0": "0.072",
   "b1_r50_flat": "13.3",
   "b1_r50_pyr": "inf",
   "b1_r50_fa": "14.0",
@@ -148,9 +172,9 @@
   "b1_ic0_at16": "39",
   "b1_ic3_at4": "100",
   "b1_ic3_at16": "99",
-  "l4_fa_ms": "3.02",
-  "l4_ic_ms": "1.20",
-  "l4_ratio": "2.5",
+  "l4_fa_ms": "3.70",
+  "l4_ic_ms": "1.15",
+  "l4_ratio": "3.2",
   "s2_mm": "3.6",
   "s2_deg": "0.021",
   "s3_mm": "4.9",
@@ -163,8 +187,8 @@
   "s4_ic_gt_deg": "0.031",
   "s4_fc_gt_mm": "14.5",
   "s4_fc_gt_deg": "0.030",
-  "s4_ms_ic": "5.0",
-  "s4_ms_fc": "11.8",
+  "s4_ms_ic": "5.1",
+  "s4_ms_fc": "13.0",
   "n_pts_med": 1112,
   "s5_a": "0.0058",
   "s5_b": "0.31",
@@ -256,6 +280,23 @@
   "x_con0p25_feat": "100",
   "x_con0p12_dir": "95",
   "x_con0p12_feat": "100",
+  "x2r_mde_plan_005": "0.039",
+  "x2r_mde_plan_015": "0.068",
+  "x2r_dir": "92.5",
+  "x2r_p": "0.02",
+  "x2r_b": 10,
+  "x2r_c": 2,
+  "x2r_mde": "0.043",
+  "x2br_dir": "83.5",
+  "x2br_p": "0.00",
+  "x2br_b": 27,
+  "x2br_c": 1,
+  "x2br_mde": "0.065",
+  "x2r_feat": "96.5",
+  "x2r_flat": "13.0",
+  "x2r_p_ctl": "5.3e-51",
+  "x2r_n": 200,
+  "x2r_load": "71.5, 46.6, 25.6",
   "e_x_on": "98",
   "e_x_off": "76",
   "e_x_feat": "94",
@@ -273,22 +314,22 @@
   "k_dir_rpe_deg": "0.035",
   "k_dir_terr": "1.24",
   "k_dir_rerr": "1.30",
-  "k_dir_ms": "457",
+  "k_dir_ms": "733",
   "k_dir_nob_rpe_mm": "14.0",
   "k_dir_nob_rpe_deg": "0.036",
   "k_dir_nob_terr": "1.27",
   "k_dir_nob_rerr": "1.32",
-  "k_dir_nob_ms": "462",
+  "k_dir_nob_ms": "747",
   "k_feat_f2f_rpe_mm": "19.7",
   "k_feat_f2f_rpe_deg": "0.051",
   "k_feat_f2f_terr": "1.05",
   "k_feat_f2f_rerr": "1.56",
-  "k_feat_f2f_ms": "354",
+  "k_feat_f2f_ms": "321",
   "k_feat_main_rpe_mm": "33.0",
   "k_feat_main_rpe_deg": "0.080",
   "k_feat_main_terr": "1.08",
   "k_feat_main_rerr": "1.03",
-  "k_feat_main_ms": "207",
+  "k_feat_main_ms": "186",
   "h1_dr": "-0.0110",
   "h1_mde_r": "0.0034",
   "h1_dt_mm": "-4.1",
@@ -310,6 +351,6 @@
   "ex_ty": "9.26",
   "ex_tz": "-931.79",
   "ex_rdeg": "0.1578",
-  "run_minutes": "4.1"
+  "run_minutes": "6.3"
  }
 }

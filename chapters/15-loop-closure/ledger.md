@@ -84,3 +84,78 @@ made; hours are wall-clock.
 - Cause: a boundary case of the label rule, not a wrong place
 - Hours: 0.2. Detectable at: the design, since the check counts a 4.0 m loop as false while the label band is known
 - Status: open
+
+## Owner's ruling (2026-12-20): P1, P2, V1, R1, M2 retired and replaced
+
+- Ruling (Arman, 2026-12-20): P1, P2, V1, R1 and M2 retired (`decisions.json`), each replaced by a check with an `r`
+  written in the docstring before its first run. `results.json` keeps every check as measured. The triage was checked
+  against the code before acting: alpha 0.3 against a 10^4-word vocabulary (`voc_eu_W` 10000) and the 4 m label in
+  the P1 count; slamkit's `ransac_essential` (eight-point, both epipolar distances <= 1 px) against
+  `cv2.findEssentialMat` (five-point, Sampson distance); R1's six near frames and map points accepted down to 1 px
+  disparity (`stereo_points`, disp > 1, about 390 m); M2's loop at 4.0 m. No disagreement with the triage.
+- Held-out data, declared in the docstring: only KITTI 00 is on disk, so the replacements run on frames of it that no
+  earlier check had used: the 2 Hz detector on offsets 1 to 4 (P1r, P2r, V1r), ten new losses (R1r), keyframes 5, 15,
+  25, ... (M2r). The detector frames are 0.1 to 0.4 s from the old ones, which is a weaker test than another sequence.
+- D_F, the distance beyond which a verified loop counts as false: min(max(6 m, reach), 10 m), reach measured in the
+  run. Full run: slamkit's verifier accepts one-street pairs in 0.98 of cases at 2 m, 0.60 at 10 m, 0.52 at 12 m,
+  0.45 at 14 m, so reach = 12 m and D_F = 10 m (the cap of the owner's ruling).
+- Smoke (frames 0 to 1699, load 28 at the start): P1r PASS (alpha_cal 1.20; 0 of 17 beyond 10 m), P2r PASS (0.270 of
+  63 against 0.312 of 16, bound 0.246), V1r PASS (slamkit-only 1, OpenCV-only 0), M2r PASS (1 loop, 1.4 m), R1r FAIL
+  (18 of 43 within bound, 21 relocalised). Test of the R1r smoke failure (scratch r1r_probe.py, PnP of each near lost
+  frame against the last keyframe directly, no retrieval): at loss 1400 the matches fall from 314 to 20 to 36 by the
+  sixth frame and RANSAC finds no consensus; at loss 800 the inliers fall below 30 after five frames; at loss 400
+  direct PnP keeps 79 or more inliers, so the failures there are the retrieval. Cause: coverage of the relocaliser,
+  the limit R1's ledger entry found, not the bound. The full run went ahead with R1r unchanged.
+- Full run (load averages 31 to 52 at start and end, 29.9 min; rerun with V1rb at load 12 to 4, 15.6 min, every other check and value identical):
+  - P1r PASS: alpha_cal 1.23 (99th percentile of eta over 706 phase-0 queries with no frame within 10 m; their median
+    0.88). On offsets 1 to 4, 0 of 218 verified loops beyond 10 m, largest 3.4 m. Control at alpha 0.3 on the same
+    frames: 30 of 611 beyond 10 m, so the check can fail
+  - P2r PASS: recall 0.345 of 632 on offsets 1 to 4 against 0.346 of 159 on phase 0, bound 0.083
+  - V1r FAIL: of 4332 held-out candidates beyond 10 m, slamkit alone accepts 33, rescored OpenCV alone 0, McNemar
+    p = 2.3e-10. Controls behaved as designed (another seed 3/1, p = 0.62; OpenCV's Sampson count 0/588, p = 2e-177)
+  - R1r FAIL: 40 of 102 near lost frames within their bound (median bound 0.29 m; sigma_d 1.12 px from 863 points,
+    median disparity residual +0.21 px); 65 relocalised at all; 43 within 0.5 m and 1 deg
+  - M2r FAIL: 27 of 28 inter-session loops within 6 m, one at 46.8 m. Control on M2's keyframes passes
+- V1r cause, found by test (scratch diag15.py lists the 33; v1r_transpose.py): OpenCV's E satisfies x2^T E x1 = 0 and
+  slamkit's `epipolar_distance(F, u1, u2)` takes x1^T F x2 = 0. V1r passed E untransposed, so its rescored counts are
+  near zero on every pair: on the true consecutive pair 1000/1003, 3 inliers untransposed against 113 transposed; on a
+  synthetic pair with a 15 deg rotation, 6 against 200 of 200. The 33 have Sampson counts of 24 to 176 and 15 of them
+  lie 10 to 15 m apart, inside the verifier's own reach. V1r's code did not do what its sentence says: a bug in the
+  check, mine. Neither control exercised the rescoring path; a self-test of the rescorer on a known pair (rule 8) would
+  have caught it before the run. V1r stays open and unchanged. V1rb (post hoc) runs the same test with E transposed and
+  a synthetic self-test first; it does not count for the ruling
+- R1r cause, found by test (diag15.py, every relocalised near frame outside its bound): 18 of 25 were relocalised
+  against a keyframe from an earlier pass (losses 3400 and 3800 lie in the revisit 3276 to 3850; keyframes 2450,
+  2455, 885, 400), with 122 to 444 inliers, bounds of 2 to 7 cm and errors of 0.89 to 1.08 m. That error is the
+  ground truth's 1 to 2 m inconsistency between passes, which the R1r docstring wrongly took as centimetre-level for
+  every keyframe; R1's own design had placed its loss on a single pass for this reason. Correcting the map's disparity
+  by the measured +0.21 px bias moves the errors by at most 0.19 m and does not explain them. 37 near frames were not
+  relocalised (20 at loss 1400, 8 at 3000, 5 at 1800, 4 at 800), the coverage limit found in the smoke. Even without
+  the 18 revisit frames R1r would fail on coverage. Detectable at: the design, by checking each loss against the
+  revisit segments the script prints
+- M2r: one inter-session Scan Context loop 46.8 m from its query was accepted at session A's threshold. Not examined
+  further; GNC-TLS rejection was not part of M2r
+- Warnings: 8 RuntimeWarnings in pool workers (`twoview.py:24` divide by zero in `hartley_T`, `twoview.py:45` invalid
+  value), 4 pairs. Test (scratch warn15b.py, warnings as errors on the reach pairs): pairs 385/421 and 1122/1132,
+  where 43 and 38 matches go to 29 and 28 distinct keypoints of image 2, so a sample of eight can repeat one point,
+  its mean distance from the centroid is 0, and that sample's E is NaN; NaN is never an inlier
+  (`ransac_essential`'s comment), so the sample is skipped. No effect on a result. The `warnings` value counts only
+  the main process and reads 0: it under-reports warnings raised inside `pmap` workers
+- Status: P1r, P2r pass; V1r, R1r, M2r open
+
+### V1rb (post hoc): V1r with OpenCV's E transposed
+
+- Added 2026-12-20 after V1r's full run, labelled post hoc; it does not replace V1r and does not count for the ruling.
+  Same pairs, same McNemar test, OpenCV's E transposed into slamkit's convention, after a synthetic self-test of the
+  rescorer (15 deg rotation, 200 matches: 200 inliers transposed, 6 untransposed)
+- Smoke: FAIL, slamkit-only 0, OpenCV-only 17, p = 1.5e-5. Test (scratch diag15b.py, the 17 pairs listed with their
+  distance and slamkit's RANSAC rerun with 200000 samples instead of 2000): all 17 lie 12.7 to 280 m apart, so they are
+  false by D_F; with a hundred times the samples slamkit reaches 12 inliers on 6 of them (its 2000-sample budget for
+  an eight-point sample misses a consensus of 12 in about 35 matches) and stays below 12 on 11 (OpenCV's five-point E
+  reaches 12 to 14 under the same metric where no eight-point sample does). Cause: the minimal solver and the sample
+  budget, not the inlier metric. The full run went ahead
+- Full run (load 12 at start, 4 at end; all other checks identical to the first full run): FAIL. Of 4332 held-out
+  candidates beyond 10 m, OpenCV alone accepts 29 and slamkit alone 2, p = 4.6e-7; precision 0.949 (slamkit) against
+  0.911 (OpenCV); 99.4 % of all 4949 held-out candidates decided alike. Reading: under one inlier test the two
+  verifiers agree on almost every decision and OpenCV's five-point RANSAC accepts more unrelated places; this is a
+  property of the reference solver, which the owner may rule on. Open

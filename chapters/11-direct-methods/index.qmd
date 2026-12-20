@@ -8,11 +8,13 @@ description: "Photometric alignment, pyramids and the exposure change that break
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch11.status >}}. See the lab section and `ledger.md`. L3 failed on sharp templates,
-where the difference between OpenCV's cubic resampling and the course's bilinear sampling sets a floor under the
-quantity it measures; on the same templates blurred by 2 px it passes (L3b, post hoc). X2 and X2b failed by one image
-pair in 20: at the lowest contrast the direct alignment settles in a wrong minimum at a coarse pyramid level once,
-where the feature pipeline does not. A semi-direct odometry in the manner of SVO was written for this chapter,
+Checks: {{< var ch11.status >}}. See the lab section and `ledger.md`. On 20 December 2026 the course owner retired
+L3, X2 and X2b. L3 failed on sharp templates, where the difference between OpenCV's cubic resampling and the course's
+bilinear sampling sets a floor under the quantity it measures; its replacement L3r tests how that quantity grows with
+the start's offset on new band-limited templates, and passes. X2 and X2b failed by one image pair in 20, too few pairs
+to decide anything. Their replacements X2r and X2br, a paired test on 200 new pairs, fail: at contrast 0.12 features
+were right on {{< var ch11.x2r_feat >}} % of pairs and the direct alignment on {{< var ch11.x2r_dir >}} %, a
+difference the test resolves. Both stay open. A semi-direct odometry in the manner of SVO was written for this chapter,
 diverged on KITTI, and was cut; its cause was not found. No threshold was changed to make a check pass.
 :::
 
@@ -208,7 +210,9 @@ bilinearly, so even at the true warp the residual is not zero and $\nabla I$ at 
 $\nabla T$ by the interpolation error. On sharp texture that error does not shrink with the step. Blurring the
 templates by 2 px removes the fine texture, and the ratio then falls from {{< var ch11.l3b_rel_4p0 >}} at 4 px to
 {{< var ch11.l3b_rel_1p0 >}} at 1 px and {{< var ch11.l3b_rel_0p25 >}} at 0.25 px, close to halving with each
-halving of the distance until a floor of its own (L3b, post hoc).
+halving of the distance until a floor of its own (L3b, post hoc). L3r repeats that on 20 templates the lab had never
+used: from 1 to 4 px the ratio grows as the distance to the power {{< var ch11.l3r_slope_bl >}}, against
+{{< var ch11.l3r_slope_sharp >}} on the same templates unblurred, where the floor dominates.
 
 Both forms reach the known warp. Started at the identity warp, whose corners lie about 3 px from the truth, with one
 pyramid level, the median corner error is
@@ -545,11 +549,13 @@ pipeline on {{< var ch11.x_blur5_feat >}} %. SVO names motion blur among the con
 hold up better [@forster2014svo, p. 1].
 
 Low contrast. Cutting the tracked image's contrast to 0.12 and adding noise of 2 grey levels leaves the direct
-alignment at {{< var ch11.x_con0p12_dir >}} % and features at {{< var ch11.x_con0p12_feat >}} %, so the prediction
-that direct does at least as well fails, by one pair in 20 (X2). Starting the pyramid two levels lower does not help
-(X2b): on that pair a coarse level settles in a wrong minimum, and on another pair the same happens at the lower start,
-so there is no single starting level that rescues both. With 20 pairs a difference of one pair is within the
-resolution of the experiment, and the honest reading is that neither method wins at this contrast.
+alignment at {{< var ch11.x_con0p12_dir >}} % and features at {{< var ch11.x_con0p12_feat >}} % on the 20 pairs, a
+difference of one pair, which 20 pairs cannot resolve (X2, retired). On 200 other pairs, with both methods scored on
+the same degraded image, features were right on {{< var ch11.x2r_feat >}} % and the direct alignment on
+{{< var ch11.x2r_dir >}} %: {{< var ch11.x2r_b >}} pairs only features got right against {{< var ch11.x2r_c >}} only
+the direct alignment got right, and an exact McNemar test gives p = {{< var ch11.x2r_p >}} (X2r). Starting the pyramid
+two levels lower makes it worse, {{< var ch11.x2br_dir >}} % (X2br). Gao's prediction does not hold for this
+implementation at this contrast.
 
 ![Success rate of the direct alignment and of chapter 10's feature pipeline on 20 KITTI pairs: against the frame gap
 (left; direct with and without a pyramid), the blur of the tracked image (middle) and its contrast with 2 grey levels
@@ -644,6 +650,15 @@ margin, so a one-pair difference decides them. The ledger records that as a pena
 pre-registration before the first run. Compute what the sample can resolve before writing a threshold; a difference
 below it is a tie, whichever way it falls.
 
+The replacement did the computation first. For two methods scored on the same pairs, only the pairs where they
+disagree carry information. If a fraction $\psi$ of $n$ pairs disagree, a one-sided test at 5 % detects a deficit
+$\delta$ with 80 % power when $n\delta^2 = (1.645\sqrt{\psi} + 0.842\sqrt{\psi - \delta^2})^2$. X2 disagreed on
+one pair in 20, $\psi = 0.05$, and at $n = 200$ that gives $\delta = {{< var ch11.x2r_mde_plan_005 >}}$, or
+{{< var ch11.x2r_mde_plan_015 >}} if $\psi$ were three times larger. The run disagreed on {{< var ch11.x2r_b >}} plus
+{{< var ch11.x2r_c >}} pairs, the test resolves {{< var ch11.x2r_mde >}}, and features won. Before trusting a loss,
+look at the pairs that decide it: here the direct alignment's failures were 0.2 to 1 m off, not near the 0.1 m bound,
+and three of its ten failures happened at full contrast too (`ledger.md`).
+
 ### The reader's lab agrees with a wrong function
 
 `exercise.py --reference` printed "all agree", and so did a wrong `ic_update` that composes with $W(-\Delta\mathbf{p})$
@@ -670,13 +685,16 @@ exact answer.
 aligns {{< var ch11.n_templates >}} templates (10 from KITTI 00 frame 1000, 10 from EuRoC V2_02 frame 500) to copies
 warped by a known affine warp, measures the two step forms, the basin with and without a pyramid, and writes the cost
 surfaces shown in @sec-direct-pyramid. Part S aligns 20 KITTI 00 pairs (frames 1000 to 1285, every 15th) on SE(3) and
-runs the gain, gap, blur and contrast experiments. Part E aligns the EuRoC V2_02 exposure and control pairs. Part K runs
+runs the gain, gap, blur and contrast experiments; the
+replacement checks add 20 templates (KITTI 00 frame 1250, EuRoC V2_01 frame 1000, and an analytic image) and 200
+contrast pairs (KITTI 00 frames 1300 to 3290, every 10th). Part E aligns the EuRoC V2_02 exposure and control pairs. Part K runs
 the four odometries of @tbl-direct-kitti. The smoke run (`--smoke`) uses the same templates and pairs and 100 frames of
 odometry.
 
 ### Checks
 
-The checks were written in `validate.py` before its first run, with the thresholds below. Checks marked
+The checks were written in `validate.py` before its first run, with the thresholds below; L3r, X2r and X2br on 20
+December 2026, after the owner retired L3, X2 and X2b and before their first run. Checks marked
 (prediction) test a claim of a cited source; the source is named in the script.
 
 | check | what is compared | independent answer | threshold | outcome |
@@ -684,8 +702,9 @@ The checks were written in `validate.py` before its first run, with the threshol
 | L1 | FA and IC from the identity warp, 20 templates | the known warp | median 0.05 px, largest 0.2 px | pass: {{< var ch11.l1_fa_med >}}, {{< var ch11.l1_ic_med >}} px |
 | L2 | OpenCV `findTransformECC`, prefilter off | the known warp; IC | 0.05 px | pass: {{< var ch11.l1_ecc_med >}} px, {{< var ch11.l2_ecc_ic >}} px from IC |
 | L2b (post hoc) | ECC without its prefilter | the known warp; IC | 0.05 px | pass: {{< var ch11.l1_ecc1_med >}} px, {{< var ch11.l2b_ecc_ic >}} px from IC |
-| L3 | relative FA-IC step difference | first-order equivalence | below 0.1 up to 1 px | fail: {{< var ch11.l3_rel_0p25 >}} at 0.25 px |
+| L3 | relative FA-IC step difference | first-order equivalence | below 0.1 up to 1 px | fail, retired, replaced by L3r: {{< var ch11.l3_rel_0p25 >}} at 0.25 px |
 | L3b (post hoc) | the same, templates blurred by 2 px | first-order equivalence | below 0.1 up to 1 px | pass: {{< var ch11.l3b_rel_1p0 >}} at 1 px |
+| L3r | the ratio's growth from 1 to 4 px, 20 new templates blurred by 2 px; analytic and unblurred controls | rel = a + b eps | slope at least 0.5; controls above and below | pass: {{< var ch11.l3r_slope_bl >}}; controls {{< var ch11.l3r_slope_smooth >}}, {{< var ch11.l3r_slope_sharp >}} |
 | L4 | time per iteration | Baker and Matthews' Table 5 | IC at least 1.5 times faster | pass: {{< var ch11.l4_ratio >}} times |
 | L5 | FA and IC success rates, one level | Baker and Matthews sec. 3.4.3 | within 0.1 | pass: {{< var ch11.l5_maxdiff >}} |
 | B1 | offset of 50 % success, IC | a level-3 pixel is 8 level-0 pixels | 4 times wider with levels 0 to 3 | pass: {{< var ch11.b1_r50_flat >}} px against more than 32 px |
@@ -696,8 +715,10 @@ The checks were written in `validate.py` before its first run, with the threshol
 | S6 | the same without $(a, b)$ | S5's pose change | 10 times larger | pass: {{< var ch11.s6_mm >}} mm |
 | G1 (prediction) | success against frame gap | ground truth | pyramid at least one level; features ahead at gap 10 | pass |
 | X1 (prediction) | success with a 5 px blur | ground truth | direct at least features | pass: {{< var ch11.x_blur5_dir >}} against {{< var ch11.x_blur5_feat >}} % |
-| X2 (prediction) | success at contrast 0.12 | ground truth | direct at least features | fail: {{< var ch11.x_con0p12_dir >}} against {{< var ch11.x_con0p12_feat >}} % |
-| X2b (post hoc) | X2 with the pyramid from level 2 | ground truth | the same | fail: {{< var ch11.x_con0p12_dir_l2 >}} % |
+| X2 (prediction) | success at contrast 0.12 | ground truth | direct at least features | fail, retired, replaced by X2r: {{< var ch11.x_con0p12_dir >}} against {{< var ch11.x_con0p12_feat >}} % |
+| X2b (post hoc) | X2 with the pyramid from level 2 | ground truth | the same | fail, retired, replaced by X2br: {{< var ch11.x_con0p12_dir_l2 >}} % |
+| X2r | X2 on 200 new pairs, paired | ground truth | McNemar p at least 0.05, MDE at most 0.1 | fail: {{< var ch11.x2r_dir >}} against {{< var ch11.x2r_feat >}} %, p = {{< var ch11.x2r_p >}} |
+| X2br | the same, pyramid from level 2 | ground truth | the same | fail: {{< var ch11.x2br_dir >}} %, p = {{< var ch11.x2br_p >}} |
 | E1 (prediction) | EuRoC exposure pairs, with and without $(a, b)$ | Vicon | 0.2 better; controls within 0.1 | pass: {{< var ch11.e_x_on >}} against {{< var ch11.e_x_off >}} % |
 | E2 (prediction) | features on the exposure pairs | Vicon | 80 % | pass: {{< var ch11.e_x_feat >}} % |
 | K1 | direct odometry, one-frame RPE | ground truth | 5 cm, 0.1° | pass: {{< var ch11.k_dir_rpe_mm >}} mm, {{< var ch11.k_dir_rpe_deg >}}° |
@@ -708,9 +729,10 @@ The checks were written in `validate.py` before its first run, with the threshol
 the cause; the parent's threshold was not changed. {#tbl-direct-checks}
 
 L2 failed first because the harness ran ECC with its default prefilter, which smooths the cropped template
-differently from the image; with the prefilter off it passes on its unchanged threshold. L3 is a failure of the
-instrument, whose known answer was less clean than the check assumed; X2 is a prediction that one pair in 20
-decided. @sec-direct-disagree gives the test behind each.
+differently from the image; with the prefilter off it passes on its unchanged threshold. L3 was a failure of the
+instrument, whose known answer was less clean than the check assumed; X2 was a prediction that one pair in 20
+decided. Their replacements answer both: the step difference grows with the offset as the derivation says (L3r), and
+on 200 pairs the direct alignment loses at low contrast (X2r, X2br, open). @sec-direct-disagree gives the test behind each.
 
 ### Your turn: `exercise.py`
 

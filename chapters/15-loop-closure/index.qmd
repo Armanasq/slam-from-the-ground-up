@@ -7,10 +7,17 @@ description: "Bag of words, Scan Context, geometric verification and merging two
 
 ::: {.callout-warning appearance="simple"}
 Checks: {{< var ch15.status >}}. See the lab section (@sec-place-lab) and `ledger.md`; each failure has a test that
-found its cause. P1, P2 and V1 fail because two numbers taken from papers, DBoW2's
+found its cause. P1, P2 and V1 failed because two numbers taken from papers, DBoW2's
 score threshold of 0.3 and its rule of 12 inliers, mean something else with a different vocabulary and a different
-minimal solver. R1 fails because after a few metres of forward motion only distant points still match the keyframe
-behind the camera. The failed checks stay failed until the course owner decides on them.
+inlier metric. R1 failed because after a few metres of forward motion only distant points still match the keyframe
+behind the camera, and M2 because its one false loop lay at 4.0 m, inside the label's own uncertain band. On 20
+December 2026 the course owner retired all five. Their replacements, written before they ran on frames none of the
+originals had used, split: P1r and P2r pass (a threshold calibrated on this vocabulary accepts no false loop and keeps
+its recall), and V1r, R1r and M2r fail and stay open. V1r failed on a bug in the check itself (OpenCV's essential
+matrix was scored untransposed); its post hoc companion V1rb, with the transpose, finds OpenCV's five-point solver
+accepting more unrelated pairs than slamkit's eight-point one. R1r finds relocalisation short of what the map's depth
+noise allows, partly because some losses were placed on a revisit where the ground truth disagrees with itself. M2r
+finds an inter-session loop {{< var ch15.m2r_dmax >}} m from its query.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -209,6 +216,20 @@ unrelated pairs above, then read the left column of @tbl-place-dp.
 
 : DBoW2's default working point on KITTI 00 at 2 Hz with the EuRoC vocabulary. {#tbl-place-dp}
 
+The threshold can be measured instead of copied. Take the queries of the 2 Hz run whose nearest earlier frame is more
+than 10 m away, {{< var ch15.alpha_cal_n >}} of them; their $\eta$ has median {{< var ch15.eta_nonrev_med >}}, and its
+99th percentile, {{< var ch15.alpha_cal >}}, is $\alpha$ for this vocabulary with a 1 % budget of false candidates per
+query before the temporal test. Check P1r ran the detector at that $\alpha$ on the frames between the 2 Hz keyframes
+(frames 1, 6, 11, ... and the three other offsets), which no detector had seen. Of {{< var ch15.p1r_acc >}} verified
+loops none lay more than 10 m from its query, the largest {{< var ch15.p1r_dmax >}} m; at $\alpha = 0.3$ on the same
+frames {{< var ch15.p1r_c03_false >}} of {{< var ch15.p1r_c03_acc >}} did. Ten metres is where "false" starts here
+because the verifier itself accepts two views of one street {{< var ch15.reach_m >}} m apart in half the cases
+(measured in the run on consecutive stretches of road), and the owner's ruling capped it at 10 m. The recall at the
+calibrated point is {{< var ch15.p2r_r1 >}} on the new frames against {{< var ch15.p2r_r0 >}} on the original ones,
+within the {{< var ch15.p2r_bound >}} that two binomial samples of this size allow (check P2r). Those new frames lie
+0.1 to 0.4 s from the old ones, so this shows the working point does not hinge on which frames were sampled; another
+sequence would be the stronger test, and KITTI 00 is the only one on disk.
+
 ## Geometric verification {#sec-place-gv}
 
 A bag of words ignores where features are, so two images of different streets with the same kinds of corners can
@@ -224,6 +245,18 @@ in the smoke run went one way: OpenCV, with the five-point solver, finds 12 inli
 the eight-point RANSAC does not (`ledger.md`, V1). Real images of unrelated streets still share structure without
 parallax (road, horizon, far buildings), and a five-point sample fits it more easily than an eight-point one. The rule
 "12 inliers" belongs to the solver it was written for.
+
+V1 also compared two different inlier tests: OpenCV counts a match whose Sampson distance is within 1 px, slamkit one
+whose distances to both epipolar lines are. The owner retired V1, and V1r scored OpenCV's $E$ with slamkit's test on
+candidates the detector had not produced before, asking with a paired McNemar test whether either accepts more pairs
+more than 10 m apart. It failed, {{< var ch15.v1r_b >}} to {{< var ch15.v1r_c >}} against OpenCV, and the failure was
+the check's own: OpenCV's $E$ maps image 1 to image 2 ($x_2^\top E x_1 = 0$) and slamkit's distance takes the
+transpose, so the rescored counts were near zero on every pair, three inliers instead of 113 on two consecutive
+frames (`ledger.md`, V1r). V1r stays failed as run. A post hoc companion, V1rb, transposes $E$ after a synthetic self-test
+({{< var ch15.v1rb_self_t >}} of 200 matches score as inliers, {{< var ch15.v1rb_self_n >}} without the transpose). With
+the same inlier test, OpenCV alone accepts {{< var ch15.v1rb_c >}} unrelated pairs and slamkit alone
+{{< var ch15.v1rb_b >}}; on the smoke stretch, eight-point RANSAC with a hundred times more samples still found no
+12-inlier consensus on most of OpenCV's extra pairs. What remains is the minimal solver.
 
 The verified detector at $\alpha = 0.3$ still accepts {{< var ch15.dp_temporal_gv_acc >}} loops of which
 {{< var ch15.dp_temporal_gv_tp >}} are true (@tbl-place-dp). Some of the "false" ones are not wrong views: on the
@@ -472,6 +505,19 @@ A map keyframe that faces the current view from in front, as on a revisit, avoid
 the loss on a single pass because at a revisit the ground truth's own 1 to 2 m inconsistency would hide errors of the
 size R1 tests.
 
+Six frames from one loss cannot carry a 90 % claim, and a fixed 0.5 m says nothing about points 90 m away, so the
+owner retired R1. Its replacement R1r runs ten losses, from frames 400 to 4200, and gives each relocalised frame its
+own bound: the 99th percentile of 200 Monte Carlo solves of the same PnP with every map point's disparity jittered by
+the noise measured against the Velodyne in the run ({{< var ch15.r1r_sigd >}} px on {{< var ch15.r1r_nd >}} points) and
+every pixel by the frame's own reprojection residual. Of {{< var ch15.r1r_near >}} lost frames within 10 m of the last
+keyframe, {{< var ch15.r1r_ok_near >}} were relocalised and {{< var ch15.r1r_good >}} landed within their bound (median
+{{< var ch15.r1r_bt_med >}} m); R1r asked for 90 % and fails. Two causes account for it (`ledger.md`, R1r). Most
+frames that were not relocalised come from the losses at 1400 and 3000, where the matches to the last keyframe drop
+to twenty or thirty within a few frames and RANSAC finds no consensus. Eighteen of the relocalised frames outside
+their bound matched a keyframe from an earlier pass, on the revisit from frame 3276; their errors of about 1 m with
+bounds of a few centimetres are the ground truth's disagreement between passes, the effect the paragraph above
+warns of, which R1r's design should have excluded and did not.
+
 ## Multi-session maps {#sec-place-sessions}
 
 ORB-SLAM3's Atlas keeps several disconnected maps; when place recognition matches the active map to a stored
@@ -510,7 +556,13 @@ them, ground truth in grey.](figures/merge.png){#fig-place-merge}
 Check M2 asked that every inter-session loop be a true revisit; one is not, and it lies exactly at the label's edge
 ({{< var ch15.m_false >}} lists all false loops; the inter-session one is the pair at 4.0 m). A test listing every
 accepted loop with its ground-truth distance found it (`ledger.md`, M2). It is a correct match by any standard but the
-label's, and inside the band where the reference itself is uncertain.
+label's, and inside the band where the reference itself is uncertain. The owner retired M2 for that reason. Its
+replacement M2r counts a loop as false only beyond 6 m (the 4 m radius plus the reference's 2 m) and runs on the
+keyframes halfway between these, frames 5, 15, 25 and so on. Of {{< var ch15.m2r_n >}} inter-session loops,
+{{< var ch15.m2r_n4 >}} lie within 4 m, and one joins places {{< var ch15.m2r_dmax >}} m apart: Scan Context, at a
+threshold that was clean on session A, accepted a wrong place between the sessions. M2r fails, and this time the
+failure is the detector's. These keyframes were not merged, so whether GNC-TLS would have rejected that loop, as it
+rejected the straight road's group, was not tested.
 
 ## Lab {#sec-place-lab}
 
@@ -520,7 +572,10 @@ one revisit, and the same code. The full run took {{< var ch15.run_min >}} min o
 {{< var ch15.warnings >}} warnings. Checks: {{< var ch15.status >}}. The checks were written in `validate.py` before the
 first run; after the smoke run two things changed, neither a check nor a threshold: H2b was added, and the
 verification of DBoW2's candidates was made parallel (it had taken 500 s). Later H2's shift-3 hand value, which had
-been rounded twice, was replaced by its exact form; its tolerance was not changed.
+been rounded twice, was replaced by its exact form; its tolerance was not changed. The five checks with an `r` were
+written on 20 December 2026, after the owner retired P1, P2, V1, R1 and M2 and before their first run; their
+docstring declares the frames they run on, which none of the earlier checks had used. The run with them was made at load averages between 4 and 34 on 32
+cores; no check here is timed.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -530,15 +585,21 @@ been rounded twice, was replaced by its exact form; its tolerance was not change
 | H2b (post hoc) | the same | exact expressions | $10^{-12}$ | pass |
 | B1 | inverted-index score | @eq-bow-l1 written directly | $10^{-6}$ | pass |
 | S1 | FFT distance and shift | the paper's sums as loops; a scan rotated by 36° | $10^{-9}$ | pass |
-| V1 | verification decisions | OpenCV `findEssentialMat` | 95 % alike | fail |
-| P1 | DBoW2's working point | 100 % precision [@galvezlopez2012dbow, pdf p. 7] | no false loop | fail |
-| P2 | its recall | 30 to 40 % [@campos2021orbslam3, pdf p. 9] | 0.25 to 0.45 | fail |
+| V1 | verification decisions | OpenCV `findEssentialMat` | 95 % alike | fail, retired, replaced by V1r |
+| V1r | the same on held-out candidates more than 10 m apart | OpenCV's $E$ scored with slamkit's metric | McNemar $p \ge 0.05$ | fail |
+| V1rb (post hoc) | V1r with $E$ transposed | the same, after a synthetic self-test | McNemar $p \ge 0.05$ | fail |
+| P1 | DBoW2's working point | 100 % precision [@galvezlopez2012dbow, pdf p. 7] | no false loop | fail, retired, replaced by P1r |
+| P1r | $\alpha$ calibrated on this vocabulary, held-out frames | ground-truth distance | no loop beyond 10 m | pass |
+| P2 | its recall | 30 to 40 % [@campos2021orbslam3, pdf p. 9] | 0.25 to 0.45 | fail, retired, replaced by P2r |
+| P2r | recall at the calibrated $\alpha$, held-out frames | recall on the original frames | 1.96 binomial standard errors | pass |
 | F1 | a false retrieval more than 30 m away | ground-truth labels | exists | pass |
 | BE1 | GNC-TLS and PCM on that loop | ground-truth labels | rejected by both | pass |
-| R1 | relocalisation within 10 m | ground-truth poses | 90 % within 0.5 m, 1° | fail |
+| R1 | relocalisation within 10 m | ground-truth poses | 90 % within 0.5 m, 1° | fail, retired, replaced by R1r |
+| R1r | the same over ten new losses | ground-truth poses; Monte Carlo of the map's depth noise | 90 % within the 99th percentile | fail |
 | R2 | Gauss-Newton PnP | OpenCV `solvePnP` | 1 cm, 0.01° | pass |
 | M1 | merged map | ground truth | 3.0 m RMS | pass |
-| M2 | inter-session loops | ground-truth labels | all true | fail |
+| M2 | inter-session loops | ground-truth labels | all true | fail, retired, replaced by M2r |
+| M2r | the same on keyframes 5, 15, 25, ... | ground-truth distance | all within 6 m | fail |
 
 : Checks of the chapter 15 lab, outcomes of the full run. {#tbl-place-checks}
 
@@ -572,6 +633,17 @@ Two implementations of one check disagree on a share of cases. List the disagree
 All of V1's went one way, OpenCV accepting pairs that are not revisits; then run both on matches known to be
 unrelated. A minimal solver of five points finds a consensus of 12 by chance more often than one of eight, so "12
 inliers" is a property of the solver as much as of the images.
+
+A comparison against a library gives a one-sided result that looks too clean. Before trusting it, run the comparison
+on a pair whose answer you know: V1r rescored OpenCV's essential matrix and got three inliers on two consecutive
+frames where the library itself found 138, because $E$ and its transpose answer different questions about which image
+is first. A synthetic pair with a 15° rotation separates the two at once (6 against 200); with a near-pure forward
+motion $E$ is almost antisymmetric and the mistake hides.
+
+An error that is the same size on every frame of one stretch, with a tight bound and hundreds of inliers, is usually
+the reference. R1r's errors near 1 m all came from frames relocalised against a keyframe from an earlier pass, where
+KITTI's ground truth disagrees with itself; list the keyframe each frame used next to its error before suspecting the
+solver.
 
 A label calls a detection false. Print the ground-truth distance of each false detection before blaming the detector.
 M2's one false loop lay at 4.0 m, and two of the smoke run's false verified loops were 9 m apart with a hundred

@@ -1,5 +1,21 @@
 # Chapter 22 ledger
 
+## Owner's ruling (2026-12-20): L2, L6, L7 recorded as findings about the reference
+
+- Ruling (Arman, 2026-12-20): L2, L6 and L7 are findings: the Vicon-minus-ground-truth error is coloured between 0.2
+  and 5 Hz (P1, P2). Recorded in `decisions.json`; `results.json` keeps every check as measured.
+- Verified before recording. L6: P1 accounts for the 0.2 to 5 Hz gyro residual (27.1, 39.4, 19.4 mrad/s against
+  26.4, 38.0, 19.6 from the orientation difference). The gyro cannot carry it: imu0/sensor.yaml's white noise,
+  1.6968e-4 rad/s/sqrt(Hz), gives 0.37 mrad/s over 0.2 to 5 Hz. L7: P2 gives 0.200 of the 0.229 m/s^2 residual;
+  removed in quadrature 0.11 m/s^2 remains, and 0.155 m/s^2 with the ground-truth fit (T8), both under the 1.5 x
+  0.123 = 0.185 bound; the accelerometer's white noise over the band is 4.4 mm/s^2. L2: with the ground-truth poses as
+  regressor the same estimator recovers the rotation to 0.17 deg, inside 0.5 deg (T11).
+- Not settled by the ruling: which reference, the Vicon or the ground truth's batch fit, carries the low-band error;
+  and the 0.13 to 0.16 m/s^2 accelerometer remainder of T8, cause not found.
+- Reruns, no code changed: smoke (first 40 s) same outcomes as before (L6, L7 fail; L2 passes at 0.333 deg); full
+  run identical to the previous one (L2 0.757 deg, L6 47.0 against 1.5 x 30.2 mrad/s, L7 0.229 against 1.5 x 0.123
+  m/s^2), no warnings. Load average at the start (75.7, 35.1, 19.5); no check is timed.
+
 ## 2026-12-20 L5 knot-spacing curve: the Vicon noise level was the MAD, not the standard deviation (fixed); L5 passes, L6 and L7 stay failed
 
 - Cause (verified): `validate.py` set the Vicon rotation and position noise (sig_th, sig_p) from the median absolute
@@ -39,7 +55,7 @@
   and the gyro residual in the same band is 27, 39, 19 mrad/s. The prediction modelled the Vicon error as white; it
   is coloured below 5 Hz. Post hoc check P1 records this; it passes.
 - Not done: the thresholds and the noise model in the checks were not changed.
-- Open: the owner decides. Which reference carries the 2 to 4 mrad low-band error, the Vicon (marker model) or the
+- Ruled a finding (2026-12-20, top entry). Still open: which reference carries the 2 to 4 mrad low-band error, the Vicon (marker model) or the
   ground truth's batch fit, is not separated by this data: the gyro agrees with the ground truth, but the ground
   truth was fitted to that gyro.
 - Cost: about 45 minutes. Detectable before the run: yes, by computing the Vicon-minus-ground-truth orientation
@@ -57,7 +73,7 @@
   by the Vicon. A linear regression of that remainder on the predicted specific force removes little (0.107, 0.057,
   0.085 left of 0.109, 0.060, 0.092). Cause not found; candidates not tested: accelerometer scale factor and axis
   misalignment, rotor-induced vibration rectification.
-- Open: the owner decides.
+- L7 ruled a finding (2026-12-20, top entry); the T8 remainder stays open.
 - Cost: about 15 minutes. Detectable before the run: partly, as above.
 
 ## 2026-12-17 L2 frame rotation from the gyro: full-run FAIL (smoke passed), open
@@ -74,7 +90,8 @@
   low-band Vicon error of the first entry, about 39 mrad/s on y against a 138 mrad/s signal on that axis,
   1 / (1 + 0.28^2) = 0.93. With the ground-truth poses as regressor (T6) the same estimator recovers the rotation to
   0.17 deg.
-- Recorded as post hoc diagnostic values (l2_chunk_*, l2_scale_sv), not checks. L2 stays failed as written.
+- Recorded as post hoc diagnostic values (l2_chunk_*, l2_scale_sv), not checks. L2 stays failed as written; ruled a
+  finding (2026-12-20, top entry).
 - Cost: about 15 minutes. Detectable before the run: yes, once T7 was known.
 
 ## 2026-12-17 library bug found by the full run (fixed, not a check)

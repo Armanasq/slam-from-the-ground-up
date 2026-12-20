@@ -2,6 +2,39 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-20 owner's ruling: L3, X2, X2b retired and replaced by L3r, X2r, X2br (L3r pass; X2r, X2br fail, open)
+
+- Ruling (Arman, 2026-12-20): L3 retired (the 0.1 bound assumed the second image is the template exactly resampled;
+  on sharp texture cubic warpAffine against Scharr gradients sampled bilinearly sets a floor of 0.14 to 0.16 at every
+  eps up to 1 px); X2 and X2b retired (19/20 against 20/20 on one noise draw: one pair decides at n = 20).
+  `decisions.json` records them; `results.json` keeps L3, X2, X2b as measured. Triage verified against the code
+  (`slamkit/direct.py` `align_affine`: FA samples Scharr of the warped image bilinearly, IC Scharr of the template)
+  and the earlier entries below; no disagreement.
+- L3r, written in the docstring before its first run: rel(eps) = a + b eps; the log-log slope of the median rel from
+  1 to 4 px is at least 0.5 (exactly when the second-order term at 2 px is at least the floor) and rel(4) > rel(0.25),
+  on held-out band-limited templates (blur 2 px; KITTI 00 frame 1250, EuRoC V2_01_easy frame 1000). Controls required
+  to come out as stated: analytic image (known pass) s >= 0.5; the same held-out templates unblurred (known fail)
+  s < 0.5.
+- X2r and X2br, written before their first run: exact one-sided McNemar on 200 held-out pairs (KITTI 00 frames 1300
+  to 3290 every 10th, noise seed 100000 + frame), pass when p >= 0.05 and the MDE (80 % power, one-sided 5 %) from
+  the measured discordant fraction is at most 0.1. MDE computed before the run from X2's discordance: 0.039 at psi
+  0.05, 0.068 at psi 0.15. Controls: one-level direct against features must reject; direct against itself p = 1. The
+  helper functions were checked by hand before the run: MDE 0.0391 against the normal approximation 0.0393; b = 1,
+  c = 0 gives p = 0.5; b = 20, c = 0 gives 0.5^20.
+- Smoke (pair statistics identical to the full run): L3r PASS, X2r FAIL, X2br FAIL. Test of the cause (scratch
+  `ch11/diag_x2r.py`): the X2r instrument run on X2's own 20 pairs with X2's draw order reproduces X2 exactly (0.95
+  against 1.00), so the code is X2's; on the held-out pairs the 10 direct-only failures are large (0.19 to 1.07 m or
+  0.33 to 2.1 deg), not borderline; 7 of them succeed at full contrast (contrast is the cause) and 3 (frames 2360,
+  2750, 3150) fail at full contrast too (the one-frame direct alignment itself). Two features-only failures are near
+  the bound (0.102 m; 0.332 deg).
+- Full run (load 75.7, 35.1, 19.5 at the start; 71.5, 46.6, 25.6 at X2r; 6.3 min): L3r PASS: slope 1.03 band-limited
+  (rel 0.036 at 0.25 px to 0.452 at 4 px), known pass 0.66, known fail 0.37. X2r FAIL: direct 92.5 %, features
+  96.5 %, discordant 10 against 2, p = 0.019, MDE 0.043. X2br FAIL: direct 83.5 %, discordant 27 against 1, p < 0.001,
+  MDE 0.065. Controls as stated (one level 13 %, p = 5e-51; self p = 1). The design was answerable and gave an
+  answer: at contrast 0.12 with 2 grey levels of noise, features are right more often than this direct alignment, and
+  the pyramid from level 2 is worse than from level 4. Gao's prediction does not hold here. X2r and X2br stay open
+  and unchanged. Other checks as before; L4 passed (3.2 times) under that load.
+
 ## 2026-12-20 L2 fixed: the harness ran ECC with its default prefilter (fix; passes on the unchanged criterion)
 
 - Root cause, with evidence: `ecc_warp` called `cv2.findTransformECC` with its default 5 x 5 Gaussian prefilter, which

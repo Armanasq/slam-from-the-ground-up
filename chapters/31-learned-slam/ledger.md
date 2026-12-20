@@ -106,3 +106,52 @@ One entry per failed check, false premise or warning, newest last. Only the owne
 - Not done: K1 not rerun with 6 runs, threshold unchanged.
 - Cost: 8 minutes of GPU. Detectable before the run: yes, by the same answerability count as A1. No per-run KITTI
   values exist from the authors, and A1 was not extended to KITTI.
+
+## 8. 2026-12-20 GT1, one targeted test of the frame hypothesis (open, no ruling)
+
+- The owner gave GT1 no ruling (cause unknown; entry 5's correction ruled out float64 stamps) and asked for one test
+  of the lever-arm/frame hypothesis. `gt1_frame_test.py`, written before it ran: every row of the authors' file is
+  EuRoC's ground truth moved to cam0, position of $T_{WB}T_{BC}$ and quaternion (w first) of $R_{CW}$, at the nearest
+  EuRoC stamp; predicted at least 99 % of rows within GT1's own 1e-9 on each sequence (the file prints 8 to 10
+  decimals); control, the body positions, must match no row.
+- Result: hypothesis FAILS as written. Rows within 1e-9: 70.8 % (V2_01), 69.4 % (V2_02), 68.6 % (V2_03); medians
+  4.5e-11 m and 4.4e-11, the printing precision; largest 2.0e-7, 4.2e-7 and 1.7e-5 m (V2_03's is entry 6's row 943).
+  Control as predicted: no body position within 1e-9 (median 62 mm).
+- Reading after the result (post hoc, not a check): on V2_01 all 655 failing rows are among the 672 whose stamp is
+  256 ns off EuRoC's, and their median position error, 6.8e-8 m, equals the median distance the camera moves in
+  256 ns, 7.9e-8 m. So the authors' file is the camera pose evaluated at the 256 ns-shifted stamp, most likely by
+  interpolation in a float pipeline on their side; this is consistent with entry 5, not a proof (their conversion
+  code is not in the repository). The frame part of GT1's failure (66 mm, the quaternion as $R_{CW}$) is the lever arm;
+  the 1e-9 part is the stamps. GT1 stays open and unchanged.
+- Also tested and rejected: float32 arithmetic for $T_{WB}T_{BC}$ (median error 8e-8 m against 4.5e-11 in float64).
+- Cost: 15 minutes.
+
+## 9. 2026-12-20 owner's ruling: G3, E1, K1, R-V2_01, R-V2_02 retired and replaced; P-GT1 a finding; GT1 open
+
+- Ruling (Arman, 2026-12-20; `decisions.json`): G3 retired (relative error at zero residual is rounding over
+  rounding, entry 2); E1 retired (evo on the camera's reference, slamkit on the body's, entry 5); K1 retired (three
+  runs, entry 7); R-V2_01 and R-V2_02 retired (scored against the body's ground truth, entry 5); P-GT1 a finding
+  about the authors' file (one row of 1890, entry 6); GT1 no ruling (entry 8). Each class was checked against the
+  code and the earlier entries before acting; no disagreement. `results.json` keeps every check as measured.
+- Replacements, written in `validate.py`'s docstring before any of them ran and before the K1r runs existed:
+  G3r (U2 = c^T x on held-out draws, seeds 32 to 36; (a) bound 10 x the central-difference rounding floor computed in
+  code, full-Hessian known-pass control; (b) J^T W J more than 100 x the full Hessian's error); E1r (both tools given
+  the same reference arrays; held out: chapter 35's ORB-SLAM3 SI runs against the body; DPVO against T_WB T_BC;
+  1e-6 m and the same pairs; known-fail control with mixed references); K1r (10 new seeds 10 to 19; 113.21 m inside
+  the 99 % prediction interval of one run, median within 1.5 x; answerability from the six earlier runs, sd 0.67 m:
+  half-width 2.3 m; controls: own median inside, 1.05 x paper outside); R-V2_01r and R-V2_02r (chapter 35's rule on
+  the camera's ground truth). R-V2_01r and R-V2_02r rescore the existing runs, as the owner's instruction asked (only
+  K1 was to be rerun); P-R-V2_01 and P-R-V2_02 had already scored those runs, so they are not held out and confirm
+  P-R rather than add evidence. To count as new, they need fresh EuRoC seeds.
+- Smoke (V2_01, 400 KITTI images; load 71, 43, 24): G3r, E1r, R-V2_01r PASS; K1r controls PASS on ten 400-image
+  runs (3.10 +- 0.51 m). No warning. Old checks failed as before.
+- Full run (scoring only; load 50, 51, 48 at the start; the K1r DPVO runs ran under load 26 to 67 at 10 to 16 fps):
+  G3r PASS, largest error 8.7e-10 against a bound of 1.3e-8 (ratio 0.07), noisy ratio at least 4e7. E1r PASS, largest
+  difference 4e-16 m over 30 ORB-SLAM3 and 22 DPVO runs, same pairs; control 17 mm. R-V2_01r PASS (median 55 mm,
+  46 to 66, paper 57); R-V2_02r PASS (median 50 mm, 46 to 79, paper 49). K1r PASS: runs 112.0, 114.8, 110.9, 109.8,
+  112.2, 112.2, 113.6, 113.9, 112.9, 115.0 m, mean 112.73 +- 5.69 m; 113.21 m inside, median 112.6 m.
+- K1r's spread was 2.5 times the one its answerability used (sd 1.67 m against 0.67 m from six runs), so the
+  interval's half-width was 5.7 m, not 2.3 m: K1r could see a gap above about 5 % of 113 m, not 2 %, and its
+  must-fail control at 118.9 m fell outside by 0.5 m only. Six runs underestimated the spread; the check was not
+  changed.
+- Open: GT1 only.
