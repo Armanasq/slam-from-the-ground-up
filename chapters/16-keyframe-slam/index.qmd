@@ -72,7 +72,10 @@ flowchart LR
 ```
 
 Tracking (chapter 10) predicts the pose with constant velocity, matches the points of the last 30 keyframes and solves
-PnP. When it has fewer than 30 inliers, the frame is lost, and relocalisation (chapter 15) looks for the three
+PnP. The velocity is the motion between the last two tracked frames. When `step` is given each frame's index and frames
+were skipped, that motion is scaled on SE(3) to the number of frames elapsed; chapter 17 needs this. Every run in this
+chapter gives no index, so each call counts as one frame, which is also what the dropped frames of
+@sec-sys-loss do. When it has fewer than 30 inliers, the frame is lost, and relocalisation (chapter 15) looks for the three
 keyframes with the most similar bag of words and accepts the first that gives 50 PnP inliers; ORB-SLAM3 uses the same
 count (`Tracking.cc` line 3757). The keyframe rule is chapter 10's: a new keyframe when the inliers fall below 0.7 of
 those of the frame after the last keyframe. Local mapping (chapter 12) triangulates the new keyframe's stereo points,

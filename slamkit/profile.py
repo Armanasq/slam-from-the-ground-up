@@ -225,10 +225,10 @@ class TwoThreadModel(system.KeyframeSLAM):
         self.track_free, self.t_frame = -np.inf, []         # tracking thread free at; per frame (arrive, start, done)
         self.kf_offered, self.kf_made_frame = 0, []
 
-    def step(self, imL, imR):
+    def step(self, imL, imR, k=None):
         self._start = max(self.i * self.period, self.track_free)
         self._t0, self._kf_s = self.clock(), 0.0
-        super().step(imL, imR)
+        super().step(imL, imR, k)
         done = self._start + (self.clock() - self._t0 - self._kf_s)
         self.t_frame.append((self.i - 1) * self.period), self.t_frame.append(self._start), self.t_frame.append(done)
         self.track_free = done
@@ -258,7 +258,8 @@ def run_realtime(slam, load, n, stamps, depth=1, policy="drop_oldest", prof=None
     """Replay n frames at their timestamps (s) through a bounded frame queue into slam.step, as a camera driver would.
     A producer thread loads frame k with load(k) and puts it on the queue at (stamps[k] - stamps[0]) / speed; the
     caller's thread takes the oldest waiting frame and tracks it. depth=None: unbounded, nothing dropped. The tracker
-    is not told which frame it gets, as a subscriber that ignores the header is not. Returns a dict: sent (time each
+    is given each frame's index, as a camera driver's header carries it, so its motion prediction spans the frames
+    dropped since the last one; its output still has one pose per tracked frame and nothing that marks a gap. Returns a dict: sent (time each
     frame was put on the queue, all n), seq (frame indices tracked, in order), dropped (the producer's own list),
     start, finish (per tracked frame, s from the start) and the wall time."""
     cv = threading.Condition()
@@ -298,9 +299,9 @@ def run_realtime(slam, load, n, stamps, depth=1, policy="drop_oldest", prof=None
             ts = time.perf_counter() - t0
         if prof is not None:
             with prof.frame(k=k):
-                slam.step(imL, imR)
+                slam.step(imL, imR, k)
         else:
-            slam.step(imL, imR)
+            slam.step(imL, imR, k)
         seq.append(k), start.append(ts), finish.append(time.perf_counter() - t0)
     th.join()
     return dict(sent=sent, seq=np.array(seq), dropped=np.array(sorted(dropped), int), start=np.array(start),

@@ -133,6 +133,7 @@ class KeyframeSLAM:
         self.st = {k: [] for k in ("inliers", "keyframe", "lost", "reloc")}
         self.ba_stats, self.timing = [], {"track": 0.0, "mapping": 0.0, "loop": 0.0}
         self.T_cw, self.v, self.n_kf, self.n_ref, self.since, self.i = np.eye(4), np.eye(4), 0, None, 0, 0
+        self.k_last, self.v_gap = -1, 1         # frame index of the last step; frames the velocity self.v spans
         self.snaps, self.snap_every = [], 0
 
     # -------------------------------------------- helpers
@@ -198,9 +199,15 @@ class KeyframeSLAM:
         s[~self.active()] = -1
         return self._verify(np.argsort(-s)[:self.cfg.n_cand], pts, desc, oc)
 
-    def step(self, imL, imR):
+    def step(self, imL, imR, k=None):
+        """Track one stereo frame. k: its index in the camera's sequence (default: the frame after the last one).
+        The constant-velocity prediction spans the k - k_last frames elapsed: the last motion, which spanned v_gap
+        frames, raised to the power (k - k_last) / v_gap on SE(3). With no frame skipped the power is 1
+        and the last motion is used as it is."""
         cfg, M, ob, K = self.cfg, self.M, self.ob, self.K
         t0 = time.time()
+        k = self.k_last + 1 if k is None else int(k)
+        gap, self.k_last = k - self.k_last, k
         pts, desc, oc = vo.orb_features(imL, cfg.n)
         lost, reloc, used, n_inl = False, False, np.zeros(len(pts), bool), 0
         im_g, ik = np.zeros(0, int), np.zeros(0, int)
@@ -208,7 +215,8 @@ class KeyframeSLAM:
             loc = M.local(self.n_kf)
             if cfg.cull:
                 loc = loc[self.alive[loc]]
-            T_pred = self.v @ self.T_cw
+            v = self.v if gap == self.v_gap else lie.exp_se3(gap / self.v_gap * lie.log_se3(self.v))
+            T_pred = v @ self.T_cw
             T, im, ik, _ = vo.track(M.X[loc], M.D[loc], pts, desc, oc, K, imL.shape, T_pred)
             if T is None or len(im) < 30:
                 r = self.relocalise(pts, desc, oc) if cfg.reloc else None
@@ -226,6 +234,7 @@ class KeyframeSLAM:
                     self.vis[loc[inside]] += 1
                     self.found[loc[im]] += 1
             self.v, self.T_cw = (np.eye(4) if lost or reloc else T @ inv_T(self.T_cw)), T
+            self.v_gap = gap
             self.since += 1
             if self.n_ref is None:
                 self.n_ref = n_inl

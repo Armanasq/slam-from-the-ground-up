@@ -67,3 +67,62 @@ def test_sim3_graph_jacobian():
         d = np.zeros(J.shape[1]); d[c] = h
         Jn[:, c] = (g.residual(g.retract(X, d)).ravel() - g.residual(g.retract(X, -d)).ravel()) / (2 * h)
     assert np.abs(J - Jn).max() < 1e-6, np.abs(J - Jn).max()
+
+
+IM = np.zeros((4, 4), np.uint8)
+
+
+def _scripted(monkeypatch, poses):
+    """A KeyframeSLAM whose tracker returns poses[k] for frame k and records the prediction it was handed."""
+    preds = []
+    pts = (np.zeros((40, 2)), np.zeros((40, 32), np.uint8), np.zeros(40, int))
+    monkeypatch.setattr(system.vo, "orb_features", lambda *a, **k: pts)
+    monkeypatch.setattr(system.vo, "need_keyframe", lambda *a, **k: False)
+
+    def track(Xw, Dw, p, d, o, K, shape, T_pred):
+        preds.append(T_pred)
+        return poses[s.k_last].copy(), np.arange(40), np.arange(40), None
+
+    def new_kf(self, *a):
+        self.M.add(np.zeros((40, 3)), np.zeros((40, 32), np.uint8), self.n_kf + 1)
+        self.n_kf += 1
+        self.kfT.append(self.T_cw)
+
+    monkeypatch.setattr(system.vo, "track", track)
+    monkeypatch.setattr(system.KeyframeSLAM, "_new_keyframe", new_kf)
+    s = system.KeyframeSLAM(np.eye(3), 0.5, None, system.Settings(cull=False, loops=False))
+    return s, preds
+
+
+def _motion(n, seed=0):
+    """Camera poses T_CW of a camera that turns and accelerates: no two frame-to-frame motions are equal."""
+    rng = np.random.default_rng(seed)
+    T, out = np.eye(4), []
+    for _ in range(n):
+        out.append(T.copy())
+        T = lie.exp_se3(np.r_[0, 0, -1.0, 0, 0.02, 0] + 0.05 * rng.standard_normal(6)) @ T
+    return out
+
+
+def test_prediction_without_gaps_is_bit_identical(monkeypatch):
+    # gap 1 everywhere (frame index given, or not): the prediction is the old one, v @ T_cw with v = T_k T_{k-1}^-1
+    poses = _motion(8)
+    old = [poses[k - 1] @ system.inv_T(poses[k - 2]) @ poses[k - 1] if k > 1 else poses[0] for k in range(1, 8)]
+    for given in (True, False):
+        s, preds = _scripted(monkeypatch, poses)
+        for k in range(8):
+            s.step(IM, IM, k) if given else s.step(IM, IM)
+        assert len(preds) == 7 and all(np.array_equal(p, o) for p, o in zip(preds, old))
+
+
+def test_prediction_spans_the_gap(monkeypatch):
+    # constant twist xi per frame: after frames 0, 1, 2 then 5 (two dropped), the prediction is Exp(3 xi) T_2;
+    # then 6 after the 3-frame motion: Exp(xi) T_5; then 9: Exp(3 xi) T_6
+    xi = np.r_[0.1, -0.05, -1.2, 0.01, 0.03, -0.02]
+    poses = [lie.exp_se3(k * xi) for k in range(10)]
+    s, preds = _scripted(monkeypatch, poses)
+    for k in (0, 1, 2, 5, 6, 9):
+        s.step(IM, IM, k)
+    assert np.allclose(preds[2], lie.exp_se3(3 * xi) @ poses[2], atol=1e-12)
+    assert np.allclose(preds[3], lie.exp_se3(xi) @ poses[5], atol=1e-12)
+    assert np.allclose(preds[4], lie.exp_se3(3 * xi) @ poses[6], atol=1e-12)

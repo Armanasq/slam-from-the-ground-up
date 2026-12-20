@@ -43,15 +43,54 @@ are wall-clock.
   were dropped. D3 asked the ATE of the poses read one per frame to be at least 5 times the ATE with the poses placed
   at their own frames; it was 37.2 m against 16.94 m (2.2 times). The run of the same frames with nothing dropped had
   0.99 m. FAIL. The smoke run did not evaluate D3 (declared full-run only)
-- Test that found the cause (scratch diag_d3.py): the system without threads on fixed frame sets of frames 0 to 599
-  that drop one frame in three, in gaps of 1, 3 and 8 frames (keep 2g, drop g): ATE 1.66, 3.82 and 5.37 m; tracking
-  lost on 1, 2 and 4 frames; the worst step of the gap-8 run (8.8 m) follows a gap of 8. The replay had gaps of up to 8
-- Cause: D3's premise was wrong. The drops do not only misplace poses in the bookkeeping; gaps of several frames break
-  the constant-velocity prediction, tracking is lost and relocalised, and the trajectory itself degrades. The check
-  and its threshold are not changed
-- Hours: 0.3. Detectable at: writing the check, since chapter 16 (ledger F1, section sec-sys-loss) had already shown
-  that 15 missing frames lose tracking; a gap-length run before the replay would have measured it
-- Status: open
+- First stated cause, now corrected: "gaps of several frames break the constant-velocity prediction, tracking is lost
+  and relocalised", read as a property of the gaps. The fixed-gap test behind it (keep 2g, drop g; ATE 1.66, 3.82,
+  5.37 m for g = 1, 3, 8) is reproduced exactly by `diag_d3.py --no-index`, but its largest ATE, 5.4 m, does not reach
+  the replay's 16.9 m, and it did not separate the prediction from the gap. The premise of D3 was not wrong; the
+  tracker had a defect
+- Test that found the cause (`diag_gap.py`, KITTI 00 frames 0 to 299, blocks of 10 frames then g - 1 skipped). Expected
+  relation, written before running: the velocity was stored per call of `step()`, which received no frame index, so
+  after a gap of g frames the prediction is one frame of motion and its translation error is (g - 1) d, d the ground
+  truth's distance per frame. Measured median error / median (g - 1) d: 0.787 / 0.779 m (g = 2), 2.281 / 2.378 m
+  (g = 4), 5.481 / 5.547 m (g = 8), ratios 1.01, 0.96, 0.99; ATE 0.69, 2.37, 5.62 m against 0.49 m with no gap
+- Cause: `KeyframeSLAM.step()` predicted with the last per-call motion whatever the number of frames elapsed, and
+  `profile.run_realtime` did not pass which frame it delivered
+- Fix: `step(imL, imR, k)` takes the frame index; the last motion, which spanned v_gap frames, is raised on SE(3) to
+  the power (k - k_last) / v_gap (`lie.exp_se3` of the scaled `lie.log_se3`). When the gap equals v_gap, as in every
+  run without drops, the stored motion is used unchanged, so chapter 16 is bit-identical: unit test
+  `test_prediction_without_gaps_is_bit_identical` (fails if the power path is forced), the old and new code on KITTI 00
+  frames 0 to 199 then 4400 to 4540 (two loops, one loss) give array-equal trajectories, chapter 16's smoke run gives
+  every accuracy value of results.smoke.json unchanged (only timings differ), and its exercise agrees. The frame index
+  is used, not the timestamp: KITTI's stamps jitter by about 1 %, which would have changed every prediction of
+  chapter 16. `run_realtime` and `TwoThreadModel.step` pass the index
+- After the fix: `diag_gap.py` median error / (g - 1) d 0.08, 0.07, 0.11 for g = 2, 4, 8 (criterion below 0.25 for
+  g = 4, 8: pass); `diag_d3.py` ATE 0.65, 1.31, 0.69 m for g = 1, 3, 8 (before 1.66, 3.82, 5.37). Losses that remain
+  are not the prediction's: with the ground-truth motion handed to the tracker (`diag_gap.py --oracle`), frame 208
+  after a 4-frame gap and frame 204 after an 8-frame gap are still lost (6 and 0 matches)
+- Full run 1 after the fix, 2026-12-20, load average 49 to 86 at its start from other jobs: the speed-3 replay's mean
+  service time was 232.6 ms (46.8 ms on 12-19), 85.0 % of frames dropped with gaps of up to 30; D3 FAIL (64.2 m
+  against 31.92 m), P1 FAIL (median 33.1 us). The load, not the fix: run alone at load 4 to 10, the same replay gave
+  ATE 1.08 and 0.51 m (new code) and 5.57 and 1.06 m (old code), all with gaps of at most 8
+- Full run 2, load average 3 to 7 at the replays: 126 of 600 frames dropped (21.0 %), ATE read per frame 27.3 m,
+  with sequence numbers 1.20 m (22.8 times): D3 PASS. The criterion is unchanged
+- Hours: 4.5 (most of it waiting for load from other jobs). Detectable at: chapter 16's `step()`, whose velocity had
+  no unit of time; a gap-length run before the replay would have shown it
+- Status: open, for review by the course owner
+
+## Smoke and full runs after the D3 fix: P1 and T1 under another job's load
+
+- Found: 2026-12-20. Two smoke runs after the fix, at load averages 175 to 325 and 71 to 99 from other jobs: P1 failed
+  both (outer - wall median 41.7 and 50.2 us against 20), T1 failed the second (mapping x4: latency 49.50 s against the
+  bound 40.65 s; mean mapping time 7.7 s per keyframe against 0.55 s in the passing full run). The first full run after
+  the fix (load 49 to 86 at its start) failed P1 (33.1 us) and D3 (see D3)
+- Test for P1 (scratch p1_ab.py): the profiler's outer - wall on frames 0 to 79 with the code before and after the fix,
+  side by side at load 187 to 192: medians 54.6 and 54.4 us, so the excess is the load, not the change. P1 passed at
+  load 7 in full run 2 (12.6 us) and in the smoke run at load 4
+- Test for T1 (scratch t1_ab.py): mapping x4 on frames 0 to 149, old and new code, five runs at load 37 to 45; no
+  keyframe was ever pushed past the queue bound and no run exceeded the bound, so the failure was not reproduced. The
+  bound can only be exceeded by a keyframe forced while the queue is full (the first frame or a lost frame); that this
+  happened in the failing run is a candidate, not a tested cause. T1 passed in full run 2 and in the last smoke run
+- Hours: 1.5 (waiting for the load). Status: open (T1's cause in the loaded smoke run not isolated)
 
 ## Finding: chapter 16's 271 ms per frame against this chapter's 102 ms, cause not isolated
 
@@ -65,6 +104,7 @@ are wall-clock.
 
 - The machine's load average rose from 4.7 to 12 during the profile (9 min alone) and reached 18 during the parallel
   accuracy runs, from jobs outside this lab. Every timing in results.json is stored with its load average (`loads`)
+- Update 2026-12-20: the full run at load 3 to 7 took 20.6 min
 - Status: open
 
 ## Penalty (answerability): D3's premise was set without measuring the effect of gap length
@@ -73,4 +113,7 @@ are wall-clock.
   tracker bridges the gaps a keep-last queue makes; chapter 16's ledger already held the evidence that it may not.
   Spent on it: the full run's replays (about 2.5 min of compute) and 0.3 h of diagnosis; no commits. Earliest
   detectable: before the first smoke run
+- Correction, 2026-12-20: the entry above blamed D3's premise; the cause was a defect in the tracker's prediction
+  (see D3), and with it fixed D3 passes with its criterion as written. The earlier diagnosis attributed a failure to
+  the check without a test that isolated the prediction, which is the error this correction records
 - Status: open, for review by the course owner
