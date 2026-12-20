@@ -10,8 +10,9 @@ description: "Seven faults injected into a visual-inertial run, their signatures
 
 Checks: {{< var ch34.status >}}. See the lab section and `ledger.md`. Each failure has a cause found by a test. The
 blind diagnosis (B1) is the chapter's main result and it failed: a loop-closure test fires on every fault that adds
-drift. A1 says that a bias step of up to 0.4 m/s² is not visible above the clean runs' spread; P5, P9 and D1 are
-predictions that were wrong for reasons the ledger measures.
+drift. P5 failed because the window's drift is correlated from keyframe to keyframe. Both stay open: they are limits
+of the method. P9, A1 and D1 could not pass as written; the course owner retired them on 20 December 2026, and their
+replacements P9r, A1r and D1r, written before their held-out runs on V2_02 and new simulation seeds, pass.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -185,7 +186,13 @@ s. The false loop needs {{< var ch34.m_false_loop >}} m. Intrinsics crossed on {
 steps, so $m^*$ is the largest, {{< var ch34.m_intrinsics >}}. The bias step crossed on {{< var ch34.ans_bias_step_n >}} (check A1
 fails): the clean runs' accelerometer bias itself moves by up to the threshold within 3 s while it converges from
 zero, so a step of 0.4 m/s² hides inside that settling. The held-out bias runs were made at 0.4 to 0.8 m/s² anyway,
-and the confusion matrix below shows what that buys.
+and the confusion matrix below shows what that buys. Subtracting the clean run of the same segment removes the
+settling: A1r (after the owner's ruling) takes the change of $b_a$(fault) $-$ $b_a$(clean) over 3 s, and on six new
+V2_02 segments it reaches half the step at every step size, medians {{< var ch34.a1r_1_med >}},
+{{< var ch34.a1r_2_med >}} and {{< var ch34.a1r_4_med >}} m/s² for 0.1, 0.2 and 0.4 m/s². The step is in the
+estimate; only a reader without the clean run cannot see it. The same difference reaches up to
+{{< var ch34.a1r_other_max >}} m/s² for faults that never touch the accelerometer, so it shows that something moved
+$b_a$, not what.
 
 ## The atlas, fault by fault {#sec-atlas-faults}
 
@@ -285,7 +292,12 @@ The $k_1$ variant failed its prediction (P9). Moving every pixel radially by $k_
 $k_1$ = 0.02, and the prediction assumed the residual would keep that. The ratio of outer to inner residual rose only
 {{< var ch34.p9_ratios >}} times. A regression of every observation's residual on the displacement injected into it
 found that about a tenth of the displacement reaches the residual (ledger, P9): the landmarks take the average displacement of their own track and the poses
-take part of the rest, so only how the displacement changes along a track survives. A distortion error is mostly
+take part of the rest, so only how the displacement changes along a track survives. P9r, registered after the
+owner retired P9, predicts the ratio from exactly that: per keyframe, the clean residual plus, in quadrature, $b$
+times the median distance of each observation's displacement from its track's mean. Fitted on the nine training runs,
+$b$ = {{< var ch34.p9r_b >}}; on six new V2_02 runs with $k_1$ off by 0.02 the predicted ratios
+({{< var ch34.p9r_pred >}}) are within {{< var ch34.p9r_band >}} in log of the measured ones
+({{< var ch34.p9r_meas >}}), and a prediction of no change would have missed. A distortion error is mostly
 absorbed into a slightly wrong map, which is why chapter 07 calibrates with a target whose geometry is known.
 
 ### Bias step {#sec-atlas-bias}
@@ -365,7 +377,11 @@ positions. It failed: {{< var ch34.d1_const >}} against {{< var ch34.d1_fig8 >}}
 positions biases the least-squares scale towards zero: the figure eight gives $s$ = {{< var ch34.d1_fig8_s >}} at 1 cm,
 {{< var ch34.d1_figure8_1mm_s >}} at 1 mm and {{< var ch34.d1_figure8_0mm_s >}} without noise. At constant velocity the
 scale is {{< var ch34.d1_const_0mm_s >}} without noise and {{< var ch34.d1_const_1mm_s >}} already at 1 mm: it collapses
-to zero rather than wandering. That is the signature to look for: an
+to zero rather than wandering. The statistic, not the physics, was wrong, so the owner retired D1, and D1r measures
+observability directly: the Fisher information of $s$ in @sec-vio-init's linear system at the true positions, with
+velocities and gravity as nuisance. Constant velocity keeps {{< var ch34.d1r_const >}} of the scale column's
+information against {{< var ch34.d1r_fig8 >}} for the figure eight, a ratio of {{< var ch34.d1r_ratio >}}; what is
+left comes from the lever arm between camera and IMU turning with the body. That is the signature to look for: an
 initialisation that reports a scale near zero, or one that changes a lot when the noise changes, did not see enough
 acceleration. For monocular initialisation the analogue is a pure rotation: the homography explains the two views
 exactly and ORB-SLAM's score $R_H$ picks it, {{< var ch34.d2_rh_rot >}} for a 5° rotation against
@@ -509,13 +525,17 @@ a warning. Checks: {{< var ch34.status >}}.
 | P6 | bias estimate change after a 0.4 m/s² step | the injection | half the step, 5 of 6 | pass |
 | P7 | rise of the outlier share, 80 points | share of object points | half of it | pass |
 | P8 | IMU chi² ratio, focal 4 % | translation and rotation conflict | 1.5, all three | pass |
-| P9 | radial ratio, $k_1$ 0.02 | $r^3$ displacement kept | 2, all three | fail |
-| A1 | every fault's feature crosses on its ladder | clean spread | 5 of 6 at some step | fail |
+| P9 | radial ratio, $k_1$ 0.02 | $r^3$ displacement kept | 2, all three | fail, retired |
+| A1 | every fault's feature crosses on its ladder | clean spread | 5 of 6 at some step | fail, retired |
 | B1 | blind diagnosis, 48 held-out runs | the injected labels | 50 % | fail |
-| D1 | free scale at constant velocity against figure eight | Handbook Table 11.1 | 5 times | fail |
+| D1 | free scale at constant velocity against figure eight | Handbook Table 11.1 | 5 times | fail, retired |
+| P9r | radial ratio on six new V2_02 runs | along-track variation, $b$ fitted on training | 3 × training RMS | pass |
+| A1r | bias step, faulted minus clean, V2_02 | P6's half-step | 5 of 6 at some step | pass |
+| D1r | Fisher information of $s$, seeds 10 to 19 | D1's factor 5 in sigma | at most 1/25 | pass |
 | D2 | $R_H$ for pure rotation and translation | chapter 09's rule | 0.45 | pass |
 
-: The checks of `validate.py`, in its order. {#tbl-atlas-checks}
+: The checks of `validate.py`, in its order. "Retired": the course owner ruled on 20 December 2026 that the check could
+not pass as written; its replacement (suffix r) was written before its held-out runs. {#tbl-atlas-checks}
 
 The reader's lab is `exercise.py`: write `offset_estimate` (@eq-atlas-offset) and `loop_test` (@eq-atlas-loopgate),
 and the script runs them on six fixed V2_01 segments (three with a 10 ms offset, three clean) and on the loop factors
@@ -538,8 +558,9 @@ runs with ground truth; a ratio far from 1 names the broken assumption (here, in
 clean level differs between sequences, the threshold must come from the same sequence or be normalised.
 
 A fault is invisible (A1, the bias step). Before concluding that the feature is wrong, measure what the clean runs do
-with that state over the same window. If the clean state moves as much as the fault would move it, no threshold will
-work, and the fault needs a different window (longer segments, a converged start) or a different sensor.
+with that state over the same window. If the clean state moves as much as the fault would move it, no threshold on
+one run will work. Subtract the clean run of the same input, as A1r does: if the fault then shows, the estimator saw
+it and only the feature hid it; if it does not, the fault needs a different window or a different sensor.
 
 A diagnosis is confidently wrong (B1). Check whether the competing faults move the winning feature too. A rule that
 fires for several causes is a symptom, not a diagnosis, and its place in the order decides which cause it is blamed on.

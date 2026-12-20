@@ -33,6 +33,31 @@ Criteria, written 2026-12-17 before the first ORB-SLAM3 run (smoke or full):
   G2 (written 2026-12-17 before the stereo runs were scored): the left-camera ground truth T_RB T_BC used for the st
      runs matches the authors' evaluation/Ground_truth/EuRoC_left_cam/V20x_GT.txt at shared timestamps, positions
      within 1 mm and rotations within 0.1 deg
+Registered 2026-12-20 after the owner's ruling of 2026-12-20, before any of their runs existed (registered after the
+owner's ruling of 2026-12-20). New runs, made for these checks only, one at a time (run_orbslam3.py --jobs 1 --root
+ch35_serial --quiet 4), each started when the 1-minute load average is below 4 (32 hardware threads; one ORB-SLAM3 run
+keeps about 3 busy), with the load before and after written to its meta.json; the images are read once before the
+first run of a sequence so that the external drive's first read is not inside a run. The binaries are the ones the
+original runs used (si: Examples/Stereo-Inertial; st and mi: the copies built with the viewer off).
+  P-YAWr (replaces P-YAW) on the 10 new si runs of V2_03: the tilt of the SE(3) alignment rotation matches the
+     ground-truth body tilt within 2 deg (P-YAW's bound, unchanged), and the first pose of f_traj.txt equals the
+     identity within B = 280 u (1 + L), u = 2^-24 the unit round-off of float32, L the first keyframe's distance from
+     the world origin in metres (first row of kf_traj.txt) plus |t_BC|. Derivation: SaveTrajectoryEuRoC (System.cc,
+     lines 689 to 761) forms the first row from seven Sophus::SE3f operations (Twc = Tcw^-1 at SetPose; the frame's
+     relative pose at tracking; GetImuPose; GetPose() Twb0; the relative pose times that; Tbc times that; the
+     inverse). Rotating a vector by a unit quaternion as Eigen does (v + w uv + q x uv, uv = 2 q x v) sums three
+     terms of size at most |v|, 2|v|, 2|v| with relative error at most gamma_6 (Higham, Accuracy and Stability, 2nd
+     ed., Lemma 3.1): 30 u |v|; adding the other translation, 32 u L; the rotation error of the same product moves
+     the translation by at most 8 u L; seven operations: 7 x 40 u = 280 u. The quaternion part is bounded by the
+     same 280 u (unit-norm entries). Printing with 9 decimals adds 5e-10, below the bound
+  R-si_v203r, R-st_v202r (replace R-si_v203 and R-st_v202): 10 new runs each, judged with the rule declared before
+     the first runs (slamkit.repro.verdict: the paper's value inside [min, max] of our runs and our median within a
+     factor 1.5 of it; a run with under 90 % coverage fails, ATE = inf)
+  R-mi_v201r (replaces R-mi_v201): the same rule on 15 new runs. Multiple verdicts: nine Table II values are judged
+     (3 modes x 3 sequences), so the range rule is held to 0.05 / 9 = 0.0056 per verdict (Bonferroni). If our runs and
+     the paper's ten share a distribution, the chance that the paper's median of 10 falls outside [min, max] of n of
+     ours is 0.017 for n = 10, 0.0088 for n = 12 and 0.0039 for n = 15 (simulation of uniform order statistics,
+     recomputed in this script, which stops if it exceeds 0.0056); hence 15
 Answerability: Table II gives the median of 10 runs to 1 mm, which is 7 % of its smallest value here (V2_02 si,
 0.014 m), so a difference below about 10 % cannot be decided from the table at all. The range condition asks whether
 the paper's median is plausible for our distribution (with 10 runs, P(all on one side of the true median) = 0.002);
@@ -124,11 +149,13 @@ def evo_ate(gt_csv, est_file, T_BC=None):
     return ape.get_statistic(metrics.StatisticsType.rmse), e.num_poses
 
 
-def score_mode(mode):
-    """Score every run of one mode. Returns {seq: list of per-run dicts} or None when the runs are not there."""
-    root = EXTRA / (mode + ("_smoke" if SMOKE else ""))
-    seqs = ["V2_01_easy"] if SMOKE else SEQS
-    if not all((root / s / f"run_{k:02d}" / "meta.json").exists() for s in seqs for k in range(NRUNS[mode])):
+def score_mode(mode, root=None, n=None, seqs=None):
+    """Score every run of one mode. Returns {seq: list of per-run dicts} or None when the runs are not there.
+    root, n, seqs: another folder of runs (the serial runs of the 2026-12-20 ruling), its number of runs and sequences."""
+    root = root or EXTRA / (mode + ("_smoke" if SMOKE else ""))
+    n = n or NRUNS[mode]
+    seqs = seqs or (["V2_01_easy"] if SMOKE else SEQS)
+    if not all((root / s / f"run_{k:02d}" / "meta.json").exists() for s in seqs for k in range(n)):
         return None
     T_BC = datasets.yaml_T(datasets.euroc_dir(seqs[0]) / "cam0" / "sensor.yaml")
     out = {}
@@ -137,12 +164,13 @@ def score_mode(mode):
         if mode == "st":
             Tg = Tg @ T_BC              # pure visual runs report the left camera; move the ground truth there
         runs = []
-        for k in range(NRUNS[mode]):
+        for k in range(n):
             d = root / s / f"run_{k:02d}"
             meta = json.loads((d / "meta.json").read_text())
             times = given_times(meta["cmd"][4])
             inside = int(((times * 1e-9 >= tg[0]) & (times * 1e-9 <= tg[-1])).sum())
             r = {"run": k, "exit": meta["exit"], "wall_s": meta["wall_s"], "given": len(times), "inside": inside,
+                 "load": meta.get("load_before"), "load_after": meta.get("load_after"),
                  **log_counts((d / "log.txt").read_text(errors="replace")), "dir": str(d)}
             f = d / "f_traj.txt"
             if meta["exit"] == 0 and f.exists() and f.stat().st_size > 0:
@@ -255,6 +283,71 @@ R.check("P-YAW (post hoc) the frame file is in the first body frame, not a gravi
         all(abs(a - b) < 2.0 and e < 1e-6 for a, b, e in tilts.values()),
         ", ".join(f"{SHORT[s]}: alignment tilt {a:.1f} deg, body tilt {b:.1f} deg, first pose identity to {e:.0e}"
                   for s, (a, b, e) in tilts.items()))
+
+# ---- registered after the owner's ruling of 2026-12-20: P-YAWr, R-si_v203r, R-st_v202r, R-mi_v201r ----
+SERIAL = EXTRA / "ch35_serial"
+NSER = {("si", "V2_03_difficult"): 10, ("st", "V2_02_medium"): 10, ("mi", "V2_01_easy"): 15}
+U32 = 2.0 ** -24
+t_bc = float(np.linalg.norm(T_BC0[:3, 3]))
+ser = {}
+if SMOKE:       # the smoke exercises P-YAWr's code on the si smoke runs; the R-r verdicts need the full runs
+    ser[("si", "V2_01_easy")] = results["si"]["V2_01_easy"]
+else:
+    rng35 = np.random.default_rng(35)
+    med10 = np.median(rng35.random((400_000, 10)), 1)
+    x15 = rng35.random((400_000, 15))
+    p_out = float(np.mean((med10 < x15.min(1)) | (med10 > x15.max(1))))
+    assert p_out <= 0.05 / 9, f"15 runs leave the range rule at {p_out:.4f}, above 0.05 / 9"
+    R["rr_mi_p_out"] = f"{p_out:.4f}"
+    for (m, s_), n in NSER.items():
+        sc_ = score_mode(m, SERIAL / m, n, [s_])
+        if sc_ is None:              # a set not yet complete is not judged; its retired check stays open until it is
+            R[f"{m}_{SHORT[s_]}r_pending"] = "yes"
+            print(f"serial runs of {m} {s_} not complete: R-{m}_{SHORT[s_]}r not evaluated", flush=True)
+            continue
+        ser[(m, s_)] = sc_[s_]
+pyr_key = ("si", "V2_01_easy") if SMOKE else ("si", "V2_03_difficult")
+pyr = []
+for r in ser[pyr_key]:
+    s_ = pyr_key[1]
+    te, Te = repro.read_orbslam3_euroc(Path(r["dir"]) / "f_traj.txt")
+    i, j = ev.associate(gt[s_][0], te, MAX_DT)
+    _, (_, Ra, _) = ev.align(gt[s_][1][i], Te[j], "se3")
+    k0 = int(np.argmin(np.abs(gt[s_][0] - te[0])))
+    kf0 = np.loadtxt(Path(r["dir"]) / "kf_traj.txt", ndmin=2)[0]
+    B = 280 * U32 * (1 + np.linalg.norm(kf0[1:4]) + t_bc)
+    raw0 = np.loadtxt(Path(r["dir"]) / "f_traj.txt", ndmin=2)[0, 1:8]
+    e0 = min(float(np.abs(raw0 - [0, 0, 0, 0, 0, 0, sg]).max()) for sg in (1, -1))   # t, q (x y z w): identity, either sign
+    pyr.append((tilt(Ra), tilt(gt[s_][1][k0, :3, :3]), e0, B))
+R.check("P-YAWr (registered after the owner's ruling of 2026-12-20) the frame file is in the first body frame, float32 bound",
+        all(abs(a - b) < 2.0 and e <= B for a, b, e, B in pyr),
+        f"{len(pyr)} runs; largest tilt difference {max(abs(a - b) for a, b, _, _ in pyr):.2f} deg; first pose off identity "
+        f"by at most {max(e for _, _, e, _ in pyr):.1e} against bounds {min(B for *_, B in pyr):.1e} to {max(B for *_, B in pyr):.1e}; "
+        f"largest e / B {max(e / B for _, _, e, B in pyr):.2f}")
+R["pyr_emax"], R["pyr_eB_max"] = f"{max(e for _, _, e, _ in pyr):.0e}", f"{max(e / B for _, _, e, B in pyr):.2f}"
+R["pyr_B_min"], R["pyr_B_max"] = f"{min(B for *_, B in pyr):.0e}", f"{max(B for *_, B in pyr):.0e}"
+if not SMOKE:
+    for (m, s_), runs in ser.items():
+        key = f"{m}_{SHORT[s_]}"
+        paper = PAPER[m]["ate"][SEQS.index(s_)]
+        a = [r["ate"] for r in runs]
+        v = repro.verdict(paper, a)
+        fails = sum(not np.isfinite(x) for x in a)
+        loads = [r["load"][0] for r in runs if r["load"]]
+        R.check(f"R-{key}r (registered after the owner's ruling of 2026-12-20) reproduces Table II, {len(runs)} serial runs",
+                v["reproduced"], f"paper {1000 * paper:.0f} mm, ours median {1000 * v['median']:.1f} mm, range "
+                f"{1000 * v['min']:.1f}-{1000 * v['max']:.1f}, inside: {v['inside']}, within 1.5x: {v['close']}, failed runs {fails}, "
+                f"1-min load before each run {min(loads):.1f} to {max(loads):.1f}")
+        R[f"{key}r_median_mm"] = f"{1000 * v['median']:.1f}" if np.isfinite(v["median"]) else "failed"
+        fin = [x for x in a if np.isfinite(x)]
+        R[f"{key}r_min_mm"], R[f"{key}r_max_mm"] = f"{1000 * min(fin):.1f}", f"{1000 * max(fin):.1f}"
+        R[f"{key}r_runs_mm"] = ", ".join(f"{1000 * x:.1f}" if np.isfinite(x) else "fail" for x in a)
+        R[f"{key}r_verdict"] = "reproduced" if v["reproduced"] else "not reproduced"
+        R[f"{key}r_ratio"] = f"{v['median'] / paper:.2f}" if np.isfinite(v["median"]) else "-"
+        R[f"{key}r_n"], R[f"{key}r_fails"] = len(runs), fails
+        R[f"{key}r_load_max"], R[f"{key}r_load_med"] = f"{max(loads):.1f}", f"{np.median(loads):.1f}"
+        R[f"{key}r_wall_s"] = f"{np.median([r['wall_s'] for r in runs]):.0f}"
+        R[f"{key}r_maps_max"] = max(r["maps"] for r in runs)
 
 # ---- R: the verdict ----
 for m in modes:

@@ -7,9 +7,12 @@ description: "Five tasks on a flight, a graph and a paper the course never used,
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch36.status >}}. See the lab section and `ledger.md`. A1 says that one of task 1's tolerances, the
-time of the hidden defect, is looser than the course's own rule allows: a blind guess lands inside it on
-{{< var ch36.t1_mid_guess_pass_pct >}} % of practice draws. It stays as written, because it was written before the run.
+Checks: {{< var ch36.status >}}. See the lab section and `ledger.md`. A1 found that the first tolerance for the time
+of task 1's hidden defect, 3 s, was looser than the course's own rule allows: a blind guess landed inside it on
+{{< var ch36.t1_mid_guess_pass_pct >}} % of practice draws. The course owner retired A1 on 20 December 2026. The
+tolerance was then derived again by the rule on 20 fresh draws, without rounding it out of the window, and changed to
+2.2 s on that date. Its replacement A1r, judged on 20 other fresh draws, fails and stays open: there the typical wrong
+answer is half as far off as before, the rule's window is empty, and no tolerance for this quantity could pass it.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -151,7 +154,7 @@ two.
 | 1 | epoch | 10 ms | floor: an offset scan at 10 ms pairing resolves about 10 ms (chapter 02, S4) | {{< var ch36.t1_epoch_s_p95 >}} s | {{< var ch36.t1_epoch_s_wrong >}} s |
 | 1 | Sim(3) scale | 0.02 % | its change for 10 ms of epoch or a 5 to 20 ms pairing window | {{< var ch36.t1_scale_rel_p95 >}} | {{< var ch36.t1_scale_rel_wrong >}} |
 | 1 | ATE | 2 % | the same, for the ATE | {{< var ch36.t1_ate_rel_p95 >}} | {{< var ch36.t1_ate_rel_wrong >}} |
-| 1 | hidden time | 3 s | the pilot method's error, limited by the estimator's own errors | {{< var ch36.t1_hidden_time_s_p95 >}} s | {{< var ch36.t1_hidden_time_s_wrong >}} s |
+| 1 | hidden time | 2.2 s (3 s until 2026-12-20) | the pilot method's error, limited by the estimator's own errors | {{< var ch36.t1_hidden_time_s_p95 >}} s | {{< var ch36.t1_hidden_time_s_wrong >}} s |
 | 1 | hidden size | 3 % | the same method | {{< var ch36.t1_hidden_size_rel_p95 >}} | {{< var ch36.t1_hidden_size_rel_wrong >}} |
 | 2 | positions | $2 \times 10^{-5}$ m | two minimisers of @eq-exam-cost | {{< var ch36.t2_pos_spread >}} m | {{< var ch36.t2_pos_log >}} m |
 | 2 | headings | $7 \times 10^{-7}$ rad | the same | {{< var ch36.t2_theta_spread >}} rad | {{< var ch36.t2_theta_gtsam >}} rad |
@@ -161,16 +164,17 @@ two.
 | 4 | runs named | 2 of 3 | guessing passes {{< var ch36.t4_guess_pct >}} % of the time | | |
 | 5 | rubric items | 4 of 4 | each item is a separate step of reading a paper | | |
 
-: Tolerances as written in `tolerances.json` on 2026-12-19. Spread and wrong answer are measured by `validate.py`:
+: Tolerances as written in `tolerances.json` on 2026-12-19; the hidden time changed on 2026-12-20 (A1r). Spread and wrong answer are measured by `validate.py`:
 task 1's wrong answer is the naive epoch (the estimate's first pose at the first ground-truth sample), a guess at the
 middle of the flight for the time and "no change" for the size; task 2's is the nearer of GTSAM's own answer and
 the minimum of chapter 13's Lie-log residual; task 3's is the pilot's trajectory with its scale 5 % off.
 {#tbl-exam-tolerances}
 
 ![Each tolerance against the reference's own spread (circles) and a typical wrong answer (crosses), as multiples of
-the tolerance. The dotted lines are the rule's limits, a third and three times. The hidden time of task 1 sits
-inside the right-hand limit (check A1 fails); task 3's wrong answer fails the bound but is not three times
-it.](figures/exam-tolerances.png){#fig-exam-tolerances}
+the tolerance, on the first 20 practice draws. The dotted lines are the rule's limits, a third and three times. The
+hidden time of task 1 is drawn at its current tolerance, 2.2 s, which sits just inside both limits on these draws;
+the first tolerance, 3 s, did not (A1), and on 20 other draws neither does 2.2 s (A1r). Task 3's wrong answer fails
+the bound but is not three times it.](figures/exam-tolerances.png){#fig-exam-tolerances}
 
 Two of these deserve a second look. Task 3's bound is not a property of the flight: it is chapter 20's rule M3, fixed
 before chapter 20's first run, applied to five runs of ORB-SLAM3 v1.0 stereo-inertial on V1_02_medium
@@ -325,7 +329,8 @@ pose and runs the rest in full; it takes under a minute, the full run about the 
 | G2 | task 2 minimum | finite-difference gradient | below $10^{-4}$; GTSAM's above $10^{-2}$ | pass |
 | G3 | task 3 ATE on ORB-SLAM3 runs | evo | $10^{-6}$ m, same pairs | pass |
 | G4 | task 4 grader | the injected labels and their reorderings | 3 of 3; reorderings fail | pass |
-| A1 | task 1 tolerances | 20 practice draws | 3 spread $\le$ tol $\le$ wrong / 3 | fail |
+| A1 | task 1 tolerances | 20 practice draws | 3 spread $\le$ tol $\le$ wrong / 3 | fail, retired 2026-12-20 |
+| A1r | the same, hidden time re-derived | 20 fresh draws to derive, 20 others to judge | the same | fail |
 | A2 | task 2 tolerances | scipy, GTSAM, chapter 13's log residual | the same | pass |
 | A3 | task 3 bound | floor, ORB-SLAM3 runs, a 5 % scale error | floor $\le$ bound / 3; runs pass; error fails | pass |
 | A4 | task 4 pass mark | binomial, 1 in 6 | at most 10 % by guessing | pass |
@@ -350,7 +355,13 @@ by brute force.
 A tolerance looks reasonable but a wrong answer passes it. Put the tolerance between two measured numbers, the
 spread of correct answers and the error of a typical wrong one, before trusting it. A1 failed because the window
 between them for the hidden time is narrower than the rounding step, and the rule stepped over it; the measurement, not the
-intuition, showed it.
+intuition, showed it. Then measure the window twice. Re-derived on 20 fresh draws, the window was 2.16 to 2.58 s and
+the tolerance became 2.2 s; on 20 other draws the pilot's spread was the same (95th percentile 0.71 s) but the
+middle-of-flight guess was off by a median of 3.85 s instead of 7.75 s, and the
+window closed (A1r). A median of 20 wrong answers drawn from a wide distribution moves by a factor of two from one
+set to the next, so a rule that needs it to within 6 % cannot be met with 20 draws. Resampling the first set had
+already put the chance of passing near 62 %; the second set then showed that the rule's window, not the tolerance
+inside it, is the part that does not hold still.
 
 An answer leaks. The first version of the task 1 generator sat in the repository and named what it hid, and so did
 the grader's field names. Read your public files as the person you are hiding something from. The fix was to move

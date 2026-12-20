@@ -30,6 +30,18 @@ Criteria, written before the first run (2026-12-19), after tolerances.json and b
   A4 task 4: the chance of passing by guessing among the six faults of the draw is at most 10 %
   P1 to P4 each pilot answer (exam_key/pilot) passes its grader; P5 the pilot's task 5 answer, graded by hand with
      the rubric (exam_key/pilot/task5_grade.json), scores 4 of 4
+Registered 2026-12-20 after the owner's ruling of 2026-12-20 (A1 retired: rounding 3 x 0.7 s up to 3 s left the
+window of 2.1 to 2.23 s; ledger.md), before any of its draws was made:
+  A1r the hidden-time tolerance re-derived by the rule without rounding outside the window, on 20 fresh practice
+     draws (seeds 10100 to 10119, the derivation set): t = 3 x the 95th percentile of the pilot method's error,
+     rounded up to one significant digit, or to two or three if one leaves the window (t > wrong / 3); no admissible
+     t if 3 x p95 > wrong / 3 already. That t is written to tolerances.json (hidden_time_s, with the date), and this
+     script re-derives it and requires the committed value to equal it. Check, on 20 other fresh draws (seeds 10200
+     to 10219, the held-out set): A1's condition, 3 x p95 <= tolerance <= wrong / 3, for all five task 1
+     tolerances (the other four unchanged). Answerability, stated before the held-out draws: the window found by A1
+     was 6 % wide, and a 95th percentile of 20 draws is set by the largest one or two errors, so the held-out
+     window may close or move past t by chance; the bootstrap figure written in ledger.md from the derivation set
+     says how often. The result stands either way
 --smoke: every check on the same data, with the trajectories of tasks 1 and 3 thinned to every 5th pose (task 1's
 pilot answer is recomputed on the thinned estimate); the 20 practice draws and both task 2 solvers run in full.
 Run: python chapters/36-exam/validate.py [--smoke]
@@ -116,12 +128,54 @@ for seed in range(10_000, 10_020):
 p95, wmed = np.percentile(err, 95, axis=0), np.median(wrong, axis=0)
 names1 = ["epoch_s", "scale_rel", "ate_rel", "hidden_time_s", "hidden_size_rel"]
 tol1 = np.array([TOL["task1"][k] for k in names1])
-ok1 = (3 * p95 <= tol1) & (tol1 <= wmed / 3)
+tol1_a1 = np.array([TOL["task1"].get(k + "_2026_12_19", TOL["task1"][k]) for k in names1])   # A1 judges the tolerances as first written
+ok1 = (3 * p95 <= tol1_a1) & (tol1_a1 <= wmed / 3)
 R.check("A1 task 1 tolerances between spread and wrong answer", ok1.all(),
         "; ".join(f"{k}: 3 x {p:.3g} <= {t:g} <= {w:.3g} / 3 {'yes' if o else 'NO'}"
-                  for k, p, t, w, o in zip(names1, p95, tol1, wmed, ok1)))
-R["a1_rows"] = [[k, f"{p:.2g}", f"{t:g}", f"{w:.2g}", bool(o)] for k, p, t, w, o in zip(names1, p95, tol1, wmed, ok1)]
-R["t1_mid_guess_pass_pct"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s']):.0f}"
+                  for k, p, t, w, o in zip(names1, p95, tol1_a1, wmed, ok1)))
+R["a1_rows"] = [[k, f"{p:.2g}", f"{t:g}", f"{w:.2g}", bool(o)] for k, p, t, w, o in zip(names1, p95, tol1_a1, wmed, ok1)]
+
+
+def task1_draws(seeds):
+    """Pilot-method errors and typical-wrong-answer errors of A1's five quantities on the practice draws of seeds."""
+    er, wr = [], []
+    for seed in seeds:
+        te, Te, kk = make_exam.draw_task1(np.random.default_rng(seed), full)
+        with tempfile.TemporaryDirectory() as d:
+            exam.write_tum(f"{d}/e.txt", te, Te)
+            a = sol1.solve(f"{d}/e.txt", tg, Tg)
+        rr = exam.task1_reference(te, Te, tg, Tg, kk["epoch_s"])
+        naive = tg[0] - te[0]
+        rn = exam.task1_reference(te, Te, tg, Tg, naive)
+        mid = 0.5 * (te[0] + te[-1])
+        er.append([abs(a["epoch_s"] - kk["epoch_s"]), abs(a["scale"] / rr["scale"] - 1), abs(a["ate_m"] / rr["ate_m"] - 1),
+                   abs(a["hidden_time_s"] - kk["hidden_time_s"]), abs(a["hidden_size"] / kk["hidden_size"] - 1)])
+        wr.append([abs(naive - kk["epoch_s"]), abs(rn["scale"] / rr["scale"] - 1), abs(rn["ate_m"] / rr["ate_m"] - 1),
+                   abs(mid - kk["hidden_time_s"]), abs(1 / kk["hidden_size"] - 1)])
+    return np.percentile(er, 95, axis=0), np.median(wr, axis=0)
+
+
+def round_up(x, digits):
+    e = np.floor(np.log10(x)) - digits + 1
+    return float(np.ceil(x / 10 ** e - 1e-9) * 10 ** e)
+
+
+# A1r (registered after the owner's ruling of 2026-12-20)
+p95_d, wmed_d = task1_draws(range(10_100, 10_120))
+lo_d, hi_d = 3 * p95_d[3], wmed_d[3] / 3
+t_der = next((round_up(lo_d, k) for k in (1, 2, 3) if round_up(lo_d, k) <= hi_d), None)
+p95_h, wmed_h = task1_draws(range(10_200, 10_220))
+ok1r = (3 * p95_h <= tol1) & (tol1 <= wmed_h / 3)
+R.check("A1r (registered after the owner's ruling of 2026-12-20) task 1 tolerances between spread and wrong answer, held-out draws",
+        t_der is not None and abs(TOL["task1"]["hidden_time_s"] - t_der) < 1e-12 and ok1r.all(),
+        f"derived hidden_time_s {t_der} (window {lo_d:.3g} to {hi_d:.3g} s), committed {TOL['task1']['hidden_time_s']:g}; held out: "
+        + "; ".join(f"{k}: 3 x {p:.3g} <= {t:g} <= {w:.3g} / 3 {'yes' if o else 'NO'}"
+                    for k, p, t, w, o in zip(names1, p95_h, tol1, wmed_h, ok1r)))
+R["a1r_rows"] = [[k, f"{p:.2g}", f"{t:g}", f"{w:.2g}", bool(o)] for k, p, t, w, o in zip(names1, p95_h, tol1, wmed_h, ok1r)]
+R["a1r_der_lo"], R["a1r_der_hi"], R["a1r_tol"] = f"{lo_d:.3g}", f"{hi_d:.3g}", f"{t_der}"
+R["a1r_ho_lo"], R["a1r_ho_hi"] = f"{3 * p95_h[3]:.3g}", f"{wmed_h[3] / 3:.3g}"
+R["t1_mid_guess_pass_pct"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s_2026_12_19']):.0f}"
+R["t1_mid_guess_pass_pct_new"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s']):.0f}"
 for k, p, w in zip(names1, p95, wmed):
     R[f"t1_{k}_p95"], R[f"t1_{k}_wrong"] = f"{p:.2g}", f"{w:.2g}"
 

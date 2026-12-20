@@ -18,6 +18,11 @@
    "detail": "epoch_s: 3 x 0.0011 <= 0.01 <= 0.995 / 3 yes; scale_rel: 3 x 1.67e-08 <= 0.0002 <= 0.139 / 3 yes; ate_rel: 3 x 2.17e-07 <= 0.02 <= 3.2 / 3 yes; hidden_time_s: 3 x 0.7 <= 3 <= 6.7 / 3 NO; hidden_size_rel: 3 x 0.00686 <= 0.03 <= 0.189 / 3 yes"
   },
   {
+   "name": "A1r (registered after the owner's ruling of 2026-12-20) task 1 tolerances between spread and wrong answer, held-out draws",
+   "pass": false,
+   "detail": "derived hidden_time_s 2.2 (window 2.16 to 2.58 s), committed 2.2; held out: epoch_s: 3 x 0.0015 <= 0.01 <= 0.995 / 3 yes; scale_rel: 3 x 2.35e-08 <= 0.0002 <= 0.14 / 3 yes; ate_rel: 3 x 2.37e-07 <= 0.02 <= 3 / 3 yes; hidden_time_s: 3 x 0.705 <= 2.2 <= 3.85 / 3 NO; hidden_size_rel: 3 x 0.00728 <= 0.03 <= 0.181 / 3 yes"
+  },
+  {
    "name": "P1 pilot passes task 1",
    "pass": true,
    "detail": "epoch_s ok; scale ok; ate_m ok; hidden_kind ok; hidden_time_s ok; hidden_size ok"
@@ -111,7 +116,50 @@
     true
    ]
   ],
+  "a1r_rows": [
+   [
+    "epoch_s",
+    "0.0015",
+    "0.01",
+    "1",
+    true
+   ],
+   [
+    "scale_rel",
+    "2.3e-08",
+    "0.0002",
+    "0.14",
+    true
+   ],
+   [
+    "ate_rel",
+    "2.4e-07",
+    "0.02",
+    "3",
+    true
+   ],
+   [
+    "hidden_time_s",
+    "0.71",
+    "2.2",
+    "3.9",
+    false
+   ],
+   [
+    "hidden_size_rel",
+    "0.0073",
+    "0.03",
+    "0.18",
+    true
+   ]
+  ],
+  "a1r_der_lo": "2.16",
+  "a1r_der_hi": "2.58",
+  "a1r_tol": "2.2",
+  "a1r_ho_lo": "2.12",
+  "a1r_ho_hi": "1.28",
   "t1_mid_guess_pass_pct": "20",
+  "t1_mid_guess_pass_pct_new": "15",
   "t1_epoch_s_p95": "0.0011",
   "t1_epoch_s_wrong": "1",
   "t1_scale_rel_p95": "1.7e-08",

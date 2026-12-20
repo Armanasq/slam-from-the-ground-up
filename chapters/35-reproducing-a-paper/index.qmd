@@ -9,7 +9,11 @@ description: "Reproducing ORB-SLAM3's published numbers, and what a reproduction
 ## Open checks in this chapter
 
 Status of this chapter's lab: {{< var ch35.status >}}. The smoke run also left checks open
-({{< var ch35.smoke_failed >}}). Each failure is explained where it occurs and listed in `ledger.md`.
+({{< var ch35.smoke_failed >}}). Each failure is explained where it occurs and listed in `ledger.md`. On 20 December
+2026 the course owner ruled four failures to be findings about the authors' files, ORB-SLAM3 and evo, and retired
+four checks. P-YAW and the stereo-inertial V2_03 verdict have replacements that pass (@sec-repro-serial); the
+replacements for stereo V2_02 and monocular-inertial V2_01 need serial runs that a busy machine had not allowed yet,
+so those two stay open.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -142,14 +146,19 @@ says nothing about what else ran on it.
 Each run is one call of the authors' binary in its own folder, with its output and a record of how it was made:
 
 ```{.python filename="chapters/35-reproducing-a-paper/run_orbslam3.py"}
+        load0 = os.getloadavg()
         cmd = [str(binary), str(orb / "Vocabulary" / "ORBvoc.txt"), str(settings), str(euroc / seq), str(times), "traj"]
         t0 = time.time()
         with open(d / "log.txt", "w") as log:
             p = subprocess.run(cmd, cwd=d, stdout=log, stderr=subprocess.STDOUT)
         meta.write_text(json.dumps({"exit": p.returncode, "wall_s": round(time.time() - t0, 1), "cmd": cmd,
                                     "commit": commit, "cpu": cpu, "host": platform.node(), "jobs": a.jobs,
-                                    "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0))}, indent=1))
+                                    "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0)),
+                                    "load_before": load0, "load_after": os.getloadavg(), "waited_s": waited,
+                                    "quiet": a.quiet}, indent=1))
 ```
+
+The load fields and the `--quiet` wait before each run were added for the serial reruns of @sec-repro-serial.
 
 For one stereo-inertial run of V2_02 the command is, from inside the run folder,
 
@@ -394,7 +403,8 @@ one at a time, were scored with the rule written before they ran: their median {
 its 24 mm. That points at load, but it does not settle it. Five runs can only show which of the two clusters of
 @tbl-runs is the majority, as `validate.py` states beside the rule, and a rank test of the five serial runs against the
 ten parallel ones gives a one-sided p of {{< var ch35.d1_mw_p >}}, a test chosen after the result was seen. The
-verdict on V2_03 stays the one the pre-registered rule gave to the ten runs. What the result does show is that
+verdict on the ten parallel runs stays the one the pre-registered rule gave them; ten new runs, one at a time on a
+quiet machine, then settled it (@sec-repro-serial). What the result does show is that
 "hardware" in a real-time system includes what else the machine is doing, and the paper reports only the processor
 [@campos2021orbslam3, pdf p. 11].
 
@@ -433,7 +443,34 @@ with the same number of pairs, and the authors' own script, which reads the file
 one copy as `slamkit` does. The left-camera ground truth in the repository has its own surprise: its positions match
 ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera's
 position in the world (check G2). ATE never looks at rotations, so the authors' numbers are unaffected; a reader
-computing rotation errors from that file would not be.
+computing rotation errors from that file would not be. The course owner ruled on 20 December 2026 that G2, F1 and E1
+are findings about the authors' file, ORB-SLAM3's output and evo's pairing, and that the stereo V2_03 verdict is a
+finding about what Table II scored: none of them is an error in this chapter's code.
+
+### The serial reruns {#sec-repro-serial}
+
+The course owner retired three of the verdicts above on 20 December 2026: stereo-inertial V2_03 and stereo V2_02,
+because the runs shared the machine with other jobs and that was never tested, and monocular-inertial V2_01, because
+five runs judged by a range rule across nine verdicts reject a true reproduction 11 % of the time. Their
+replacements were written into `validate.py` before any new run: ten runs each for the first two, one at a time,
+each started only when the one-minute load average was below 4, and fifteen for the third, the smallest number for
+which a reproduction falls outside the range with probability below 0.05/9 (0.0039 for 15 runs, 0.0088 for 12).
+
+Stereo-inertial V2_03 now reproduces. The ten serial runs score {{< var ch35.si_v203r_runs_mm >}} mm, median
+{{< var ch35.si_v203r_median_mm >}} mm, {{< var ch35.si_v203r_ratio >}} times the paper's 24 mm, and the tail that
+reached {{< var ch35.si_v203_max_mm >}} mm with three runs at a time stops at {{< var ch35.si_v203r_max_mm >}} mm
+(R-si_v203r). Each run started at a load of at most {{< var ch35.si_v203r_load_max >}}; other jobs started during two
+of them, and the load after those runs reached 14. The same rule that rejected the parallel runs accepts these, so
+the load on the machine, not the code or the timestamp file, is what moved the V2_03 median. The stereo V2_02 and
+monocular-inertial V2_01 reruns were queued behind the same load gate and had not run when this was written; those
+two verdicts stay open until `validate.py` scores them.
+
+| Mode | Sequence | Table II (mm) | runs | our median (mm) | our range (mm) | ratio | largest 1-min load before a run | verdict |
+|:--|:--|--:|--:|--:|--:|--:|--:|:--|
+| stereo-inertial | V2_03 | {{< var ch35.si_v203_paper_mm >}} | {{< var ch35.si_v203r_n >}} | {{< var ch35.si_v203r_median_mm >}} | {{< var ch35.si_v203r_min_mm >}} to {{< var ch35.si_v203r_max_mm >}} | {{< var ch35.si_v203r_ratio >}} | {{< var ch35.si_v203r_load_max >}} | {{< var ch35.si_v203r_verdict >}} |
+
+: A retired verdict, run again one at a time on a quiet machine (`run_orbslam3.py --jobs 1 --quiet 4`), judged
+by the rule declared before the runs. {#tbl-verdict-serial}
 
 ## Reproduction report
 
@@ -499,7 +536,11 @@ stayed, and a post hoc check recorded the finding.
 An alignment that should be the right one makes the error far larger
 ({{< var ch35.si_v202_med_yaw_mm >}} mm against {{< var ch35.si_v202_median_mm >}} mm on V2_02; P-YAW). Compare the alignment's rotation with
 the ground truth's attitude at the first frame. A tilt equal to the body's tilt means the file is not in a gravity
-frame, and the 4-DoF alignment cannot work on it (@sec-yaw-trap).
+frame, and the 4-DoF alignment cannot work on it (@sec-yaw-trap). The file's first pose is the identity only to
+float32 round-off: ORB-SLAM3 forms it from seven single-precision `Sophus::SE3f` operations, so a bound of
+$280u(1+L)$ with $u = 2^{-24}$ and $L$ the first keyframe's distance from the origin in metres
+({{< var ch35.pyr_B_min >}} to {{< var ch35.pyr_B_max >}} here) is the right yardstick, not $10^{-6}$. On ten new
+runs the error was at most {{< var ch35.pyr_emax >}} (P-YAWr).
 
 Two scorers disagree on some files only (E1). Find what those files share before reading either scorer's code: all
 were stereo, and all had timestamps that did not increase (F1). With the repeated rows dropped, the scorers agree to
@@ -524,8 +565,9 @@ explained F1 would have had to be found by running again.
 
 The assumption that breaks first is that the runs are independent draws from one distribution, the premise of
 @eq-repro-median-ci and of the paper's median of ten. Runs three at a time on a shared machine and runs one at a time
-gave different V2_03 medians, so the load on the machine is part of what is being sampled, and neither the paper nor
-this chapter controlled it. No later chapter relaxes it: that needs a machine with nothing else on it and the load
+gave different V2_03 medians, so the load on the machine is part of what is being sampled. The paper does not
+report it; this chapter controlled it for one sequence, and the median moved from 1.55 to
+{{< var ch35.si_v203r_ratio >}} times the paper's. No later chapter relaxes it: that needs a machine with nothing else on it and the load
 reported with the result. The closest source read for this chapter is the ORB-SLAM3 paper itself, which reports the median of ten
 executions per sequence and shows their spread only as colours in its Fig. 4 [@campos2021orbslam3, pdf p. 11]. This chapter reports every run, names the protocol items that the paper and the code leave open, and
 measures which of them move the number by more than the differences Table II ranks.
@@ -549,14 +591,16 @@ smoke result and say so in their names.
 | Check | What is compared | Independent answer | Threshold | Outcome |
 |---|---|---|---|---|
 | G1 | ground truth read by `slamkit` | the authors' `V2_GT.txt` | every row, 1e-6 | {{< var ch35.chk_g1 >}} |
-| F1 | rows, columns and timestamps of every file | the timestamp files given to the program | 8 columns, 1 µs, increasing | {{< var ch35.chk_f1 >}} |
-| E1 | SE(3) ATE of every run | evo 1.38 on the same files | 1e-6 m, same pairs | {{< var ch35.chk_e1 >}} |
+| F1 | rows, columns and timestamps of every file | the timestamp files given to the program | 8 columns, 1 µs, increasing | {{< var ch35.chk_f1 >}}, a finding |
+| E1 | SE(3) ATE of every run | evo 1.38 on the same files | 1e-6 m, same pairs | {{< var ch35.chk_e1 >}}, a finding |
 | A1 | ATE under sim3, se3, yaw, none | nesting of the four models | non-decreasing | {{< var ch35.chk_a1 >}} |
 | T1 | best pairing offset, median run | chapter 02: shared clock | within ±10 ms | {{< var ch35.chk_t1 >}} |
 | V1 | ATE against raw Vicon | chapter 02: Vicon is {{< var ch02.s6_ate_cor_mm >}} mm off | more than 1.5 × | {{< var ch35.chk_v1 >}} |
-| G2 | left-camera ground truth for stereo | the authors' `EuRoC_left_cam` files | 1 mm, 0.1° | {{< var ch35.chk_g2 >}} |
-| P-YAW (post hoc) | alignment tilt and first pose | ground-truth body tilt | 2°, identity to 1e-6 | {{< var ch35.chk_p_yaw >}} |
+| G2 | left-camera ground truth for stereo | the authors' `EuRoC_left_cam` files | 1 mm, 0.1° | {{< var ch35.chk_g2 >}}, a finding |
+| P-YAW (post hoc) | alignment tilt and first pose | ground-truth body tilt | 2°, identity to 1e-6 | {{< var ch35.chk_p_yaw >}}, retired |
+| P-YAWr | the same, on 10 new V2_03 runs | ground-truth body tilt; float32 round-off | 2°, identity to $280u(1+L)$ | {{< var ch35.chk_p_yawr >}} |
 | R | median and range of runs per mode and sequence | Table II | inside range, factor 1.5 | see @tbl-verdict |
+| R-…r | the same, new serial runs: si V2_03 and st V2_02 (10 each), mi V2_01 (15) | Table II | the same; 15 runs hold the range rule to 0.05/9 | si V2_03 {{< var ch35.chk_r_si_v203r >}}; st and mi not yet run |
 
 The smoke run (10 stereo-inertial and 5 runs of each other mode on the first 600 frames of V2_01)
 left {{< var ch35.smoke_failed >}} open, each explained where it occurs; `ledger.md` has every entry.

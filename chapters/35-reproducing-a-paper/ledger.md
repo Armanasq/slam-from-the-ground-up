@@ -125,3 +125,36 @@ One entry per failed check or false premise, newest last. Only the owner closes 
   341 to 1008 mm and contains the paper's 521 mm, which suggests Table II also scored a partial trajectory there.
 - mi V2_02 run 4 also failed the coverage rule (first output at 14.2 s instead of 4.6 s: the first map was
   discarded, "Frames set to lost", and initialisation restarted); the verdict for that sequence still passes.
+
+## 11. 2026-12-20 the owner's ruling
+
+- Findings (`decisions.json`): G2 (the authors' left-camera file pairs R_CW with the camera's world position), F1
+  (ORB-SLAM3 rewrites the last pose for RECENTLY_LOST frames), E1 (the duplicate rows; deduplicated, evo equals
+  slamkit to 7e-16 m), R-st_v203 (every stereo run of V2_03 loses tracking; Table II most likely scored a partial
+  trajectory)
+- Retired and replaced, the replacements written in `validate.py` before any of their runs: P-YAW by P-YAWr (the
+  first-pose bound derived from float32 round-off, 280 u (1 + L)); R-si_v203 and R-st_v202 by R-si_v203r and
+  R-st_v202r (10 new runs each, one at a time on a quiet machine, the declared range rule); R-mi_v201 by R-mi_v201r
+  (15 new runs: with nine verdicts held to 0.05 / 9, the range rule needs n >= 15 runs, 0.0039 against 0.0056)
+- The new runs are in `$SLAM_EXTRA/orbslam3_runs/ch35_serial`. Since the first runs, `SLAM_EUROC` points at an
+  external drive; each sequence's images were read once before its first run so that the first read from the drive
+  falls outside the runs
+- Smoke: P-YAWr's code passes on the 10 si smoke runs (first-pose error at most 2.9e-7 against bounds of 2.2e-5 and
+  more)
+
+## 12. 2026-12-20 the serial reruns and the replacement checks
+
+- The machine was shared with other chapter runs all day (1-minute load 30 to 600). The runner waited
+  85 min for the first quiet moment; the ten si V2_03 runs then started at loads of 3.0 to 4.0 (each below the gate
+  of 4) and ended at 2.3 to 14.2 (another job started during runs 0 and 7). Wall time 125 to 132 s per run
+- R-si_v203r passes: median 29.1 mm against the paper's 24 mm (ratio 1.21), range 19.9 to 55.4 mm, no failed run.
+  Run three at a time on 17 December the median was 37.1 mm and the range reached 258.6 mm. With the load
+  controlled the paper's number reproduces; this is the test D1 could only point at (D1 used 5 runs and a rule
+  chosen after the result)
+- P-YAWr passes on the 10 new runs: tilt within 0.66 deg of the body's, first pose within 2.2e-6 of the identity
+  against bounds of 3.7e-5 to 1.6e-4 (largest ratio 0.01). The finding of entry 4 stands: the frame file is in the
+  first body frame
+- R-st_v202r and R-mi_v201r: not yet judged. Their runs (10 st V2_02, 15 mi V2_01) are queued behind the same load
+  gate (`scratch/ch35_serial.sh`, still running); 1 of 25 was done when the load rose again for over an hour.
+  Their retired rulings go into `decisions.json` when `validate.py` has scored them; until then R-st_v202 and
+  R-mi_v201 show as open

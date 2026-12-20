@@ -1,0 +1,34 @@
+{
+ "G2": {
+  "ruling": "finding",
+  "date": "2026-12-20",
+  "reason": "the authors' EuRoC_left_cam ground-truth files store R_CW (world-to-camera rotation) with the camera's world position; positions agree to 0.2 micrometres, rotations equal the transpose to 0.000 deg (ledger.md, entry 8)"
+ },
+ "F1": {
+  "ruling": "finding",
+  "date": "2026-12-20",
+  "reason": "ORB-SLAM3 v1.0 writes the last pose again for frames in RECENTLY_LOST (Tracking.cc lines 2313 to 2317), so its file repeats rows; a fact about the tool (ledger.md, entry 9)"
+ },
+ "E1": {
+  "ruling": "finding",
+  "date": "2026-12-20",
+  "reason": "the difference comes from ORB-SLAM3's duplicate rows, which evo pairs and slamkit (like the authors' script) pairs once; with duplicates removed evo equals slamkit to 7e-16 m with equal pair counts (ledger.md, entry 9)"
+ },
+ "R-st_v203": {
+  "ruling": "finding",
+  "date": "2026-12-20",
+  "reason": "every stereo run of V2_03 loses tracking and starts new maps, as the paper says (pdf p. 11); the ATE of the frames written (341 to 1008 mm) contains Table II's 521 mm, so Table II most likely scored a partial trajectory (ledger.md, entry 10)"
+ },
+ "P-YAW": {
+  "ruling": "retired",
+  "date": "2026-12-20",
+  "reason": "the 1e-6 bound on the first pose ignored that ORB-SLAM3 forms it from float32 Sophus::SE3f products (ledger.md, entry 6)",
+  "replaced_by": "P-YAWr"
+ },
+ "R-si_v203": {
+  "ruling": "retired",
+  "date": "2026-12-20",
+  "reason": "runs were made three at a time on a machine shared with other jobs (1-minute load up to 67); load was suspected and not tested",
+  "replaced_by": "R-si_v203r"
+ }
+}

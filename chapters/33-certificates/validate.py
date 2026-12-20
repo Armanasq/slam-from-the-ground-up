@@ -68,6 +68,24 @@ Checks.
   Added after smoke run 2 failed K1 and H1 (ledger.md), labelled post hoc:
   K1b K1's bands applied to the rounded estimate refined by Newton
   H1b H1 with kappa and tau multiplied by 100 (noise sigma / 10, CRLB / 100)
+  Registered 2026-12-20 after the owner's ruling of 2026-12-20 (K1 retired: SE-Sync does not publish how its cube's
+  loop closures are generated, and the neighbour density moves the 20 deg gap by 2.5 orders, ledger.md), before any
+  of its held-out instances was run:
+  K1r the reference is this book's own cube generator, fully specified above (certify.cube(10, 0.1, kappa, 75):
+     loop-closure candidates among the 6 face neighbours, p_LC = 0.1), measured on K1's realizations (seeds
+     1000 deg + k, k = 0..9). Held out: ten new realizations per level, seeds 1000 deg + k, k = 10..19, never run
+     before; only the chordal start and the staircase are run on them (the gap uses nothing else). Statistic: K1's,
+     the mean relative gap of the rounded, unrefined estimate. Test: at each level, the two-sided exact permutation
+     test of the difference of means between the reference and held-out sets (all C(20, 10) = 184756 splits); the
+     check passes when no level rejects at 0.01 / L (Bonferroni over the L levels run: 8 full, 2 smoke) and every
+     held-out staircase ends certified (the premise that p_SDP is the relaxation's optimum, as K2). The bound
+     is the permutation distribution itself, so it is set by the measured spread of the gaps, not by a guessed band.
+     Answerability: the smallest attainable two-sided p is 2 / 184756 = 1.1e-5, below 0.01 / 8; at 20 deg the
+     per-instance gaps of the reference span 4.4e-2 to 4.8e-1 (ledger.md), so a shift of the mean by a factor of
+     about 3 is resolved and a factor of 2 may not be; the density change that K1 met (a factor of 460) is. Levels
+     where every gap in both sets is 0 (the relaxation exact) give p = 1. The check itself is tested before the run
+     on a known pass (two samples from one distribution) and a known fail (the same with one shifted by 10 sd).
+     (registered after the owner's ruling of 2026-12-20)
 
 Smoke (--smoke): the toy, intel and parking-garage only, the cube at 8 and 20 deg (ten realizations each), the Monte
 Carlo unchanged. Every check is evaluated on what the smoke run has.
@@ -179,7 +197,8 @@ def bench_job(args):
 
 
 def cube_job(args):
-    deg, k = args
+    deg, k = args[:2]
+    kinds = args[2] if len(args) > 2 else STARTS          # K1r's held-out instances run the chordal start only
     seed = int(1000 * deg) + k
     rng = np.random.default_rng(seed)
     X, e = cf.cube(10, 0.1, 1 / (2 * np.radians(deg) ** 2), 75, rng)
@@ -190,7 +209,7 @@ def cube_job(args):
     eta = 1e-9 * lam_max(M)
     res = dict(deg=deg, k=k, rms=float(np.degrees(np.sqrt(np.mean(ang ** 2)))), n=n, m=len(e["I"]))
     cand = {}
-    for kind in STARTS:
+    for kind in kinds:
         o = local_solve(e, M, start_rotations(e, kind, seed))
         c = cf.certify(M, o["Y"], n, d, eta)
         cand[kind] = o["Y"]
@@ -211,11 +230,24 @@ def cube_job(args):
                    stairs=stairs, sv=sv.tolist())
     res["F_round_ref"] = Fr
     res["F_best"] = min([cf.cost(M, Y) for Y in cand.values()])
-    for kind in STARTS:
+    for kind in kinds:
         res[kind]["success"] = bool(res[kind]["F"] <= res["F_best"] * (1 + 1e-9))
     res["gap_rel"] = (res["F_round"] - res["p_sdp"]) / res["p_sdp"]
     res["lam_chordal"] = float(c0["lam"][0])
     return res
+
+
+def perm_p(a, b):
+    """Two-sided exact permutation p-value of mean(b) - mean(a), over every split of the pooled sample."""
+    from itertools import combinations
+    x = np.r_[a, b]
+    n, na = len(x), len(a)
+    idx = np.array(list(combinations(range(n), na)))
+    tot = x.sum()
+    sa = x[idx].sum(1)
+    d = (tot - sa) / (n - na) - sa / na
+    d0 = np.mean(b) - np.mean(a)
+    return float(np.mean(np.abs(d) >= abs(d0) - 1e-12 * max(1.0, abs(d0))))
 
 
 def mc_job(args):
@@ -355,6 +387,7 @@ def main():
         assert hashlib.sha256((G2O / f"{name}.g2o").read_bytes()).hexdigest() == SHA[name], f"{name}: sha256 differs"
     jobs = [(name, kind) for name in BENCH for kind in STARTS]
     cube_jobs = [(deg, k) for deg in LEVELS for k in range(NREAL)]
+    cube_jobs += [(deg, k, ["chordal"]) for deg in LEVELS for k in range(NREAL, 2 * NREAL)]     # K1r held out
     with ctx.Pool(WORKERS, initializer=worker_init) as pool:
         bench_async = pool.map_async(bench_job, jobs, chunksize=1)
         cube_async = pool.map_async(cube_job, cube_jobs, chunksize=1)
@@ -459,7 +492,9 @@ def main():
         print(f"[{time.time() - t_start:.0f} s] checks on benchmarks done", flush=True)
 
         # ---------------- cube sweep ----------------
-        cube = cube_async.get()
+        cube_all = cube_async.get()
+        cube = [c for c in cube_all if c["k"] < NREAL]
+        cube_ho = [c for c in cube_all if c["k"] >= NREAL]
         print(f"[{time.time() - t_start:.0f} s] cube done", flush=True)
 
     rows = []
@@ -496,6 +531,23 @@ def main():
     R_.check("K1b (post hoc) the same bands for the rounded estimate refined by Newton",
              all(g <= 1e-4 for g in lo_r) and len(hi_r) == 1 and 2e-3 <= hi_r[0] <= 5e-2,
              "; ".join(f"{r['deg']:g} deg {r['gap_ref']:.1e}" for r in rows))
+    # K1r: the reference and held-out gaps, level by level (registered after the owner's ruling of 2026-12-20)
+    rg = np.random.default_rng(0)                                   # the test on a known pass and a known fail
+    za, zb = rg.normal(size=10), rg.normal(size=10)
+    assert perm_p(za, zb) > 0.01 and perm_p(za, zb + 10) < 1e-4, "K1r's permutation test fails its own test"
+    k1r = []
+    for deg in LEVELS:
+        a = [c["gap_rel"] for c in cube if c["deg"] == deg]
+        b = [c["gap_rel"] for c in cube_ho if c["deg"] == deg]
+        k1r.append((deg, np.mean(a), np.mean(b), perm_p(a, b), int(sum(c["sdp_ok"] for c in cube_ho if c["deg"] == deg))))
+    alpha = 0.01 / len(LEVELS)
+    R_.check("K1r (registered after the owner's ruling of 2026-12-20) held-out cube gaps equal the book's own reference",
+             all(p >= alpha for *_, p, _ in k1r) and all(c["sdp_ok"] for c in cube_ho),
+             f"alpha {alpha:.2g}; " + "; ".join(f"{d:g} deg {a:.1e} vs {b:.1e} p {p:.2g}" for d, a, b, p, _ in k1r))
+    for d, a, b, p, _ in k1r:
+        R_[f"k1r_{d:g}_ho"], R_[f"k1r_{d:g}_p"] = f"{b:.1e}", f"{p:.2g}"
+    R_["k1r_alpha"] = f"{alpha:.2g}"
+    R_["k1r_pmin"] = f"{min(p for *_, p, _ in k1r):.2g}"
     R_.check("K2 every staircase ends certified", all(c["sdp_ok"] for c in cube),
              f"{sum(c['sdp_ok'] for c in cube)} of {len(cube)}; largest rank "
              f"{max(c['stairs'][-1]['r'] for c in cube)}")

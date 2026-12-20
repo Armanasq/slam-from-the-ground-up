@@ -43,3 +43,35 @@ and the first draw was discarded before anyone saw it (its run was killed before
 ### Unclosed files (ResourceWarning) in the graders
 
 Symptom: ResourceWarning on open() in exam.read_edges and open_key. Fix: with-blocks. Closed.
+
+## Owner's ruling of 2026-12-20: A1 retired, replaced by A1r
+
+The owner retired A1 (the check could not pass as written: rounding 3 x 0.7 s up to one significant digit left the
+window). `decisions.json` records it. A1 keeps judging the tolerance it was written for (3 s, kept in
+`tolerances.json` as `hidden_time_s_2026_12_19`), so its result is unchanged.
+
+Derivation, before any held-out draw (`validate.py`, A1r; first run as a separate script on the derivation set
+only): 20 fresh practice draws, seeds 10100 to 10119. The pilot's hidden-time errors run from 0.0 to 1.1 s (95th
+percentile 0.72 s), the middle-of-flight guess's median error is 7.75 s, so the window is 2.16 to 2.58 s. One
+significant digit (3 s) leaves it; two give 2.2 s. `tolerances.json` now says 2.2 s (changed 2026-12-20; the key
+digests cover the key's parts, not the tolerances, so `key_digest.json` is unchanged).
+Answerability, written before the held-out draws (seeds 10200 to 10219): resampling the derivation set's errors and
+wrong answers, a fresh set of 20 keeps 2.2 s inside its window 62 % of the time. A1r is close to a coin flip with
+20 draws, because the 95th percentile of 20 is set by the largest one or two errors (the pilot's errors come in
+steps of 0.1 s). The result stands either way.
+
+### A1r fails on the held-out draws (smoke and full run, 2026-12-20)
+
+Symptom: on seeds 10200 to 10219 the pilot's 95th-percentile error is 0.705 s (3 x = 2.1 s), as on the derivation
+set, but the median error of the middle-of-flight guess is 3.85 s, half the derivation set's 7.75 s, so the rule's
+window runs from 2.1 s down to 1.28 s: it is empty, and no tolerance could pass. The other four task 1 tolerances
+pass on the held-out draws.
+Test (`scratch/ch36-a1r/heldout_cause.py`, the derivation script on the held-out seeds): the guess's errors are
+0.2 to 11.9 s, with 12 of 20 under 4 s; on the derivation set 6 of 20 were under 4 s. The pilot's errors are 0.1 to
+0.8 s on both sets.
+Cause: the typical wrong answer for the hidden time is itself a wide distribution (the defect is drawn anywhere in
+the flight, and the middle guess is right whenever it lands near the middle), and its median over 20 draws moves by
+a factor of two between sets. The rule's window for this quantity is narrower than that sampling spread, so the rule
+cannot place a hidden-time tolerance with 20 draws; the bootstrap figure above (62 %) already said it was near a coin
+flip. The task stays protected by the kind and size rows, which pass on both sets. Open: A1r stays failed; the 2.2 s
+tolerance stays committed, because it was written before the held-out draws.

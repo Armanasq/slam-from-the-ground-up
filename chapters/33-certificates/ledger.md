@@ -89,3 +89,18 @@
   1687 on sphere2500 and 1.26 on garage), and the projection onto SO(3) of B R_i is not that of R_i. The two
   estimators differ; neither implementation is wrong
 - Status: open (G1 stays failed until the course owner decides)
+
+### Owner's ruling of 2026-12-20
+
+- G1: finding. GTSAM's soft anchor is a fact about the library, shown by the replica above; `decisions.json`
+- K1: retired, replaced by K1r, written in `validate.py` before any held-out instance was run. K1r takes this book's
+  own cube generator as the reference (K1's ten realizations per level) and asks whether ten new realizations per
+  level (seeds 1000 deg + 10 to 19) give the same mean rounded gap, by an exact permutation test per level at
+  0.01 / L (Bonferroni). The test was checked against scipy's `permutation_test` (equal p, 0.1773) and on a known pass
+  and a known fail before the run
+- H1: no ruling; it stays open (a real limit: the MLE is efficient only at small noise)
+- Full run (2026-12-20): K1r passes. Held-out mean gaps 0, 2.6e-4, 1.4e-4, 1.4e-3, 5.2e-3, 1.4e-2, 1.0e-1, 1.1e-1 at
+  4 to 20 deg against the reference's 0, 3.4e-7, 0, 1.2e-3, 1.0e-2, 3.3e-2, 4.8e-2, 1.4e-1; smallest p 0.033 (16 deg)
+  against 0.01 / 8 = 0.00125; every held-out staircase certified. At 8 and 10 deg at least one held-out instance was not
+  tight; one or two instances cannot reach significance (p = 1 and 0.47), the limit of a test on ten. The other
+  checks give the results of 2026-12-17. No warnings

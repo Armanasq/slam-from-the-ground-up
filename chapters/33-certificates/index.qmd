@@ -9,12 +9,13 @@ description: "Local minima, chordal initialisation, and certifying a pose graph'
 ## Open checks in this chapter
 
 Checks: {{< var ch33.status >}}. Each failure has a test that found its cause, in `ledger.md` and in
-@sec-certify-disagree. G1: GTSAM's chordal initialiser anchors the first rotation softly, which on an inconsistent graph is
-a different estimator (@sec-certify-chordal). K1: the gap of SE-Sync's rounded estimate on the cube depends on how
-many loop closures the cube has, which the paper does not specify (@sec-certify-sweep). H1: the maximum-likelihood
-estimate does not reach the Cramér-Rao bound at intel's own noise level; it does at a tenth of it
-(@sec-certify-accuracy). The post hoc checks K1b and H1b test those explanations. The failed checks stay failed until
-the course owner decides on them.
+@sec-certify-disagree. The course owner ruled on them on 20 December 2026. G1 is a finding about GTSAM: its chordal
+initialiser anchors the first rotation softly, which on an inconsistent graph is a different estimator
+(@sec-certify-chordal). K1 was retired: the gap of SE-Sync's rounded estimate on the cube depends on how many loop
+closures the cube has, which the paper does not specify (@sec-certify-sweep). Its replacement K1r takes this
+book's own cube as the reference and passes on ten new realisations per level. H1 stays open: the
+maximum-likelihood estimate does not reach the Cramér-Rao bound at intel's own noise level; it does at a tenth of it
+(@sec-certify-accuracy), a limit of the estimator, not of the code.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -562,7 +563,10 @@ SE-Sync's figure, on a linear axis, shows zero there. In this cube tightness end
 before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on its cube
 [@rosen2019sesync, pdf pp. 20 to 21]; @sec-certify-disagree shows why the two cubes need not agree. Above the threshold the rounded estimate is poor: its mean gap at 20 degrees is {{< var ch33.k_20_gap >}},
 several times SE-Sync's published curve (K1 fails; @sec-certify-disagree traces it to how many loop closures the
-cube has). Refined by Newton, the same estimate is within
+cube has). The curve is a property of this cube, not of the ten realisations drawn: ten new ones per level give a
+mean gap of {{< var ch33.k1r_20_ho >}} at 20 degrees, and no level differs from the first ten by an exact
+permutation test (smallest p {{< var ch33.k1r_pmin >}}, against {{< var ch33.k1r_alpha >}} for eight levels; K1r).
+Refined by Newton, the same estimate is within
 {{< var ch33.k_20_gapref >}} of the bound on average.
 
 The starts separate as the noise grows. Random rotations never reach the best answer. Odometry reaches it in
@@ -654,8 +658,8 @@ cost of {{< var ch33.b_parki_chordal_F >}} against {{< var ch33.b_spher_chordal_
 harmless when every residual is zero, such as a weight. The smallest test that separates "their bug", "our bug" and
 "a different estimator" is a replica: write the other library's linear system in numpy from its source, confirm that
 the replica reproduces the library's output to rounding, then change one setting at a time until it reproduces yours.
-Here the setting was the anchor's unit precision (@sec-certify-chordal). Neither code is wrong, so G1 stays failed and
-the text names the two estimators.
+Here the setting was the anchor's unit precision (@sec-certify-chordal). Neither code is wrong: the course owner ruled
+on 20 December 2026 that G1's failure is a finding about GTSAM, and the text names the two estimators.
 
 ### A published curve that cannot be matched (K1)
 
@@ -672,7 +676,12 @@ readings: if the reference falls between them, the comparison cannot pass or fai
 written after this failure and labelled post hoc, applies K1's bands to the Newton-refined estimate,
 {{< var ch33.k_20_gapref >}} at 20 degrees, and passes. SE-Sync's looser stopping rules, a gradient norm of
 $10^{-2}$ or a relative decrease of $10^{-5}$ [@rosen2019sesync, pdf p. 20], are a second possible contribution that
-was not tested.
+was not tested. The course owner retired K1 on 20 December 2026. Its replacement, K1r, asks the question the data
+can answer: whether this book's cube, specified in full, gives the same curve on realisations nobody had looked
+at. Ten new ones per level, compared level by level with the first ten by an exact permutation test, do (smallest p
+{{< var ch33.k1r_pmin >}}). A permutation test of ten against ten resolves a change of the 20-degree mean by a factor
+of about three, far less than the factor of several hundred that the loop-closure density makes, so the reference
+is now fixed to within the effect that matters.
 
 ### A statistic outside its band at the real noise level (H1)
 
@@ -717,17 +726,19 @@ on garage and intel and the cube at six noise levels before then, and its number
 | C1 | certificate at the chordal answer, four graphs | Theorem 7 | $\lambda_{\min} \ge -\eta$ | pass |
 | C2 | certificate's decision, 12 runs | the cost against the chordal answer's | agree | pass |
 | C3 | `min_eigenvalue` on the pencil | LAPACK on the dense $\tilde S$ | $10^{-10}\lambda_{\max}(M)$ | pass |
-| G1 | `chordal_rotations` | GTSAM `InitializePose3` | $10^{-8}$ rad | fail |
+| G1 | `chordal_rotations` | GTSAM `InitializePose3` | $10^{-8}$ rad | fail, a finding about GTSAM |
 | S1 | connection Laplacian and $\lambda_{\min}$ | GTSAM `ShonanAveraging3` | $10^{-12}$; $10^{-4}$ | pass |
-| K1 | mean relative gap, cube | SE-Sync Fig. 2a [@rosen2019sesync, pdf p. 22] | $\le 10^{-4}$ to 10°; $[2\cdot10^{-3}, 5\cdot10^{-2}]$ at 20° | fail |
+| K1 | mean relative gap, cube | SE-Sync Fig. 2a [@rosen2019sesync, pdf p. 22] | $\le 10^{-4}$ to 10°; $[2\cdot10^{-3}, 5\cdot10^{-2}]$ at 20° | fail, retired |
 | K1b (post hoc) | the same, rounded estimate refined by Newton | SE-Sync Fig. 2a | the same | pass |
+| K1r | K1's mean gap on ten new realisations per level | this cube's first ten realisations | exact permutation test, $0.01/8$ per level | pass |
 | K2 | every staircase | Theorem 7 at the final rank | certified | pass |
 | H0 | translation information, intel | networkx Laplacian ⊗ $I_2$ | $10^{-12}$ relative | pass |
 | H1 | NEES of the farthest pose, 200 draws | the CRLB | $\chi^2$ 99 % band | fail |
 | H1b (post hoc) | the same, noise σ divided by 10 | the CRLB | $\chi^2$ 99 % band | pass |
 
 : Checks of the chapter 33 lab. The outcome column is that of the full run; the status line above is generated from
-`results.json`. {#tbl-certify-checks}
+`results.json`. K1 was retired by the course owner on 20 December 2026; K1r was written after that ruling and before
+its realisations were drawn. {#tbl-certify-checks}
 
 Three checks fail; @sec-certify-disagree takes each through the test that found its cause, and `ledger.md` has the
 scripts and their numbers. The smoke runs also stopped twice in the instrument rather than in a check, the ARPACK

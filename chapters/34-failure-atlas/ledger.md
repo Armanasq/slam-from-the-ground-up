@@ -102,3 +102,33 @@ Cause: the loop test detects disagreement between loop and odometry, which any d
 loop; and the radial feature's clean level depends on the sequence. Open.
 
 ### D1 the same failure as in the smoke run (the simulation does not depend on segment length). Open.
+
+## Owner's ruling of 2026-12-20
+
+P9, A1 and D1 retired, replaced by P9r, A1r and D1r, written in `validate.py` (docstring and code) before any of
+their held-out runs or simulations existed. P5 and B1 get no ruling and stay open (real limits of the method).
+
+- P9r: the radial ratio under a k1 error predicted from the along-track variation of the injected displacement, one
+  absorption factor b fitted on the nine training k1 runs, bound 3 x the training RMS of log(ratio), held out on six
+  new V2_02 runs at k1 0.02
+- A1r: the bias step's feature taken as faulted minus clean b_a on the same segment, bound 0.5 m (P6's derivation),
+  held out on 18 new V2_02 runs (three steps x six segments)
+- D1r: the Fisher information of the scale in eq-align at the true camera positions (no errors-in-variables),
+  constant velocity at most 1/25 of the figure eight, seeds 10 to 19
+- Smoke (10 s segments): P9r, A1r, D1r pass, no warnings. P9r's smoke shows its weakness: its bound (0.32 in log
+  ratio) is wide enough that "no change" (b = 0) would also have passed, so on 10 s segments it cannot see the fault.
+  It was registered as written and is not changed
+
+### Full run after the ruling (30 s segments), 2026-12-20
+
+The other 18 checks give the same results as on 2026-12-19 (the runs are cached and deterministic). No warnings.
+- P9r passes: b = 0.41 (the window leaves 41 % of the along-track variation in the residual), bound 0.136 in
+  log(ratio); held-out deviations 0.014 to 0.084. "No change" would have deviated by 0.17 to 0.24, so at 30 s the
+  check can see the fault, unlike in the smoke run
+- A1r passes: 6 of 6 held-out segments at every step (0.1, 0.2 and 0.4 m/s^2; medians 0.08, 0.17, 0.34). The same
+  feature reaches up to 1.26 (median 0.10) on the training runs of the five faults that leave the accelerometer
+  alone, so it shows the step when the clean run is known but does not by itself separate a bias step from them;
+  a blind diagnosis has no clean run, which is why B1 still cannot name the bias step
+- D1r passes: the relative Fisher information of the scale is 6.3e-7 at constant velocity against 7.5e-3 for the
+  figure eight (ratio 8.4e-5, the bound 4e-2). What is left at constant velocity comes from the lever arm between
+  camera and IMU, which rotates with the body

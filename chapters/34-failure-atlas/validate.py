@@ -49,6 +49,37 @@ and the same starts on V2_02 (held out). Smoke: 10 s segments (100 keyframes), t
      velocity at least 5 times that of the figure eight [SLAM Handbook Table 11.1, via chapter 20 I2]
   D2 monocular pure rotation of 5 deg (synthetic, 200 points, 0.5 px noise): ORB-SLAM's R_H > 0.45 (homography
      chosen); a 0.3 m sideways translation: R_H < 0.45 [chapter 09's score; for a pure rotation H is exact]
+Registered 2026-12-20 after the owner's ruling of 2026-12-20 (P9, A1 and D1 retired, ledger.md), before any of their
+held-out runs or simulations existed (registered after the owner's ruling of 2026-12-20):
+  P9r k1 off by m: the radial residual ratio is predicted from the variation of the injected displacement along each
+     track. The window's landmarks take up each track's mean displacement (ledger.md, P9), so per keyframe the
+     residual grows in quadrature with what is left, res_f^2 = res_c^2 + (b v)^2, v the median over a region's
+     observations of |displacement - its track's mean| (left image, outer r > 250 px and inner r < 150 px, the
+     regions of the radial ratio), res_c the clean run's per-keyframe median in that region. The poses take up part
+     of v as well, so b (one number, at most 1 in theory) is fitted on the nine training runs already made (V2_01,
+     seeds 1, 3, 5, k1 0.005, 0.01, 0.02) by least squares on log(ratio). Bound: 3 x the RMS of the nine training
+     log-residuals (8 degrees of freedom). Held out: V2_02, the six segments, k1 0.02 (seeds 201 to 211, odd), each
+     against the clean V2_02 run of its own segment (already made for B1; its ratio was not used by any check).
+     Passes when |log(measured / predicted)| <= the bound on all six. Recorded with it: whether "no change" (b = 0)
+     would also pass, which would make the check unable to see the fault
+  A1r the bias step answerable on its ladder, faulted minus clean on the same segment: d(t) = b_a(fault) - b_a(clean)
+     (the clean run's b_a interpolated at the faulted run's keyframe times), feature max over 3 s windows (30
+     keyframes, after the 20 of initialisation) of |d(t + 3 s) - d(t)|. Bound: 0.5 m, P6's derivation (the window
+     must move b_a by the step to explain the accelerometer, and 3 s is 30 bias-walk factors); the subtraction
+     removes the clean settling that defeated A1 (ledger.md). Held out: V2_02, the six segments, steps 0.1, 0.2,
+     0.4 m/s^2 (seeds 200 to 205, which place onset and axis), against the clean V2_02 run of the same segment.
+     Passes when at some ladder step the feature reaches 0.5 m on at least 5 of 6 segments. The other six faults
+     passed A1 as written and are not part of A1r. Recorded with it, not checked: the same feature for the training
+     runs of the five faults that leave the accelerometer alone, which says whether it also separates the faults
+  D1r scale observability measured directly: the Fisher information of s in eq-align's linear system at the true
+     camera positions (no noise in the regressor, so no errors-in-variables shrinkage), with the velocities and
+     gravity (3 parameters) as nuisance: I = |P a_s|^2 / |a_s|^2, P the projection off the nuisance columns, a_s the
+     scale column (unit weights on every row, the same for both trajectories). Bound: D1's effect, the constant-
+     velocity sigma of s at least 5 times the figure eight's, is information at most 1 / 25 of it (median over
+     seeds); and the figure eight's information is at least 1e-12, far above the projection's double-precision
+     floor (about (1e-16 cond)^2 with cond < 1e4), so the ratio is not 0 / 0. Held out: seeds 10 to 19 (D1 used
+     0 to 9), the same 2 s window (21 keyframes). Tested before the run on a known fail: a scale column replaced by
+     a copy of a velocity column gives I below 1e-20
 Recorded, not checked: ATE per run (from ground truth, never used by the signature or the diagnosis), per-keyframe
 processing time, the training confusion matrix.
 """
@@ -326,6 +357,91 @@ for f in FAULTS7:
     R[f"ans_{f}_n"] = "/".join(map(str, ans[f]))
 R["myst_ms_med"] = f"{np.median(myst['ms']):.0f}"
 
+# ---------------------------------------------------------------- P9r, A1r (registered after the owner's ruling of 2026-12-20)
+te_clean_o = {c["k0"]: o for c, o in zip(te_cfg, te_o) if c["fault"] == "clean"}
+p9r_cfg = [faults.inject(faults.segment(TEST, k0, SEG_N), "intrinsics", 0.02, 201 + 2 * s) for s, k0 in enumerate(STARTS)]
+a1r_cfg = [faults.inject(faults.segment(TEST, k0, SEG_N), "bias_step", m, 200 + s)
+           for s, k0 in enumerate(STARTS) for m in LADDER["bias_step"]]
+ho_o = pool_run(p9r_cfg + a1r_cfg)
+p9r_o, a1r_o = ho_o[:len(p9r_cfg)], ho_o[len(p9r_cfg):]
+R["ho_warnings"] = "; ".join(sorted({w for o in ho_o for w in o["warnings"]})) or "none"
+
+
+def track_var(cfg, t_run):
+    """Per keyframe of the run, the median |injected left-image displacement - its track's mean| over the outer
+    (r > 250 px) and inner (r < 150 px) observations (nan with fewer than 3)."""
+    fe = faults.frontend(cfg["seq"])
+    imu, gt = datasets.euroc_imu(cfg["seq"]), datasets.euroc_groundtruth(cfg["seq"])[:2]
+    trc, _, K, _ = faults.apply(faults.segment(cfg["seq"], cfg["k0"], cfg["n"]), fe, imu, gt)
+    trf = faults.apply(cfg, fe, imu, gt)[0]
+    kf = np.concatenate([np.full(len(i), k) for k, (_, i, _) in enumerate(trf)])
+    ids = np.concatenate([i for _, i, _ in trf])
+    d = np.vstack([zf[:, :2] - zc[:, :2] for (_, _, zc), (_, _, zf) in zip(trc, trf)])
+    rad = np.linalg.norm(np.vstack([zf[:, :2] for _, _, zf in trf]) - K[:2, 2], axis=1)
+    _, inv = np.unique(ids, return_inverse=True)
+    cnt = np.bincount(inv)
+    mean = np.stack([np.bincount(inv, d[:, c]) / cnt for c in range(2)], 1)
+    v = np.linalg.norm(d - mean[inv], axis=1)
+    out = np.full((len(trf), 2), np.nan)
+    for k in range(len(trf)):
+        for c, sel in enumerate(((kf == k) & (rad > 250), (kf == k) & (rad < 150))):
+            if sel.sum() >= 3:
+                out[k, c] = np.median(v[sel])
+    t_tr = np.array([t for t, _, _ in trf])
+    assert len(t_tr) == len(t_run) and np.allclose(t_tr, t_run), "keyframes of the run and its tracks differ"
+    return out
+
+
+def ratio_pred(b, oc, v, skip=20):
+    assert len(oc["res_out"]) == len(v), "clean and faulted runs have different keyframes"
+    out = np.sqrt(oc["res_out"] ** 2 + (b * v[:, 0]) ** 2)[skip:]
+    inn = np.sqrt(oc["res_in"] ** 2 + (b * v[:, 1]) ** 2)[skip:]
+    return float(np.nanmedian(out) / np.nanmedian(inn))
+
+
+tr9 = [(faults.signature(o)["radial"], clean_o[s], track_var(o["cfg"], o["t"]))
+       for m in LAD_K1 for s, o, _ in lad("intrinsics", m, (1, 3, 5))]
+bs = np.linspace(0, 2, 401)
+loss = [sum(np.log(ratio_pred(b, oc, v) / meas) ** 2 for meas, oc, v in tr9) for b in bs]
+b9 = float(bs[int(np.argmin(loss))])
+band9 = 3 * np.sqrt(min(loss) / (len(tr9) - 1))
+ho9 = []
+for o in p9r_o:
+    oc, v = te_clean_o[o["cfg"]["k0"]], track_var(o["cfg"], o["t"])
+    meas = faults.signature(o)["radial"]
+    ho9.append((meas, ratio_pred(b9, oc, v), faults.signature(oc)["radial"]))
+dev9 = [abs(np.log(m / p_)) for m, p_, _ in ho9]
+dev9_0 = [abs(np.log(m / c)) for m, _, c in ho9]
+R.check("P9r (registered after the owner's ruling of 2026-12-20) the k1 residual follows the along-track variation",
+        max(dev9) <= band9, f"b {b9:.2f}, bound {band9:.3f}; |log(measured / predicted)| "
+        + ", ".join(f"{x:.3f}" for x in dev9) + "; with b = 0: " + ", ".join(f"{x:.3f}" for x in dev9_0))
+R["p9r_b"], R["p9r_band"] = f"{b9:.2f}", f"{band9:.3f}"
+R["p9r_meas"] = ", ".join(f"{m:.2f}" for m, _, _ in ho9)
+R["p9r_pred"] = ", ".join(f"{p_:.2f}" for _, p_, _ in ho9)
+R["p9r_clean"] = ", ".join(f"{c:.2f}" for _, _, c in ho9)
+R["p9r_b0_would_pass"] = "yes" if max(dev9_0) <= band9 else "no"
+
+
+def paired_step(o, oc, skip=20, lag=30):
+    """max over 3 s windows of |d(t + 3 s) - d(t)|, d = b_a(fault) - b_a(clean) at the faulted run's keyframes."""
+    bc = np.stack([np.interp(o["t"], oc["t"], oc["ba"][:, i]) for i in range(3)], 1)
+    d = (o["ba"] - bc)[skip:]
+    return float(np.linalg.norm(d[lag:] - d[:-lag], axis=1).max()) if len(d) > lag else 0.0
+
+
+a1r = {m: [paired_step(o, te_clean_o[o["cfg"]["k0"]]) for o in a1r_o if o["cfg"]["mag"] == m] for m in LADDER["bias_step"]}
+a1r_n = {m: sum(x >= 0.5 * m for x in v) for m, v in a1r.items()}
+R.check("A1r (registered after the owner's ruling of 2026-12-20) the bias step answerable, faulted minus clean",
+        any(n >= 5 for n in a1r_n.values()),
+        "; ".join(f"{m} m/s^2: {a1r_n[m]} of 6 reach {0.5 * m:.2f} (" + ", ".join(f"{x:.2f}" for x in a1r[m]) + ")"
+                  for m in LADDER["bias_step"]))
+for m in LADDER["bias_step"]:
+    R[f"a1r_{round(10 * m)}_n"], R[f"a1r_{round(10 * m)}_med"] = a1r_n[m], f"{np.median(a1r[m]):.2f}"   # keys a1r_1, _2, _4
+oth = [paired_step(o, clean_o[c["seed"]]) for c, o in zip(lad_cfg, lad_o)
+       if c["fault"] in ("time_offset", "intrinsics", "dynamic", "texture", "dropped")]
+R["a1r_other_max"], R["a1r_other_med"] = f"{max(oth):.2f}", f"{np.median(oth):.2f}"
+print(f"[{time.time() - T0:.0f} s] P9r, A1r done", flush=True)
+
 
 # ---------------------------------------------------------------- degenerate motion (simulation)
 from slamkit import preint as pre
@@ -349,6 +465,43 @@ R["d1_const"] = f"{ec:.3f}"
 R["d1_fig8"] = f"{e8:.3f}"
 R["d1_sv_const"] = f"{np.median(dg['const'][:, 1]):.2e}"
 R["d1_sv_fig8"] = f"{np.median(dg['figure8'][:, 1]):.2e}"
+
+
+def scale_info(R_B, pc, dts, a_s_override=None):
+    """D1r: |P a_s|^2 / |a_s|^2 for eq-align's scale column a_s against the velocity and gravity columns (unit weights)."""
+    N = len(R_B)
+    A = np.zeros((6 * (N - 1), 3 * N + 4))
+    for i, T in enumerate(dts):
+        j, RiT, r = i + 1, R_B[i].T, 6 * i
+        A[r:r + 3, 3 * i:3 * i + 3] = -RiT * T
+        A[r + 3:r + 6, 3 * i:3 * i + 3], A[r + 3:r + 6, 3 * j:3 * j + 3] = -RiT, RiT
+        A[r:r + 3, 3 * N:3 * N + 3], A[r + 3:r + 6, 3 * N:3 * N + 3] = -0.5 * RiT * T**2, -RiT * T
+        A[r:r + 3, -1] = RiT @ (pc[j] - pc[i])
+    if a_s_override is not None:
+        A[:, -1] = A[:, a_s_override]
+    a, Nu = A[:, -1], A[:, :-1]
+    res = a - Nu @ np.linalg.lstsq(Nu, a, rcond=None)[0]
+    return float(res @ res / (a @ a))
+
+
+info = {}
+for kind in ("figure8", "const"):
+    v = []
+    for seed in range(10, 20):
+        sim = vio.simulate(3.0, kind=kind, seed=seed, noise=vio.Noise(), sigma_px=1.0, walk=True)
+        ks = [f[0] for f in sim.frames][:21]
+        pc = np.einsum("nij,j->ni", sim.R[ks], sim.cam.T_BC[:3, 3]) + sim.p[ks]
+        dts = [(b - a) * sim.dt for a, b in zip(ks, ks[1:])]
+        if kind == "figure8" and seed == 10:          # the check's own test: a scale column equal to a velocity column
+            assert scale_info(sim.R[ks], pc, dts, a_s_override=3) < 1e-20, "D1r's information fails its own test"
+        v.append(scale_info(sim.R[ks], pc, dts))
+    info[kind] = float(np.median(v))
+R.check("D1r (registered after the owner's ruling of 2026-12-20) constant velocity carries at most 1/25 of the scale information",
+        info["const"] <= info["figure8"] / 25 and info["figure8"] >= 1e-12,
+        f"relative information of s: constant velocity {info['const']:.2e}, figure eight {info['figure8']:.2e}, "
+        f"ratio {info['const'] / info['figure8']:.2e}")
+R["d1r_const"], R["d1r_fig8"] = f"{info['const']:.1e}", f"{info['figure8']:.1e}"
+R["d1r_ratio"] = f"{info['const'] / info['figure8']:.1e}"
 for sd, tag in ((0.001, "1mm"), (0.0, "0mm")):                  # (post hoc) the ledger's noise sweep, values only
     for kind in ("figure8", "const"):
         ss = []
