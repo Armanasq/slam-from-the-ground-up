@@ -141,6 +141,35 @@ FAIL is never fixed by changing the check or the threshold: it stays in `results
 and the chapter shows it. A check added after seeing results is labelled `(post hoc)` in its name. Warnings during a
 run (NaN, overflow, dtype, convergence) are findings: investigate them.
 
+### Before writing a check
+
+Of the 118 checks that failed across the first full course, about 9 were bugs in the course's code and about 90 were
+checks that could not have passed as written (triage of 20 December 2026). Each rule below comes from those. Write
+the answers in the check's docstring, before the first run.
+
+1. Derive the bound, never guess it: from a hand value (and compute that value in code from its formula, never
+   retype it), a measured instrument floor, or a stated tolerance of the reference. A bound with no derivation is not
+   a check (02 S1, 15 H2, 32 H1, 08 K2, 36 A1).
+2. Measure the reference's own error first and put the bound above it: ground truth (KITTI's revisits, EuRoC's Vicon),
+   a tool's output precision (the devkit's `%f`), a library's approximation (GTSAM's BetweenFactor Jacobian and
+   near-pi Logmap, OpenCV's unseeded RANSAC and unrefitted E) (05 G1, 10 V3, 25 C6, 28 M1).
+3. Compare like with like: the same frame (EuRoC body vs camera ground truth), the same protocol (loop closing on or
+   off, inlier metric, vocabulary size, RPE composition order), the same duplicates removed (31 GT1, 20 M3, 15 V1,
+   35 E1).
+4. Check answerability with numbers: the sample (runs, seeds, pairs, frames) must resolve the effect against the
+   run-to-run spread, with paired differences where the design allows. One seed, three runs or twenty pairs rarely
+   can; identical seeds are not runs (20 W1, 31 K1, 11 X2, 29 A1b).
+5. Check the premise on the data before relying on it: "static" windows that move, a "degenerate" simulation with a
+   lever arm, a culling rule that never fires, a tracker that cannot bridge a gap (18 B1, 20 I2, 16 A3, 17 D3).
+6. Use first-order predictions only inside their regime: fixed associations, small noise, white noise, no absorption
+   by other states; otherwise predict by Monte Carlo (24 R6, 33 H1, 34 P9, 22 L6).
+7. Pick a statistic that can see the effect: a median hides an episode, a relative error at zero is 0/0, a per-slot
+   metric cannot see duplicates, the last pose is not the worst pose (29 F2, 31 G3, 06 X2, 06 E1b).
+8. Make the code do what the check's sentence says, and test the check itself on a case with a known outcome (one that
+   must pass, one that must fail) before the real run (32 L4, 29 R1b, 28 M2).
+9. Time with care: wall-clock slopes on a shared machine measure the load; count operations, or take the best of N on
+   an idle machine and record the load (06 Q1a, 13 I2).
+
 Data paths come from the environment (`set -a; source .env.local`): `SLAM_KITTI`, `SLAM_EUROC`, `SLAM_EXTRA` (a
 folder outside the repository for fetched datasets and caches). A full run should finish within about ten minutes;
 use a declared subset of frames when a method is slow in Python, and say so in the text.
