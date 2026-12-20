@@ -4,12 +4,12 @@ description: "Rotations, poses and the frame conventions that break code when th
 
 # Frames, poses and conventions {#sec-frames}
 
-::: {.callout-warning appearance="simple"}
-## Open check in this chapter
+::: {.callout-note appearance="simple"}
+## Checks in this chapter
 
-Status of this chapter's lab: {{< var ch01.status >}}. The failed check is described in @sec-gravity-check; it was
-caused by how the check chose its data, not by the frames it tests, and it stays open until the course owner
-decides on it.
+Status of this chapter's lab: {{< var ch01.status >}}. The gravity check K4 chose its still window badly; the course
+owner retired it on 20 December 2026, and its replacement K4r, run on two sequences the chapter had not read, passes
+(@sec-gravity-check).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -370,9 +370,17 @@ The wrong conventions miss by {{< var ch01.g_conj_deg >}}° and {{< var ch01.g_x
 two wrong readings. The documented order misses by {{< var ch01.g_angle_deg >}}°, above the 1.0° bound written before the run; the wrong
 readings miss by {{< var ch01.g_conj_deg >}}°.](figures/gravity-convention.png){#fig-gravity}
 
-So the convention is right and the check was badly specified. The check has not been rewritten to pass; a check
-changed after it fails is no longer a test. A "still" window on a vehicle with spinning rotors needs more than a
-threshold on single samples.
+So the convention is right and the check was badly specified. K4 was not rewritten to pass; a check changed after it
+fails is no longer a test. The course owner retired it on 20 December 2026, and its replacement K4r was written down
+before it ran, on EuRoC V2_02 and V2_03, which the chapter had not read. K4r keeps only the ground-truth speed gate,
+takes the first 2 s of still rows (at least 200 samples, so the vibration averages down), and takes its bound from
+the sequence's own floor: the 95th percentile of the 0.5 s block angles above. On V2_02 the still window holds
+{{< var ch01.k4r_v2_02_n >}} samples and misses by {{< var ch01.k4r_v2_02_deg >}}° against a floor of
+{{< var ch01.k4r_v2_02_bound_deg >}}°, with $|f_B|$ = {{< var ch01.k4r_v2_02_norm >}} m/s²; on V2_03,
+{{< var ch01.k4r_v2_03_n >}} samples, {{< var ch01.k4r_v2_03_deg >}}° against {{< var ch01.k4r_v2_03_bound_deg >}}°
+and {{< var ch01.k4r_v2_03_norm >}} m/s². The conjugate misses by {{< var ch01.k4r_v2_02_conj_deg >}}° and
+{{< var ch01.k4r_v2_03_conj_deg >}}°, so the test can still fail. A "still" window on a vehicle with spinning rotors
+needs many samples and a bound measured on the same flight, not a threshold on single samples.
 
 ## When your numbers disagree {#sec-frames-disagree}
 
@@ -385,7 +393,8 @@ lab met or produced on purpose.
 This is K4 above. Before suspecting the frames,
 count the samples the check used and plot the selection variable (here the gyroscope norm) over the window. Three
 samples from a vibrating vehicle cannot hold a 1° bound; a comparison over the whole flight, with the motion
-predicted, separates a convention error (tens of degrees) from noise (under a degree).
+predicted, separates a convention error (tens of degrees) from noise (under a degree). K4 was retired because its
+gate and its bound were wrong, not the frames; K4r gates on speed alone and takes its bound from that floor.
 
 ### Four mistakes, made on purpose
 

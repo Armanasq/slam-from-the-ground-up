@@ -71,8 +71,10 @@ for _ in range(10):
     X = gn_step(X, g)
 gn_cost, gn_ate = cost(g, X), ate(X)
 
-# 2. one false loop closure (Z = identity between keyframe N/2 and a keyframe about 50 m away), Huber IRLS, ten steps
-jf = N // 2
+# 2. one false loop closure (Z = identity between the first keyframe from N/2 on with an earlier partner about 50 m
+#    away, and that partner), Huber IRLS, ten steps; the same selection as validate.py since 2026-12-20
+jf = next(j for j in range(N // 2, N)
+          if np.abs(np.linalg.norm(Xt[: j - 49, :3, 3] - Xt[j, :3, 3], axis=1) - 50.0).min() <= 1.0)
 d = np.linalg.norm(Xt[:, :3, 3] - Xt[jf, :3, 3], axis=1)
 i_f = int(np.argmin(np.abs(d[: jf - 49] - 50.0)))
 go = opt.PoseGraph(N, fac + [(i_f, jf, np.eye(4), fac[-1][3])], fixed=[0])

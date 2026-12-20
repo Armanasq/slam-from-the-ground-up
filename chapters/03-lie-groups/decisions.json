@@ -1,0 +1,6 @@
+{
+ "G3": {"ruling": "finding", "date": "2026-12-20", "reason": "GTSAM 4.2's Rot3::Logmap near-pi branch is inaccurate: it misses a known vector at pi - 0.03 by 5e-4 rad where slamkit and scipy agree to 1e-15, and it agrees to 1e-12 below pi - 0.04 (P4)"},
+ "P2": {"ruling": "retired", "date": "2026-12-20", "reason": "the prediction assumed independent rounding of eps in the numerator; in float64 the numerators are exactly 0 for small angles, so the error is the dropped terms (3.5e-9 at 1e-8 rad), not eps/t^2", "replaced_by": "P2r"},
+ "U5": {"ruling": "retired", "date": "2026-12-20", "reason": "one pose tested a coverage that varies along the route (0.792 to 0.957 at 10 mrad, P6), and the level chosen through sqrt(frames) differed between smoke and full run", "replaced_by": "U5r"},
+ "P5": {"ruling": "retired", "date": "2026-12-20", "reason": "post hoc claim generalised from the smoke run (20 mrad, 1000 frames) to the full run (10 mrad), where the variance ratios were 1.05 to 1.07 and the own-moment Gaussian held 0.950", "replaced_by": "P5r"}
+}

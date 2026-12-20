@@ -36,6 +36,16 @@ Criteria, written before the first run (2026-12-17):
      NEES is below 9.35, and within 5 s the NEES exceeds 100 at a time when the smallest standard deviation of the
      attitude block has fallen below sigma0 / 10
   F2 the same with 5 deg and sigma0 = 5 deg: the NEES stays below 100 over the first 5 s
+Registered after the owner's ruling of 2026-12-20 (F1 retired: it paired the bad start with tuning B's weak
+measurement, whose first update leaves the tilt sigma at 22 deg, so P never collapsed and the NEES could not blow up):
+  F1r (registered after the owner's ruling of 2026-12-20) on EuRoC V2_02_medium and V2_03_difficult (this chapter
+     used V2_01 only), first 20 s of each, start 120 deg from the truth about the world y axis (F1 used x), sigma0 =
+     120 deg per axis, tuning B's gyro noise from V2_01 and a strong measurement sigma_f = 0.5 m/s^2. Hand value first:
+     the first update is linear in the error state, with H = [R^T g]x on the attitude and I on the accelerometer bias
+     (prior 0.2 m/s^2), so the tilt sigma after it is (1 / sigma0^2 + 9.81^2 / (sigma_f^2 + 0.2^2))^-1/2 = 3.1 deg,
+     below sigma0 / 10 (premise, computed in code). Pass if, on both sequences, the filter's smallest attitude sigma
+     after the first update equals the hand value within 1e-6 relative, and within 5 s some sample has NEES > 100
+     while the smallest attitude sigma is below sigma0 / 10
 Run: python chapters/04-probability/validate.py [--smoke]
 """
 import sys
@@ -346,6 +356,33 @@ g3 = g1_["t"] <= 3.0                                     # on the ground: only t
 R["pf_ground_nees120_min"] = f"{g1_['nees'][g3][1:].min():.0f}"
 R["pf_ground_nees5_max"] = f"{g2_['nees'][g3].max():.1f}"
 R["pf2_err_20s"], R["pf2_nees_20s"] = f"{g2_['err'][-1]:.1f}", f"{g2_['nees'][-1]:.0f}"
+
+# ---- F1r (registered after the owner's ruling of 2026-12-20): strong measurement, held-out sequences ----
+s0r, sfr = np.radians(120.0), 0.5
+s_hand = (1 / s0r**2 + 9.81**2 / (sfr**2 + 0.2**2)) ** -0.5
+f1r_ok, f1r_txt = s_hand < s0r / 10, []
+for seq in ("V2_02_medium", "V2_03_difficult"):
+    tg2, Tg2, _ = datasets.euroc_groundtruth(seq)
+    ti2, gy2, ac2 = datasets.euroc_imu(seq)
+    sp2 = (ti2 >= tg2[0]) & (ti2 <= tg2[0] + 20)
+    t2, w2, a2 = ti2[sp2], gy2[sp2], ac2[sp2]
+    R02 = Tg2[np.argmin(np.abs(tg2 - t2[0])), :3, :3]
+    bg02 = w2[t2 < t2[0] + 2.0].mean(0)
+    ig2, ie2 = ev.associate(tg2, t2, max_dt=0.0025)
+    P0r = P0.copy(); P0r[:3, :3] = s0r**2 * np.eye(3)
+    Rs2, Ps2, _ = fl.run_attitude(t2, w2, a2, pose.rotvec_to_R([0, s0r, 0]) @ R02, bg02, P0r, tunings["B"][0], sfr)
+    ne2 = fl.nees(fl.attitude_error(Rs2[ie2], Tg2[ig2, :3, :3]), Ps2[ie2])
+    sm2 = np.sqrt(np.linalg.eigvalsh(Ps2[ie2])[:, 0])
+    s1 = np.sqrt(np.linalg.eigvalsh(Ps2[0])[0])
+    w5r = t2[ie2] - t2[0] <= 5.0
+    hit2 = w5r & (ne2 > 100) & (sm2 < s0r / 10)
+    f1r_ok &= bool(abs(s1 / s_hand - 1) <= 1e-6 and hit2.any())
+    f1r_txt.append(f"{seq[:5]}: sigma after one update {np.degrees(s1):.4f} deg (hand {np.degrees(s_hand):.4f}), "
+                   f"max NEES in 5 s {ne2[w5r].max():.0f}, {hit2.sum()} samples with NEES > 100 and sigma < 12 deg")
+    R[f"f1r_{seq[:5].lower()}_nees_max"], R[f"f1r_{seq[:5].lower()}_hits"] = f"{ne2[w5r].max():.0f}", int(hit2.sum())
+R.check("F1r (registered after the owner's ruling of 2026-12-20) strong measurement, 120 deg start: overconfident "
+        "while P shrinks", f1r_ok, "; ".join(f1r_txt))
+R["f1r_sig_hand_deg"] = f"{np.degrees(s_hand):.2f}"
 
 # ---- interactive data: a 1D filter the reader tunes ----
 g1 = np.random.default_rng(21)

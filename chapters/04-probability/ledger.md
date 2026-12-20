@@ -26,3 +26,14 @@
   prints. Either way the update is too weak to collapse sigma, so the cause and the status of F1 are unchanged. The
   smoke run itself recorded 29 deg after one update (results.smoke.json f1_smin_after1), 1 deg from the trace's 28 deg
   in "Test that found the cause"; that line is left as written.
+
+## 2026-12-20 F1: retired by the owner, replaced by F1r (PASS)
+
+- Ruling (owner, 2026-12-20, decisions.json): F1 retired; it paired the bad start with tuning B's weak measurement,
+  whose first update leaves the tilt sigma at 21.8 deg, so P never collapsed.
+- F1r, written into validate.py before it ran: EuRoC V2_02 and V2_03 (not used by this chapter before), first 20 s,
+  start 120 deg off about the world y axis, sigma_f = 0.5 m/s^2. Hand value first: (1/sigma0^2 + 9.81^2 /
+  (0.5^2 + 0.2^2))^-1/2 = 3.144 deg < 12 deg. Pass if the filter's sigma after one update equals it to 1e-6 relative
+  and within 5 s a sample has NEES > 100 with sigma < 12 deg, on both sequences.
+- Result, full run: sigma after one update 3.1442 deg on both (hand 3.1442); max NEES in 5 s 1697 (V2_02) and 532
+  (V2_03); 1001 qualifying samples each. PASS. Smoke (E cut to 30 s; F1r unchanged): 1694 and 531, PASS.

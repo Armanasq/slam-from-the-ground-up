@@ -4,12 +4,13 @@ description: "ATE, RPE and the KITTI segment error, checked against the official
 
 # Scoring a trajectory {#sec-scoring}
 
-::: {.callout-warning appearance="simple"}
-## Open checks in this chapter
+::: {.callout-note appearance="simple"}
+## Checks in this chapter
 
-Status of this chapter's lab: {{< var ch02.status >}}. Each failure is explained where its topic is taught, and each
-was traced to its cause by a further test. Two were bounds I wrote badly; the third was a false belief about the data,
-and it became the most useful section of the chapter (@sec-euroc-clock).
+Status of this chapter's lab: {{< var ch02.status >}}. Two checks had bounds I wrote badly (S1, S4); the course owner
+retired them on 20 December 2026, and their replacements, run on a trajectory the chapter had not used, pass. The third
+(S6b) is a finding about EuRoC's ground truth, and it became the most useful section of the chapter
+(@sec-euroc-clock).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -78,6 +79,13 @@ every offset from {{< var ch02.s4_plateau >}} s, because within $\pm$`max_dt` of
 with its own frame, and the minimum search returns one end of that flat region. At that end only
 {{< var ch02.s4_pairs_at_edge >}} frames are paired. Two lessons follow: an offset scan has a resolution of about
 `max_dt`, and a score must always be reported with the number of pairs behind it.
+
+The fix is to stop pairing and interpolate. Check S4r, written after the owner retired S4, uses EuRoC V2_02's ground
+truth at 200 Hz as the reference, read by linear interpolation, and an estimate every 10th row that shows the
+reference 0.1234 s late, with 1 cm of noise. The offset that minimises the position RMS, searched in 1 ms steps, is
+{{< var ch02.s4r_best_s >}} s. Least squares on the offset predicts a spread of {{< var ch02.s4r_sig_ms >}} ms from the
+noise and the speed, so the bound was half a step plus four times that, {{< var ch02.s4r_bound_ms >}} ms; the curve
+has one minimum and no plateau.
 
 ## Alignment
 
@@ -417,9 +425,12 @@ transform implied by the data was not constant, so a wrong extrinsic alone could
 offsets from $-300$ to $+300$ ms found a sharp minimum at {{< var ch02.p6_offset_s >}} s, where the ATE is
 {{< var ch02.p6_ate_mm >}} mm after SE(3) alignment and {{< var ch02.p6_ate_unaligned_mm >}} mm with no alignment at
 all (@fig-time-offset, right). The ground-truth file describes itself as a batch solution over the Vicon and IMU
-measurements "including time offset estimation". That suggests its timestamps follow the IMU clock and that the raw
-Vicon timestamps sit about 0.2 s away from it; the dataset files do not state this directly. A median rotation
-difference of {{< var ch02.p6_rot_median_deg >}}° remains, which this chapter does not explain. The Handbook's
+measurements "including time offset estimation". Its timestamps therefore follow the IMU clock, and the raw Vicon
+timestamps sit {{< var ch02.p6_offset_s >}} s away from it; the dataset files do not state this anywhere. A median
+rotation difference of {{< var ch02.p6_rot_median_deg >}}° remains after the shift. @sec-continuous-time measures the
+rotation in `vicon0/sensor.yaml` against the gyroscope and finds it off by 3.3 to 3.7°, the size of what is left here.
+The course owner ruled S6b a finding on 20 December 2026: it is a fact about EuRoC's reference files, not a fault in
+the lever-arm code, and a Vicon comparison on EuRoC has to scan the clock first. The Handbook's
 warning that every sensor samples at its own rate and that time synchronisation must be managed [@carlone2026handbook, pdf p. 207] is the
 general form of this result.
 
@@ -484,7 +495,9 @@ answered by changing a bound.
 
 S1 asked for more than 100 m and got {{< var ch02.s1_ate_se3_m >}} m. Before suspecting the scorer, derive the
 number: @sec-umeyama-by-hand gives the SE(3) residual of a half-scale copy as half the RMS radius, and the lab's
-value equals that derivation to six digits (check P1). The scorer was right and the bound was a guess.
+value equals that derivation to six digits (check P1). The scorer was right and the bound was a guess. The owner
+retired S1; its replacement S1r takes the hand value itself as the bound and matches it on EuRoC V2_02 to
+{{< var ch02.s1r_rel >}} relative.
 
 ### A tiny error where zero was expected
 
@@ -497,7 +510,9 @@ its domain, is conditioning, not a convention. The fix went into the library, wi
 
 S4 searched for the clock offset and returned −0.27 s for an injected −0.30 s. Plot the whole curve, not its
 argmin: a flat bottom $2\,$`max_dt` wide means the search cannot resolve the offset better than `max_dt`, and the
-number of pairs at each end of it says how much of the data the score rests on (check P4).
+number of pairs at each end of it says how much of the data the score rests on (check P4). S4 was retired because its
+estimate sat on the frame grid, where pairing cannot resolve an offset; S4r shifts by an amount off the grid and
+interpolates, and recovers the shift to a millisecond.
 
 ### A correction that helps less than it should
 
@@ -505,9 +520,9 @@ S6b expected the lever-arm correction to bring the Vicon record within 10 mm of 
 a fifth of the error. Three tests in @sec-euroc-clock separated the candidates: applying the transform both ways (no
 difference, so not its direction), checking whether the implied marker-to-body transform is constant (it is not, so
 not the extrinsic alone), and scanning the clock (a sharp minimum at {{< var ch02.p6_offset_s >}} s). The remaining
-{{< var ch02.p6_rot_median_deg >}}° of rotation is still open. @sec-continuous-time later fits a spline to the Vicon
-poses and finds that the rotation in `vicon0/sensor.yaml` may be off by about that much; S6b stays open until that is
-tested on this chapter's data.
+{{< var ch02.p6_rot_median_deg >}}° of rotation matches the error @sec-continuous-time finds in the rotation of
+`vicon0/sensor.yaml`. S6b is recorded as a finding about the reference: the expectation was wrong about the data, and
+the data, once scanned, says how.
 
 ## Where this stops
 

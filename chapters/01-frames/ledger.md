@@ -15,3 +15,17 @@
 - Open: the owner may waive K4 and accept the whole-sequence comparison as its replacement, or ask for a new
   pre-registered criterion. Until then chapter 01 shows its open check to the reader.
 - Cost: about 15 minutes. Detectable before the run: yes, by plotting the gyro norm of the first second.
+
+## 2026-12-20 K4: retired by the owner, replaced by K4r (PASS)
+
+- Ruling (owner, 2026-12-20, decisions.json): K4 retired. Its gyro gate sat below the parked vehicle's vibration and
+  its 1 deg bound was guessed, not measured.
+- K4r, written into validate.py before it ran: EuRoC V2_02_medium and V2_03_difficult (not read by this chapter
+  before), still = ground-truth speed < 0.02 m/s, first 2 s of still rows, at least 200 samples; bound = 95th
+  percentile of that sequence's 0.5 s motion-compensated block angles (and of the block norm differences for |a|);
+  the conjugate quaternion must miss by more than the angle bound.
+- Result (smoke and full identical; EuRoC is not cut in the smoke run): V2_02 397 samples, 0.788 deg against 1.259,
+  |a| 9.826 against 9.81 +- 0.192, conjugate 144.2 deg; V2_03 400 samples, 0.640 deg against 1.279, |a| 9.820
+  against 9.81 +- 0.238, conjugate 147.8 deg. PASS.
+- The DIAG block code was moved into a function `blocks` for reuse; the V2_01 diagnostic values are unchanged
+  (diffed against the previous results.json).

@@ -15,6 +15,22 @@ Criteria, written before the first run (2026-12-17):
      (a) with no alignment, the median position difference is within 0.01 m of |t_BS| from vicon0/sensor.yaml
      (b) after correcting with T_RB = T_RS T_BS^-1 and SE(3) alignment, ATE RMSE < 0.01 m and below a third of the
          uncorrected SE(3)-aligned ATE RMSE
+Registered after the owner's ruling of 2026-12-20 (S1 retired: its 100 m bound was guessed, and the ATE equals half
+the RMS radius; S4 retired: the estimate was ground truth shifted on the frame grid, so association with max_dt =
+0.03 s gave an ATE plateau of 0 and the search returned its edge). Both use EuRoC V2_02_medium's body ground truth, a
+trajectory this chapter had not used when S1 and S4 failed (they used KITTI 00), declared before the run:
+  S1r (registered after the owner's ruling of 2026-12-20) the same Sim(3) (s = 0.5, same rotation and translation)
+     applied to V2_02: Sim(3) alignment recovers c = 1/s within 1e-9 and leaves ATE < 1e-6 m; SE(3) alignment leaves
+     ATE equal to the hand value |1 - s| sqrt(mean |p_i - mean p|^2), computed in code, within 1e-6 relative.
+     Derivation: SE(3) alignment of s R P + t back onto P rotates by R^T and cannot undo the scale, so every centred
+     point keeps a residual (1 - s) p_i; 1e-6 relative is far above float64 rounding of the SVD (about 1e-12)
+  S4r (registered after the owner's ruling of 2026-12-20) V2_02 ground truth (200 Hz) is the reference, read by linear
+     interpolation; the estimate is the reference at t_k + delta for estimate times t_k every 10th row (20 Hz), with
+     delta = +0.1234 s (off the 0.001 s search grid) and N(0, 0.01^2 m^2) noise per axis (seed 7). The offset o
+     minimising the position RMS between the estimate and the reference interpolated at t_k + o, searched over -0.5 to
+     0.5 s in 0.001 s steps, is within 0.0005 + 4 sigma_o of delta, where sigma_o = 0.01 / sqrt(sum_k |v_k|^2) (least
+     squares on o of p(t_k + o) ~ p(t_k + delta) + v_k (o - delta), v_k the ground-truth velocity). The same search
+     with the noise removed must land within 0.0005 s (the test of the check)
 Run: python chapters/02-scoring/validate.py [--smoke]
 """
 import os
@@ -137,6 +153,55 @@ for o in offs6:
     ii, jj = ev.associate(tg, tv, max_dt=0.0025, offset=o)
     c6.append(ev.ate(Tg[ii], ev.align(Tg[ii], TvB[jj], "se3")[0])[1])
 c6 = np.array(c6)
+
+# ---- S1r, S4r (registered after the owner's ruling of 2026-12-20): EuRoC V2_02 ground truth ----
+tq, Tq, rawq = datasets.euroc_groundtruth("V2_02_medium")
+if SMOKE:
+    keep = tq < tq[0] + 30
+    tq, Tq, rawq = tq[keep], Tq[keep], rawq[keep]
+Eq = Tq.copy()
+Eq[:, :3, :3] = Rs @ Tq[:, :3, :3]
+Eq[:, :3, 3] = s0 * Tq[:, :3, 3] @ Rs.T + ts
+Aq_sim, (cq, _, _) = ev.align(Tq, Eq, "sim3")
+_, ateq_sim = ev.ate(Tq, Aq_sim)
+_, ateq_se3 = ev.ate(Tq, ev.align(Tq, Eq, "se3")[0])
+Pq = Tq[:, :3, 3] - Tq[:, :3, 3].mean(0)
+handq = abs(1 - s0) * np.sqrt((Pq ** 2).sum(1).mean())
+R.check("S1r (registered after the owner's ruling of 2026-12-20) Sim(3) recovered, SE(3) residual equals the hand value",
+        abs(cq - 1 / s0) < 1e-9 and ateq_sim < 1e-6 and abs(ateq_se3 / handq - 1) <= 1e-6,
+        f"V2_02, {len(Tq)} poses: c = {cq:.12f}, ATE sim3 {ateq_sim:.2e} m, ATE se3 {ateq_se3:.6f} m against hand "
+        f"{handq:.6f} m (relative {abs(ateq_se3 / handq - 1):.1e})")
+R["s1r_ate_se3_m"], R["s1r_hand_m"], R["s1r_rel"] = f"{ateq_se3:.4f}", f"{handq:.4f}", f"{abs(ateq_se3 / handq - 1):.0e}"
+DELTA, SIG4 = 0.1234, 0.01
+te = tq[::10]
+te = te[(te - 0.5 >= tq[0]) & (te + 0.5 <= tq[-1])]          # every candidate offset stays inside the reference
+
+
+def interp_pos(tt):
+    return np.stack([np.interp(tt, tq, Tq[:, k, 3]) for k in range(3)], 1)
+
+
+pe0 = interp_pos(te + DELTA)
+pe = pe0 + SIG4 * np.random.default_rng(7).standard_normal(pe0.shape)
+offs4 = np.round(np.arange(-0.5, 0.5005, 0.001), 3)
+
+
+def best_offset(p):
+    c4 = [np.sqrt(((p - interp_pos(te + o)) ** 2).sum(1).mean()) for o in offs4]
+    return offs4[int(np.argmin(c4))], np.array(c4)
+
+
+o_hat, curve4 = best_offset(pe)
+o_clean, _ = best_offset(pe0)
+vq = np.stack([np.interp(te + DELTA, tq, rawq[:, 8 + k]) for k in range(3)], 1)
+sig_o = SIG4 / np.sqrt((vq ** 2).sum())
+bound4 = 0.0005 + 4 * sig_o
+R.check("S4r (registered after the owner's ruling of 2026-12-20) time offset recovered by interpolation",
+        abs(o_hat - DELTA) <= bound4 and abs(o_clean - DELTA) <= 0.0005 + 1e-12,
+        f"V2_02, {len(te)} estimate poses: best offset {o_hat:+.3f} s against {DELTA:+.4f} s (bound {bound4 * 1000:.2f} ms, "
+        f"sigma_o {sig_o * 1000:.3f} ms); without noise {o_clean:+.3f} s")
+R["s4r_best_s"], R["s4r_bound_ms"], R["s4r_sig_ms"] = f"{o_hat:+.3f}", f"{bound4 * 1000:.2f}", f"{sig_o * 1000:.3f}"
+R["s4r_n"] = len(te)
 
 # ---- post hoc, written on 2026-12-17 after S1, S4 and S6b failed in the smoke run (see LEDGER.md) ----
 # These are not pre-registered. They record what the failure tests found, and stay labelled "post hoc".

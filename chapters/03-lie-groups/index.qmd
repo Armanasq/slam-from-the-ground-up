@@ -6,13 +6,12 @@ description: "SO(3) and SE(3), their exponential maps and Jacobians, checked aga
 # Lie groups and the Jacobians you will need {#sec-lie}
 
 ::: {.callout-warning appearance="simple"}
-## Open checks in this chapter
+## Open check in this chapter
 
-Status of this chapter's lab: {{< var ch03.status >}}. Each failure was traced to its cause by a further test, and each
-is explained where its topic is taught: a reference library that is wrong near $\pi$ (@sec-gtsam-pi), a prediction of
-a numerical failure that did not happen (@sec-threshold), a prediction about the Cartesian Gaussian that was tested
-at the one kind of place where it looks right, and a post hoc check that generalised from the smoke run
-(@sec-banana). The checks stay as written; `ledger.md` has the tests.
+Status of this chapter's lab: {{< var ch03.status >}}. The course owner ruled on the failed checks on 20 December 2026.
+G3 is a finding about GTSAM, whose log is wrong near $\pi$ (@sec-gtsam-pi). P2, U5 and P5 were retired as written
+badly and replaced by checks registered after the ruling; U5r and P5r pass (@sec-banana). P2r, the replacement for P2,
+fails because I let its grid of angles reach below the threshold it tests (@sec-threshold), and it stays open.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -374,6 +373,19 @@ drops, of order $\theta^2$. The course's threshold of 0.2 rad gives {{< var ch03
 `ExpmapDerivative` reaches {{< var ch03.p2_gtsam_max >}} near {{< var ch03.p2_gtsam_at >}} rad, harmless for an
 optimiser.
 
+The owner retired P2 on 20 December 2026, and I registered P2r in its place: with the threshold at $10^{-8}$, the
+error of $J_r$ should be exactly the rounding error of each closed-form coefficient times the matrix it multiplies,
+$\sum_k (c_k^{\text{float}} - c_k)\,M_k$, to $10^{-14}$, on a new direction and a grid of 80 angles half a step off
+P2's. It fails: the largest error is {{< var ch03.p2r_err_max >}} and the prediction misses it by
+{{< var ch03.p2r_res_max >}}. The cause is in the check. Its grid starts at $10^{-8.95}$ rad, and below
+$10^{-8}$ the code under test uses the series, as it should, while the prediction still used the closed forms. On
+the 70 angles at or above $10^{-8}$ the prediction matches to $3 \times 10^{-16}$ (a test run after the smoke
+failure, `ledger.md`). P2r stays failed as written. What it does show is which terms matter: just above
+$10^{-8}$ rad, $1 - \cos\theta$ and $\theta - \sin\theta$ both round to 0, so $B$ and $C$ lose their whole values
+and $E$ becomes $-1/(6\theta^2)$ instead of $-1/120$; each costs an error of order $\theta$ ($E$'s term is the largest
+at the worst angle, {{< var ch03.p2r_at >}} rad), far more than the $\theta^2/24$ that the zero numerator of $D$
+costs near $10^{-4}$.
+
 The cancellation that the prediction expected does happen when one side of the subtraction is exact. The right panel
 of @fig-numerical writes the SE(3) log the way it often appears in code, with $J_l^{-1}$ built from
 $A = \sin\theta/\theta$ and $B = (1 - \cos\theta)/\theta^2$ and the series used only below $10^{-8}$ rad. Here
@@ -393,6 +405,8 @@ and differed by up to {{< var ch03.g3_max >}}. Rebuilding a rotation from a know
 GTSAM's `Rot3.Logmap` misses it by {{< var ch03.p4_gtsam_known >}} rad, while `slamkit` and scipy recover it to
 $10^{-15}$. Split by angle, GTSAM agrees to {{< var ch03.p4_far >}} below $\pi - 0.04$ and differs by up to
 {{< var ch03.p4_near >}} within 0.04 rad of $\pi$ (post hoc check P4), the range where its near-$\pi$ branch is active.
+The course owner ruled G3 a finding on 20 December 2026: GTSAM 4.2's `Rot3::Logmap` is inaccurate within about
+0.03 rad of $\pi$, and a comparison against it needs to stay out of that band or use a known answer.
 
 ## Sim(3) in one paragraph
 
@@ -522,7 +536,12 @@ Cartesian ellipse, that it would be off by at least 0.03, failed: it holds {{< v
 route (@fig-along-route; post hoc check P6). The tangent Gaussian holds between {{< var ch03.p6_t_min >}} and
 {{< var ch03.p6_t_max >}} at all {{< var ch03.p6_n >}} places; the Cartesian ellipse swings between
 {{< var ch03.p6_c_min >}} and {{< var ch03.p6_c_max >}}. The last frame of KITTI 00, close to where the car started,
-is one of the places where it happens to look right.
+is one of the places where it happens to look right. The owner retired U5 for testing one pose. Its replacement U5r
+fixes the level at 10 mrad on the whole route in both runs, uses a new seed, and scores {{< var ch03.u5r_n >}} poses
+between the ones P6 used. Because it looks at that many poses, it asks whether the lowest Cartesian coverage falls
+below the value that a right ellipse would reach at any of them with only 1 % probability ({{< var ch03.u5r_bound >}}).
+It falls to {{< var ch03.u5r_c_min >}} at frame {{< var ch03.u5r_c_frame >}}, while the lowest tangent coverage is
+{{< var ch03.u5r_t_min >}}.
 
 ![Both Gaussians scored every 100 frames along KITTI 00 at {{< var ch03.hi_level >}} mrad of heading noise per frame.
 Top: fraction of Monte Carlo poses inside each 95 % region; the grey band is 0.95 ± 3 standard errors. Bottom: the
@@ -546,7 +565,12 @@ samples' own moments holds {{< var ch03.p5_own_t >}}, so there the first-order c
 smoke run (1000 frames, 20 mrad) found the other: a combination of $\rho_x$, $\rho_z$ and $\theta_y$ in which the
 first-order effects of the heading errors cancel is far thinner to first order than in the samples (about a third
 as wide; `ledger.md` has the numbers), because their second-order effects do not cancel, and a Mahalanobis test is dominated by its thinnest direction. A
-post hoc check (P5) written from the smoke run's cause failed on the full run for exactly this reason. At the heading
+post hoc check (P5) written from the smoke run's cause failed on the full run for exactly this reason. The owner
+retired it, and its replacement P5r makes one claim per noise level on fixed frames and new seeds. At 20 mrad over
+1000 frames the samples' own Gaussian holds {{< var ch03.p5r_a_own >}}, just below the 3-standard-error line, so the
+shape is wrong there, though by a margin another seed could erase. At 10 mrad over the
+whole route it holds {{< var ch03.p5r_b_own >}}, and the largest variance ratio is {{< var ch03.p5r_b_ratio_max >}},
+above the {{< var ch03.p5r_r_hi >}} that sampling alone could reach, so there the covariance is too small. At the heading
 noise of a working odometry, a few degrees of heading spread, both effects are below what {{< var ch03.mc_n >}}
 samples can detect.
 
@@ -561,7 +585,7 @@ and GTSAM agreed on exp, its derivative and the adjoint within $10^{-9}$, and th
 scipy from a chosen vector at $\pi - 0.03$. GTSAM's `Rot3.Logmap` missed that vector by
 {{< var ch03.p4_gtsam_known >}} rad and `slamkit` recovered it to $10^{-15}$. Then split the comparison at the
 suspected boundary; the disagreement sat entirely within 0.04 rad of $\pi$, where GTSAM 4.2 switches to its
-near-$\pi$ branch (P4). Nothing in `slamkit` changed. If the disagreement is large everywhere instead, suspect a
+near-$\pi$ branch (P4). Nothing in `slamkit` changed, and the owner recorded G3 as a finding about GTSAM. If the disagreement is large everywhere instead, suspect a
 convention before a bug: an unswapped tangent costs {{< var ch03.g3_noswap_m >}} m at half a radian
 (@sec-conventions), and `GTSAM_PERM` removes it.
 
@@ -571,7 +595,10 @@ evaluates the suspect subexpression alone in float64 over the range of angles: $
 exactly zero below $10^{-4}$, because both terms round to the same double and their errors cancel. Rounding errors
 cancel when the two operands are rounded the same way and survive when one of them is exact, which is why
 $1 - \cos\theta$ in a denominator does fail (P3). So choose each threshold from a plot of error against angle for that
-formula, against an independent evaluation such as `scipy.linalg.expm`, not from an argument about $\varepsilon$.
+formula, against an independent evaluation such as `scipy.linalg.expm`, not from an argument about $\varepsilon$. P2 was
+retired because its prediction rested on that argument. Its replacement P2r failed for a reason of my own: its angles
+reached below the threshold it tested. Check that a test's inputs fall inside the regime its sentence names before you
+trust either outcome.
 
 A check on a distribution passes where you predicted failure. U5 expected the Cartesian ellipse at the last frame to
 miss its 95 % by at least 0.03 and measured {{< var ch03.hi_cov_c >}}. One pose is one sample of the route, so score
@@ -579,7 +606,7 @@ the same quantity at many places: along the route the Cartesian coverage swings 
 {{< var ch03.p6_c_max >}}, following the offset of the samples' mean from the ellipse's centre, while the tangent
 coverage stays between {{< var ch03.p6_t_min >}} and {{< var ch03.p6_t_max >}} (P6). The last frame is near the
 start of the loop, one of the places where the ellipse happens to fit. The fix is in the test, not the method: a claim
-about a pose distribution needs more than one pose.
+about a pose distribution needs more than one pose. U5 was retired for that reason; U5r scores many poses.
 
 A covariance check fails and you need to know whether the covariance or the shape is wrong. Test the two separately:
 the ratio of each Monte Carlo variance to the first-order one, and the coverage of a Gaussian built from the samples'
@@ -588,7 +615,8 @@ not, the distribution is not Gaussian in these coordinates. On the full run at {
 variance ratios were {{< var ch03.p5_ratio_min >}} to {{< var ch03.p5_ratio_max >}} and the own-moment Gaussian held
 {{< var ch03.p5_own_t >}}, so the covariance was a few percent small. The smoke run at 20 mrad had given the other
 answer, shape, and post hoc check P5 was written from it; it failed on the full run. Repeat the separating test on the
-run you score instead of carrying its answer over from another.
+run you score instead of carrying its answer over from another. P5 was retired for that reason, and P5r makes one
+claim for each noise level.
 
 ## Where this stops
 
@@ -619,19 +647,22 @@ hoc were added after the smoke run failed, record what the tests of the failures
 |---|---|---|---|---|
 | G1 | exp of SO(3), SE(3), Sim(3) | `scipy.linalg.expm` | $10^{-12}$ relative | {{< var ch03.g1_max >}}, pass |
 | G2 | SO(3) exp and log | scipy `Rotation` | $10^{-12}$ | {{< var ch03.g2_max >}}, pass |
-| G3 | exp, log, derivatives, adjoint | GTSAM 4.2 | $10^{-9}$ | fails near $\pi$, GTSAM wrong (@sec-gtsam-pi) |
+| G3 | exp, log, derivatives, adjoint | GTSAM 4.2 | $10^{-9}$ | fails near $\pi$; finding: GTSAM wrong (@sec-gtsam-pi) |
 | G4 | {{< var ch03.g4_kinds >}} Jacobians | central differences | $10^{-6}$ relative | {{< var ch03.g4_max >}}, pass |
 | G5 | broken sign, wrong side | central differences | must fail by $10^{-3}$ | pass |
 | P1 | log near $\pi$ | the generating vector | $10^{-13}$ | {{< var ch03.p1_course_max >}}, pass |
-| P2 | $J_r$ near zero, two thresholds | expm of a block matrix | wrong threshold $\ge 10^{-4}$ | {{< var ch03.p2_wrong_max >}}, fail (@sec-threshold) |
+| P2 | $J_r$ near zero, two thresholds | expm of a block matrix | wrong threshold $\ge 10^{-4}$ | {{< var ch03.p2_wrong_max >}}, fail; retired, see P2r |
 | U1, U3 | coverage at 1 mrad | $\chi^2$, 0.95 | ±3 s.e. | pass |
 | U2 | first-order against Monte Carlo covariance | Monte Carlo | 10 % | {{< var ch03.one_rel_pct >}} %, pass |
 | U4 | tangent coverage, high noise, last frame | $\chi^2$, 0.95 | ±0.02 | {{< var ch03.hi_cov_t >}}, pass |
-| U5 | Cartesian coverage, high noise, last frame | $\chi^2$, 0.95 | off by $\ge 0.03$ | {{< var ch03.hi_cov_c >}}, fail (@sec-banana) |
+| U5 | Cartesian coverage, high noise, last frame | $\chi^2$, 0.95 | off by $\ge 0.03$ | {{< var ch03.hi_cov_c >}}, fail; retired, see U5r |
 | P3 (post hoc) | SE(3) log with $1-\cos\theta$ | the generating vector | $\ge 10^{-6}$ somewhere | infinite at $10^{-8}$ rad, pass |
 | P4 (post hoc) | GTSAM log near and far from $\pi$ | the slamkit log | $10^{-9}$ far, $>10^{-6}$ near | {{< var ch03.p4_far >}} and {{< var ch03.p4_near >}}, pass |
-| P5 (post hoc) | covariance against shape, last frame | own-moment Gaussian | shortfall $> 3$ s.e. | {{< var ch03.p5_own_t >}}, fail (@sec-banana) |
+| P5 (post hoc) | covariance against shape, last frame | own-moment Gaussian | shortfall $> 3$ s.e. | {{< var ch03.p5_own_t >}}, fail; retired, see P5r |
 | P6 (post hoc) | coverage every 100 frames | $\chi^2$, 0.95 | Cartesian spread $\ge 2\times$ tangent | pass in full run, fail in smoke |
+| P2r | $J_r$ error at the $10^{-8}$ threshold | coefficients' rounding | $10^{-14}$ | {{< var ch03.p2r_res_max >}}, fail: grid below the threshold |
+| U5r | lowest Cartesian coverage over {{< var ch03.u5r_n >}} poses, 10 mrad | $\chi^2$, 0.95, Bonferroni | below {{< var ch03.u5r_bound >}} | {{< var ch03.u5r_c_min >}}, pass |
+| P5r | shape at 20 mrad, covariance at 10 mrad | own-moment Gaussian, variance ratio | 3 s.e. | pass |
 
 `chapters/03-lie-groups/exercise.py` holds `exp_so3`, `log_so3` and `jr_so3` with their bodies removed. Fill them in
 and run it. It tests your $J_r$ against central differences built from your own exp and log, runs your exp and log

@@ -30,3 +30,18 @@ All four failed in the smoke run; each cause was found by a test before anything
   max_dt; S6b only by running it.
 - Full run of 2026-12-18: two values exported for `exercise.py` (`ex_rpe_r_dev_rad`, `ex_rpe_t_over_1m`), no check
   or estimator changed; every check had the same outcome as before.
+
+## 2026-12-20 owner's ruling: S1 and S4 retired and replaced, S6b a finding
+
+- S1 retired (bound guessed; the residual is half the RMS radius, P1). S1r, written before it ran: the same Sim(3)
+  on EuRoC V2_02 body ground truth (not used by this chapter before); SE(3) ATE must equal |1 - s| times the RMS
+  radius within 1e-6 relative. Full run: 1.055452 m against 1.055452 m, relative 2.2e-16; c = 2 to 1e-12; Sim(3)
+  ATE 1.2e-13 m. PASS (smoke, first 30 s: 4.4e-16, PASS).
+- S4 retired (estimate on the frame grid, pairing plateau). S4r, written before it ran: V2_02 ground truth read by
+  linear interpolation, estimate every 10th row showing it 0.1234 s late plus 1 cm noise (seed 7), 1 ms search grid;
+  bound 0.5 ms + 4 sigma_o with sigma_o = 0.01 / sqrt(sum |v|^2); the noise-free search must land within 0.5 ms.
+  Full run: +0.124 s against +0.1234 s, bound 1.51 ms (sigma_o 0.253 ms); noise-free +0.123 s. PASS (smoke: +0.125 s,
+  bound 2.41 ms, PASS).
+- S6b ruled a finding: the ground truth's clock sits +0.215 s from the raw Vicon (ATE 3.2 mm there), and 3.35 deg of
+  rotation remains, the size chapter 22 measures for the rotation in vicon0/sensor.yaml. The text presents it as a
+  fact about EuRoC's reference files.

@@ -11,6 +11,18 @@ Criteria, written before the first run (2026-12-17):
      quaternion convention)
   K5 the same test with two wrong conventions (the conjugate quaternion, and the quaternion read as x, y, z, w)
      misses by more than 20 deg, so K4 can tell conventions apart
+Registered after the owner's ruling of 2026-12-20 (K4 retired: its gyro gate < 0.05 rad/s sat below the parked
+vehicle's vibration, so it kept 3 samples, and its 1 deg bound was a guess at the noise floor):
+  K4r (registered after the owner's ruling of 2026-12-20) on EuRoC V2_02_medium and V2_03_difficult, sequences this
+     chapter had not read when K4 failed (K4 and its diagnosis used V2_01 only), declared before the run. Still means
+     ground-truth speed < 0.02 m/s, with no gyro gate; the window is the first 2 s of still ground-truth rows, and it
+     must hold at least 200 samples (one second at 200 Hz, so the mean of the vibration averages down; fewer is a
+     FAIL of the premise). The bound is the reference's own floor on the same sequence, measured in code: the
+     predicted specific force R_RB^T (a_R + 9.81 z), with a_R differentiated from the ground-truth velocity, against
+     the accelerometer minus the ground-truth bias, in 0.5 s blocks over the whole flight. Pass if the still window's
+     angle to R_RB^T z is at most the 95th percentile of the block angles, |a| is within the 95th percentile of the
+     blocks' |norm difference| of 9.81, and the conjugate quaternion misses by more than that angle bound (the test
+     can fail). Both sequences must pass
 Run: python chapters/01-frames/validate.py [--smoke]
 """
 import sys
@@ -81,16 +93,25 @@ R.check("K5 wrong conventions are detected", min(e_conj, e_xyzw) > 20,
 # K4 selected only a few samples on a vibrating, unmoving vehicle. This compares the predicted specific force
 # R_RB^T (a_R + g z), with a_R from the ground-truth velocity, against the accelerometer minus bias in 0.5 s blocks
 # over the whole sequence, at time shifts of -20 to +20 ms.
-aw = np.gradient(raw[:, 8:11], tg, axis=0)
-diag = {}
-for sh in (-0.02, 0.0, 0.02):
+def blocks(tg, Tg, raw, ti, acc, sh=0.0):
+    """Angle (deg) and |norm difference| (m/s^2) between predicted and measured specific force, per 0.5 s block."""
+    aw = np.gradient(raw[:, 8:11], tg, axis=0)
     jj = np.clip(np.searchsorted(ti, tg + sh), 0, len(ti) - 1)
     fp = np.einsum("nji,nj->ni", Tg[:, :3, :3], aw + [0, 0, 9.81])
     fm = acc[jj] - raw[:, 14:17]
     nb = len(tg) // 100
     P, M = fp[:nb * 100].reshape(nb, 100, 3).mean(1), fm[:nb * 100].reshape(nb, 100, 3).mean(1)
-    ang = np.degrees(np.arccos(np.clip((P * M).sum(1) / np.linalg.norm(P, axis=1) / np.linalg.norm(M, axis=1), -1, 1)))
-    diag[sh] = (np.median(ang), np.percentile(ang, 95), nb)
+    return angle_rows(P, M), np.abs(np.linalg.norm(M, axis=1) - np.linalg.norm(P, axis=1))
+
+
+def angle_rows(P, M):
+    return np.degrees(np.arccos(np.clip((P * M).sum(1) / np.linalg.norm(P, axis=1) / np.linalg.norm(M, axis=1), -1, 1)))
+
+
+diag = {}
+for sh in (-0.02, 0.0, 0.02):
+    ang, _ = blocks(tg, Tg, raw, ti, acc, sh)
+    diag[sh] = (np.median(ang), np.percentile(ang, 95), len(ang))
 print("DIAG motion-compensated angle (median, p95, blocks):", {k: tuple(round(x, 3) for x in v) for k, v in diag.items()})
 R["diag_median_deg"], R["diag_p95_deg"], R["diag_blocks"] = f"{diag[0.0][0]:.2f}", f"{diag[0.0][1]:.2f}", diag[0.0][2]
 R["diag_shift_range_deg"] = f"{min(v[0] for v in diag.values()):.2f} to {max(v[0] for v in diag.values()):.2f}"
@@ -100,6 +121,32 @@ R["g_angle_deg"], R["g_norm"] = f"{e_ok:.2f}", f"{np.linalg.norm(a):.3f}"
 R["g_conj_deg"], R["g_xyzw_deg"] = f"{e_conj:.0f}", f"{e_xyzw:.0f}"
 R["still_n"] = len(idx)
 R["acc_body"] = ", ".join(f"{x:.2f}" for x in a)
+
+# ---- K4r (registered after the owner's ruling of 2026-12-20): held-out sequences, speed gate, measured floor ----
+k4r_ok, k4r_txt = True, []
+for seq in ("V2_02_medium", "V2_03_difficult"):
+    tg2, Tg2, raw2 = datasets.euroc_groundtruth(seq)
+    ti2, _, acc2 = datasets.euroc_imu(seq)
+    j2 = np.searchsorted(ti2, tg2)
+    st = np.nonzero((j2 < len(ti2)) & (np.linalg.norm(raw2[:, 8:11], axis=1) < 0.02))[0]
+    st = st[tg2[st] < tg2[st[0]] + 2.0] if len(st) else st
+    ang_b, dn_b = blocks(tg2, Tg2, raw2, ti2, acc2)
+    b_ang, b_norm = np.percentile(ang_b, 95), np.percentile(dn_b, 95)
+    a2 = (acc2[j2[st]] - raw2[st, 14:17]).mean(0) if len(st) else np.full(3, np.nan)
+    q2 = raw2[st, 4:8]
+    e2 = angle_deg(a2, np.mean([pose.quat_to_R(qq).T @ z for qq in q2], axis=0)) if len(st) else np.inf
+    e2c = angle_deg(a2, np.mean([pose.quat_to_R(qq * [1, -1, -1, -1]).T @ z for qq in q2], axis=0)) if len(st) else 0.0
+    n2 = np.linalg.norm(a2)
+    ok2 = len(st) >= 200 and e2 <= b_ang and abs(n2 - 9.81) <= b_norm and e2c > b_ang
+    k4r_ok &= bool(ok2)
+    k4r_txt.append(f"{seq[:5]}: {len(st)} samples, angle {e2:.3f} deg (bound {b_ang:.3f}), |a| {n2:.3f} m/s^2 "
+                   f"(bound 9.81 +- {b_norm:.3f}), conjugate {e2c:.1f} deg")
+    key = seq[:5].lower()
+    R[f"k4r_{key}_n"], R[f"k4r_{key}_deg"], R[f"k4r_{key}_bound_deg"] = len(st), f"{e2:.2f}", f"{b_ang:.2f}"
+    R[f"k4r_{key}_norm"], R[f"k4r_{key}_norm_bound"] = f"{n2:.3f}", f"{b_norm:.3f}"
+    R[f"k4r_{key}_conj_deg"] = f"{e2c:.0f}"
+R.check("K4r (registered after the owner's ruling of 2026-12-20) gravity on held-out sequences, speed gate, "
+        "bound from the measured floor", k4r_ok, "; ".join(k4r_txt))
 
 # ---- figure: Velodyne scan projected into the left image ----
 P0 = cal["P0"]

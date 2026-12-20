@@ -91,3 +91,24 @@ width. A 3-D Mahalanobis test is dominated by its thinnest axes, so a small abso
 The check is not changed.
 
 Status: open
+
+## 2026-12-20 owner's ruling: G3 a finding; P2, U5, P5 retired and replaced
+
+- G3 ruled a finding: GTSAM 4.2's Rot3::Logmap near-pi branch misses a known vector at pi - 0.03 by 5e-4 rad
+  (p4_gtsam_known; the triage note's 7.9e-6 does not match this chapter's measurement), and agrees to 1e-12 below
+  pi - 0.04 (P4).
+- P2r (replaces P2), written before it ran: with the 1e-8 threshold, J_wrong - J_ref must equal
+  sum_k (c_k closed form in float64 - c_k series) M_k to 1e-14, on 80 angles 10^-8.95 to 10^-1.05 and direction seed 31.
+  Result (smoke and full identical): FAIL, measured minus predicted up to 3.5e-9 (largest error 3.4e-9 at 1.1e-8 rad).
+  Test that found the cause (smoke, before the full run): split at the threshold, the residual is 3.5e-9 on the 10
+  angles below 1e-8 rad and 2.7e-16 on the 70 at or above it. Below the threshold the code under test uses the series,
+  as it should, and my prediction still used the closed forms: the grid I registered reached below the regime the
+  check's sentence names. My design error; P2r is not changed and stays open. Cost: 20 minutes. Detectable before the
+  run: yes, by comparing the grid's lower end with the threshold.
+- U5r (replaces U5): fixed 10 mrad, whole route in both runs, seed 3000, 45 poses at frames 50 + 100k; lowest Cartesian
+  coverage must fall below 0.95 - z SE (Bonferroni, z = 3.69, bound 0.937) and below the lowest tangent coverage.
+  Full: 0.796 at frame 1950, lowest tangent 0.926. PASS (smoke identical by design).
+- P5r (replaces P5), one claim per level on fixed frames, seeds 4020 and 4010: (a) 20 mrad, 1000 frames, own-Gaussian
+  tangent coverage 0.9390 < 0.9397, a margin of 0.0007, i.e. 0.2 SE; (b) 10 mrad, all frames, own coverage 0.9460
+  (0.95 +- 0.0103) and largest variance ratio 1.082 > 1.067. PASS. Claim (a) passed by less than a quarter of a standard
+  error, so another seed could fail it; the text should not lean on it.

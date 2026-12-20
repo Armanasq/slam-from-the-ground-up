@@ -5,12 +5,12 @@ description: "Gaussians, the Kalman filter and its extensions, and NEES as a tes
 
 # Probability and recursive estimation {#sec-probability}
 
-::: {.callout-warning appearance="simple"}
-## Open check in this chapter
+::: {.callout-note appearance="simple"}
+## Checks in this chapter
 
-Status of this chapter's lab: {{< var ch04.status >}}. The failed check is the bad-start test of the attitude filter
-in @sec-bad-start. A further test found that I had paired the bad start with a measurement too weak to show the
-failure; a post hoc check with a more precise measurement shows it. F1 stays open until the course owner decides on it.
+Status of this chapter's lab: {{< var ch04.status >}}. The bad-start test F1 paired the bad start with a measurement too
+weak to show the failure (@sec-bad-start). The course owner retired it on 20 December 2026; its replacement F1r, with
+a strong measurement and the update's σ computed by hand first, was run on two sequences the chapter had not used.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -591,6 +591,13 @@ the first update never falls below {{< var ch04.pf_ground_nees120_min >}}, while
 σ shrinks to {{< var ch04.pf1_smin_20s >}}° (@fig-badstart, bottom). The post hoc check PF1 records this with F1's
 thresholds.
 
+The course owner retired F1 on 20 December 2026. Its replacement F1r was written before it ran and starts from the
+hand calculation: with $\sigma_f$ = 0.5 m/s² and the accelerometer-bias prior of 0.2 m/s², one update must leave a tilt
+σ of {{< var ch04.f1r_sig_hand_deg >}}°, well below a tenth of the start's 120°. It ran on EuRoC V2_02 and V2_03,
+with the start rotated about the world $y$ axis instead of $x$. The filter's σ after the first update matched the hand
+value on both, and within 5 s the NEES reached {{< var ch04.f1r_v2_02_nees_max >}} (V2_02) and
+{{< var ch04.f1r_v2_03_nees_max >}} (V2_03) while σ sat below 12°.
+
 ![The attitude filter started 120° and 5° from the truth. Top: tuning B. Bottom: the same with
 $\sigma_f$ = 0.5 m/s². Left: NEES with the per-sample 95 % band. Right: true attitude error (solid or dashed) and the
 smallest standard deviation of the attitude block (dotted).](figures/esekf-bad-start.png){#fig-badstart}
@@ -687,8 +694,8 @@ If a check written to show a failure does not show it, as F1 did not, do the cal
 before tracing anything: one update's posterior σ, from the prior and the measurement precision, says whether the
 update was informative enough to show the failure. Then check when your logger samples. `run_attitude` records each
 state after its update, so the "first NEES" in the results is after one update, not the starting NEES, which is 1 by
-construction. F1 stays failed as written; the post hoc PF1 records the failure with a measurement that can show it,
-and the owner decides between them.
+construction. F1 was retired for exactly this: its measurement could not collapse σ. F1r computes the update's σ by
+hand first, then shows the failure with a measurement that can.
 
 ## Where this stops
 
@@ -712,7 +719,8 @@ python chapters/04-probability/exercise.py
 ```
 
 Checks: {{< var ch04.status >}}. All thresholds were written in `validate.py` before its first run; PF1 and PF2 were
-added after F1 failed, and are labelled post hoc in `results.json`.
+added after F1 failed, and are labelled post hoc in `results.json`. F1r was registered after the owner's ruling of
+20 December 2026.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -728,7 +736,8 @@ added after F1 failed, and are labelled post hoc in `results.json`.
 | E1 | attitude filter, tuning B, tilt | EuRoC ground truth; gyro integration | RMS below 1° and below gyro only | pass |
 | E2 | tuning B, NEES | $\chi^2_3$ per-sample 95 % band | at least 80 % inside | pass |
 | E3 | tuning A, NEES | $\chi^2_3$ per-sample 95 % band | more than 50 % above | pass |
-| F1 | start 120° off, tuning B | NEES and σ | first NEES below 9.35; NEES above 100 with σ below 12° within 5 s | fail |
+| F1 | start 120° off, tuning B | NEES and σ | first NEES below 9.35; NEES above 100 with σ below 12° within 5 s | fail; retired, see F1r |
+| F1r | start 120° off about $y$, $\sigma_f$ = 0.5 m/s², V2_02 and V2_03 | hand σ after one update; NEES | σ equal to the hand value to $10^{-6}$; NEES above 100 with σ below 12° within 5 s | pass |
 | F2 | start 5° off, tuning B | | NEES below 100 for 5 s | pass |
 | PF1 (post hoc) | as F1 with $\sigma_f$ = 0.5 m/s² | | NEES above 100 with σ below 12° within 5 s | pass |
 | PF2 (post hoc) | as F2 with $\sigma_f$ = 0.5 m/s² | | NEES below 100 for 5 s | pass |

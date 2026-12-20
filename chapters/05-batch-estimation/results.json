@@ -28,6 +28,11 @@
    "detail": "converged: Nielsen 1681, x10 1681; median iterations 15 and 12"
   },
   {
+   "name": "D1r (registered after the owner's ruling of 2026-12-20) Nielsen's update against Marquardt's (2.20)",
+   "pass": true,
+   "detail": "1600 starts: converged Nielsen 1600, (2.20) 1600; median iterations 21 and 24"
+  },
+  {
    "name": "G1 slamkit LM equals GTSAM LM",
    "pass": false,
    "detail": "positions 1.1e-04 m, rotations 7.6e-07 rad; cost slamkit 28.511031595, GTSAM 28.511033651"
@@ -48,6 +53,11 @@
    "detail": "largest relative difference 1.2e-11"
   },
   {
+   "name": "G1br (registered after the owner's ruling of 2026-12-20) GTSAM's answer is not stationary; slamkit from it reaches slamkit's cost",
+   "pass": true,
+   "detail": "seed 1: exact gradient at GTSAM's answer 2.1e-02, after slamkit LM from there 9.4e-08; cost GTSAM 15.771551808, slamkit 15.771550882108, slamkit from GTSAM 15.771550882108 (relative 2.2e-14)"
+  },
+  {
    "name": "S1 non-zero blocks equal the hand count 3N - 2 + 2L",
    "pass": true,
    "detail": "1375 blocks, hand count 1375 (N = 455, L = 6); 207025 blocks if dense"
@@ -55,7 +65,7 @@
   {
    "name": "S2 sparse against dense solve",
    "pass": true,
-   "detail": "solutions agree to 3.6e-11; exponents dense 2.82, sparse 1.13; at n = 13620 sparse 19.7 ms, dense 23.69 s (1205x)"
+   "detail": "solutions agree to 3.6e-11; exponents dense 2.67, sparse 1.12; at n = 13620 sparse 48.0 ms, dense 42.54 s (886x)"
   },
   {
    "name": "K1 six-dimensional null space without a prior",
@@ -95,17 +105,17 @@
   {
    "name": "R1 one false loop closure",
    "pass": false,
-   "detail": "ATE L2 44.687 m, Huber 3.612 m, Cauchy 2.825 m, Geman-McClure 11.087 m; clean L2 2.865 m"
+   "detail": "ATE L2 40.549 m, Huber 3.636 m, Cauchy 2.824 m, Geman-McClure 11.087 m; clean L2 2.865 m"
   },
   {
    "name": "R2 IRLS equals GTSAM's robust noise models",
    "pass": false,
-   "detail": "Huber 7.0e+00 m, Cauchy 1.2e-02 m, Geman-McClure 8.5e-03 m"
+   "detail": "Huber 2.3e+00 m, Cauchy 8.8e-03 m, Geman-McClure 8.5e-03 m"
   },
   {
    "name": "R2b (post hoc) slamkit LM from GTSAM's robust answer reaches slamkit's answer",
    "pass": true,
-   "detail": "Huber 4.8e-07 m, cost 4660.009 -> 4613.622 (slamkit 4613.622), Cauchy 4.9e-07 m, cost 102.561 -> 102.560 (slamkit 102.560), Geman-McClure 1.3e-08 m, cost 44.021 -> 44.021 (slamkit 44.021)"
+   "detail": "Huber 6.0e-07 m, cost 2251.895 -> 2234.286 (slamkit 2234.286), Cauchy 6.6e-07 m, cost 93.467 -> 93.466 (slamkit 93.466), Geman-McClure 2.9e-08 m, cost 44.021 -> 44.021 (slamkit 44.021)"
   },
   {
    "name": "R3 the shift follows the kernel's influence function",
@@ -144,6 +154,11 @@
   "d_med_nielsen": "15",
   "d_med_x10": "12",
   "d_med_gn": "13",
+  "d1r_conv_nielsen": 1600,
+  "d1r_conv_220": 1600,
+  "d1r_med_nielsen": "21",
+  "d1r_med_220": "24",
+  "d1r_starts": 1600,
   "f_start": "(-1.0, -1.5)",
   "f_start_dist": "4.0",
   "f_ab_star": "(0.988, 2.024)",
@@ -163,12 +178,15 @@
   "main_cost": "28.5",
   "main_m": 2760,
   "main_n": 2724,
-  "main_lm_s": "4.5",
+  "main_lm_s": "11.4",
   "g1_dp": "1e-04",
   "g1_dr": "8e-07",
   "g2_max": "8e-05",
   "g1b_grad": "2e-02",
   "g2b_max": "1e-11",
+  "g1br_grad_gtsam": "2e-02",
+  "g1br_grad_after": "9e-08",
+  "g1br_rel": "2e-14",
   "s1_blocks": 1375,
   "s1_dense_blocks": 207025,
   "s1_fill_pct": "0.66",
@@ -176,14 +194,14 @@
   "s_nnz_nat": 63030,
   "s_nnz_mmd": 38835,
   "s_nnz_dense": 3711450,
-  "s2_exp_dense": "2.82",
-  "s2_exp_sparse": "1.13",
-  "s2_speedup": "1205",
+  "s2_exp_dense": "2.67",
+  "s2_exp_sparse": "1.12",
+  "s2_speedup": "886",
   "s2_n_big": 13620,
-  "s2_t_dense_s": "23.69",
-  "s2_t_sparse_ms": "19.7",
+  "s2_t_dense_s": "42.54",
+  "s2_t_sparse_ms": "48.0",
   "s2_n_max": 27240,
-  "s2_t_sparse_max_ms": "54",
+  "s2_t_sparse_max_ms": "64",
   "s2_agree": "4e-11",
   "k1_gap": "3e+08",
   "k1_l6": "4e-17",
@@ -229,29 +247,29 @@
   "b_hi_sig_m": "5.67",
   "b_hi_bias_m": "-0.08",
   "b_hi_bad": 0,
-  "r_ate_l2_m": "44.69",
-  "r_ate_huber_m": "3.61",
-  "r_ate_cauchy_m": "2.83",
+  "r_ate_l2_m": "40.55",
+  "r_ate_huber_m": "3.64",
+  "r_ate_cauchy_m": "2.82",
   "r_ate_geman_m": "11.09",
   "r_ate_clean_m": "2.865",
-  "r_false_i": 34,
-  "r_false_j": 227,
-  "r_false_d_m": "126.2",
+  "r_false_i": 35,
+  "r_false_j": 238,
+  "r_false_d_m": "50.0",
   "r_c": "3.55",
   "r1_u_true_max": "149",
-  "r1_u_false": "1347",
+  "r1_u_false": "688",
   "r1_w_gm_true": "3e-07",
   "r1_ate_gm_from_clean_m": "2.53",
-  "r2_huber_m": "7",
-  "r2_cost_gtsam_huber": "4660.01",
-  "r2_cost_slamkit_huber": "4613.62",
-  "r2_cauchy_m": "0.01",
-  "r2_cost_gtsam_cauchy": "102.56",
-  "r2_cost_slamkit_cauchy": "102.56",
+  "r2_huber_m": "2",
+  "r2_cost_gtsam_huber": "2251.90",
+  "r2_cost_slamkit_huber": "2234.29",
+  "r2_cauchy_m": "0.009",
+  "r2_cost_gtsam_cauchy": "93.47",
+  "r2_cost_slamkit_cauchy": "93.47",
   "r2_geman_m": "0.009",
   "r2_cost_gtsam_geman": "44.02",
   "r2_cost_slamkit_geman": "44.02",
-  "r2_max": "7e+00",
+  "r2_max": "2e+00",
   "r3_huber_rate": "0.760",
   "r3_it_huber_5": 110,
   "r3_it_huber_10": 107,
@@ -270,7 +288,7 @@
   "r3_conv": "yes",
   "ex_gn_cost": "28.511032",
   "ex_gn_ate_m": "2.864579",
-  "ex_huber_ate_m": "3.621537",
+  "ex_huber_ate_m": "3.643810",
   "video_mb": "0.05"
  }
 }

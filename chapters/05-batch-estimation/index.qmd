@@ -6,15 +6,14 @@ description: "Gauss-Newton and Levenberg-Marquardt on manifolds, robust kernels,
 # Batch estimation: least squares on manifolds {#sec-batch-estimation}
 
 ::: {.callout-warning appearance="simple"}
-## Open checks in this chapter
+## Open check in this chapter
 
-Status of this chapter's lab: {{< var ch05.status >}}. Each failure has a test that found its cause, in
-`ledger.md` and in the sections below. G1, G2 and R2 are about GTSAM rather than this chapter's solver: GTSAM 4.2 linearises a
-between factor without the inverse right Jacobian, so it stops at a different point (@sec-gtsam). G1b, a post hoc
-check of that explanation, fails by slamkit's own stopping accuracy. D1 tested a claim
-about damping rules that the source never made (@sec-damping). R1 shows a redescending kernel started too far from the
-answer (@sec-robust). The checks stay failed until
-the course owner decides on them.
+Status of this chapter's lab: {{< var ch05.status >}}. The course owner ruled on the failed checks on 20 December 2026.
+G1, G2 and R2 are findings about GTSAM rather than this chapter's solver: GTSAM 4.2 linearises a between factor without
+the inverse right Jacobian, so it stops at a different point (@sec-gtsam). D1, which tested a claim the source never
+made (@sec-damping), and G1b, whose bound sat below slamkit's own stopping accuracy, were retired and replaced by D1r
+and G1br. R1 stays open: a redescending kernel started too far from the answer lands in a wrong minimum
+(@sec-robust).
 
 R3 passes, but on a changed harness: after R3 failed in the first smoke run the chapter's writer raised its iteration cap from 300 to
 5000, with the criterion and bands unchanged. A harness change made after a failure needs the owner's acceptance, and
@@ -278,7 +277,14 @@ iterate within $10^{-3}$ of the minimum found the end game as long for one rule 
 {{< var ch05.d_mu_nielsen >}} against {{< var ch05.d_mu_x10 >}}. On this surface a Gauss-Newton step from almost
 anywhere along the LM path is a good step, so the rule that divides $\mu$ by 10 per success wins, and Nielsen's floor
 of 1/3 per success keeps it damped for longer. Madsen et al. compare Nielsen's rule with Marquardt's eq. 2.20, not
-with $\times 10$; my criterion tested a claim the source does not make. D1 stays failed as written.
+with $\times 10$; my criterion tested a claim the source does not make.
+
+The course owner retired D1 on 20 December 2026. Its replacement D1r tests the claim the source does make, that
+(2.21) "in general outperforms" (2.20) [@madsen2004methods, pdf p. 8], with both rules inside the same
+Levenberg-Marquardt loop, Madsen's Algorithm 3.16, on a curve redrawn with a new noise seed and a grid of starts half a
+cell off this one. Nielsen's rule converges from {{< var ch05.d1r_conv_nielsen >}} of {{< var ch05.d1r_starts >}}
+starts and (2.20) from {{< var ch05.d1r_conv_220 >}}; the median iteration counts are
+{{< var ch05.d1r_med_nielsen >}} and {{< var ch05.d1r_med_220 >}}.
 
 ## Gao's curve, and where Gauss-Newton fails {#sec-gn-fails}
 
@@ -555,6 +561,14 @@ approximation is close, but not exact. Two post hoc checks test this explanation
   from it, so G1b fails: the last step either run would need changes the cost by less than its rounding, and
   `ledger.md` has the test
 
+The course owner ruled G1 and G2 findings on 20 December 2026: they are facts about GTSAM 4.2's `BetweenFactor`
+(its Jacobian, `BetweenFactor.h` lines 112 to 119, omits the inverse right Jacobian), and G2b reproduces GTSAM from
+slamkit with that approximation switched on. G1b was retired because its $10^{-6}$ m sat below what an LM run on this
+cost can resolve. Its replacement G1br, on the graph redrawn with noise seed 1, compares gradients and costs instead:
+the exact gradient is {{< var ch05.g1br_grad_gtsam >}} at GTSAM's answer and {{< var ch05.g1br_grad_after >}} after
+slamkit's LM continues from there, and slamkit's cost from there equals its cost from dead reckoning to
+{{< var ch05.g1br_rel >}} relative.
+
 On a clean graph the difference is {{< var ch05.g1_dp >}} m; with the large residual of the Huber solve in @sec-robust it is {{< var ch05.r2_huber_m >}} m.
 Before taking any library as the answer, linearise one of its factors at a residual of a few tenths of a radian and
 compare its Jacobian with yours, which is the test that found this.
@@ -595,6 +609,11 @@ $+1$ for least squares.
 
 The lab adds a false loop closure (identity measurement between two keyframes {{< var ch05.r_false_d_m >}} m apart) to
 the graph and solves it with each kernel, $k = c = \sqrt{\chi^2_6(0.95)}$ = {{< var ch05.r_c >}}, from dead reckoning.
+Until 20 December 2026 the lab's code took keyframe $N/2$ and the earlier keyframe nearest to 50 m from it, which on
+the full graph was 126 m away, because no keyframe 50 or more earlier comes closer to keyframe 227. It now takes the
+first keyframe from $N/2$ on that has a partner within 1 m of 50 m (keyframes {{< var ch05.r_false_i >}} and
+{{< var ch05.r_false_j >}}). The fix moved least squares from 44.7 to {{< var ch05.r_ate_l2_m >}} m and left the
+other kernels within 0.03 m of their old values; Geman-McClure stays at {{< var ch05.r_ate_geman_m >}} m.
 
 ::: {.callout-tip}
 ## Predict before you look at the table
@@ -667,13 +686,14 @@ larger than at slamkit's, so GTSAM stopped somewhere that is not a minimum of th
 compare its Jacobian block by block with yours. GTSAM's came out as $(-\operatorname{Ad}, I)$, @eq-between without
 $J_r^{-1}$. The confirmation is to reproduce the library from your own code with its approximation switched on: with
 `exact=False` the marginals agree to {{< var ch05.g2b_max >}} (G2b). Nothing in either library was fixed; what
-changed is knowing which cost each one minimises.
+changed is knowing which cost each one minimises, and the owner recorded G1, G2 and R2 as findings about GTSAM.
 
 A post hoc check fails by a hair: G1b confirmed the gradient at GTSAM's answer but found slamkit's two end points a
 little more than $10^{-6}$ m apart. Before doubting the explanation, ask what the stopping rule can resolve. The step Levenberg-Marquardt refused at the
 end predicted a cost decrease a few units of rounding on a cost of {{< var ch05.main_cost >}}, so the gain ratio
 could not tell it from zero; three plain Gauss-Newton steps from both end points brought them together. A tolerance
-in position is meaningful only if the cost change it implies is above the cost's rounding.
+in position is meaningful only if the cost change it implies is above the cost's rounding. G1b was retired for that
+reason; G1br bounds the gradient and the cost, which the stopping rule can resolve.
 
 A method is slower than the source led you to expect (D1). Split each run into the approach and the end game at the
 first iterate within $10^{-3}$ of the minimum: the end game took {{< var ch05.d_end_nielsen >}} iterations under both
@@ -682,13 +702,16 @@ rules, so the difference is all in the approach, where Nielsen's rule arrives wi
 compare Nielsen's rule with eq. 2.20, not with the $\times 10$ rule [@madsen2004methods, pdf p. 8]. On the way, the
 same symptom in a sharper form (Levenberg-Marquardt slower than Gauss-Newton on an easy problem) had a different
 cause, a starting damping scaled by $\max_i H_{ii}$ twice; the test was to read eq. 3.14 against the $D$ the code
-uses. The two causes were separated by rerunning D1 after the fix: the gap stayed.
+uses. The two causes were separated by rerunning D1 after the fix: the gap stayed. D1 was retired because it tested a
+comparison no source made; D1r tests the one Madsen et al. do make.
 
 A robust solve lands far from the clean answer (R1). Compute the Mahalanobis norm $u$ of every block at the start, not
 only the outlier's: the true loop closures sat at up to {{< var ch05.r1_u_true_max >}}, where Geman-McClure's weight
 is {{< var ch05.r1_w_gm_true >}}. Then restart the same kernel from the clean solution; it reaches
 {{< var ch05.r1_ate_gm_from_clean_m >}} m. A kernel that ends well from a good start and badly from a poor one has a
 basin problem, not a bug, and the fix is a better start or a kernel that is sharpened gradually (@sec-robust-backends).
+R1 stays open: it shows a real limit of the method. Check also that the test builds the case its sentence names; R1's
+"50 m" closure was 126 m long until the selection was fixed, which changed least squares but not the failure.
 
 Two robust solvers disagree, and the factor test explains only part of it (R2). Replace $J_r^{-1}$ by $I$ in your
 solver: Cauchy and Geman-McClure then match GTSAM, Huber does not. For the remainder, start your exact solver from
@@ -723,10 +746,12 @@ far outside that band.
 | C2 | $(J^\top J)^{-1}$ on the curve | 1000 Monte Carlo refits | ratios in band | pass |
 | F1 | GN from a $41 \times 41$ grid | | fails from at least 10 % | pass |
 | F2 | LM where GN fails | | converges from at least 95 % | pass |
-| D1 | Nielsen against $\times 10$ | | as many starts, median iterations not larger | fail |
-| G1 | pose graph, slamkit LM | GTSAM 4.2 LM | $10^{-6}$ m, $10^{-8}$ rad, cost $10^{-12}$ | fail |
-| G2 | inverse-Hessian blocks | GTSAM Marginals | $10^{-6}$ relative | fail |
-| G1b (post hoc) | GTSAM's answer | exact gradient; slamkit from there | gradient above $10^{-6}$, ends within $10^{-6}$ m | fail |
+| D1 | Nielsen against $\times 10$ | | as many starts, median iterations not larger | fail; retired, see D1r |
+| D1r | Nielsen (2.21) against (2.20), new data | Madsen et al., pdf p. 8 | as many starts, median iterations not larger | {{< var ch05.d1r_med_nielsen >}} against {{< var ch05.d1r_med_220 >}} |
+| G1 | pose graph, slamkit LM | GTSAM 4.2 LM | $10^{-6}$ m, $10^{-8}$ rad, cost $10^{-12}$ | fail; finding about GTSAM |
+| G2 | inverse-Hessian blocks | GTSAM Marginals | $10^{-6}$ relative | fail; finding about GTSAM |
+| G1b (post hoc) | GTSAM's answer | exact gradient; slamkit from there | gradient above $10^{-6}$, ends within $10^{-6}$ m | fail; retired, see G1br |
+| G1br | GTSAM's answer, seed-1 graph | exact gradient; slamkit from there | gradient above $10^{-5}$ there, below after; cost $10^{-12}$ relative | pass |
 | G2b (post hoc) | Hessian with GTSAM's Jacobian | GTSAM Marginals | $10^{-6}$ relative | pass |
 | S1 | non-zero blocks of $H$ | hand count $3N - 2 + 2L$ | exact | pass |
 | S2 | sparse and dense solve | each other; time slopes | $10^{-8}$; slopes $\ge 2$ and $\le 1.5$; $\ge 10\times$ | pass |
@@ -737,7 +762,7 @@ far outside that band.
 | V3 | bearing at 1 mrad | 1000 Monte Carlo solves | coverage and ratios in band | pass |
 | V4 | bearing at 20 mrad | 1000 Monte Carlo solves | outside the band | pass |
 | R1 | one false loop closure | clean least-squares ATE | Cauchy and GM within 1.2×, Huber below L2 | fail |
-| R2 | robust kernels | GTSAM robust noise models | $10^{-5}$ m | fail |
+| R2 | robust kernels | GTSAM robust noise models | $10^{-5}$ m | fail; finding about GTSAM |
 | R2b (post hoc) | GTSAM's robust answers | slamkit started there | ends at slamkit's answer, cost not higher | pass |
 | R3 | shift against outlier offset | influence function $\psi(u)$ | slopes $0, -1, -3$ within 0.15, 0.15, 0.3 | pass, iteration cap raised after the smoke failure, not accepted by the owner |
 
