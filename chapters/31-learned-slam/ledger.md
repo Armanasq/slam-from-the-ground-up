@@ -155,3 +155,82 @@ One entry per failed check, false premise or warning, newest last. Only the owne
   must-fail control at 118.9 m fell outside by 0.5 m only. Six runs underestimated the spread; the check was not
   changed.
 - Open: GT1 only.
+
+## 10. 2026-12-21 held-out flights MH_01 and MH_03: R-MH smoke FAIL on MH_03's reference (cause found; check stays failed)
+
+- Owner's direction (2026-12-21): R-V2_01r and R-V2_02r rescored existing runs and are labelled rescoring, not held-out
+  evaluation. R-MH_01 and R-MH_03 were registered in `validate.py`'s docstring before any run on these flights:
+  20 runs each (seeds 20 to 39), camera ground truth, the paper's median of 5 against medians of 5 resampled from our
+  runs (99 %), median within 1.5 x, controls. Answerability from the authors' own logged runs: the paper's 5-run median
+  alone limits what can be seen to about 30 % of 87 mm (MH_01) and 10 % of 158 mm (MH_03), 75 % and 26 % if the spread
+  is 2.5 x larger as K1r's was. More runs of ours cannot lower that floor.
+- Smoke (one run per flight, whole flights, seed 90; load 112 at the start, 5 fps): MH_01 PASS (ATE 100 mm, authors'
+  median 87; reference against the authors' file 4.2e-7 m). MH_03 FAIL: the camera reference T_WB T_BC differs from the
+  authors' MH_03 file by 1.3e-5 m (criterion 1e-6 m at the nearest stamp). ATE 155 mm (authors 159).
+- First hypothesis (`mh_ref_cause.py`, written before it ran): near-180 deg body rotations as in entry 6. FAILS: the two
+  rows over 1e-6 m have body |q_w| 0.61 and 0.11.
+- Second test (same script, post hoc): row 708 (3.2e-6 m) sits 256 ns before a ground-truth row across which EuRoC's
+  own track jumps 85 mm in 5 ms; interpolating the camera positions at the image stamp reproduces it to 4.1e-11 m. My
+  criterion compared with the nearest row although entry 8 had already found interpolation: mis-specified. Row 0
+  (1.3e-5 m, at exactly EuRoC's first stamp): the body position the file implies, (4.631113, -1.786821, 0.577115), is on
+  EuRoC's 6-decimal grid but on no point of the distributed track (x is reached between rows 1 and 2, y and z never in
+  the first 30 rows). The authors' row 0 came from ground truth that is not this csv; its source is unknown.
+- Effect on R-MH: none of ours, which scores against EuRoC's csv. The check stays failed; threshold unchanged.
+- The full runs started after this test. The machine rebooted at 11:26 and killed both run series before any run
+  finished (no `meta.json`); the two partial `run_00` folders were deleted and the series restarted at 11:37 (load 7).
+- Cost: about 30 minutes. Detectable earlier: yes, entry 8 had found interpolation.
+
+## 11. 2026-12-21 GT1: the authors' file rebuilt from EuRoC's; positions explained, 273 quaternions not (open)
+
+- Self-correction of entries 5 and 8. Every row of the authors' files is stamped at a cam0 image time
+  (`cam0/data.csv`), and the file holds exactly the images inside the ground truth's span. The 1944 rows "256 ns off"
+  are images whose stamp EuRoC itself records 256 ns from the nearest ground-truth stamp. Entry 5's correction ("the
+  256 ns are in the authors' file text, most likely a float conversion on their side") was wrong; nothing on the
+  authors' side moved a stamp. Detectable on 19 December by comparing the file's stamps with `cam0/data.csv`.
+- Test (`gt1_reconstruct.py`, criterion written before it ran; output in `gt1_reconstruct.out`): 66 candidate
+  transformations crossed from time (nearest row; linear at the image stamp, weight in int64 ns or float64 s),
+  rotation interpolation (slerp; normalised lerp; linear in the absolute rotation vector; linear in absolute Euler
+  angles), interpolating body or camera, and three quaternion extractors (scipy; transformations.py eigenvector and
+  Shepperd). Pass: every row, all 7 numbers, within half a unit of the last printed digit (+1e-13).
+  The rotation-vector and Euler candidates and the transformations.py extractors were added after a first version
+  with slerp/nlerp and scipy only reached 4616 rows.
+- Result: no candidate passes. Best: body pose linearly interpolated at the image stamp (weight in int64 ns), the
+  rotation by linear interpolation of the absolute rotation vectors, moved to cam0 by T_BC, quaternion (w >= 0) of
+  R_CW by the eigenvector method: 6166 of 6439 rows. Every position of all 6439 rows is reproduced (largest error
+  5.0e-11 m, the printing). This also reproduces V2_03 row 943 (entry 6, P-GT1's finding) to 3.8e-11 m:
+  interpolating absolute rotation vectors near 180 deg, where the vector flips, is the mechanism of that row.
+- The 1944 stamp-unmatched rows: 1861 reproduced; 82 miss only in the quaternion at a camera |q_w| < 0.1; 1 misses the
+  12th significant digit by 1.14 half-units (rounding). Sum 1944. The other 190 misses are stamp-matched rows: 185
+  quaternion-only at |q_w| < 0.1, 5 at 1.00 to 1.05 half-units. In all 273 misses the quaternion's w is off by an
+  amount that grows as w shrinks (up to 5.7e-7 at |w| = 2e-4), which points to an extraction step on the authors'
+  side that takes w from a square root; trace-only and copysign extractors were tried by hand and also fail
+  (52 of 122 and 212 of 331 small-w rows). Unexplained remainder: 267 quaternions near w = 0 and 6 last-digit ties.
+- Verdict: not established, so not written to `decisions.json`; GT1 stays open with the remainder above. Effect on
+  every ATE in this chapter: none, since the ATE uses positions and every position is reproduced.
+- Credit to claim (for a reviewer, not self-awarded): entries 5 and 8's stamp explanation corrected by test.
+- Cost: about 90 minutes, a third of it a BLAS thread pool fighting a load of 130 (OMP_NUM_THREADS=1 fixed it).
+
+## 12. 2026-12-21 MH_03 runs: a second GPU worker, one OOM hang; GT1 quaternion remainder tested further (open)
+
+- `run_dpvo_tail.py` (added later): a second worker that runs MH_03's missing run indices from run_19
+  downwards with run_dpvo.py's exact per-run command, seed (20 + index) and meta.json (plus `"worker"`), and stops
+  once the main loop is within two indices. It ran runs 09 to 19 (exit 0, 26 to 27 fps on an idle GPU); the main
+  loop ran 00 to 08. Protocol unchanged; the per-run fps differ with load and are not used by any check.
+- Run 05 (seed 25) hit CUDA out of memory at 11:59 when another job filled the GPU, and its worker hung for 1.5 h
+  (0 % CPU; a DPVO image-loader child kept run_dpvo.py's stdout pipe open). Found by its log ending in
+  `torch.OutOfMemoryError` and no `meta.json`. The worker and its two orphaned multiprocessing children were killed;
+  run_dpvo.py recorded exit -15 and went on; run 05 was then rerun by run_dpvo.py itself, which reruns any index
+  without exit 0. My first rerun omitted the lab's `DPVO_PYTHON`/`DPVO_PYTHONPATH` exports and failed at once
+  (exit 1, `No module named 'numpy'` in the empty default venv); rerun with the exports of the Lab section, as
+  every other run. Not a DPVO result; no check reads a failed run.
+- GT1 (`gt1_quat_cause.py`, post hoc, output `gt1_quat_cause.out`): 190 of the 273 misses are stamp-matched rows, so
+  the remainder lies in EuRoC q_WB -> camera quaternion alone, without interpolation. On those 4495 rows, 2 inputs
+  (raw, normalised) x 3 builds (homogeneous or 1 - 2(y^2 + z^2) matrix, quaternion product with q_BC) x 2 inversions
+  x 6 extractors: best 4311 of 4495 (baseline 4305). Rounding R_WC or R_CW to 8 to 12 decimals before extraction:
+  every variant worse (best 5885 of 6439). On the missed rows the authors' quaternion is a different rotation from
+  the rebuilt one, by up to 1.1e-6 rad, growing as 1/|w| (angle x |w| about 2e-11 to 2e-10), while positions agree
+  to 5e-11 m; the implied trace error does not follow EuRoC's quaternion norm error (correlation 0.05). Unexplained
+  remainder unchanged: 267 quaternions near w = 0 and 6 last-digit ties; of the 1944 stamp-unmatched rows, 1861
+  reproduced, 82 quaternion-only near w = 0, 1 tie (sum 1944). GT1 does not meet the standard and is not written to
+  `decisions.json`.
+- Cost: about 40 minutes.

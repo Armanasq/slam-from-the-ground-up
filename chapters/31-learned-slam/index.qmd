@@ -12,9 +12,10 @@ in `ledger.md`. On 20 December 2026 the course owner retired G3 (it divided roun
 and V2_02 (they scored against the body's ground truth where the authors used the camera's) and K1 (three runs), and
 each replacement, G3r, E1r, R-V2_01r, R-V2_02r and K1r, was written before it ran. All five pass; R-V2_01r and R-V2_02r rescore runs already seen, so they confirm P-R and
 add no new evidence. The owner ruled P-GT1, one
-row of 1890 in the authors' file off by 17 µm, a finding about that file. GT1 stays open with no ruling: a third of
-the file's stamps are 256 ns off EuRoC's, and a test of the frame hypothesis on 20 December found the rows with those
-stamps are also the rows whose camera poses miss EuRoC's, by a few tenths of a micrometre (`ledger.md`, entry 8).
+row of 1890 in the authors' file off by 17 µm, a finding about that file. GT1 stays open: rebuilding the authors'
+file from EuRoC's reproduces every position but leaves 273 of 6439 quaternions unexplained (`ledger.md`, entry 11).
+R-V2_01r and R-V2_02r are rescoring, not held-out evaluation; the held-out checks R-MH_01 and R-MH_03 run DPVO afresh
+on two flights no earlier check had seen (@sec-learned-heldout).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -369,9 +370,23 @@ not. Each position in the file is the body's position moved to the left camera, 
 $10^{-6}$ m. The exception, where the body is turned almost exactly 180°, is off by {{< var ch31.pgt1_cam_m >}} m
 (entry 6). The body's own position is up to {{< var ch31.pgt1_body_mm >}} mm away. The authors scored the camera
 against the camera, the fair comparison. The course scorer, given the body's ground truth, scored the same trajectory
-against a reference that carries the lever arm. GT1 fails on the stamps too: a third of the file's are 256 ns, one
-float64 step, from EuRoC's, in the file's own text (entry 5), and the rows with an offset stamp are exactly the rows
-whose camera pose misses EuRoC's by more than $10^{-9}$, by about the distance the camera moves in 256 ns (entry 8).
+against a reference that carries the lever arm. GT1 fails on the stamps too, and the reason is not where the first test looked. Every row of the authors' file
+is stamped at a camera image, not at a ground-truth sample, and EuRoC's own clocks put a third of the images 256 ns
+from the nearest ground-truth stamp. The authors evaluated the ground truth at each image time: the body pose
+interpolated linearly, its rotation through the absolute rotation vector, then moved to the camera. Rebuilt that way
+from EuRoC's csv, every position of all three files agrees to the file's printed 10 decimals, including the one row
+P-GT1 flagged: there the body has turned almost exactly 180°, the rotation vector flips direction between two samples,
+and interpolating it linearly goes wrong. 273 quaternions are not reproduced: 6 by one rounding step, 267 near
+$w = 0$, where the authors' rotation differs from the rebuilt one by up to $10^{-6}$ rad, growing as $1/|w|$, by a step
+not yet identified (`gt1_reconstruct.py`, `gt1_quat_cause.py`; entries 11 and 12). Positions, and so every score, are
+unaffected.
+
+The general point is cheap to state and expensive to learn. A published ground-truth file is a transformation of the
+dataset's, and three choices in it change scores: the frame (body or camera, here 69 mm apart), the time base (sensor
+samples or image stamps, and how the pose between samples is interpolated) and the representation (a quaternion of
+$R_{WC}$ or of $R_{CW}$, in which order). None of the three is in the paper. An evaluation therefore states its
+reference frame and time base next to the number, and checks them against the authors' file row by row before
+anything is scored.
 The owner retired E1 and R on V2_01 and V2_02 and ruled P-GT1's one bad row a finding about the authors' file; GT1
 stays open. The table below gives both scorings.
 
@@ -449,8 +464,8 @@ smaller than the lever-arm floor because root-mean-square errors combine in squa
 
 The owner retired R on V2_01 and V2_02 on 20 December 2026. Their replacements, R-V2_01r and R-V2_02r, apply the same
 rule to the camera's ground truth and pass ({{< var ch31.v201_c_verdict >}}, {{< var ch31.v202_c_verdict >}}), but
-they rescore the runs P-R had already scored, as the ruling asked, so they add no evidence that P-R had not: a
-reproduction that counts as new would need fresh seeds on both sequences.
+they rescore the runs P-R had already scored, as the ruling asked, so they add no evidence that P-R had not. They
+are rescoring, and are labelled so; the held-out test is the next section.
 
 The spread matches the authors' spread: our ten V2_01 runs span {{< var ch31.v201_c_min_mm >}} to {{< var ch31.v201_c_max_mm >}} mm, and
 their five span {{< var ch31.v201_authors_runs_mm >}} mm. One V2_03 run, seed 3, scored {{< var ch31.v203_c_max_mm >}} mm, three times the
@@ -499,6 +514,41 @@ with the paper's value dashed.
 ![Every DPVO run on V2_01 to V2_03 (dots), the authors' five logged runs (squares) and Table 2's median of
 five (dashed).](figures/dpvo-runs.png){#fig-learned-dpvo-runs}
 :::
+
+### Held out: two flights no check had seen {#sec-learned-heldout}
+
+Rescoring old runs against a corrected reference tests the reference, not the method. A held-out test needs data that
+played no part in finding or fixing anything. MH_01_easy and MH_03_medium were fetched for this chapter alone, after
+every check above had run, and Table 2 reports DPVO on both: 0.087 m and 0.158 m, each "the median of 5 runs"
+[@teed2023dpvo, Table 2, pdf p. 7]. The rule was written before the first run (`validate.py`, R-MH_01 and R-MH_03).
+
+The paper's number is itself a median of five draws, so it is compared with what a median of five of ours would be:
+resample five of our runs many times, and ask whether 87 mm falls inside the middle 99 % of those medians. How fine
+can that be? The authors' five logged runs on these flights spread with a standard deviation of 18.9 mm (MH_01) and
+11.8 mm (MH_03). A median of five draws has a standard deviation of about 0.54 of one draw's, so the band is
+$\pm 2.58 \times 0.54\,\sigma$, about 26 mm on MH_01 (30 % of 87 mm) and 16 mm on MH_03 (10 % of 158 mm). That floor
+comes from the paper's five runs, and no number of our runs lowers it; twenty runs per flight make our own median's
+uncertainty half the paper's, which is as far as more runs usefully go. A gap smaller than 30 % on MH_01 is
+invisible to this test, whatever it says.
+
+| Flight | Table 2 (mm) | authors' 5 runs (mm) | our runs (mm), seeds {{< var ch31.mh01_seeds >}} | median | medians of 5, 99 % (mm) | verdict |
+|---|---:|---|---|---:|---|---|
+| MH_01 | {{< var ch31.mh01_paper_mm >}} | {{< var ch31.mh01_authors_runs_mm >}} | {{< var ch31.mh01_runs_mm >}} | {{< var ch31.mh01_median_mm >}} | {{< var ch31.mh01_lo_mm >}} to {{< var ch31.mh01_hi_mm >}} | {{< var ch31.mh01_verdict >}} |
+| MH_03 | {{< var ch31.mh03_paper_mm >}} | {{< var ch31.mh03_authors_runs_mm >}} | {{< var ch31.mh03_runs_mm >}} | {{< var ch31.mh03_median_mm >}} | {{< var ch31.mh03_lo_mm >}} to {{< var ch31.mh03_hi_mm >}} | {{< var ch31.mh03_verdict >}} |
+
+: DPVO on two held-out EuRoC flights, 20 fresh runs each, Sim(3) ATE against the camera's ground truth
+$T_{WB}T_{BC}$ at EuRoC's own stamps, against Table 2 [@teed2023dpvo, pdf p. 7]. {#tbl-learned-heldout}
+
+Both flights pass: R-MH_01 {{< var ch31.mh01_verdict >}}, R-MH_03 {{< var ch31.mh03_verdict >}}, with both controls
+behaving (own median inside, 1.5 times the paper's value outside). Our medians are {{< var ch31.mh01_ratio >}} and
+{{< var ch31.mh03_ratio >}} times the paper's. Read the bands before reading the verdict. Our runs spread more than
+the authors' five (standard deviation {{< var ch31.mh01_sd_mm >}} and {{< var ch31.mh03_sd_mm >}} mm), so on MH_01 a
+median of five of ours could land anywhere from {{< var ch31.mh01_lo_mm >}} to {{< var ch31.mh01_hi_mm >}} mm. That
+is wider than the floor computed in advance, and this test cannot see a gap of a few centimetres on MH_01. MH_03 is
+the informative flight. Its band, {{< var ch31.mh03_lo_mm >}} to {{< var ch31.mh03_hi_mm >}} mm, is tight enough
+that a published value a tenth above ours would have failed. These runs used torch 2.12 and CUDA 13 with the stand-in
+module (`ledger.md`, entry 1), under a load average of {{< var ch31.load_start >}}. They are the first evidence in this
+chapter that was not fitted, rescored or diagnosed on the same data.
 
 ### Next to the reader's M3 and ORB-SLAM3
 
@@ -671,7 +721,7 @@ compare ranges, not only medians.
 A reproduction is worse by roughly the same few centimetres on the accurate sequences and agrees on the inaccurate one.
 An offset that matters only where the errors are small points to the reference, not the method. Compare one row of
 the authors' ground-truth file with the dataset's own file before scoring anything. Here the rows were the body
-moved to the camera, and the course scorer had been given the body (GT1, P-GT1).
+moved to the camera, and the course scorer had been given the body (GT1, P-GT1). Compare the stamps with every sensor's, not only with the ground truth's: here they were the camera's, and a third of them sit 256 ns off the ground-truth grid in the dataset itself.
 
 A learned system fails on a new dataset. Separate "the network's measurement fails" from "the estimator's known weakness
 appears" with a quantity only one of them moves. On KITTI that quantity was rotation drift per distance, which scale
@@ -736,7 +786,8 @@ before their first run.
 | P-E1 (post hoc) | as E1, slamkit given the camera's ground truth | evo 1.38 | $10^{-6}$ m | {{< var ch31.chk_p_e1 >}} |
 | R | median and range per sequence, body ground truth | Table 2 [@teed2023dpvo, pdf p. 7] | inside range, factor 1.5 | @tbl-learned-dpvo; V2_01 and V2_02 retired |
 | P-R (post hoc) | as R, camera ground truth | Table 2 | inside range, factor 1.5 | @tbl-learned-dpvo |
-| R-V2_01r, R-V2_02r | as P-R, the same runs rescored | Table 2 | inside range, factor 1.5 | @tbl-learned-dpvo |
+| R-V2_01r, R-V2_02r | as P-R, the same runs rescored (rescoring, not held out) | Table 2 | inside range, factor 1.5 | @tbl-learned-dpvo |
+| R-MH_01, R-MH_03 | held out: 20 new runs per flight, seeds 20 to 39, camera ground truth | Table 2 (median of 5) | paper inside the 99 % band of medians of 5 resampled from ours; factor 1.5; controls | @tbl-learned-heldout |
 | K1 | KITTI 00, 3 runs | DPV-SLAM Table 2(b) [@lipson2024dpvslam, pdf p. 12] | inside range, factor 1.5 | {{< var ch31.chk_k1 >}}, retired, replaced by K1r |
 | K1r | KITTI 00, 10 new runs, seeds 10 to 19 | DPV-SLAM Table 2(b) | inside the 99 % prediction interval of one run; factor 1.5 | {{< var ch31.chk_k1r >}} |
 | K2 | KITTI 00 rotation drift | monocular ORB-SLAM3, chapter 10's runs | within 2 × | {{< var ch31.chk_k2 >}} |
@@ -746,7 +797,7 @@ before their first run.
 The smoke run (ten V2_01 runs and the first 400 KITTI images) failed G3, GT1, E1 and R on V2_01. A test found each
 cause before the full run (`ledger.md`, entries 2 and 5); the checks were not changed. The smoke run of the
 replacements passed all five that it covers (R-V2_02r needs the full run), with K1r's controls only, since the paper
-has no number for 400 images.
+has no number for 400 images. The smoke run of the held-out flights (one whole-flight run each) failed on MH_03: the authors' MH_03 file differs from $T_{WB}T_{BC}$ by 13 µm in its first row, whose body position lies on no point of EuRoC's track, and by 3 µm in a row next to an 85 mm jump in EuRoC's own ground truth, which interpolation at the image stamp reproduces (`ledger.md`, entry 10).
 
 ### Your turn: `exercise.py`
 

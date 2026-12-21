@@ -73,6 +73,29 @@ finding), written here before any of them ran and before the K1r runs existed:
      (no new EuRoC runs); these are the runs P-R-V2_01 and P-R-V2_02 already scored, so they are not held out.
      Answerability: if the paper's value is the median of our run distribution, all n runs fall on one side with
      probability 2 x 0.5^n, 0.002 (n = 10) and 0.06 (n = 5).
+  R-V2_01r and R-V2_02r are rescoring of runs already scored, not held-out evaluation (owner, 2026-12-21).
+
+Held-out evaluation, registered 2026-12-21 after the owner's direction, before any DPVO run on these flights existed:
+  R-MH_01, R-MH_03 EuRoC MH_01_easy and MH_03_medium ($SLAM_EXTRA/euroc, sha256 in SOURCE.yaml, reserved for this
+     chapter, never seen by any earlier check). Paper: DPVO Table 2, pdf p. 7, "Ours (Default)": MH01 0.087,
+     MH03 0.158 m, "the median of 5 runs". Reference: camera ground truth T_WB T_BC (cam0/sensor.yaml), as P-R; Sim(3),
+     pairs within 10 ms, stride 2, default config, run_dpvo.py unchanged. Runs: 20 per flight, seeds 20 to 39, written
+     to MH_01_easy and MH_03_medium under runs/ch31.
+     Rule: the paper's value is itself a median of 5 runs, so it is compared with medians of 5 drawn from our runs:
+     200000 resamples of 5 of our 20 ATEs with replacement (numpy seed 0); pass iff the paper's value lies within the
+     0.5 % to 99.5 % quantiles of those medians and our median is within 1.5 x the paper's (chapter 35's factor).
+     Answerability, computed before the runs from the authors' own 5 logged runs per flight (DPVO/logs/euroc.txt, the
+     only spread known for these flights): sd 18.9 mm (MH_01), 11.8 mm (MH_03); a median of 5 normal draws has sd
+     0.535 sigma, so the 99 % half-width is 2.576 x 0.535 sigma = 26 mm (30 % of 87 mm) and 16 mm (10 % of 158 mm).
+     If the spread is 2.5 x larger, as K1r's was against six runs, 75 % and 26 %. That is the floor set by the paper's
+     own 5 runs; more of ours cannot lower it. 20 runs make our median's sd 0.27 sigma, half the paper median's, so
+     our side adds 12 % to the combined sd (n = 10: 29 %). Chapter 35's range rule is reported, not checked (with 20
+     runs it widens). Controls on the same runs: our own median inside (must pass); 1.5 x the paper's value outside
+     (must fail); if it lands inside, the flight cannot resolve the factor rule and its R-MH check fails.
+  Smoke (--smoke): one run each of MH_01 and MH_03, whole flights, seed 90, into runs/ch31_smoke. Pass: F1; the
+     camera reference T_WB T_BC equals the positions of the authors' own MH files (DPVO/datasets/euroc_groundtruth,
+     an independent source) within 1e-6 m at the nearest stamp; |T_BC| = 68.9 mm (by hand from cam0/sensor.yaml);
+     each run's ATE within a factor 2 of the authors' logged median (87 and 159 mm).
 Run: python chapters/31-learned-slam/validate.py [--smoke]
 """
 import importlib.util
@@ -715,6 +738,86 @@ if scores[EUROC[0]]:
     ax.plot(A[:, 0, 3], A[:, 1, 3], color=C[0], lw=1.2, label=f"DPVO, median run ({1e3 * med['ate_cam']:.0f} mm)")
     ax.set_aspect("equal"); ax.set_xlabel("x (m)"); ax.set_ylabel("y (m)"); ax.legend(fontsize=8)
     R.fig(f, "dpvo-v201")
+
+# ---- R-MH_01, R-MH_03: held-out flights (registered 2026-12-21 after the owner's direction; docstring) ----
+MH_PAPER = {"MH_01_easy": 0.087, "MH_03_medium": 0.158}          # DPVO Table 2, pdf p. 7, median of 5
+MH_SEEDS = [90] if SMOKE else list(range(20, 40))
+
+
+def mh_rule(paper, ates):
+    """Paper's median of 5 inside the 0.5-99.5 % quantiles of medians of 5 resampled from our runs; median within 1.5x."""
+    a = np.asarray(ates, float)
+    med5 = np.median(np.random.default_rng(0).choice(a, (200000, 5), replace=True), axis=1)
+    lo, hi = np.quantile(med5, [0.005, 0.995])
+    return {"inside": bool(lo <= paper <= hi), "close": bool(paper / 1.5 <= np.median(a) <= 1.5 * paper),
+            "lo": lo, "hi": hi, "median": float(np.median(a))}
+
+
+for s, paper in MH_PAPER.items():
+    key = "mh" + s[3:5]
+    t_gt, T_body, raw = datasets.euroc_groundtruth(s)
+    T_BC = datasets._yaml_T(datasets.euroc_dir(s) / "cam0" / "sensor.yaml")
+    T_cam = T_body @ T_BC
+    # independent known answer: the authors' own file for this flight (positions, nearest stamp)
+    au = np.loadtxt(DPVO / "datasets" / "euroc_groundtruth" / f"{s}.txt")
+    ns = raw[:, 0].astype(np.int64)
+    kk = np.clip(np.searchsorted(ns, au[:, 0].astype(np.int64)), 1, len(ns) - 1)
+    kk = np.where(np.abs(ns[kk - 1] - au[:, 0]) < np.abs(ns[kk] - au[:, 0]), kk - 1, kk)
+    R[f"{key}_vs_authors_m"] = f"{np.abs(au[:, 1:4] - T_cam[kk, :3, 3]).max():.1e}"
+    R[f"{key}_lever_mm"] = f"{1e3 * np.linalg.norm(T_BC[:3, 3]):.1f}"
+    ates, bad, meta_l = [], [], []
+    stamps = np.loadtxt(RUNS / s / "stamps.txt") if (RUNS / s / "stamps.txt").exists() else None
+    for d, meta in runs_of(s):
+        ok = meta.get("exit") == 0 and (d / "traj.txt").exists()
+        if ok:
+            t, T = read_dpvo(d)
+            ok = len(t) == len(stamps) and np.isfinite(T).all() and np.allclose(t, stamps, atol=1e-6)
+        if not ok:
+            bad.append(d.name)
+            continue
+        ates.append(repro.score(t_gt, T_cam, t, T, mode="sim3", max_dt=0.01)["ate"])
+        meta_l.append(meta)
+    seeds = sorted(m["seed"] for m in meta_l)
+    R[f"{key}_n"], R[f"{key}_seeds"] = len(ates), f"{seeds[0]} to {seeds[-1]}" if seeds else ""
+    R[f"{key}_runs_mm"] = ", ".join(f"{1e3 * a:.0f}" for a in ates)
+    R[f"{key}_paper_mm"] = f"{1e3 * paper:.0f}"
+    R[f"{key}_authors_runs_mm"] = ", ".join(f"{1e3 * v:.0f}" for v in authors_mh[s]) if (authors_mh := {
+        ln.split(" ", 1)[0]: [float(v) for v in ln.split(" ", 1)[1].strip("[] ").split(",")]
+        for ln in (DPVO / "logs" / "euroc.txt").read_text().splitlines() if ln.startswith("MH_0") and "[" in ln}) else ""
+    if meta_l:
+        R[f"{key}_fps"] = f"{np.median([m['fps'] for m in meta_l]):.1f}"
+        R[f"{key}_gpu_before"] = meta_l[0]["gpu_before"]
+    if SMOKE:
+        auth_med = float(np.median(authors_mh[s]))
+        ok = (not bad and len(ates) == 1 and float(R.values[f"{key}_vs_authors_m"]) < 1e-6 and abs(float(R.values[f"{key}_lever_mm"]) - 68.9) < 0.05
+              and auth_med / 2 <= ates[0] <= 2 * auth_med)
+        R.check(f"R-{s[:5]} smoke (one run, whole flight)", ok,
+                f"exit/rows ok {not bad}; camera reference vs authors' file {R.values[f'{key}_vs_authors_m']} m; |T_BC| "
+                f"{R.values[f'{key}_lever_mm']} mm; ATE {1e3 * ates[0]:.0f} mm against the authors' logged median "
+                f"{1e3 * auth_med:.0f} mm (factor 2)" if ates else f"no runs; bad {bad}")
+        continue
+    if len(ates) < 2:
+        R.check(f"R-{s[:5]} (registered 2026-12-21, held out) against DPVO Table 2, camera ground truth", False,
+                f"{len(ates)} runs; bad {bad}")
+        continue
+    v = mh_rule(paper, ates)
+    c_pass, c_fail = mh_rule(v["median"], ates), mh_rule(1.5 * paper, ates)
+    controls_ok = c_pass["inside"] and c_pass["close"] and not c_fail["inside"]
+    ch35 = repro.verdict(paper, ates)
+    R[f"{key}_median_mm"], R[f"{key}_lo_mm"], R[f"{key}_hi_mm"] = (f"{1e3 * v['median']:.1f}", f"{1e3 * v['lo']:.0f}",
+                                                                   f"{1e3 * v['hi']:.0f}")
+    R[f"{key}_min_mm"], R[f"{key}_max_mm"] = f"{1e3 * min(ates):.0f}", f"{1e3 * max(ates):.0f}"
+    R[f"{key}_sd_mm"] = f"{1e3 * np.std(ates, ddof=1):.1f}"
+    R[f"{key}_ratio"] = f"{v['median'] / paper:.2f}"
+    R[f"{key}_ch35"] = "reproduced" if ch35["reproduced"] else "not reproduced"
+    R[f"{key}_ctl_fail_inside"] = "yes" if c_fail["inside"] else "no"
+    ok = controls_ok and seeds == MH_SEEDS and not bad and v["inside"] and v["close"]
+    R[f"{key}_verdict"] = "pass" if ok else "FAIL"
+    R.check(f"R-{s[:5]} (registered 2026-12-21, held out) against DPVO Table 2, camera ground truth", ok,
+            f"seeds {R.values[f'{key}_seeds']}, {len(ates)} runs, bad {bad}; ours median {1e3 * v['median']:.1f} mm, medians of 5 "
+            f"99 % {1e3 * v['lo']:.0f} to {1e3 * v['hi']:.0f} mm; paper {1e3 * paper:.0f} mm inside {v['inside']}, "
+            f"within 1.5x {v['close']}; controls: own median inside {c_pass['inside']}, 1.5 x paper outside "
+            f"{not c_fail['inside']}; chapter 35's range rule (reported only): {R.values[f'{key}_ch35']}")
 
 for c in R.checks:                                              # outcomes for the checks table of the text
     tag = c["name"].split()[0]
