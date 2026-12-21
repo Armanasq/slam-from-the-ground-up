@@ -138,3 +138,10 @@ def test_coefficients_are_even_in_the_angle():
     for f in (lie._A, lie._B, lie._C, lie._D):
         assert np.allclose(f(th), f(-th), rtol=1e-12, atol=0)
     assert np.isclose(lie._A(-0.5), np.sin(0.5) / 0.5, rtol=1e-14)
+
+
+def test_single_vector_hat_is_stacked_hat_bit_for_bit():
+    """lie.hat's one-vector shortcut (fix for the 25x speed regression of ceaa491) must give the stacked branch's exact values."""
+    ws = np.random.default_rng(9).normal(size=(2000, 3)) * np.random.default_rng(9).choice([1e-9, 1e-3, 1.0, 3.0], (2000, 1))
+    st = lie.hat(ws)
+    assert all(np.array_equal(lie.hat(w), st[k]) for k, w in enumerate(ws))

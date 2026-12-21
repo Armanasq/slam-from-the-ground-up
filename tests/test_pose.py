@@ -64,3 +64,12 @@ def test_R_to_rotvec_is_accurate_just_below_pi():
             a = rng.normal(size=3); a /= np.linalg.norm(a)
             v = (np.pi - d) * a
             assert np.linalg.norm(pose.R_to_rotvec(pose.rotvec_to_R(v)) - v) < 1e-9
+
+
+
+def test_single_vector_hat_is_batched_hat_bit_for_bit():
+    """pose.hat builds one 3x3 directly (fix for the 25x speed regression of ceaa491, half of chapter 07's time); chapter
+    numbers need core.lie.hat's exact values."""
+    from slamkit.core.lie import hat as hat_b
+    ws = rng.normal(size=(2000, 3)) * rng.choice([1e-9, 1e-3, 1.0, 3.0], (2000, 1))
+    assert all(np.array_equal(pose.hat(w), hat_b(w)) for w in np.r_[ws, np.zeros((1, 3))])
