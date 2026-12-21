@@ -76,14 +76,25 @@ def correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, i
     """Loop correction (eq-sys-propagate, then eq-sys-graph). Twc: keyframe poses before the correction (n, 4, 4).
     edges: (i, j) pairs measured by Twc_meas (the poses before the correction); loops: (i, j, Z) loop edges including
     the new one. The current keyframe k gets its corrected pose T_k_new; each neighbour i of k is moved with it,
-    T_i' = T_k_new T_k^-1 T_i, as the start. The loop keyframe is held, and one keyframe in every part of the graph not
-    connected to it. Returns the solved poses and the LM history."""
+    T_i' = T_k_new T_k^-1 T_i, as the start (ORB-SLAM3 LoopClosing::CorrectLoop, src/LoopClosing.cc lines 1008-1009:
+    the current keyframe and its covisible keyframes, weight >= 15, src/KeyFrame.cc line 421). A merge, where k's part
+    of the graph reaches the loop keyframe only through the new loop edge (a map started after a failed
+    relocalisation), moves that whole part with k: the two maps share no other measurement, so this rigid move
+    satisfies every edge inside k's part (ORB-SLAM3 LoopClosing::MergeLocal moves the whole current map, lines
+    1641-1695, monocular; a 25-keyframe covisibility window for stereo, lines 1217 and 1310-1330). The loop keyframe
+    is held, and one keyframe in every part of the graph not connected to it. Returns the solved poses and the LM
+    history."""
     X0 = Twc.copy()
     D = T_k_new @ inv_T(Twc[k])
-    for i in list(neighbours) + [k]:
+    n = len(Twc)
+    move = set(neighbours) | {k}
+    old = np.array([(i, j) for i, j in edges] + [(i, j) for i, j, _ in loops[:-1]]).reshape(-1, 2)
+    _, lab0 = connected_components(sp.csr_matrix((np.ones(len(old)), (old[:, 0], old[:, 1])), shape=(n, n)), directed=False)
+    if lab0[k] != lab0[loop_kf]:
+        move |= set(np.flatnonzero(lab0 == lab0[k]).tolist())
+    for i in move:
         X0[i] = D @ Twc[i]
     meas = [(i, j, inv_T(Twc_meas[i]) @ Twc_meas[j]) for i, j in edges]
-    n = len(Twc)
     pairs = np.array([(i, j) for i, j in edges] + [(i, j) for i, j, _ in loops]).reshape(-1, 2)
     G = sp.csr_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
     _, lab = connected_components(G, directed=False)
@@ -114,6 +125,29 @@ def cull_points(first_kf, n_kf_now, n_obs, found, visible, found_ratio=0.25):
     return (age < 4) & ((found / visible < found_ratio) | ((age >= 2) & (n_obs <= 3)))
 
 
+# ---------------------------------------------------------------- map-point descriptors
+
+_POP = np.array([bin(i).count("1") for i in range(256)], np.uint8)        # bits set in each byte value
+
+
+def distinctive(D, grp):
+    """A map point's representative descriptor: of the descriptors it was observed with in keyframes, the one with the
+    least median Hamming distance to them all (Mur-Artal et al. 2015, sec. III-C, PDF p. 5, "whose hamming distance is
+    minimum with respect to all other associated descriptors"; made precise in ORB-SLAM3 v1.0, src/MapPoint.cc lines
+    329-403, MapPoint::ComputeDistinctiveDescriptors: the row of distances includes the zero to itself, the median is
+    sorted[(N - 1) // 2], and a tie keeps the first). D (m, 32) uint8; grp (m,) the point of each row, sorted.
+    Returns the row of each point's representative, in np.unique(grp) order."""
+    _, s, n = np.unique(grp, return_index=True, return_counts=True)
+    out = s.copy()                       # N <= 2: every median is the zero self-distance, so the first wins the tie
+    for N in np.unique(n[n > 2]):
+        g = np.flatnonzero(n == N)
+        rows = s[g, None] + np.arange(N)                                      # (G, N)
+        Dg = D[rows]
+        H = _POP[Dg[:, :, None, :] ^ Dg[:, None, :, :]].sum(-1, dtype=np.int32)    # (G, N, N) Hamming distances
+        out[g] = rows[np.arange(len(g)), np.argmin(np.sort(H, -1)[..., (N - 1) // 2], 1)]
+    return out
+
+
 # ---------------------------------------------------------------- the system
 
 class KeyframeSLAM:
@@ -125,6 +159,7 @@ class KeyframeSLAM:
         self.max_depth = self.f * b if max_depth is None else max_depth
         self.row_offset = row_offset
         self.M, self.ob, self.kfT = vo.LocalMap(cfg.n_local), ba._Obs(), []
+        self.obD = np.zeros((0, 32), np.uint8)          # descriptor of each observation row of self.ob
         self.alive, self.vis, self.found = np.zeros(0, bool), np.zeros(0), np.zeros(0)
         self.parent, self.culled, self.T_pc, self.kf_frame = [], [], {}, []
         self.bow = np.zeros((0, voc.W if voc is not None else 1), np.float32)
@@ -226,8 +261,7 @@ class KeyframeSLAM:
                     T, n_inl, _, im_g, ik = r
                     reloc, used[ik] = True, True
             else:
-                used[ik], n_inl, im_g = True, len(im), loc[im]
-                M.D[loc[im]] = desc[ik]
+                used[ik], n_inl, im_g = True, len(im), loc[im]     # descriptors change only at keyframes
                 if cfg.cull:                                            # found / visible counts (MapPoint::GetFoundRatio)
                     u, z = vo.project_world(M.X[loc], T, K)
                     inside = (z > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < imL.shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < imL.shape[0])
@@ -274,6 +308,10 @@ class KeyframeSLAM:
         kp = np.r_[ik, iL[new]]
         k = len(self.kfT)
         ob.add(k, np.r_[im_g, first + np.arange(m)], np.c_[pts[kp], uR[kp]], 1.2 ** oc[kp])
+        if len(self.obD) < ob.n:
+            self.obD = np.r_[self.obD, np.zeros((max(ob.n, 2 * len(self.obD)) - len(self.obD), 32), np.uint8)]
+        self.obD[ob.n - len(kp):ob.n] = desc[kp]
+        self._update_descriptors(np.unique(im_g))
         self.kfT.append(self.T_cw)
         self.kf_frame.append(self.i)
         self.culled.append(False)
@@ -301,6 +339,20 @@ class KeyframeSLAM:
             t1 = time.time()
             self._loop(k, w, pts, desc, oc)
             self.timing["loop"] += time.time() - t1
+
+    def _update_descriptors(self, p):
+        """M.D of the points p that the new keyframe observed: distinctive() over the descriptors of their good
+        observations. As ORB-SLAM3: recomputed when a keyframe adds an observation (src/LocalMapping.cc line 323,
+        ProcessNewKeyFrame; and line 815 after Fuse, which slamkit does not have), never by tracking; the observation
+        list is not capped; observations of a culled (bad) keyframe are skipped (src/MapPoint.cc line 352). Memory: 32
+        bytes per observation row; cost: O(N^2) per point of N observations, at keyframes only."""
+        if len(p) == 0:
+            return
+        ob = self.ob
+        rows = np.arange(ob.start[self.M.kf[p].min() - 1], ob.n)    # a point's rows start at the keyframe that made it
+        rows = rows[ob.good[rows] & np.isin(ob.pt[rows], p)]
+        rows = rows[np.argsort(ob.pt[rows], kind="stable")]
+        self.M.D[np.unique(ob.pt[rows])] = self.obD[rows[distinctive(self.obD[rows], ob.pt[rows])]]
 
     def _weights(self, k):
         """Shared points of keyframe k with every keyframe 0..k-1 (good observations), the new row of W."""

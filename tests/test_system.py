@@ -1,5 +1,10 @@
 """Tests of slamkit.system against answers worked by hand (chapter 16) and against numerical differences."""
+import os
+import sys
+from pathlib import Path
+
 import numpy as np
+import pytest
 from slamkit import lie, system
 from slamkit.pose import make_T
 
@@ -126,3 +131,99 @@ def test_prediction_spans_the_gap(monkeypatch):
     assert np.allclose(preds[2], lie.exp_se3(3 * xi) @ poses[2], atol=1e-12)
     assert np.allclose(preds[3], lie.exp_se3(xi) @ poses[5], atol=1e-12)
     assert np.allclose(preds[4], lie.exp_se3(3 * xi) @ poses[6], atol=1e-12)
+
+
+# ---------------------------------------------------------------- map-point descriptors (F1r2's defect, chapter 16)
+
+def _d(**bytes_):
+    """A 32-byte descriptor, zero except the bytes given as b<index>=value."""
+    d = np.zeros(32, np.uint8)
+    for k, v in bytes_.items():
+        d[int(k[1:])] = v
+    return d
+
+
+# Five observations of one point; bits spread over bytes 0 and 17. Hamming distances, by hand:
+#   d0-d1 4, d0-d2 5, d0-d3 6, d0-d4 8, d1-d2 1, d1-d3 2, d1-d4 4, d2-d3 1, d2-d4 3, d3-d4 2.
+# Sorted rows with the zero self-distance, median = element (5 - 1) // 2 = 2:
+#   d0 [0 4 5 6 8] -> 5, d1 [0 1 2 4 4] -> 2, d2 [0 1 1 3 5] -> 1, d3 [0 1 2 2 6] -> 2, d4 [0 2 3 4 8] -> 3.
+# The representative is d2: neither the first (creation) nor the last (newest) view.
+FIVE = [_d(b0=0x30, b17=0xC0), _d(), _d(b0=0x01), _d(b0=0x03), _d(b0=0x0F)]
+
+
+def test_distinctive_by_hand():
+    D = np.array(FIVE + [_d(), _d(b0=0xFF)] + [_d(b3=7)])        # point 0: five rows; point 4: two; point 9: one
+    grp = np.array([0] * 5 + [4, 4] + [9])
+    # two observations: both medians are the zero self-distance, the tie keeps the first (ORB-SLAM's strict <)
+    assert system.distinctive(D, grp).tolist() == [2, 5, 7]
+
+
+def test_update_descriptors_skips_culled_keyframes_by_hand():
+    # point 0 seen by keyframes 0..4 with FIVE[k]; keyframe 2 is culled (its row is not good): of d0, d1, d3, d4 the
+    # medians (element (4 - 1) // 2 = 1) are d0 [0 4 6 8] -> 4, d1 [0 2 4 4] -> 2, d3 [0 2 2 6] -> 2, d4 [0 2 4 8] -> 2,
+    # so d1 (first of the tie). Point 1, made by keyframe 3, seen once: its own descriptor
+    s = system.KeyframeSLAM(np.eye(3), 0.5, None)
+    s.M.add(np.zeros((1, 3)), FIVE[0][None], 1)
+    for k in range(5):
+        if k == 3:
+            s.M.add(np.zeros((1, 3)), _d(b9=1)[None], 4)
+        pts = [0, 1] if k >= 3 else [0]
+        s.ob.add(k, np.array(pts), np.zeros((len(pts), 3)), np.ones(len(pts)))
+        s.obD = np.r_[s.obD, [FIVE[k]] + ([_d(b9=1)] if k >= 3 else [])]
+    s.ob.good[2] = False
+    s._update_descriptors(np.array([0, 1]))
+    assert np.array_equal(s.M.D[0], FIVE[1]) and np.array_equal(s.M.D[1], _d(b9=1))
+
+
+def test_tracking_leaves_descriptors(monkeypatch):
+    # frames tracked without a keyframe must not change any map point's descriptor (the defect overwrote them)
+    poses = _motion(4)
+    s, _ = _scripted(monkeypatch, poses)
+    monkeypatch.setattr(system.vo, "orb_features", lambda *a, **k: (np.zeros((40, 2)), np.full((40, 32), 255, np.uint8),
+                                                                     np.zeros(40, int)))
+    for k in range(4):
+        s.step(IM, IM, k)
+    assert len(s.M.D) == 40 and not s.M.D.any()
+
+
+_EXTRA = Path(os.environ.get("SLAM_EXTRA", "/nonexistent"))
+
+
+@pytest.mark.skipif(not (_EXTRA / "kitti/06/image_0/000833.png").exists() or
+                    not (_EXTRA / "ch16_cache/voc_euroc.npz").exists(), reason="KITTI 05/06 or chapter 16's cache missing")
+@pytest.mark.parametrize("seq, t, c_frame", [("06", 833, 0), ("05", 1311, 555)])
+def test_revisit_matches_the_keyframe_map(seq, t, c_frame):
+    # chapter 16's diag_reloc.py as a test: the map of frames c_frame - 60 .. c_frame + 60 (relocalisation off), the
+    # points of the keyframe nearest c_frame and two on either side, matched to the revisit frame t as _verify does.
+    # Verification needs min_inliers = 50 matches. Before the fix: 21 (06) and 52 (05; 45 in F1r2's full run), while
+    # raw ORB on the same image pairs matches 497 and 272
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "chapters" / "16-keyframe-slam"))
+    import revisits as rv
+    from slamkit import vo
+    K, b = rv.calib(seq)
+    sl = system.KeyframeSLAM(K, b, rv.vocabulary(), system.Settings(reloc=False))
+    s0 = max(0, c_frame - 60)
+    for i in range(s0, c_frame + 61):
+        sl.step(*rv.image(seq, i), k=i)
+    kf = np.array(sl.kf_frame) + s0
+    c = int(np.argmin(np.abs(kf - c_frame)))
+    _, _, D = sl._kf_points(list(range(max(0, c - 2), min(len(kf), c + 3))))
+    q = vo.orb_features(rv.image(seq, t)[0], sl.cfg.n)[1]
+    n = len(vo.match(D, q, None, max_dist=50, ratio=0.8)[0])
+    assert n >= sl.cfg.min_inliers, n
+
+
+def test_merge_moves_the_whole_disconnected_map():
+    # two maps that share no edge: A = keyframes 0, 1, 2 at x = 0, 1, 2; B = 3, 4, 5, truly at x = 3, 4, 5 but
+    # estimated 100 m away and turned 30 deg (tracking was lost between them). The loop 2 -> 3 measures the truth and
+    # keyframe 3 has no covisible neighbour. Moving all of B with keyframe 3 satisfies every edge, so LM starts at
+    # zero cost and takes no step; the true poses come out exactly
+    truth = chain([0, 1, 2, 3, 4, 5])
+    off = make_T(lie.exp_so3(np.r_[0, 0, np.radians(30)]), [100.0, -40.0, 5.0])
+    Twc = truth.copy()
+    Twc[3:] = off @ truth[3:]
+    edges = [(0, 1), (1, 2), (3, 4), (4, 5)]
+    Z = system.inv_T(truth[2]) @ truth[3]
+    X, h = system.correct_loop(Twc, Twc, edges, [(2, 3, Z)], 2, [], truth[3], 3)
+    assert len(h["cost"]) == 1 and h["cost"][0] < 1e-20
+    assert np.allclose(X, truth, atol=1e-9)

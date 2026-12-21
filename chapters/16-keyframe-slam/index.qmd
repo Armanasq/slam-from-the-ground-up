@@ -623,6 +623,21 @@ rises from 137 to 200 and from 149 to 179. ORB-SLAM keeps instead the descriptor
 observations. F1r2 stays a failure as measured. Its oracle failed at the same two gaps, so the control also fails
 there (`ledger.md`).
 
+`slamkit/system.py` now does what ORB-SLAM does. Tracking leaves descriptors alone. Each map point keeps the
+descriptor of every keyframe that observed it, and when a keyframe is added, the point takes the descriptor whose
+median Hamming distance to the others is smallest (`distinctive` in `system.py`, ORB-SLAM3's
+`MapPoint::ComputeDistinctiveDescriptors`). The two failed maps then give 112 and 62 matches. F1r3 was registered
+before it ran, on revisits the chapter had never been judged on: KITTI 00, with the same rules, bound and controls
+as F1r2. A probe at ten places of 00 that are not revisits set the gap to 60 frames. All 8 gaps lost tracking
+without relocalisation, and all 8 were relocalised against the earlier pass, 0.15 to 1.10 m and 0.04° to 1.83°
+from the ground truth, inside the bound of 2.50 m and 2.28°. The controls held. Eight gaps can tell "relocalises"
+from "does not", not a rate. The fix also costs something. Tracking now matches against a keyframe's view of each
+point rather than the previous frame's, so inliers fall faster and about 17 % more keyframes are made. The sparser
+graph exposed a missing case. When tracking is lost and relocalisation fails, the system starts a new piece of map,
+and a later loop that joins it to the old one is a merge. Moving only the current keyframe's neighbours left the
+pose graph 105 iterations from the answer. Moving the whole new piece, as ORB-SLAM3 does when it merges maps, gives
+the answer before the first iteration (`ledger.md`).
+
 Loop closing later hides most of the difference: the gap runs end with ATEs of {{< var ch16.k_gap_ate >}} m with
 relocalisation and {{< var ch16.k_gap_noreloc_ate >}} m without, because the loops after frame 3560 pull the wrong
 segment back. A system without loops would carry the

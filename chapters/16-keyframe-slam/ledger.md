@@ -203,3 +203,75 @@ are wall-clock.
   F1 and F1r are not compared with it (different gap prediction)
 - Hours: about 2.5 h wall-clock today including two discarded 07 smokes (65 min each at load 100); no commits
 - Status: F1r2 open (FAIL stands); for the owner
+
+## Descriptor fix in slamkit/system.py, and F1r3 registered (2026-12-21), before any F1r3 run
+
+- Fix (system.py, `distinctive`, `_update_descriptors`): tracking no longer writes map-point descriptors; every
+  keyframe observation's descriptor is kept (`obD`, 32 bytes per observation row, uncapped as in ORB-SLAM3), and at
+  keyframe insertion each point the keyframe observed takes the descriptor with the least median Hamming distance to
+  its good observations (Mur-Artal et al. 2015 sec. III-C; ORB-SLAM3 MapPoint.cc 329-403, LocalMapping.cc 323;
+  culled keyframes skipped as MapPoint.cc 352). Tests: tests/test_system.py (hand example, culled-keyframe example,
+  tracking leaves descriptors, diag_reloc.py as a test: 06 833 21 -> 62 matches, 05 1311 52 -> 112; controls 137 ->
+  257, 149 -> 236)
+- Smoke values changed by the fix (before/after on snapshots differing only in system.py): B0 FAIL (0.59 m, 88 vs 76
+  keyframes; cause test: the fixed code with the old descriptor policy put back equals chapter 12 to 2.1e-13 m);
+  SM1 FAIL (jump-run ATE 0.42 -> 16.9 m; cause test: the first closure's own inputs reach 0.41 m with 300 LM
+  iterations, but eg_iters = 20 stops at cost 249 of 21162; before the fix it converged in 14). Not changed (no
+  setting changes). More keyframes everywhere (tracking against representative, not latest, descriptors gives fewer
+  inliers, so the ratio rule fires more)
+- F1r3 registered: design, data, L and plan in f1r3.py's docstring. gapL.py --seq00: L* = 60, N = 170, 8 test frames
+  (1573, 2448, 3294, 3414, 3534, 3654, 3774, 4452), known-fail gap 649. Its result stands whatever it is
+
+## F1r3 (2026-12-21): smoke PASS, full PASS, 8 of 8 KITTI 00 revisit gaps relocalised within the bound
+
+- Smoke (00 first gap 1513 and known-fail 4196; B on 07): B 0.0 m, S1 to S4, W1 PASS; the gap relocalised, 1.08 m,
+  1.83 deg (no-gap run 1.09 m, 1.94 deg)
+- Full (load 4.6 at start, threads at 1, 4 processes; runs 10 to 11 min): bound 2.50 m, 2.28 deg (no-gap 95th
+  percentile 0.25 m, 0.60 deg over 2589 frames + 2.25 m, 1.68 deg). Premise 8 of 8 lost in noreloc. Relocalised
+  within the bound 8 of 8: errors 0.15 to 1.10 m, 0.04 to 1.83 deg; 102 to 485 descriptor matches to c* +- 2.
+  Controls: oracle passes all 8, known-fail 649 not relocalised, noreloc exceeds at all 8 (14.8 to 163 m). Shadow:
+  bag of words within at 8 of 8. Errors are of the order of the no-gap run's own error relative to c* (map drift
+  and the ground truth's error between passes), not of relocalisation
+- Disclosed: 00's revisit images were read before (revisits.py d*, yaw*); F1's window 3545 lies 49 frames from the
+  3474 gap. Not a rate: 95 % upper bound on the failure rate 31 % (8 gaps), 53 % (4 stretches)
+- Cost (KITTI 00 frames 0-299, Settings(), one process, alternating runs, load 3 to 5): 59.3 and 65.3 ms/frame
+  before, 63.4 and 69.0 after; the descriptor update itself is 0.19 ms/frame; the rest is 90 keyframes against 77.
+  obD 2.4 MB at 300 frames (69 024 observation rows)
+- Same defect left in place elsewhere (not owned here): vo.stereo_vo, ba.stereo_vo_ba, dynamic.py overwrite tracked
+  descriptors. Open for the owner: B0 (now compares two policies) and SM1 (eg_iters = 20 too few after a 119 m jump)
+- Hours: about 4 h wall-clock; no commits
+
+## SM1's mechanism (review, 2026-12-21), one factor at a time; merge propagation added
+
+- On the first loop closure's saved inputs (jump run 0-199 + 4400-4540), before the descriptor fix vs after:
+  (a) the start is not worse: correction 118.3 m, 16.1 deg vs 118.4 m, 16.2 deg; initial cost 28 218 vs 21 162; the
+  loop edge is no outlier (0.53 m, 0.68 deg vs 0.74 m, 0.96 deg against the ground truth). (b) The problem is worse
+  conditioned: 174 vs 156 edges, smallest Hessian eigenvalue 5.5e-6 vs 8.8e-7 (condition 2.5e9 vs 1.3e10); 9 vs 12
+  keyframes of the jumped segment start uncorrected, hanging on 4 vs 3 torn edges (nb 6 vs 4). (c) Decisive: the
+  jumped segment (16 vs 17 keyframes, parent -1 after the failed relocalisation) reaches the old map only through
+  the loop edge. Moving that whole component with the correction converges at iteration 0 (cost 1e-26) in both;
+  moving k alone takes 95 vs 169 iterations; as run, 14 vs 105 (cap 20). The covisible-neighbour propagation is
+  already ORB-SLAM3's CorrectLoop (LoopClosing.cc 1008-1009, KeyFrame.cc 421, th 15); what slamkit lacked is the
+  merge case (MergeLocal: whole current map, LoopClosing.cc 1641-1695 monocular; 25-keyframe window, 1217 and
+  1310-1330 stereo). The descriptor fix only exposed it, through a sparser graph
+- Added (system.correct_loop): when k's part of the graph reaches the loop keyframe only through the new loop edge,
+  the whole part is moved with k before LM (exact: the maps share no other measurement). Test
+  test_merge_moves_the_whole_disconnected_map: 0 LM steps, poses exact; without the change 6 steps
+- Smokes after it (predictions written before): ch16 SM1 PASS (jump ATE 0.40 m; a4 values 16.7 -> 0.40 to 0.43 m,
+  covisibility edge counts of the same run), every other ch16 value bit-identical to the descriptor-only version;
+  B0 still FAIL (0.59 m). ch17 PASS; p_kf and p_ate unchanged, only timing-dependent replay values moved
+- Keyframes (+17 %): only the ratio rule fires (76 of 76 before, 89 of 89 after, frames 0-299). With the overwrite,
+  every map descriptor is one frame old, so tracking is frame-to-frame: mean Hamming distance of tracked matches
+  24.4 bits, flat with frames since the keyframe. With representative descriptors 30.9 bits, rising 28.6 -> 34.0
+  from 1 to 5 frames after the keyframe; the inlier ratio at 3 frames falls 0.74 -> 0.685 and crosses tau = 0.7 a
+  frame sooner (3.93 -> 3.36 frames per keyframe)
+- B0, proposal for the owner (not changed): B0 compares two descriptor policies now. A re-baselined B0 would assert
+  that the base configuration with the descriptor update replaced by chapter 12's overwrite equals stereo_vo_ba to
+  1e-9 m (measured 2.1e-13 m, b0cause in the review), which still pins every other piece to chapter 12, and report
+  the policy's effect (0.59 m, 88 vs 76 keyframes on frames 0-299) as a value, not a criterion
+- Same overwrite elsewhere, not fixed: vo.py 249 stereo_vo (ch10, ch11), vo.py 387 mono_vo (ch10), ba.py 481
+  stereo_vo_ba (ch12, ch16 B0), dynamic.py 234 rgbd_vo (ch29)
+- F1r3, second result (code with merge propagation; registration unchanged): smoke PASS, full PASS, 8 of 8 within
+  the bound; every per-gap row and the bound identical to the first result (no loop in its runs joins two
+  components). First result kept as data/f1r3_run1.json (smoke/data/f1r3_run1.json)
+- Hours: about 2 h more; no commits

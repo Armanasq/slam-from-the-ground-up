@@ -15,6 +15,9 @@ Controls, known answers: L = 0 (frame a itself, no gap) is tracked and has >= 50
 a frame of the other sequence has < 50 matches with every map (negative). No warnings.
 Smoke (--smoke): one place per sequence, the same L. Pass: the controls hold, every number finite, no warnings.
 Run: OMP_NUM_THREADS=1 python chapters/16-keyframe-slam/gapL.py [--smoke]  Writes data/gapL.json.
+--seq00 (F1r3, 2026-12-21, after the descriptor fix of slamkit/system.py): the same procedure on KITTI 00 alone,
+10 places (its revisit stretches from revisits.revisits with revisits.json's d*, yaw* and N), negative control
+05 frame 500; writes data/gapL00.json.
 """
 import copy
 import json
@@ -31,14 +34,17 @@ from slamkit import system, vo                                  # noqa: E402
 
 LS = [0, 15, 30, 45, 60, 90]
 RV = json.loads((rv.HERE / "data" / "revisits.json").read_text())
+SEQ00 = "--seq00" in sys.argv
 
 
 def places(s, k):
     T = rv.poses(s)
     x, n = T[:, :3, 3], len(T)
     bad = np.zeros(n, bool)
-    for r in RV["seq"][s]["revisits"]:
-        bad[max(0, r["stretch"][0] - 300):r["stretch"][1] + 100] = True
+    st = [r["stretch"] for r in RV["seq"][s]["revisits"]] if s in RV["seq"] else \
+        [(int(x[0]), int(x[-1])) for x in rv.revisits(T, RV["d_star"], RV["a_star"], RV["N"])]
+    for a0, a1 in st:
+        bad[max(0, a0 - 300):a1 + 100] = True
     near = np.array([i >= 100 and np.linalg.norm(x[:i - 99] - x[i], axis=1).min() <= 20 for i in range(n)])
     ok = [a for a in range(200, n - 100) if not bad[a - 60:a + 91].any() and not near[a - 60:a + 91].any()]
     out = []
@@ -78,9 +84,9 @@ def probe(job):
 
 if __name__ == "__main__":
     k = 1 if rv.SMOKE else 5
-    P = {s: places(s, k) for s in ("05", "06")}
+    P = {"00": places("00", 2 * k)} if SEQ00 else {s: places(s, k) for s in ("05", "06")}
     print("places", P, flush=True)
-    jobs = [(s, a, ("06" if s == "05" else "05", 500)) for s in P for a in P[s]]
+    jobs = [(s, a, ("06" if s == "05" else "05", 500)) for s in P for a in P[s]]   # 00: other = 05
     with mp.get_context("fork").Pool(len(jobs)) as pool:
         res = pool.map(probe, jobs)
     for r in res:
@@ -97,6 +103,6 @@ if __name__ == "__main__":
     for L in LS[1:]:
         print(f"L {L}: lost and < 50 matches at {sum(both[L])} of {len(both[L])}", flush=True)
     print("controls", checks, warn[:3], "L* =", Lstar)
-    out = rv.OUT / "gapL.json"
+    out = rv.OUT / ("gapL00.json" if SEQ00 else "gapL.json")
     out.write_text(json.dumps(dict(places=P, res=res, L_star=Lstar, checks=checks), indent=1))
     print(("SMOKE " if rv.SMOKE else "") + ("PASS" if all(checks.values()) else "FAIL"))

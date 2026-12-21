@@ -219,7 +219,8 @@ def bit_identity():
     return float(np.abs(sl.trajectory()[:, :3, 3] - T1[:, :3, 3]).max())
 
 
-if __name__ == "__main__":
+def main(tag="F1r2", reg="registered 2026-12-21 after the owner's direction", out_name="f1r2.json"):
+    """The registered run and its checks; f1r3.py calls it with KITTI 00, its own L and N, and its own name."""
     t_start = time.time()
     checks, R = [], {"d_star": DSTAR, "a_star": ASTAR, "L": L, "N": N}
     chk = lambda name, ok, det: (checks.append(dict(name=name, ok=bool(ok), detail=det)),
@@ -302,7 +303,7 @@ if __name__ == "__main__":
            f"{floor95[1]:.2f} deg + ground truth {gt_tol[0]:.2f} m {gt_tol[1]:.2f} deg); {n_lost} of "
            f"{len(rows)} revisit gaps lost without relocalisation, {R['n_reloc']} relocalised, {R['n_pass']} within; "
            f"controls: oracle passes {ctl_pass}, known-fail not passed {ctl_fail}, noreloc exceeds {ctl_nr}")
-    chk(f"F1r2{' (smoke)' if SMOKE else ''} (registered 2026-12-21 after the owner's direction) relocalisation at "
+    chk(f"{tag}{' (smoke)' if SMOKE else ''} ({reg}) relocalisation at "
         "held-out revisits, within the no-gap floor", f1r2, det)
     warn = sorted({w for r in res for w in r["warnings"]})
     dd, dk = [], []
@@ -320,7 +321,11 @@ if __name__ == "__main__":
     chk("S3 every number finite", fin, "")
     chk("W1 no warnings", not warn, f"{warn[:3]}")
     R["checks"], R["min"] = checks, (time.time() - t_start) / 60
-    out = rv.OUT / "f1r2.json"
+    out = rv.OUT / out_name
     out.write_text(json.dumps(R, indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
-    smoke_ok = all(c["ok"] for c in checks if not c["name"].startswith("F1r2"))
+    smoke_ok = all(c["ok"] for c in checks if not c["name"].startswith(tag))
     print(("SMOKE " + ("PASS" if smoke_ok else "FAIL")) if SMOKE else ("PASS" if all(c["ok"] for c in checks) else "FAIL"))
+
+
+if __name__ == "__main__":
+    main()
