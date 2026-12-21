@@ -24,8 +24,8 @@ def distort(xn, dist, model="radtan"):
     if model == "radtan":                                         # eq-radtan
         k1, k2, p1, p2, k3 = _radtan(dist)
         radial = 1 + k1 * r2 + k2 * r2**2 + k3 * r2**3
-        return np.c_[x * radial + 2 * p1 * x * y + p2 * (r2 + 2 * x * x),
-                     y * radial + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y]
+        return np.column_stack([x * radial + 2 * p1 * x * y + p2 * (r2 + 2 * x * x),
+                                y * radial + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y])   # column_stack: np.c_ is 3x slower
     return _equidistant(np.c_[xn, np.ones(len(xn))], dist)
 
 
@@ -48,7 +48,7 @@ def project(X, K, dist=(), model="radtan"):
         xd = _equidistant(X, dist)
     else:
         xd = distort(X[:, :2] / X[:, 2:3], dist, "radtan")
-    return np.c_[K[0, 0] * xd[:, 0] + K[0, 1] * xd[:, 1] + K[0, 2], K[1, 1] * xd[:, 1] + K[1, 2]]
+    return np.column_stack([K[0, 0] * xd[:, 0] + K[0, 1] * xd[:, 1] + K[0, 2], K[1, 1] * xd[:, 1] + K[1, 2]])
 
 
 def distort_jacobian(xn, dist):

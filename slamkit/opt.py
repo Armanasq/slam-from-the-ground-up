@@ -196,43 +196,112 @@ def between_residual(Ti, Tj, Z, exact=True):
     return r, -Jinv @ lie.Ad_se3(inv_T(Tj) @ Ti), Jinv
 
 
+# Stacked copies of slamkit.lie's single-pose log_se3, jr_inv_se3 and Ad_se3, for PoseGraph. They reproduce lie's bits
+# exactly: a stacked matmul gives the same bits as lie's per-pose matmul, and sqrt(v @ v) those of np.linalg.norm(v)
+# (a BLAS dot), where einsum and norm(axis=-1) would not (measured; slamkit.lie's docstring says why the bits matter).
+# ponytail: they exist only for speed (the per-factor loop was 90 % of chapter 05); tests/test_opt.py holds them to lie.
+
+def _slots(A):
+    """Copy of a stack (n, ...) with every item starting on a 16-byte boundary. OpenBLAS rounds a product differently
+    when an operand is not 16-byte aligned, as every other 3-vector or 3x3 of a packed stack is; lie's single arrays
+    always are. Measured: unpadded, a third of 3x3 matrix-vector products differ from lie's in the last bit."""
+    n, k = len(A), A[0].size
+    buf = np.empty((n, -(-k // 2) * 2))
+    buf[:, :k] = A.reshape(n, -1)
+    return buf[:, :k].reshape(A.shape)
+
+
+def _mv(A, v):
+    return (_slots(A) @ _slots(v)[..., None])[..., 0]
+
+
+def _norm(v):
+    """np.linalg.norm of each vector (a BLAS dot), for v already laid out in memory as lie's operand is."""
+    return np.sqrt((v[..., None, :] @ v[..., :, None])[..., 0, 0])
+
+
+def _log_se3_s(T):
+    R = T[:, :3, :3]
+    w = lie.vee(R - np.swapaxes(R, -1, -2)) / 2
+    c = (np.trace(R, axis1=-2, axis2=-1) - 1) / 2
+    w = w / lie._A(np.arctan2(_norm(_slots(w)), c))[:, None]
+    for k in np.flatnonzero(c < 0):                     # beyond 90 deg: lie.log_so3's other branch
+        w[k] = lie.log_so3(R[k])
+    return np.concatenate([_mv(lie.jl_inv_so3(w), T[:, :3, 3]), w], -1)
+
+
+def _jr_inv_se3_s(xi):
+    xi = -xi                                            # Jr^-1(xi) = Jl^-1(-xi)
+    rho, th_v = xi[:, :3], xi[:, 3:]
+    P, W = lie.hat(rho), lie.hat(th_v)
+    buf = np.empty((len(xi), 8))                        # lie._q_se3's norm is of xi[3:], 24 bytes into an aligned
+    buf[:, :6] = xi                                     # 6-vector, so 8 bytes off alignment: the same here
+    th = _norm(buf[:, 3:6])[:, None, None]
+    WP, PW, WPW = W @ P, P @ W, W @ P @ W
+    Q = (0.5 * P + lie._C(th) * (WP + PW + WPW) - lie._D(th) * (W @ WP + PW @ W - 3 * WPW)
+         - 0.5 * (lie._D(th) - 3 * lie._E(th)) * (WPW @ W + W @ WPW))
+    Ji = lie.jl_inv_so3(th_v)
+    out = np.zeros((len(xi), 6, 6))
+    out[:, :3, :3] = out[:, 3:, 3:] = Ji
+    out[:, :3, 3:] = -Ji @ Q @ Ji
+    return out
+
+
+def _Ad_se3_s(T):
+    R = T[:, :3, :3]
+    out = np.zeros((len(T), 6, 6))
+    out[:, :3, :3] = out[:, 3:, 3:] = R
+    out[:, :3, 3:] = lie.hat(T[:, :3, 3]) @ R
+    return out
+
+
 class PoseGraph:
     """Poses T_k (N, 4, 4); factors (i, j, Z, L) with L the inverse Cholesky factor of the measurement covariance
     (whitening, r_w = L r); priors (i, Z, L) with r = Log(Z^-1 T_i). Poses in `fixed` are held constant: that is
     how the gauge is fixed without a prior. The tangent of the free poses is stacked in pose order, 6 per pose. exact=False uses
-    between_residual's GTSAM-style Jacobian (no Jr^-1) for the between factors."""
+    between_residual's GTSAM-style Jacobian (no Jr^-1) for the between factors. Every between factor is evaluated at
+    once, with the same bits as between_residual one factor at a time."""
 
     def __init__(self, n, factors, priors=(), fixed=(), exact=True):
         self.n, self.factors, self.priors, self.exact = n, list(factors), list(priors), exact
         self.fixed = set(fixed)
         self.free = [k for k in range(n) if k not in self.fixed]
         self.col = {k: c for c, k in enumerate(self.free)}
+        f = self.factors
+        self._I, self._J = np.array([q[0] for q in f], int), np.array([q[1] for q in f], int)
+        self._Zinv = np.array([inv_T(q[2]) for q in f]).reshape(-1, 4, 4)
+        self._L = np.array([q[3] for q in f]).reshape(-1, 6, 6)
+        self._colarr = np.array([self.col.get(k, -1) for k in range(n)], int)
 
     @staticmethod
     def whitener(cov):
         return np.linalg.inv(np.linalg.cholesky(cov))
 
+    def _E(self, X):
+        """Z^-1 T_i^-1 T_j of every factor."""
+        return self._Zinv @ np.array([inv_T(x) for x in X])[self._I] @ X[self._J]
+
     def residual(self, X):
-        out = [L @ lie.log_se3(inv_T(Z) @ inv_T(X[i]) @ X[j]) for i, j, Z, L in self.factors]
+        out = list(_mv(self._L, _log_se3_s(self._E(X))))
         out += [L @ lie.log_se3(inv_T(Z) @ X[i]) for i, Z, L in self.priors]
         return np.array(out)
 
     def jacobian(self, X):
-        rows, cols, vals = [], [], []
         a, c = np.repeat(np.arange(6), 6), np.tile(np.arange(6), 6)     # row and column of each entry of a 6x6 block
-
-        def put(b, k, M):
-            if k in self.col:
-                rows.append(6 * b + a); cols.append(6 * self.col[k] + c); vals.append(M.ravel())
-
-        for b, (i, j, Z, L) in enumerate(self.factors):
-            _, Ji, Jj = between_residual(X[i], X[j], Z, self.exact)
-            put(b, i, L @ Ji)
-            put(b, j, L @ Jj)
-        for b, (i, Z, L) in enumerate(self.priors, len(self.factors)):
-            put(b, i, L @ lie.jr_inv_se3(lie.log_se3(inv_T(Z) @ X[i])))
-        nb = len(self.factors) + len(self.priors)
-        return sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
+        m = len(self.factors)
+        Jinv = _jr_inv_se3_s(_log_se3_s(self._E(X))) if self.exact else np.broadcast_to(np.eye(6), (m, 6, 6))
+        Ti_inv_Tj = np.array([inv_T(x) for x in X])[self._J] @ X[self._I]
+        blk = np.stack([self._L @ (-Jinv @ _Ad_se3_s(Ti_inv_Tj)), self._L @ Jinv], 1).reshape(m, 2, 36)
+        kk = np.stack([self._I, self._J], 1)                            # (m, 2): pose of each block, i then j
+        keep = self._colarr[kk] >= 0
+        b = np.broadcast_to(np.arange(m)[:, None], (m, 2))
+        rows, cols, vals = [(6 * b[keep])[:, None] + a], [(6 * self._colarr[kk][keep])[:, None] + c], [blk[keep]]
+        for b, (i, Z, L) in enumerate(self.priors, m):
+            if i in self.col:
+                M = L @ lie.jr_inv_se3(lie.log_se3(inv_T(Z) @ X[i]))
+                rows.append((6 * b + a)[None]); cols.append((6 * self.col[i] + c)[None]); vals.append(M.ravel()[None])
+        nb = m + len(self.priors)
+        return sp.csr_matrix((np.concatenate(vals).ravel(), (np.concatenate(rows).ravel(), np.concatenate(cols).ravel())),
                              shape=(6 * nb, 6 * len(self.free)))
 
     def retract(self, X, dx):

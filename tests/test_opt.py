@@ -102,3 +102,20 @@ def test_lm_returns_when_the_first_factorisation_is_singular():
     prob = opt.VectorProblem(lambda x: np.array([x[0] - 1.0, 0.0 * x[1]]), lambda x: np.array([[1.0, 0.0], [0.0, 0.0]]))
     x, h = opt.solve(prob, np.zeros(2), method="lm")
     assert h["singular"] and not h["converged"]
+
+
+def test_stacked_pose_graph_has_between_residual_bits():
+    """PoseGraph evaluates all factors at once; chapter 05's iteration counts need between_residual's exact bits."""
+    n = 40
+    X = np.array([rand_pose(1.5) for _ in range(n)])            # angles up to and beyond 90 deg: both log branches
+    L = np.linalg.inv(np.linalg.cholesky(np.diag([0.1] * 3 + [0.02] * 3) ** 2))
+    fac = [(k, k + 1, rand_pose(1.5), L) for k in range(n - 1)] + [(0, n - 1, rand_pose(1.5), L), (5, 20, rand_pose(), L)]
+    for ex in (True, False):
+        g = opt.PoseGraph(n, fac, fixed=[3], exact=ex)
+        J = g.jacobian(X).toarray()
+        for b, (i, j, Z, L) in enumerate(fac):
+            r, Ji, Jj = opt.between_residual(X[i], X[j], Z, ex)
+            assert np.array_equal(g.residual(X)[b], L @ r)
+            for k, M in ((i, Ji), (j, Jj)):
+                if k != 3:
+                    assert np.array_equal(J[6 * b:6 * b + 6, 6 * g.col[k]:6 * g.col[k] + 6], L @ M)
