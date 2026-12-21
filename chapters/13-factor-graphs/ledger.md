@@ -77,3 +77,7 @@
 - Full run: I2r PASS, iSAM2 slope -0.03, linearise + eliminate slope +1.06 (best of 5), load average 67 at the start
   and 68 at the end on 32 cores. R1, B3 and I2 failed as before (I2's batch LM slope 0.47 this time, a fourth value
   below the bound); I2b passed at 1.04.
+
+- 2026-12-21, idle re-timing (load 3.7 at start, 3.5 at end, 32 cores): I2 still fails (batch slope +0.59 against
+  0.7) on a quiet machine, so load was not its cause; the retirement's reason (warm-started LM does almost no work per
+  step, I2b) stands. I2r passes (+1.03). No other outcome changed.

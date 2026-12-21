@@ -158,3 +158,7 @@ t_r2b.py); their findings are copied here.
   hundred from other chapters' runs (AUTHORING rule 9: wall-clock slopes measure the load); it passed in the full run
   (1.12). Not investigated further; no code on its path changed. R3 failed in the smoke run as recorded above
   (smoke graph only) and passed in the full run.
+
+- 2026-12-21, idle re-timing (load 1.8 at start, 3.7 at end, 32 cores): S2 passes, dense exponent 2.89, sparse 1.07,
+  976x at n = 13620. With the same code, the smoke failure of 2026-12-20 (sparse exponent 1.63 at load in the hundreds)
+  did not recur on an idle machine, which supports load as its cause. No other outcome changed.
