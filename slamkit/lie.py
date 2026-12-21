@@ -1,6 +1,14 @@
 """Lie groups SO(3), SE(3) and Sim(3) (chapter 03): exp, log, adjoints, Jacobians, a finite-difference tester, and
 first-order uncertainty propagation.
 
+slamkit 1's module, kept as it was for the chapters that use it (design C.4, rules 3-4: a v1 name goes only when its
+chapter is rewritten). slamkit 2's batched version of everything here, with SE(2) and SE_2(3), is slamkit.core.lie: the
+same formulas and convention, but taking norms over stacks (np.linalg.norm(.., axis=-1)) where this module takes the
+norm of one vector (a BLAS dot). The two differ in the last bit of about 6 % of angles, and chapter numbers depend on
+those bits, so the functions here are not aliases of core.lie (on 2026-12-21, aliasing slamkit 1's copies to core.lie
+changed smoke numbers in 15 chapters, among them 05's LM iteration counts). tests/test_surface.py holds this module to its slamkit 1 outputs bit for
+bit; tests/test_core_lie.py holds core.lie to mpmath.
+
 Conventions, checked by tests/test_lie.py and chapters/03-lie-groups/validate.py:
 - Perturbations are on the right, in the local frame: X (+) tau = X Exp(tau) and Y (-) X = Log(X^-1 Y), as in Sola et al.
   [@sola2018micro, eq. 51]. A Jacobian named jr_* or jac_* is a right Jacobian in that sense; jl_* is the left one.
@@ -27,6 +35,8 @@ GTSAM_PERM = np.block([[np.zeros((3, 3)), np.eye(3)], [np.eye(3), np.zeros((3, 3
 def hat(w):
     """(..., 3) -> (..., 3, 3) skew-symmetric matrix with hat(w) @ v == cross(w, v)."""
     w = np.asarray(w, float)
+    if w.ndim == 1:              # one vector: same values, about 25x faster than the np.stack below (tests/test_lie.py)
+        return np.array([[0.0, -w[2], w[1]], [w[2], 0.0, -w[0]], [-w[1], w[0], 0.0]])
     z = np.zeros_like(w[..., 0])
     return np.stack([np.stack([z, -w[..., 2], w[..., 1]], -1),
                      np.stack([w[..., 2], z, -w[..., 0]], -1),

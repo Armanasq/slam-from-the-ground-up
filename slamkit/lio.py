@@ -6,7 +6,7 @@ applied on the left, T <- (Exp(phi), rho) T. A relative motion T_delta = T_{k-1}
 frame of scan k-1.
 """
 import numpy as np
-from numba import njit
+from ._lazy import njit                # numba.njit(cache=True), applied at first call: numba is optional
 from scipy.spatial import cKDTree
 from .lie import exp_so3, jr_so3, log_so3
 from .pose import hat, transform

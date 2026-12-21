@@ -18,7 +18,26 @@ def scene(n=60, planar=False, seed=0):
 
 
 def ang(a, b):
-    return np.degrees(np.arccos(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1, 1)))
+    """Angle between two vectors in degrees, as atan2(|a x b|, a.b).
+
+    Not arccos of the normalised dot product: near 0 that reads arccos(1 - eps) = 1.2e-6 deg for any angle below it
+    (the instrument floor that failed test_relative_pose_picks_the_true_solution under the system Python). atan2 keeps
+    full relative precision at every angle, because |a x b| = |a||b| sin(angle) is computed without cancellation."""
+    return np.degrees(np.arctan2(np.linalg.norm(np.cross(a, b)), a @ b))
+
+
+def test_ang_instrument_resolves_small_angles():
+    """The instrument itself, on known angles: rotating a vector by a known angle about a perpendicular axis must read
+    that angle back to 1e-9 relative, from 1e-12 rad to near pi. So a translation error of 1e-9 rad (5.7e-8 deg, under
+    the 1e-7 deg bound) passes and one of 1e-8 rad (5.7e-7 deg) fails, which arccos could not tell apart from 0."""
+    a = np.array([0.3, -0.1, -1.0])
+    axis = np.cross(a, [1.0, 0, 0])
+    axis /= np.linalg.norm(axis)
+    for th in (1e-12, 1e-9, 1e-8, 1e-6, 1e-3, 1.0, 3.0, np.pi - 1e-6):
+        b = lie.exp_so3(th * axis) @ a
+        assert abs(np.radians(ang(a, b)) - th) <= 1e-9 * th + 1e-15
+    b = lie.exp_so3(1e-8 * axis) @ a
+    assert ang(a, b) > 1e-7                                     # a real 1e-8 rad error fails the check below
 
 
 def test_eight_point_exact():

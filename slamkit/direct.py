@@ -8,7 +8,8 @@ theta) as slamkit.lie. Grey levels are floats on the 0 to 255 scale. Nothing her
 """
 import time
 import numpy as np
-import cv2
+from ._lazy import module as _lazy_module
+cv2 = _lazy_module("cv2")             # optional dependency: imported at first use
 from .camera import project, project_jacobian, sgbm_disparity
 from .features import bilinear, scharr
 from .lie import exp_se3

@@ -1,0 +1,45 @@
+"""TUM formats as slamkit 2 types: the trajectory file 'time tx ty tz qx qy qz qw' (Hamilton quaternion, scalar LAST)
+[@sturm2012benchmark], read and written with stamps exact to the nanosecond, and the RGB-D sequence lists."""
+from pathlib import Path
+import numpy as np
+from ..core.time import parse_sec, NS
+from ..pose import quat_to_R, R_to_quat
+from ..types import Measurement, Trajectory
+
+
+def read_trajectory(path, frame="world", child="body"):
+    rows = [l.replace(",", " ").split() for l in Path(path).read_text().splitlines() if l.strip() and l[0] != "#"]
+    if any(len(r) != 8 for r in rows):
+        raise ValueError(f"{path}: a TUM trajectory line has 8 fields")
+    a = np.array([r[1:] for r in rows], float)
+    T = np.tile(np.eye(4), (len(a), 1, 1))
+    T[:, :3, 3] = a[:, :3]
+    T[:, :3, :3] = [quat_to_R(q[[3, 0, 1, 2]]) for q in a[:, 3:7]]
+    return Trajectory(parse_sec([r[0] for r in rows]), T, frame, child)
+
+
+def _sec_text(ns):
+    ns = int(ns)
+    sign, ns = ("-", -ns) if ns < 0 else ("", ns)
+    return f"{sign}{ns // NS}.{ns % NS:09d}"
+
+
+def write_trajectory(path, traj):
+    """Stamps written as exact decimals (9 places), poses to 17 significant digits, so read_trajectory gives back the
+    same stamps exactly and the same poses to the quaternion round trip (~1e-16)."""
+    lines = ["# timestamp tx ty tz qx qy qz qw"]
+    for t, T in zip(traj.stamps, traj.T):
+        w, x, y, z = R_to_quat(T[:3, :3])
+        lines.append(" ".join([_sec_text(t)] + [repr(float(v)) for v in (*T[:3, 3], x, y, z, w)]))
+    Path(path).write_text("\n".join(lines) + "\n")
+
+
+def rgbd_list(path, sensor):
+    """rgb.txt or depth.txt of a TUM RGB-D sequence: Measurements with data = the image path, which must exist."""
+    path = Path(path)
+    rows = [l.split() for l in path.read_text().splitlines() if l.strip() and l[0] != "#"]
+    out = [Measurement(sensor, parse_sec(r[0]), sensor, path.parent / r[1]) for r in rows]
+    missing = [m.data for m in out if not m.data.exists()]
+    if missing:
+        raise FileNotFoundError(f"{len(missing)} files listed in {path} missing, first {missing[0]}")
+    return out

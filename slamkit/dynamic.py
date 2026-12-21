@@ -11,7 +11,8 @@ ponytail: the TUM reader belongs in slamkit.datasets; it lives here because chap
 import os
 from pathlib import Path
 import numpy as np
-import cv2
+from ._lazy import module as _lazy_module
+cv2 = _lazy_module("cv2")             # optional dependency: imported at first use
 from scipy.stats import chi2 as _chi2
 from . import vo, maps
 from .pose import inv_T, quat_to_R

@@ -15,69 +15,15 @@ from . import lie
 from .pose import inv_T, quat_to_R
 
 
-# ---------------- SE(2): 3x3 matrices, tangent (rho_x, rho_y, theta) [@sola2018micro, pp. 16, eqs. 152-164] ----------------
+# ---------------- SE(2) and stacked SE(3): slamkit.core.lie, under the names chapters 13 and 33 use ----------------
+# SE(2) is 3x3 matrices with tangent (rho_x, rho_y, theta) [@sola2018micro, p. 16, eqs. 152-164]; the derivations are in
+# slamkit.core.lie, and the SE(2) functions below are its own, bit for bit slamkit 1's. The _*_b names were this module's
+# batched copies of slamkit.lie, written because lie.log_so3 took one matrix at a time.
+from .core.lie import _rot2, exp_se2, log_se2, inv_se2, Ad_se2, jr_se2, Ad_se3 as _Ad_se3_b       # noqa: E402,F401
 
-def _rot2(th):
-    c, s = np.cos(th), np.sin(th)
-    return np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
-
-
-def exp_se2(xi):
-    """(..., 3) -> (..., 3, 3): R = Rot(theta), t = V(theta) rho, V = A I + theta B [1]x (Sola eq. 158). # eq-graph-expse2"""
-    xi = np.asarray(xi, float)
-    th = xi[..., 2]
-    A, Bt = lie._A(abs(th)), th * lie._B(abs(th))          # sin(th)/th and (1 - cos th)/th; both series are even
-    T = np.zeros(xi.shape[:-1] + (3, 3))
-    T[..., :2, :2] = _rot2(th)
-    T[..., 0, 2] = A * xi[..., 0] - Bt * xi[..., 1]
-    T[..., 1, 2] = Bt * xi[..., 0] + A * xi[..., 1]
-    T[..., 2, 2] = 1.0
-    return T
-
-
-def log_se2(T):
-    """(..., 3, 3) poses to (..., 3) tangents (rho, theta), theta in (-pi, pi]: rho = V(theta)^-1 t, the inverse of eq-graph-expse2"""
-    th = np.arctan2(T[..., 1, 0], T[..., 0, 0])
-    A, Bt = lie._A(abs(th)), th * lie._B(abs(th))
-    t, den = T[..., :2, 2], A * A + Bt * Bt                # V^-1 = [[A, Bt], [-Bt, A]] / (A^2 + Bt^2)
-    return np.stack([(A * t[..., 0] + Bt * t[..., 1]) / den, (A * t[..., 1] - Bt * t[..., 0]) / den, th], -1)
-
-
-def inv_se2(T):
-    R, t = T[..., :2, :2], T[..., :2, 2]
-    Ti = np.zeros_like(T)
-    Ti[..., :2, :2] = np.swapaxes(R, -1, -2)
-    Ti[..., :2, 2] = -np.einsum("...ji,...j->...i", R, t)
-    Ti[..., 2, 2] = 1.0
-    return Ti
-
-
-def Ad_se2(T):
-    """[[R, -[1]x t], [0, 1]] with [1]x = [[0, -1], [1, 0]] (Sola eq. 159). Works on (..., 3, 3). # eq-graph-adse2"""
-    A = np.zeros(T.shape)
-    A[..., :2, :2] = T[..., :2, :2]
-    A[..., 0, 2], A[..., 1, 2], A[..., 2, 2] = T[..., 1, 2], -T[..., 0, 2], 1.0
-    return A
-
-
-def jr_se2(xi):
-    """Right Jacobian of SE(2) (Sola eq. 163), the 1/theta^2 terms written through slamkit.lie's series. # eq-graph-jrse2"""
-    xi = np.asarray(xi, float)
-    r1, r2, th = xi[..., 0], xi[..., 1], xi[..., 2]
-    a = abs(th)
-    A, B, C = lie._A(a), lie._B(a), lie._C(a)              # sin/th, (1-cos)/th^2, (th-sin)/th^3
-    J = np.zeros(xi.shape[:-1] + (3, 3))
-    J[..., 0, 0], J[..., 0, 1], J[..., 0, 2] = A, th * B, r1 * th * C - r2 * B
-    J[..., 1, 0], J[..., 1, 1], J[..., 1, 2] = -th * B, A, r1 * B + r2 * th * C
-    J[..., 2, 2] = 1.0
-    return J
-
-
-SE2 = lie.Group("SE(2)", 3, exp_se2, log_se2, Ad_se2, inv_se2, jr_se2, lambda x: jr_se2(-np.asarray(x, float)),
-                lambda x: np.linalg.inv(jr_se2(x)), lambda x: np.linalg.inv(jr_se2(-np.asarray(x, float))))
-
-
-# ---------------- SE(3) on stacks of poses: slamkit.lie's formulas, vectorised for speed ----------------
+# slamkit 1's batched SE(3) copies, kept as they were: they take norms and products in a different order from
+# core.lie (einsum and norm(axis=-1), where lie.log_se3 and lie._q_se3 used matmul and the norm of one vector), so their
+# last bits differ, and chapters 13, 14, 32 and 33 depend on them (design C.4 rule 3; tests/test_surface.py).
 
 def _log_so3_b(R):
     w = lie.vee(R - np.swapaxes(R, -1, -2)) / 2
@@ -111,13 +57,10 @@ def _jr_inv_se3_b(xi):
     out[..., :3, 3:] = -Ji @ _q_se3_b(xi[..., :3], xi[..., 3:]) @ Ji
     return out
 
-
-def _Ad_se3_b(T):
-    R = T[..., :3, :3]
-    out = np.zeros(T.shape[:-2] + (6, 6))
-    out[..., :3, :3] = out[..., 3:, 3:] = R
-    out[..., :3, 3:] = lie.hat(T[..., :3, 3]) @ R
-    return out
+# slamkit 1's SE(2) group: its inverse Jacobians come from np.linalg.inv, where core.lie.SE2 uses the closed-form
+# inverse. Same values to rounding, different last bits, and chapters 06 and 13 depend on them (design C.4 rule 3).
+SE2 = lie.Group("SE(2)", 3, exp_se2, log_se2, Ad_se2, inv_se2, jr_se2, lambda x: jr_se2(-np.asarray(x, float)),
+                lambda x: np.linalg.inv(jr_se2(x)), lambda x: np.linalg.inv(jr_se2(-np.asarray(x, float))))
 
 
 _STACKED = {"SE(2)": (log_se2, lambda r: np.linalg.inv(jr_se2(r)), Ad_se2, inv_se2),

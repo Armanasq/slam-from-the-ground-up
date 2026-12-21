@@ -1,0 +1,62 @@
+"""The migration guard for slamkit 2 (design C.4, rule 1): every name a chapter uses must stay importable, of the same
+kind and call signature, with the same constant values, and every Lie-group function chapters call (slamkit.lie and the per-module copies,
+some now aliases of slamkit.core.lie) must return what it returned before, bit for bit.
+
+The reference is frozen, not recomputed: tests/surface.json and tests/surface_golden.npz were written by
+tools/freeze_surface.py from a `git archive` copy of commit 1ffe0d8 (slamkit 1; its slamkit/ equals 467a531's), so they cannot drift with the code
+they guard. Known answers: the reference code's own outputs on inputs that cross every branch point of the old code.
+"""
+import importlib, importlib.util, inspect, json, pathlib
+import numpy as np
+import pytest
+
+HERE = pathlib.Path(__file__).parent
+FROZEN = json.loads((HERE / "surface.json").read_text())
+GOLD = np.load(HERE / "surface_golden.npz")
+spec = importlib.util.spec_from_file_location("freeze_surface", HERE.parent / "tools/freeze_surface.py")
+freeze = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(freeze)
+
+# Every output must be bit-for-bit what slamkit 1 returned (design C.4 rule 3: a changed number is a failure). A rounding
+# tolerance is not allowed here: on 2026-12-21 a 1e-14 tolerance let spline.log_so3_batch become core.lie.log_so3, which
+# does not project onto SO(3), and chapter 22's check D3 went from 2.8e-9 to 4.6e-6 rad/s (a failure).
+def test_surface_size_is_the_design_count():
+    assert len(FROZEN["names"]) == 535 and not FROZEN["absent"]
+
+
+@pytest.mark.parametrize("full", sorted(FROZEN["names"]))
+def test_name_imports_with_same_kind_signature_and_value(full):
+    mod, name = full.split(".")
+    m = importlib.import_module("slamkit." + mod)
+    assert hasattr(m, name), f"{full} (used by chapters {FROZEN['names'][full]['chapters']}) is gone"
+    old, new = FROZEN["names"][full], freeze.describe(getattr(m, name))
+    assert new["kind"] == old["kind"], f"{full}: {old['kind']} -> {new['kind']}"
+    for key in ("signature", "digest", "shape", "dtype"):
+        assert new.get(key) == old.get(key), f"{full}: {key} {old.get(key)} -> {new.get(key)}"
+
+
+def test_lie_functions_return_what_they_returned():
+    sk = {m: importlib.import_module("slamkit." + m) for m in ("lie", "graph", "vio", "calib", "spline", "imu", "pose")}
+    new = freeze.golden(sk)
+    assert set(new) == set(GOLD.files)
+    bad = []
+    for k in sorted(new):
+        a, b = np.asarray(new[k]), GOLD[k]
+        if a.shape != b.shape:
+            bad.append(f"{k}: shape {b.shape} -> {a.shape}")
+        elif not np.array_equal(a, b, equal_nan=True):
+            bad.append(f"{k}: max |diff| {np.abs(a - b).max():.1e} (must be bit-identical)")
+    assert not bad, "\n".join(bad)
+
+
+def test_the_guard_catches_a_change():
+    """The check on a case with a known outcome (AUTHORING 'Before writing a check', rule 8): a one-ulp change to one
+    golden output and a renamed parameter must both be reported."""
+    sk = {m: importlib.import_module("slamkit." + m) for m in ("lie", "graph", "vio", "calib", "spline", "imu", "pose")}
+    g = freeze.golden(sk)
+    a = g["lie.exp_so3"].copy()
+    a.flat[5] = np.nextafter(a.flat[5], 2.0)
+    assert not np.array_equal(a, GOLD["lie.exp_so3"])
+    def f(x, h=1e-6): pass
+    def f2(x, step=1e-6): pass
+    assert freeze.describe(f)["signature"] != freeze.describe(f2)["signature"]

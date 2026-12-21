@@ -46,7 +46,12 @@ def lambdas(u, k=4):
 
 
 def log_so3_batch(R):
-    """Rotation vectors of (..., 3, 3) rotations, vectorised. slamkit.lie.log_so3 takes one matrix at a time."""
+    """Rotation vectors of (..., 3, 3) rotations, vectorised, through scipy's Rotation.
+    Not slamkit.core.lie.log_so3, and not interchangeable with it: scipy first projects the matrix onto SO(3) (through
+    a unit quaternion), core.lie reads sin(th) a from the antisymmetric part and assumes an exact rotation. Chapter 22
+    fits T_RB = T_RS T_BS^-1, and EuRoC's printed T_BS (vicon0/sensor.yaml) is off SO(3) by 7.4e-6, so the control
+    points are too; on chapter 22's check D3 core.lie then gives an omega error of 4.6e-6 rad/s where this gives 2.8e-9
+    (tests/test_core_lie.py::test_log_is_not_a_projection)."""
     R = np.asarray(R, float)
     return Rotation.from_matrix(R.reshape(-1, 3, 3)).as_rotvec().reshape(R.shape[:-2] + (3,))
 

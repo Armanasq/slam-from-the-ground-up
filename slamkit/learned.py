@@ -6,7 +6,8 @@ needs dU/dw and dU/dz through the solution x*(w, z). Three routes, each checked 
 unrolled autograd through the iterations, the implicit function theorem at x*, and central finite differences.
 All functions are float64 torch and work on one small problem; r(x, z) returns the residual vector.
 """
-import torch
+from ._lazy import module as _lazy_module
+torch = _lazy_module("torch")         # optional dependency: imported at first use
 
 
 def gn_solve(res, x0, z, w, iters):

@@ -1,0 +1,4216 @@
+{
+ "absent": [],
+ "names": {
+  "assoc.LandmarkGraph": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "class",
+   "signature": "<Signature (sim, ids=None)>"
+  },
+  "assoc._predict_all": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mu, P, R)>"
+  },
+  "assoc.between": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xa, xb)>"
+  },
+  "assoc.compose": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, u)>"
+  },
+  "assoc.decorrelate": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P)>"
+  },
+  "assoc.distinct_ancestors": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (parent)>"
+  },
+  "assoc.ekf_augment": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mu, P, z, R, lin=None)>"
+  },
+  "assoc.ekf_predict": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mu, P, u, Q, lin=None)>"
+  },
+  "assoc.ekf_update": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mu, P, z, j, R, lin=None)>"
+  },
+  "assoc.gate": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (nu, S, alpha=0.99)>"
+  },
+  "assoc.inverse_observe": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, z)>"
+  },
+  "assoc.jcbb": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mu, P, Z, R, alpha=0.99, max_nodes=200000)>"
+  },
+  "assoc.make_world": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n_sites=30, radius=15.0, offset=(1.5, 5.0), min_sep=3.0, twin=None, seed=0)>"
+  },
+  "assoc.nearest_neighbour": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mu, P, Z, R, alpha=0.99, gate_fn=<function gate>)>"
+  },
+  "assoc.observe": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, l)>"
+  },
+  "assoc.run_ekf": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sim, ideal=False, block_diag=False, update=<function ekf_update>, stop=None, wrong=None, keep=None, assoc_fn=None)>"
+  },
+  "assoc.run_fastslam": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sim, M=100, seed=0, resample_below=0.5)>"
+  },
+  "assoc.simulate": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (L, n_steps=235, steps_per_loop=188, radius=15.0, sig_u=(0.02, 0.01, 0.4), sig_z=(0.1, 1.0), max_range=6.0, p0_sig=0.001, seed=0)>"
+  },
+  "assoc.wrap": {
+   "chapters": [
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (a)>"
+  },
+  "ba.BA": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "class",
+   "signature": "<Signature (ci, pj, z, sigma=1.0, K=None, b=None)>"
+  },
+  "ba.FullProblem": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "class",
+   "signature": "<Signature (prob, n_cams, n_pts, fixed=())>"
+  },
+  "ba.State": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "class",
+   "signature": "<Signature (T: numpy.ndarray, X: numpy.ndarray, c: Optional[numpy.ndarray] = None)>"
+  },
+  "ba.cost": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, s, kernel=Kernel(name='L2', rho=<function <lambda>>, weight=<function <lambda>>))>"
+  },
+  "ba.free_mask": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n_cams, cdim, fixed=())>"
+  },
+  "ba.full_hessian": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (U, V, W, ci, pj)>"
+  },
+  "ba.gauge_basis": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, s, scale=True)>"
+  },
+  "ba.gauge_fix": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, s, scale=True)>"
+  },
+  "ba.local_ba": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (kfT, X, ob, K, b, window=10, iters=10, k=2.0, fix_gauge=True, lookback=40)>"
+  },
+  "ba.local_problem": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (kfT, X, ob, K, b, window=10, fix_gauge=True, lookback=40)>"
+  },
+  "ba.normal_blocks": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, s, kernel=Kernel(name='L2', rho=<function <lambda>>, weight=<function <lambda>>), n_cams=None, n_pts=None)>"
+  },
+  "ba.pinhole_blocks": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, X, K, z, b=None, jac=True)>"
+  },
+  "ba.read_bal": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "ba.reduced_camera_matrix": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (U, V, W, ci, pj)>"
+  },
+  "ba.schur_solve": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (U, V, W, ci, pj, gc, gp, free)>"
+  },
+  "ba.solve": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, s, kernel=Kernel(name='L2', rho=<function <lambda>>, weight=<function <lambda>>), fixed=(), method='lm', max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_steps=False)>"
+  },
+  "ba.stereo_vo_ba": {
+   "chapters": [
+    "12",
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, K, b, window=10, iters=10, fix_gauge=True, rule=('ratio', 0.7), n=2000, n_local=30, max_depth=None, row_offset=None, log=None, snap=None)>"
+  },
+  "ba.synthetic_scene": {
+   "chapters": [
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n_cams=10, n_pts=400, sigma=1.0, stereo=False, outliers=0.0, seed=0, arc_deg=60.0, radius=20.0, box=10.0, noise_init=(0.2, 0.02, 0.3))>"
+  },
+  "calib._jac": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (f, x, h)>"
+  },
+  "calib.calibrate_rotation": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t_cam, R_WC, imu, R_BC0, td0=0.0, bg0=None, iters=15, huber=1.5, fix_td=False)>"
+  },
+  "calib.coarse_offset": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t_cam, R_WC, imu, grid)>"
+  },
+  "calib.feature_velocity": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (z0, z1, dt)>"
+  },
+  "calib.init_from_vision": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (tracks, K, b, T_BC, imu, n_init=21)>"
+  },
+  "calib.marginal_info": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (info, idx)>"
+  },
+  "calib.perturb": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_BC, axis, angle_deg=0.0, shift_m=0.0)>"
+  },
+  "calib.project_td": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (K, R_WC, p_WC, w_C, v_W, X, td)>"
+  },
+  "calib.rot_residuals": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, t_cam, R_WC, imu, R_BC0)>"
+  },
+  "calib.run_vio": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (tracks, K, b, T_BC, imu, prior_sig)>"
+  },
+  "calib.shift_tracks": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (tracks, td)>"
+  },
+  "calib.simulate_rotation": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (omega, duration, R_BC, td=0.0, imu_hz=200.0, cam_every=20, gyro_sd=0.0, cam_sd=0.0, bg=None, seed=0)>"
+  },
+  "calib.transfer_residual": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (tracks, K, b, T_BC, t_est, R_WB, p_WB, min_disp=3.0)>"
+  },
+  "camera.Calibration": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "class",
+   "signature": "<Signature (n_views, n_dist=4, skew=False)>"
+  },
+  "camera.calibrate": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, uvs, n_dist=4, skew=False, init=None, fixed_f=None, uncertainty=True)>"
+  },
+  "camera.covariance": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (J, s2=1.0)>"
+  },
+  "camera.depth_from_disparity": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (d, f, b)>"
+  },
+  "camera.depth_sigma": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (z, f, b, sigma_d)>"
+  },
+  "camera.distort": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xn, dist, model='radtan')>"
+  },
+  "camera.euroc_camera": {
+   "chapters": [
+    "07",
+    "08",
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='V2_01_easy', cam='cam0')>"
+  },
+  "camera.homography": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, uv)>"
+  },
+  "camera.pixel_to_normalised": {
+   "chapters": [
+    "07",
+    "08",
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (uv, K)>"
+  },
+  "camera.project": {
+   "chapters": [
+    "07",
+    "08",
+    "09",
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, K, dist=(), model='radtan')>"
+  },
+  "camera.project_jacobian": {
+   "chapters": [
+    "07",
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, K, dist=(), model='radtan')>"
+  },
+  "camera.sgbm_disparity": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (left, right, num_disp=128, block=5)>"
+  },
+  "camera.stereo_from_P": {
+   "chapters": [
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "16",
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P_left, P_right)>"
+  },
+  "camera.undistort": {
+   "chapters": [
+    "07",
+    "08",
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xd, dist, model='radtan', iters=20)>"
+  },
+  "camera.undistort_map": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (K, dist, size, model='radtan')>"
+  },
+  "camera.unproject": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (uv, K, dist=(), model='radtan')>"
+  },
+  "camera.zhang_closed_form": {
+   "chapters": [
+    "07"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Hs, skew=True)>"
+  },
+  "certify.LiftedSync": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "class",
+   "signature": "<Signature (e, r)>"
+  },
+  "certify.certificate_matrix": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (M, Y, n, d, nt=None)>"
+  },
+  "certify.certify": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (M, Y, n, d, eta)>"
+  },
+  "certify.chordal_rotations": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e)>"
+  },
+  "certify.cost": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (M, Y)>"
+  },
+  "certify.cube": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (s, p_lc, kappa, tau, rng)>"
+  },
+  "certify.data_matrix": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e)>"
+  },
+  "certify.dense_reduced": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (S, n)>"
+  },
+  "certify.from_rotations": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (M, R, n)>"
+  },
+  "certify.langevin": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n, kappa, d, rng)>"
+  },
+  "certify.measurement_matrix": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e)>"
+  },
+  "certify.min_eigenvalue": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (S, n, d, k=None, delta=1e-06, translations=True)>"
+  },
+  "certify.multipliers": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (M, Y, n, d, nt=None)>"
+  },
+  "certify.newton": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e, M, x, r=None, g_tol=1e-09, g_abs=0.0, max_iter=100)>"
+  },
+  "certify.optimal_translations": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (M, Y, n)>"
+  },
+  "certify.round_solution": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Y, n, d)>"
+  },
+  "certify.staircase": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e, M, Y, eta, r_max=None, step0=0.01)>"
+  },
+  "certify.sync_edges": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (factors, info, d)>"
+  },
+  "certify.unstack": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Y, n)>"
+  },
+  "consistency.band": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n, d, p=0.95)>"
+  },
+  "consistency.cov_from_factor": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "consistency.expected_nees": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (F, H, Q, R, P0, A, C, Qt, Rt, T, S0, mu0, xhat0, measure)>"
+  },
+  "consistency.marginals": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (H, blocks, dim)>"
+  },
+  "consistency.mde": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n, d, p=0.95, power=0.8)>"
+  },
+  "consistency.nees": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e, P)>"
+  },
+  "consistency.run_msckf_cov": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, cam, x0, P0, imu, noise, n_clones=10, fej=True)>"
+  },
+  "consistency.sqrt_factor": {
+   "chapters": [
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (H)>"
+  },
+  "datasets._yaml_T": {
+   "chapters": [
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "datasets.euroc_dir": {
+   "chapters": [
+    "07",
+    "10",
+    "11",
+    "12",
+    "15",
+    "16",
+    "18",
+    "22",
+    "27",
+    "31",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='V2_01_easy')>"
+  },
+  "datasets.euroc_groundtruth": {
+   "chapters": [
+    "01",
+    "02",
+    "04",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "31",
+    "32",
+    "34",
+    "35",
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='V2_01_easy')>"
+  },
+  "datasets.euroc_imu": {
+   "chapters": [
+    "01",
+    "04",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "27",
+    "32",
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='V2_01_easy')>"
+  },
+  "datasets.euroc_vicon": {
+   "chapters": [
+    "02",
+    "20",
+    "21",
+    "22",
+    "35",
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='V2_01_easy')>"
+  },
+  "datasets.kitti_calib": {
+   "chapters": [
+    "01",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "15",
+    "16",
+    "17",
+    "24",
+    "25",
+    "26",
+    "27",
+    "28",
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='00')>"
+  },
+  "datasets.kitti_dir": {
+   "chapters": [
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "15",
+    "16",
+    "17",
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='00')>"
+  },
+  "datasets.kitti_image": {
+   "chapters": [
+    "01",
+    "07",
+    "28",
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (i, cam=0, seq='00')>"
+  },
+  "datasets.kitti_poses": {
+   "chapters": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "05",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "23",
+    "24",
+    "25",
+    "26",
+    "27",
+    "28",
+    "30",
+    "31",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='00')>"
+  },
+  "datasets.kitti_times": {
+   "chapters": [
+    "00",
+    "02",
+    "10",
+    "16",
+    "17",
+    "23",
+    "24",
+    "26",
+    "27",
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='00')>"
+  },
+  "datasets.kitti_velodyne": {
+   "chapters": [
+    "01",
+    "07",
+    "09",
+    "10",
+    "15",
+    "24",
+    "25",
+    "26",
+    "27",
+    "28",
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (i, seq='00')>"
+  },
+  "datasets.yaml_T": {
+   "chapters": [
+    "10",
+    "11",
+    "12",
+    "16",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "direct.affine_matrix": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p)>"
+  },
+  "direct.affine_params": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A)>"
+  },
+  "direct.align_affine": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, I, center, size, p0, method='ic', levels=0, iters=50, eps=0.0001, history=None)>"
+  },
+  "direct.align_se3": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method='ic', brightness=True, iters=30, k=10.0, tol=1e-06, pattern=array([[ 0., -2.],\n       [-1., -1.],\n       [ 1., -1.],\n       [-2.,  0.],\n       [ 0.,  0.],\n       [ 2.,  0.],\n       [-1.,  1.],\n       [ 0.,  2.]]), pyr1=None, pyr2=None)>"
+  },
+  "direct.brightness_terms": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (ref, a, b)>"
+  },
+  "direct.corner_rms": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p, q, size)>"
+  },
+  "direct.direct_vo": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, K, b, levels=4, method='ic', brightness=True, row_offset=0.0, cell=16)>"
+  },
+  "direct.ic_step": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (J, r, H)>"
+  },
+  "direct.ic_update": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p, dp)>"
+  },
+  "direct.select_points": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (img, depth, cell=16, block=32, g_th=7.0, z_range=(0.5, 80.0), border=8)>"
+  },
+  "direct.ssd_surface": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, I, center, size, offsets, L)>"
+  },
+  "direct.stereo_depth": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (left, right, f, b, row_offset=0.0)>"
+  },
+  "direct.warp": {
+   "chapters": [
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p, x)>"
+  },
+  "dynamic.DEPTH_C": {
+   "chapters": [
+    "29"
+   ],
+   "digest": "35782b78a0797777db54310383e35bda9b81df48cc380eb2901ae8a063dea6fa",
+   "kind": "float"
+  },
+  "dynamic.K_FR3": {
+   "chapters": [
+    "29"
+   ],
+   "digest": "f44a83fde08465d412c87ebe1636b16cc760b4b3544abcf96e031e1b15e40e65",
+   "dtype": "float64",
+   "kind": "ndarray",
+   "shape": [
+    3,
+    3
+   ]
+  },
+  "dynamic.at": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mask, pts)>"
+  },
+  "dynamic.chi2_threshold": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (alpha, dof=2)>"
+  },
+  "dynamic.depth_at": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (depth, pts, z_min=0.1, z_max=4.0)>"
+  },
+  "dynamic.depth_cloud": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (depth, K, step=6, z_max=4.0, keep=None)>"
+  },
+  "dynamic.difference": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A, B, l_free=0.0)>"
+  },
+  "dynamic.epipolar_test": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u0, s0, u1, s1, T10, K, alpha=0.01)>"
+  },
+  "dynamic.grow": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mask, px)>"
+  },
+  "dynamic.match_frames": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p0, d0, p1, d1, radius=60.0)>"
+  },
+  "dynamic.mc_residual": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u0, z0, u1, T10, K)>"
+  },
+  "dynamic.mc_test": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u0, z0, s0, u1, s1, T10, K, alpha=0.01)>"
+  },
+  "dynamic.person_masks": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (S, cache=None, device=None)>"
+  },
+  "dynamic.rgbd_vo": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, K, n=1000, n_local=30, rule=('ratio', 0.7), reject=None, alpha=0.01, n_flags=2, seed=0, log=None)>"
+  },
+  "dynamic.session_map": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (clouds, poses, v)>"
+  },
+  "dynamic.tum_frame": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (S, k)>"
+  },
+  "dynamic.tum_list": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "dynamic.tum_poses": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (rows)>"
+  },
+  "dynamic.tum_sequence": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq, max_dt=0.02)>"
+  },
+  "eval.align": {
+   "chapters": [
+    "02",
+    "10",
+    "12",
+    "16",
+    "17",
+    "25",
+    "26",
+    "28",
+    "29",
+    "31",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_ref, T_est, mode='se3')>"
+  },
+  "eval.associate": {
+   "chapters": [
+    "02",
+    "04",
+    "10",
+    "16",
+    "20",
+    "21",
+    "22",
+    "29",
+    "31",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t_ref, t_est, max_dt, offset=0.0)>"
+  },
+  "eval.ate": {
+   "chapters": [
+    "02",
+    "10",
+    "12",
+    "16",
+    "17",
+    "25",
+    "26",
+    "28",
+    "29",
+    "31",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_ref, T_est)>"
+  },
+  "eval.kitti_score": {
+   "chapters": [
+    "25",
+    "28",
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_gt, T_est)>"
+  },
+  "eval.kitti_segment_errors": {
+   "chapters": [
+    "02",
+    "10",
+    "11",
+    "12",
+    "16",
+    "17",
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_gt, T_est, lengths=(100, 200, 300, 400, 500, 600, 700, 800), step=10)>"
+  },
+  "eval.path_length": {
+   "chapters": [
+    "00",
+    "02",
+    "10",
+    "11",
+    "25",
+    "26",
+    "28",
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T)>"
+  },
+  "eval.rpe": {
+   "chapters": [
+    "02",
+    "10",
+    "11",
+    "25",
+    "26",
+    "28",
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_ref, T_est, delta=1)>"
+  },
+  "eval.umeyama": {
+   "chapters": [
+    "02",
+    "12",
+    "22",
+    "24",
+    "31",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, Y, with_scale=True)>"
+  },
+  "exam.gauge_align": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, x_ref)>"
+  },
+  "exam.grade_task1": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (ans, key, t_est, T_est, t_gt, T_gt, tol)>"
+  },
+  "exam.grade_task2": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, e, x_ref, F_ref, tol)>"
+  },
+  "exam.grade_task3": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t, T, mode, t_gt, T_gt, tol)>"
+  },
+  "exam.grade_task4": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (ans, labels, tol)>"
+  },
+  "exam.open_key": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path, committed)>"
+  },
+  "exam.passed": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (rows, task)>"
+  },
+  "exam.read_edges": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "exam.read_tum": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "exam.spec_cost": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, e)>"
+  },
+  "exam.spec_residual": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, e)>"
+  },
+  "exam.table": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (rows)>"
+  },
+  "exam.task1_reference": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t_est, T_est, t_gt, T_gt, epoch, max_dt=0.01)>"
+  },
+  "exam.task2_reference": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e, max_iter=500)>"
+  },
+  "exam.wrap": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (a)>"
+  },
+  "exam.write_tum": {
+   "chapters": [
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path, t, T)>"
+  },
+  "exotic.LAMBDA": {
+   "chapters": [
+    "27"
+   ],
+   "digest": "0971da7925d6bd41ec7fa82154a306b41ad14f433aa01e633dd08f244ed36d1b",
+   "kind": "float"
+  },
+  "exotic.RADAR": {
+   "chapters": [
+    "27"
+   ],
+   "digest": "8c54795f61492727a9ae12fc43ef813ca7032b00dac996be4d6f924e0d0d2e3a",
+   "kind": "dict"
+  },
+  "exotic.body_rates": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, t, k)>"
+  },
+  "exotic.doppler_cov": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (az, el, v, cfg={'fov_az': 0.6981317007977318, 'fov_el': 0.2617993877991494, 'r_min': 1.0, 'r_max': 42.0, 'n': 400, 'sig_r': 0.05, 'sig_az': 0.01090830782496456, 'sig_el': 0.014835298641951801, 'sig_vr': 0.1097588120987974, 'vmax': 24.333803409090905, 'p_outlier': 0.05, 'n_movers': 2, 'mover_radius': 2.0})>"
+  },
+  "exotic.doppler_ls": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u, vr)>"
+  },
+  "exotic.doppler_ransac": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u, vr, thresh=0.5, iters=100, rng=None)>"
+  },
+  "exotic.events_from_frames": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (L, t, C, Lref=None)>"
+  },
+  "exotic.lin_log": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (I, knee=20.0)>"
+  },
+  "exotic.radar_scan": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, v_s, rng, cfg={'fov_az': 0.6981317007977318, 'fov_el': 0.2617993877991494, 'r_min': 1.0, 'r_max': 42.0, 'n': 400, 'sig_r': 0.05, 'sig_az': 0.01090830782496456, 'sig_el': 0.014835298641951801, 'sig_vr': 0.1097588120987974, 'vmax': 24.333803409090905, 'p_outlier': 0.05, 'n_movers': 2, 'mover_radius': 2.0})>"
+  },
+  "exotic.unit_rays": {
+   "chapters": [
+    "27"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (az, el)>"
+  },
+  "faults.FAULTS": {
+   "chapters": [
+    "34"
+   ],
+   "digest": "f81d6c60f74b2e1002fff11cde8cad8798762fa24ef2070432fb64aad55e1ba2",
+   "kind": "list"
+  },
+  "faults.LoggedWindow": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "class",
+   "signature": "<Signature (*a, **k)>"
+  },
+  "faults._gt_at": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (gt, t)>"
+  },
+  "faults.apply": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (cfg, fe, imu, gt)>"
+  },
+  "faults.diagnose": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sig, model)>"
+  },
+  "faults.features": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sig, ref)>"
+  },
+  "faults.fit_thresholds": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (clean_sigs, margin=1.25)>"
+  },
+  "faults.frontend": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq)>"
+  },
+  "faults.hp": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, half=4)>"
+  },
+  "faults.inject": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (run_config, fault, magnitude, seed=0)>"
+  },
+  "faults.loop_stage": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t, Tw, gt, cfg, sig_odo, gap_s=5.0, radius=0.5, max_loops=6)>"
+  },
+  "faults.loop_test": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (chi2_values, dof=6, p=0.99)>"
+  },
+  "faults.odo_sigma": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (runs)>"
+  },
+  "faults.offset_estimate": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (rot_a, rot_B, w_cam, skip=20)>"
+  },
+  "faults.run": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (cfg, sig_odo=(0.002, 0.005), cache=True)>"
+  },
+  "faults.segment": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq, k0=0, n=None)>"
+  },
+  "faults.signature": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (o, skip=20)>"
+  },
+  "features.OPENCV_SCALE": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (block)>"
+  },
+  "features.bilinear": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (I, x, y)>"
+  },
+  "features.epipolar_distance": {
+   "chapters": [
+    "08",
+    "09",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (F, u1, u2)>"
+  },
+  "features.euroc_camera_poses": {
+   "chapters": [
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "16",
+    "20",
+    "21",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='V2_01_easy', cam='cam0')>"
+  },
+  "features.fast_mask": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (img, t=20, n=9)>"
+  },
+  "features.fundamental": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_12, K1, K2)>"
+  },
+  "features.grid_select": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (pts, response, shape, n, cell=40)>"
+  },
+  "features.hamming": {
+   "chapters": [
+    "08",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (d1, d2)>"
+  },
+  "features.harris": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A, B, C, k=0.04)>"
+  },
+  "features.ic_angle": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (img, pts, r=15, swap=False)>"
+  },
+  "features.klt": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (I1, I2, pts, win=21, levels=3, iters=30, eps=0.01, guess=None)>"
+  },
+  "features.knn": {
+   "chapters": [
+    "08",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (D, k=2)>"
+  },
+  "features.min_eig": {
+   "chapters": [
+    "08",
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A, B, C)>"
+  },
+  "features.mutual": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (idx12, idx21)>"
+  },
+  "features.ratio_test": {
+   "chapters": [
+    "08",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (dist, r=0.8)>"
+  },
+  "features.scharr": {
+   "chapters": [
+    "08",
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (I)>"
+  },
+  "features.shi_tomasi": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (img, n=2000, quality=0.01, min_dist=7.0, block=3)>"
+  },
+  "features.structure_tensor": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (img, block=3)>"
+  },
+  "features.track": {
+   "chapters": [
+    "08"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (I1, I2, pts, win=21, levels=3, fb=1.0)>"
+  },
+  "filters.att_update": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R, bg, ba, P, f_meas, sigma_f, g=9.81)>"
+  },
+  "filters.attitude_error": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R_est, R_true)>"
+  },
+  "filters.batch_chain": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (ch)>"
+  },
+  "filters.ess": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "filters.flight_noise": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (gyro, acc, fs, win=20)>"
+  },
+  "filters.info_predict": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (eta, Y, F, Q)>"
+  },
+  "filters.info_update": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (eta, Y, z, H, R)>"
+  },
+  "filters.kf_predict": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, P, F, Q, u=None)>"
+  },
+  "filters.kf_update": {
+   "chapters": [
+    "04",
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, P, z, H, R, form='joseph')>"
+  },
+  "filters.linear_chain": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (K=100, seed=0)>"
+  },
+  "filters.nees": {
+   "chapters": [
+    "04",
+    "06"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (e, P)>"
+  },
+  "filters.run_attitude": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t, gyro, acc, R0, bg0, P0, q, sigma_f, predict=<function att_predict>, update=<function att_update>)>"
+  },
+  "filters.sigma_points": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (mu, P, kappa)>"
+  },
+  "filters.systematic_resample": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w, rng)>"
+  },
+  "filters.ukf_update": {
+   "chapters": [
+    "04"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, P, z, h, R, kappa=2.0)>"
+  },
+  "fusion.build_graph": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (odo, fixes, sigmas, sigma_g, T0=None, upto=None, extra=())>"
+  },
+  "fusion.dead_reckon": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (odo, T0)>"
+  },
+  "fusion.diff_drive": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (s_right, s_left, b, theta0=0.0)>"
+  },
+  "fusion.drift_variance": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p, qc, sig_r)>"
+  },
+  "fusion.gnss_factor": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (key, z, sigma)>"
+  },
+  "fusion.gnss_fixes": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, every, sigma, rng, gap=None)>"
+  },
+  "fusion.lateral_steady": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (qc, Qa, R)>"
+  },
+  "fusion.noisy_odometry": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, sig_t, sig_yaw, rng)>"
+  },
+  "fusion.nullity": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (graph, values)>"
+  },
+  "fusion.odo_sigmas": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sig_t, sig_yaw)>"
+  },
+  "fusion.outage_variance": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p, f0, qc, sig_r, a1, lat, vbar)>"
+  },
+  "fusion.rw_fix": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (q, r, N)>"
+  },
+  "fusion.smoother_gap": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Pp, q, G, j)>"
+  },
+  "fusion.solve": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (graph, values)>"
+  },
+  "fusion.tight_factor": {
+   "chapters": [
+    "23"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (key, p_true, los, sigma_rho, rng, eps=1e-06)>"
+  },
+  "graph.PoseGraph": {
+   "chapters": [
+    "13",
+    "14",
+    "15",
+    "16",
+    "36"
+   ],
+   "kind": "class",
+   "signature": "<Signature (G, n, factors, priors=(), fixed=(), exact=True)>"
+  },
+  "graph.SE2": {
+   "chapters": [
+    "13",
+    "33",
+    "36"
+   ],
+   "digest": "e6ee879cee1cf8004cf7faa331bfe0be7e131bbe067eb4eb48ab97f55cd872ab",
+   "kind": "Group"
+  },
+  "graph.SyncProblem": {
+   "chapters": [
+    "13",
+    "33"
+   ],
+   "kind": "class",
+   "signature": "<Signature (factors, kappa, tau, d)>"
+  },
+  "graph._log_so3_b": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "graph._rot2": {
+   "chapters": [
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (th)>"
+  },
+  "graph.adjacency": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n, pairs)>"
+  },
+  "graph.between": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, Ti, Tj, Z, exact=True)>"
+  },
+  "graph.cholesky_factor": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (H, perm)>"
+  },
+  "graph.eliminate": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (adj, order)>"
+  },
+  "graph.exp_se2": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi)>"
+  },
+  "graph.inv_se2": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T)>"
+  },
+  "graph.jr_se2": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi)>"
+  },
+  "graph.marginalize": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (H, b, drop)>"
+  },
+  "graph.min_degree_order": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (adj, largest=False)>"
+  },
+  "graph.odometry_chain": {
+   "chapters": [
+    "13",
+    "14",
+    "33",
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, n, factors)>"
+  },
+  "graph.read_g2o": {
+   "chapters": [
+    "13",
+    "14",
+    "33",
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "graph.scalar_perm": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (order, d)>"
+  },
+  "graph.sync_weights": {
+   "chapters": [
+    "13",
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (info, d)>"
+  },
+  "grid.Grid": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "class",
+   "signature": "<Signature (xmin, ymin, xmax, ymax, res, l_occ=0.85, l_free=-0.4, l_min=-2.0, l_max=3.5)>"
+  },
+  "grid.Table": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "class",
+   "signature": "<Signature (ref, res, sigma, d_max, box, pad=2)>"
+  },
+  "grid._score": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (L, I, J, a, b)>"
+  },
+  "grid.angle_step": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (res, d_max)>"
+  },
+  "grid.between": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (a, b)>"
+  },
+  "grid.bound_table": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (L, f, aligned=False)>"
+  },
+  "grid.compose": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (a, b)>"
+  },
+  "grid.correlate": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (table, P, x0, win_xy, win_th, dth, coarse=None, aligned=False, keep_surface=False)>"
+  },
+  "grid.match": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (ref, P, x0, res=0.1, sigma=0.2, d_max=0.6, win_xy=2.0, win_th=0.10471975511965978, dth=None, coarse=8, refine=True)>"
+  },
+  "grid.pose_graph": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x0, edges, prior_sigma=1e-06, huber=None)>"
+  },
+  "grid.prob": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (l)>"
+  },
+  "grid.ring_elevations": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, ring, r_far=20.0)>"
+  },
+  "grid.ring_index": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, min_gap=500)>"
+  },
+  "grid.scan_2d": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, el_band=(-0.75, 0.75), r_band=(3.0, 80.0))>"
+  },
+  "grid.se2": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, y, th)>"
+  },
+  "grid.se2_params": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T)>"
+  },
+  "grid.thin": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, cell, rule='centroid')>"
+  },
+  "grid.to_2d": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T4)>"
+  },
+  "grid.to_4x4": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xyt)>"
+  },
+  "grid.transform": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xyt, P)>"
+  },
+  "grid.wrap": {
+   "chapters": [
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (a)>"
+  },
+  "imu.GRAVITY": {
+   "chapters": [
+    "18",
+    "19",
+    "26"
+   ],
+   "digest": "5e496ae9693a449b119c2a646931a3b256975cef0448c4de986571da0ae1a03b",
+   "kind": "float"
+  },
+  "imu.OMEGA_EARTH": {
+   "chapters": [
+    "18"
+   ],
+   "digest": "9eddb6e8ce4925ab34142b05b3ea69c055293ab4abe1c58a846b1813f39dde50",
+   "kind": "float"
+  },
+  "imu.adev_rel_error": {
+   "chapters": [
+    "18"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n, m)>"
+  },
+  "imu.allan_deviation": {
+   "chapters": [
+    "18"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, fs, m=None)>"
+  },
+  "imu.drift_prediction": {
+   "chapters": [
+    "18"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t, bg_tilt, ba, g=9.81)>"
+  },
+  "imu.so3_exp": {
+   "chapters": [
+    "18",
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "imu.strapdown": {
+   "chapters": [
+    "18",
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R0, v0, p0, gyro, acc, dt, bg=0.0, ba=0.0, g=9.81)>"
+  },
+  "imu.strapdown_step": {
+   "chapters": [
+    "18",
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R, v, p, w, a, dt, g=9.81)>"
+  },
+  "imu.walk_discrete": {
+   "chapters": [
+    "18"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sigma_c, dt)>"
+  },
+  "imu.white_discrete": {
+   "chapters": [
+    "18",
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sigma_c, dt)>"
+  },
+  "learned.fd_grad": {
+   "chapters": [
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (fun, theta, h=1e-06)>"
+  },
+  "learned.gn_solve": {
+   "chapters": [
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (res, x0, z, w, iters)>"
+  },
+  "learned.implicit_grad": {
+   "chapters": [
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (res, x_star, z, w, dU_dx, hessian='exact')>"
+  },
+  "learned.range_res": {
+   "chapters": [
+    "31"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (beacons)>"
+  },
+  "lie.Ad_se3": {
+   "chapters": [
+    "03",
+    "05",
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T)>"
+  },
+  "lie.GTSAM_PERM": {
+   "chapters": [
+    "03",
+    "05",
+    "13",
+    "14",
+    "32"
+   ],
+   "digest": "4ccb15260e32cf867214141e65b56b86c899c9b7b3459ba7eeabb6d578448572",
+   "dtype": "float64",
+   "kind": "ndarray",
+   "shape": [
+    6,
+    6
+   ]
+  },
+  "lie.SE3": {
+   "chapters": [
+    "03",
+    "13",
+    "14",
+    "15",
+    "16",
+    "33",
+    "34"
+   ],
+   "digest": "3c7e192db5a8d0a1e9ea3a13d45e23b3cd122bdab247da322b3c78955aa6e927",
+   "kind": "Group"
+  },
+  "lie.SERIES_BELOW": {
+   "chapters": [
+    "03"
+   ],
+   "digest": "44896b09365746b5f7167ee4d64988a38f7f4628803cbf86224e74eeb7c69e9d",
+   "kind": "float"
+  },
+  "lie.SO3": {
+   "chapters": [
+    "03"
+   ],
+   "digest": "dbec2b4ba8d48be00cab3cb58306ee1219bb74c4c719950fad5be0c7450d2f31",
+   "kind": "Group"
+  },
+  "lie.Sim3": {
+   "chapters": [
+    "03"
+   ],
+   "digest": "0b4ea8c70b6a2bcd027541b64db06e8a313285b584eecdea830006b810fed054",
+   "kind": "Group"
+  },
+  "lie._B": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (th)>"
+  },
+  "lie._C": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (th)>"
+  },
+  "lie._D": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (th)>"
+  },
+  "lie._E": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (th)>"
+  },
+  "lie.act": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, p)>"
+  },
+  "lie.ad_se3": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi)>"
+  },
+  "lie.exp_se3": {
+   "chapters": [
+    "03",
+    "05",
+    "10",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi)>"
+  },
+  "lie.exp_so3": {
+   "chapters": [
+    "03",
+    "09",
+    "19",
+    "20",
+    "21",
+    "22",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "lie.hat": {
+   "chapters": [
+    "03",
+    "12",
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "lie.hat_se3": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi)>"
+  },
+  "lie.hat_sim3": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (z)>"
+  },
+  "lie.jac_act": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, X, p)>"
+  },
+  "lie.jac_compose": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, X, Y)>"
+  },
+  "lie.jac_inverse": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, X)>"
+  },
+  "lie.jl_inv_so3": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "lie.jr_inv_se3": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi)>"
+  },
+  "lie.jr_inv_so3": {
+   "chapters": [
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "lie.jr_se3": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi)>"
+  },
+  "lie.jr_so3": {
+   "chapters": [
+    "03",
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "lie.log_se3": {
+   "chapters": [
+    "03",
+    "05",
+    "12"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T)>"
+  },
+  "lie.log_so3": {
+   "chapters": [
+    "03",
+    "05",
+    "13",
+    "19",
+    "20",
+    "21",
+    "26",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "lie.minus": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, Y, X)>"
+  },
+  "lie.minus_left": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, Y, X)>"
+  },
+  "lie.numdiff": {
+   "chapters": [
+    "03",
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (f, X, plus, minus, dim, h=1e-06)>"
+  },
+  "lie.plus": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, X, d)>"
+  },
+  "lie.plus_left": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, X, d)>"
+  },
+  "lie.propagate_cov": {
+   "chapters": [
+    "03",
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (dT, Q)>"
+  },
+  "lie.sample_end_poses": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T0, dT, Q, n, rng)>"
+  },
+  "lie.vee": {
+   "chapters": [
+    "03"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (W)>"
+  },
+  "lio.LIO": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "class",
+   "signature": "<Signature (g, Q, P0, v0=array([0., 0., 0.]), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, lmap=None)>"
+  },
+  "lio.LocalMap": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "class",
+   "signature": "<Signature (voxel=0.5, per_voxel=2, max_range=100.0, newest=False)>"
+  },
+  "lio.Odometry": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "class",
+   "signature": "<Signature (voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None)>"
+  },
+  "lio.apply_about": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi, T)>"
+  },
+  "lio.deskew_cv": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, s, T_delta, alpha=1.0, s_ref=0.5)>"
+  },
+  "lio.keep_first_per_voxel": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, size, n=1, keys=None)>"
+  },
+  "lio.kitti_vertical_correction": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, deg=0.205)>"
+  },
+  "lio.loam_curvature": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, half=5)>"
+  },
+  "lio.loam_planar": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, n, sectors=4, half=5)>"
+  },
+  "lio.plane_fit": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Q)>"
+  },
+  "lio.scan_to_map_step": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, lmap, max_dist, o, k=5, kernel=None)>"
+  },
+  "lio.skew": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, s, v, w, s_ref=0.5, period=0.1)>"
+  },
+  "lio.synthetic_imu": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t, T_WB, n_sub, g, dens, rng)>"
+  },
+  "maps.L_FREE": {
+   "chapters": [
+    "25",
+    "29"
+   ],
+   "digest": "c38109680f66022f4b4f568fc202ebf3aab270427fe5e8e18024af726e9c7180",
+   "kind": "float"
+  },
+  "maps.L_MAX": {
+   "chapters": [
+    "25"
+   ],
+   "digest": "8a199b120cf400d69c300e1dd6eacdc8b0002353e3044bbab21e0125b32c9fd6",
+   "kind": "float"
+  },
+  "maps.L_MIN": {
+   "chapters": [
+    "25"
+   ],
+   "digest": "060cf5e1089dc78b7234fdace727200a0105911e2867d17b7f15df8b963b855e",
+   "kind": "float"
+  },
+  "maps.L_OCC": {
+   "chapters": [
+    "25"
+   ],
+   "digest": "1e181f0934d441445f03ff51c972ef44275b830c10a80401e53b27bf5baf327a",
+   "kind": "float"
+  },
+  "maps.OccupancyMap": {
+   "chapters": [
+    "28"
+   ],
+   "kind": "class",
+   "signature": "<Signature (v)>"
+  },
+  "maps.build": {
+   "chapters": [
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (poses, scans, v, min_range=0.0, max_range=inf)>"
+  },
+  "maps.centres": {
+   "chapters": [
+    "28",
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (keys, v)>"
+  },
+  "maps.chamfer": {
+   "chapters": [
+    "25",
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A, B)>"
+  },
+  "maps.iou": {
+   "chapters": [
+    "25",
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (a, b)>"
+  },
+  "maps.octree_nodes": {
+   "chapters": [
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (keys, l, depth=16)>"
+  },
+  "maps.pack": {
+   "chapters": [
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (ijk)>"
+  },
+  "maps.perturb_heading": {
+   "chapters": [
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, sigma, rng)>"
+  },
+  "maps.scan_update": {
+   "chapters": [
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (origin, points, v)>"
+  },
+  "maps.sensor_poses": {
+   "chapters": [
+    "25",
+    "28",
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_cam, T_cam_velo, T_ref=None)>"
+  },
+  "maps.traverse": {
+   "chapters": [
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (origin, ends, v)>"
+  },
+  "maps.unpack": {
+   "chapters": [
+    "28",
+    "29",
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (keys)>"
+  },
+  "maps.voxel_keys": {
+   "chapters": [
+    "28",
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (points, v)>"
+  },
+  "opt.Kernel": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "class",
+   "signature": "<Signature (name: str, rho: Callable, weight: Callable)>"
+  },
+  "opt.L2": {
+   "chapters": [
+    "05",
+    "06",
+    "12",
+    "13",
+    "14"
+   ],
+   "digest": "fad68f02f9077235f66977f8062cefb88cebc23bc6d5a682678945384242f7d6",
+   "kind": "Kernel"
+  },
+  "opt.PoseGraph": {
+   "chapters": [
+    "05",
+    "15",
+    "17",
+    "32"
+   ],
+   "kind": "class",
+   "signature": "<Signature (n, factors, priors=(), fixed=(), exact=True)>"
+  },
+  "opt.VectorProblem": {
+   "chapters": [
+    "05"
+   ],
+   "kind": "class",
+   "signature": "<Signature (residual, jacobian)>"
+  },
+  "opt._cost": {
+   "chapters": [
+    "13"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (r, kernel)>"
+  },
+  "opt._solve": {
+   "chapters": [
+    "05",
+    "12",
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A, b)>"
+  },
+  "opt.cauchy": {
+   "chapters": [
+    "05",
+    "06",
+    "12",
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (c)>"
+  },
+  "opt.geman_mcclure": {
+   "chapters": [
+    "05",
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (c)>"
+  },
+  "opt.hessian": {
+   "chapters": [
+    "05",
+    "06",
+    "13",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, x, kernel=Kernel(name='L2', rho=<function <lambda>>, weight=<function <lambda>>))>"
+  },
+  "opt.huber": {
+   "chapters": [
+    "05",
+    "12",
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (k)>"
+  },
+  "opt.kitti_pose_graph": {
+   "chapters": [
+    "05",
+    "13",
+    "14",
+    "15",
+    "17",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, stride=10, sig_odo=(0.05, 0.002), sig_loop=(0.1, 0.005), radius=5.0, gap=50, spacing=20, seed=0)>"
+  },
+  "opt.marginal_cov": {
+   "chapters": [
+    "05",
+    "06",
+    "32",
+    "33"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (H, blocks, dim, joint=False)>"
+  },
+  "opt.solve": {
+   "chapters": [
+    "05",
+    "06",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "32",
+    "33",
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, x, method='lm', kernel=Kernel(name='L2', rho=<function <lambda>>, weight=<function <lambda>>), max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_path=False)>"
+  },
+  "place.Vocabulary": {
+   "chapters": [
+    "15",
+    "16",
+    "17"
+   ],
+   "kind": "class",
+   "signature": "<Signature (D, k=10, L=4, rng=None, iters=10)>"
+  },
+  "place.anchor_from_loop": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Xa_i, Z_ij, Xb_j)>"
+  },
+  "place.best_match": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (S, gap, higher=True)>"
+  },
+  "place.bow": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (words, idf)>"
+  },
+  "place.l1_score": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (a, b)>"
+  },
+  "place.pr_curve": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (score, correct, n_pos, higher=True)>"
+  },
+  "place.recall_at_full_precision": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (precision, recall)>"
+  },
+  "place.revisit_labels": {
+   "chapters": [
+    "15",
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (p, radius=4.0, gap=100)>"
+  },
+  "place.ring_key": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sc)>"
+  },
+  "place.sc_distance": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (q, c)>"
+  },
+  "place.sc_distance_loop": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (q, c)>"
+  },
+  "place.sc_query": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (SC, keys, i, gap, n_cand=50)>"
+  },
+  "place.scan_context": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, nr=20, ns=60, lmax=80.0, z_offset=0.0)>"
+  },
+  "place.shift_to_yaw": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (n, ns=60)>"
+  },
+  "place.similarity_matrix": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (V)>"
+  },
+  "place.temporal_detector": {
+   "chapters": [
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (S, gap, alpha, k=3, island_gap=3, min_prev=0.01)>"
+  },
+  "pose.R_to_quat": {
+   "chapters": [
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "pose.R_to_rotvec": {
+   "chapters": [
+    "03",
+    "07",
+    "18",
+    "22",
+    "24",
+    "28"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "pose.euler_zyx_to_R": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (yaw, pitch, roll)>"
+  },
+  "pose.inv_T": {
+   "chapters": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "05",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "15",
+    "16",
+    "17",
+    "20",
+    "21",
+    "22",
+    "26",
+    "28",
+    "29",
+    "32",
+    "34",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T)>"
+  },
+  "pose.make_T": {
+   "chapters": [
+    "02",
+    "08",
+    "09",
+    "10",
+    "15",
+    "16",
+    "24",
+    "26",
+    "28",
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R, t)>"
+  },
+  "pose.project_to_SO3": {
+   "chapters": [
+    "21",
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "pose.quat_to_R": {
+   "chapters": [
+    "01",
+    "31",
+    "33",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (q)>"
+  },
+  "pose.rotation_angle": {
+   "chapters": [
+    "02",
+    "09",
+    "10",
+    "11",
+    "12",
+    "15",
+    "16",
+    "22",
+    "28",
+    "29",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "pose.rotvec_to_R": {
+   "chapters": [
+    "00",
+    "02",
+    "04",
+    "07",
+    "16",
+    "26",
+    "28",
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "pose.transform": {
+   "chapters": [
+    "01",
+    "07",
+    "08",
+    "09",
+    "24",
+    "26",
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T, p)>"
+  },
+  "preint.GTSAM_PERM15": {
+   "chapters": [
+    "19"
+   ],
+   "digest": "9fe2b9a5abc02b20831cba7e513ee09f83c1efcddb864f09a80ce9f7ea020da1",
+   "dtype": "float64",
+   "kind": "ndarray",
+   "shape": [
+    15,
+    15
+   ]
+  },
+  "preint.GTSAM_PERM9": {
+   "chapters": [
+    "19"
+   ],
+   "digest": "1efaaddf8d382491fff2a3352d13c73982690c8ced1eaa505e48ee2a02d2cb8d",
+   "dtype": "float64",
+   "kind": "ndarray",
+   "shape": [
+    9,
+    9
+   ]
+  },
+  "preint.Preint": {
+   "chapters": [
+    "19"
+   ],
+   "kind": "class",
+   "signature": "<Signature (dR: numpy.ndarray, dv: numpy.ndarray, dp: numpy.ndarray, dt: float, bg: numpy.ndarray, ba: numpy.ndarray, dR_dbg: numpy.ndarray, dv_dbg: numpy.ndarray, dv_dba: numpy.ndarray, dp_dbg: numpy.ndarray, dp_dba: numpy.ndarray, cov: numpy.ndarray)>"
+  },
+  "preint.correct": {
+   "chapters": [
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (pim, bg, ba)>"
+  },
+  "preint.predict": {
+   "chapters": [
+    "19"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Ri, vi, pi, pim, bg, ba, g=9.81)>"
+  },
+  "preint.preintegrate": {
+   "chapters": [
+    "19",
+    "20",
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (gyro, acc, dt, bg, ba, noise=None, walk=None)>"
+  },
+  "preint.residual": {
+   "chapters": [
+    "19",
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Ri, vi, pi, Rj, vj, pj, pim, bg, ba, g=9.81)>"
+  },
+  "profile.KeyframeQueue": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "class",
+   "signature": "<Signature (max_queue=3)>"
+  },
+  "profile.Profiler": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "class",
+   "signature": "<Signature (clock=<built-in function perf_counter>)>"
+  },
+  "profile.STAGES": {
+   "chapters": [
+    "17"
+   ],
+   "digest": "465b508c8ee275445e7f23f40d2eec950616bdd8b2dcf90ea8ec17b8ee797adc",
+   "kind": "tuple"
+  },
+  "profile.TwoThreadModel": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "class",
+   "signature": "<Signature (*a, period=0.1, max_queue=3, slow=1.0, clock=<built-in function perf_counter>, **k)>"
+  },
+  "profile.busy": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seconds, clock=<built-in function perf_counter>)>"
+  },
+  "profile.clock_step": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (clock=<built-in function perf_counter>, n=200000)>"
+  },
+  "profile.fit_power": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x, y)>"
+  },
+  "profile.instrument": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prof, slam_cls=<class 'slamkit.system.KeyframeSLAM'>)>"
+  },
+  "profile.run_realtime": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (slam, load, n, stamps, depth=1, policy='drop_oldest', prof=None, speed=1.0)>"
+  },
+  "profile.seq_gaps": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq)>"
+  },
+  "profile.simulate_queue": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (arrive, service, depth=None, policy='drop_oldest')>"
+  },
+  "profile.timer_overhead": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (clock=<built-in function perf_counter>, n=100000)>"
+  },
+  "registration.Cloud": {
+   "chapters": [
+    "15",
+    "24",
+    "25"
+   ],
+   "kind": "class",
+   "signature": "<Signature (P, k=20, eps=0.001)>"
+  },
+  "registration.METHODS": {
+   "chapters": [
+    "24"
+   ],
+   "digest": "d76175cf1767bdde7a15b3a1550fbdd15d71c9d5f7b1aec5b1c3fcf5438ed88c",
+   "kind": "tuple"
+  },
+  "registration.NDTMap": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "class",
+   "signature": "<Signature (P, cell=2.0, min_pts=6, floor=0.01)>"
+  },
+  "registration.apply_update": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (xi, T)>"
+  },
+  "registration.associate": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, tree, max_dist)>"
+  },
+  "registration.deskew": {
+   "chapters": [
+    "24",
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, s, v, w, alpha=1.0, s_ref=0.5, period=0.1)>"
+  },
+  "registration.kitti_velo_relative": {
+   "chapters": [
+    "24",
+    "25",
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_cam, Tr, i, j)>"
+  },
+  "registration.ndt_score": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, ndt, k=3)>"
+  },
+  "registration.point_to_plane_hessian": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (src, tgt, T, max_dist=2.0)>"
+  },
+  "registration.point_to_plane_step": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, Q, N)>"
+  },
+  "registration.pose_error": {
+   "chapters": [
+    "15",
+    "24",
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_est, T_ref)>"
+  },
+  "registration.register": {
+   "chapters": [
+    "15",
+    "24",
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (src, tgt, T0=None, method='point_to_plane', max_dist=2.0, max_iter=60, tol=1e-06, history=None)>"
+  },
+  "registration.rotvec_to_R": {
+   "chapters": [
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w)>"
+  },
+  "registration.sweep_fraction": {
+   "chapters": [
+    "24",
+    "26"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, seam_deg=180.0, ccw=True)>"
+  },
+  "registration.translation_information": {
+   "chapters": [
+    "24"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (H)>"
+  },
+  "registration.voxel_downsample": {
+   "chapters": [
+    "15",
+    "24",
+    "25"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, size)>"
+  },
+  "repro.read_orbslam3_euroc": {
+   "chapters": [
+    "10",
+    "16",
+    "20",
+    "31",
+    "35",
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path)>"
+  },
+  "repro.score": {
+   "chapters": [
+    "10",
+    "16",
+    "20",
+    "21",
+    "31",
+    "32",
+    "35",
+    "36"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t_gt, T_gt, t_est, T_est, mode='se3', max_dt=0.01, offset=0.0)>"
+  },
+  "repro.verdict": {
+   "chapters": [
+    "31",
+    "35"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (paper, runs, factor=1.5)>"
+  },
+  "robust.Switchable": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "class",
+   "signature": "<Signature (prob, loop, phi=1.0)>"
+  },
+  "robust.chi2": {
+   "chapters": [
+    "14",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, X)>"
+  },
+  "robust.dcs": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (phi)>"
+  },
+  "robust.dcs_scale": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (chi2, phi)>"
+  },
+  "robust.gnc": {
+   "chapters": [
+    "14",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (prob, X0, loop, c2, loss='tls', warm=True, mu_step=1.4, max_outer=100, rel_cost_tol=1e-05, weights_tol=0.0001, keep=False, **solve_kw)>"
+  },
+  "robust.gnc_weights": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (r2, mu, c2, loss)>"
+  },
+  "robust.inject": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, Xref, n_out, policy, rng, info_pool, group=20, min_gap=50)>"
+  },
+  "robust.max_clique": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A)>"
+  },
+  "robust.odometry_prefix": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, X0, odo_cov)>"
+  },
+  "robust.on_loops": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (kernel, loop)>"
+  },
+  "robust.pcm": {
+   "chapters": [
+    "14",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (G, X0, odo_cov, loops, alpha=0.99, S=None)>"
+  },
+  "robust.precision_recall": {
+   "chapters": [
+    "14"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (rejected, is_out)>"
+  },
+  "semantic.CLASSES": {
+   "chapters": [
+    "30"
+   ],
+   "digest": "4ea7c231e99730a54ac3e9e5a7eb7c0ce5a8c3c214bab5db8b05ffec6353d804",
+   "kind": "list"
+  },
+  "semantic.K": {
+   "chapters": [
+    "30"
+   ],
+   "digest": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+   "kind": "int"
+  },
+  "semantic.SK_IDS": {
+   "chapters": [
+    "30"
+   ],
+   "digest": "cb7572466169a6fbe7dcbae623efdd88bd6a297a1cd985dfc207ea076e87bfa8",
+   "kind": "list"
+  },
+  "semantic.SK_TO_COURSE": {
+   "chapters": [
+    "30"
+   ],
+   "digest": "13fc7beaa08861ef30dc61c767e80cf893e6fdac061633c8474198a6b783944c",
+   "dtype": "int64",
+   "kind": "ndarray",
+   "shape": [
+    260
+   ]
+  },
+  "semantic.Segmenter": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "class",
+   "signature": "<Signature (device=None)>"
+  },
+  "semantic.class_accuracy": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (C)>"
+  },
+  "semantic.class_iou": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (C)>"
+  },
+  "semantic.components": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (keys)>"
+  },
+  "semantic.confusion": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (true, pred, k=5)>"
+  },
+  "semantic.fetch_semantickitti": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq, dest, url='http://www.semantic-kitti.org/assets/data_odometry_labels.zip')>"
+  },
+  "semantic.fuse_counts": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (vox, labels, n_vox, k=5)>"
+  },
+  "semantic.fuse_logprob": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (vox, logp, n_vox)>"
+  },
+  "semantic.project": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, T_cam_velo, X, w, h, z_min=1.0)>"
+  },
+  "semantic.read_labels": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (path, n_points)>"
+  },
+  "semantic.scene_graph": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (obj_keys, v, traj, place_spacing=10.0, link_radius=15.0, min_voxels=10)>"
+  },
+  "semantic.symmetric_posterior": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (counts, a)>"
+  },
+  "semantic.view_rank": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (vox, frame)>"
+  },
+  "semantic.voxel_oracle": {
+   "chapters": [
+    "30"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (vox, true, n_vox, k=5)>"
+  },
+  "spline.GRAVITY": {
+   "chapters": [
+    "22"
+   ],
+   "digest": "5e496ae9693a449b119c2a646931a3b256975cef0448c4de986571da0ae1a03b",
+   "kind": "float"
+  },
+  "spline.blending_matrix": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (k=4)>"
+  },
+  "spline.cumulative_matrix": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (k=4)>"
+  },
+  "spline.fit": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t, T, dt, k=4)>"
+  },
+  "spline.fit_so3": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t, Rm, dt, k=4, iters=10, tol=1e-07, h=1e-06)>"
+  },
+  "spline.lambdas": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u, k=4)>"
+  },
+  "spline.log_so3_batch": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R)>"
+  },
+  "spline.predict_imu": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (s, t, g=9.81)>"
+  },
+  "spline.r3_eval": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (P, t0, dt, t, k=4)>"
+  },
+  "spline.so3_eval": {
+   "chapters": [
+    "22"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R, t0, dt, t, k=4)>"
+  },
+  "system.KeyframeSLAM": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "class",
+   "signature": "<Signature (K, b, voc, cfg=Settings(window=10, iters=5, rule=('ratio', 0.7), n=2000, n_local=30, loops=True, cull=True, reloc=True, theta=100, theta_conn=15, theta_score=30, n_cand=3, min_inliers=50, n_consistent=3, cooldown=10, eg_iters=20, th_depth=35.0, cull_ratio=0.9, cull_obs=3, found_ratio=0.25, sweep=()), max_depth=None, row_offset=None, log=None)>"
+  },
+  "system.Settings": {
+   "chapters": [
+    "16",
+    "17"
+   ],
+   "kind": "class",
+   "signature": "<Signature (window: int = 10, iters: int = 5, rule: tuple = ('ratio', 0.7), n: int = 2000, n_local: int = 30, loops: bool = True, cull: bool = True, reloc: bool = True, theta: float = 100, theta_conn: int = 15, theta_score: int = 30, n_cand: int = 3, min_inliers: int = 50, n_consistent: int = 3, cooldown: int = 10, eg_iters: int = 20, th_depth: float = 35.0, cull_ratio: float = 0.9, cull_obs: int = 3, found_ratio: float = 0.25, sweep: tuple = ())>"
+  },
+  "system.Sim3Graph": {
+   "chapters": [
+    "16"
+   ],
+   "kind": "class",
+   "signature": "<Signature (n, factors, fixed=())>"
+  },
+  "system.correct_loop": {
+   "chapters": [
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, iters=20)>"
+  },
+  "system.covisibility": {
+   "chapters": [
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (kf, pt, n_kf, n_pts)>"
+  },
+  "system.cull_points": {
+   "chapters": [
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (first_kf, n_kf_now, n_obs, found, visible, found_ratio=0.25)>"
+  },
+  "system.pose_graph": {
+   "chapters": [
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X0, edges, fixed, iters=20)>"
+  },
+  "system.redundant_keyframe": {
+   "chapters": [
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (levels_kf, close, levels_others, cull_ratio=0.9, cull_obs=3)>"
+  },
+  "system.run": {
+   "chapters": [
+    "16"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, K, b, voc, cfg=Settings(window=10, iters=5, rule=('ratio', 0.7), n=2000, n_local=30, loops=True, cull=True, reloc=True, theta=100, theta_conn=15, theta_score=30, n_cand=3, min_inliers=50, n_consistent=3, cooldown=10, eg_iters=20, th_depth=35.0, cull_ratio=0.9, cull_obs=3, found_ratio=0.25, sweep=()), log=None, max_depth=None, row_offset=None, snap_every=0)>"
+  },
+  "twoview.depth_sigma": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (z, b_perp, f, sigma_px)>"
+  },
+  "twoview.derotated_parallax": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R, x1, x2, K)>"
+  },
+  "twoview.design_matrix": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x1, x2)>"
+  },
+  "twoview.eight_point": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x1, x2, normalise=True, essential=False)>"
+  },
+  "twoview.hartley_T": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x)>"
+  },
+  "twoview.kappa": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (A)>"
+  },
+  "twoview.orb_scores": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (H, F, u1, u2, sigma=1.0)>"
+  },
+  "twoview.pnp_gauss_newton": {
+   "chapters": [
+    "09",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T0, X, u, K, iters=20)>"
+  },
+  "twoview.ransac_essential": {
+   "chapters": [
+    "09",
+    "15"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (x1, x2, K, thr=1.0, p=0.999, max_iter=20000, rng=None, normalise=True, score=None)>"
+  },
+  "twoview.ransac_iterations": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (w, s, p=0.99)>"
+  },
+  "twoview.relative_pose": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (E, x1, x2)>"
+  },
+  "twoview.rh_pure_rotation": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sigma_px, sigma=1.0, n=400000, rng=None)>"
+  },
+  "twoview.sampson": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (F, u1, u2)>"
+  },
+  "twoview.tdir_sigma": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (E, x1, x2, K, h=1e-07)>"
+  },
+  "twoview.triangulate_linear": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T12, x1, x2)>"
+  },
+  "twoview.triangulate_midpoint": {
+   "chapters": [
+    "09"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T12, x1, x2)>"
+  },
+  "vio.Cam": {
+   "chapters": [
+    "20",
+    "21",
+    "32"
+   ],
+   "kind": "class",
+   "signature": "<Signature (K: numpy.ndarray, b: float, T_BC: numpy.ndarray, sigma: float = 1.0)>"
+  },
+  "vio.GW": {
+   "chapters": [
+    "20"
+   ],
+   "digest": "ae1e8d988bda31f91f37b3360818f46f5216924d49e011e065e323fe23f3bf2e",
+   "dtype": "float64",
+   "kind": "ndarray",
+   "shape": [
+    3
+   ]
+  },
+  "vio.Noise": {
+   "chapters": [
+    "20",
+    "21",
+    "32",
+    "34"
+   ],
+   "kind": "class",
+   "signature": "<Signature (g: float = 0.00016968, a: float = 0.002, bg: float = 1.9393e-05, ba: float = 0.003)>"
+  },
+  "vio.State": {
+   "chapters": [
+    "20",
+    "21",
+    "32"
+   ],
+   "kind": "class",
+   "signature": "<Signature (R: numpy.ndarray, p: numpy.ndarray, v: numpy.ndarray, bg: numpy.ndarray, ba: numpy.ndarray)>"
+  },
+  "vio.Window": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "class",
+   "signature": "<Signature (cam, noise=Noise(g=0.00016968, a=0.002, bg=1.9393e-05, ba=0.003), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0)>"
+  },
+  "vio.align": {
+   "chapters": [
+    "20",
+    "32",
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R_B, pc, pims, t_BC, g=None, s=None, refine=True, iters=4)>"
+  },
+  "vio.default_cam": {
+   "chapters": [
+    "21"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sigma=1.0)>"
+  },
+  "vio.exercise_feature": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (d)>"
+  },
+  "vio.exercise_pims": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (d)>"
+  },
+  "vio.gravity_rotation": {
+   "chapters": [
+    "20",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (g)>"
+  },
+  "vio.gyro_bias": {
+   "chapters": [
+    "20",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R_B, pims)>"
+  },
+  "vio.imu_between": {
+   "chapters": [
+    "20",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (t_imu, gyro, acc, t0, t1, bg, ba, noise, dt=None)>"
+  },
+  "vio.klt_tracks": {
+   "chapters": [
+    "20",
+    "21",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, log=None)>"
+  },
+  "vio.null_basis": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (R0, p0, v0, feats)>"
+  },
+  "vio.nullspace_project": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Hx, Hf, r)>"
+  },
+  "vio.obs_matrix": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Phis, meas)>"
+  },
+  "vio.run_loose": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (poses, x0, P0, imu, noise=Noise(g=0.00016968, a=0.002, bg=1.9393e-05, ba=0.003), sig_th=0.01, sig_p=0.02)>"
+  },
+  "vio.run_msckf": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, cam, x0, P0, imu, noise=Noise(g=0.00016968, a=0.002, bg=1.9393e-05, ba=0.003), n_clones=10, fej=False, record_until=None)>"
+  },
+  "vio.run_window": {
+   "chapters": [
+    "20",
+    "21",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, cam, x0, imu=None, noise=Noise(g=0.00016968, a=0.002, bg=1.9393e-05, ba=0.003), n_win=10, prior_sig=None, iters=4, log=None)>"
+  },
+  "vio.sim_state": {
+   "chapters": [
+    "20",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sim, k)>"
+  },
+  "vio.simulate": {
+   "chapters": [
+    "20",
+    "32",
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (duration=30.0, kind='figure8', imu_hz=200.0, cam_every=20, n_landmarks=800, noise=Noise(g=0.00016968, a=0.002, bg=1.9393e-05, ba=0.003), sigma_px=1.0, bias=((0.01, -0.02, 0.015), (0.05, -0.04, 0.08)), walk=True, seed=0, max_depth=12.0)>"
+  },
+  "vio.truth_records": {
+   "chapters": [
+    "20"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (sim, meas)>"
+  },
+  "vo.PnP": {
+   "chapters": [
+    "10"
+   ],
+   "kind": "class",
+   "signature": "<Signature (X, u, K, sigma=1.0)>"
+  },
+  "vo.backproject": {
+   "chapters": [
+    "10",
+    "11",
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u, z, K)>"
+  },
+  "vo.euroc_rectify": {
+   "chapters": [
+    "10",
+    "11",
+    "12",
+    "16",
+    "20",
+    "21",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (seq='V2_01_easy')>"
+  },
+  "vo.match": {
+   "chapters": [
+    "10",
+    "11",
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (d1, d2, mask=None, max_dist=64, ratio=0.9)>"
+  },
+  "vo.mono_vo": {
+   "chapters": [
+    "10"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, K, rule=('ratio', 0.7), n=2000, n_local=30, min_flow=0.0, min_parallax_deg=1.0, log=None)>"
+  },
+  "vo.need_keyframe": {
+   "chapters": [
+    "10"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (rule, n_inl, n_ref, since, b_over_z=inf)>"
+  },
+  "vo.orb_features": {
+   "chapters": [
+    "10",
+    "11",
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (img, n=2000, cell=40)>"
+  },
+  "vo.pnp_ransac": {
+   "chapters": [
+    "10",
+    "11",
+    "29"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (X, u, K, thr=2.0, iters=300)>"
+  },
+  "vo.refine_pose": {
+   "chapters": [
+    "10",
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_cw, X, u, K, sigma=1.0, k=2.0, iters=10)>"
+  },
+  "vo.stereo": {
+   "chapters": [
+    "10",
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (ptsL, dL, imL, imR, f, b, n=2000, max_depth=40.0, row_offset=0.0)>"
+  },
+  "vo.stereo_row_offset": {
+   "chapters": [
+    "10",
+    "11",
+    "20",
+    "21",
+    "32"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (imL, imR, n=2000)>"
+  },
+  "vo.stereo_vo": {
+   "chapters": [
+    "10",
+    "11"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (frames, K, b, rule=('ratio', 0.7), n=2000, n_local=30, max_depth=None, row_offset=None, trace=None, log=None)>"
+  },
+  "vo.track": {
+   "chapters": [
+    "17"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (Xw, Dw, pts, desc, oct_, K, shape, T_pred, radius=15.0, thr=2.0)>"
+  },
+  "vo.triangulate_pair": {
+   "chapters": [
+    "10"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (T_w1, T_w2, u1, u2, K, min_parallax_deg=1.0, max_err=2.0)>"
+  },
+  "vo.two_view_init": {
+   "chapters": [
+    "34"
+   ],
+   "kind": "callable",
+   "signature": "<Signature (u1, u2, K, rh_max=0.45)>"
+  }
+ },
+ "reference": "head"
+}

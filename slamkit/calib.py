@@ -30,15 +30,12 @@ def _exp_batch(w):
     return np.eye(3) + A * K + B * (K @ K)
 
 
-def hat_batch(w):
-    w = np.asarray(w, float)
-    K = np.zeros(w.shape[:-1] + (3, 3))
-    K[..., 0, 1], K[..., 0, 2], K[..., 1, 2] = -w[..., 2], w[..., 1], -w[..., 0]
-    K[..., 1, 0], K[..., 2, 0], K[..., 2, 1] = w[..., 2], -w[..., 1], w[..., 0]
-    return K
+# hat is slamkit.core.lie's, bit for bit the same as slamkit 1's (tests/test_surface.py).
+from .core.lie import hat as hat_batch          # noqa: E402,F401
 
 
 def log_batch(R):
+    # slamkit 1's loop over lie.log_so3, kept: core.lie.log_so3 on the stack rounds differently (slamkit/lie.py).
     return np.array([log_so3(r) for r in R])
 
 

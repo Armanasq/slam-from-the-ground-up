@@ -6,15 +6,16 @@ Conventions (chapter 01, slamkit.twoview): poses are T_WC (camera in world) when
 x right, y down, z forward. Pixels (u, v) = (column, row). The map holds world points X (M, 3), their ORB descriptors
 and the keyframe that created them. Nothing here reads ground truth.
 """
+import functools
 import numpy as np
-import cv2
+from ._lazy import module as _lazy_module
+cv2 = _lazy_module("cv2", on_load=lambda m: m.setNumThreads(1))   # optional; loaded at first use, then one thread
 from scipy.spatial import cKDTree
 from . import twoview as tv
 from .features import grid_select, fundamental
 from .opt import solve, huber
 from .pose import inv_T, make_T
 
-cv2.setNumThreads(1)
 
 
 # ---------------------------------------------------------------- features and matching
@@ -35,7 +36,9 @@ def orb_features(img, n=2000, cell=40):
     return np.array([k.pt for k in kp]), d, np.array([k.octave for k in kp])
 
 
-_BF = cv2.BFMatcher(cv2.NORM_HAMMING)
+@functools.cache
+def _bf():
+    return cv2.BFMatcher(cv2.NORM_HAMMING)      # built at first use, so importing vo does not load cv2
 
 
 def match(d1, d2, mask=None, max_dist=64, ratio=0.9):
@@ -44,7 +47,7 @@ def match(d1, d2, mask=None, max_dist=64, ratio=0.9):
     (the closest wins). Returns index arrays (i1, i2)."""
     if len(d1) == 0 or len(d2) == 0:
         return np.zeros(0, int), np.zeros(0, int)
-    out = _BF.knnMatch(d1, d2, k=2, mask=mask) if mask is not None else _BF.knnMatch(d1, d2, k=2)
+    out = _bf().knnMatch(d1, d2, k=2, mask=mask) if mask is not None else _bf().knnMatch(d1, d2, k=2)
     i1, i2, dist = [], [], []
     for m in out:
         if not m or m[0].distance > max_dist or (len(m) > 1 and m[0].distance >= ratio * m[1].distance):
