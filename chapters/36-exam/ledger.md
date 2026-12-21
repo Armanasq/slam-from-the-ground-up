@@ -144,3 +144,65 @@ way); counting it, 283 of 300 (94.3 %) still misses the floor. Difficulty, measu
 time error p50 0.4 s, p95 2.1 s, max 4.0 s (middle 30 %: p95 0.70 s, every draw within 2.2 s); a blind guess passes
 6.7 % (was 17 %). The item is harder than before for a correct method and for a guess. Open: whether the redesigned
 item stands is the owner's call; the tolerance and the redraw stay as registered.
+
+## 2026-12-21: why A1r2's misses sit at 69-75 % of the flight (owner's direction: find the cause, fix it if it is the pilot's)
+
+Practice draws only (seed 30000+, change forced by place and size); no judging draw and no key value was used or
+printed. Script `$SLAM_EXTRA/exam_key/a1r3_cause.py`, logs `a1r3_cause_test.log`, `a1r3_t4.log` to `a1r3_t8.log`
+beside it, grids in `exam_key/work/a1r3_*.npy`. Load average 27 to 120 during the runs, 6 workers, one BLAS thread.
+
+Mechanisms, written before any test: M1 the base estimate's own error makes a high local baseline there; M2 the
+defect's own signal is weak there (little motion after the change); M3 the detector is mis-specified (two independent
+Sim(3), ranked by the whole flight's squared error, rather than a local or a one-model test); M4 a tracking gap or
+reset; M5 a time-base or scoring error.
+
+Smoke (criteria written before running): the change injected into ground truth itself is found by the pilot to the
+pose (0.1 s; the pose at k* lies on both scales) with size error below 1e-6 at 30, 50, 70, 72 and 75 %: PASS (size
+error at most 6e-9). An independent closed-form profile (Umeyama's SSE from cumulative sums) gives the pilot's split
+to the pose: PASS. The run has 855 poses at 0.1 s over 85.4 s: PASS. The first try stopped on a false assumption:
+only poses 10-845 pair with ground truth, because the ground truth starts 1 s after the run and ends 0.9 s before it.
+The script now asserts that. The tests' detectors each passed the same ground-truth smoke before use.
+
+Tests, one factor each:
+- M4, M5: no keyframe gap (0.100 s steps throughout), no ground-truth gap over 20 ms, and 150 KLT tracks (the cap)
+  everywhere in 15-85 %. At 70 % the pilot's epoch is off by 1.1 ms. All rejected.
+- M3, criterion: a local test (the two fits held fixed, each pose charged to the fit that explains it, iterated)
+  returns the pilot's split on all 846 grid points (141 places x 6 sizes). Rejected.
+- M3, model: one Sim(3) with a continuous rescaling from the split (the generating model). It passes 76.4 % in
+  69-75 %, the same as the pilot's 76.4 %, and does worse elsewhere (span 87.5 % against 96.1 %). Rejected.
+- M1, as a scale: the base estimate's own scale in 3 s windows changes by at most 2.5 % (|log ratio| <= 0.025)
+  over 60-80 %, against drawn changes of 0.14 to 0.26. No competing change exists in the base. Rejected as stated.
+- M2: ground-truth speed is 0.42 m/s (median) at 69-75 %, against 0.9 to 1.4 m/s elsewhere. There are two near-hovers,
+  at 66.5-68.5 % and 71.5-74.5 %, where the drone moves 0.13 m in the 2 s after 72 %. With the change applied to
+  ground truth (no estimator error), moving the split 2 s later from 72 % raises the split SSE by only 0.06 % of the
+  no-split SSE; at 30 % the rise is 5 to 15 %. The trough is flat across the pause (figure `a1r3_cause.png`, dotted).
+- Decisive, an oracle given everything but the time (the base's alignment to ground truth and the true size): it
+  finds the time within 2.0 s on 80.6 % of grid points in 69-75 % (p95 2.7 s, max 3.6 s), against the pilot's 76.4 %.
+  Over 15-85 % the oracle reaches 97.1 % and the pilot 96.1 %.
+
+Cause: M2 together with the estimator's own centimetre-level error (6.0 cm median residual there). A scale change
+moves poses only by |rho - 1| times their distance from where it happened. In a near-hover that distance stays at
+centimetres for seconds, so every split in the pause predicts nearly the same estimate, and the estimator's own error
+picks among them. The local signal-to-baseline ratio over the 2 s on either side is not below 1 (min 2.5, median 6;
+`a1r3_t5.log`). Even so, with the nuisance parameters fitted, or given exactly as for the oracle, it is not enough
+to hold the time to 2 s. The pilot is within 4 points of the oracle in the stretch and over the span. This is a limit
+of the task on this flight, not a defect of the pilot. Nothing was fixed, and A1r3 was not registered or run.
+A1r2's FAIL stands, and the tolerance, the span and the redraw stay as registered.
+
+Answerability, which settles it: with the pilot at 96.1 % (grid) or 96.2 % (A1r2's 600 draws pooled), 300 judging
+draws reach the 95 % floor with probability 0.87 to 0.89. A1r2's 94.0 % sits in the remaining 11 to 13 %. That
+matches the ledger's own pre-judging figure of "about three times in four", read with the larger diagnosis map.
+
+Residual risk: the oracle is least squares, the optimum for white noise. A detector that knew the covariance of this
+run's own error could do somewhat better. No reader has that covariance, and the run is a single realisation, so it
+cannot be estimated from the exam data.
+
+Changed: `validate.py` reports these numbers as values (a1r3_*; no check added or changed). `index.qmd` gains the
+section "Why nobody can find the change between 69 and 75 %" and its figure. The pilot (`solutions/task1.py`) is
+unchanged. The detectors tested live only in `a1r3_cause.py`. Proposed wording for the task statement is in the
+report to the owner and has not been applied.
+
+Verification: the full `validate.py` (2026-12-21 15:30-15:36, load 97 at start and 17 at end) gives the same verdicts as
+before: A1, A1r and A1r2 FAIL, everything else PASS. results.json carries the a1r3_* values the text cites. These
+values matched the logs in an isolated smoke run before that (pilot 76, one-model 76, oracle 81 % in 69-75 %;
+p_floor 87 %).

@@ -202,6 +202,40 @@ call (ledger.md). The task 1 estimate in
 `exam-data/` was drawn again on that date; the earlier draw stays in the key, so it can still be checked against its
 digest.
 
+### Why nobody can find the change between 69 and 75 % {#sec-exam-task1-limit}
+
+The obvious suspicion was the pilot. It ranks every split by the squared error of the whole flight. A sound change
+detector should judge a split against the noise near it, not against the whole flight's. That suspicion was tested
+on practice draws (never the judging draws), with the change forced to every half percent of the span at six sizes,
+and it was wrong. Two other detectors were run on the same draws. The first held the two fits fixed and charged each
+pose to the fit that explains it, which is a local test. It chose the same split as the pilot every time. The second
+fitted the change itself: one Sim(3), with the estimate rescaled from the split on. In the hard stretch it passed
+{{< var ch36.a1r3_onemodel_hard_pct >}} %, the same as the pilot's {{< var ch36.a1r3_pilot_hard_pct >}} %. Then came an
+oracle. It was given everything except the time: the estimate's alignment to the ground truth and the true size of
+the change. It still found the time within the tolerance on only {{< var ch36.a1r3_oracle_hard_pct >}} % of places
+there, with a 95th percentile of {{< var ch36.a1r3_oracle_hard_p95 >}} s.
+
+The cause is the flight, not the detector. A change of scale multiplies the distance from where it happened. If the
+drone hardly moves after the change, there is nothing for the change to multiply. Between 69 and 75 % of V1_02 the
+drone slows almost to a hover, at {{< var ch36.a1r3_speed_hard >}} m/s, against {{< var ch36.a1r3_speed_rest >}} m/s
+in the rest of the span. A change anywhere in that pause predicts nearly the same estimate. The dotted curves in
+@fig-exam-task1-limit show this without any estimator error: the defect alone gives a flat-bottomed trough several
+seconds wide. Add the estimator's own errors, a few centimetres, and the minimum lands anywhere in the trough.
+No threshold, window or normalisation can recover what the data do not hold.
+
+The lesson carries beyond this exam. Before asking a detector to time an event, ask what the event changes and
+whether the data move in the direction it changes. A scale change needs translation, a heading drift needs time and
+a time offset needs rotation. Where the excitation is missing, the right answer is an interval, not a sharper detector.
+Over the whole span the oracle passes {{< var ch36.a1r3_oracle_span_pct >}} % and the pilot
+{{< var ch36.a1r3_pilot_span_pct >}} %. With the pilot at that rate, 300 judging draws reach the 95 % floor with
+probability {{< var ch36.a1r3_p_floor_pct >}} %, and A1r2 landed in the other part.
+
+![The hidden-time item between 55 and 85 % of the flight, practice draws only. Top: the split scan's error against
+the split for a change at 60, 70 and 74 % of the flight. The solid curves come from the pilot's estimate, the dotted
+ones from the same change applied to ground truth, so with no estimator error. Black is the estimate with no change.
+Middle: ground-truth speed. Bottom: the worst time error of six change sizes, for the pilot and for an oracle given
+everything but the time. Grey: 69 to 75 %, where A1r2's misses fell.](figures/a1r3_cause.png){#fig-exam-task1-limit}
+
 Two of these deserve a second look. Task 3's bound is not a property of the flight: it is chapter 20's rule M3, fixed
 before chapter 20's first run, applied to five runs of ORB-SLAM3 v1.0 stereo-inertial on V1_02_medium
 ({{< var ch36.orb_runs_mm >}} mm, median {{< var ch36.orb_median_mm >}} mm). The reference floor, the Vicon lever arm

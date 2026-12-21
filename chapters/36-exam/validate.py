@@ -90,6 +90,7 @@ from scipy.sparse import csr_matrix                                   # noqa: E4
 from scipy.stats import binom                                         # noqa: E402
 from _common import C, REF, SMOKE, Results, plt                       # noqa: E402
 from slamkit import datasets, exam, graph, opt, repro                 # noqa: E402
+from slamkit import eval as slamkit_eval                               # noqa: E402
 
 import make_exam                                                      # noqa: E402  (key folder: draw_task1, PILOT)
 import task1 as sol1                                                  # noqa: E402
@@ -230,6 +231,22 @@ R["a1r2_blind_old_pct"] = f"{100 * 2 * TOL['task1']['hidden_time_s_2026_12_20'] 
 R["a1r2_time_p50"], R["a1r2_time_p95"] = f"{np.median(er_j[:, 3]):.1f}", f"{p95_j[3]:.1f}"
 R["a1r2_time_max"], R["a1r2_size_p95"] = f"{er_j[:, 3].max():.1f}", f"{100 * p95_j[4]:.1f}"
 R["a1r2_guess_med"] = f"{wmed_j[3]:.1f}"
+# Why A1r2 failed (values only, no check): $SLAM_EXTRA/exam_key/a1r3_cause.py on practice seed 30005, change forced to
+# every 0.5 % of 15-85 % of the flight x 6 sizes; the pilot, a one-model detector, and an oracle given all but t*
+G6 = np.load(KEYDIR / "work" / "a1r3_t6_grid.npy"); G4 = np.load(KEYDIR / "work" / "a1r3_t4_grid.npy")
+Or = np.load(KEYDIR / "work" / "a1r3_t8_oracle.npy")
+hard = (G6[:, 0] >= 0.69 - 1e-9) & (G6[:, 0] < 0.75 - 1e-9)
+R["a1r3_pilot_hard_pct"] = f"{100 * np.mean((G6[hard, 2] <= tt) & (G6[hard, 3] <= size_tol)):.0f}"
+R["a1r3_onemodel_hard_pct"] = f"{100 * np.mean((G4[hard, 4] <= tt) & (G4[hard, 5] <= size_tol)):.0f}"
+R["a1r3_oracle_hard_pct"], R["a1r3_oracle_hard_p95"] = f"{100 * np.mean(Or[hard] <= tt):.0f}", f"{np.percentile(Or[hard], 95):.1f}"
+R["a1r3_oracle_span_pct"] = f"{100 * np.mean(Or <= tt):.0f}"
+R["a1r3_pilot_span_pct"] = f"{100 * np.mean((G6[:, 2] <= tt) & (G6[:, 3] <= size_tol)):.0f}"
+R["a1r3_p_floor_pct"] = f"{100 * binom.sf(int(np.ceil(0.95 * 300)) - 1, 300, np.mean((G6[:, 2] <= tt) & (G6[:, 3] <= size_tol))):.0f}"
+_ig, _ie = slamkit_eval.associate(tg, full["t"], 0.01)
+_v = np.linalg.norm(np.gradient(Tg[_ig, :3, 3], 0.1, axis=0), axis=1)
+_f = (full["t"][_ie] - full["t"][0]) / (full["t"][-1] - full["t"][0])
+R["a1r3_speed_hard"] = f"{np.median(_v[(_f >= 0.69) & (_f < 0.75)]):.1f}"
+R["a1r3_speed_rest"] = f"{np.median(_v[((_f >= 0.15) & (_f < 0.69)) | ((_f >= 0.75) & (_f < 0.85))]):.1f}"
 for k, p, w in zip(names1, p95_j, wmed_j):                                     # the tolerance table: judging draws
     R[f"t1_{k}_p95"], R[f"t1_{k}_wrong"] = f"{p:.2g}", f"{w:.2g}"
 R["t1_mid_guess_pass_pct"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s_2026_12_19']):.0f}"
