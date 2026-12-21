@@ -8,8 +8,10 @@
   "scale_rel_reason": "the Sim(3) scale moves by at most 4.8e-5 when the epoch moves by the 10 ms allowed or the pairing window changes from 5 to 20 ms (20 practice draws)",
   "ate_rel": 0.02,
   "ate_rel_reason": "the ATE moves by at most 0.44 % under the same epoch and pairing changes",
-  "hidden_time_s": 2.2,
-  "hidden_time_s_reason": "changed 2026-12-20 after the owner's ruling of that date (A1 retired; the earlier value 3 s, rounded up from 2.1 s, lay outside the rule's window): 3 x the 95th percentile (0.72 s) of the pilot method's error on 20 fresh practice draws (seeds 10100 to 10119) is 2.16 s; one significant digit (3 s) exceeds a third of the median error of a middle-of-flight guess (2.58 s), so it is rounded up to two digits: 2.2 s",
+  "hidden_time_s": 2.0,
+  "hidden_time_s_reason": "changed 2026-12-21 after the owner's direction of that date (A1r2): the hidden time is now drawn uniformly over 15-85 % of the flight (make_exam.SPAN), and the 3 x / 3 x rule is replaced for it by the rates it stood for: the smallest multiple of the 0.1 s pose interval at which the pilot passes the time and size rows on at least 98 % of 300 fresh draws (seeds 10300-10599; 98.3 % at 2.0 s, 97.3 % at 1.9 s); A1r2 judges it on 300 others (pilot >= 95 %, blind middle guess <= 10 %: 2 x 2.0 / 59.8 s = 6.7 %)",
+  "hidden_time_s_2026_12_20": 2.2,
+  "hidden_time_s_2026_12_20_reason": "changed 2026-12-20 after the owner's ruling of that date (A1 retired; the earlier value 3 s, rounded up from 2.1 s, lay outside the rule's window): 3 x the 95th percentile (0.72 s) of the pilot method's error on 20 fresh practice draws (seeds 10100 to 10119) is 2.16 s; one significant digit (3 s) exceeds a third of the median error of a middle-of-flight guess (2.58 s), so it is rounded up to two digits: 2.2 s; retired 2026-12-21 with the draw it was derived on (A1r judges this value)",
   "hidden_time_s_2026_12_19": 3.0,
   "hidden_time_s_2026_12_19_reason": "the pilot's method (kept with the key) found the time within 0.7 s (95th percentile) on 20 practice draws; the estimator's own errors limit it; retired 2026-12-20 (A1 evaluates this value, A1r the current one)",
   "hidden_size_rel": 0.03,
@@ -42,5 +44,5 @@
   "need": 4,
   "need_reason": "four rubric items (assumptions, data, claimed number with page, one failure condition), each 0 or 1, graded by a person against the key; a pass needs all four, because each is a separate step of reading a paper"
  },
- "changed": "2026-12-20: task1.hidden_time_s 3.0 -> 2.2 s after the owner's ruling (chapter text, ledger.md); nothing else changed"
+ "changed": "2026-12-20: task1.hidden_time_s 3.0 -> 2.2 s after the owner's ruling (chapter text, ledger.md); nothing else changed; 2026-12-21: task1.hidden_time_s 2.2 -> 2.0 s with the hidden time redrawn over 15-85 % of the flight (A1r2, ledger.md); nothing else changed"
 }

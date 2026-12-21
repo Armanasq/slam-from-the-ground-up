@@ -154,7 +154,7 @@ two.
 | 1 | epoch | 10 ms | floor: an offset scan at 10 ms pairing resolves about 10 ms (chapter 02, S4) | {{< var ch36.t1_epoch_s_p95 >}} s | {{< var ch36.t1_epoch_s_wrong >}} s |
 | 1 | Sim(3) scale | 0.02 % | its change for 10 ms of epoch or a 5 to 20 ms pairing window | {{< var ch36.t1_scale_rel_p95 >}} | {{< var ch36.t1_scale_rel_wrong >}} |
 | 1 | ATE | 2 % | the same, for the ATE | {{< var ch36.t1_ate_rel_p95 >}} | {{< var ch36.t1_ate_rel_wrong >}} |
-| 1 | hidden time | 2.2 s (3 s until 2026-12-20) | the pilot method's error, limited by the estimator's own errors | {{< var ch36.t1_hidden_time_s_p95 >}} s | {{< var ch36.t1_hidden_time_s_wrong >}} s |
+| 1 | hidden time | 2.0 s (3 s until 2026-12-20, 2.2 s until 2026-12-21) | the pilot passes 98 % of draws; a blind guess {{< var ch36.a1r2_blind_pct >}} % (rates, not 3 x spread: A1r2) | {{< var ch36.t1_hidden_time_s_p95 >}} s | {{< var ch36.t1_hidden_time_s_wrong >}} s |
 | 1 | hidden size | 3 % | the same method | {{< var ch36.t1_hidden_size_rel_p95 >}} | {{< var ch36.t1_hidden_size_rel_wrong >}} |
 | 2 | positions | $2 \times 10^{-5}$ m | two minimisers of @eq-exam-cost | {{< var ch36.t2_pos_spread >}} m | {{< var ch36.t2_pos_log >}} m |
 | 2 | headings | $7 \times 10^{-7}$ rad | the same | {{< var ch36.t2_theta_spread >}} rad | {{< var ch36.t2_theta_gtsam >}} rad |
@@ -164,17 +164,43 @@ two.
 | 4 | runs named | 2 of 3 | guessing passes {{< var ch36.t4_guess_pct >}} % of the time | | |
 | 5 | rubric items | 4 of 4 | each item is a separate step of reading a paper | | |
 
-: Tolerances as written in `tolerances.json` on 2026-12-19; the hidden time changed on 2026-12-20 (A1r). Spread and wrong answer are measured by `validate.py`:
+: Tolerances as written in `tolerances.json` on 2026-12-19; the hidden time changed on 2026-12-20 (A1r) and 2026-12-21 (A1r2). Spread (95th percentile) and wrong answer (median) are measured by `validate.py` on A1r2's 300 judging draws:
 task 1's wrong answer is the naive epoch (the estimate's first pose at the first ground-truth sample), a guess at the
 middle of the flight for the time and "no change" for the size; task 2's is the nearer of GTSAM's own answer and
 the minimum of chapter 13's Lie-log residual; task 3's is the pilot's trajectory with its scale 5 % off.
 {#tbl-exam-tolerances}
 
 ![Each tolerance against the reference's own spread (circles) and a typical wrong answer (crosses), as multiples of
-the tolerance, on the first 20 practice draws. The dotted lines are the rule's limits, a third and three times. The
-hidden time of task 1 is drawn at its current tolerance, 2.2 s, which sits just inside both limits on these draws;
-the first tolerance, 3 s, did not (A1), and on 20 other draws neither does 2.2 s (A1r). Task 3's wrong answer fails
-the bound but is not three times it.](figures/exam-tolerances.png){#fig-exam-tolerances}
+the tolerance, task 1 on A1r2's 300 judging draws. The dotted lines are the rule's limits, a third and three times.
+Task 1's hidden time no longer obeys them and is judged by rates instead (A1r2, @sec-exam-task1-change): its 95th
+percentile spread is close to the tolerance because a few places in the flight cost the pilot 2 to 4 s. Task 3's
+wrong answer fails the bound but is not three times it.](figures/exam-tolerances.png){#fig-exam-tolerances}
+
+### Task 1's hidden time, changed on 21 December 2026 {#sec-exam-task1-change}
+
+For an examiner who saw the earlier version: the task's statement and its answer file are unchanged; the estimate
+and the hidden time's tolerance are not. The course owner asked for the item to be redesigned if it was invalid, and
+it was. The generator put the change in the middle 30 % of the flight, so a reader who guessed the middle without
+looking was off by a median of only 6.4 s, and the rule needs that to be nine times the pilot's 95th-percentile
+error, 0.70 s. The window between the two limits was 0.03 s wide on average: more draws would only have pinned it to
+that. Spreading the change over the flight does not rescue the rule. The pilot's error depends on where the change
+sits, and at two places, near 22 % and between 69 and 76 % of the flight, the estimate's own scale wanders and the
+pilot is off by 2 to 4 s. Its 95th percentile over any wide span is therefore 1.8 to 2 s, too large for the window.
+
+The redesign keeps what the item asks, finding when the estimator's input changed from the estimator's own output,
+and the pilot's method. The change is now drawn anywhere between 15 and 85 % of the flight; outside that the
+pilot's method cannot fix a second scale. The rule's two factors of three stand for "a correct method passes" and
+"a guess fails", and for this row both are now measured directly. The tolerance is the smallest multiple of the
+0.1 s pose interval at which the pilot passes the time and size rows on 98 % of 300 fresh practice draws: 2.0 s
+({{< var ch36.a1r2_der_pct >}} %). On 300 other draws (check A1r2), the pilot passes {{< var ch36.a1r2_pilot_pct >}} %, and
+a blind guess passes {{< var ch36.a1r2_blind_pct >}} % of the time, where it passed {{< var ch36.a1r2_blind_old_pct >}} %
+before. A1r2 therefore fails, by one point: the pilot's 18 misses all sit between 69 and 75 % of the flight, where
+the diagnosis put the hard places, and they are the same with the frame drawn again, so the item is harder than
+before for a correct method (the pilot passed every middle-of-flight draw) and less than half as kind to a guess.
+The 2.0 s tolerance stays, because it was fixed before the judging draws; whether the item stands is the owner's
+call (ledger.md). The task 1 estimate in
+`exam-data/` was drawn again on that date; the earlier draw stays in the key, so it can still be checked against its
+digest.
 
 Two of these deserve a second look. Task 3's bound is not a property of the flight: it is chapter 20's rule M3, fixed
 before chapter 20's first run, applied to five runs of ORB-SLAM3 v1.0 stereo-inertial on V1_02_medium
@@ -331,6 +357,7 @@ pose and runs the rest in full; it takes under a minute, the full run about the 
 | G4 | task 4 grader | the injected labels and their reorderings | 3 of 3; reorderings fail | pass |
 | A1 | task 1 tolerances | 20 practice draws | 3 spread $\le$ tol $\le$ wrong / 3 | fail, retired 2026-12-20 |
 | A1r | the same, hidden time re-derived | 20 fresh draws to derive, 20 others to judge | the same | fail |
+| A1r2 | hidden time drawn over 15 to 85 % of the flight | 300 fresh draws to derive, 300 others to judge; exact count of blind guesses | pilot passes $\ge$ 95 %, blind guess $\le$ 10 % | fail ({{< var ch36.a1r2_pilot_pct >}} %) |
 | A2 | task 2 tolerances | scipy, GTSAM, chapter 13's log residual | the same | pass |
 | A3 | task 3 bound | floor, ORB-SLAM3 runs, a 5 % scale error | floor $\le$ bound / 3; runs pass; error fails | pass |
 | A4 | task 4 pass mark | binomial, 1 in 6 | at most 10 % by guessing | pass |
@@ -361,7 +388,9 @@ middle-of-flight guess was off by a median of 3.85 s instead of 7.75 s, and the
 window closed (A1r). A median of 20 wrong answers drawn from a wide distribution moves by a factor of two from one
 set to the next, so a rule that needs it to within 6 % cannot be met with 20 draws. Resampling the first set had
 already put the chance of passing near 62 %; the second set then showed that the rule's window, not the tolerance
-inside it, is the part that does not hold still.
+inside it, is the part that does not hold still. The diagnosis for the redesign (@sec-exam-task1-change) went one step
+further and asked which of the window's two ends was wrong, before choosing how to fix it: the answer was both, and
+for reasons the number of draws could not touch.
 
 An answer leaks. The first version of the task 1 generator sat in the repository and named what it hid, and so did
 the grader's field names. Read your public files as the person you are hiding something from. The fix was to move
