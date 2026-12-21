@@ -106,3 +106,100 @@ are wall-clock.
   that runs in a second. Spent: one smoke (3 min of compute) and one full run (42 min, 15 jobs); no commits.
   Detectable at: writing F1r, before the smoke
 - Status: F1r open; A3 open
+
+## Review of the interrupted work, 2026-12-21 (owner's direction: F1r at actual revisits)
+
+- Revisits (revisits.py, poses only on 05 to 07, relocaliser range measured on KITTI 00): verification works to
+  d* = 2.5 m and yaw* = 10 deg by its registered criterion (1 m, 3 deg; 0 to 2.5 m: 86 % of 92 queries, 2.5 to 5 m:
+  74 % of 53). That criterion sits below the ground truth's own error at revisits (chapter 25: up to 2.25 m), so d*
+  is conservative; with that tolerance added (post hoc, not used) every bin to 10 m passes and d* would be 15 m.
+  yaw* = 10 deg is set by the sample (2 queries in 10 to 20 deg), not by a failure. Place recognition put a correct
+  frame in the top 3 for 141 of 141 queries, but in a database that excluded the last 100 frames, which
+  relocalise() does not do (rule 3: not like with like; F1r2 records c*'s real rank instead)
+- Gap length L = 15 (lost at 8 of 10 KITTI 00 places with the 9e3ad17 prediction), N = 125 frames. Qualifying
+  revisits: 05 at 1311, 2432, 2581; 06 at 833; 07 at 1054. Five, the number F1r used; if all pass, the 95 % upper
+  bound on the failure rate is 45 %. (A Fisher comparison with F1r's 0 of 4 written here earlier is withdrawn: F1r ran
+  another gap prediction, see the finding below)
+- First F1r2 smoke (07): smoke criteria B, S1 to S3 and W1 passed, but neither 07 gap lost tracking (114 and 46
+  inliers after the gap): the premise of F1r2 (a gap loses tracking) may not hold on 05 to 07. Test (ground truth
+  only, scratch pred_err.py): the constant-velocity prediction's error across the gap does not separate lost from
+  tracked places on KITTI 00 (lost at 0.5 m and 3.3 deg on a straight, tracked at 1.8 m and 13 deg in a turn), so
+  loss cannot be predicted from the poses; it was not used to change L
+- Tracker code (task 4): f1r2.py gives step() every frame index and asserts v_gap = L + 1 after each gap (9e3ad17's
+  path); the smoke's B check shows indices change nothing without a gap (0.0 m). slamkit's working tree has
+  uncommitted edits by others (lie.py, vo.py and more): 07 frames 0 to 139 with 60 to 74 dropped give a trajectory
+  identical to HEAD's slamkit (git archive) to 0.0 m. validate.py's F1 and F1r ran through system.run, which passes
+  no index: their gaps were bridged by the one-frame velocity, the pre-9e3ad17 behaviour. Their results stand as
+  measured for that tracker
+
+## Finding: F1 and F1r ran the gap prediction from before commit 9e3ad17
+
+- validate.py runs every configuration through `system.run`, which calls `step` without a frame index, so a dropped
+  window looks like one frame: the prediction across F1's and F1r's gaps was the plain one-frame motion. Since 9e3ad17
+  `step(k=...)` raises the motion to the frames elapsed. F1 (retired) and F1r (failed) are results for the old
+  prediction and stand as measured; they are not re-scored, and F1r's 0 of 4 is not used as a comparison arm for F1r2.
+  Evidence: `system.run` (slamkit/system.py line 465) passes no `k`. At F1r's gap 579 the same 15 frames dropped, with
+  relocalisation off, lost tracking in F1r (no index) and kept it with 30 inliers in revisits.py's probe (index
+  given; the probe's map holds only the 60 frames before the gap, so this is one place and not a controlled pair)
+- Status: open, for the owner
+
+## Review of 2026-12-21, and the gap length measured
+
+- 07 is excluded from judging: F1r2s's scoring was changed after its smoke. 07 is the derivation and smoke sequence
+- Premise by construction (gapL.py, written before its run; full run PASS, controls: no gap tracked with 175 to 542
+  matches at every place, another sequence's frame < 50 matches with every map). Six places that are not revisits
+  (05: 200, 367, 701, 1706, 2041; 06: 200; 06 has no second place 150 frames apart, so 6, not the 10 written). At
+  L = 15 tracking held at 4 of 6 places with 51 to 96 matches to the pre-gap keyframes: a short gap is bridged or
+  re-found from the recent map, which is correct behaviour and is what happened on 07. At L = 30 every place is lost
+  and the most matches any pre-gap keyframe has is 36 (< 50). L* = 30, so N = 110 + 30 = 140
+- With L = 30 and N = 140: test frames 05 1311, 1401, 1491, 2432, 2581 and 06 833, 923, 1013 (8, in 4 stretches).
+  If all pass, the 95 % upper bound on the failure rate is 31 % (8 trials) or 53 % (4 stretches). Answers whether it
+  relocalises at a revisit, not how often
+- Place recognition: revisits.py's 141 of 141 queried a database without the last 100 frames; relocalise() queries
+  every keyframe. F1r2 records c*'s rank in the real query at every test frame; both are reported
+- Hours: 0.5 for the review and gapL.py (about 10 min of compute)
+
+## F1r2 registered (2026-12-21, after the owner's direction), before its full run
+
+- Design as in f1r2.py's docstring: 05 and 06, L = 30 (gapL.py), 8 test gaps, one known-fail gap per sequence; runs
+  nogap, gaps, noreloc, oracle; statistic the pose of the frame after the gap relative to c* against the ground truth;
+  bound the 95th percentile no-gap floor (latest keyframe at least d* behind, frames at least 2 L from every gap)
+  plus chapter 25's ground-truth error at revisits (2.25 m, 1.68 deg); premise at least 3 gaps lost in noreloc; pass
+  when every lost gap is relocalised within the bound; known-pass (oracle) and known-fail controls in the same run.
+  Its result stands whatever it is. No threshold was changed
+- Smoke (07, registered design): SMOKE PASS (B 0.0 m; S1 c* 2.28 m from t; S2 94 m; S3; S4 asserted; W1 none).
+  F1r2 (smoke) FAIL as reported: 07's 30-frame gap before 1054 was still tracked (error across it 0.10 m), because
+  the car moved 7.7 m across it, against 16 to 33 m at gapL's places. The shadow at 1054: the bag of words ranked c*
+  (frame 0) first and its 3 candidates were all on the earlier pass (frames 0, 10, 20); relocalise() would have
+  verified frame 10's keyframe with 66 inliers, 0.32 m and 0.32 deg from the ground truth. Known-fail 619: c* rank 26,
+  15 matches, rejected at matching. Ground-truth check before the full run (poses only): the 8 test gaps span 13.7
+  to 43.5 m, the two shortest in 67 and 69 deg turns, so loss is expected at all; the premise check stays as written
+
+## F1r2 (full run, 2026-12-21): FAIL, 6 of 8 revisit gaps relocalised; the 2 failures traced
+
+- Run at load about 190 (threads at 1; 8 jobs, the longest 16 min). Bound 2.45 m, 1.94 deg (no-gap 95th percentile
+  0.20 m, 0.26 deg over 2449 frames, plus the ground truth's 2.25 m, 1.68 deg). Premise held: 8 of 8 gaps lost
+  without relocalisation. Relocalised within the bound: 6 of 8 (05 1401, 1491, 2432, 2581; 06 923, 1013), errors
+  0.03 to 0.33 m and 0.06 to 0.35 deg, each against an earlier-pass keyframe, c* ranked 0 or 1 by the bag of words.
+  Not relocalised: 05 1311 and 06 833. Controls: noreloc exceeded the bound at all 8 (2.7 to 114 m); no known-fail
+  gap relocalised (c* rank 460 and 12, 14 and 8 matches); the known-pass oracle failed at the same 2 gaps, so the
+  check fails on its control as well as on the pass condition. S1 to S4 and W1 passed
+- One-factor reading of the 2 failures (diag inside relocalise): place recognition did not miss them: at 06 833 c*
+  (frame 0) ranked first, at 05 1311 a within-range keyframe (555) was among the 3 candidates. Both stopped at
+  matching: 45 and 20 descriptor matches against the 50 needed; PnP never ran. No point was culled (alive = total).
+  The oracle at 05 1311 picked c* by distance alone (frame 546, 2.14 m but 18.5 deg away, outside yaw*): a
+  mis-specified control there; S1 checked distance only. Recorded, not changed
+- Test that found the cause (diag_reloc.py; raw ORB features match 272 at 05 1311/555 and 497 at 06 833/0, so the
+  images agree): the same map matched to frame t with its point descriptors as stored and as they were when each
+  point was made. Failures: 52 -> 107 (05) and 21 -> 96 (06); successes: 137 -> 200 and 149 -> 179. Tracking replaces
+  every matched point's descriptor with the latest observation (system.py `M.D[loc[im]] = desc[ik]`; 100 % of the
+  points of these keyframes were overwritten), so a point keeps the look of the last frame that tracked it, not of
+  the keyframe; returning to a place from the keyframe's viewpoint finds fewer matches. ORB-SLAM keeps the most
+  representative descriptor of all observations instead (MapPoint::ComputeDistinctiveDescriptors). Not fixed:
+  slamkit is not edited here; diag_reloc.py is the failing test for a slamkit issue. Capture check: points made at
+  the last frame equal at creation where any were made (2 of 4 cases; the other 2 made none at that frame)
+- What F1r2 shows: with a real revisit and a gap that removes the recent map, the relocaliser finds the earlier pass
+  and its pose is within 0.33 m; it failed where the stored descriptors had drifted from the place's appearance.
+  F1 and F1r are not compared with it (different gap prediction)
+- Hours: about 2.5 h wall-clock today including two discarded 07 smokes (65 min each at load 100); no commits
+- Status: F1r2 open (FAIL stands); for the owner
