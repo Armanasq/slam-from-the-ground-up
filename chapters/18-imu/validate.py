@@ -47,10 +47,23 @@ ruling and kept in results.json as measured).
      the rotation of one sample, so (d/c) h ~ w_max h; tolerance on every segment |e(h)/e(h/2) - 2| <= 2 w_max h and
      |e(h/2)/e(h/4) - 2| <= w_max h, w_max the segment's largest bias-corrected rate, h = 5 ms (a factor 2 margin on
      the order estimate)
-  B1 was ruled retired as well, but no replacement is registered: the only data not yet looked at are windows in
-     flight, and on every such window whose ground-truth rate is below its noise the bound 3 u (1 + 3 e) is 1.1 to 22
-     times the ground-truth bias norm (answerability computed 2026-12-20 from counts and bounds only), so a check
-     there could not see the bias. B1 stays open until the owner names other data (ledger.md)
+  B1 was ruled retired as well (2026-12-20); no replacement was registered then, because no data held could answer it
+     (on every V2 flight window whose ground-truth rate is below its noise the bound was 1.1 to 22 times the bias).
+Replacement registered 2026-12-21 after the owner's direction of that day (B1 retired by the ruling of 2026-12-20; the
+owner named the data on 2026-12-21; written that day before its first run; B1 stays in results.json as measured).
+  B1r the gyro mean on a still window equals the ground-truth gyro bias. Data: EuRoC V1_01_easy and V1_03_difficult,
+     which no check of this chapter has read. Windows: b1_premise.still_windows, chosen from the raw Vicon poses and
+     the gyro scatter only (the gyro mean minus the bias was not computed): the ground segments tiled into 1 s blocks,
+     merged while the change between the first and last 0.1 s Vicon means stays within 3 x its floor in position and
+     rotation (floor from Vicon second differences: 0.14-0.28 mm, 0.4-3.0 mrad), T >= 1 s, and the bound below
+     <= |b_g| / 3 on every axis so that an uncorrected gyro fails by 3x. The premise run (2026-12-21, ledger.md) gave
+     V1_01 0.0-2.0 s and V1_03 103.5-104.5 s (T_req 0.39 and 0.22 s). Criterion, per window and axis:
+     |mean(w) - mean(b_g ground truth)| <= 3 u (1 + 3 e) + 3 s_th / T + Omega_earth, u = AD(T/9) / 3 from the window's
+     own Allan deviation, e = 1 / sqrt(2 (9 - 1)) = 0.25 the Allan estimate's relative error at 9 clusters, s_th the
+     rotation the Vicon cannot rule out over the window (floor sqrt(2/10)). Not measured: the error of the ground-truth
+     bias itself (an estimator output; if B1r fails it is the first candidate). Tested first on synthetic windows of
+     the same length and per-sample std: bias + white noise must pass, the same signal against a zero bias must fail.
+     --smoke: V1_01 only
 Run: python chapters/18-imu/validate.py [--smoke]     (--smoke: V2_01 only)
 """
 import sys
@@ -224,6 +237,44 @@ R["b1_resid_pct"] = f"{100 * max(np.abs(x).max() for x in res) / np.linalg.norm(
 R["b1_n"] = 3 * len(rows_b1)
 R["b1_over"] = sum(int(np.sum(r[4] > r[5])) for r in rows_b1)
 print("DIAG B1 residual after the ground-truth rotation (mrad/s):", [np.round(1e3 * x, 2).tolist() for x in res])
+
+# ---- B1r (registered 2026-12-21 after the owner's direction; docstring) ----
+from b1_premise import still_windows
+
+
+def b1r_test(w, bg, sth, T):
+    """B1r on one window: per-axis |mean(w) - bg| against 3 u (1 + 3 e) + 3 s_th / T + Omega_earth."""
+    _, adu, _ = imu.allan_deviation(w, FS, m=[max(int(len(w) / 9), 1)])
+    bound = 3 * adu[0] / 3 * (1 + 3 * 0.25) + 3 * sth / T + imu.OMEGA_EARTH
+    return np.abs(w.mean(0) - bg), bound
+
+
+rows_b1r, b1r_self = [], True
+rng_b = np.random.default_rng(181)
+for seq in (["V1_01_easy"] if SMOKE else ["V1_01_easy", "V1_03_difficult"]):
+    ti_, gy_, _ = datasets.euroc_imu(seq)
+    tg_, _, raw_ = datasets.euroc_groundtruth(seq)
+    for wd in [x for x in still_windows(seq, out=lambda *a: None) if x["suitable"]]:
+        k = (ti_ >= wd["w0"]) & (ti_ <= wd["w1"])
+        w = gy_[k]
+        bg = raw_[(tg_ >= wd["w0"]) & (tg_ <= wd["w1"]), 11:14].mean(0)
+        # rule 8: the test on synthetic windows with a known outcome, same length and per-sample std
+        syn = bg + rng_b.normal(0, 1, w.shape) * w.std(0)
+        dp, bp = b1r_test(syn, bg, wd["sth"], wd["T"])
+        df, bf = b1r_test(syn, np.zeros(3), wd["sth"], wd["T"])
+        b1r_self &= bool(np.all(dp <= bp)) and not bool(np.all(df <= bf))
+        diff, bound = b1r_test(w, bg, wd["sth"], wd["T"])
+        rows_b1r.append((seq, wd["t_rel"], diff, bound, np.linalg.norm(bg)))
+b1r_ratio = max((r[2] / r[3]).max() for r in rows_b1r)
+R.check("B1r (registered 2026-12-21 after the owner's direction) gyro mean on still V1 windows equals the ground-truth bias",
+        b1r_self and all(np.all(r[2] <= r[3]) for r in rows_b1r),
+        "; ".join(f"{r[0][:5]} {r[1][0]:.1f}-{r[1][1]:.1f} s: |diff| {', '.join(f'{1e3 * x:.2f}' for x in r[2])} against "
+                  f"{', '.join(f'{1e3 * x:.2f}' for x in r[3])} mrad/s (|b_g| {1e3 * r[4]:.1f})" for r in rows_b1r)
+        + f"; largest diff / bound {b1r_ratio:.2f}; self-test {'PASS' if b1r_self else 'FAIL'}")
+R["b1r_max_ratio"], R["b1r_n"] = f"{b1r_ratio:.2f}", 3 * len(rows_b1r)
+R["b1r_max_diff_mrads"] = f"{1e3 * max(r[2].max() for r in rows_b1r):.2f}"
+R["b1r_bound_min_mrads"] = f"{1e3 * min(r[3].min() for r in rows_b1r):.2f}"
+R["b1r_bound_pct_bias"] = f"{100 * max((r[3] / r[4]).max() for r in rows_b1r):.0f}"
 b2_err = np.array([abs(r[2] - G) for r in rows_b2]); b2_tol = np.array([r[3] for r in rows_b2])
 R.check("B2 accelerometer bias along gravity", np.all(b2_err <= b2_tol),
         f"|f_up - 9.81| {b2_err.min():.4f} to {b2_err.max():.4f} m/s^2 against bounds {b2_tol.min():.4f} to {b2_tol.max():.4f}")

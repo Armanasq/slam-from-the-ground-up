@@ -260,10 +260,16 @@ rise for a 10 ms offset? Write down a range before reading on.
 :::
 
 The clean runs give $\hat d$ = {{< var ch34.p2_clean_ms >}} ms (median; range {{< var ch34.p2_clean_range_ms >}} ms),
-outside the 0.7 to 2.9 ms that P2 predicted from chapter 21's 2.4 ms half-sample lag: that lag was the IMU
-integration's, removed on 20 December 2026, and with it went the offset P2 expected (0.86 ms before the fix). P2 fails
-as registered. A 10 ms offset
-raises it by {{< var ch34.p1_10_ms >}} ms and a 20 ms offset by {{< var ch34.p1_20_ms >}} ms (P1): about half of
+outside the 0.7 to 2.9 ms that P2 predicted from chapter 21's 2.4 ms half-sample lag. That lag belonged to the IMU
+integration, which was fixed on 20 December 2026, and the offset P2 expected went with it. P2 fails as registered, and
+the failure is real, not a blind spot. `p2_cause.py` shows why with a case solvable by hand: integrate a rate ramp
+$\omega(t) = \alpha t$, whose angle is $\alpha T^2/2$. A forward hold, which applies each sample over the interval
+after its stamp, comes out short by $\alpha T\,\Delta t/2$, a lag of exactly $\Delta t/2$ = 2.5 ms at 200 Hz. A hold
+centred on each stamp is exact. With today's integrator P2's own derivation predicts a clean offset of zero, and the
+clean runs are spread far less than 0.7 ms, so the statistic would have seen the predicted offset had it been there.
+The general lesson: a prediction that takes its size from a defect of the pipeline measures that defect, and it dies
+with the fix. P2 is proposed for withdrawal without a replacement, pending the owner (`ledger.md`); a check that the
+clean offset is zero would only repeat chapter 21's C1. A 10 ms offset raises $\hat d$ by {{< var ch34.p1_10_ms >}} ms and a 20 ms offset by {{< var ch34.p1_20_ms >}} ms (P1): about half of
 the injected offset reaches the residual, at both sizes, and on all six segments within a fraction of a millisecond
 (@fig-atlas-timeoffset). On the whole of V2_01 the estimate moves from {{< var ch34.full_offset_ms >}} to
 {{< var ch34.full_offset10_ms >}} ms. So the feature tells offsets apart reliably, but it is not a calibration: a
@@ -527,7 +533,7 @@ a warning. Checks: {{< var ch34.status >}}.
 | H1 | offset from one centred feature | hand calculation | 1e-9 s | pass |
 | H2 | loop chi² against the bound | hand calculation | exact | pass |
 | P1 | offset estimate rise for 10 and 20 ms | the injection, attenuated | 0.3 to 1.2 of $d$ | pass |
-| P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | {{< var ch34.p2_clean_ms >}} ms, fail (the lag it predicts was removed on 2026-12-20) |
+| P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | {{< var ch34.p2_clean_ms >}} ms, fail (the lag it predicts was removed on 2026-12-20; `p2_cause.py`) |
 | P3 | largest keyframe gap | timestamp accounting | $m/0.1$ to $m/0.1 + 1.5$ | pass |
 | P4 | lowest track share | the strip width | $\le 2q + 0.05$ | pass |
 | P5 | false loops above, true loops below the bound | chi² with 6 dof | 5 of 6; at most 5 % | fail |

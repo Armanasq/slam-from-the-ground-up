@@ -8,9 +8,10 @@ description: "IMU preintegration on the manifold, its Jacobians and covariance, 
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch19.status >}}. G2 and G3 fail since the centred hold of 20 December 2026: the course and GTSAM
-treat the end samples of an interval differently, the Monte Carlo check N1 sides with the course, and G2's bound did
-not allow for the difference (@sec-preint-gtsam, `ledger.md`). The owner rules on them.
+Checks: {{< var ch19.status >}}. G2 and G3 have failed since the centred hold of 20 December 2026. They compared
+GTSAM and the course under two different noise conventions for the end samples, so they were retired on 21 December
+2026 and replaced by G2r and G3r, which feed GTSAM the course's convention on held-out intervals
+(@sec-preint-gtsam, `ledger.md`, `g2_like.py`).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -492,6 +493,7 @@ comparison means anything. Each was read from its source [@gtsam42tangent] and t
 | covariance order | $(\theta, p, v)$; combined $(\theta, p, v, b_a, b_g)$ | $(\phi, v, p)$; with walk $(\phi, v, p, b_g, b_a)$ |
 | rotation perturbation | additive on $\theta$ | right, $\Delta R\operatorname{Exp}(\delta\phi)$; $\delta\phi = J_r(\theta)\delta\theta$ |
 | noise parameters | continuous densities squared, divided by $\Delta t$ inside | the same, @eq-white-discrete |
+| noise of one step | each `integrateMeasurement(a, ω, h)` is independent noise of variance $\sigma^2/h$ | one draw per sample, $\sigma^2/\Delta t$, held over its cell |
 | bias argument | `ConstantBias(accelerometer, gyroscope)` | `(bg, ba)` |
 | factor error | $(\operatorname{Log}(R_j^\top\hat R_j),\ R_j^\top(\hat p_j - p_j),\ R_j^\top(\hat v_j - v_j))$ | @eq-residual: $r_\phi = -e_R$, $r_v = -R_i^\top R_j e_v$, $r_p = -R_i^\top R_j e_p$ |
 | combined, initial-bias covariance | identity by default | not modelled; set to zero for the comparison |
@@ -510,13 +512,37 @@ On all {{< var ch19.n_intervals >}} intervals the gaps stay inside their bounds 
 largest generalised eigenvalue gap of {{< var ch19.g2_max >}} (median {{< var ch19.g2_med >}}), and splitting every
 sample into two halves divides the gap by {{< var ch19.g2_ratio_min >}} to {{< var ch19.g2_ratio_max >}}. The gap is
 first order in $\Delta t$, but it is above G2's bound, so check G2 fails, and so does G3 for the 15 × 15 covariance of
-`PreintegratedCombinedMeasurements` ({{< var ch19.g3_max >}}). The cause was found by a test (`g2_cause.py`): the two
-covariances treat the two end samples differently. The course gives an end sample the variance of one sample,
-$\sigma^2/\Delta t$, held for $\Delta t/2$; GTSAM, fed the same two half steps per interval, treats each half step as
-independent noise of density $\sigma$, which doubles an end sample's share. Redone with GTSAM's convention, the
-course covariance passes G2 and fails the Monte Carlo check N1 below; as written it passes N1. The Monte Carlo draws one
-noise value per sample, as the sensor does, so the course's convention is the one that matches the samples, and G2's
-bound did not allow for an end-sample convention. The owner rules on G2 and G3. GTSAM's `ImuFactor` error, GTSAM's `ImuFactor` error, converted with the last row of @tbl-gtsam, equals
+`PreintegratedCombinedMeasurements` ({{< var ch19.g3_max >}}).
+
+Neither library is wrong; they were not fed the same model. GTSAM treats every `integrateMeasurement(a, ω, h)` call
+as a new, independent measurement of variance $\sigma^2/h$. To mimic the course's centred hold, G2 fed it two half
+steps per sample. An interior sample then appears as two halves whose variances add up correctly, but each end sample
+appears once, held for $\Delta t/2$ at twice the variance the sensor gave it. At zero rotation rate GTSAM's rotation
+variance is $\sigma_g^2 T$ against the course's $\sigma_g^2(T - \Delta t/2)$, a gap of $\Delta t/(2T)$ where G2's
+bound $10\max\lvert\omega\rvert\Delta t$ is zero. G2 could not pass for any two correct implementations
+(`g2_like.py`, part A, against the hand values).
+
+Which convention is right depends on how the interval is used. A sample carries one noise value however long it is
+held, so an end sample held for half a cell contributes $\sigma^2\Delta t/4$, a quarter of a full sample's share, not
+a half. For a single interval the course is therefore exact, and a Monte Carlo on an analytic trajectory agrees: the
+course's covariance gives the mean NEES of 9 that nine degrees of freedom should, and GTSAM's half-step covariance
+falls short of it by the predicted amount (`g2_like.py`, C2 and C3). A factor graph, though, chains intervals that
+share their end samples. The shared sample contributes $\sigma^2\Delta t$ in total; the course gives each side a
+quarter of that and loses half at every keyframe, while GTSAM gives each side a half and errs only at the two outer
+ends of the chain. Over a chain of ten intervals the course's covariance comes out too small and GTSAM's nearly right
+(C4). Neither models the correlation the shared sample creates between neighbouring factors.
+
+The general point: a "preintegration convention" is three choices, namely which samples an interval uses, how long
+each is held, and what noise one step carries. Two correct libraries agree only when all three match, and when they
+disagree, find which of the three differs before deciding which one is wrong.
+
+G2 and G3 were retired on 21 December 2026 under the owner's direction of that day, and their results stay in
+`results.json`. Their replacements G2r and G3r, registered before their first run, feed GTSAM the course's convention
+(one step per cell, end-step covariances halved) and keep G2's bound and halving test. They run on
+{{< var ch19.n_heldout >}} held-out intervals that start 0.5 s after those above. The largest gap is
+{{< var ch19.g2r_max >}} ({{< var ch19.g2r_gb >}} of the bound) for the 9 × 9 covariance and {{< var ch19.g3r_max >}}
+for the 15 × 15. Halving $\Delta t$ divides it by {{< var ch19.g2r_ratio_min >}} to {{< var ch19.g2r_ratio_max >}}.
+GTSAM's `ImuFactor` error, converted with the last row of @tbl-gtsam, equals
 the course's residual to {{< var ch19.g4_max >}} on the ground-truth states (check G4).
 
 The $J_r(\theta)$ conversion is still needed. Over 0.5 s the preintegrated rotation is {{< var ch19.theta5_med >}} rad at the median and at most {{< var ch19.theta5_max >}} rad. Without the conversion the covariance gap is {{< var ch19.nojr_med >}} at the median and {{< var ch19.nojr_max >}} at worst. That is no longer larger than G2's gap, because the end-sample difference now dominates G2; the ledger keeps the comparison from before the centred hold, when it isolated $J_r(\theta)$. It stays smaller than $\theta/2$ because the rotation noise is nearly the same in every direction, so the first-order part of $J_r(\theta)\Sigma J_r(\theta)^\top$ cancels. GTSAM's default initial-bias covariance matters far more: left at the
@@ -652,8 +678,10 @@ answerability arithmetic that set it.
 | H1 | no rotation, constant specific force | hand calculation | $10^{-12}$; $10^{-10}$ relative | pass |
 | B1 | @eq-predict after preintegration | @sec-imu's world-frame integration | $10^{-10}$ | {{< var ch19.b1_max >}}, pass |
 | G1 | preintegrated $\Delta R$, $\Delta v$, $\Delta p$ | GTSAM `PreintegratedImuMeasurements` | 2 × derived gap | pass |
-| G2 | 9 × 9 covariance | GTSAM, mapped by @tbl-gtsam | $10\max\lvert\omega\rvert\Delta t$; halving ratio 1.6 to 2.4 | {{< var ch19.g2_max >}}, fail (end-sample convention; owner to rule) |
-| G3 | 15 × 15 covariance with bias walk | GTSAM `PreintegratedCombinedMeasurements` | as G2 | {{< var ch19.g3_max >}}, fail (as G2) |
+| G2 | 9 × 9 covariance | GTSAM, mapped by @tbl-gtsam | $10\max\lvert\omega\rvert\Delta t$; halving ratio 1.6 to 2.4 | {{< var ch19.g2_max >}}, fail; retired (unlike end-sample conventions) |
+| G3 | 15 × 15 covariance with bias walk | GTSAM `PreintegratedCombinedMeasurements` | as G2 | {{< var ch19.g3_max >}}, fail; retired (as G2) |
+| G2r | 9 × 9 covariance, held-out intervals | GTSAM fed the course's sample convention | as G2 | {{< var ch19.g2r_max >}}, ratio {{< var ch19.g2r_ratio_min >}} to {{< var ch19.g2r_ratio_max >}} |
+| G3r | 15 × 15 covariance, held-out intervals | as G2r, combined | as G2 | {{< var ch19.g3r_max >}} |
 | G4 | residual @eq-residual | GTSAM `ImuFactor` error, mapped | G1's bounds | {{< var ch19.g4_max >}}, pass |
 | J1 | five bias Jacobians | central differences | $10^{-6}$ scaled | {{< var ch19.j1_max >}}, pass |
 | N1 | covariance @eq-cov-rec | Monte Carlo, $\chi^2_9$ | mean ± {{< var ch19.n1_bound >}}, 0.95 ± {{< var ch19.n1_cov_bound >}} | pass |
@@ -701,10 +729,10 @@ The covariance is off by a round factor. A mean NEES near $9/\Delta t$, {{< var 
 covariance does not.
 
 Two implementations of the same model disagree. Before comparing, convert every convention in @tbl-gtsam, then halve
-$\Delta t$ in both. Check G2's gap fell by a factor of at least {{< var ch19.g2_ratio_min >}}, so it is
-first order in $\Delta t$; a bug leaves the gap where it was. A gap that halves but stays above its bound, as G2's does,
-can be a convention that differs at the ends of the interval: test each convention against a Monte Carlo before
-choosing. @sec-imu learned this the expensive way:
+$\Delta t$ in both. Check G2r's gap fell by a factor of at least {{< var ch19.g2r_ratio_min >}}, so it is
+first order in $\Delta t$; a bug leaves the gap where it was. A gap that halves but stays above its bound, as G2's did,
+can be a convention that differs at the ends of the interval. Make sure each `integrateMeasurement` call carries the
+noise one sensor sample carries, then test the convention against a Monte Carlo with a known trajectory. @sec-imu learned this the expensive way:
 its check S1 used a guessed rotation tolerance and failed, while G1 here derived its bound from GTSAM's update before
 the run and passed. Two conventions dominate when they are missed: GTSAM's rotation vector needs $J_r(\theta)$, without
 which the covariance gap is {{< var ch19.nojr_max >}} at worst, and GTSAM's

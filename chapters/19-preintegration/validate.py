@@ -42,6 +42,16 @@ Criteria, written before the first run (2026-12-17):
      every sample into two halves of dt/2 shrinks it by a factor in [1.6, 2.4]
   G3 the same for PreintegratedCombinedMeasurements with the sensor.yaml bias random walks (initial-bias covariance
      set to zero), 15 x 15, against preint.preintegrate(walk=...), mapped by GTSAM_PERM15 and J_r(theta)
+  G2r, G3r (registered 2026-12-21 after the owner's direction of that day; ledger.md, g2_like.py) G2 and G3 compared unlike noise
+     conventions: gtsam_steps presents every sample as two independent half-step measurements of variance
+     sigma^2 / (dt/2) each, so the end samples carry twice the variance the sensor gives them (g2_like.py A: Sigma_phiphi
+     sg^2 T against sg^2 (T - dt/2), a gap of dt / (2 T) at zero rate, where G2's bound is zero). Replacement: GTSAM fed
+     the course's convention (run_gtsam_like: one step per cell, specific force turned to the stamp, end-cell white-noise
+     covariances halved), otherwise G2's and G3's criteria unchanged (bound 10 max|w| dt, the first-order
+     discretisation gap with factor 10 margin; halving ratio in [1.6, 2.4] on the 5 largest gaps, a first-order gap
+     halves). Data not looked at by the author: the intervals starting 0.5 s after each of the above (starts t_up + 1.5,
+     2.5, ...; smoke: first 10 s), sharing at most an end sample with any interval used before. Tested on known outcomes by g2_like.py:
+     the hand case (A) passes, the half-step feed fails (gap / bound 11.5)
   G4 the IMU factor: GTSAM ImuFactor.evaluateError on ground-truth states, mapped to the course by
      r_phi = -e_R, r_v = -R_i^T R_j e_v, r_p = -R_i^T R_j e_p, equals preint.residual within G1's bounds
   J1 bias Jacobians against central differences (slamkit.lie.numdiff, h = 1e-6, right retraction on Delta R):
@@ -143,8 +153,12 @@ def gt_index(t):
     return j if abs(tg[j] - t) < 1e-4 else None
 
 
-IV = {}                                 # T -> dict of stacked arrays over the intervals of that length
-for T in TS:
+def intervals(starts):
+    """T -> dict of stacked arrays over the intervals of that length starting at `starts`."""
+    return {T: one_length(T, starts) for T in TS}
+
+
+def one_length(T, starts):
     n = int(round(T / DT))
     rows = []
     for t0 in starts:
@@ -155,8 +169,12 @@ for T in TS:
         rows.append(dict(w=gyro[k0:k0 + n + 1], a=acc[k0:k0 + n + 1], Ri=Tg[j0, :3, :3], Rj=Tg[j1, :3, :3],
                          pi=raw[j0, 1:4], pj=raw[j1, 1:4], vi=raw[j0, 8:11], vj=raw[j1, 8:11],
                          bg=raw[j0, 11:14], ba=raw[j0, 14:17], t0=ti[k0]))
-    IV[T] = {k: np.stack([r[k] for r in rows]) for k in rows[0]}
-    IV[T]["n"] = n
+    out = {k: np.stack([r[k] for r in rows]) for k in rows[0]}
+    out["n"] = n
+    return out
+
+
+IV = intervals(starts)
 R["n_intervals"] = sum(len(IV[T]["t0"]) for T in TS)
 R["n_per_T"] = len(IV[0.5]["t0"])
 R["bg_norm_mrads"] = f"{1e3 * np.linalg.norm(IV[0.5]['bg'][0]):.0f}"
@@ -304,6 +322,54 @@ for key, rows, comb, what in [("G2", g2_rows, False, "PreintegratedImuMeasuremen
     R[f"{key.lower()}_ratio_min"], R[f"{key.lower()}_ratio_max"] = f"{ratio.min():.2f}", f"{ratio.max():.2f}"
 R.check("G4 GTSAM ImuFactor error, mapped, equals the course residual", g4_ok, f"largest element difference {g4_max:.1e}")
 R["g4_max"] = f"{g4_max:.0e}"
+
+
+# ---------------- G2r, G3r: GTSAM fed the course's convention, on held-out intervals ----------------
+def run_gtsam_like(w, a, bg, ba, dt, combined=False):
+    """GTSAM fed the course's convention (g2_like.py): one step per cell, the specific force turned to the sample's
+    stamp, and on the two end cells (dt/2) the white-noise covariances halved, since GTSAM holds density^2 / h over h
+    and the sensor's sample carries density^2 / dt. GTSAM reads the params live, so they are changed between steps."""
+    p = gtsam_params(combined)
+    pim = (gtsam.PreintegratedCombinedMeasurements if combined else gtsam.PreintegratedImuMeasurements)(
+        p, gtsam.imuBias.ConstantBias(ba, bg))
+    n = len(w) - 1
+    for k in range(n + 1):
+        end = k in (0, n)
+        p.setGyroscopeCovariance(SG ** 2 * I3 / (2 if end else 1))
+        p.setAccelerometerCovariance(SA ** 2 * I3 / (2 if end else 1))
+        ak = a[0] if k == 0 else imu.so3_exp((w[k] - bg) * dt / 2) @ (a[k] - ba) + ba
+        pim.integrateMeasurement(ak, w[k], dt / 2 if end else dt)
+    return pim
+
+
+def like_gap(w, a, bg, ba, dt, combined):
+    pc = preint.preintegrate(w, a, dt, bg, ba, noise=(SG, SA), walk=(SBG, SBA) if combined else None)
+    pg = run_gtsam_like(w, a, bg, ba, dt, combined)
+    return maxdev(pc.cov, to_course(pg.preintMeasCov(), gtsam.Rot3.Logmap(pg.deltaRij()),
+                                    preint.GTSAM_PERM15 if combined else preint.GTSAM_PERM9))
+
+
+IVH = intervals(starts + 0.5)              # held out: starts 0.5 s later; at most an end sample shared with the intervals above
+R["n_heldout"] = sum(len(IVH[T]["t0"]) for T in TS)
+for key, comb, what in [("G2r", False, "9 x 9"), ("G3r", True, "15 x 15")]:
+    rows = []
+    for T in TS:
+        d = IVH[T]
+        for i in range(len(d["t0"])):
+            wmax = np.linalg.norm(d["w"][i] - d["bg"][i], axis=1).max()
+            rows.append((like_gap(d["w"][i], d["a"][i], d["bg"][i], d["ba"][i], DT, comb), 10 * wmax * DT, T, i))
+    ratio = []
+    for gap, _, T, i in sorted(rows, key=lambda r: -r[0])[:5]:
+        d = IVH[T]
+        ratio.append(gap / like_gap(np.repeat(d["w"][i], 2, 0)[:-1], np.repeat(d["a"][i], 2, 0)[:-1], d["bg"][i], d["ba"][i], DT / 2, comb))
+    gaps, bnd, ratio = np.array([r[0] for r in rows]), np.array([r[1] for r in rows]), np.array(ratio)
+    R.check(f"{key} GTSAM covariance fed the course's sample convention, {what}, held-out intervals "
+            "(registered 2026-12-21 after the owner's direction)",
+            np.all(gaps <= bnd) and np.all((ratio >= 1.6) & (ratio <= 2.4)),
+            f"largest max|lambda - 1| {gaps.max():.1e} (median {np.median(gaps):.1e}), largest gap / bound "
+            f"{(gaps / bnd).max():.2f} over {len(rows)} intervals; halving dt divides it by {ratio.min():.2f} to {ratio.max():.2f}")
+    R[f"{key.lower()}_max"], R[f"{key.lower()}_gb"] = f"{gaps.max():.1e}", f"{(gaps / bnd).max():.2f}"
+    R[f"{key.lower()}_ratio_min"], R[f"{key.lower()}_ratio_max"] = f"{ratio.min():.2f}", f"{ratio.max():.2f}"
 # what the mapping is worth: the same comparison without J_r(theta), T = 0.5 s (diagnostic, not a check)
 nojr, th5 = [], []
 d = IV[0.5]

@@ -1,6 +1,7 @@
 # Chapter 19 ledger
 
-Open since 2026-12-20: G2 and G3 FAIL after the centred hold (entry at the end); the owner rules. Before that, no
+G2 and G3 FAIL since the centred hold of 2026-12-20; retired 2026-12-21 under the owner's direction and replaced by
+G2r and G3r (entries at the end). Before that, no
 check had failed, in the smoke run (2026-12-17, first 10 s of the V2_01 flight) or in the full run (2026-12-17,
 515 intervals). Nothing is open.
 
@@ -51,3 +52,59 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   quiet run; rerun on a quiet machine before quoting.
 - Prose: G2/G3 paragraph, "Open checks" callout, table rows and the "When your numbers disagree" advice updated; the
   claim that J_r "makes G2 tight" withdrawn.
+
+## 2026-12-21 G2/G3 retired under the owner's direction; G2r, G3r registered; which convention the truth supports
+
+- Owner's direction (2026-12-21): investigate the discrepancy under equivalent conventions, feed both an identical
+  sample sequence under one stated convention, decide which convention the truth supports with the Monte Carlo and an
+  analytic continuous-time trajectory, retire only on demonstrated invalidity; decision delegated on that standard.
+- `g2_like.py` (criteria in its docstring before the first run; C4 added in review before its first run).
+  Full run (load 99/46/34, -W error, no warnings; log g2_like.log): A hand values 7.2e-16 PASS (course and GTSAM-like
+  sg^2 (T - dt/2), GTSAM-half sg^2 T); B on the already-seen smoke intervals GTSAM-like gap / bound 0.31 (9x9 and
+  15x15) against 11.50 for the half-step feed; C0 the noise-free estimate's NEES against quadrature 1.4e-3 / 2.5e-4;
+  C2 single interval mean NEES course 8.994 / 9.005, GTSAM-like 8.994 / 9.004 (T 0.1 / 0.5 s, 9 +- 0.09), C3
+  GTSAM-half 8.625 (predicted 8.631) / 8.929; C4 chain of 10 x 20 ms intervals, 200000 draws: one-interval truth
+  2.998 (3.000), course chain 3.384 (3.386), GTSAM-half chain 2.961 (2.962), 3 se 0.016. ALL PASS.
+- Verdict. G2's premise (GTSAM fed half steps differs from the course only by first-order discretisation) is invalid:
+  GTSAM treats every integrateMeasurement call as independent noise sigma^2/h, so an end sample presented once over
+  dt/2 carries twice the course's variance; at zero rate the gap is dt / (2T - dt) and the bound 10 max|w| dt is zero
+  (A). G2 and G3 retired (decisions.json), results kept. Which convention is true depends on use: for one interval the
+  course's (C2, C3); for a chain sharing end samples GTSAM's is nearer (C4: the course loses sg^2 dt / 2 per keyframe,
+  GTSAM over-counts sg^2 dt / 2 once). Neither models the cross-factor correlation. Not a slamkit bug; a slamkit
+  option (e.g. give end samples sigma^2 dt / 2, or model the shared sample) is the owner's call, and slamkit was not
+  edited (it is being refactored separately).
+- G2r, G3r: GTSAM fed the course's convention (one step per cell, end-step covariances halved), G2's bound and halving
+  test unchanged, on 515 held-out intervals starting 0.5 s after G2's. Caveat: the review found the G2r/G3r
+  docstring and a full-run result (12:29, gap / bound 0.34) already in the working tree from the previous pass, so it
+  cannot confirm that the docstring preceded that pass's first run; the rerun below changed only the label.
+- Runs after the relabel (2026-12-21): smoke (load 119/101/64) G2, G3 FAIL as before, G2r / G3r gap / bound 0.30 on
+  50 intervals; full (load 129/121/85 at the start, 72/70/83 at the end) G2 16.80, G3 16.79 FAIL as recorded, G2r 2.5e-3
+  and G3r 2.4e-3, gap / bound 0.34 over 515 held-out intervals, halving ratio 1.99 to 2.00, PASS; every other check as
+  on 2026-12-20. Timing values (t_re_ms, t_corr_us) were measured under load above 70 and are not quotable.
+
+## 2026-12-21 review: G2r/G3r registration order established from the work log; rerun after a33a02b
+
+- Registration integrity. The previous entry could not confirm that the G2r/G3r docstring came before their first
+  run. The timestamped work log settles it (times UTC): 07:36:28 g2_like.py written, 07:36:31 and 07:36:45 its smoke and full runs (part B: GTSAM-like
+  gap / bound 0.31 on the already-seen smoke intervals); 07:38:13 G2r/G3r docstring and code written in one edit,
+  criteria G2's unchanged (bound 10 max|w| dt, halving ratio in [1.6, 2.4]); 07:38:19 one wording fix ("disjoint" ->
+  "sharing at most an end sample", the true overlap) and, in the same command, the first validate.py run containing
+  G2r (smoke, 50 held-out intervals, gap / bound 0.30); 07:44:40 the first full run (515 held-out intervals). No
+  earlier run of a validate.py containing G2r exists in any work log since 2026-12-20. The later edit (10:22 UTC)
+  changed only the label. Verdict: the criterion was fixed before any G2r/G3r result was seen. What was known at
+  registration: the same statistic on the seen smoke intervals (0.31), with the criterion G2 already had, so nothing
+  was tuned; the held-out intervals had not been looked at. No penalty entry: nothing about the order is unknown.
+- G2r2 on other EuRoC flights not registered: with the order established it adds no integrity, and G2r already runs on
+  515 held-out intervals with gap / bound 0.34.
+- The retirement of G2 and G3 rests on g2_like.py part A (hand values, relative error 7.2e-16), not on G2r's result;
+  g2_like.py's criteria were written before its first run (07:36:28 written, 07:36:31 run) and C4 before its own
+  (10:15:43 written, 10:15:55 run). decisions.json unchanged.
+- Reruns after a33a02b (no ch19 script imports slamkit.opt; rerun anyway). g2_like.py smoke and full: identical to
+  g2_like.log, ALL PASS, -W error. validate.py smoke (load 5.0/10.5/25.3 at start, 12.3/11.5/25.0 at end, 32 cores):
+  G2, G3 FAIL as recorded, G2r/G3r gap / bound 0.30 on 50 intervals. Full (load 20.4/13.4/25.4 to 30.0/20.6/24.8):
+  every verdict and non-timing value as on 2026-12-21; G2 16.80 / G3 16.79 FAIL as recorded; G2r 2.5e-3 and G3r
+  2.4e-3, gap / bound 0.34 over 515 intervals, halving ratio 1.99 to 2.00, PASS. Timings t_re_ms 79.6, t_corr_us 183,
+  ratio 436, at load 20 to 30 on 32 cores (one BLAS thread per process). exercise.py --reference: all agree.
+- Prose: the convention paragraph rewritten shorter; the measured NEES values typed into the text (8.99, 8.63, 3.38,
+  2.96) removed (`AUTHORING.md`: numbers only through results.json) and replaced by what they show, with the part of
+  g2_like.py that shows it.

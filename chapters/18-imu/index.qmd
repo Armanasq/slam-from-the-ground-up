@@ -12,9 +12,9 @@ Checks: {{< var ch18.status >}}. See the lab section and `ledger.md`. B1 assumed
 ground does not turn, and the ground truth shows that it does (@sec-imu-bias). S1 used a rotation tolerance that was
 guessed rather than derived from GTSAM's discretisation (@sec-imu-strapdown). The course owner retired S1 on
 20 December 2026; after the IMU hold was fixed later that day S1 passed again, so the ruling lapsed. Its replacement S1r, which tests the order of that discretisation on segments not used before,
-passes. B1 stays open: the owner asked for a replacement on windows that the ground truth shows to be still, and the
-three V2 flights hold none that B1 has not already used, and the slowly turning windows outside them are in flight,
-where the noise bound is larger than the bias itself.
+passes. The owner retired B1 and asked for a replacement on windows that the ground truth shows to be still. The V2
+flights hold none that B1 had not already used, so the replacement B1r runs on two flights in the other Vicon room,
+V1_01 and V1_03, on windows chosen still from the Vicon alone. It passes.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -293,6 +293,27 @@ known; a temperature-dependent bias, and a ground-truth bias that absorbs scale-
 possible and untested. This is the same lesson chapter 1 learned with its gravity check (@sec-gravity-check): on a
 quadrotor, "on the ground" does not mean "still".
 
+The replacement, B1r, picks its windows from the reference before it looks at the gyroscope mean, and checks that
+they are long enough before relying on them (`b1_premise.py`). What makes a window "still" for this check follows
+from what the check averages. The mean rate over a window is the bias plus the net turn divided by the window's
+length, so the window may shake inside, as both chosen windows do with the rotors running, provided it ends where it
+began. Still in pose is not the same as quiet. The premise script therefore measures the Vicon's own floor first:
+second differences of the raw 100 Hz poses cancel slow motion and leave the measurement noise. A window counts as
+still if its pose changes by no more than three times that floor between its first and last tenth of a second. The
+bound adds the turn the Vicon cannot rule out, $3\sigma_\theta/T$, to $3u$, and inflates $u$ by $1 + 3e$ with
+$e = 0.25$, the relative error of an Allan deviation read off nine clusters. It must also stay below a third of the
+bias, so that a gyroscope with no bias correction would fail; that sets the shortest usable window. V1_01 and V1_03
+each hold one such window on the ground. On them the gyroscope mean matches the ground-truth bias to
+{{< var ch18.b1r_max_ratio >}} of the bound at most, a difference of {{< var ch18.b1r_max_diff_mrads >}} mrad/s. The
+bound is at most {{< var ch18.b1r_bound_pct_bias >}}% of the bias, so B1r resolves the bias to a few mrad/s and cannot
+see an offset as small as the {{< var ch18.b1_resid_max_mrads >}} mrad/s residual of the V2 windows.
+
+The premise run also taught something about the sensor. On the one window where the rotors were off, the spread of
+single gyroscope samples was below what `sensor.yaml`'s noise density implies at 200 Hz. Consecutive samples are
+correlated, because the sensor filters internally before it outputs a sample, so the single-sample spread understates
+the density (`ledger.md`, 21 December 2026). Read a noise density off the Allan deviation at a few samples, as A2 does
+at 25 ms, not off the spread of single samples.
+
 ![IMU mean minus ground-truth gyroscope bias in each ground window of V2_01..03, with the pre-registered bound. The
 large negative $y$ values before take-off are rotation the ground truth also sees.](figures/gyro-bias.png){#fig-gyro-bias}
 
@@ -513,7 +534,8 @@ and S1r, written on 20 December 2026 after the owner retired S1 and before S1r's
 | A1 | Allan deviation of synthetic white noise | $N/\sqrt\tau$ | 3 standard errors | pass |
 | A2 | Allan deviation at 25 ms on the ground | `sensor.yaml` white noise | measured ≥ yaml | pass |
 | A3 | Allan deviation at 1 s in flight | `sensor.yaml` model | measured ≥ 10 × model | pass |
-| B1 | static gyroscope mean | ground-truth gyroscope bias | $3u$ + Earth rate | fail, open (no held-out still data) |
+| B1 | static gyroscope mean | ground-truth gyroscope bias | $3u$ + Earth rate | fail; retired, replaced by B1r |
+| B1r | gyroscope mean on V1 windows still at the Vicon floor | ground-truth gyroscope bias | $3u(1+3e) + 3\sigma_\theta/T$ + Earth rate | pass |
 | B2 | static specific force along up, minus bias | $g$ = 9.81 m/s² | $3u$ + 0.01 + tilt term | pass |
 | S1 | strapdown after 1 s | GTSAM preintegration | 1 mm, 1 mm/s, $10^{-4}$ rad | fail (17 Dec); retired, replaced by S1r; under the bound since GTSAM takes half steps (20 Dec) |
 | PS1 (post hoc) | the S1 gap at $\Delta t$ and $\Delta t/2$; slamkit against scipy | first-order ratio 2; scipy | ±0.05; $10^{-12}$ rad | pass |
@@ -548,9 +570,10 @@ the window's Allan deviation at $T/4$ and $T/3$ follows the white-noise line ext
 error $u$ is not underestimated, and it does follow. What remains is a $y$ residual with the same sign in all five
 windows, and a sign that repeats over independent windows is a systematic effect, not noise. Its candidate causes are
 untested, so B1 stays failed and the rotation-corrected residual is a diagnostic, not a new check. A replacement
-needs still windows that B1 has not seen, and these flights have none: tiled into 1.5 s and 3 s pieces, the pieces
+needs still windows that B1 has not seen, and these flights have none. Tiled into 1.5 s and 3 s pieces, the pieces
 whose ground-truth rate is below their noise all lie in flight, where the bound comes out 1.1 to 22 times the bias
-itself (`ledger.md`). A check there would pass a gyroscope with no bias correction, so it was not written. The reusable
+itself (`ledger.md`). A check there would pass a gyroscope with no bias correction, so it was written only once
+other flights (V1_01, V1_03) were shown to hold still windows long enough for the bound. The reusable
 step is the first one: before blaming the sensor or the estimator, use the reference to check the assumption the
 test makes about the world.
 

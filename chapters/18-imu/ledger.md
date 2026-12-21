@@ -79,3 +79,55 @@
 
 - 2026-12-20, after the IMU hold fix: S1 passes on its original bound, so the owner's ruling retiring it no longer
   applies and decisions.json is removed (a ruling applies only to a failing check). S1r stays registered beside it.
+
+## 2026-12-21 B1 replacement: premise checked on V1_01_easy and V1_03_difficult, B1r registered (PASS)
+
+- Owner's direction (2026-12-21): download independent EuRoC sequences chosen by the hypothesis; V1_01_easy and
+  V1_03_difficult (Vicon room 1, 6-DoF Vicon) fetched, sha256-pinned. Before designing B1r, verify on the ground truth
+  that they hold still windows long enough for the bound (rule 5).
+- Premise script `b1_premise.py`, criteria in its docstring written before the first run. The gyroscope mean minus the
+  bias was not computed. Load (getloadavg) 118/93/68 (smoke), 147/106/75 (full), from other runs.
+- Vicon floor (raw vicon0, second differences on the ground segments): V1_01 position 0.24/0.28/0.24 mm, rotation
+  3.02/1.49/0.80 mrad; V1_03 0.14/0.18/0.13 mm, 1.93/0.85/0.44 mrad. K1 (sub-mm, Burri et al. 2016) PASS.
+- Still windows (1 s tiles merged while the end-to-end pose change stays within 3 x floor): V1_01 0.0-2.0 s
+  (T 2.00 s, bound 3.9/7.0/2.6 mrad/s, |b_g|/3 26.4, T_req 0.39 s, suitable); V1_03 0.0-1.0 s and 2.0-3.0 s (T 0.99 s,
+  under the declared T >= 1 s, not suitable), 103.5-104.5 s (T 1.00 s, bound 4.6/4.6/5.8, |b_g|/3 26.6, T_req 0.22 s,
+  suitable). K2 (|a| within 2 % of 9.81) PASS. S (suitable window in every sequence) PASS.
+- K3 FAIL (per-sample gyro std >= N_g / sqrt(dt) = 2.40 mrad/s): V1_03 0.0-1.0 s, rotors off, 1.83/2.17/2.11 mrad/s.
+  Work stopped. Cause test (the same window): lag-one autocorrelation 0.22/0.15/0.36, and AD sqrt(tau) / N_g rises
+  from 0.68-0.82 at 5 ms to 0.82-1.44 at 25-50 ms (Allan relative error 0.11-0.16 there): the sensor's internal
+  filtering correlates samples, so the single-sample spread understates the density. The data are raw counts
+  (smallest step 6.98e-4 rad/s = the ADIS16448's 0.04 deg/s LSB). K3 was mis-specified (a white-noise prediction
+  outside its regime, rule 6); it stays FAIL as recorded. It does not enter S, whose bound reads u from each window's
+  Allan deviation at T/9, and the failing window was not suitable anyway. Only the owner can waive K3.
+- B1r registered after the owner's ruling of 2026-12-20 (validate.py docstring, written before its first run), on the
+  two suitable windows; rule 8 self-test on synthetic windows (bias + white noise must pass, zero bias must fail).
+  Smoke (V1_01): PASS, |diff| 0.11/0.50/1.12 against 3.92/7.03/2.61 mrad/s, ratio 0.43. Full: PASS, V1_03
+  0.29/2.12/2.33 against 4.59/4.64/5.78 mrad/s, largest ratio 0.46; self-test PASS. Resolution: the bound is at most
+  9 % of the 80 mrad/s bias, too wide to see the 1.4 mrad/s V2 y residual, which stays unexplained.
+- decisions.json: B1 retired (ruling 2026-12-20), replaced by B1r. Not measured: the error of the ground-truth bias
+  estimate itself. No existing check or threshold changed. Cost: about 40 minutes.
+- 2026-12-21, review in the next pass: the label is now "(registered 2026-12-21 after the owner's direction)", the
+  owner's wording; nothing else in B1r changed. b1_premise.py rerun (load 119/82/51): identical numbers, K3 FAIL as
+  above. Diagnostic (not a check) on "genuinely still": inside the two B1r windows the gyro-integrated attitude
+  (window mean removed) stays within 0.9/1.9/1.4 mrad (V1_01) and 0.3/0.6/1.2 mrad (V1_03); the raw Vicon excursion is
+  larger (up to 19.5 mrad, raw std 4.6/1.6/1.0 mrad) because its noise is heavier-tailed than the MAD floor (3.0 mrad
+  in x). With the raw std in place of the MAD floor, B1r's x bound on V1_01 would grow from 3.9 to about 5.0 mrad/s;
+  the result does not depend on it (|diff| 0.11). Rotors are on in both windows (gyro std 9-26 mrad/s): still in
+  pose, not quiet. Smoke (load 119/88/54) and full (load 121/92/57): B1 FAIL, B1r PASS with the numbers above.
+
+## 2026-12-21 review of B1r; rerun after a33a02b
+
+- Review against the work log (UTC): b1_premise.py written 07:23:59, first runs 07:24:03 (smoke)
+  and 07:24:14 (full, K3 FAIL); cause test 07:24:31; the edits at 07:25:15 and 07:25:19 only wrapped the window search
+  in still_windows() for import and removed an unused mask (no criterion or window rule changed); B1r docstring
+  07:25:51, code 07:26:06, first run 07:27:15. B1r's criterion therefore preceded its result, and the windows were
+  chosen without the gyroscope mean minus the bias. B1r follows the owner's ruling of 2026-12-20 (windows chosen by the
+  ground truth, bound carrying the Allan estimate's error); decisions.json contains only that ruling.
+- Open weaknesses, not checks: K3 stays FAIL (owner to waive); the error of EuRoC's ground-truth bias is not measured;
+  B1r rests on two windows, 1 to 2 s long, and resolves the bias to about 9 % only.
+- Reruns: b1_premise.py smoke and full identical to the recorded numbers (K3 FAIL as recorded). validate.py smoke
+  (load 5.0/10.5/25.3, 32 cores): B1 FAIL, B1r PASS 0.43. Full (load 20.4/13.4/25.4 to 32.9/17.5/26.3): every verdict
+  and value identical to the recorded run; B1r PASS, largest diff / bound 0.46. exercise.py --reference: all agree.
+- Prose: the B1r paragraphs rewritten shorter, leading with why "still" means still in pose for a mean-rate check;
+  measured numbers typed into the text removed (`AUTHORING.md`), the K3 lesson kept without them.
