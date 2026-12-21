@@ -231,3 +231,9 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   myst_ms_med 211, myst_ms_p95 332, minutes 5.5 (the 660 / 957 ms and 75.1 minutes in the working tree before were
   measured at load above 100). exercise.py --reference: all agree.
 - Prose: the P2 paragraph shortened; the typed "0.86 ms" and "a quarter of a millisecond" removed (`AUTHORING.md`).
+
+## 2026-12-21 ruling: P2 withdrawn
+
+- The owner delegated the decision ("find the best answer and do it", 2026-12-21). tools/collect_results.py now accepts
+  a "withdrawn" ruling (evidence required, no replacement), as proposed above; P2 is withdrawn in decisions.json. Its
+  FAIL stays in results.json. Course totals after the change: 627 checks, 44 open, 1 withdrawn.
