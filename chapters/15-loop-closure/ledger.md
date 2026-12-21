@@ -159,3 +159,50 @@ made; hours are wall-clock.
   0.911 (OpenCV); 99.4 % of all 4949 held-out candidates decided alike. Reading: under one inlier test the two
   verifiers agree on almost every decision and OpenCV's five-point RANSAC accepts more unrelated places; this is a
   property of the reference solver, which the owner may rule on. Open
+
+### V1r convention fix and the cause of OpenCV's 29 unrelated accepts (owner's direction of 2026-12-21)
+
+- Fix (class A, criterion unchanged): V1r now scores OpenCV's E transposed. Before the rerun, `v1_cause.convention_test`
+  (run inside validate.py, asserts) builds a pair from a known R, t and computes the distances by hand: [t]x R gives
+  7.7e-13 px, slamkit's E and OpenCV's E^T equal it (6e-16, 2e-14) with 200 of 200 inliers, OpenCV's E untransposed
+  gives a median of 22 px and 4 inliers, so the wrong convention fails. With t along z, E^T = -E and both read 200:
+  forward motion cannot reveal the mistake
+- V1r rerun (full, 43.4 min, shared machine): FAIL, and the result stands. Of 4332 held-out candidates beyond 10 m,
+  OpenCV alone accepts 29 and slamkit alone 2, McNemar p = 4.6e-7; precision 0.949 against 0.911; 99.4 % of 4949
+  decided alike. V1rb (post hoc) now gives the same numbers, since both score E^T
+- Correction of my earlier claim: the V1rb entry above and the chapter called the cause "the minimal solver". That
+  was before any factor had been isolated. The study below replaces it
+- Hypotheses, written in v1_cause.py's docstring before any experiment ran: (a) five-point solver, (b) RANSAC budget,
+  confidence and threshold units, (c) correspondence quality, (d) degeneracy (H against E), (e) inlier threshold,
+  (f) no cheirality or parallax check. One factor changed at a time, on validate.py's own matches
+- Smoke (frames of the smoke run, 77 pairs): PASS, all 77 reproduce validate.py's counts. First full attempt: FAIL,
+  271 of 272. Test: pair 2047/1367 has 7 matches, which validate.py scores 0/0 while the study returned no count.
+  Bookkeeping in v1_cause.py, fixed; smoke rerun identical; full run 272 of 272, 0 warnings. That run used 27
+  processes with unpinned BLAS threads (load 120 on 32 cores, counts unaffected); the script now pins one thread
+  per worker and uses 12 workers
+- Of the 29 (counts that still reach 12 under slamkit's metric when only the named factor changes):
+  - (c) correspondences: 25 to 26 of 29 drop. OpenCV keeps 4 after many-to-one matches are removed (best match per
+    image-2 keypoint), 3 on cross-checked matches. The median accepted pair has 40 ratio-test matches and 13 inliers
+    of which 8 are distinct image-2 keypoints: several image-1 keypoints go to one image-2 keypoint (on 20 of 29
+    pairs they lie within 10 px of each other, one corner detected more than once) and each copy is counted
+  - (f) cheirality: 18 drop (11 keep 12 or more inliers in front of both cameras after recoverPose). All 60 sampled
+    true loops keep theirs. Parallax of 1 deg drops the same 18 but also 14 of 60 true loops (median true parallax
+    0.43 deg, since a revisit sees from nearly the same place), so parallax is no test for a loop. Cross-check and
+    cheirality together leave 1 (1638/168, 23 m apart, 17 distinct inliers, likely a shared far view)
+  - (a) solver, same matches, loop, metric and 2000 samples: a five-point sample accepts 29, an eight-point one 1
+    (2 with 20000 samples). OpenCV's loop with the seven-point F also accepts 29, so this is minimal against
+    overdetermined samples, not the five-point algorithm. On matches with many-to-one removed, five-point keeps 7
+    and eight-point 0: the solver accounts for about 7 once the matches are clean, 28 before
+  - (e) threshold: Sampson 0.5 px drops 9, 0.7 px drops 10
+  - (b) RANSAC: threshold units confirmed (pixel threshold equals 1/f in normalised units on every pair). 10000
+    samples at p = 0.99999 drop 3 (26 keep); 100 samples drop 16. More search finds more of these consensuses, so
+    the budget does not explain them
+  - (d) degeneracy: R_H > 0.45 on 0 of 29 (8 of 60 true loops): accounts for none
+- Null distribution: real unrelated candidates are the null with the scene's own texture. Beyond 50 m (4229 pairs)
+  OpenCV rescored reaches p99 11, p99.9 14, max 27; slamkit p99 0, max 19. The 599 held-out candidates within 4 m all
+  have 30 or more inliers under both (p10 143 and 155). A threshold of 30 would accept no pair beyond 50 m under
+  either verifier and lose no true one; it is read off this data (post hoc) and is not a check. Permuting the same
+  matches (20 per pair) gives a null too low (OpenCV p99 8 to 10 below 80 matches) because it removes the duplicates
+- Cause: the 29 are not the five-point solver alone. A minimal solver fits a consensus of 12 from about 8 distinct
+  keypoints counted with their duplicates; 12 is inside the null of the matches this pipeline produces. Open; V1r
+  unchanged

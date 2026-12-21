@@ -13,9 +13,9 @@ inlier metric. R1 failed because after a few metres of forward motion only dista
 behind the camera, and M2 because its one false loop lay at 4.0 m, inside the label's own uncertain band. On 20
 December 2026 the course owner retired all five. Their replacements, written before they ran on frames none of the
 originals had used, split: P1r and P2r pass (a threshold calibrated on this vocabulary accepts no false loop and keeps
-its recall), and V1r, R1r and M2r fail and stay open. V1r failed on a bug in the check itself (OpenCV's essential
-matrix was scored untransposed); its post hoc companion V1rb, with the transpose, finds OpenCV's five-point solver
-accepting more unrelated pairs than slamkit's eight-point one. R1r finds relocalisation short of what the map's depth
+its recall), and V1r, R1r and M2r fail and stay open. V1r, after a fix to how it read OpenCV's essential matrix, finds OpenCV
+accepting 29 unrelated pairs that slamkit rejects; most of them rest on duplicated matches and points behind a camera,
+which an inlier count cannot see. R1r finds relocalisation short of what the map's depth
 noise allows, partly because some losses were placed on a revisit where the ground truth disagrees with itself. M2r
 finds an inter-session loop {{< var ch15.m2r_dmax >}} m from its query.
 :::
@@ -242,21 +242,36 @@ a 1 px epipolar threshold (@sec-ransac), accepted with at least 12 inliers.
 Check V1 asks OpenCV's `findEssentialMat` the same question on the same matches. They decide alike on
 {{< var ch15.v1_agree >}} % of {{< var ch15.v1_n >}} verified candidates, short of the 95 % asked. Every disagreement
 in the smoke run went one way: OpenCV, with the five-point solver, finds 12 inliers on pairs that are not revisits and
-the eight-point RANSAC does not (`ledger.md`, V1). Real images of unrelated streets still share structure without
-parallax (road, horizon, far buildings), and a five-point sample fits it more easily than an eight-point one. The rule
-"12 inliers" belongs to the solver it was written for.
+the eight-point RANSAC does not (`ledger.md`, V1). Why it does so is taken apart below.
 
 V1 also compared two different inlier tests: OpenCV counts a match whose Sampson distance is within 1 px, slamkit one
 whose distances to both epipolar lines are. The owner retired V1, and V1r scored OpenCV's $E$ with slamkit's test on
 candidates the detector had not produced before, asking with a paired McNemar test whether either accepts more pairs
-more than 10 m apart. It failed, {{< var ch15.v1r_b >}} to {{< var ch15.v1r_c >}} against OpenCV, and the failure was
-the check's own: OpenCV's $E$ maps image 1 to image 2 ($x_2^\top E x_1 = 0$) and slamkit's distance takes the
-transpose, so the rescored counts were near zero on every pair, three inliers instead of 113 on two consecutive
-frames (`ledger.md`, V1r). V1r stays failed as run. A post hoc companion, V1rb, transposes $E$ after a synthetic self-test
-({{< var ch15.v1rb_self_t >}} of 200 matches score as inliers, {{< var ch15.v1rb_self_n >}} without the transpose). With
-the same inlier test, OpenCV alone accepts {{< var ch15.v1rb_c >}} unrelated pairs and slamkit alone
-{{< var ch15.v1rb_b >}}; on the smoke stretch, eight-point RANSAC with a hundred times more samples still found no
-12-inlier consensus on most of OpenCV's extra pairs. What remains is the minimal solver.
+more than 10 m apart. Its first run scored OpenCV's $E$ the wrong way round: OpenCV's $E$ satisfies
+$x_2^\top E x_1 = 0$ and slamkit's distance takes the transpose, which gave three inliers instead of 113 on two
+consecutive frames. The fix was tested before the rerun on a pair built from a known $R$ and $t$, where $[t]_\times R$,
+slamkit's $E$ and OpenCV's $E^\top$ give zero epipolar error and OpenCV's $E$ untransposed a median of 22 px. Rerun,
+V1r fails on its own terms: OpenCV alone accepts {{< var ch15.v1r_c >}} pairs more than 10 m apart and slamkit alone
+{{< var ch15.v1r_b >}}, $p$ = {{< var ch15.v1r_p >}} (`ledger.md`).
+
+`v1_cause.py` changes one thing at a time on the same matches. A typical one of the 29 has 40 ratio-test matches and 13
+inliers, but only 8 distinct keypoints in the second image, because several keypoints of the first image, often the
+same corner found twice, chose the same partner and each copy counts. Remove those many-to-one matches and OpenCV keeps
+4 of the 29; cross-check the matches and it keeps 3. Triangulate the inliers with the pose `recoverPose` picks and only
+11 of the 29 have 12 points in front of both cameras, while all 60 true loops sampled do. The solver matters less than
+it first looked: in one RANSAC loop with one inlier test, five-point samples accept all 29 and eight-point ones 1, but
+OpenCV's seven-point $F$ also accepts all 29, and on matches without duplicates the five-point count falls to 7. A
+minimal sample fits its own points exactly, so any minimal solver turns duplicates into a consensus. More RANSAC
+samples accept more of these pairs, not fewer, a stricter Sampson threshold of 0.5 px rejects 9, and a homography
+explains none of them better than $E$ does.
+
+So verification has to check more than a count: that the count is of distinct matches, that the inliers triangulate
+in front of both cameras, and that the count is above what unrelated images give. That last number is measured, not
+borrowed. On the 4229 held-out candidates more than 50 m apart, OpenCV's rescored count reaches 14 at the 99.9th
+percentile and 27 at most, slamkit's 19 at most, while every one of the 599 candidates within 4 m has 30 or more.
+Twelve sits inside this null; 30 sits above it on this data, a value read after the fact and not a check. Parallax
+is no help here: a revisit sees from almost the same place (median 0.43°), and a 1° rule rejects 14 of 60 true
+loops.
 
 The verified detector at $\alpha = 0.3$ still accepts {{< var ch15.dp_temporal_gv_acc >}} loops of which
 {{< var ch15.dp_temporal_gv_tp >}} are true (@tbl-place-dp). Some of the "false" ones are not wrong views: on the
@@ -630,9 +645,9 @@ a scale that the vocabulary, the feature count and the frame rate set; move it b
 data, never by copying it.
 
 Two implementations of one check disagree on a share of cases. List the disagreements and look at which way each goes.
-All of V1's went one way, OpenCV accepting pairs that are not revisits; then run both on matches known to be
-unrelated. A minimal solver of five points finds a consensus of 12 by chance more often than one of eight, so "12
-inliers" is a property of the solver as much as of the images.
+All of V1's went one way, OpenCV accepting pairs that are not revisits. Before blaming either side, change one
+factor at a time on identical inputs: here the matches and the missing cheirality check explained most of what first
+looked like the solver.
 
 A comparison against a library gives a one-sided result that looks too clean. Before trusting it, run the comparison
 on a pair whose answer you know: V1r rescored OpenCV's essential matrix and got three inliers on two consecutive

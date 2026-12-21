@@ -67,7 +67,11 @@ no detector, verifier or relocaliser of this script has been run on, declared he
      candidates whose acceptance lowers precision), an exact two-sided McNemar test of slamkit against rescored
      OpenCV gives p >= 0.05 (neither accepts false candidates more often). Controls, same test on the same pairs:
      slamkit against slamkit with another RANSAC seed (must pass) and slamkit against OpenCV's own Sampson count
-     (the V1 comparison; all 58 smoke disagreements went one way, so it must fail)
+     (the V1 comparison; all 58 smoke disagreements went one way, so it must fail). Fix, 2026-12-21 (ledger.md; the
+     owner's direction of 2026-12-21, class A): the first run scored OpenCV's E untransposed. OpenCV's E satisfies
+     u2^T E u1 = 0 and epipolar_distance(F, u1, u2) takes u1^T F u2 = 0, so V1r now scores E^T, after
+     v1_cause.convention_test (a known R, t: slamkit's E and OpenCV's E^T equal [t]x R and score zero error, E
+     untransposed fails). Criterion unchanged
   R1r relocalisation judged against the map's own depth floor: over the ten losses, at least 30 lost frames within
      10 m of the last map keyframe (premise), and >= 90 % of them relocalised (>= 30 PnP inliers) with position and
      rotation errors within their per-query bound. The bound is the 99th percentile of 200 Monte Carlo draws of the
@@ -416,8 +420,9 @@ R.check("V1 verification decisions against OpenCV", dec.mean() >= 0.95,
 # ================= P1r, P2r, V1r (registered after the owner's ruling of 2026-12-20; docstring) =================
 def verify_r(prs):
     """Per pair: slamkit inliers (seed i, as verify), slamkit inliers (seed i + 10^6), OpenCV's Sampson inlier count,
-    OpenCV's E rescored with slamkit's metric (both epipolar distances <= 1 px), and (V1rb, post hoc) the same with
-    E transposed: OpenCV's E satisfies x2^T E x1 = 0, slamkit's epipolar_distance takes F with x1^T F x2 = 0."""
+    OpenCV's E rescored with slamkit's metric (both epipolar distances <= 1 px; V1r), and (V1rb, post hoc) the same.
+    OpenCV's E satisfies x2^T E x1 = 0 and slamkit's epipolar_distance takes F with x1^T F x2 = 0, so both score E^T
+    (V1r's first run scored E untransposed; fixed 2026-12-21, ledger.md)."""
     out = []
     Ki = np.linalg.inv(K)
     for i, j in prs:
@@ -438,11 +443,14 @@ def verify_r(prs):
             if E is not None:
                 r[2] = int(m.sum())
                 with np.errstate(divide="ignore", invalid="ignore"):
-                    r[3] = int(np.sum(features.epipolar_distance(Ki.T @ E[:3] @ Ki, u1, u2) <= 1.0))
+                    r[3] = int(np.sum(features.epipolar_distance(Ki.T @ E[:3].T @ Ki, u1, u2) <= 1.0))
                     r[4] = int(np.sum(features.epipolar_distance(Ki.T @ E[:3].T @ Ki, u1, u2) <= 1.0))
         out.append(tuple(r))
     return out
 
+
+from v1_cause import convention_test        # V1r's rescoring convention on a known R, t; asserts, so a failure stops the run
+R["v1r_conv"] = convention_test(K)
 
 # D_F: the verifier's reach along one street, capped as the docstring says
 rng_r = np.random.default_rng(2026)
@@ -535,6 +543,7 @@ R["v1r_b"], R["v1r_c"], R["v1r_p"] = v1r[0], v1r[1], f"{v1r[2]:.2g}"
 R["v1r_seed_b"], R["v1r_seed_c"], R["v1r_seed_p"] = v1r_seed[0], v1r_seed[1], f"{v1r_seed[2]:.2g}"
 R["v1r_samp_b"], R["v1r_samp_c"], R["v1r_samp_p"] = v1r_samp[0], v1r_samp[1], f"{v1r_samp[2]:.2g}"
 R["v1r_prec_sk"], R["v1r_prec_cv"], R["v1r_prec_samp"] = f"{prec_(0):.3f}", f"{prec_(3):.3f}", f"{prec_(2):.3f}"
+R.data("v1r_pairs", [[*k, round(gt_dist(*k), 2), *v] for k, v in GVR.items() if k[0] % 5 != 0])  # for v1_cause.py
 R["v1r_agree"] = f"{100 * np.mean([(v[0] >= 12) == (v[3] >= 12) for v in hold_all]):.1f}"
 R.check("V1r (registered after the owner's ruling of 2026-12-20) verification against OpenCV's E under slamkit's metric, "
         "judged on false candidates", v1r[2] >= 0.05,

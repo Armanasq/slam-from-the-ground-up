@@ -65,7 +65,7 @@
   {
    "name": "V1r (registered after the owner's ruling of 2026-12-20) verification against OpenCV's E under slamkit's metric, judged on false candidates",
    "pass": false,
-   "detail": "4332 held-out candidates beyond D_F: slamkit-only accepts 33, OpenCV-only 0, McNemar p 2.3e-10; controls: another seed 3/1 p 0.62, OpenCV's Sampson count 0/588 p 2e-177; precision 0.949 against 1.000"
+   "detail": "4332 held-out candidates beyond D_F: slamkit-only accepts 2, OpenCV-only 29, McNemar p 4.6e-07; controls: another seed 3/1 p 0.62, OpenCV's Sampson count 0/588 p 2e-177; precision 0.949 against 0.911"
   },
   {
    "name": "V1rb (post hoc) V1r with OpenCV's E transposed into slamkit's convention",
@@ -165,6 +165,19 @@
   "fail_sc_true_m": "146.2",
   "v1_n": 1240,
   "v1_agree": "89.4",
+  "v1r_conv": {
+   "true_px": 7.738711390501441e-13,
+   "sk_px": 8.795162670349393e-13,
+   "sk_vs_true": 5.828670879282072e-16,
+   "cvT_px": 3.4301134414364554e-12,
+   "cvT_vs_true": 2.1260770921571748e-14,
+   "cv_swap_vs_true": 2.7755575615628914e-15,
+   "cv_wrong_med_px": 22.126265269601692,
+   "cv_wrong_inl": 4,
+   "cvT_inl_slamkit": 200,
+   "slamkit_vs_hand": 3.048715451002326e-13,
+   "fwd_wrong_inl": 200
+  },
   "reach_m": "12",
   "d_f": "10",
   "reach_frac": "2 m 0.98, 4 m 0.92, 6 m 0.83, 8 m 0.75, 10 m 0.60, 12 m 0.52, 14 m 0.45, 16 m 0.32, 18 m 0.25, 20 m 0.20, 22 m 0.12, 24 m 0.12, 26 m 0.12, 28 m 0.07, 30 m 0.07",
@@ -183,9 +196,9 @@
   "p2r_bound": "0.083",
   "v1r_n": 4949,
   "v1r_nfalse": 4332,
-  "v1r_b": 33,
-  "v1r_c": 0,
-  "v1r_p": "2.3e-10",
+  "v1r_b": 2,
+  "v1r_c": 29,
+  "v1r_p": "4.6e-07",
   "v1r_seed_b": 3,
   "v1r_seed_c": 1,
   "v1r_seed_p": "0.62",
@@ -193,9 +206,9 @@
   "v1r_samp_c": 588,
   "v1r_samp_p": "2e-177",
   "v1r_prec_sk": "0.949",
-  "v1r_prec_cv": "1.000",
+  "v1r_prec_cv": "0.911",
   "v1r_prec_samp": "0.498",
-  "v1r_agree": "93.3",
+  "v1r_agree": "99.4",
   "v1rb_self_t": 200,
   "v1rb_self_n": 6,
   "v1rb_b": 2,
@@ -271,6 +284,6 @@
   "ex_s_hand": "0.39233",
   "ex_sc_r100": "0.899",
   "warnings": 0,
-  "run_min": "15.6"
+  "run_min": "43.4"
  }
 }

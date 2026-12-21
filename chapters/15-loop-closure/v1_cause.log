@@ -1,0 +1,70 @@
+convention test (200 exact matches, R 10 deg, t (0.8, -0.2, 0.5)): {"true_px": 7.738711390501441e-13, "sk_px": 8.795162670349393e-13, "sk_vs_true": 5.828670879282072e-16, "cvT_px": 3.4301134414364554e-12, "cvT_vs_true": 2.1260770921571748e-14, "cv_swap_vs_true": 2.7755575615628914e-15, "cv_wrong_med_px": 22.126265269601692, "cv_wrong_inl": 4, "cvT_inl_slamkit": 200, "slamkit_vs_hand": 3.048715451002326e-13, "fwd_wrong_inl": 200}
+Part 1 PASS
+D_F 10.0 m; 4949 held-out candidates, 4332 beyond D_F: OpenCV only 29, slamkit only 2, both 31; true (<= 4 m, both accept) 599
+  slamkit: unrelated (> D_F) inlier counts p50 0, p99 8, p99.9 105, max 153, >= 12 in 0.0076; true (<= 4 m) p10 143, p50 275
+  OpenCV rescored: unrelated (> D_F) inlier counts p50 6, p99 13, p99.9 92, max 153, >= 12 in 0.0139; true (<= 4 m) p10 155, p50 276
+  slamkit, 4265 candidates > 30 m: p99 0, p99.9 18, max 36, >= 12 in 8
+  OpenCV rescored, 4265 candidates > 30 m: p99 11, p99.9 25, max 34, >= 12 in 29
+  slamkit, 4229 candidates > 50 m: p99 0, p99.9 10, max 19, >= 12 in 4
+  OpenCV rescored, 4229 candidates > 50 m: p99 11, p99.9 14, max 27, >= 12 in 25
+reproduction: 272 of 272 pairs give validate.py's counts; differing: []
+accepted (>= 12 under slamkit's metric) per set; A = OpenCV only, unrelated:
+  as run: OpenCV five-point, rescored                        A 29/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/150
+  as run: slamkit eight-point, 2000 samples                  A 0/29, B 2/2, both_far 31/31, true 60/60, rejected_far 0/150
+  (a) harness five-point, 2000 samples, both distances       A 29/29, B 2/2, both_far 31/31, true 60/60, rejected_far 6/149
+  (a) harness eight-point, 2000 samples, both distances      A 1/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/149
+  (a)(b) harness eight-point, 20000 samples                  A 2/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/149
+  (a') OpenCV loop, seven-point F, both distances            A 29/29, B 2/2, both_far 31/31, true 60/60, rejected_far 23/149
+  (b) OpenCV, 100 samples                                    A 13/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/149
+  (b) OpenCV, 10000 samples, p 0.99999                       A 26/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/149
+  (e) OpenCV, Sampson threshold 0.7 px                       A 19/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/149
+  (e) OpenCV, Sampson threshold 0.5 px                       A 20/29, B 0/2, both_far 31/31, true 60/60, rejected_far 1/149
+  (e) harness five-point, model chosen by Sampson            A 12/29, B 0/2, both_far 31/31, true 60/60, rejected_far 1/149
+  (c) OpenCV on cross-checked matches                        A 3/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
+  (c) distinct image-2 keypoints among inliers >= 12         A 4/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
+  (c) distinct image-2 positions (1 px) among inliers >= 12  A 4/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
+  (c) OpenCV, many-to-one removed (best per image-2 point)   A 4/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
+  (a) harness five-point, many-to-one removed                A 7/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
+  (a) harness eight-point, many-to-one removed               A 0/29, B 0/2, both_far 29/31, true 60/60, rejected_far 0/149
+  (d) R_H > 0.45 (ORB-SLAM would choose H)                   A 0/29, B 0/2, both_far 0/31, true 8/60, rejected_far 0/149
+  (f) >= 12 inliers in front of both cameras                 A 11/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
+  (f) >= 12 in front with parallax >= 1 deg                  A 11/29, B 0/2, both_far 24/31, true 46/60, rejected_far 0/149
+  (c)+(f) cross-checked, >= 12 in front of both cameras      A 1/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
+  null: observed above every permuted OpenCV count           A 29/29, B 0/2, both_far 31/31, true 60/60, rejected_far 23/149
+  A: median matches 40 (cross-checked 22), OpenCV inliers 13, distinct 8, hull 0.073 of the image, R_H 0.34, parallax 15.08 deg; permuted null: OpenCV p50 5 p99 8 >= 12 in 0.000, slamkit p50 0 p99 0 >= 12 in 0.000
+  true: median matches 412 (cross-checked 346), OpenCV inliers 268, distinct 246, hull 0.251 of the image, R_H 0.37, parallax 0.43 deg; permuted null: OpenCV p50 10 p99 18 >= 12 in 0.309, slamkit p50 8 p99 14 >= 12 in 0.073
+  rejected_far: median matches 21 (cross-checked 16), OpenCV inliers 6, distinct 5, hull 0.063 of the image, R_H 0.36, parallax 38.30 deg; permuted null: OpenCV p50 5 p99 8 >= 12 in 0.000, slamkit p50 0 p99 0 >= 12 in 0.000
+  permuted null, 8 to 30 matches (133 pairs): OpenCV p99 8, >= 12 in 0.000; slamkit p99 0, >= 12 in 0.000
+  permuted null, 30 to 50 matches (42 pairs): OpenCV p99 9, >= 12 in 0.002; slamkit p99 0, >= 12 in 0.000
+  permuted null, 50 to 80 matches (13 pairs): OpenCV p99 10, >= 12 in 0.004; slamkit p99 0, >= 12 in 0.000
+  permuted null, 80 to 2000 matches (83 pairs): OpenCV p99 18, >= 12 in 0.272; slamkit p99 14, >= 12 in 0.058
+per pair (A):
+   312/  57  136.9 m n  34 cv 13 sk 0 h5 14 h8 4 h8x10 5 f7 15 t07 13 cross 5 uniq 8 shared 9 span 102 distinct 6 rh 0.29 front 13 par 13 perm max 7
+   382/  42  196.4 m n  43 cv 14 sk 0 h5 14 h8 7 h8x10 6 f7 15 t07 14 cross 8 uniq 8 shared 10 span 1 distinct 8 rh 0.39 front 11 par 11 perm max 8
+   407/ 252  118.3 m n  42 cv 12 sk 0 h5 12 h8 4 h8x10 4 f7 14 t07 13 cross 8 uniq 6 shared 7 span 1 distinct 8 rh 0.36 front 4 par 3 perm max 8
+   458/ 258  121.7 m n  40 cv 17 sk 8 h5 19 h8 9 h8x10 9 f7 22 t07 19 cross 5 uniq 5 shared 15 span 140 distinct 5 rh 0.31 front 17 par 17 perm max 10
+   459/ 259  121.0 m n  29 cv 13 sk 0 h5 15 h8 5 h8x10 8 f7 16 t07 12 cross 5 uniq 8 shared 11 span 157 distinct 4 rh 0.34 front 13 par 13 perm max 8
+   461/ 256  123.6 m n  44 cv 13 sk 0 h5 14 h8 2 h8x10 6 f7 16 t07 9 cross 6 uniq 8 shared 11 span 202 distinct 6 rh 0.20 front 11 par 11 perm max 6
+   464/ 239  136.6 m n  36 cv 12 sk 0 h5 13 h8 4 h8x10 6 f7 15 t07 13 cross 6 uniq 5 shared 8 span 112 distinct 8 rh 0.25 front 9 par 4 perm max 8
+   619/  29  241.3 m n  31 cv 14 sk 0 h5 14 h8 4 h8x10 5 f7 16 t07 14 cross 7 uniq 8 shared 10 span 1 distinct 8 rh 0.35 front 14 par 14 perm max 9
+   819/ 349  231.6 m n  29 cv 13 sk 0 h5 14 h8 8 h8x10 6 f7 16 t07 13 cross 5 uniq 6 shared 10 span 4 distinct 6 rh 0.39 front 9 par 9 perm max 8
+   882/ 277  304.1 m n  27 cv 15 sk 0 h5 16 h8 4 h8x10 4 f7 16 t07 15 cross 6 uniq 7 shared 12 span 141 distinct 5 rh 0.24 front 15 par 15 perm max 9
+  1046/ 106  266.5 m n  44 cv 12 sk 0 h5 13 h8 6 h8x10 7 f7 15 t07 8 cross 6 uniq 6 shared 11 span 56 distinct 4 rh 0.00 front 5 par 5 perm max 6
+  1236/ 546   98.7 m n  58 cv 12 sk 0 h5 16 h8 5 h8x10 7 f7 18 t07 8 cross 5 uniq 6 shared 9 span 4 distinct 6 rh 0.37 front 8 par 5 perm max 10
+  1638/ 168   23.2 m n  48 cv 20 sk 0 h5 20 h8 15 h8x10 14 f7 20 t07 20 cross 13 uniq 15 shared 6 span 2 distinct 17 rh 0.38 front 18 par 18 perm max 8
+  1658/ 198   21.5 m n  46 cv 18 sk 8 h5 16 h8 6 h8x10 9 f7 17 t07 9 cross 12 uniq 13 shared 2 span 0 distinct 17 rh 0.36 front 13 par 13 perm max 8
+  1664/1049  329.4 m n  26 cv 13 sk 0 h5 13 h8 7 h8x10 6 f7 15 t07 10 cross 5 uniq 5 shared 9 span 4 distinct 6 rh 0.33 front 11 par 10 perm max 7
+  1858/ 113  228.2 m n  32 cv 12 sk 0 h5 13 h8 5 h8x10 8 f7 14 t07 13 cross 5 uniq 7 shared 10 span 8 distinct 5 rh 0.39 front 8 par 8 perm max 7
+  2201/ 266  171.2 m n  37 cv 12 sk 0 h5 14 h8 4 h8x10 5 f7 15 t07 10 cross 7 uniq 7 shared 9 span 1 distinct 6 rh 0.41 front 7 par 7 perm max 7
+  2291/ 151  203.4 m n  27 cv 12 sk 0 h5 12 h8 5 h8x10 4 f7 12 t07 12 cross 6 uniq 7 shared 7 span 3 distinct 8 rh 0.33 front 12 par 12 perm max 7
+  2411/ 571   98.1 m n  52 cv 12 sk 0 h5 15 h8 4 h8x10 5 f7 16 t07 12 cross 8 uniq 6 shared 7 span 2 distinct 8 rh 0.23 front 8 par 8 perm max 9
+  2412/ 362   19.8 m n  36 cv 12 sk 0 h5 12 h8 4 h8x10 6 f7 13 t07 12 cross 6 uniq 7 shared 6 span 471 distinct 8 rh 0.22 front 7 par 7 perm max 7
+  2417/ 362   17.1 m n  59 cv 12 sk 0 h5 12 h8 4 h8x10 5 f7 14 t07 11 cross 7 uniq 7 shared 8 span 2 distinct 7 rh 0.29 front 6 par 6 perm max 8
+  2433/ 403   14.1 m n  65 cv 16 sk 9 h5 20 h8 10 h8x10 12 f7 19 t07 16 cross 10 uniq 9 shared 5 span 4 distinct 12 rh 0.27 front 9 par 7 perm max 10
+  2503/ 358   75.2 m n  38 cv 13 sk 8 h5 16 h8 6 h8x10 10 f7 17 t07 13 cross 9 uniq 10 shared 6 span 2 distinct 10 rh 0.42 front 13 par 13 perm max 8
+  2506/ 376   66.5 m n  32 cv 13 sk 0 h5 14 h8 6 h8x10 11 f7 16 t07 13 cross 7 uniq 12 shared 4 span 0 distinct 11 rh 0.41 front 10 par 3 perm max 7
+  2682/2582   86.9 m n  40 cv 12 sk 0 h5 15 h8 5 h8x10 9 f7 17 t07 13 cross 13 uniq 10 shared 2 span 0 distinct 11 rh 0.40 front 10 par 6 perm max 7
+  3043/1603  343.4 m n  42 cv 14 sk 0 h5 14 h8 4 h8x10 5 f7 15 t07 8 cross 5 uniq 5 shared 9 span 62 distinct 7 rh 0.32 front 12 par 12 perm max 7
+  3371/ 301   61.5 m n  48 cv 12 sk 0 h5 13 h8 3 h8x10 4 f7 12 t07 7 cross 7 uniq 7 shared 6 span 2 distinct 9 rh 0.00 front 6 par 4 perm max 8
+  3858/ 938   17.8 m n  46 cv 14 sk 0 h5 16 h8 6 h8x10 10 f7 18 t07 14 cross 11 uniq 14 shared 0 span 0 distinct 14 rh 0.40 front 10 par 10 perm max 7
+  4269/1369  205.2 m n  34 cv 13 sk 0 h5 15 h8 8 h8x10 9 f7 15 t07 10 cross 5 uniq 5 shared 12 span 4 distinct 5 rh 0.37 front 13 par 13 perm max 7
