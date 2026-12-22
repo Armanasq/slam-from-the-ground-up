@@ -119,3 +119,9 @@ Status: open
   loop closure (Strasdat et al. 2010, pdf p. 6; ORB-SLAM, pdf p. 4).
 - The sentence credited to Barfoot, pdf p. 304, said "without singularities"; that page says "both globally and
   uniquely". The singularity statement is on pdf p. 262, now cited beside it.
+
+## 2026-12-23 review item 4: the log's jump at pi is taught (text and one worked example, no lab code or result changed)
+
+- The jump was stated only in the module docstring, and "Where the numbers go wrong" treated rounding as the main trouble. New section
+  @sec-log-jump: why every single-valued log jumps, what it does to a residual and its gradient, and a ten-step turn whose closure pulls the
+  wrong way. The hand values (70.55 and 37.82 deg) and the printed output come from the block on the page, run with `slamkit.lie`.
