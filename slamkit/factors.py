@@ -7,7 +7,8 @@ THE PROTOCOL
   is (rho, theta)) or an int n (vectors in R^n, x + d).
 - A factor holds m measurements of one kind. keys = ((type, index array (m,)), ...) names the variables each one
   touches. error(*x) takes those variables already gathered, one array (m, ...) per key, and returns the raw residual
-  r (m, d), prediction minus measurement, and a list of Jacobians (m, d, dim_k), all m at once.
+  r (m, d), prediction minus measurement, and a list of Jacobians (m, d, dim_k), all m at once. With jac=False the
+  second value is None and the time to build it is saved: a trial step needs only the cost.
 - linearize(values) returns r and J whitened: L r and L J with L^T L the information of the measurement.
 - The kernel acts on u = |L r|, the Mahalanobis norm of a whole block, never on single rows, so its threshold is in
   sigmas of the whitened residual (chi with d degrees of freedom): opt.huber(1.345) is 1.345 sigma, not 1.345 pixels.
@@ -69,15 +70,15 @@ class Factor:
         self.keys = tuple((t, np.asarray(i, int)) for t, i in keys)
         self.noise, self.kernel = noise, kernel
 
-    def error(self, *x):
-        """Raw residual (m, d) and one Jacobian (m, d, dim_k) per key, at the gathered variables x."""
+    def error(self, *x, jac=True):
+        """Raw residual (m, d) and one Jacobian (m, d, dim_k) per key (None if not jac), at the gathered variables x."""
         raise NotImplementedError
 
     def gather(self, values):
         return [values[t][i] for t, i in self.keys]
 
     def residual(self, values):
-        return self.noise.whiten(self.error(*self.gather(values))[0])
+        return self.noise.whiten(self.error(*self.gather(values), jac=False)[0])
 
     def linearize(self, values):
         r, J = self.error(*self.gather(values))
@@ -95,9 +96,9 @@ class Prior(Factor):
         super().__init__([(name, i)], noise, kernel)
         self.G, self.Zinv, self.exact = G, G.inv(np.asarray(Z, float)), exact
 
-    def error(self, X):
+    def error(self, X, jac=True):
         r = self.G.log(self.Zinv @ X)
-        return r, [_jr_inv(self.G, r, self.exact)]
+        return r, [_jr_inv(self.G, r, self.exact)] if jac else None
 
 
 class Between(Factor):
@@ -110,8 +111,10 @@ class Between(Factor):
         super().__init__([(name, i), (name, j)], noise, kernel)
         self.G, self.Zinv, self.exact = G, G.inv(np.asarray(Z, float)), exact
 
-    def error(self, Xi, Xj):
+    def error(self, Xi, Xj, jac=True):
         r = self.G.log(self.Zinv @ self.G.inv(Xi) @ Xj)
+        if not jac:
+            return r, None
         Jj = _jr_inv(self.G, r, self.exact)
         return r, [-Jj @ self.G.Ad(self.G.inv(Xj) @ Xi), Jj]
 
@@ -125,11 +128,14 @@ class Position(Factor):
         super().__init__([(name, i)], noise, kernel)
         self.G, self.z = G, np.asarray(z, float)
 
-    def error(self, X):
+    def error(self, X, jac=True):
         k = self.z.shape[-1]
+        r = X[:, :k, k] - self.z
+        if not jac:
+            return r, None
         J = np.zeros((len(X), k, self.G.dim))
         J[:, :, :k] = X[:, :k, :k]
-        return X[:, :k, k] - self.z, [J]
+        return r, [J]
 
 
 def _jr_inv(G, r, exact):
@@ -153,7 +159,8 @@ def check_factor(f, values, manifolds):
         h = np.finfo(float).eps ** (1 / 3) * np.maximum(1.0, np.abs(x[k]).reshape(m, -1).max(1))
         N = np.empty_like(J[k])
         for c, e in enumerate(np.eye(dim(M))):
-            r = [f.error(*x[:k], retract(M, x[k], s * h[:, None] * e), *x[k + 1:])[0] for s in (1, -1)]
+            r = [f.error(*x[:k], retract(M, x[k], s * h[:, None] * e), *x[k + 1:], jac=False)[0]
+                 for s in (1, -1)]
             N[:, :, c] = (r[0] - r[1]) / (2 * h[:, None])
         col = np.abs(J[k]).max(1)
         scale = np.maximum(col, 1e-3 * col.max(1, keepdims=True))

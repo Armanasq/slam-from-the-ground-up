@@ -1,0 +1,203 @@
+"""slamkit.solve, design rows 2.2 (development graphs) and 2.3. Known answers: nullities derived by hand from the
+symmetries of each problem, a dense solve of the same normal equations, opt.solve and ba.solve (slamkit 1, another
+path to the same minimum), the noise-free truth, and the scipy solution of a linear problem."""
+import numpy as np
+import pytest
+from slamkit import ba, factors as fa, opt, solve
+from slamkit.core import lie as cl
+from slamkit.graph import SE2, PoseGraph
+
+SEEDS = (1, 2301, 2302)            # 1 was used during development; the other two were first run for row 2.3
+
+
+# ---------------- problems whose nullity is known by hand ----------------
+
+def graph_(rng, G, n, loops=0, parts=1, hold=False, prior=False, positions=(), line=False, noise=1.0):
+    """A chain of n poses per part with random closures; positions: poses with a position fix. A straight line (line)
+    puts every pose on the x axis. Returns (Problem, start)."""
+    s = np.full(G.dim, 0.02) * noise
+    step = np.zeros((n * parts, G.dim))
+    step[:, 0] = 1.0
+    if not line:
+        step += rng.normal(0, 0.3, step.shape) * (np.arange(G.dim) < 6)
+    X = [np.eye(G.exp(np.zeros(G.dim)).shape[0])]
+    for d in step[1:]:
+        X.append(X[-1] @ G.exp(d))
+    X = np.array(X)
+    i = np.concatenate([np.arange(k * n, (k + 1) * n - 1) for k in range(parts)])
+    j = i + 1
+    for _ in range(loops):
+        a, b = np.sort(rng.choice(n, 2, replace=False)) + n * rng.integers(parts)
+        i, j = np.r_[i, a], np.r_[j, b]
+    Z = G.inv(X[i]) @ X[j] @ G.exp(rng.normal(size=(len(i), G.dim)) * s)
+    sig = fa.Noise.sigmas(np.full(G.dim, 0.02))
+    fs = [fa.Between(G, "x", i, j, Z, sig)]
+    first = np.arange(parts) * n
+    if prior:
+        fs.append(fa.Prior(G, "x", first, X[first], sig))
+    if len(positions):
+        k = 2 if G.dim == 3 else 3
+        fs.append(fa.Position(G, "x", positions, X[positions, :k, k] + rng.normal(0, 0.02, (len(positions), k)) * noise,
+                              fa.Noise.sigmas(np.full(k, 0.02))))
+    X0 = X @ G.exp(rng.normal(size=(len(X), G.dim)) * 0.02 * noise)
+    return solve.Problem({"x": G}, fs, {"x": first if hold else []}), {"x": X0}
+
+
+def untouched(rng, held):
+    p, v = graph_(rng, cl.SE3, 10, hold=True)
+    v["x"] = np.concatenate([v["x"], np.eye(4)[None]])
+    return solve.Problem(p.manifolds, p.factors, {"x": [0, 10] if held else [0]}), v
+
+
+def scene(rng, stereo, n_cams, n_pts, fix=None):
+    sc = ba.synthetic_scene(n_cams, n_pts, stereo=stereo, seed=int(rng.integers(1 << 30)))
+    s = sc["init"]
+    fixed = {None: (), "all": ba.gauge_fix(sc["prob"], s, not stereo), "camera": [0]}[fix]
+    return ba.to_core(sc["prob"], s, fixed=fixed)
+
+
+def seen_once(rng, held):
+    """Cameras 0 and 1 at the truth and held; three extra points seen by camera 2 only: each has a free depth."""
+    sc = ba.synthetic_scene(5, 40, seed=int(rng.integers(1 << 30)))
+    b, s = sc["prob"], sc["init"]
+    keep = (b.pj >= 3) | (b.ci == 2)
+    p, v = ba.to_core(ba.BA(b.ci[keep], b.pj[keep], b.z[keep], 1.0, b.K), s, fixed=[0, 1])
+    return (solve.Problem(p.manifolds, p.factors, {**p.fixed, "X": [0, 1, 2]}, "X") if held else p), v
+
+
+def bal_scene(rng, fix):
+    """The synthetic arc seen by BAL cameras (looking along -z, own focal length and distortion)."""
+    sc = ba.synthetic_scene(6, 60, seed=int(rng.integers(1 << 30)))
+    b, t = sc["prob"], sc["truth"]
+    T = np.diag([1.0, -1, -1, 1]) @ t.T
+    c = np.c_[rng.uniform(600, 800, 6), rng.normal(0, 0.05, 6), rng.normal(0, 0.01, 6)]
+    z = ba.bal_blocks(T[b.ci], t.X[b.pj], c[b.ci], 0.0, jac=False) + rng.normal(size=(len(b.ci), 2))
+    p, s = ba.BA(b.ci, b.pj, z), ba.State(T, t.X + rng.normal(0, 0.05, t.X.shape), c)
+    return ba.to_core(p, s, fixed=ba.gauge_fix(p, s) if fix else ())
+
+
+S2, S3, M3 = cl.SE2, cl.SE3, cl.Sim3
+# name: (nullity by hand, the free problem, the copy with that freedom removed); r is the random generator
+PLANTED = {
+    "SE(3) chain": (6, lambda r: graph_(r, S3, 50), lambda r: graph_(r, S3, 50, hold=True)),
+    "SE(3) loops": (6, lambda r: graph_(r, S3, 30, 10), lambda r: graph_(r, S3, 30, 10, prior=True)),
+    "SE(2) chain": (3, lambda r: graph_(r, S2, 100), lambda r: graph_(r, S2, 100, hold=True)),
+    "SE(2) loops": (3, lambda r: graph_(r, S2, 60, 20), lambda r: graph_(r, S2, 60, 20, prior=True)),
+    "Sim(3) loops": (7, lambda r: graph_(r, M3, 20, 8), lambda r: graph_(r, M3, 20, 8, hold=True)),
+    "two maps": (12, lambda r: graph_(r, S3, 20, 5, parts=2), lambda r: graph_(r, S3, 20, 5, parts=2, hold=True)),
+    "one position fix": (3, lambda r: graph_(r, S3, 20, positions=[4]),
+                         lambda r: graph_(r, S3, 20, positions=[4, 9, 15])),
+    "two position fixes": (1, lambda r: graph_(r, S3, 20, positions=[4, 15]),
+                           lambda r: graph_(r, S3, 20, positions=[4, 9, 15])),
+    "straight road with GNSS": (1, lambda r: graph_(r, S3, 20, positions=np.arange(20), line=True, noise=0.0),
+                                lambda r: graph_(r, S3, 20, positions=np.arange(20), line=True, noise=0.0, hold=True)),
+    "SE(2), one position fix": (1, lambda r: graph_(r, S2, 40, positions=[7]),
+                                lambda r: graph_(r, S2, 40, positions=[7, 30])),
+    "untouched pose": (6, lambda r: untouched(r, False), lambda r: untouched(r, True)),
+    "mono BA": (7, lambda r: scene(r, False, 5, 40), lambda r: scene(r, False, 5, 40, "all")),
+    "stereo BA": (6, lambda r: scene(r, True, 5, 40), lambda r: scene(r, True, 5, 40, "all")),
+    "mono BA, camera 0 held": (1, lambda r: scene(r, False, 6, 50, "camera"), lambda r: scene(r, False, 6, 50, "all")),
+    "points seen once": (3, lambda r: seen_once(r, False), lambda r: seen_once(r, True)),
+    "BAL cameras": (7, lambda r: bal_scene(r, False), lambda r: bal_scene(r, True)),
+    "SE(3) chain of 300": (6, lambda r: graph_(r, S3, 300), lambda r: graph_(r, S3, 300, hold=True)),
+    "SE(3) loops, 6000 unknowns": (6, lambda r: graph_(r, S3, 1000, 300), lambda r: graph_(r, S3, 1000, 300, hold=True)),
+    "SE(2) loops, 4500 unknowns": (3, lambda r: graph_(r, S2, 1500, 400), lambda r: graph_(r, S2, 1500, 400, prior=True)),
+    "stereo BA, 2148 unknowns": (6, lambda r: scene(r, True, 8, 700), lambda r: scene(r, True, 8, 700, "all")),
+}
+
+
+@pytest.mark.parametrize("name", PLANTED)
+def test_nullity_is_the_hand_derived_one(name):
+    want, *make = PLANTED[name]
+    for seed in SEEDS:
+        for k, expected in enumerate((want, 0)):
+            p, v = make[k](np.random.default_rng([seed, list(PLANTED).index(name), k]))
+            x, rep = solve.solve(p, v, max_iter=50, f_tol=1e-12)
+            print(f"{name} seed {seed} {'fixed' if k else 'free'}: {rep.nullity} (want {expected}) by {rep.nullity_from}, "
+                  f"sure {rep.nullity_sure}, {rep.unknowns} unknowns, stop {rep.stop}, {rep.accepted}+{rep.rejected} steps, {len(rep.failures)} failures")
+            assert rep.nullity == expected and rep.converged and np.isfinite(rep.cost[-1])
+
+
+
+def test_long_open_chain_is_flagged_not_mistaken_for_gauge():
+    """10000 poses, no closure, pose 0 held: nothing is unseen, but the bending of the far end is almost so."""
+    p, v = graph_(np.random.default_rng(5), S3, 10000, hold=True)
+    assert solve.nullity(p, v) == (0, "ldl", False)
+
+
+# ---------------- the solver ----------------
+
+def test_a_step_solves_the_full_normal_equations():
+    """Schur (points eliminated) and sparse paths against a dense solve of (J^T J + mu D) dx = -J^T r."""
+    r = np.random.default_rng(2310)
+    for p, v in (scene(r, True, 6, 80, "all"), bal_scene(r, True), graph_(r, S3, 40, 10, hold=True)):
+        st = p.structure(v)
+        H = st.assemble(p, v)
+        D = np.r_[H[0][st.diag], np.einsum("pii->pi", H[2]).ravel()]
+        J = solve.jacobian(p, v).toarray()
+        res = np.concatenate([f.residual(v).ravel() for f in p.factors])
+        free = np.concatenate([st.free[t].ravel() for t in st.kept + ([st.elim] if st.elim else [])])
+        A = J.T @ J
+        q = 1 / np.sqrt(np.diag(A) * 1.01)                            # unit diagonal: focal lengths against radians
+        x = q * np.linalg.solve((A + 0.01 * np.diag(np.diag(A))) * q[:, None] * q, -q * (J.T @ res))
+        dx = st.step(H, 0.01, D)
+        assert np.abs(dx[free] - x).max() < 1e-9 * np.abs(x).max() and not dx[~free].any()
+
+
+def test_pose_graph_reaches_slamkit_1s_minimum():
+    for d, seed in ((2, 2311), (3, 2312)):
+        r = np.random.default_rng(seed)
+        p, v = graph_(r, S2 if d == 2 else S3, 80, 25)
+        f = p.factors[0]
+        L = np.diag(f.noise.L)
+        g = PoseGraph(opt.lie.SE3 if d == 3 else SE2, 80,
+                      [(a, b, z, L) for a, b, z in zip(f.keys[0][1], f.keys[1][1], f.G.inv(f.Zinv))], fixed=[0])
+        for kernel in (opt.L2, opt.huber(3.55)):                    # 3.55: sqrt of the 95 % point of chi2(6)
+            X, h = opt.solve(g, v["x"], kernel=kernel)
+            V, rep = solve.solve(solve.from_pose_graph(g, kernel), v)
+            assert rep.converged and rep.nullity == 0
+            assert abs(rep.cost[-1] / h["cost"][-1] - 1) < 1e-12 and np.abs(V["x"] - X).max() < 1e-6
+
+
+def test_two_factors_with_their_own_kernels_equal_opt_with_a_mask():
+    """A false closure under Cauchy, odometry under least squares: robust.on_loops does it with a mask."""
+    from slamkit import robust
+    r = np.random.default_rng(2313)
+    p, v = graph_(r, S3, 40, 6, hold=True)
+    f, I = p.factors[0], fa.Noise.sigmas(np.full(6, 0.02))
+    i, j, Z = f.keys[0][1], f.keys[1][1], f.G.inv(f.Zinv)
+    Z[-1] = Z[-1] @ S3.exp(np.array([3.0, 0, 0, 0, 0, 0.5]))
+    odo = j == i + 1
+    q = solve.Problem({"x": S3}, [fa.Between(S3, "x", i[s], j[s], Z[s], I, k) for s, k in ((odo, opt.L2), (~odo, opt.cauchy(3.0)))],
+                      {"x": [0]})
+    g = PoseGraph(opt.lie.SE3, 40, [(a, b, z, np.eye(6) / 0.02) for a, b, z in zip(i, j, Z)], fixed=[0])
+    X, h = opt.solve(g, v["x"], kernel=robust.on_loops(opt.cauchy(3.0), ~odo))
+    V, rep = solve.solve(q, v)
+    assert abs(rep.cost[-1] / h["cost"][-1] - 1) < 1e-10 and np.abs(V["x"] - X).max() < 1e-6
+
+
+def test_held_coordinates_do_not_move_and_the_structure_is_reused():
+    p, v = scene(np.random.default_rng(2314), False, 5, 40, "all")
+    st = p.structure(v)
+    x, rep = solve.solve(p, v)
+    assert p.structure(x) is st and rep.held == 7
+    assert np.array_equal(x["T"][0], v["T"][0])
+    c = int(np.flatnonzero(p.fixed["T"][1])[0])
+    assert abs(v["T"][1, :3, :3].T @ (x["T"][1] - v["T"][1])[:3, 3])[c] > 0          # the hold is of a tangent, per step
+
+
+def test_the_report_names_a_failure_instead_of_inventing_a_step():
+    class Cliff(fa.Factor):
+        """r = 1 - x, not finite beyond x = 0.5: the first full step lands there."""
+        def error(self, x, jac=True):
+            return np.where(x > 0.5, np.nan, 1 - x), [-np.ones((len(x), 1, 1))] if jac else None
+    p = solve.Problem({"x": 1}, [Cliff([("x", [0])], fa.Noise.sigmas(np.ones(1)))])
+    x, rep = solve.solve(p, {"x": np.zeros((1, 1))}, max_iter=60)
+    assert rep.failures and rep.failures[0][1] == "the cost is not finite after the step"
+    assert np.isfinite(rep.cost).all() and 0.4 < x["x"][0, 0] <= 0.5 and rep.rejected >= len(rep.failures)
+
+
+def test_a_factor_that_touches_two_eliminated_variables_is_refused():
+    f = fa.Between(S3, "x", [0], [1], np.eye(4)[None], fa.Noise.sigmas(np.ones(6)))
+    with pytest.raises(ValueError, match="cannot be eliminated"):
+        solve.Problem({"x": S3}, [f], eliminate="x")

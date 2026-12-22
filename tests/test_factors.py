@@ -4,7 +4,7 @@ import gtsam
 import numpy as np
 import pytest
 import lie_reference as ref
-from slamkit import factors as fa, lie, opt
+from slamkit import ba, factors as fa, lie, opt
 from slamkit.core import lie as cl
 
 M = 200                                                          # instances per case
@@ -58,7 +58,7 @@ def test_pose_factors_against_central_differences(G, where):
 
 def test_the_checker_catches_a_wrong_jacobian():
     class Wrong(fa.Between):
-        def error(self, Xi, Xj):
+        def error(self, Xi, Xj, jac=True):
             r, (Ji, Jj) = super().error(Xi, Xj)
             Ji = Ji.copy(); Ji[:, 0, 5] *= 1 + 1e-4                # one entry of 72, wrong by 1e-4
             return r, [Ji, Jj]
@@ -151,3 +151,78 @@ def test_linearize_is_whitened_and_the_kernel_belongs_to_the_factor():
     raw, Jraw = b.error(*b.gather(v))
     assert np.allclose(r, raw / s) and np.allclose(J[0], Jraw[0] / s[:, None]) and np.array_equal(r, f.residual(v))
     assert f.kernel.name == "Huber(1.345)"
+
+
+# ---------------- reprojection: pinhole, stereo and BAL ----------------
+
+K = np.array([[718.856, 0, 607.1928], [0, 718.856, 185.2157], [0, 0, 1.0]])
+
+
+def reprojection(kind, where, rng):
+    """One factor of M observations; the point is 2 to 40 m ahead ("random") or 0.05 to 0.2 m ("near plane"), within
+    30 deg of the optical axis; the camera pose has a rotation up to 3 rad, or below 1e-6 rad ("small")."""
+    a = ANGLES["small" if where == "small" else "random"](rng)
+    T = cl.exp_se3(rotations(cl.SE3, a, rng))
+    d = rng.uniform(0.05, 0.2, M) if where == "near plane" else rng.uniform(2, 40, M)
+    Xc = np.c_[d[:, None] * rng.uniform(-0.55, 0.55, (M, 2)), d]
+    if kind == "bal":
+        Xc[:, 2] *= -1
+    X = np.einsum("nij,nj->ni", cl.inv_se3(T)[:, :3, :3], Xc - T[:, :3, 3])
+    i, v = np.arange(M), {"T": T, "X": X}
+    if kind == "bal":
+        v["c"] = np.c_[rng.uniform(400, 900, M), rng.normal(0, 0.1, M), rng.normal(0, 0.05, M)]
+        return ba.BalReprojection(i, i, rng.normal(size=(M, 2)), fa.Noise.sigmas(np.ones(2))), v
+    z = rng.uniform(0, 600, (M, 3 if kind == "stereo" else 2))
+    if kind == "stereo":
+        z[::5, 2] = np.nan                                       # no match in the right image: a zero third row
+    return ba.Reprojection(i, i, z, fa.Noise.sigmas(np.ones(z.shape[1])), K, 0.54 if kind == "stereo" else None), v
+
+
+CAMERAS = {"T": cl.SE3, "X": 3, "c": 3}
+
+
+@pytest.mark.parametrize("where", ["random", "small", "near plane"])
+@pytest.mark.parametrize("kind", ["pinhole", "stereo", "bal"])
+def test_reprojection_against_central_differences(kind, where):
+    f, v = reprojection(kind, where, np.random.default_rng([2110, len(kind), len(where)]))
+    e = fa.check_factor(f, v, CAMERAS)
+    print(f"{kind} {where}: {e:.1e}")
+    assert e <= 1e-6
+
+
+@pytest.mark.parametrize("where", ["random", "small", "near plane"])
+@pytest.mark.parametrize("kind", ["pinhole", "stereo", "bal"])
+def test_reprojection_against_gtsam(kind, where):
+    """GTSAM moves T_WC, slamkit T_CW: T_CW Exp(d) = (T_WC Exp(-Ad(T_CW) d))^-1, so J_CW = -J_WC Ad(T_CW). GTSAM's stereo
+    rows are (u_L, u_R, v); its Bundler camera looks along +z, so BAL's axes and the measured y are flipped."""
+    f, v = reprojection(kind, where, np.random.default_rng([2120, len(kind), len(where)]))
+    x = f.gather(v)
+    r, J = f.error(*x)
+    F = np.diag([1.0, -1, -1, 1])
+    worst = dict(r=0.0, J=0.0)
+    for m in range(M):
+        T, X, g = x[0][m], x[-1][m], gtsam.Values()
+        g.insert(1, X)
+        rows, flip = [0, 1], np.eye(2)
+        if kind == "bal":
+            T, flip = F @ T, np.diag([1.0, -1])
+            g.insert(0, gtsam.PinholeCameraCal3Bundler(gtsam.Pose3(cl.inv_se3(T)), gtsam.Cal3Bundler(*x[1][m], 0, 0)))
+            gf = gtsam.GeneralSFMFactorCal3Bundler(flip @ f.z[m], gtsam.noiseModel.Unit.Create(2), 0, 1)
+        else:
+            g.insert(0, gtsam.Pose3(cl.inv_se3(T)))
+            if kind == "stereo":
+                if np.isnan(f.z[m, 2]):
+                    continue
+                rows, flip = [0, 2, 1], np.eye(3)
+                gf = gtsam.GenericStereoFactor3D(gtsam.StereoPoint2(*f.z[m][rows]), gtsam.noiseModel.Unit.Create(3), 0, 1,
+                                                 gtsam.Cal3_S2Stereo(K[0, 0], K[1, 1], 0, K[0, 2], K[1, 2], 0.54))
+            else:
+                gf = gtsam.GenericProjectionFactorCal3_S2(f.z[m], gtsam.noiseModel.Unit.Create(2), 0, 1,
+                                                          gtsam.Cal3_S2(K[0, 0], K[1, 1], 0, K[0, 2], K[1, 2]))
+        A, b = gf.linearize(g).jacobian()
+        A, b = flip @ A[rows], flip @ b[rows]
+        want = [-A[:, :6] @ P @ cl.Ad_se3(T)] + ([A[:, 6:9]] if kind == "bal" else []) + [A[:, -3:]]
+        worst["r"] = max(worst["r"], rel(r[m], -b))
+        worst["J"] = max(worst["J"], *(rel(j[m], w) for j, w in zip(J, want)))
+    print(kind, where, {k: f"{e:.1e}" for k, e in worst.items()})
+    assert max(worst.values()) <= 1e-9

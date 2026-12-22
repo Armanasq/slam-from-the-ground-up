@@ -15,7 +15,7 @@ import bz2
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
-from . import lie, vo
+from . import factors, lie, solve as core, vo
 from .camera import project, project_jacobian
 from .opt import L2, huber
 from .pose import inv_T
@@ -301,6 +301,49 @@ class FullProblem:
         nf = int(self.free.sum())
         dc[self.free] = dx[:nf]
         return self.p.retract(s, dc, dx[nf:])
+
+
+# ---------------------------------------------------------------- the same problem on the factor core (slamkit 2)
+
+class Reprojection(factors.Factor):
+    """Pixels of world points in a pinhole camera, or in a rectified stereo pair with baseline b: pinhole_blocks as a
+    factor. Variables T = T_CW (right perturbation, (rho, theta)) and X (world, metres); r in pixels, prediction minus
+    measurement. Breaks first when a point reaches the camera plane (z_C <= 0): the formula still gives a pixel."""
+
+    def __init__(self, ci, pj, z, noise, K, b=None, kernel=L2):
+        super().__init__([("T", ci), ("X", pj)], noise, kernel)
+        self.z, self.K, self.b = np.asarray(z, float), K, b
+
+    def error(self, T, X, jac=True):
+        out = pinhole_blocks(T, X, self.K, self.z, self.b, jac)
+        return (out[0], list(out[1:])) if jac else (out, None)
+
+
+class BalReprojection(factors.Factor):
+    """bal_blocks as a factor: variables T = T_CW, c = (f, k1, k2) and X. BAL's camera looks along -z, so a visible
+    point has z_C < 0. Breaks first, like Reprojection, at the camera plane."""
+
+    def __init__(self, ci, pj, z, noise, kernel=L2):
+        super().__init__([("T", ci), ("c", ci), ("X", pj)], noise, kernel)
+        self.z = np.asarray(z, float)
+
+    def error(self, T, c, X, jac=True):
+        out = bal_blocks(T, X, c, self.z, jac)
+        return (out[0], [out[1][:, :, :6], out[1][:, :, 6:], out[2]]) if jac else (out, None)
+
+
+def to_core(prob, s, kernel=L2, fixed=()):
+    """A BA problem and its state as (solve.Problem, values) with the points eliminated; fixed as in free_mask.
+    solve() above keeps slamkit 1's numbers; the core finds the same minimum with other rounding, about as fast per
+    point and much faster in the Schur product (tests/test_solve_ba.py)."""
+    noise = factors.Noise.sigmas(prob.s[:, None])
+    held = ~free_mask(len(s.T), prob.cdim, fixed).reshape(-1, prob.cdim)
+    if prob.K is None:
+        f, M = BalReprojection(prob.ci, prob.pj, prob.z, noise, kernel), {"T": lie.SE3, "c": 3, "X": 3}
+    else:
+        f, M = Reprojection(prob.ci, prob.pj, prob.z, noise, prob.K, prob.b, kernel), {"T": lie.SE3, "X": 3}
+    values = {k: v for k, v in zip("TXc", s) if v is not None}
+    return core.Problem(M, [f], {"T": held[:, :6], "c": held[:, 6:]}, eliminate="X"), values
 
 
 # ---------------------------------------------------------------- the gauge
