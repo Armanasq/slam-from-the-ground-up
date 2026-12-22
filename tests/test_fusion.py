@@ -168,3 +168,24 @@ def test_tight_factor_rank_and_null_direction():
     _, Lam = fusion.tight_factor(0, np.zeros(3), los, 1.0, rng)
     assert np.linalg.matrix_rank(Lam) == 2 and np.allclose(Lam @ [0, 1, 0], 0)
     assert np.isclose(Lam[0, 0], 1.5) and np.isclose(Lam[2, 2], 1 / 6) and np.isclose(Lam[0, 2], 0, atol=1e-12)
+
+
+def test_coloured_fixes_closed_form_against_exact_batch():
+    # x_hat at one frame is a fixed weighted sum of the fixes, so its error variance is exact without random draws: the fix part
+    # is w' C w with the true covariance C, and the odometry part is what the model reports minus its own fix part r_m w' w
+    q, r, N, K, mid = 4e-4, 1.0, 10, 40001, 20000
+    kf = np.arange(0, K, N)
+    for tau, rm in ((300, 1.0), (30, 1.0), (300, 60.0)):
+        unit = np.zeros(K)
+        unit[mid] = 1.0
+        diag = np.full(K, 2 / q)
+        diag[[0, -1]] = 1 / q
+        diag[::N] += 1 / rm
+        col = solveh_banded(np.vstack([np.full(K, -1 / q), diag]), unit)
+        w = col[::N] / rm
+        C = r * np.exp(-np.abs(kf[:, None] - kf) / tau)
+        exact = w @ C @ w + col[mid] - rm * w @ w
+        true, rep = fusion.coloured_smoother(q, r, N, tau, rm)
+        assert np.isclose(rep, col[mid], rtol=0.01) and np.isclose(true, exact, rtol=0.02 if tau > 100 else 0.05)
+        z = np.random.default_rng(0).standard_normal((len(kf), 2))
+        assert np.allclose(fusion.rw_smooth(z, q, rm, N, K)[mid], w @ z, atol=1e-9)

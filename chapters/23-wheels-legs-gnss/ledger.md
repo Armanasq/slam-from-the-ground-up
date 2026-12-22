@@ -1,5 +1,18 @@
 # Chapter 23 ledger
 
+## 2026-12-23 fixes with correlated errors (review item 5): confirmed, taught, check F3 added
+
+- Confirmed with new code: one axis, 1 m fixes correlated over 30 s, 3D RMS 1.31 m against 0.31 m with white fixes, the same
+  reported variance, true over reported 18. The review had 1.33 m from 20 runs. The closed form (eq-coloured-smooth) gives 1.29 m.
+- New: `fusion.coloured_smoother` (closed form), `fusion.rw_smooth` (banded batch solve), a test of both against exact variances with
+  the full fix covariance, no random draws. F3's criteria were written after the pilot had shown these numbers.
+- Seen in the pilot and not expected: twice the cost over its degrees of freedom is 0.38 in the overconfident case, so the usual
+  cost test points the wrong way. The correlation of neighbouring fix residuals, 0.86, shows the fault.
+- Prediction for the smoke and full runs (F3 does not depend on the KITTI frames, so both give the same): white 0.31 m, correlated 1.31 m,
+  matched sigma 7.7 m 0.85 m with a variance ratio near 1. Every existing value unchanged except timings.
+- Smoke and full run: F3 PASS, RMS 0.308, 1.295 and 0.852 m against 0.308, 1.293 and 0.849 m predicted; true over reported variance 1.00, 17.67 and
+  0.99; twice the cost over its degrees of freedom 1.00, 0.37 and 0.02. No other verdict changed (the smoke fails M1, PM1 and O1 as before).
+
 ## 2026-12-17 M1 GTSAM marginals against the closed form: smoke FAIL, full-run FAIL, open
 
 - Criterion (written before the run): scenario T (translation noise only), GTSAM Marginals at a fix node mid-way
