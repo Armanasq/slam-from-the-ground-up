@@ -471,8 +471,8 @@ R["noise_sigma_d_gyro"] = f"{imu.white_discrete(YAML['N_g'], DT):.2e}"
 R["noise_sigma_d_acc"] = f"{imu.white_discrete(YAML['N_a'], DT):.3f}"
 R["walk_sigma_d_gyro"] = f"{imu.walk_discrete(YAML['K_g'], DT):.2e}"
 R["walk_sigma_d_acc"] = f"{imu.walk_discrete(YAML['K_a'], DT):.1e}"
-R["cross_gyro_s"] = f"{3 * YAML['N_g'] / YAML['K_g']:.0f}"
-R["cross_acc_s"] = f"{3 * YAML['N_a'] / YAML['K_a']:.0f}"
+R["cross_gyro_s"] = f"{np.sqrt(3) * YAML['N_g'] / YAML['K_g']:.0f}"
+R["cross_acc_s"] = f"{np.sqrt(3) * YAML['N_a'] / YAML['K_a']:.0f}"
 
 # ---- data for the interactive figure, and the reader's comparison ----
 R.data("drift", {"t": HORIZON, "gyro_med": out["D1"][0].round(5).tolist(), "acc_med": out["D2"][0].round(5).tolist(),

@@ -51,7 +51,8 @@ can hold the offset only as an index shift; a continuous one makes it a real num
 Cameras that read out row by row. Take cam0's focal length, 458.654 px, and the same 95th-percentile rate. A
 rolling-shutter sensor whose rows were read over the whole frame period at {{< var ch22.cam_hz >}} Hz would see the
 image move {{< var ch22.rs_px_per_ms >}} px for every millisecond of readout, {{< var ch22.rs_px_full >}} px between
-the first row and the last. Each row needs its own pose.
+the first row and the last. Each row needs its own pose. Lovegrove et al. build this into the measurement model: they
+treat each scan line as a camera of its own and ask one spline for its pose [@lovegrove2013spline, pdf p. 2].
 
 LiDAR sweeps. A spinning scanner takes a tenth of a second to cover the scene, and every point is measured from a
 different pose. In KITTI, at a median speed of {{< var ch24.skew_speed >}} m/s, one sweep of de-skewing moves points
@@ -67,6 +68,11 @@ Furgale, Barfoot and Sibley put the case for continuous time in estimation terms
 and 14211 IMU readings would need a state at every measurement time, 190200 variables, while a spline with a few
 hundred knots represented the same trajectory [@furgale2012continuous, pdf p. 7].
 
+The case has a limit. Cioffi et al. ran both forms on the same data with cameras, IMU and GPS: with synchronised
+sensors the two gave equivalent results, and continuous time was better when a time offset had to be estimated
+[@cioffi2022continuous, pdf p. 2]. If all your sensors share a trigger, one pose per image with preintegration
+(@sec-preint) is as accurate and simpler.
+
 ## B-splines, and why split SO(3) from R³
 
 A uniform B-spline of order $k$ (degree $k-1$) writes the trajectory in segment $i$, $t \in [t_0 + i\Delta,\;
@@ -81,11 +87,14 @@ $$ {#eq-blend}
 
 where $C$ are binomial coefficients [@sommer2020efficient, pdf p. 4, eq. 18]. Each control point affects only $k$
 segments, so a measurement at time $t$ touches $k$ unknowns and the normal equations stay banded however long the
-trajectory is. For $k = 4$ the rows of $M$ are the four cubic pieces $B_0 = (1-u)^3/6$,
+trajectory is. A B-spline of order $k$ has $k - 2$ continuous derivatives; some papers print $k - 1$, among them the
+one this section follows, and Talbot et al. point out the slip [@talbot2024continuous, pdf p. 5]. The count decides
+the order. An accelerometer reads a second derivative, so $k = 4$ is the lowest order whose predicted reading does not
+jump at a knot. For $k = 4$ the rows of $M$ are the four cubic pieces $B_0 = (1-u)^3/6$,
 $B_1 = (4 - 6u^2 + 3u^3)/6$, $B_2 = (1 + 3u + 3u^2 - 3u^3)/6$ and $B_3 = u^3/6$ (@fig-basis, left).
 
 A weighted sum of rotations is not a rotation, so this form cannot be used on SO(3) directly. The cumulative form
-can. Write the sum as the first control point plus weighted differences:
+can; it was first proposed for quaternion curves in computer animation [@lovegrove2013spline, pdf p. 4]. Write the sum as the first control point plus weighted differences:
 $\mathbf{p}(u) = \lambda_0 \mathbf{p}_i + \sum_{j=1}^{k-1} \lambda_j (\mathbf{p}_{i+j} - \mathbf{p}_{i+j-1})$.
 Collecting the coefficient of each $\mathbf{p}_{i+s}$ shows that $\lambda_j$ is the sum of the ordinary weights from
 $j$ to $k-1$, so the cumulative matrix is the ordinary one summed from the bottom row up:
@@ -186,9 +195,16 @@ the left and explains why: its poses are $T_{sw}$, world to sensor, and the spli
 with left perturbations too [@barfoot2026state, pdf p. 476]. Sommer et al. multiply on the right, as in
 @eq-so3-spline, but take Jacobians with respect to the control points on the left [@sommer2020efficient, pdf p. 3].
 The course stores $R_{WB}$ (body in world) and perturbs on the right (@sec-conventions), so $R^T\dot R =
-\boldsymbol\omega^\wedge$ gives the body-frame rate, which is what a gyroscope measures. A spline written in the
-Handbook's convention gives the same curve but a rate in the other frame; mixing the two silently rotates the gyro
-residual by the attitude.
+\boldsymbol\omega^\wedge$ gives the body-frame rate, which is what a gyroscope measures.
+
+Left and right alone do not tell you the frame of the rate; you also need to know which way the stored rotation maps.
+Take the inverse of the course's rotation, $R_{BW} = R_{WB}^T$, which is the direction the Handbook and Barfoot store.
+Differentiating gives $\dot R_{BW} = -\boldsymbol\omega_B^\wedge R_{BW}$: the rate now sits on the left, and it is
+still the body-frame rate, with its sign turned. The inverse of @eq-so3-spline is likewise a product built up on the
+left with every $\mathbf d_j$ negated, so both conventions draw the same curve. There are therefore two different
+mistakes. Reading the left-hand rate of $R_{BW}$ as a gyroscope signal without the minus sign leaves a residual of
+$2\boldsymbol\omega_B$. Reading the left-hand rate of $R_{WB}$ as a body rate gives $R\boldsymbol\omega_B$,
+the rate in the world frame, and rotates the residual by the attitude.
 
 ## Derivatives by recursion
 
@@ -243,6 +259,10 @@ $$
 \mathbf f_B(t) = R(t)^T\big(\ddot{\mathbf p}(t) - \mathbf g_W\big)
 $$ {#eq-imu-pred}
 
+Papers on splines often write the second one as $R^T(\ddot{\mathbf p} + \mathbf g)$ [@lovegrove2013spline, pdf p. 5,
+eq. 9; @sommer2020efficient, pdf p. 8, eq. 70]. It is the same reading, but their $\mathbf g$ points up. Copying the
+formula together with a downward gravity vector puts an error of $2g$ in every residual.
+
 ```{.python filename="slamkit/spline.py"}
 def predict_imu(s, t, g=GRAVITY):
     """Gyroscope and accelerometer readings the trajectory implies, without bias or noise, in the body frame:
@@ -280,8 +300,9 @@ IMU    [0.086 0.172 0.055] [ 8.36  1.38 -2.99]
 Twenty seconds at 0.1 s is 200 segments, and a cubic needs three more control points than segments. The gyro
 differs from the prediction by 0.02 to 0.07 rad/s, of which the $z$ component is mostly the bias the lab finds
 ({{< var ch22.bg_mrads >}} mrad/s); the rest is vibration and the frame rotation of @sec-ct-extrinsic. The
-accelerometer differs by up to 1.7 m/s² on one sample, inside the {{< var ch22.a_raw >}} m/s² of vibration it
-carries over the flight, which is why the lab compares the accelerometer only below 5 Hz.
+accelerometer differs by up to 1.7 m/s² on one axis of one sample. That is the size of its residual over the whole
+flight, {{< var ch22.a_raw >}} m/s² over the three axes and mostly vibration, which is why the lab compares the
+accelerometer only below 5 Hz.
 
 The fit itself is least squares on the Vicon poses: linear for the position control points, Gauss-Newton on right
 perturbations for the rotations. Control points $c, c+k, c+2k, \ldots$ never share a sample, so one pair of
@@ -302,7 +323,9 @@ stays in the residual.
 
 Before any spline was fitted to the data, the lab measured both ingredients from the raw files and predicted the
 residual: the gyroscope's spectrum weighted by how much of each frequency a least-squares cubic spline from `scipy`
-loses, plus the Vicon noise carried through the same fit by Monte Carlo. The prediction put the minimum near
+loses, plus the Vicon noise carried through the same fit by Monte Carlo. Choosing the knot frequency from the share of
+the signal's energy it keeps is an established method [@talbot2024continuous, pdf p. 13]; adding the noise term gives
+the other side of the minimum. The prediction put the minimum near
 $\Delta = 0.1$ s. It also showed that the success level the course outline asked for, a residual at the level of the
 datasheet noise, is out of reach on this data: in flight the gyroscope carries {{< var ch22.g_vib_axes >}} mrad/s
 (x, y, z) that no smooth trajectory follows, against a white noise of {{< var ch18.noise_sigma_d_gyro >}} rad/s per
@@ -347,12 +370,15 @@ ground-truth estimate stays within {{< var ch22.l2_chunk_gt_deg >}}° while the 
 {{< var ch22.l2_chunk_diff_deg >}}° from it, so the scatter is on the gyro side. An unconstrained linear fit
 $\boldsymbol\omega_{\text{gyro}} = A\boldsymbol\omega_B + \mathbf b$ has singular values {{< var ch22.l2_scale_sv >}}:
 one direction is shrunk by about 9 %. That is errors-in-variables attenuation. The regressor, the spline's rate,
-carries the low-frequency Vicon error described below, and least squares shrinks the fitted map along the axis where
-that error is largest relative to the signal. With the ground-truth poses as regressor the same estimator recovers the
+carries the low-frequency Vicon error described below. In one dimension, fitting $y = a x$ when you only observe
+$x + e$ gives $\hat a = a\,\sigma_x^2/(\sigma_x^2 + \sigma_e^2)$, because the error enters the denominator of the
+least-squares slope and not its numerator. So the fitted map shrinks along the axis where the error is largest
+relative to the signal. With the ground-truth poses as regressor the same estimator recovers the
 rotation to 0.17°, inside the 0.5°, so the owner ruled L2 a finding about the reference (`ledger.md`).
 
 The bias comes out at ({{< var ch22.bg_mrads >}}) mrad/s against ({{< var ch22.bg_gt_mrads >}}) in the ground-truth
-file, a largest difference of {{< var ch22.bg_diff_max_mrads >}} mrad/s.
+file, a largest difference of {{< var ch22.bg_diff_max_mrads >}} mrad/s. The ground-truth bias was estimated from
+this same gyroscope, so the agreement tests the spline and the fit, not the sensor.
 
 ### Gyroscope
 
@@ -423,7 +449,10 @@ vibration.](figures/gyro-window.png){#fig-gyro-window}
 {{< var ch22.best_dt_meas >}} s. Below it the measured curve climbs like the dashed line, the Vicon noise pushed
 through ever shorter segments; at 0.02 s the residual is {{< var ch22.g_meas_0p02 >}} mrad/s. Above it the
 dash-dotted line takes over: by {{< var ch22.knee_dt >}} s the residual is a quarter above its minimum, and at 1 s it
-is {{< var ch22.g_meas_1 >}} mrad/s, almost all of it gyro content the spline cannot follow. Furgale et al. report
+is {{< var ch22.g_meas_1 >}} mrad/s, almost all of it gyro content the spline cannot follow. An independent study
+reached the same spacing on the same dataset by another route: Cioffi et al. swept the control-node frequency of an
+order-6 visual-inertial spline over six EuRoC sequences, scored the trajectory error, and chose 10 Hz, which is
+$\Delta = 0.1$ s; at 100 Hz their optimisation had trouble converging [@cioffi2022continuous, pdf p. 6]. Furgale et al. report
 that adding knots did not overfit in their experiment because their cost carried a motion-model term
 [@furgale2012continuous, pdf p. 7]; the fit here has only the Vicon poses, so nothing stops the short side rising.
 
@@ -438,7 +467,7 @@ its variance, and the first run used a median-based level 1.2 to 1.4 times small
 0.02 s (`ledger.md`). Below 5 Hz the check still fails: the gyro residual is {{< var ch22.g_lo >}} mrad/s against a
 predicted {{< var ch22.g_lo_pred >}} (L6). The prediction modelled the Vicon error as white, measured from fourth
 differences. A test then compared the Vicon orientation with
-the ground truth. Above 5 Hz their difference is white at the expected level; between 0.2 and 5 Hz it is
+the ground truth. Above 5 Hz their difference is near the expected white level, though not flat; between 0.2 and 5 Hz it is
 {{< var ch22.p1_e_band >}} mrad on the three axes, against {{< var ch22.p1_white_band >}} mrad if it were white.
 Differentiated, $2\pi f$ times that difference gives {{< var ch22.p1_from_e >}} mrad/s, and the gyro residual in the
 same band is {{< var ch22.p1_resid_band >}} mrad/s. The extra residual is a slow error in one of the two
@@ -490,7 +519,10 @@ The prior fixes the interpolation. A random-walk prior on the local variable giv
 control poses, "indirectly from our choice of SDE" rather than chosen [@carlone2026handbook, pdf p. 89], and
 higher-order SDEs give higher-order curves. The difference that matters in practice is regularisation: the GP's
 motion-prior terms keep the solution sensible however many estimation times are used, while a spline has no such term
-[@carlone2026handbook, pdf pp. 85, 90]. The two are closer than this suggests. Furgale et al. show that their spline
+[@carlone2026handbook, pdf pp. 85, 90]. The two are closer than this suggests. A spline can be given the same
+motion-prior terms, as Furgale et al. did above. Johnson et al. compared the two forms with and without the priors:
+without them both overfit as parameters were added, with them neither did [@johnson2024continuous, pdf p. 7], and with
+the same measurements and motion model they reached similar accuracy [@johnson2024continuous, pdf p. 1]. Furgale et al. show that their spline
 estimate is itself a Gaussian process with a kernel built from the basis functions [@furgale2012continuous, pdf p. 4],
 and Barfoot develops the GP version, called STEAM when landmarks are estimated with it, at length
 [@barfoot2026state, pdf pp. 482-485]. This chapter does not implement a GP trajectory; the knee curve is the
@@ -554,8 +586,8 @@ hold the other two, and see which swap moves the number. The entries are from `l
 
 The residual has the predicted level at every knot spacing but not below 5 Hz (L6). Refit with a second reference in place of the first. Fitted to the ground-truth poses instead of
 the Vicon, the same pipeline leaves a small fraction of the low-band gyro residual (`ledger.md`, T6), so the extra is
-on the reference side. Then take the spectrum of the difference between the two references: above 5 Hz it is white
-at the expected level, between 0.2 and 5 Hz it is {{< var ch22.p1_e_band >}} mrad against
+on the reference side. Then take the spectrum of the difference between the two references: above 5 Hz it is near
+the expected white level, between 0.2 and 5 Hz it is {{< var ch22.p1_e_band >}} mrad against
 {{< var ch22.p1_white_band >}} mrad if white, and $2\pi f$ times it accounts for the gyro residual in that band
 (P1). The cause is a noise model measured from fourth differences, which see only the high frequencies: they reported
 the Vicon as white because they could not see anything else. The fix is to estimate a reference's error from its
@@ -617,9 +649,9 @@ marker-to-body rotation off by several degrees.
    0.05 s. What would the slope be if the noise were the low-frequency error found by P1 instead of white?
 3. Predict the gyro residual at $\Delta = 0.1$ s if the clock offset were left at zero, then set it to zero in
    `exercise.py` and measure
-4. The fit leaves $Q$ about 9 % short along one axis (L2). Fit the rotation with the ground-truth poses as the
-   regressor instead of the Vicon spline. By how much should the shrinkage fall, given the signal-to-error ratio on
-   that axis?
+4. The unconstrained fit $A$ of @sec-ct-extrinsic is about 9 % short along one direction (L2). Repeat it with the
+   ground-truth poses as the regressor instead of the Vicon spline. By how much should the shrinkage fall, given the
+   signal-to-error ratio on that axis?
 5. Replace `knots_for`'s centring with knots that start at the first sample and fit $\Delta = 0.02$ s to the full
    flight. What happens, and why does the last control point carry the blame?
 6. Sketch what @fig-knee would look like for a GP trajectory with a white-noise-on-acceleration prior, plotted against

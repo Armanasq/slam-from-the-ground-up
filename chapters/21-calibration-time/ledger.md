@@ -158,3 +158,12 @@ calib.py changed only in its module docstring):
 - Explanations withdrawn in the prose: "the bias takes about a fifth of the mismatch" (now about none), "the same
   damage as a 10 ms offset" for 1 deg (now more), "the damage does not depend on the sign" (-10 ms now 83.6 against
   60.8 mm). Timings (vio_sec 969 -> 311) were taken at a different load and are not comparable.
+
+## 2026-12-22 review: two statements corrected in the text (no code, check or result changed)
+
+- "Chapter 20's preintegration still uses the forward hold": stale. `slamkit.preint` and `slamkit.vio` have used the centred
+  hold since 20 December 2026 (`slamkit/calib.py`, docstring lines 11-13; `slamkit/preint.py:49`).
+- "The one state that can absorb a constant body-frame offset is the accelerometer bias": a constant tilt of the whole
+  window by R_WB delta absorbs it too, as long as R_WB delta stays constant (no yaw). Derivation: with
+  R' = Exp(e) R Exp(-delta) and a = 0, the predicted specific force is Exp(delta) R^T Exp(-e)(-g), equal to R^T(-g) when
+  Exp(e) = R Exp(delta) R^T. SE(3) alignment hides that tilt. The text now names both.

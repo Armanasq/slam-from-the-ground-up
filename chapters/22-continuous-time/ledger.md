@@ -112,3 +112,21 @@
   moves omega by about 1e-4 rad/s.
 - Fix: validate.py computes the exercise reference with the rounded offset. Tolerances unchanged. Smoke and full runs
   repeated.
+
+## 2026-12-22 review: statements corrected in the text (no code, check or result changed)
+
+- "A spline written in the Handbook's convention gives the same curve but a rate in the other frame" was wrong. The
+  Handbook stores T_sw and perturbs in the sensor frame (pdf p. 87, footnote 3). With R_BW = R_WB^T, differentiating
+  gives R_BW_dot = -hat(omega_B) R_BW: the same body-frame rate, with the sign turned. The text now shows this.
+- "Above 5 Hz their difference is white at the expected level" was too strong. Amplitude of the Vicon-minus-ground-truth
+  orientation relative to the 4th-difference white level, x, y, z: 5 to 10 Hz 0.98, 1.51, 1.17; 10 to 15 Hz 1.01, 1.38,
+  1.11; 15 to 25 Hz 1.17, 1.32, 1.28; 25 to 35 Hz 1.05, 1.17, 1.14; 35 to 50 Hz 1.00, 1.06, 1.05. The 4th difference weights
+  the top of the band, so it reads low. This is the size of the L5 ratio at short spacings (1.22 at 0.02 s).
+- Exercise 4 said the rotation Q is 9 % short; a rotation cannot be. It is the unconstrained fit A.
+- "Inside the vibration" compared one axis (1.7 m/s^2) with a 3-axis RMS (1.65). Reworded.
+- "A spline has no such term" (motion prior) contradicted the paragraph on Furgale et al.; both forms can carry one.
+- Test on the open T8 remainder, not yet in any script of the course: ground-truth poses, spline at 0.05 s, residual below
+  5 Hz, constant mean removed: 0.121 m/s^2, and 0.123 below 1 Hz, so it is slow, not a loss of the spline. Fitting b_a plus
+  a constant world-frame vector delta (r = b_a + R^T delta) gives a horizontal delta of 0.538 deg of tilt and leaves 0.088.
+  Fitted on one half and scored on the other: 0.142 -> 0.103 and 0.108 -> 0.081. The 0.54 deg tilt was already in the L7
+  budget (a_tilt_term). What is left is a slow drift, mainly on x and z; still no cause.

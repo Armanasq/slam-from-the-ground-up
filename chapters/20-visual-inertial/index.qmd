@@ -47,7 +47,8 @@ force and angular rate, and the 20 samples between two 10 Hz keyframes predict t
 arrives (@sec-preint). Put together, they constrain every state component except four: the three coordinates of the
 starting position and the rotation about gravity, because neither sensor sees an absolute origin or north
 [@carlone2026handbook, pdf p. 340, eq. 11.51]. The tilt is observable because the accelerometer measures gravity;
-the scale is observable from a monocular camera only when the body accelerates, which is where initialisation fails.
+the scale is observable from a monocular camera only when the acceleration changes. Constant acceleration, zero included,
+leaves it unobservable [@carlone2026handbook, pdf p. 342, Table 11.1], and that is where initialisation fails.
 
 Two families do the estimation. A sliding-window smoother keeps a fixed number of recent keyframes (ten in this
 course) and their landmarks as unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a
@@ -128,6 +129,15 @@ right-hand side: every $s$ fits, with $v_0 = s(\bar p_1 - \bar p_0)/T$. The erro
 three noisy positions in the second difference, each with a standard deviation $\sigma_p$ in metres, and it predicts the failure of
 @sec-vio-init-fail before any data is read: halve the acceleration and the scale error doubles.
 
+This example is easier than the real problem, because gravity was given. Constant acceleration is one of the degenerate
+motions, and the three keyframes show why. Let gravity have an unknown $x$ component $g_x$. It adds
+$g_xT^2 = 0.25\,g_x$ to the predicted second difference, and the equation becomes $0.25\,s = 0.5 + 0.25\,g_x$. Every $s$ now
+fits, with $g_x = s - 2$: a constant push and a tilt of gravity look the same. Fixing $\lvert g\rvert$ hardly helps, since a
+small tilt changes the length only to second order. Called without `g`, `vio.align` returns $s$ = 1.905 and $g_x$ = -0.095
+m/s² on the same input, a point on that line, with a smallest singular value of 0.002 where a determined problem has 0.1.
+With $a = 2\sin 2t$ in place of the constant and five keyframes, so that there are three second differences to compare,
+it returns $s$ = 2.000. In @eq-scale-hand read $\lvert a\rvert$ as the change of acceleration over the window, not its size.
+
 The library reproduces the hand result:
 
 ```python
@@ -179,7 +189,8 @@ failed (@sec-vio-disagree). The worst window returns $s$ = {{< var ch20.f1_worst
 {{< var ch20.f1_below_frac >}} % are below 1. A small group of windows with large acceleration also returns $s$
 near 0 (the figure below); a scale near 0 means the visual trajectory moved far less
 than the IMU says, which points at the stereo-only front end in those windows rather than at excitation, the same
-weakness as in @sec-vio-m3. This was not tested further. The protocol is the one Campos et al. used on EuRoC, an
+weakness as in @sec-vio-m3. This was not tested further. The RMS also counts a constant push as excitation, which by
+@sec-vio-hand it is not; the spread of the acceleration within the window would be the better predictor. The protocol is the one Campos et al. used on EuRoC, an
 initialisation launched every 0.5 s along each sequence, and they report the same direction: before visual-inertial
 bundle adjustment every method they test underestimates the scale, worst VINS-Mono's initialisation. On the same trajectories of about 1.3 s, VINS-Mono's
 initialisation ends with a mean scale error of 22.05 % against 9.09 % for their inertial-only optimisation; on longer
@@ -237,7 +248,8 @@ $$ {#eq-window-cost}
 where $r_{\text{IMU}}$ is @eq-residual with its bias random walk (@eq-bias-factor), $\pi$ is the stereo projection
 $(u_L, v, u_R)$ through the body-camera extrinsic, $\rho$ is a Huber kernel at 1.5 px (whitened by $\sigma$ = 1 px), and $r_0$ is the prior left
 by everything already marginalised. Levenberg-Marquardt solves it with the landmarks eliminated first, the Schur
-complement of @eq-ba-schur, so the reduced system is $15K \times 15K$ whatever the number of points. A point that a
+complement of @eq-ba-schur, so the reduced system is $15K \times 15K$ whatever the number of points. The estimator is
+called tightly coupled because the image measurements and the IMU enter one cost. A point that a
 step would put behind the camera is refused by the cost; the first version of the code set its residual to zero
 instead, and the optimiser learned to push points behind the camera (ledger entry D2).
 
@@ -251,6 +263,9 @@ H_0' = H_{rr} - H_{rm} H_{mm}^{-1} H_{mr},\qquad g_0' = g_r - H_{rm} H_{mm}^{-1}
 $$ {#eq-schur-marg}
 
 linearised at the current estimate and never again [@qin2018vinsmono, pdf p. 9; @carlone2026handbook, pdf p. 343].
+The remaining states keep moving, so the code stores with the prior the states $x^0$ it was built at. In later solves
+the prior contributes the Hessian $H_0'$ and the gradient $g_0' + H_0'(x \boxminus x^0)$, where $\boxminus$ is the
+difference in the error coordinates of the state. Leaving out the second term pins the window to the old estimate.
 Marginalisation fixes the linearisation points of those factors early; VINS-Mono notes that this may make the
 estimate suboptimal and argues that the effect is not critical for VIO [@qin2018vinsmono, pdf p. 9]. In the course window, the landmarks that the
 oldest keyframe sees leave the window with all their observations, so their information lives in $H_0'$ and nowhere
@@ -276,13 +291,16 @@ by hundreds of metres, while halving the bias prior kept the window within centi
 entry L1/M3). While the drone sits still, a small tilt and an accelerometer bias produce
 the same residual, the degenerate case of no rotation in the Handbook's table [@carlone2026handbook, pdf p. 342,
 Table 11.1], and a loose bias prior lets the solver trade one for the other until gravity leaks into position. The
-lab uses $\sigma_{b_a}$ = 0.05 m/s². That value was chosen after the first smoke run failed, so L1 and M3 pass on a
+lab uses $\sigma_{b_a}$ = 0.05 m/s². The data sheet gives the sensor a bias repeatability of 20 mg, or 0.2 m/s² at one
+standard deviation [@adis16448, pdf p. 4], so this prior claims four times more than the manufacturer does. It works on
+flights whose bias happens to be small (@sec-imu-bias) and would bias the tilt of a unit whose bias is not. That value was chosen after the first smoke run failed, so L1 and M3 pass on a
 configuration set after seeing a failure; the course owner has not yet accepted the change, and a reader should treat
 those two passes as provisional.
 
 ## Loosely coupled, on the same data {#sec-vio-loose}
 
-A loosely coupled system runs vision on its own and hands the IMU filter a finished pose. The course's version feeds
+A loosely coupled system runs vision on its own and hands the IMU filter a finished pose, which an EKF fuses with the
+IMU propagation [@qin2018vinsmono, pdf p. 2]. The course's version feeds
 the stereo-only window's poses into an EKF with the same IMU propagation as the MSCKF, as a 6-dof measurement with a
 fixed covariance. It cannot weigh a poorly tracked frame differently from a good one, and it cannot use the IMU to
 help the visual solve, which is where the tightly coupled window wins. Check L1 predicted that the window's ATE is
@@ -298,7 +316,13 @@ $$
 P \leftarrow \Phi P \Phi^\top + Q,
 $$ {#eq-filter-prop}
 
-the error defined in the world frame, $R = \operatorname{Exp}(\delta\theta)\hat R$. When a feature track of $M$ clones
+the error defined in the world frame, $R = \operatorname{Exp}(\delta\theta)\hat R$. The paper's conventions differ in
+three places, and its matrices cannot be copied without converting them. Its quaternion rotates from the world to the
+IMU and follows the JPL product, in which $\bar q_1\otimes\bar q_2$ composes in the order of the rotation matrices
+[@trawny2005indirect, pdf p. 3]. Its error, $\bar q = \delta\bar q\otimes\hat{\bar q}$, therefore lives in the IMU frame. And its state
+is ordered $(\theta, b_g, v, b_a, p)$ [@mourikis2007msckf, pdf p. 2]. The frame of the error matters for observability:
+with the IMU-frame error the yaw direction of the null space contains the estimated attitude, $C(\hat{\bar q})g$
+[@huang2014towards, pdf p. 3, eq. 21], and with the world-frame error used here that entry is the constant $g$. When a feature track of $M$ clones
 ends, the feature is triangulated from the clone estimates and each observation linearised:
 
 $$
@@ -589,8 +613,8 @@ replacements tested. Check the shared code under the estimator before the estima
 ## Where this stops {#sec-vio-stops}
 
 The assumption that breaks first is the white, stationary noise behind every weight in @eq-window-cost: EuRoC's
-residuals are larger than the datasheet densities say (@sec-preint-stops), and the NEES of @sec-vio-obs is run on the filter only, so the window's covariance is not tested. Time
-offsets and extrinsics are held at their calibrated values here; @sec-continuous-time estimates them. The closest
+residuals are larger than the `sensor.yaml` densities say (@sec-preint-stops), and the NEES of @sec-vio-obs is run on the filter only, so the window's covariance is not tested. Time
+offsets and extrinsics are held at their calibrated values here; @sec-calibration-time estimates them. The closest
 source read for this chapter is Huang, Kaess and Leonard [@huang2014towards, pdf pp. 1 to 4], who derive the
 observability matrix of VIO and its four-direction null space and propose STOC-VINS, an observability-constrained
 relative of FEJ; this chapter computes the null space numerically from the filter's own

@@ -108,3 +108,11 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - Prose: the convention paragraph rewritten shorter; the measured NEES values typed into the text (8.99, 8.63, 3.38,
   2.96) removed (`AUTHORING.md`: numbers only through results.json) and replaced by what they show, with the part of
   g2_like.py that shows it.
+
+## 2026-12-22 review: three stale statements corrected in the text (no code, check or result changed)
+
+- "Every check in this lab passed, so `ledger.md` has no open entry": false since 20 December, G2 and G3 fail and are
+  retired. Rewritten.
+- "Two-sample example" and its halving sequence 1.0e-7, 2.5e-8, 6.2e-9 m/s were left from the forward hold. The example
+  has three samples. Rerun with `slamkit.preint` (bias change 0.01, 0.005, 0.0025 rad/s): 3.00e-7, 7.50e-8, 1.87e-8 m/s.
+- "Tilt uncertainty costs g sigma_phi in velocity" lacked the time: it is per second.

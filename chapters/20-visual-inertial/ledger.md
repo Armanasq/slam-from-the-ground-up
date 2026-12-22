@@ -174,3 +174,14 @@ measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and op
 
 - 2026-12-20, after the IMU hold fix: W1 passes on its original criterion, so the owner's ruling retiring it no longer
   applies and is removed from decisions.json (a ruling applies only to a failing check). W1r stays registered beside it.
+
+## 2026-12-22 review: corrections in the text (no code, check or result changed)
+
+- "The scale is observable from a monocular camera only when the body accelerates" was too weak a condition, and the hand
+  example that followed it is itself degenerate. SLAM Handbook Table 11.1 (pdf p. 342): constant acceleration leaves the
+  scale unobservable. Test: `vio.align` on the example without a given gravity returns s = 1.905, g_x = -0.095 m/s^2 and a
+  smallest singular value of 0.0021, on the line g_x = s - 2 derived by hand; with a = 2 sin 2t and five keyframes it
+  returns s = 2.000 (smallest singular value 0.038). The text now says so. F1's excitation measure (RMS acceleration) has
+  the same defect; F1 is unchanged and stays as recorded.
+- "Time offsets and extrinsics ... @sec-continuous-time estimates them" pointed to chapter 22; it is chapter 21.
+- sigma_ba = 0.05 m/s^2 is four times below the ADIS16448 data sheet's bias repeatability (20 mg, pdf p. 4). Stated in the text.

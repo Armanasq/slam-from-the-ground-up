@@ -35,8 +35,8 @@ ground-truth quaternion (@sec-gravity-check), and the variance of a sum of indep
 twice below, as the limit on the accelerometer bias and as the source of the strapdown error; reread that section if
 @eq-gravity is not familiar.
 
-The data are the three EuRoC V2 flights, the code is `slamkit/imu.py`, and two references are independent of it: the
-ground-truth biases of EuRoC's batch fit and GTSAM's preintegration. The chapter converts the datasheet numbers into
+The data are the three EuRoC V2 flights [@burri2016euroc], the code is `slamkit/imu.py`, and two references are independent of it: the
+ground-truth biases of EuRoC's batch fit and GTSAM's preintegration. The chapter converts the `sensor.yaml` numbers into
 per-sample noise, asks which of them two minutes of flight can confirm, estimates the biases from the seconds before
 take-off, and integrates the samples into position to measure how fast each bias makes it drift.
 
@@ -58,7 +58,7 @@ $\omega_B$ its angular rate in the body frame. The biases $b_a$ and $b_g$ change
 walks; $\eta_a$ and $\eta_g$ are white. The Handbook treats the world as inertial, since the Earth's rotation is negligible
 against the measurement noise [@carlone2026handbook, pdf p. 321]. One turn per sidereal day of 86164 s is
 $7.3\times10^{-5}$ rad/s; for the IMU in this chapter that is a thousandth of the
-gyroscope bias, and the lab carries it only as a bound. It also lists what @eq-imu-model leaves out: scale factors,
+gyroscope bias, and the lab carries it only as a bound. The Handbook also lists what @eq-imu-model leaves out: scale factors,
 misalignment between the axes, and the gyroscope's sensitivity to acceleration [@carlone2026handbook, pdf p. 322].
 
 EuRoC's V2 sequences use the VI-Sensor's ADIS16448, sampled at 200 Hz (the `comment` and `rate_hz` lines of
@@ -101,7 +101,9 @@ $$ {#eq-walk-discrete}
 
 The two conversions put $\sqrt{\Delta t}$ on opposite sides, so using one in place of the other is off by a factor
 $1/\Delta t$ in standard deviation. The Kalibr wiki gives the same two formulas [@kalibrimunoise], and the Handbook
-gives the first as $\mathrm{Cov}(\eta_d) = \mathrm{Cov}(\eta)/\Delta t$ [@carlone2026handbook, pdf p. 325].
+gives the first as $\mathrm{Cov}(\eta_d) = \mathrm{Cov}(\eta)/\Delta t$ [@carlone2026handbook, pdf p. 325]. Both rest on
+the averaging assumed above. The wiki warns that the scaling fails for a sensor whose output is simply subsampled: that
+keeps the noise of the sensor's full bandwidth in every sample, and $\sigma_d$ is then larger than $\sigma/\sqrt{\Delta t}$.
 
 ### One sample at 200 Hz, by hand {#sec-imu-hand}
 
@@ -171,7 +173,8 @@ m/s, fourteen times too small, and a filter whose velocity variance is 200 times
 ## Allan deviation {#sec-imu-allan}
 
 The Allan deviation measures how much the average of $\tau$ seconds of a signal differs from the average of the next
-$\tau$ seconds. Split the record into clusters of $m$ samples, $\tau = m\Delta t$, average each cluster, and take
+$\tau$ seconds. Allan introduced it for atomic clocks, whose flicker noise makes the ordinary standard deviation depend on
+the length of the record [@allan1966statistics, pdf p. 1]. Split the record into clusters of $m$ samples, $\tau = m\Delta t$, average each cluster, and take
 half the mean squared difference of adjacent averages [@woodman2007inertial, pdf p. 18]:
 
 $$
@@ -218,8 +221,9 @@ length of the stretches in which the vehicle is not flying.
 The arithmetic was done before any check was written, from the raw samples only. A gyroscope matching `sensor.yaml` would
 scatter by {{< var ch18.noise_sigma_d_gyro >}} rad/s per sample. Half-second blocks of the ground windows scatter by
 {{< var ch18.q_std_min_mrads >}} to {{< var ch18.q_std_max_mrads >}} mrad/s, because the rotors are spinning: there is no quiet stretch in any of the three files. The random-walk
-lines cross the white-noise lines at $\tau = 3N/K$, which is {{< var ch18.cross_gyro_s >}} s for the gyroscope and
-{{< var ch18.cross_acc_s >}} s for the accelerometer. The ground windows last {{< var ch18.win_len_min_s >}} to {{< var ch18.win_len_max_s >}} s, so with nine
+line meets the white-noise line where $N/\sqrt\tau = K\sqrt{\tau/3}$, so at $\tau = \sqrt3\,N/K$. For the gyroscope that
+is $1.732 \times 1.6968\times10^{-4} / 1.9393\times10^{-5}$ = 15 s, and for the accelerometer
+$1.732 \times 2.0\times10^{-3} / 3.0\times10^{-3}$ = 1.2 s. The ground windows last {{< var ch18.win_len_min_s >}} to {{< var ch18.win_len_max_s >}} s, so with nine
 clusters they reach $\tau$ = {{< var ch18.win_tau_max_s >}} s at most. In flight the signal is the vehicle's motion. The prediction was therefore that this data can
 put an upper bound on the white-noise density and cannot resolve either random walk or the bias instability. The
 checks were written to test exactly that.
@@ -261,13 +265,23 @@ as long as V2_01, every point with at least nine clusters lies within {{< var ch
 Whether the `sensor.yaml` values were inflated is a separate question. The Kalibr wiki says that a noise model identified from static data is
 optimistic, because it leaves out scale-factor errors and temperature effects, and that for the lowest-cost sensors
 "increasing the noise model parameters by a factor of 10x or more may be necessary" [@kalibrimunoise]. It says nothing
-about EuRoC, and no source read for this chapter says that the EuRoC values were inflated, or by how much. This data cannot settle
-it either. The white-noise densities are consistent with the measured upper bound, which only shows they are not too
+about EuRoC, but the manufacturer's data sheet allows a comparison. It gives the ADIS16448 an angular random walk of
+0.66 °/√h and a velocity random walk of 0.11 m/s/√h [@adis16448, pdf p. 4]. Divided by 60, these are
+$1.92\times10^{-4}$ rad/s/√Hz and $1.83\times10^{-3}$ m/s²/√Hz. The `sensor.yaml` gyroscope density is 12% below the first
+and the accelerometer density 9% above the second, so neither white-noise density was inflated by anything like that
+factor. The sheet also lists a rate noise density of 0.0135 °/s/√Hz, which is $2.36\times10^{-4}$ rad/s/√Hz. It does not say
+whether that spectrum is one-sided. The $\sigma^2$ of @eq-white-discrete is a two-sided density, half of a one-sided one,
+so the same number read as one-sided gives $\sigma = 2.36\times10^{-4}/\sqrt2 = 1.67\times10^{-4}$. A random-walk figure has
+no such ambiguity and is the safer one to convert. The two gyroscope numbers in the file are round in other units:
+$1.6968\times10^{-4}$ is 35 °/h/√Hz and $1.9393\times10^{-5}$ is 4 °/h/s/√Hz. The RotorS simulator writes them that way for
+this sensor, and doubles all four [@rotorsimu], so they look chosen by hand rather than fitted. The white-noise densities are consistent with the measured upper bound, which only shows they are not too
 large. One indirect comparison exists: over each sequence, the ground-truth biases change by at most
 {{< var ch18.gtwander_gyro_max >}} (gyroscope) and {{< var ch18.gtwander_acc_max >}} (accelerometer) of
 $K\sqrt{T}$, the change the `sensor.yaml` random walk predicts. That suggests the random walks are at least as large
 as needed. It proves little, because the batch estimator that produced the ground truth had its own prior on the bias.
-The EuRoC configuration shipped with ORB-SLAM3 v1.0 copies all four values unchanged.
+The EuRoC configuration shipped with ORB-SLAM3 v1.0 uses the same four values, with the gyroscope density rounded to
+1.7e-4, and multiplies or divides them by $\sqrt{200}$ as @eq-white-discrete and @eq-walk-discrete say
+[@orbslam3code, `EuRoC.yaml` and `Tracking.cc`].
 
 ## Biases from a still IMU {#sec-imu-bias}
 
@@ -290,7 +304,11 @@ and the vehicle settles on its legs. Subtracting that rate leaves at most {{< va
 ({{< var ch18.b1_resid_over_where >}}), and on the $y$ axis the residual has the same sign in all five windows
 ({{< var ch18.b1_resid_y >}} mrad/s). A test ruled out the bound being too tight (`ledger.md`). The cause is not
 known; a temperature-dependent bias, and a ground-truth bias that absorbs scale-factor terms during flight, are both
-possible and untested. This is the same lesson chapter 1 learned with its gravity check (@sec-gravity-check): on a
+possible and untested. The data sheet sizes the first: 0.005 °/s per °C, or 0.087 mrad/s per °C
+[@adis16448, pdf p. 4], so each mrad/s of residual needs the sensor to be about 11 °C away from its temperature in
+flight. It also makes a third candidate too small for the largest residual: the bias shifts with linear acceleration by
+0.26 mrad/s per g (same page).
+This is the same lesson chapter 1 learned with its gravity check (@sec-gravity-check): on a
 quadrotor, "on the ground" does not mean "still".
 
 The replacement, B1r, picks its windows from the reference before it looks at the gyroscope mean, and checks that
@@ -310,8 +328,10 @@ see an offset as small as the {{< var ch18.b1_resid_max_mrads >}} mrad/s residua
 
 The premise run also taught something about the sensor. On the one window where the rotors were off, the spread of
 single gyroscope samples was below what `sensor.yaml`'s noise density implies at 200 Hz. Consecutive samples are
-correlated, because the sensor filters internally before it outputs a sample, so the single-sample spread understates
-the density (`ledger.md`, 21 December 2026). Read a noise density off the Allan deviation at a few samples, as A2 does
+correlated, so the single-sample spread understates the density (`ledger.md`, 21 December 2026). The sensor's own filter
+is a likely reason. The ADIS16448 runs at 819.2 samples per second and passes them through two cascaded averaging stages
+before output [@adis16448, pdf p. 19]. At its default setting each stage has four taps, so one output spans seven internal
+samples, 8.5 ms, which is longer than the 5 ms between EuRoC samples. No source read here states which setting EuRoC used. Read a noise density off the Allan deviation at a few samples, as A2 does
 at 25 ms, not off the spread of single samples.
 
 ![IMU mean minus ground-truth gyroscope bias in each ground window of V2_01..03, with the pre-registered bound. The
@@ -372,7 +392,8 @@ all windows run in one loop over time.
 GTSAM's `PreintegratedImuMeasurements` is an independent implementation of the same model. In S1's first run (17
 December 2026, forward hold, one GTSAM step per sample) the two agreed after 1 s to 0.088 mm in position and
 $1.3\times10^{-4}$ rad in rotation. The pre-registered bound on rotation was $10^{-4}$ rad, so check S1 failed. The cause is the discretisation, not an error in either code:
-GTSAM's default tangent-space preintegration (`TangentPreintegration.cpp`) integrates the rotation in its tangent space, adding $J_r^{-1}(\theta)\,\omega\Delta t$ to a rotation vector
+GTSAM's default tangent-space preintegration (`TangentPreintegration.cpp`, [@gtsam42tangent]) integrates the rotation in
+its tangent space, adding $J_r^{-1}(\theta)\,\omega\Delta t$ to a rotation vector
 $\theta$, while @eq-strapdown multiplies exponentials. Halving $\Delta t$ halves the gap (ratio {{< var ch18.ps1_ratio >}},
 post hoc check PS1), so the gap is first order in $\Delta t$, and slamkit's rotation equals scipy's product of the
 same constant-rate rotations to {{< var ch18.ps1_scipy_rad >}} rad. The bound was a guess; reading GTSAM's source
@@ -481,7 +502,13 @@ Plot.plot({
 ## The failure: gravity with the wrong sign
 
 The world frame of EuRoC's ground truth has $z$ up, so $g_W = (0, 0, -g)$. A frame with $z$ down, a $+g$ typed from
-memory, or an accelerometer reading taken for acceleration rather than specific force all flip that sign.
+memory, or an accelerometer reading taken for acceleration rather than specific force all flip that sign. A textbook can
+do it too. Woodman subtracts gravity from the rotated reading, $\dot v = C a_b - g_g$ [@woodman2007inertial, pdf p. 23],
+where @eq-imu-model adds $g_W$. The two agree only if his $g_g$ is $(0, 0, +g)$. Yet he gives the true reading of a
+device at rest with its $z$ axis up as $(0, 0, -g)$ [@woodman2007inertial, pdf p. 24], the opposite of what the EuRoC
+sensor printed above. His equations are consistent among themselves for a sensor that reports gravity rather than
+specific force. Fed a real accelerometer with his $g_g = (0, 0, -g)$, they produce the error below. Before using
+anyone's strapdown equations, put in the reading of a sensor at rest and check that $\dot v$ comes out as zero.
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run

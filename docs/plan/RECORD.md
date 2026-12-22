@@ -51,3 +51,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 30: 73 % of voxels labelled car are cars; fused confidence is badly overconfident
 - Chapter 25, C6r: its pass pools two regimes, the same split as the NEES defect above
 - Chapter 26, M4: rests on the one sequence it was developed on; a third of the frames stop at the iteration cap
+- Chapter 20: the explanation of the kilometre divergence does not follow; window covariance untested, no FEJ in the window
+- Chapter 23: correlated GNSS noise is never tested (review run: same reported covariance, 1.33 m against 0.31 m)
+- Chapter 19: real-data NEES above 1000 leads the reader to no procedure for the covariance
+- Chapter 22: L7's remainder is slow, and a fixed 0.54 degree tilt removes about half its variance; not "no cause"

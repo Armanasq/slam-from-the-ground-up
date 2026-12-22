@@ -1,0 +1,19 @@
+borenstein1996odometry	BORENSTEIN-1996	5	systematic error sources are unequal wheel diameters and the uncertainty about the effective wheelbase	the two dominant systematic wheel errors
+bloesch2012legged	BLOESCH-2012	3	are added to the absolute foot positions in order to handle a certain amount of foot slippage	footholds in the state with white noise
+bloesch2012legged	BLOESCH-2012	5	composed of robot position and yaw angle	four unobservable directions with leg kinematics and IMU
+langley1999dilution	LANGLEY-1999	3	VDOP values are larger than the HDOP values indicating that vertical position errors are larger than horizontal errors	vertical worse than horizontal, and the DOP definitions, eq. 9
+cao2022gvins	CAO-2022	1	can only achieve meter-level precision	re-read: pseudorange fixes good to metres
+cao2022gvins	CAO-2022	1	can gain from even a single satellite	tight coupling with one satellite
+cao2022gvins	CAO-2022	4	the yaw offset ψ between the local world frame and ENU frame	yaw between odometry frame and ENU, clock drift rate as states
+cao2022gvins	CAO-2022	5	By excluding the low elevation satellites	re-read: low satellites dropped because of multipath
+cao2022gvins	CAO-2022	13	inaccurate atmospheric delay modeling and multipath effect	re-read: bias in GVINS's real results and its causes
+cao2022gvins	CAO-2022	3	usually owns centimeter-level accuracy, requires a static GNSS reference station with known position	re-read: RTK
+geiger2012kitti	GEIGER-2012	2	GPS/IMU localization unit with RTK correction signals	re-read: KITTI ground truth, below 5 cm in open sky
+barfoot2026state	BARFOOT-2ED	282	The robot is unable to translate sideways due to the nonholonomic constraint	re-read: unicycle model
+barfoot2026state	BARFOOT-2ED	207	can give a range measurement that is too long	re-read: multipath lengthens the range
+carlone2026handbook	HANDBOOK	361	usually numerically differentiated from joint positions	re-read: joint rates by differentiation
+carlone2026handbook	HANDBOOK	362	a foot does not slip when the vertical component of the Ground Reaction Force	re-read: friction cone, eq. 12.22
+carlone2026handbook	HANDBOOK	366	modeled as Gaussian noise added to the velocities of the contact point	re-read: slip as noise
+carlone2026handbook	HANDBOOK	371	an exteroceptive sensor such as a camera is needed to make the velocity	re-read: contact velocity not observable from the legs alone
+carlone2026handbook	HANDBOOK	235	less precise than a tightly coupled integration of sensory information	re-read: loose against tight, said of visual-inertial fusion
+carlone2026handbook	HANDBOOK	193	it is typical to anchor the first pose to be the origin of the world frame	re-read: gauge removed by the first pose

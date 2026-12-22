@@ -37,7 +37,10 @@ A visual-inertial back end keeps a state for each keyframe, every 0.1 to 0.5 s, 
 samples in between. The strapdown step of @sec-imu (@eq-strapdown) turns those samples into the state at the next
 keyframe, but only from a known start: iterate it from keyframe $i$ to $j$ and the rotation, velocity and position
 at $i$ sit inside every term. Whenever an optimiser moves the estimate of $R_i$, $v_i$, $p_i$ or the biases, the
-whole sum has to be evaluated again [@carlone2026handbook, pdf p. 326; @forster2017preintegration, pdf p. 8].
+whole sum has to be evaluated again [@carlone2026handbook, pdf p. 326; @forster2017preintegration, pdf p. 8]. Lupton and
+Sukkarieh showed that the relative motion can be rewritten so that the sum is done once, and called the result
+preintegration. They parametrised rotation with Euler angles; Forster et al., whom this chapter follows, moved the idea to
+the rotation group itself [@forster2017preintegration, pdf p. 4].
 
 How much that costs depends on what is integrated again. The floating-point operations per IMU sample in
 `slamkit.preint` were counted by hand (a multiply or an add is one, sines and cosines are not counted): the mean takes
@@ -267,7 +270,7 @@ through the turn before its stamp, $-\Delta\tilde R_{ik}a_k^\wedge J_r(\omega_k 
 $H_k$ for position); each sample's covariance stays $\sigma^2/\Delta t$. An end sample is shared with the next interval,
 half its cell in each, and the correlation that makes between neighbouring factors is ignored. `tests/test_preint.py`
 checks the recursion against the batch sums built from rotation products. Gyroscope noise reaches the velocity through $a_k^\wedge$, and on a hovering vehicle $a_k$ is gravity, so the
-tilt uncertainty costs $g\,\sigma_\phi$ in velocity. And $\Sigma$ depends on the bias only through $a_k$ and
+tilt uncertainty costs $g\,\sigma_\phi$ of velocity per second. And $\Sigma$ depends on the bias only through $a_k$ and
 $\Delta\tilde R_{ik}$, weakly. Forster et al. and GTSAM compute it once at the bias used for integration; Barfoot
 recomputes the covariance of each preintegration window at every iteration with the latest bias
 [@barfoot2026state, pdf p. 453]. Check C1 measures what that buys on V2_01: between zero bias and the ground-truth
@@ -402,7 +405,7 @@ integrating the same samples again.
 
 Before looking at @fig-failure, write down three things from @eq-second-order and @eq-crossing: the slope of the
 velocity error against $s$ on a log-log plot, which of rotation, velocity and position reaches its noise level first,
-and whether the 0.1 s or the 0.5 s curve crosses at the larger bias change. The two-sample example of
+and whether the 0.1 s or the 0.5 s curve crosses at the larger bias change. The three-sample example of
 @sec-preint-hand already gave the first answer.
 :::
 
@@ -439,7 +442,10 @@ gives absolute errors, not errors against the noise, and does not state the samp
 change [@forster2017preintegration, pdf p. 13, Fig. 11]. On this data the claim holds for 0.1 s keyframes up to
 {{< var ch19.f_cross_v_1 >}} rad/s and for 0.5 s keyframes only up to {{< var ch19.f_cross_v_5 >}} rad/s. The
 practical rule that follows: when a bias estimate has moved by more than a fraction of $s^*$ for the keyframe interval
-in use, integrate that factor again.
+in use, integrate that factor again. VINS-Mono states the same policy, a first-order correction for a small change and
+integration again otherwise [@qin2018vinsmono, pdf p. 5]. Its source carries thresholds for it, 0.01 rad/s and 0.10 m/s²
+whatever the interval, in a block that is compiled out [@vinsmonocode, `imu_factor.h`]. By @tbl-crossing a fixed 0.01 rad/s
+is cautious at every interval here, and the accelerometer threshold is not needed at all, since that correction is exact.
 
 ::: {.content-visible when-format="html"}
 Move the interval and the bias change. The three curves are the correction errors of rotation, velocity and position
@@ -632,6 +638,39 @@ the optimiser will tilt it to explain gravity, so it will not see this residual 
 structure: errors that grow with $T$ and are correlated from one interval to the next, which a white-noise covariance
 does not describe. The back end has to decide how much to trust the factor with that in mind.
 
+### The same factor in other systems {#sec-preint-systems}
+
+Two published systems write this factor with other symbols, and one of them reads the noise file differently. A
+number copied from one to the other without conversion is the usual way to get a covariance wrong.
+
+| item | this course, Handbook | VINS-Mono | OpenVINS |
+|---|---|---|---|
+| gravity | $g_W = (0, 0, -9.81)$, $\tilde a = R^\top(a - g_W)$ | $g^w = (0, 0, +9.81)$, $\tilde a = R^\top(a + g^w)$ | as VINS-Mono |
+| rotation state | $R_{WB}$, body to world | Hamilton quaternion, body to world | JPL quaternion, world to body |
+| rotation error | right, $R\operatorname{Exp}(\delta\phi)$ | right, $\hat q\otimes[1, \tfrac12\delta\theta]$ | left, on the world-to-body quaternion |
+| order in the code | $(\phi, v, p)$ | $(p, \theta, v, b_a, b_g)$ | $(\theta, p, v, b_g, b_a)$ |
+| white noise of one step | $\sigma^2/\Delta t$ | $\sigma^2$ | $\sigma^2/\Delta t$ |
+| bias step variance | $\sigma_b^2\Delta t$ | $\sigma_b^2\Delta t^2$ | $\sigma_b^2\Delta t$ |
+
+: Conventions of the IMU factor. VINS-Mono from its paper [@qin2018vinsmono, pdf p. 4 and p. 5] and code
+[@vinsmonocode, `integration_base.h`], OpenVINS from its paper [@geneva2020openvins, pdf p. 2] and code
+[@openvinscode, `Propagator.cpp`]. {#tbl-preint-systems}
+
+The two gravity rows describe the same physics: a sensor at rest and level reads $+9.81$ on $z$ in both. Mixing them
+gives the $g\,t^2$ of @eq-gravity-sign.
+
+The noise rows are not the same. VINS-Mono propagates $P \leftarrow (I + F\delta t)P(I + F\delta t)^\top +
+(G\delta t)Q(G\delta t)^\top$ with $Q$ the diagonal of the configured variances [@qin2018vinsmono, pdf p. 5, eq. 10]. A
+white-noise entry $\sigma^2$ then contributes $\sigma^2\delta t^2$ to the velocity variance in one step, where a density
+contributes $\sigma^2\delta t$ (@eq-white-discrete). So its `acc_n` has to be the per-sample value
+$\sigma_a/\sqrt{\delta t}$, and by the same comparison its `acc_w` has to be $\sigma_{ba}/\sqrt{\delta t}$: at 200 Hz both
+are 14.1 times the Kalibr numbers. The file shipped for EuRoC has `acc_n` = 0.08, which is 2.8 times the 0.0283 m/s² of
+@sec-imu-hand. Read as a density, the same 0.08 would look forty times too large.
+The mid-point rule in its code adds a smaller difference. Each step averages the samples at its two ends and treats the halves as
+independent, so a step carries $2(\tfrac12)^2 = \tfrac12$ of one sample's variance, while each sample in fact enters two
+neighbouring steps with full correlation. The propagated white-noise variance is half of the true one. It is the same
+end-of-interval question as in @sec-preint-gtsam, this time at every sample.
+
 ## The IMU factor in a graph {#sec-preint-factor}
 
 The biases are states too. Forster et al. and the Handbook model them as random walks, $\dot b = \eta_b$, and
@@ -705,14 +744,14 @@ functions through the same harness and must print "all agree".
 
 ## When your numbers disagree {#sec-preint-disagree}
 
-Every check in this lab passed, so `ledger.md` has no open entry. The disagreements below are the ones the work met
-on the way and the ones a first implementation of preintegration meets most often. Most of them carry a scaling
+Two checks of this lab failed, G2 and G3, and @sec-preint-gtsam says why. The disagreements below are the ones the work
+met on the way and the ones a first implementation of preintegration meets most often. Most of them carry a scaling
 fingerprint: change one input by a factor of two (the bias change, $\Delta t$, the interval) and read the exponent
 of the change in the error before reading any code.
 
 The first-order bias correction disagrees with integrating again. Halve the bias change and repeat. If the gap falls
-by 4, it is the second-order term of @eq-second-order and the code is right: on the two samples of @sec-preint-hand it
-goes from $1.0\times10^{-7}$ to $2.5\times10^{-8}$ to $6.2\times10^{-9}$ m/s as the change halves twice. If it falls by
+by 4, it is the second-order term of @eq-second-order and the code is right: on the three samples of @sec-preint-hand it
+goes from $3.0\times10^{-7}$ to $7.5\times10^{-8}$ to $1.9\times10^{-8}$ m/s as the change halves twice from 0.01 rad/s. If it falls by
 2, a first-order term is wrong, and the usual one is the sign of a bias Jacobian. The sign has a hand test: raise
 the gyro bias estimate along the axis the body turns about, and the corrected $\Delta R$ must turn less, by $T$ times
 the change, as the $-0.2$ s of the example shows. Check J1 then compares all five Jacobians with central differences

@@ -122,7 +122,9 @@ print(fusion.diff_drive([1.005], [0.960], b=1.6)[-1])      # right encoder 0.5 %
 ```
 
 Wheels slip, and slip makes odometry wrong in a way the encoders cannot see [@carlone2026handbook, pdf p. 113]. What
-matters is how the error enters @eq-diff-drive. Suppose the right wheel reads a fraction $\varepsilon$ long, because
+matters is how the error enters @eq-diff-drive. Borenstein and Feng separate systematic errors, which stay the same
+from step to step, from the rest, and name two that dominate on differential-drive robots: unequal wheel diameters and
+an uncertain effective wheelbase [@borenstein1996odometry, pdf p. 5]. The first is the case of one wheel. Suppose the right wheel reads a fraction $\varepsilon$ long, because
 its radius is wrong, its tyre is softer, or it spins a little on every step. Each heading increment is then too large
 by $\varepsilon s_R / b$, and the heading error after $K$ steps is
 
@@ -135,15 +137,17 @@ It grows with distance driven, whatever the path. With $b$ = {{< var ch23.w_b_m 
 every later step, so the position error grows faster than linearly until the heading error passes a few tens of
 degrees.
 
-If both wheels slip by the same fraction, as on a uniformly slippery surface, $s$ and $\Delta\theta$ both shrink by
-$(1 - \varepsilon)$, and the heading error is
+If both encoders read short by the same fraction, as when the radius entered in the software is too small for both
+wheels or both skid while braking, $s$ and $\Delta\theta$ both shrink by $(1 - \varepsilon)$, and the heading error is
 
 $$
 \delta\theta_K = -\varepsilon\,(\theta_K - \theta_0) ,
 $$ {#eq-slip-equal}
 
-a fraction of the net turn, which is bounded however far the robot drives. The position error is then mostly a scale
-error of $\varepsilon$ times the distance.
+a fraction of the net turn, which is bounded however far the robot drives, as long as it does not keep circling the
+same way. The rest of the position error is one of scale: the whole path is drawn too small by $\varepsilon$, so the robot is
+off by $\varepsilon$ times its straight-line distance from the start, not times the distance driven. When both driven wheels
+spin on a slippery surface the encoders read long instead, and both errors change sign.
 
 The lab checks both formulas on the horizontal path of KITTI 00, read as if a robot with $b$ =
 {{< var ch23.w_b_m >}} m had driven it (wheel paths from the ground-truth step lengths and heading changes). The path is
@@ -215,8 +219,13 @@ Everything else in leg odometry is about when @eq-leg-velocity may be trusted:
   the estimate [@carlone2026handbook, pdf p. 361; @carlone2026handbook, pdf pp. 364-365, eqs. 12.26-12.28]
 - slip and soft ground: a foot that slides, a leg that bends and a surface that gives all violate the "foot does not
   move" premise; estimators usually model this as extra noise on the contact point
-  [@carlone2026handbook, pdf pp. 366-367], and the Handbook notes that the foot's velocity on the ground cannot be
+  [@carlone2026handbook, pdf pp. 366-367], a device of Bloesch et al., who keep every foothold in the filter state and
+  give it white noise [@bloesch2012legged, pdf p. 3], and the Handbook notes that the foot's velocity on the ground cannot be
   observed from the legs alone [@carlone2026handbook, pdf pp. 369-371]
+
+A leg also leaves the same four directions open as a camera with an IMU: absolute position and the rotation about gravity
+stay unobservable, whatever the number of feet [@bloesch2012legged, pdf p. 5]. Leg odometry therefore drifts like wheel
+odometry, and needs the same help from outside.
 
 With several feet on the ground, each gives its own estimate of $v_B$, and the estimates can be combined or used to
 reject a slipping foot. In a factor graph the leg velocities between two keyframes are preintegrated into one factor,
@@ -271,7 +280,10 @@ $$ {#eq-fix-cov}
 
 The noise of one range is scaled by the geometry of the satellites: spread across the sky they give a small
 $(H^\top H)^{-1}$, bunched together a large one [@cao2022gvins, pdf p. 6]. Satellites are above the horizon only, so the
-vertical is almost always worse determined than the horizontal. This matrix, scaled, is what a receiver reports as the
+vertical is almost always worse determined than the horizontal [@langley1999dilution, pdf p. 3]: an error in the clock
+and an error in height change every range in nearly the same way, and there is no satellite below to tell them apart. The
+square roots of sums of the diagonal of $(H^\top H)^{-1}$ are the dilution of precision figures a receiver prints, HDOP
+for the horizontal and VDOP for the vertical [@langley1999dilution, pdf p. 3]. This matrix, scaled, is what a receiver reports as the
 fix covariance, and it is only as good as $\sigma_\rho$.
 
 Multipath is where that breaks. A signal reflected from a building arrives later than the direct one, so the range is
@@ -284,8 +296,19 @@ OXTS RT3003 inertial and RTK GPS unit, with errors below 5 cm in open sky [@geig
 chapter scores against is itself fused GNSS and inertial data.
 
 Fixes come as latitude, longitude and height on an ellipsoid. Before they enter a graph they are converted to a local
-Cartesian frame, east, north and up around a chosen origin, and from there to the frame the graph uses. The lab skips
-this step by generating fixes directly in KITTI's camera frame.
+Cartesian frame, east, north and up (ENU) around a chosen origin, and from there to the frame the graph uses. The lab skips
+this step by generating fixes directly in KITTI's camera frame. On a real robot three conventions meet here, and each
+one fails silently:
+
+- height: ROS's `NavSatFix` message defines altitude above the WGS 84 ellipsoid [@navsatfix], while maps and many
+  receivers give height above mean sea level. The two differ by an offset that is nearly constant over one site, so the graph
+  stays consistent with itself and disagrees with the map
+- covariance: the same message gives it in ENU axes in m² [@navsatfix]. In a graph whose axes are not ENU, rotate it as
+  $R\Sigma R^\top$, or the large vertical variance lands on a horizontal axis
+- heading: an odometry frame starts with $x$ along the robot, not along east. Either let the first orientation be free,
+  as the lab does, or keep the odometry frame and estimate the yaw between it and ENU, as GVINS does
+  [@cao2022gvins, pdf p. 4]. A prior that pins the first pose to the identity while the fixes are in ENU makes the two
+  fight
 
 ### A fix is a factor on position {#sec-wlg-factor}
 
@@ -310,9 +333,11 @@ def gnss_factor(key, z, sigma):
 ```
 
 On a real vehicle the antenna sits at an offset $l$ from the body origin, and the residual becomes $t_k + R_k l - z_k$.
-Its rotation Jacobian is no longer zero, so a lever arm makes a single fix weakly informative about orientation; it
-also means that an unmodelled offset of 1 m shows up as a heading-dependent position error of 1 m. The lab uses no
-lever arm. `tests/test_fusion.py` checks the factor's error and its zero rotation Jacobian.
+Its rotation Jacobian, $-R_k l^\wedge$, is no longer zero, so the fix now ties orientation and position together. It still
+does not determine either: turning the robot about the antenna leaves the residual unchanged (exercise 4 asks what that
+does to the count of free directions). An offset of 1 m left out of the model shows up as a heading-dependent
+position error of 1 m. GTSAM's `GPSFactor` has no lever arm; newer sources than the course's 4.2 add
+`GPSFactorArm` for it [@gtsamgpsfactor]. The lab uses no lever arm. `tests/test_fusion.py` checks the factor's error and its zero rotation Jacobian.
 
 ## The end of gauge freedom {#sec-wlg-gauge}
 
@@ -735,9 +760,11 @@ frames: at least {{< var ch23.m1r_bound_min_pct >}} % here. The largest departur
 The fixes so far are loosely coupled: the receiver solves @eq-pseudorange for a position, and the graph sees only
 that position and its covariance. When fewer than four satellites are visible, there is no fix and the graph gets
 nothing, even though the satellites it can see carry information. A tightly coupled graph adds each pseudorange as
-its own factor, with the receiver clock as an extra state, so that one or two satellites still constrain the
-position in the directions they see [@cao2022gvins, pdf p. 1; @cao2022gvins, pdf p. 13]. The Handbook describes loosely coupled fusion as
-simpler but less precise than tight integration [@carlone2026handbook, pdf p. 235].
+its own factor, with the receiver clock as an extra state. If the clock is free at every epoch, the first satellite is
+spent on it and $m$ satellites constrain $m - 1$ directions, so two are the least that help. GVINS also estimates the
+clock's drift rate, which ties the clocks of neighbouring epochs together [@cao2022gvins, pdf p. 4], and then even a
+single satellite adds information [@cao2022gvins, pdf p. 1; @cao2022gvins, pdf p. 13]. The Handbook, writing about
+cameras and IMUs, describes loosely coupled fusion as simpler but less precise than tight integration [@carlone2026handbook, pdf p. 235].
 
 ```{mermaid}
 flowchart TB

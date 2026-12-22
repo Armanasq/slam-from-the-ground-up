@@ -131,3 +131,14 @@
   and value identical to the recorded run; B1r PASS, largest diff / bound 0.46. exercise.py --reference: all agree.
 - Prose: the B1r paragraphs rewritten shorter, leading with why "still" means still in pose for a mean-rate check;
   measured numbers typed into the text removed (`AUTHORING.md`), the K3 lesson kept without them.
+
+## 2026-12-22 review: three statements corrected in the text (no code, check or result changed)
+
+- Allan crossing. The text and `validate.py:474-475` put the crossing of the white-noise and random-walk lines at
+  3 N/K. Setting N/sqrt(tau) = K sqrt(tau/3) gives tau = sqrt(3) N/K: 15 s (gyroscope) and 1.2 s (accelerometer), not
+  26 s and 2 s. The text now derives it by hand and no longer uses `cross_gyro_s` and `cross_acc_s`. The conclusion
+  stands: the ground windows reach 0.4 s. `validate.py` still writes the wrong values; to fix with the next code change.
+- "No source says whether the EuRoC noise values were inflated." The ADIS16448 data sheet (Rev. H, pdf p. 4) gives
+  0.66 deg/sqrt(h) and 0.11 m/s/sqrt(h), that is 1.92e-4 rad/s/sqrt(Hz) and 1.83e-3 m/s^2/sqrt(Hz), against 1.70e-4 and
+  2.0e-3 in `sensor.yaml`. They were not inflated.
+- "ORB-SLAM3 copies all four values unchanged": its EuRoC.yaml rounds the gyroscope density to 1.7e-4.

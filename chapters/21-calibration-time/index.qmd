@@ -45,14 +45,20 @@ and, when none is possible, the time offset as a state variable [@carlone2026han
 
 This chapter uses Li and Mourikis' convention for the offset: IMU time is the reference, and an image stamped $t$ was
 taken at IMU time $t + t_d$ [@li2014online, pdf p. 3]. Qin and Shen write the same thing as
-$t_{IMU} = t_{cam} + t_d$ [@qin2018td, pdf p. 2, eq. 1]. A positive $t_d$ means the camera's stamps run early; to
+$t_{IMU} = t_{cam} + t_d$ [@qin2018td, pdf p. 2, eq. 1]. Kalibr prints its result with the same relation,
+`t_imu = t_cam + shift` [@kalibrcode, `IccUtil.py`], and OpenVINS stores it that way [@openvinscode, `State.h`], so a
+number can pass between the four without a sign change. A positive $t_d$ means the camera's stamps run early; to
 inject an offset $t_d$ into a dataset, subtract $t_d$ from its image stamps.
 
 Qin and Shen state that EuRoC's images and IMU are strictly synchronised, and they test their estimator by shifting
 the stamps by hand [@qin2018td, pdf p. 6]. This chapter does the same, so the true answer of every injected offset is
-known exactly. For the extrinsic, the reference is the cam0 `sensor.yaml` shipped with the data. The file does not say
-how it was obtained, and the EuRoC paper was not read for this course, so the chapter treats it as a calibration of
-unknown accuracy. A target-based calibration run here would have been the independent answer, but Kalibr is not
+known exactly. The statement has a basis in the hardware. The VI-Sensor's designers trigger each camera so that the middle of
+its exposure, whatever its length, falls on a regular clock, and compensate the fixed delay of the IMU itself
+[@nikolic2014synchronized, pdf p. 4]. What is left is the error of that
+calibration, which is what check C1 below bounds. For the extrinsic, the reference is the cam0 `sensor.yaml` shipped with the
+data. The file does not say how it was obtained. The VI-Sensor paper estimates camera-IMU transformation and delay together
+with the B-spline method of @sec-calib-kalibr [@nikolic2014synchronized, pdf p. 6], and the EuRoC paper was not read for
+this course, so the chapter treats the value as a calibration of unknown accuracy. A target-based calibration run here would have been the independent answer, but Kalibr is not
 installed on the course machine and EuRoC's calibration recordings are not on disk, so the target-based method
 appears as the paper's method [P] in @sec-calib-kalibr, not as a run. What that costs: this chapter can say how far
 its own estimate of $R_{BC}$ lies from the `sensor.yaml` value, but not which of the two is closer to the truth. Chapter 22
@@ -245,7 +251,7 @@ returns $t_d$ = {{< var ch21.c1_td_ms >}} ms with a standard deviation of {{< va
 {{< var ch21.c_n >}} intervals. Check C1 expected zero on synchronised data and passes. It failed at first, by half
 an IMU sample, when each gyro sample was held over the interval after its stamp (@sec-calib-disagree). Moving the IMU
 stamps back by 2.5 ms now gives {{< var ch21.c1_mid_td_ms >}} ms (post hoc): the estimate follows the half sample in
-either direction. Chapter 20's preintegration still uses the forward hold. The
+either direction. Chapter 20's preintegration uses the same centred hold since 20 December 2026. The
 rotation is {{< var ch21.c2_deg >}}° from the `sensor.yaml` rotation (check C2), about two and a half of the
 standard deviations reported below for its weakest direction, which are lower bounds. The residual level is
 {{< var ch21.c_sigma_mrad >}} mrad per 0.1 s interval, almost all of it from the vision rotations; the gyro's white noise over 0.1 s is about 0.05 mrad. Shifting the stamps
@@ -361,8 +367,10 @@ The window holds the camera to its landmarks, so with a wrong extrinsic $R'_{BC}
 its body attitude becomes $R'_{WB} = R_{WC} R'^{\top}_{BC} = R_{WB} \operatorname{Exp}(-\delta)$. The accelerometer
 model then predicts the specific force $R'^{\top}_{WB}(a - g) = \operatorname{Exp}(\delta) f \approx f + \delta \times f$
 instead of $f$. For a drone that flies close to level, $f$ in the body is nearly the constant gravity reaction, so the
-mismatch is nearly constant in the body, and the one state that can absorb a constant body-frame offset is the
-accelerometer bias:
+mismatch is nearly constant in the body. Two things can absorb it. If the body does not turn, tilting the whole window
+in the world by $R_{WB}\,\delta$ removes the mismatch without touching any relative pose, and an SE(3) alignment then hides
+the tilt from the score. Once the body yaws, $R_{WB}\,\delta$ changes and no single tilt fits. What remains constant in the
+body frame is the accelerometer bias:
 
 $$
 \Delta b_a \approx -\,\delta \times \bar f,
@@ -430,7 +438,7 @@ pose spline and both bias splines, fed by the target's corners, every gyro and e
 takes up to 5 minutes [@furgale2013unified, pdf p. 5]. In 40 real datasets with four exposure times the estimated
 offset followed the exposure with a slope of 0.498 against the expected 0.5, with every dataset within 0.2 ms of the
 fitted line; using the gyro alone, or estimating the offset before the rotation, gave RMS deviations of 0.165 and
-0.344 ms against 0.054 ms for the joint estimate [@furgale2013unified, pdf pp. 5 to 7]. Their motion averaged about
+0.344 ms against 0.054 ms for the joint estimate [@furgale2013unified, pdf pp. 5-7]. Their motion averaged about
 55°/s of rotation and 1.1 m/s² of acceleration over each 90 s dataset [@furgale2013unified, pdf p. 5]; ORB-SLAM3's
 tutorial asks for fast motion that excites all axes of both sensors [@gomez2021orbslam3calib, pdf p. 5]. V2_01's
 median rate of {{< var ch21.a_w_med >}} rad/s is about a fifth of their average.

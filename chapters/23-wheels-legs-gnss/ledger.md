@@ -64,3 +64,15 @@
   1.36 % to 1.44 %. The smoke failed M1, PM1 and O1 as before.
 - Full run (4541 frames, at load averages of 200 to 400 from other jobs): M1r PASS, ratios 1.00000 at nodes 2360,
   2365, 3480, 3485 against bounds of 0.12 % to 0.13 %. M1 failed as before (1.059); O1 and PM1 passed as before.
+
+## 2026-12-22 review: statements corrected in the text (no code, check or result changed)
+
+- "If both wheels slip ... as on a uniformly slippery surface, s and dtheta shrink": the sign was that of encoders that
+  read short (radius set too small, wheels skidding). Wheels that spin read long. `validate.py` W2 uses (1 - eps), which is
+  the first case; the text now says so and gives the other sign.
+- "A scale error of eps times the distance": it is eps times the straight-line distance from the start. The lab's own numbers
+  show it: 0.5 % of the 3.7 km driven is 18.6 m, W2 ends 6.0 m off (w2_end_m).
+- "A lever arm makes a single fix weakly informative about orientation": rotating about the antenna leaves the residual
+  unchanged. Test on a five-pose chain with l = (1.0, 0.3, 0.5) m: nullity 6, 3, 1, 0 for 0, 1, 2, 3 fixes, the same as without.
+- "One or two satellites still constrain the position": with a clock free at every epoch m satellites give m - 1
+  directions, so one gives none. GVINS gains from one because it also estimates the clock drift rate (pdf p. 4).
