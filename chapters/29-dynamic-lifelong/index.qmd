@@ -17,7 +17,9 @@ differently) and X1 (the two recordings' ground truths are offset by about a deg
 references. Still open: P1, a recall bound the label cannot reach; X2, differencing that invents change on surfaces;
 and A1b, R1b, M1b, which say that with three start frames per method the floor on walking_xyz is
 {{< var ch29.floorb_mc_walking_xyz_cm >}} cm against an effect of about 7 cm, so whether either rejection lowers the
-error cannot be answered with these data (@sec-dyn-seeds). Each cause was found by a further test and is in
+error cannot be answered with these data (@sec-dyn-seeds). More starts would not settle it: with every person masked out this
+odometry still errs by {{< var ch29.ate_mask_walking_xyz_cm >}} cm on walking_xyz, so its own drift is larger than what
+it was built to measure. Each cause was found by a further test and is in
 `ledger.md`.
 :::
 
@@ -360,8 +362,16 @@ kind of evidence that could [@bescos2018dynaslam, pdf p. 6].
 One row can be read without a floor. With every person masked out, the odometry still errs by
 {{< var ch29.ate_mask_walking_xyz_cm >}} cm on walking_xyz, where DynaSLAM with its masks alone reaches 1.5 cm
 [@bescos2018dynaslam, pdf p. 6, Table I]. People cannot cause what remains after they are removed, unless the masks miss
-them, so most of the error on that sequence is likely the odometry's own: no loop closure, no local bundle adjustment. An
-odometry that drifts by tens of centimetres is a poor instrument for an effect of a few.
+them, so most of the error on that sequence is likely the odometry's own: no loop closure, no local bundle adjustment. On
+the same sequence the static method errs by {{< var ch29.ate_static_walking_xyz_cm >}} cm, less than with the masks. A
+difference between those two numbers is a difference between two draws of the drift. This odometry cannot measure what
+rejecting movers does, in either direction, and more start frames would only state that more precisely.
+
+An instrument for the question has to leave the drift out. One way is a system that removes it, a keyframe SLAM with local bundle
+adjustment and loop closure, shown first to reach a few centimetres with the masks on. The other is a score with nothing to
+accumulate: the relative pose of two frames a fraction of a second apart, estimated from the same matches with and without
+the points on people, against the motion capture. That gives hundreds of paired trials per sequence instead of three
+trajectories. Neither has been run here.
 
 ![ATE RMSE per sequence and method on a log scale, with ORB-SLAM3 RGB-D's three runs. The static method, motion
 consistency and masks are offset left to right within each sequence; the crosses are ORB-SLAM3.](figures/dyn-ate.png){#fig-dyn-ate}
@@ -627,9 +637,9 @@ The assumption that breaks first is that the people move fast enough between two
 who stands, or walks slowly, passes every one-frame test and still pulls the odometry when they win the RANSAC vote;
 the episode on walking_static happened while a person was close to the camera. Masks remove them regardless, at the price
 of trusting a closed class list. Combining the two, a semantic prior with a multi-frame geometric check, is what
-DynaSLAM does and what this chapter did not build. The second limit is the evaluation: one trajectory per method, and a
-spread taken from three start frames, cannot rank methods whose differences are a few centimetres on sequences where a
-start one frame later moves the ATE by as much. [The semantic-maps chapter](../30-semantic-maps/index.qmd) adds semantics to the map
+DynaSLAM does and what this chapter did not build. The second limit is the evaluation: an odometry whose own drift is tens of
+centimetres cannot rank methods whose differences are a few, whatever the number of runs, and a start one frame later moves its
+ATE by as much. [The semantic-maps chapter](../30-semantic-maps/index.qmd) adds semantics to the map
 itself. The closest source read
 for this chapter is DynaSLAM [@bescos2018dynaslam, pdf p. 6], which reports 1.5 cm on walking_xyz from ten runs of its full
 system; this chapter derives and calibrates the geometric test on its own, measures what it can and cannot detect

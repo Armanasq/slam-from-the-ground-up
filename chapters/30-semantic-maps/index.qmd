@@ -422,6 +422,61 @@ background labelled as car. For two-wheelers it goes from {{< var ch30.iou_singl
 {{< var ch30.iou_logp_person >}} %, upwards where accuracy went down. No interval was computed for the IoUs, and with so few
 two-wheelers and people the rare classes decide nothing either way.
 
+### The map is worse than its points {#sec-semantic-voxels}
+
+Everything above scores points. A point score weighs a voxel by how often it was seen, so the near, well-seen voxels decide it.
+A planner reads each voxel once. Scored that way, with a voxel's true label taken as the majority of its points' labels, the
+same fused map looks different:
+
+| Log-probability fusion | per point | per voxel | per voxel, 5 or more observations |
+|---|--:|--:|--:|
+| labels that are right (%) | {{< var ch30.overall_logp >}} | {{< var ch30.vx_acc_logp >}} | |
+| voxels or points labelled car that are car (%) | {{< var ch30.pt_logp_car_prec >}} | {{< var ch30.vx_logp_car_prec >}} | {{< var ch30.vx5_logp_car_prec >}} |
+| car found (%) | {{< var ch30.pt_logp_car_rec >}} | {{< var ch30.vx_logp_car_rec >}} | {{< var ch30.vx5_logp_car_rec >}} |
+
+: The fused map scored twice (added on 22 December 2026, after the checks; values, not checks). A map with every voxel background
+scores {{< var ch30.vx_acc_allbg >}} % per voxel. {#tbl-semantic-voxel}
+
+Of the {{< var ch30.vx_car_n >}} voxels the map calls car, {{< var ch30.vx_logp_car_prec >}} % are car; the points said
+{{< var ch30.pt_logp_car_prec >}} %. More views help: the share is {{< var ch30.vx5_logp_car_prec >}} % where a voxel
+has five or more observations. Keep the per-voxel number in mind when the scene graph below turns voxels labelled car into objects.
+
+### A confidence that is not one {#sec-semantic-calibration}
+
+::: {.callout-tip appearance="simple"}
+## Predict before you read on
+
+Take the voxels for which @eq-fuse-logprob, normalised, states a probability between 99 and 99.9 %. What share of their labels is
+right? Would that share be higher or lower among the voxels with five or more observations?
+:::
+
+A confidence can be checked like any other number: collect the voxels that state about the same probability and count how many
+are right.
+
+| Stated by the map | from the sum: voxels | right (%) | right, 5 or more observations (%) | from the mean: voxels | right (%) |
+|---|--:|--:|--:|--:|--:|
+| 90 to 99 % | {{< var ch30.cal_vx_sum_b3_n >}} | {{< var ch30.cal_vx_sum_b3_acc >}} | {{< var ch30.cal_vx5_sum_b3_acc >}} | {{< var ch30.cal_vx_mean_b3_n >}} | {{< var ch30.cal_vx_mean_b3_acc >}} |
+| 99 to 99.9 % | {{< var ch30.cal_vx_sum_b4_n >}} | {{< var ch30.cal_vx_sum_b4_acc >}} | {{< var ch30.cal_vx5_sum_b4_acc >}} | {{< var ch30.cal_vx_mean_b4_n >}} | {{< var ch30.cal_vx_mean_b4_acc >}} |
+| over 99.9 % | {{< var ch30.cal_vx_sum_b5_n >}} | {{< var ch30.cal_vx_sum_b5_acc >}} | {{< var ch30.cal_vx5_sum_b5_acc >}} | {{< var ch30.cal_vx_mean_b5_n >}} | {{< var ch30.cal_vx_mean_b5_acc >}} |
+
+: Stated confidence against the share of right labels, per voxel. "Sum" is @eq-fuse-logprob; "mean" divides the summed
+log-probabilities by the number of observations. {#tbl-semantic-calibration}
+
+The sum is overconfident in every row, and worst where a voxel was seen often and the map is still in doubt. The product rule counts each
+view as fresh evidence, but the views repeat each other's errors (check F5), so the exponent grows with the number of looks and not with
+what was learned. The average gap between stated and true, weighted by voxels, is {{< var ch30.cal_vx_sum_ece >}} points.
+
+One line repairs most of it. Divide the summed log-probabilities by the number of observations, and the map states the
+geometric mean of its views: as confident as one typical view, however many there were. The largest class stays the
+largest, so no label changes, and the gap falls to {{< var ch30.cal_vx_mean_ece >}} points ({{< var ch30.cal_vx5_mean_ece >}}
+where there are five or more observations). Dividing by $n$ says that the views carry the evidence of one view, which is an
+assumption too, only a safer one here. On another network or another speed of driving, measure the table again.
+
+![Stated confidence against the share of labels that are right, one voxel one vote, on a scale that spreads out the last few
+percent. Below the line the map claims more than it knows.](figures/reliability.png){#fig-semantic-reliability width=80%}
+
+### Views, one at a time
+
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
 
@@ -580,6 +635,14 @@ Single-view accuracy over all scored points is {{< var ch30.overall_single >}} %
 reading any other. Then report per-class accuracy with the number of independent objects behind each class, and
 decide from that number, before the run, which classes can carry a check at all (the arithmetic before
 @tbl-semantic: only cars could).
+
+### A map that is surer than it is right
+
+The point accuracy after fusion is {{< var ch30.overall_logp >}} %, and still a planner that trusts every voxel stated at 99 %
+meets far more wrong ones than one in a hundred. Two things separate the causes. Score voxels instead of points, which shows whether the number was
+carried by a few well-seen places (@tbl-semantic-voxel). Then bin by stated confidence, once with the log-probabilities summed and once
+averaged (@tbl-semantic-calibration): if averaging closes the gap, the network was calibrated well enough and the fusion rule
+counted the same evidence many times. If the gap stays, the network itself is overconfident and no fusion rule will help.
 
 ### Labels on the wrong points
 

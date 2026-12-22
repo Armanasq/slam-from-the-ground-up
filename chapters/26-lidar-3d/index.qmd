@@ -396,7 +396,7 @@ point per iteration, and no profile of the full run says which costs more. Secon
 {{< var ch26.lo_iters_cap_pct >}} % of frames stop at the cap of 50. A development trace of one such frame
 (`ledger.md`, D3) showed the step alternating between two values of a fraction of a millimetre, the signature of a
 point whose five neighbours change from one iteration to the next; the cap ends it and the pose is accurate to that
-fraction. No test in the lab measures what the cap costs.
+fraction. That was one frame. @sec-m4-cap tests all of them.
 
 ::: {.content-visible when-format="html"}
 Choose the methods to compare. The upper plot is the KITTI error for each segment length, the lower one the
@@ -437,6 +437,43 @@ saw before.
 
 {{< video media/local-map.mp4 >}}
 :::
+
+### What the cap costs {#sec-m4-cap}
+
+A capped frame is one of two things. Either it was slow and would have moved further, and then the cap costs accuracy, or it was
+circling around its answer and more iterations change nothing. `cap_cause.py` separates them in two ways. It runs the whole
+odometry with the cap at 10, 50 and 200 iterations. And in the run with 50 it takes every fifth capped frame, {{< var ch26.cap_n >}} of them, and lets
+it continue to 200 from the same guess on the same map.
+
+| Cap | frames that reach it (%) | translation (%) | rotation (deg / 100 m) | ATE (m) |
+|---|--:|--:|--:|--:|
+| 10 | {{< var ch26.cap_10_pct >}} | {{< var ch26.cap_10_t >}} | {{< var ch26.cap_10_r >}} | {{< var ch26.cap_10_ate_m >}} |
+| 50, the lab's | {{< var ch26.cap_50_pct >}} | {{< var ch26.cap_50_t >}} | {{< var ch26.cap_50_r >}} | {{< var ch26.cap_50_ate_m >}} |
+| 200 | {{< var ch26.cap_200_pct >}} | {{< var ch26.cap_200_t >}} | {{< var ch26.cap_200_r >}} | {{< var ch26.cap_200_ate_m >}} |
+
+: The same odometry on all of 00 with three caps (post hoc). {#tbl-m4-cap}
+
+The cap costs nothing that this sequence can show. None of the {{< var ch26.cap_n >}} frames settled between iteration 50 and iteration 200:
+every one keeps circling, among poses at most {{< var ch26.cap_wander_med_mm >}} mm apart in the median frame. Between iteration 50 and
+iteration 200 the pose moves by less than {{< var ch26.cap_shift_p95_mm >}} mm and {{< var ch26.cap_shift_p95_mdeg >}} thousandths of a degree in 95 % of them.
+The step that never falls below the tolerance is a fault of the stopping rule, and it costs time. A cap of 10 gives the
+same translational error with fewer iterations.
+
+The table has a use beyond the cap. Going from 50 to 200 moves a capped frame by a fraction of a millimetre, and still the rotational error ranges from
+{{< var ch26.cap_50_r >}} to {{< var ch26.cap_200_r >}}° per 100 m. A chain of 4540 registrations turns differences of that size into a few percent of
+the score. So the {{< var ch26.lo_r >}}° against KISS-ICP's {{< var ch26.kiss_r >}}° in @tbl-m4 is a difference that one unimportant setting
+could mostly remove, one more reason to read that table as "the same".
+
+### Frames the settings had not seen {#sec-m4-unseen}
+
+M4 has a second weakness: it is measured on the sequence the course code was developed on. Rotations that
+left SO(3) (@sec-lidar3d-disagree) were found on frames 0 to 699, and the smoke run looked at frames 0 to 1199. Scored on frames {{< var ch26.cap_new_from >}} to 4540 alone,
+which came after both, the course odometry errs {{< var ch26.cap_new_lo_t >}} % and {{< var ch26.cap_new_lo_r >}}°
+per 100 m and KISS-ICP {{< var ch26.cap_new_kiss_t >}} % and {{< var ch26.cap_new_kiss_r >}}°, ratios of {{< var ch26.cap_new_ratio_t >}} and
+{{< var ch26.cap_new_ratio_r >}}. So the pass is not an effect of the frames used in development. Single stretches vary more: over the {{< var ch26.cap_str_n >}} stretches of
+320 m in the sequence the translational ratio goes from {{< var ch26.cap_str_min >}} to {{< var ch26.cap_str_max >}}, so a short extra drive could
+have come out on either side of the bound. These are still the same car, the same town and the same day, so they say nothing about a motorway or
+about another sensor.
 
 ## The failure: de-skewing in the wrong time direction {#sec-wrong-direction}
 
@@ -748,7 +785,7 @@ K4's comparison is with this course's own earlier measurement, so it is a consis
 The values labelled post hoc in @sec-lio-result (tilt at frame 15, the road-normal test, tilt drift after frame 20)
 were added after L1 failed in the smoke run and change no outcome. The smoke run used frames 0 to 1199, which were
 also used during development (`ledger.md`), so it is not held out; the full run covers all {{< var ch26.frames >}}
-frames.
+frames, and @sec-m4-unseen scores the later ones alone. `cap_cause.py` runs the comparison of caps.
 
 ### Using the odometry
 

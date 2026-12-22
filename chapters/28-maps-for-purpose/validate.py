@@ -139,7 +139,7 @@ def _icp(i):
     return np.asarray(r2.transformation), r2.fitness
 
 
-POOL = Pool(min(8, os.cpu_count() or 1))     # forked after every worker function exists
+POOL = Pool(min(6, os.cpu_count() or 1))     # forked after every worker function exists
 icp = POOL.map(_icp, frames[1:])
 Tv = [np.eye(4)]
 for dT, _ in icp:
@@ -207,15 +207,26 @@ R["cleared_pct"] = f"{100 * cleared / len(mine):.1f}"
 hold = used[4::5]
 mh = build(G, 0.2, np.setdiff1d(used, hold))
 agree = known = total = 0
+by_class = np.zeros(4, int)                                  # hit voxels: agreeing, known; crossed voxels: agreeing, known
 for k in hold:
     hit, free = _update((frames[k], S_gt[k], 0.2))
     sh, sf = mh.state(hit), mh.state(free)
+    by_class += [(sh == 1).sum(), (sh != 0).sum(), (sf == -1).sum(), (sf != 0).sum()]
     agree += (sh == 1).sum() + (sf == -1).sum()
     known += (sh != 0).sum() + (sf != 0).sum()
     total += len(hit) + len(free)
 R.check("H1 held-out agreement", agree / known >= 0.90,
         f"{100 * agree / known:.2f} % of {known} known voxels agree; {100 * (1 - known / total):.1f} % unknown to the map")
 R["h1_agree_pct"], R["h1_unknown_pct"] = f"{100 * agree / known:.2f}", f"{100 * (1 - known / total):.1f}"
+# (post hoc, 2026-12-22) H1 pools two classes of very different size. The same count per class, and the score of a map
+# that calls every known voxel free. Values, not a check; why hit voxels read free: h1_cause.py
+R["h1_hit_pct"], R["h1_crossed_pct"] = f"{100 * by_class[0] / by_class[1]:.1f}", f"{100 * by_class[2] / by_class[3]:.1f}"
+R["h1_n_hit"], R["h1_n_crossed"] = int(by_class[1]), int(by_class[3])
+R["h1_allfree_pct"] = f"{100 * by_class[3] / known:.1f}"
+print(f"H1 per class: hit {R.values['h1_hit_pct']} %, crossed {R.values['h1_crossed_pct']} %; "
+      f"a map with no obstacle scores {R.values['h1_allfree_pct']} %")
+if not SMOKE:
+    R.add_diagnostic("h1_cause")
 
 
 # ---------------- comparisons ----------------
@@ -433,6 +444,51 @@ R["gtx_along_max_m"] = f"{np.abs(xp[:, 0]).max():.2f}"
 R["gtx_up_max_m"] = f"{np.abs(xp[:, 2]).max():.2f}"
 R["gtx_yaw_max_deg"] = f"{np.abs(xp[:, 3]).max():.2f}"
 R["gtx_pairs"] = len(xp)
+
+# ---------------- the reference's own floor on the revisited street (post hoc, 2026-12-22; values, not a check) ----------------
+# The ranking above scores maps against a ground-truth map that disagrees with itself at the revisit. How much IoU and Chamfer
+# distance does that disagreement cost? Take pass B's integrated scans and place them twice: with their ground-truth
+# poses, and with each scan registered onto pass A's ground-truth points. A trajectory that is right on pass A and
+# consistent with the scans would score that IoU against the reference, whatever its quality. Control: the same procedure,
+# onto pass B's own other scans, should leave the poses alone. Every row uses the same scans, so only poses differ.
+
+
+def onto(k, refs):
+    """Ground-truth sensor pose of scan k after registering it onto scans refs (ground-truth poses), 2 m, 1 m, 0.5 m."""
+    def cloud(j):
+        return scan(frames[j]) @ S_gt[j, :3, :3].T + S_gt[j, :3, 3]
+    cl = []
+    for X in (np.concatenate([cloud(j) for j in refs]), cloud(k)):
+        c = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(X)).voxel_down_sample(0.2)
+        c.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=1.0, max_nn=20))
+        cl.append(c)
+    Tx = np.eye(4)
+    for dmax in (2.0, 1.0, 0.5):
+        Tx = np.asarray(reg.registration_icp(cl[1], cl[0], dmax, Tx, reg.TransformationEstimationPointToPlane()).transformation)
+    return Tx @ S_gt[k]
+
+
+M_kw = G[0] @ Tcv                                                      # map frame M in the KITTI world
+to_cam = lambda S_: M_kw @ S_ @ pose.inv_T(Tcv)                        # sensor pose in M back to a KITTI camera pose
+SELF = {"cross": G.copy(), "ctrl": G.copy()}
+for n, k in enumerate(pB):
+    a = int(np.argmin(np.linalg.norm(S_gt[pA, :3, 3] - S_gt[k, :3, 3], axis=1)))
+    SELF["cross"][k] = to_cam(onto(k, pA[max(a - 1, 0):a + 2]))
+    SELF["ctrl"][k] = to_cam(onto(k, [pB[j] for j in (n - 1, n + 1) if 0 <= j < len(pB)]))
+for name in SELF:
+    d_ = np.linalg.norm(SELF[name][pB, :3, 3] - G[pB, :3, 3], axis=1)
+    R[f"fl_{name}_shift_med_m"], R[f"fl_{name}_shift_max_m"] = f"{np.median(d_):.2f}", f"{d_.max():.2f}"
+R["fl_scans"] = len(pB)
+FLOOR = {}
+for v in VOX if not SMOKE else [V0]:
+    t = f"{v:g}".replace(".", "")
+    ref_occ = build(G, v, pB).occupied()
+    for name, T_ in [("cross", SELF["cross"]), ("ctrl", SELF["ctrl"]), ("icp", TRAJ["icp"]), ("dr", TRAJ["dr0.001"]),
+                     ("sw1", TRAJ[f"dr{SIG[0]:g}"]), ("sw2", TRAJ[f"dr{SIG[1]:g}"])]:
+        o_ = build(T_, v, pB).occupied()
+        FLOOR[name, v] = maps.iou(o_, ref_occ), maps.chamfer(maps.centres(o_, v), maps.centres(ref_occ, v))[0]
+        R[f"fl_{name}_iou_{t}"], R[f"fl_{name}_chamfer_{t}_m"] = f"{FLOOR[name, v][0]:.3f}", f"{FLOOR[name, v][1]:.3f}"
+        print(f"revisited street, v={v}: {name:<6} IoU {FLOOR[name, v][0]:.3f}, chamfer {FLOOR[name, v][1]:.3f} m")
 
 # ---------------- the reader's lab: a small subset, at 0.8 m ----------------
 ex_idx = np.arange(0, len(G), 80)

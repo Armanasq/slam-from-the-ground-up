@@ -672,6 +672,7 @@ R["c6r_nees"], R["c6r_n"] = f"{nees6:.1f}", int(okB.sum())
 R["c6r_nees_noq"] = f"{nees_mean(e_c[B6][okB], COV_H[S6[B6]][okB]):.1f}" if okB.any() else "nan"
 sdh = np.sqrt(np.array([np.diag(c) for c in COV_H[S6[B6]][okB]]))
 R["c6r_sd_x_cm"], R["c6r_sd_th_mdeg"] = f"{100 * np.median(sdh[:, 0]):.2f}", f"{1000 * np.degrees(np.median(sdh[:, 2])):.0f}"
+R.add_diagnostic("c6r_cause")               # why its NEES differs by stretch: c6r_cause.py (post hoc, not a check)
 print("C6r done", time.time() - t_start)
 
 # C9r. Claim: the measured loop closures do as much for the graph as perfect loop edges at the same frames, corrupted

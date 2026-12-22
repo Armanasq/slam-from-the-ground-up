@@ -110,3 +110,24 @@ C9r open. Nothing was adjusted after the result.
 - ICP was said to give "no measure of how sure it is"; chapter 24 reads one from its Hessian. Reworded.
 - "The two systems that made 2D LiDAR SLAM practical" had no source; removed.
 - `references.bib` points thrun2003occupancy at a path that no longer exists; the file is now `kb/papers/THRUN-2003`.
+
+## 2026-12-22 C6r: why the NEES is 18.8 in frames 2300 to 3499 and 1.97 elsewhere (cause found; C6r's pass unchanged)
+
+- Test: `c6r_cause.py`. C6r's own 200 steps, computed again (reproduces 3.12 pooled, 18.84 and 1.97 by stretch), plus
+  the heading change from camera 0 (KLT tracks, essential matrix), which shares no measurement with the scans.
+- Cause: the ground truth interpolates through corners. At frame 1956 it is off by 1.19 deg in one step according to the
+  matcher, 1.21 according to 3D ICP and 1.13 according to the camera; at 2969 by 0.80, 0.79 and 0.74 deg. Both
+  lie in runs where the ground truth repeats its heading step to 0.01 deg (1954 to 1968 and 2965 to 2978). Seven such runs, 76 steps,
+  lie in frames 1700 to 4540; 5 of the 200 steps fall in them. RMS matcher minus ground truth: 651 mdeg on those 5, 24 to 27
+  mdeg on the other 195.
+- Why it looks like two regimes: 1956 is in the half that measures the floor (heading floor 123 mdeg, which hides
+  everything), 2969 in the half that measures the NEES. Inside 2300 to 3499 only 2969 is left, and gives a NEES of 643 by itself.
+- C6r's pass is an accident of the interleave. With the halves exchanged the mean NEES is 7.60, outside [1.5, 6]. Without
+  the interpolated steps it is 5.59 or 3.67 by half, and the two stretches agree (6.4 and 5.0; 4.1 and 3.4). These are
+  diagnostics: C6r, its bound and its recorded result are unchanged, and no step was dropped from it.
+- Earlier explanation corrected: the 25-a entry above put the difference on "the frames outside the short stretch, where the
+  ground truth and 3D ICP disagree in heading by up to 1.2 deg". True, but the culprit is the ground truth, not ICP.
+- Consequence outside this chapter: any per-step comparison with KITTI 00's ground truth in a turn can meet these runs.
+- Not rerun: the full `validate.py` (43 min on 24 workers, over the budget of this task). The `cr_` values in `results.json` were
+  written by the script; `validate.py` now reads them back, and nothing else in it changed.
+- Open: a replacement is proposed in `docs/plan/proposals/25-C6s.md`, not run.
