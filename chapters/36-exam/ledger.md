@@ -345,3 +345,19 @@ the failing draw beside its clean twin), before anything else was run:
   every keyframe, and the offset feature was NaN, which no threshold catches. Fixed in `faults.gyro_at` (nearest sample), with a test. Chapter 34's
   runs gave no such warning, so its numbers do not depend on it. The study now stops on any signature that is not finite.
 The design, seeds and pass criterion of T4 are unchanged.
+
+T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 ms for 8.8987; hand counts). Each stage run once.
+
+| fault | named, derivation | named, judging | chapter 34's rule, judging | the pilot's misses, judging |
+|---|---:|---:|---:|---|
+| time offset | 0.17 | 0.21 | 0.00 | 19 of 19 as a moving object |
+| moving object | 0.58 | 0.67 | 0.00 | 5 time offset, 3 false loop |
+| texture | 0.96 | 0.96 | 0.96 | 1 false loop |
+| dropped stream | 1.00 | 1.00 | 1.00 | |
+| false loop | 0.71 | 0.83 | 0.92 | 3 time offset, 1 dropped |
+
+- The time offset leaves the pool (0.17 is below one half). PASS: with the other four the pilot passes 92.8 % of exams (85.9 % on the derivation draws; at
+  least 80 % needed), the best blind guess 5.1 % (at most 10 %). Chapter 34's own rule passes 87.8 %.
+- What it does not show: how a reader does. And the old task 4, which included the time offset and the focal-length error, asked for labels that its own
+  pilot could rarely have given: "2 of 3" was partly luck.
+- `tolerances.json`: need 3 of 4, written before the draw. Then tasks 1 and 4 are drawn (`make_exam.py --redraw-tasks-1-and-4`).
