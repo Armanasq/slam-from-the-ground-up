@@ -2,9 +2,10 @@
 
 Read the book online at <https://armanasq.github.io/slam-from-the-ground-up/> (PDF: [SLAM-from-the-Ground-Up.pdf](https://armanasq.github.io/slam-from-the-ground-up/SLAM-from-the-Ground-Up.pdf)). Every push to `main` rebuilds the site and the PDF and publishes them through `.github/workflows/publish.yml`; run `tools/check_all.sh` before pushing. New [Coursebook](https://github.com/Armanasq/coursebook) releases matching `.github/coursebook.yml` are committed to `main` by the Update Coursebook workflow and published the same way.
 
-A course that teaches simultaneous localization and mapping by building it. Each chapter adds a piece to the Python
-library `slamkit`, runs it on real data, and checks the result against an independent answer. The plan for all
-chapters is in `../TOC.md`; failed checks and their causes are in `LEDGER.md`.
+A course that teaches simultaneous localization and mapping by building it. Most chapters add a module to the Python
+library `slamkit`, run it on recorded data (chapter 06 uses a simulator), and check the result against an independent
+answer. The chapter list is in `roadmap.qmd`; failed checks, with their causes where a test has found one, are in
+`LEDGER.md`.
 
 ## Set up
 
@@ -18,11 +19,14 @@ LaTeX installation is needed only for the PDF.
 
 ## Data
 
-Datasets are read where they are, never copied. Create `.env.local` (it is git-ignored):
+KITTI odometry 00 and EuRoC V2_01 to V2_03 serve most chapters. Chapters 12, 13, 14, 16, 18, 29, 30, 31, 33 and 36 need more; the
+table under "Data" in `index.qmd` lists what each one reads and where to get it. `tools/fetch_data.py --list` shows what
+can be fetched by script. Datasets are read where they are. Create `.env.local` (it is git-ignored):
 
 ```bash
 export SLAM_KITTI=/path/to/kitti/odometry/sequences     # holds 00/poses.txt, 00/times.txt, 00/calib.txt, ...
 export SLAM_EUROC=/path/to/euroc                        # holds V2_01_easy/mav0/...
+export SLAM_EXTRA=/path/to/extra                        # g2o/, bal/, tum/, semantickitti/, kitti/05, caches
 export KITTI_DEVKIT=/path/to/devkit/cpp                 # the KITTI odometry devkit, for the chapter 2 check
 ```
 
@@ -40,7 +44,7 @@ quarto render                                            # HTML in _book/; add -
 
 ## Layout
 
-- `chapters/NN-slug/index.qmd` the text; `validate.py` the lab and its pre-registered checks; `results.json` and
+- `chapters/NN-slug/index.qmd` the text; `validate.py` the lab and its checks (those added after a result are marked post hoc); `results.json` and
   `figures/` its output
 - `slamkit/` the library the chapters build; `tests/` its checks against independent implementations
 - `tools/` the install smoke test, the KITTI devkit driver, the results collector
@@ -48,13 +52,12 @@ quarto render                                            # HTML in _book/; add -
 
 ## Data licences and attribution
 
-- Figures in chapters 00 to 02 that are derived from KITTI (trajectories from its ground-truth poses, and the
-  Velodyne scan drawn on a KITTI image) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and
+- All figures and videos derived from KITTI (its images, scans, and trajectories from its ground-truth poses) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and
   Urtasun, published under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). Those figures are
   shared under the same licence and for non-commercial use only.
 - EuRoC MAV data (Burri et al., 2016; [DOI 10.3929/ethz-b-000690084](https://doi.org/10.3929/ethz-b-000690084)) is
-  registered as [In Copyright, Non-Commercial Use Permitted](http://rightsstatements.org/page/InC-NC/1.0/). One figure
-  reproduces an image from it: the raw and undistorted frame of V2_01 in chapter 07. That figure is for non-commercial
-  use only. The other EuRoC figures plot numbers computed from the data.
-- No datasets are redistributed here; the readers load them from your own copies.
-- The repository's own code and text carry no licence yet; that choice is the owner's.
+  registered as [In Copyright, Non-Commercial Use Permitted](http://rightsstatements.org/page/InC-NC/1.0/). Two figures
+  reproduce images from it: the raw and undistorted frame of V2_01 in chapter 07, and the cropped V2_01 frame beside its
+  events in chapter 27. Both are for non-commercial use only. The other EuRoC figures plot numbers computed from the data.
+- No datasets are redistributed here; the readers load them from your own copies
+- The repository's own code and text carry no licence yet; that choice is the owner's
