@@ -64,7 +64,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - The sources of `learnedvo2026` and of the go2 projects cited in chapters 31, 32 and 34 are not on this machine
 - Chapter 02: the interactive figure's RPE text is wrong for Sim(3) alignment
 - Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
-- Chapter 06: X2r's control has no gate, so its attribution is confounded; every filter gets the true noise
+- Chapter 06: every filter gets the true noise
 - EuRoC V2_01 to V2_03 do not match their published stereo calibration: rows 1.8 px apart, controls fit. One rotation
   repairs the rows of all three. The cause is open (H2, H2r fail), and so is the effect on odometry (H4 fails with its control). Stopped, with a
   penalty entry in chapter 10's ledger.
@@ -80,3 +80,4 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - 2026-12-22 `graph.read_g2o(rot_info="quaternion")` reads g2o's own units; chapter 13 reports how far both 3D optima move
 - 2026-12-22 The text checkers read every page of a chapter, not only `index.qmd`
 - 2026-12-23 Chapter 14 rerun after the convergence flag changed: 547 of 575 values identical, the other 28 are timings; old file kept
+- 2026-12-23 Chapter 06, X2r2 on fresh seeds: the gate alone makes 13 of 15 median duplicates; misplaced landmarks come with wrong pairings
