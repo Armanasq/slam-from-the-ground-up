@@ -73,6 +73,13 @@ def odometry_share(d):
     return robust.pcm_consistency(d["G"], d["X0"], d["S"], own, share=True)[1][np.triu_indices(len(own), 1)]
 
 
+def wrong_by(d, s):
+    """Metres between each grouped false closure at 30 % and the true relative position (post hoc, a property of the input)."""
+    allf, is_out = bench.make(d, "group", 0.3, s)
+    return [float(np.linalg.norm((lie.SE3.inv(Z) @ lie.SE3.inv(d["Xgt"][i]) @ d["Xgt"][j])[:3, 3]))
+            for (i, j, Z, _), o in zip(allf[len(d["odo"]):], is_out) if o]
+
+
 def verdict(clean, within):
     return "survives" if clean >= CLEAN_NEED and within >= MORE_NEED else "rests on the exact covariance"
 
@@ -80,6 +87,9 @@ def verdict(clean, within):
 def values(rows=None):
     rows = bench.read_raw("b2", smoke=False) if rows is None else rows
     V = {f"b2_share_{q}": f"{100 * v:.0f}" for q, v in rows[0]["share"].items()}
+    w = rows[0]["wrong_by"]
+    V["b2_near_n"], V["b2_near_m"] = sum(min(x) < 5 for x in w), f"{min(map(min, w)):.1f}"
+    V["b2_wrong_med"] = f"{np.median(sum(w, [])):.0f}"
     rows = rows[1:]
     tag = {0.25: "lo", 1.0: "one", 4.0: "hi"}
     for pol, r in CELLS:
@@ -109,8 +119,10 @@ def values(rows=None):
 
 
 def run(seeds, share_seed):
-    w = odometry_share(bench.load("kitti", smoke=False, seed=share_seed))
-    head = dict(share=dict(min=w.min(), q10=np.quantile(w, 0.1), med=np.median(w), q90=np.quantile(w, 0.9), max=w.max()), pairs=len(w))
+    d = bench.load("kitti", smoke=False, seed=share_seed)
+    w = odometry_share(d)
+    head = dict(share=dict(min=w.min(), q10=np.quantile(w, 0.1), med=np.median(w), q90=np.quantile(w, 0.9), max=w.max()), pairs=len(w),
+                wrong_by=[wrong_by(d, s) for s in seeds])     # inject places them from the ground truth: any noise draw will do
     rows = [head] + sorted((o for x in bench.pmap(one_seed, list(seeds)) for o in x), key=lambda o: (o["seed"], o["policy"], o["ratio"], o["k"]))
     bench.write_raw("b2", rows)
     return bench.read_raw("b2")

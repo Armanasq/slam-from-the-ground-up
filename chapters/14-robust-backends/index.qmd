@@ -486,13 +486,10 @@ draws. Two methods whose entries differ by a row or two are not separated by thi
 cent to "holds" is large against three draws.
 
 On KITTI 00, PCM stays within 0.1 of its own answer up to 70 % with both kinds of false closure (table entries
-{{< var ch14.brk0_kitti_random_pcm >}} and {{< var ch14.brk0_kitti_group_pcm >}}). It does so under a condition no
-real front end offers: the odometry covariance in its statistic is the one that generated the noise. A group of 20
-false closures then forms its own clique, smaller than the {{< var ch14.kitti_loops >}} true ones (@fig-robust-pcm).
-If the covariance is stated $k$ times too small and odometry dominates $\Sigma_{ab}$, the statistic of every true pair
-grows by $k$: its mean goes from 6 to 24 at $k = 4$, past the gate of 16.8, and true closures stop agreeing with each
-other. Stated too large, the gate opens to false pairs. The lab does not measure either, so read PCM's rows here
-as its best case. GNC-TLS breaks at
+{{< var ch14.brk0_kitti_random_pcm >}} and {{< var ch14.brk0_kitti_group_pcm >}}). A group of 20
+false closures forms its own clique, smaller than the {{< var ch14.kitti_loops >}} true ones (@fig-robust-pcm).
+It does so under a condition no real front end offers: the odometry covariance in its statistic is the one that
+generated the noise. @sec-robust-misstated measures what happens when it is not. GNC-TLS breaks at
 {{< var ch14.brk0_kitti_random_gnctls >}} random and {{< var ch14.brk0_kitti_group_gnctls >}} grouped. Geman-McClure,
 DCS and switchable constraints also "hold", but at dead reckoning: they reject all {{< var ch14.kitti_loops >}} true
 closures at 0 % already and stay {{< var ch14.z_dev_kitti_dcs >}} m from $X^\star$, so nothing the false closures do
@@ -559,6 +556,52 @@ value for a front end. This is one graph whose noise model is exact, 10 was not 
 M3500 graph DCS with $\Phi = 10$ still ends {{< var ch14.b3_dev_manha_dr_dcs >}} from $X^\star$ when it starts at dead
 reckoning and {{< var ch14.b3_dev_manha_opt_dcs >}} when it starts at $X^\star$ (@tbl-robust-zero). The intel and M3500
 sweeps were not run at $\Phi = 10$.
+
+### PCM with the wrong odometry covariance {#sec-robust-misstated}
+
+PCM weighs a cycle of two closures by $\Sigma_{ab}$ (@eq-robust-pcm-cov), and on KITTI 00 most of that is odometry: over
+the pairs of true closures, the odometry's share of it, $\operatorname{tr}(\Sigma_{ab}^{-1} \Sigma_{\mathrm{odo}})/6$,
+has a median of {{< var ch14.b2_share_med >}} % and is below {{< var ch14.b2_share_q10 >}} % for one pair in ten. If
+the share were 100 %, stating the odometry covariance four times too small would multiply the statistic of every true
+pair by 4, and 65 % of them would fail a gate that should stop 1 %.
+
+::: {.callout-tip}
+## Predict before you run
+
+PCM is given $k$ times the true odometry covariance, $k$ = 0.25, 1 and 4, and nothing else changes. Which of the two
+errors costs true closures, which one lets false closures in, and is $k = 1$ the best of the three?
+:::
+
+`b2.py` runs it on {{< var ch14.b2_n >}} new noise draws of the graph, without false closures and with 30 and 50 %,
+random and grouped. The least-squares solve on the accepted set keeps the true weights, so only the gate changes. The
+rule, fixed before the run on the 30 % grouped graphs: PCM's result survives a factor $k$ if it accepts no false closure
+in at least 17 of 20 graphs and rejects at most 8 more true closures than at $k = 1$ in at least 15.
+
+| odometry covariance given to PCM | true pairs above the gate (%) | true closures rejected, median (range) | graphs with a false closure accepted, 30 % / 50 % grouped | distance from the answer at $k = 1$, median (m) |
+|---|---:|---:|---:|---:|
+| $k = 0.25$, understated | {{< var ch14.b2_pairs_lo >}} | {{< var ch14.b2_tr_lo_group30 >}} ({{< var ch14.b2_trlo_lo_group30 >}} to {{< var ch14.b2_trhi_lo_group30 >}}) | {{< var ch14.b2_nacc_lo_group30 >}} / {{< var ch14.b2_nacc_lo_group50 >}} | {{< var ch14.b2_d1_lo_group30 >}} |
+| $k = 1$, exact | {{< var ch14.b2_pairs_one >}} | {{< var ch14.b2_tr_one_group30 >}} ({{< var ch14.b2_trlo_one_group30 >}} to {{< var ch14.b2_trhi_one_group30 >}}) | {{< var ch14.b2_nacc_one_group30 >}} / {{< var ch14.b2_nacc_one_group50 >}} | |
+| $k = 4$, overstated | {{< var ch14.b2_pairs_hi >}} | {{< var ch14.b2_tr_hi_group30 >}} ({{< var ch14.b2_trlo_hi_group30 >}} to {{< var ch14.b2_trhi_hi_group30 >}}) | {{< var ch14.b2_nacc_hi_group30 >}} / {{< var ch14.b2_nacc_hi_group50 >}} | {{< var ch14.b2_d1_hi_group30 >}} |
+
+: PCM on {{< var ch14.b2_n >}} noise draws of KITTI 00, {{< var ch14.kitti_loops >}} true closures and
+{{< var ch14.b2_nfalse_group30 >}} or {{< var ch14.b2_nfalse_group50 >}} false ones, with the odometry covariance
+misstated by $k$. The random graphs give the same counts. {#tbl-robust-misstated}
+
+The result does not survive an understated covariance. At $k = 0.25$ PCM throws away between a third and
+three quarters of the true closures in every draw, {{< var ch14.b2_diff_lo_group30 >}} at the median against $k = 1$, and moves the answer by metres. What
+it keeps is still a set of true closures, so nothing false gets in; the damage is a graph short of its loops. At
+$k = 4$ the result survives, and it is better than with the exact covariance: PCM drops fewer true closures in
+{{< var ch14.b2_down_hi_group30 >}} of {{< var ch14.b2_n >}} draws and more in {{< var ch14.b2_up_hi_group30 >}}. A
+99 % gate applied to thousands of pairs breaks some true ones even when it is exact, and a clique needs every pair, so
+the exact covariance costs {{< var ch14.b2_tr_one_group30 >}} true closures at the median and
+{{< var ch14.b2_trhi_one_group30 >}} in the worst draw.
+
+So when the odometry covariance is a guess, guess high. The price of a high guess is a gate that lets false pairs
+through, and this experiment hardly tested it. The grouped false closures at 30 % are wrong by
+{{< var ch14.b2_wrong_med >}} m at the median, far outside even a doubled standard deviation. Only
+{{< var ch14.b2_near_n >}} of the {{< var ch14.b2_n >}} draws has a group within 5 m of the truth (the closest,
+{{< var ch14.b2_near_m >}} m), and PCM rejected it at every $k$; one case is not a rate. False closures a few metres off
+are where a high guess would be paid for. A covariance whose shape is wrong, rather than its size, was not tried either.
 
 The median time per solve on M3500 was {{< var ch14.t_manha_dcs >}} s for DCS, {{< var ch14.t_manha_sc >}} s for
 switchable constraints, {{< var ch14.t_manha_gnctls >}} s for GNC-TLS and {{< var ch14.t_manha_pcm >}} s for PCM with

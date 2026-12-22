@@ -276,3 +276,23 @@
   covariance.
 - `robust.pcm_consistency` got an optional second output, the odometry's share of the pair covariance, with a test.
   Its default return is unchanged.
+
+### B2 outcome: PCM's result does not survive an odometry covariance understated four times; overstated four times it improves (2026-12-23)
+
+- Smoke PASS before the full run. Independent known answer, a synthetic pair whose covariance is all odometry, 10,000
+  draws: 64.94 % above the gate at k = 0.25 (64.92 % expected), 1.06 % at k = 1 (1.00 %), odometry share 1. Seed 0 at
+  30 % grouped gives the lab's stored PCM answer exactly. On the smoke graphs (seeds 0 to 3) the paired change of the
+  rejected true closures spreads by 9.3 at k = 0.25 and 0.8 at k = 4. No warning.
+- Full run, 20 s, 300 solves, no warning, all converged. The odometry's share of the pair covariance is 93 % at the
+  median (10th percentile 49 %).
+- k = 0.25: no false closure accepted, but 30 to 61 of 82 true closures rejected (median 45.5, against 4 at k = 1), 0
+  of 20 graphs within 8 of k = 1. Verdict "rests on the exact covariance". 44 % of the true pairs fail the gate; 65 %
+  was the limit for a covariance that is all odometry.
+- k = 4: no false closure accepted in any of the 80 graphs with false closures, 0 or 1 true closure rejected, fewer
+  than at k = 1 in 19 of 20 (sign test p = 3.8e-6) and more in none. Verdict "survives". The chapter had called the exact
+  covariance PCM's best case; that was wrong and is corrected.
+- PCM rejects the same true closures in all five cells of a draw at each k, so the five cells are not five
+  independent confirmations.
+- The full run was repeated once to add a description of the input to the raw file's header (how far the false
+  closures are from the truth, post hoc); its 300 rows are identical to the first run's.
+- Not shown: what a high guess costs with false closures close to the truth. One draw in twenty has a group within 5 m.
