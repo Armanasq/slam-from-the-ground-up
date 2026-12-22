@@ -123,6 +123,17 @@ def correct(pim, bg, ba):
     return dR, dv, dp
 
 
+def persistent_cov(pim, s_rate, s_acc):
+    """Covariance of (phi, v, p) when, besides the white noise, an unknown rate error (std s_rate per axis, rad/s) and an
+    unknown specific-force error (std s_acc, m/s^2) stay constant over the interval. A constant error enters like a
+    bias, so the bias Jacobians carry it. Successive factors given this covariance are still treated as independent;
+    if the graph has bias states, put the error in their prior and walk instead, or it is counted twice."""
+    J = np.concatenate([np.concatenate([pim.dR_dbg, np.zeros_like(pim.dR_dbg)], -1),
+                        np.concatenate([pim.dv_dbg, pim.dv_dba], -1),
+                        np.concatenate([pim.dp_dbg, pim.dp_dba], -1)], -2)
+    return pim.cov + (J * np.repeat([s_rate ** 2, s_acc ** 2], 3)) @ np.swapaxes(J, -1, -2)
+
+
 def predict(Ri, vi, pi, pim, bg, ba, g=GRAVITY):
     """State at keyframe j from the state at i and the bias-corrected preintegrated measurements (eq-predict)."""
     dR, dv, dp = correct(pim, bg, ba)

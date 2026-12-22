@@ -477,6 +477,34 @@ for T in TS:
     R[f"r_p_mm_{t}"], R[f"r_v_mms_{t}"], R[f"r_phi_mrad_{t}"] = f"{1e3 * m['p']:.1f}", f"{1e3 * m['v']:.0f}", f"{1e3 * m['phi']:.2f}"
     R[f"s_p_mm_{t}"], R[f"s_v_mms_{t}"], R[f"s_phi_mrad_{t}"] = f"{1e3 * m['sp']:.2f}", f"{1e3 * m['sv']:.1f}", f"{1e3 * m['sphi']:.3f}"
     R[f"r_nees_{t}"] = f"{m['nees']:.0f}"
+
+# A covariance for that residual (post hoc values, no check: added 2026-12-22, ledger.md). Sizes come from the first half of the
+# flight at T = 0.5 s; the scores are for the second half at every T, where a consistent covariance gives a mean NEES of 9.
+rms = lambda x: float(np.sqrt((x ** 2).mean()))
+nees9 = lambda r, S: np.einsum("ni,nij,nj->n", r, np.linalg.inv(S), r)
+RR = {T: preint.residual(*[IV[T][k] for k in ("Ri", "vi", "pi", "Rj", "vj", "pj")], P[T], IV[T]["bg"], IV[T]["ba"]) for T in TS}
+first = np.arange(len(RR[0.5])) < len(RR[0.5]) // 2
+r0 = RR[0.5][first]
+s_rate, s_acc = rms(r0[:, :3]) / 0.5, rms(r0[:, 3:6]) / 0.5              # per axis
+s_ref = rms(r0[:, 6:] - r0[:, 3:6] * 0.25) / 0.5                        # what a constant force error leaves out of r_p
+c5 = nees9(r0, P[0.5].cov[first]).mean() / 9
+R["pc_rate_mrads"], R["pc_acc"], R["pc_ref_mms"] = f"{1e3 * s_rate:.1f}", f"{s_acc:.3f}", f"{1e3 * s_ref:.1f}"
+R["pc_c5"], R["pc_n"] = f"{c5:.0f}", int((~first).sum())
+for T in TS:
+    r, S0, t = RR[T][~first], P[T].cov[~first], int(T * 10)
+    S2 = preint.persistent_cov(P[T], s_rate, s_acc)[~first]
+    S3 = S2.copy()
+    S3[:, 6:, 6:] += (s_ref * T) ** 2 * I3
+    blk = [np.einsum("ni,nij,nj->n", r[:, s], np.linalg.inv(S2[:, s, s]), r[:, s]).mean() for s in (slice(0, 3), slice(3, 6), slice(6, 9))]
+    R[f"pc_c_{t}"] = f"{nees9(r, S0).mean() / 9:.0f}"
+    R[f"pc_one_{t}"], R[f"pc_two_{t}"], R[f"pc_three_{t}"] = (f"{nees9(r, S).mean():.{d}f}" for S, d in ((c5 * S0, 1), (S2, 0), (S3, 1)))
+    R[f"pc_blk_{t}"] = f"{max(blk):.1f}"
+    R[f"pc_acc_{t}"] = f"{rms(RR[T][:, 3:6]) / T:.3f}"
+    print(f"      T {T}: held-out mean NEES white {nees9(r, S0).mean():.0f}, scaled {nees9(r, c5 * S0).mean():.1f}, "
+          f"two inputs {nees9(r, S2).mean():.0f} (blocks {np.round(blk, 1)}), three {nees9(r, S3).mean():.1f}")
+q0 = RR[0.5][:, 3:6] - RR[0.5][:, 3:6].mean(0)
+R["pc_ac1"] = f"{(q0[1:] * q0[:-1]).sum() / (q0 ** 2).sum():.1f}"           # starts are 1 s apart
+
 R["r1_pred_p_cm"], R["r1_pred_v_cms"] = f"{100 * pred_p:.2f}", f"{100 * pred_v:.2f}"
 
 # ---------------- F1-F5: the failure ----------------

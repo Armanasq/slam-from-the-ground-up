@@ -116,3 +116,19 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - "Two-sample example" and its halving sequence 1.0e-7, 2.5e-8, 6.2e-9 m/s were left from the forward hold. The example
   has three samples. Rerun with `slamkit.preint` (bias change 0.01, 0.005, 0.0025 rad/s): 3.00e-7, 7.50e-8, 1.87e-8 m/s.
 - "Tilt uncertainty costs g sigma_phi in velocity" lacked the time: it is per second.
+
+## 2026-12-22 a covariance for the ground-truth residual (review item 7; post hoc values, no check or threshold changed)
+
+- Confirmed: the text ended at "the back end has to decide" with a median NEES above 1000 at 0.5 s. RMS r_v / T per axis is
+  flat from 0.1 to 0.5 s, so the error is constant within an interval, and the c that scales Sigma to a mean NEES of 9
+  doubles over that range.
+- Added `preint.persistent_cov` (bias Jacobians carry a constant error; test against a hand value and against 4000 draws
+  integrated anew) and values `pc_*`. Order of the work: two inputs first; every 3 x 3 block passed and the joint NEES
+  was above 100; the reference's common velocity error was then found in r_p - T r_v / 2 and added. Sizes come from the
+  first half of the flight at 0.5 s, scores from the second half at all T. Both halves had been seen: not a test.
+- Prediction for the full run (from the pilot script): needed c about 73 at 0.1 s to 147 at 0.5 s, joint mean NEES of the
+  two-input covariance 398 to 137, of the three-input one 5.4 to 6.4; every existing value except timings unchanged.
+- Full run (2026-12-23): needed c 73 at 0.1 s to 147 at 0.5 s; two inputs 399 to 137, three 5.4 to 6.4 against 9; the single c fitted at 0.5 s
+  gives 2.6 to 5.3. As predicted. No verdict changed. The smoke (10 intervals, sizes from 5) gave 16 to 18 for the three inputs: five
+  intervals of one second each are too few to set three sizes. Timings were measured at a load above 100 and are slower (t_re_ms 79.6 to 104.4,
+  t_corr_us 183 to 218, ratio 436 to 479). `exercise.py --reference`: all agree.
