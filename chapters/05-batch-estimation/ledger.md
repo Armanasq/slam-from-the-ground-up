@@ -172,3 +172,23 @@ t_r2b.py); their findings are copied here.
 2. GTSAM 4.2's between factor. The chapter said the library omits the inverse right Jacobian. The header at tag 4.2
    (lines 112 to 119) has it behind GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR, off by default; chapter 13 already said so. The
    measured results stand: they are about the default build that `pip install` gives.
+
+## 2026-12-22 a bias common to the run: check V5 (review 05, item 1)
+
+- Confirmed: V1, V2 and the chi-square test draw the noise the solver assumes. With the same standard deviations and 5 % of the
+  odometry variance common to the run the reported covariance is far too small, and no check covered it.
+- V5 added with its criteria in the docstring before its first run (sandwich covariance at the truth against 1000 solves: ratios,
+  coverage, mean cost). At 50 % the values are reported and not checked. The first run was the smoke below.
+- Smoke (250 keyframes, 2 closures): f = 0 is a control, coverage 0.959 and 0.953, both flags 6 %. f = 0.05: coverage 0.591
+  and 0.676 against 0.602 and 0.696 predicted, variance ratios 0.945 to 1.106, twice the cost 26.7 against 27.0 predicted, PASS.
+- Prediction for the full run, written before it: V5 passes; coverage at the less certain keyframe between 0.5 and 0.85 (the
+  review's own graph gave 0.80), twice the cost near 60 for 36 degrees of freedom, the sum of the residuals flags more runs
+  than the cost; every existing value unchanged except timings.
+- Full run (2026-12-23, 455 keyframes, 6 closures): V5 PASS, coverage 0.655 and 0.864 against 0.638 and 0.842 predicted, ratios 0.915 to
+  1.025, twice the cost 70.2 against 66.6 (inside its 3 standard errors), flagged by the cost in 62 % and by the sum in 79 % of the runs. At 50 %:
+  coverage 0.112 and 0.197, twice the cost 368 against 342, unchecked. The control f = 0: 0.953 and 0.948, 36.4 for 36. No existing
+  verdict or value changed except timings. `exercise.py --reference`: all agree.
+- Timings: the machine was shared with other jobs. In that run (load above 100) the dense solve took 238 s against 14.6 s before; the full
+  run was repeated at a load of about 45 and every other value came out the same. `results.json` holds the second run as it was written:
+  dense 92.9 s, sparse 168.6 ms, ratio 551 (before: 14.56 s, 14.9 ms, 976). These timings, and only these, describe the load and not
+  the solver. Open: rerun `validate.py` on an idle machine.
