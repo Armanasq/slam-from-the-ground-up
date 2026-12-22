@@ -271,7 +271,15 @@ the same. A point created by keyframe 3, 1 m in front of it at 31 m, moves with 
 29.5 m. `system.correct_loop` returns 9.5, 19 and 28.5 m and the point at 29.5 m after
 {{< var ch16.h1_iters >}} iterations (check H1). Notice that keyframe 3 does not end at 28 m, where the loop
 measured it: the loop edge is one measurement among four with the same weight, and the system believes it no more
-than any odometry edge. ORB-SLAM makes the same choice with its identity information.
+than any odometry edge. ORB-SLAM gives every edge identity information too, but it does not give the loop one vote. It
+first fuses the map points the two passes share, which makes the keyframes on both sides covisible, and then adds an
+edge for every new pair with at least 100 shared points, beside the pair that closed the loop (`LoopClosing.cc` lines 1141
+to 1164, `Optimizer.cc` lines 1573 to 1600). A real loop there is worth as many votes as there are such pairs. This system
+does not fuse, so its loop has one.
+
+Identity information also adds metres to radians: an error of 1 rad costs as much as one of 1 m. That is a choice of
+units, not a noise model, and nothing in the derivation supports it. @sec-sys-answer changes both weights at the closure where it
+should matter most.
 
 ```{.python filename="slamkit/system.py"}
     X0 = Twc.copy()
@@ -532,7 +540,10 @@ run: points failing the 25 % test leave the tracking map, tracking finds fewer i
 little more often.
 
 The essential graph's threshold was swept at every one of the {{< var ch16.n_closures_k >}} closures, solving the same
-loop from the same state with each graph and keeping only the $\theta = 100$ result. At the last closure
+loop from the same state with each graph and keeping only the $\theta = 100$ result. Most closures have little to correct,
+because an earlier one on the same stretch did the work: {{< var ch16.a4_n_jump1 >}} of them move the current keyframe by
+more than 1 m. A graph can only show its worth where there is something to spread, so the table is taken at the closure
+with the largest measured correction, {{< var ch16.a4_jump >}} m, closure {{< var ch16.a4_no >}}
 ({{< var ch16.a4_nodes >}} keyframes):
 
 | graph | edges | keyframe ATE after the closure (m) | solve time (ms) |
@@ -543,12 +554,22 @@ loop from the same state with each graph and keeping only the $\theta = 100$ res
 | $\theta_{\min} = 50$ | {{< var ch16.a4_50_edges >}} | {{< var ch16.a4_50_ate >}} | {{< var ch16.a4_50_ms >}} |
 | $\theta_{\min} = 15$ (whole covisibility graph) | {{< var ch16.a4_15_edges >}} | {{< var ch16.a4_15_ate >}} | {{< var ch16.a4_15_ms >}} |
 
-: The essential graph at the last loop closure of KITTI 00 (frame {{< var ch16.a4_frame >}}); before the correction the
+: The essential graph at the loop closure of KITTI 00 with the largest correction (frame {{< var ch16.a4_frame >}}); before the correction the
 keyframe ATE was {{< var ch16.a4_before_ate >}} m. {#tbl-sys-theta}
 
 Over all closures the largest difference from $\theta = 100$ was {{< var ch16.a4_dmax >}} m, inside the 1 m of A4.
-This closure had almost nothing left to correct, so it shows the cost of each graph and not its accuracy; the evidence
-for A4 is the largest difference over all closures. From the tree to the whole graph the edges and the solve time both
+At the last closure of the run every graph agrees and shows nothing, because the keyframe ATE was
+{{< var ch16.a4_end_before_ate >}} m before it and {{< var ch16.a4_end_100_ate >}} m after.
+
+The same closure tests the identity information. With the rotation residuals weighted 100 times more the keyframe ATE
+after it is {{< var ch16.a4_rot100_ate >}} m, with 100 times less {{< var ch16.a4_rot001_ate >}} m, and with every loop edge
+weighted 100 times more {{< var ch16.a4_loop100_ate >}} m, against {{< var ch16.a4_100_ate >}} m with the identity. The
+choice is safe in one direction only. More weight on rotation or on the loop changes nothing that matters, probably because over a
+kilometre of road a small rotation error already moves the far end by metres and the solver avoids it. Trusting the
+rotations a hundred times less costs more than half a metre. Whether identity is also safe in a room, where lever arms
+are short, was not measured.
+
+From the tree to the whole graph the edges and the solve time both
 grow about five- to sevenfold. ORB-SLAM's own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for $\theta_{\min}$ from 200 to
 15, with edges from 890 to 6663 [@murartal2015orbslam, pdf p. 15]. In an earlier smoke run, before the merge case of
 @sec-sys-reloc-fail was added, the tree alone did differ by tens of metres at a loop that joined a second map; there

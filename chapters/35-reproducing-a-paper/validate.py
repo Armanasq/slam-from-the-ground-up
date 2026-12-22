@@ -301,6 +301,12 @@ else:
     R["rr_mi_p_out"] = f"{p_out:.4f}"
     for (m, s_), n in NSER.items():
         sc_ = score_mode(m, SERIAL / m, n, [s_])
+        logs = [SERIAL / m / s_ / f"run_{k:02d}" / "log.txt" for k in range(n)]
+        noimg = sum(f.exists() and "Failed to load image" in f.read_text(errors="replace") for f in logs)
+        if noimg:                    # the images were not there (drive unmounted): no run of ORB-SLAM3 took place
+            print(f"serial runs of {m} {s_}: {noimg} of {n} stopped at a missing image, repeat them", flush=True)
+            R[f"{m}_{SHORT[s_]}r_noimg"] = noimg
+            sc_ = None
         if sc_ is None:              # a set not yet complete is not judged; its retired check stays open until it is
             R[f"{m}_{SHORT[s_]}r_pending"] = "yes"
             print(f"serial runs of {m} {s_} not complete: R-{m}_{SHORT[s_]}r not evaluated", flush=True)
@@ -469,9 +475,33 @@ if not SMOKE and all((d1 / f"run_{k:02d}" / "f_traj.txt").exists() for k in rang
     R["d1_median_mm"] = f"{1000 * np.median(a1):.1f}"
     R["d1_outcome"] = "falls to 36 mm or less" if np.median(a1) <= 0.036 else "stays above 36 mm"
     # post hoc, written after D1 was seen: how surprising the serial runs are if serial and parallel runs share a distribution
-    from scipy.stats import mannwhitneyu
+    from scipy.stats import binom, mannwhitneyu
     a3 = [r["ate"] for r in results["si"]["V2_03_difficult"]]
     R["d1_mw_p"] = f"{mannwhitneyu(a1, a3, alternative='less').pvalue:.2f}"
+
+    # values, not checks (2026-12-22, ledger.md): what the verdict rule does to runs whose answer is known. The
+    # paper's ten runs and our ten are both drawn from the ten serial V2_03 ATEs; ours are multiplied by q
+    if ("si", "V2_03_difficult") in ser:
+        src = np.array([r["ate"] for r in ser[("si", "V2_03_difficult")]])
+        rb = np.random.default_rng(35)
+        R["rule_draws"] = "200 000"
+        for q in (1.0, 1.5, 2.0, 3.0):
+            pm = np.median(rb.choice(src, (200_000, 10)), 1)
+            ours = q * rb.choice(src, (200_000, 10))
+            m_ = np.median(ours, 1)
+            in_ = (ours.min(1) <= pm) & (pm <= ours.max(1))
+            near_ = (pm / 1.5 <= m_) & (m_ <= 1.5 * pm)
+            k_ = f"{q:g}".replace(".", "")
+            R[f"rule_pass_{k_}_pct"] = f"{100 * np.mean(in_ & near_):.0f}"
+            if q == 1:
+                R["rule_reject_1_pct"] = f"{100 - 100 * np.mean(in_ & near_):.0f}"
+            R[f"rule_in_{k_}_pct"], R[f"rule_near_{k_}_pct"] = f"{100 * np.mean(in_):.0f}", f"{100 * np.mean(near_):.0f}"
+        pool = np.sort(np.r_[a3, a1, src])      # every V2_03 run: ten parallel, five serial, ten serial
+        k_ = next(k for k in range(1, 13) if 1 - 2 * binom.cdf(k, len(pool), 0.5) < 0.95)
+        R["pool_v203_n"], R["pool_v203_median_mm"] = len(pool), f"{1000 * np.median(pool):.0f}"
+        R["pool_v203_ratio"] = f"{np.median(pool) / 0.024:.2f}"
+        R["pool_v203_lo_mm"], R["pool_v203_hi_mm"] = f"{1000 * pool[k_ - 1]:.0f}", f"{1000 * pool[-k_]:.0f}"
+        R["pool_v203_cov_pct"] = f"{100 * (1 - 2 * binom.cdf(k_ - 1, len(pool), 0.5)):.1f}"
 
 # ---- the file the reader scores in exercise.py ----
 if not SMOKE:

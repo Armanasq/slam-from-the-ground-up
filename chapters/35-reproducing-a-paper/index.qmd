@@ -12,8 +12,8 @@ Status of this chapter's lab: {{< var ch35.status >}}. The smoke run also left c
 ({{< var ch35.smoke_failed >}}). Each failure is explained where it occurs and listed in `ledger.md`. On 20 December
 2026 the course owner ruled four failures to be findings about the authors' files, ORB-SLAM3 and evo, and retired
 four checks. P-YAW and the stereo-inertial V2_03 verdict have replacements that pass (@sec-repro-serial); the
-replacements for stereo V2_02 and monocular-inertial V2_01 need serial runs that a busy machine had not allowed yet,
-so those two stay open.
+replacements for stereo V2_02 and monocular-inertial V2_01 need serial runs that are not complete
+(@sec-repro-serial), so those two stay open.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -316,6 +316,28 @@ ones. And the factor condition is only as sharp as the interval around our media
 smallest and second largest runs are far apart, ten runs cannot say whether the true median is within a factor 1.5
 of anything.
 
+How often is the whole rule wrong, then? That depends on the shape of the distribution, so ask it of a real one. Draw
+the paper's ten runs and our ten from the ten serial V2_03 ATEs of @tbl-verdict-serial, multiply ours by a factor $q$, apply
+the rule, and repeat {{< var ch35.rule_draws >}} times. With $q = 1$ our method is the paper's, and every "not reproduced" is an error:
+
+| our method is $q$ times worse | inside the range (%) | within the factor 1.5 (%) | called reproduced (%) |
+|---:|---:|---:|---:|
+| 1 | {{< var ch35.rule_in_1_pct >}} | {{< var ch35.rule_near_1_pct >}} | {{< var ch35.rule_pass_1_pct >}} |
+| 1.5 | {{< var ch35.rule_in_15_pct >}} | {{< var ch35.rule_near_15_pct >}} | {{< var ch35.rule_pass_15_pct >}} |
+| 2 | {{< var ch35.rule_in_2_pct >}} | {{< var ch35.rule_near_2_pct >}} | {{< var ch35.rule_pass_2_pct >}} |
+| 3 | {{< var ch35.rule_in_3_pct >}} | {{< var ch35.rule_near_3_pct >}} | {{< var ch35.rule_pass_3_pct >}} |
+
+: How often the verdict rule says "reproduced" when the answer is known, with ten runs on each side and the spread of
+V2_03. {#tbl-rule-errors}
+
+On a sequence with this spread the rule rejects a true reproduction {{< var ch35.rule_reject_1_pct >}} % of the time, almost
+always through the factor and not the range, and it accepts a method 1.5 times worse
+{{< var ch35.rule_pass_15_pct >}} % of the time. More runs of ours do not cure it, because the paper's ten are half of the
+comparison. A verdict on V2_03 is therefore weak evidence in either direction; only a method about three times worse is
+caught almost always. On V2_01 and V2_02 most runs lie much closer together, and there the factor condition decides more
+sharply. These rates were computed after the verdicts. They belong before the first run, and the rule stays as it was
+declared: changing it now would be choosing a rule by its answers.
+
 `slamkit.repro` scores one file and applies the rule to a list of runs:
 
 ```python
@@ -478,9 +500,18 @@ follow that the load moved the median. By @eq-repro-median-ci with $k = 2$, the 
 serial median and the interval of the serial runs holds the parallel one, and a rank test between the two sets of ten
 sees no difference (`ledger.md`). Two samples of ten from one wide distribution can fall on either side of a factor 1.5. The
 honest statement is that V2_03 reproduces within what ten runs can resolve, and that an effect of the load is possible and not
-shown. The stereo V2_02 and
-monocular-inertial V2_01 reruns were queued behind the same load gate and had not run when this was written; those
-two verdicts stay open until `validate.py` scores them.
+shown.
+
+A reader may also object that V2_03 was run until it passed: ten runs failed, five looked better, ten passed. The answer
+is to pool them. All {{< var ch35.pool_v203_n >}} runs use one binary and one set of settings, and their median is
+{{< var ch35.pool_v203_median_mm >}} mm, {{< var ch35.pool_v203_ratio >}} times the paper's, with a
+{{< var ch35.pool_v203_cov_pct >}} % interval from {{< var ch35.pool_v203_lo_mm >}} to {{< var ch35.pool_v203_hi_mm >}} mm
+by @eq-repro-median-ci. That is inside the factor 1.5, near its edge, and the interval reaches past it. Our V2_03 is probably somewhat worse
+than the paper's 24 mm, by an amount these runs cannot tell from 1.5.
+
+The two other sets are not scored. Three stereo V2_02 runs finished; the other seven stopped at their first frame because the
+external drive with the images was gone, and the monocular-inertial V2_01 runs never started. A run without input says
+nothing about ORB-SLAM3, so `validate.py` leaves both verdicts open until the runs are repeated.
 
 | Mode | Sequence | Table II (mm) | runs | our median (mm) | our range (mm) | ratio | largest 1-min load before a run | verdict |
 |:--|:--|--:|--:|--:|--:|--:|--:|:--|

@@ -219,6 +219,7 @@ unrelated pairs above, then read the left column of @tbl-place-dp.
 |---|---:|---:|---:|---:|
 | islands and temporal consistency | {{< var ch15.dp_temporal_acc >}} | {{< var ch15.dp_temporal_tp >}} | {{< var ch15.dp_temporal_prec >}} | {{< var ch15.dp_temporal_rec >}} |
 | then geometric verification | {{< var ch15.dp_temporal_gv_acc >}} | {{< var ch15.dp_temporal_gv_tp >}} | {{< var ch15.dp_temporal_gv_prec >}} | {{< var ch15.dp_temporal_gv_rec >}} |
+| the same, counting distinct points in front (@sec-place-gv) | {{< var ch15.dp_strict_acc >}} | {{< var ch15.dp_strict_tp >}} | {{< var ch15.dp_strict_prec >}} | {{< var ch15.dp_strict_rec >}} |
 
 : DBoW2's default working point on KITTI 00 at 2 Hz with the EuRoC vocabulary. {#tbl-place-dp}
 
@@ -245,7 +246,8 @@ score high. Gao names the two remedies, a temporal check and a spatial one that 
 images [@gao2021slam, pdf p. 273]. DBoW2 accepts a candidate when RANSAC finds a fundamental matrix supported by at
 least 12 correspondences [@galvezlopez2012dbow, pdf p. 3]. Here the correspondences are ORB matches that pass the
 ratio test (@sec-ratio), and the model is chapter 09's essential matrix by the eight-point algorithm inside RANSAC with
-a 1 px epipolar threshold (@sec-ransac), accepted with at least 12 inliers.
+a 1 px epipolar threshold (@sec-ransac), accepted with at least 12 inliers. That is the verifier the checks of this
+chapter were written for. It counts too much, and the second half of this section replaces it.
 
 Check V1 asks OpenCV's `findEssentialMat` the same question on the same matches. They decide alike on
 {{< var ch15.v1_agree >}} % of {{< var ch15.v1_n >}} verified candidates, short of the 95 % asked. Every disagreement
@@ -274,8 +276,39 @@ samples accept more of these pairs, not fewer, a stricter Sampson threshold of 0
 explains none of them better than $E$ does.
 
 So verification has to check more than a count: that the count is of distinct matches, that the inliers triangulate
-in front of both cameras, and that the count is above what unrelated images give. That last number is measured, not
-borrowed. On the 4229 held-out candidates more than 50 m apart, OpenCV's rescored count reaches 14 at the 99.9th
+in front of both cameras, and that the count is above what unrelated images give. `place.verify_pair` does the first
+two:
+
+```{.python filename="slamkit/place.py"}
+    a, b = vo.match(d1, d2, None, max_dist=256, ratio=ratio)
+    if len(a) < 8:
+        return 0, len(a)
+    c, f = K[:2, 2], np.diag(K)[:2]
+    x1, x2 = (u1[a] - c) / f, (u2[b] - c) / f
+    try:
+        E, inl, _ = twoview.ransac_essential(x1, x2, K, thr=thr, max_iter=max_iter, rng=rng)
+    except ValueError:                                           # no consensus of eight
+        return 0, len(a)
+    return int(twoview.relative_pose(E, x1[inl], x2[inl])[1].sum()), len(a)
+```
+
+`vo.match` lets each keypoint of the second image serve once, for its closest partner, and the last line keeps the
+inliers whose two depths are positive. Two tests with known answers separate it from the bare count
+(`tests/test_place.py`): nine corners detected three times each count 9 and not 27, and 25 points in front with 15
+mirrored behind the cameras count 25 and not 40, because $E$ is the same for a point and its mirror image. On the held-out
+candidates beyond 10 m, {{< var ch15.vs_far_n >}} of them, the bare count accepts {{< var ch15.vs_raw_far >}} and
+`verify_pair` {{< var ch15.vs_strict_far >}}; of the {{< var ch15.vs_near_n >}} within 4 m they accept
+{{< var ch15.vs_raw_near >}} and {{< var ch15.vs_strict_near >}}. Of the {{< var ch15.vs_cv29_n >}} pairs that only OpenCV's
+count accepted, {{< var ch15.vs_strict_cv29 >}} pass. The checks of @tbl-place-checks still use the bare count they
+were registered with.
+
+So the fix is right and buys little here. It removes the way a repeated corner or a mirrored point can fake a consensus, which is what
+fooled OpenCV's count, and the eight-point RANSAC had few of those to begin with. The pairs that remain are not fakes of
+that kind, and no count removes them all: beyond 50 m the strict count still reaches {{< var ch15.vs_strict_far50_max >}},
+while its smallest value within 4 m is {{< var ch15.vs_strict_near_min >}}. Use `verify_pair` in a detector, and do not
+expect it to replace the temporal check or a robust back end.
+
+The third number, what unrelated images give, is measured, not borrowed. On the 4229 held-out candidates more than 50 m apart, OpenCV's rescored count reaches 14 at the 99.9th
 percentile and 27 at most, slamkit's 19 at most, while every one of the 599 candidates within 4 m has 30 or more.
 Twelve sits inside this null; 30 sits above it on this data, a value read after the fact and not a check. Parallax
 is no help here: a revisit sees from almost the same place (median 0.43°), and a 1° rule rejects 14 of 60 true

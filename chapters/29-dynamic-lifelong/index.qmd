@@ -69,6 +69,14 @@ the largest consistent set can be the person's, and the camera is then tracked a
 [@carlone2026handbook, pdf p. 441]. A robust kernel only reduces the weight of large residuals; a person walking slowly
 gives small ones.
 
+One property of chapter 10's tracker matters more here than there. A map point takes the descriptor of the last keypoint
+that matched it (@sec-vo-tracking). A single wrong match to a person therefore changes what the point looks for in the next
+frame. Is that why the static method drifts here? `diag_descriptor.py` ran it with the rule and with each point keeping its first descriptor, from
+three starting frames on each sequence. The median error was lower without the rule on all four sequences. The gap was
+larger than the spread between starts on sitting_static only, where both errors are below 2 cm, and on the walking
+sequences the starts of one method differ by more than the two methods do (`ledger.md`). So the rule may cost something,
+three starts cannot show how much, and it is not what makes the static method fail. It is kept, for every method compared.
+
 Mapping is hit next. A keypoint on a person that passes tracking becomes a map point at a position the person will
 leave. In the static method's runs, {{< var ch29.map_person_static_walking_static_pct >}} % of the map points of
 walking_static and {{< var ch29.map_person_static_walking_xyz_pct >}} % of walking_xyz were created inside the

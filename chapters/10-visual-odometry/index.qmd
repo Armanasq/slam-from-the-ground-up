@@ -254,6 +254,15 @@ inliers, and gives each tracked map point the descriptor it had in this frame, s
 appearance. Check V2 compares this refinement with `scipy.optimize.least_squares` and its Huber loss on the same
 residuals: on twenty frames the poses differ by at most {{< var ch10.v2_dt >}} m and {{< var ch10.v2_dr >}}°.
 
+Keeping the newest descriptor is a simplification with a price that this chapter never pays. The map forgets how a
+point looked from its own keyframe, so a camera that comes back to that keyframe's viewpoint finds fewer matches. An
+odometry only searches the last 30 keyframes and never comes back. A system that closes loops or relocalises does, and
+@sec-sys-reloc-fail measures the loss there and replaces the rule with ORB-SLAM's representative descriptor. On KITTI 00
+without loops the two rules give {{< var ch16.k_base_newest_terr >}} % (newest) and {{< var ch16.k_base_terr >}} %
+(representative) with chapter 12's local bundle adjustment, a difference far below the 0.2 points this benchmark
+resolves, and the newest descriptor needs {{< var ch16.k_base_newest_kf >}} keyframes against
+{{< var ch16.k_base_kf >}}. Copy the rule for an odometry, not for a map you will return to.
+
 A frame with fewer than 30 inliers is lost. Stereo then keeps the predicted pose for that frame, sets the velocity to
 zero and makes the frame a keyframe, so the map restarts at the right scale. Without the velocity reset, repeated
 extrapolation from a failing tracker diverged on EuRoC when the vehicle lands on a mattress (ledger.md). A single

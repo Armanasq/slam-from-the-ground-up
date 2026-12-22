@@ -478,27 +478,39 @@ past 0.1 up to 70 %. {#tbl-robust-break}
 start. This separates what the false closures do from what a method does to the true ones. {#tbl-robust-break0}
 :::
 
-Read from the methods' own answers, the three graphs give three different rankings. On KITTI 00, PCM stays within 0.1 of its own
-answer up to 70 % with both kinds of false closure (table entries {{< var ch14.brk0_kitti_random_pcm >}} and
-{{< var ch14.brk0_kitti_group_pcm >}}),
-because KITTI's odometry noise is known exactly and a group of 20 false closures forms its own clique, smaller than
-the {{< var ch14.kitti_loops >}} true ones (@fig-robust-pcm). GNC-TLS breaks at
+Neither table ranks the methods. An entry is the first of eight ratios at which one of three draws failed, and the first
+failure among so few draws moves by several rows from one set of seeds to the next. What follows describes these
+draws. Two methods whose entries differ by a row or two are not separated by this lab, and only a gap from a few per
+cent to "holds" is large against three draws.
+
+On KITTI 00, PCM stays within 0.1 of its own answer up to 70 % with both kinds of false closure (table entries
+{{< var ch14.brk0_kitti_random_pcm >}} and {{< var ch14.brk0_kitti_group_pcm >}}). It does so under a condition no
+real front end offers: the odometry covariance in its statistic is the one that generated the noise. A group of 20
+false closures then forms its own clique, smaller than the {{< var ch14.kitti_loops >}} true ones (@fig-robust-pcm).
+If the covariance is stated $k$ times too small and odometry dominates $\Sigma_{ab}$, the statistic of every true pair
+grows by $k$: its mean goes from 6 to 24 at $k = 4$, past the gate of 16.8, and true closures stop agreeing with each
+other. Stated too large, the gate opens to false pairs. The lab does not measure either, so read PCM's rows here
+as its best case. GNC-TLS breaks at
 {{< var ch14.brk0_kitti_random_gnctls >}} random and {{< var ch14.brk0_kitti_group_gnctls >}} grouped. Geman-McClure,
 DCS and switchable constraints also "hold", but at dead reckoning: they reject all {{< var ch14.kitti_loops >}} true
 closures at 0 % already and stay {{< var ch14.z_dev_kitti_dcs >}} m from $X^\star$, so nothing the false closures do
-can move them. A method that rejects everything is never broken by outliers.
+can move them. A method that rejects everything is never broken by outliers. That is a result about $\Phi = 1$, the
+only value the lab runs: a true closure with six degrees of freedom has an expected $\chi^2$ of 6, so $\Phi = 1$ starts
+to down-weight it well below its usual size (@sec-robust-hand). It says nothing about either method with $\Phi$ set to
+the scale of calibrated closures, which is exercise 1.
 
 Intel turns this round. Its true loop closures are underconfident (mean $\chi^2$ at $X^\star$
 {{< var ch14.intel_chi2_loop >}} against 3 for a calibrated 3-dof block), so from dead reckoning the true closures
 already look good under $\Phi = 1$, and DCS holds to {{< var ch14.brk0_intel_random_dcs >}} random and
 {{< var ch14.brk0_intel_group_dcs >}} grouped, with median distance {{< var ch14.d50_intel_group_dcs >}} from $X^\star$
 at 50 % grouped. PCM breaks at {{< var ch14.brk0_intel_random_pcm >}} random and
-{{< var ch14.brk0_intel_group_pcm >}} grouped. I expect the cause is the same weak information read the other way: the file's loop covariances are
-large, so the pairwise gate is loose and false closures pass it; the lab did not test this. GNC breaks at {{< var ch14.brk0_intel_random_gnctls >}} (TLS) and
+{{< var ch14.brk0_intel_group_pcm >}} grouped, and the lab does not say why. One candidate is the same weak information
+read the other way (large loop covariances make the pairwise gate loose), and exercise 2's rescaling, run with PCM in
+place of GNC-TLS, would test it. GNC breaks at {{< var ch14.brk0_intel_random_gnctls >}} (TLS) and
 {{< var ch14.brk0_intel_random_gncgm >}} (Geman-McClure) with random closures; @sec-robust-disagree has the two
 causes the lab found.
 
-M3500 breaks everything early. With grouped closures every method but PCM ({{< var ch14.brk0_manha_group_pcm >}}) and
+On M3500 with grouped closures every method but PCM ({{< var ch14.brk0_manha_group_pcm >}}) and
 Geman-McClure ({{< var ch14.brk0_manha_group_gm >}}) leaves its own answer by {{< var ch14.brk0_manha_group_dcs >}} or
 earlier, and switchable constraints leave it at {{< var ch14.brk0_manha_random_sc >}} even with random ones, without
 accepting a single false closure (`ledger.md`, P1b). Distance is therefore a poor measure of rejection on this graph;
@@ -758,8 +770,10 @@ outlier in the backbone that PCM and every kernel here use to judge loop closure
 measurements, the Handbook's GNC, PCM and PCM followed by GNC all fail on M3500 [@carlone2026handbook, pdf pp. 112
 to 114]. The closest source read for this chapter is the Handbook's
 chapter on outliers [@carlone2026handbook, pdf pp. 91 to 116], which derives these methods side by side and shows
-them on a few graphs; this chapter runs all nine on the same three graphs with exactly known false closures, so each
-method's breaking point, its bias without outliers and its dependence on the start are measured rather than shown.
+them on a few graphs. The list is not complete: max-mixtures, which gives each closure an explicit outlier component,
+and consistency tests over clusters of closures in time are two families left out here. This chapter runs all nine on the same three graphs with exactly known false closures, so each
+method's bias without outliers and its dependence on the start are measured rather than shown, and its breaking point
+is located to within what three draws allow.
 
 ## Exercises
 

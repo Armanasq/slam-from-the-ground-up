@@ -9,6 +9,7 @@ j <= i - gap. Scan Context rows are rings (near to far), columns are sectors cou
 import numpy as np
 from scipy import sparse
 
+from . import twoview, vo
 from .features import POPCOUNT, hamming
 
 # ---------------------------------------------------------------- labels
@@ -262,6 +263,28 @@ def shift_to_yaw(n, ns=60):
     (-pi, pi]). tests/test_place.py checks the sign on a scan rotated by a known angle."""
     y = -2 * np.pi * n / ns
     return (y + np.pi) % (2 * np.pi) - np.pi
+
+
+# ---------------------------------------------------------------- geometric verification of an image pair
+
+
+def verify_pair(u1, d1, u2, d2, K, rng=None, ratio=0.8, thr=1.0, max_iter=2000):
+    """Geometric verification of a loop candidate from pixels (N, 2) and ORB descriptors (N, 32) of two images: the
+    number of independent matches that one relative pose explains, and the number of matches. # eq-place-verify
+    Ratio-test matches in which each keypoint of image 2 is used once (vo.match: the closest wins), chapter 09's
+    RANSAC on E with both epipolar distances <= thr px, and of its inliers those that triangulate in front of both
+    cameras. A bare inlier count fails on both points (chapter 15, V1r): a corner detected three times votes three
+    times, and E does not change when a point is mirrored through the camera centre."""
+    a, b = vo.match(d1, d2, None, max_dist=256, ratio=ratio)
+    if len(a) < 8:
+        return 0, len(a)
+    c, f = K[:2, 2], np.diag(K)[:2]
+    x1, x2 = (u1[a] - c) / f, (u2[b] - c) / f
+    try:
+        E, inl, _ = twoview.ransac_essential(x1, x2, K, thr=thr, max_iter=max_iter, rng=rng)
+    except ValueError:                                           # no consensus of eight
+        return 0, len(a)
+    return int(twoview.relative_pose(E, x1[inl], x2[inl])[1].sum()), len(a)
 
 
 # ---------------------------------------------------------------- sessions

@@ -229,7 +229,13 @@ def loop_stage(t, Tw, gt, cfg, sig_odo, gap_s=5.0, radius=0.5, max_loops=6):
     """Pose graph over the keyframes: odometry factors from consecutive estimated poses (sigma sig_odo: rad, m),
     loop factors where the ground-truth positions come within `radius` m more than gap_s apart (measured from ground
     truth with SIG_LOOP noise: a place recognition that is right), plus one false loop if the fault says so.
-    Returns the loop factors with their chi^2 after the solve."""
+    Returns the loop factors with, for each:
+      chi2       e^T (S_odo + S_loop)^-1 e of the disagreement e = Log(Z^-1 T_i^-1 T_j) between loop and odometry
+                 before the solve, S_odo the odometry's covariance propagated from i to j (lie.propagate_cov): chi^2
+                 with 6 dof when both noises are the stated ones # eq-atlas-loopgate
+      chi2_post  the loop factor's own residual after the solve, whitened by S_loop alone; never above chi2 for a
+                 single loop, and not chi^2 with 6 dof. It was the gate until 2026-12-22 (chapter 34, ledger)
+      cost       the solved graph's sum of squares; for a single loop, chi2 to first order"""
     rng = np.random.default_rng(2000 + cfg["seed"])
     Tg = np.array([_gt_at(gt, tt) for tt in t])
     n = len(t)
@@ -252,11 +258,17 @@ def loop_stage(t, Tw, gt, cfg, sig_odo, gap_s=5.0, radius=0.5, max_loops=6):
     fac += [(i, j, Z, L_loop) for i, j, Z, _ in loops]
     if not loops:
         return []
+    Q, S_loop = (np.linalg.inv(L.T @ L) for L in (L_odo, L_loop))
+    dT = [Z for _, _, Z, _ in fac[:n - 1]]
+    chi2 = []
+    for i, j, Z, _ in loops:                                   # i < j; e and both covariances live at pose j
+        e = lie.SE3.log(inv_T(Z) @ inv_T(Tw[i]) @ Tw[j])
+        chi2.append(float(e @ np.linalg.solve(lie.propagate_cov(dT[i:j], Q) + S_loop, e)))
     pg = graph.PoseGraph(lie.SE3, n, fac, fixed=[0])
     X, _ = opt.solve(pg, Tw.copy(), max_iter=30)
-    r = pg.residual(X)[n - 1:]
-    return [{"i": i, "j": j, "chi2": float(rr @ rr), "dof": 6, "false": fl}
-            for (i, j, _, fl), rr in zip(loops, r)]
+    r = pg.residual(X)
+    return [{"i": i, "j": j, "chi2": c, "chi2_post": float(rr @ rr), "cost": float(np.sum(r**2)), "dof": 6, "false": fl}
+            for (i, j, _, fl), c, rr in zip(loops, chi2, r[n - 1:])]
 
 
 # ---------------------------------------------------------------- one run
@@ -364,7 +376,7 @@ def offset_estimate(rot_a, rot_B, w_cam, skip=20):
 
 
 def loop_test(chi2_values, dof=6, p=0.99):
-    """True for each loop factor whose chi^2 after the solve exceeds the chi^2 bound (dof, p)."""
+    """True for each loop factor whose chi^2 (loop_stage's innovation test) exceeds the chi^2 bound (dof, p)."""
     return np.asarray(chi2_values, float) > _chi2.ppf(p, dof)
 
 

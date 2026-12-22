@@ -50,7 +50,7 @@
   {
    "name": "P5 a false loop of 0.3 m or more exceeds the chi^2 bound, true loops do not",
    "pass": false,
-   "detail": "false loops above the bound: 0.1 m 3/6, 0.3 m 5/6, 1.0 m 6/6; true loops above it 20.0 % of 20"
+   "detail": "false loops above the bound: 0.1 m 5/6, 0.3 m 6/6, 1.0 m 6/6; true loops above it 20.0 % of 20"
   },
   {
    "name": "P6 a 0.4 m/s^2 bias step moves the bias estimate by half of it in 3 s",
@@ -75,12 +75,12 @@
   {
    "name": "A1 every fault answerable on its ladder",
    "pass": false,
-   "detail": "time_offset 6/6/6 of 6; intrinsics 1/2/4 of 6; bias_step 0/0/0 of 6; dynamic 1/4/6 of 6; texture 6/6/6 of 6; dropped 6/6/6 of 6; false_loop 3/5/6 of 6"
+   "detail": "time_offset 6/6/6 of 6; intrinsics 1/2/4 of 6; bias_step 0/0/0 of 6; dynamic 1/4/6 of 6; texture 6/6/6 of 6; dropped 6/6/6 of 6; false_loop 5/6/6 of 6"
   },
   {
    "name": "B1 blind diagnosis on held-out runs at least 50 %",
    "pass": false,
-   "detail": "21 of 48 (44 %)"
+   "detail": "20 of 48 (42 %)"
   },
   {
    "name": "P9r (registered after the owner's ruling of 2026-12-20) the k1 residual follows the along-track variation",
@@ -117,8 +117,8 @@
   "r2_warnings": "none",
   "full_offset_ms": "-0.12",
   "full_offset10_ms": "4.92",
-  "ms_median": "72",
-  "ms_p95": "82",
+  "ms_median": "632",
+  "ms_p95": "1294",
   "odo_sig_mrad": "1.42",
   "odo_sig_mm": "1.33",
   "thresholds": {
@@ -142,10 +142,18 @@
   "p2_clean_range_ms": "-0.19 to 0.04",
   "p5_true_n": 20,
   "p5_true_pct": "20.0",
-  "p5_true_median": "3.30",
-  "p5_false_0.1_median": "15.7",
-  "p5_false_0.3_median": "119.1",
-  "p5_false_1.0_median": "1309.3",
+  "p5_true_median": "3.82",
+  "p5_post_true_pct": "20.0",
+  "p5_post_true_median": "3.30",
+  "p5_post_false_0p1_n": 3,
+  "p5_false_0p1_n": 5,
+  "p5_post_false_0p3_n": 5,
+  "p5_false_0p3_n": 6,
+  "p5_post_false_1p0_n": 6,
+  "p5_false_1p0_n": 6,
+  "p5_false_0.1_median": "22.4",
+  "p5_false_0.3_median": "161.4",
+  "p5_false_1.0_median": "1720.9",
   "p7_rise": "0.687",
   "p8_ratios": "1.95, 2.60, 1.97",
   "p9_ratios": "1.25, 1.33, 1.18",
@@ -181,8 +189,8 @@
     6
    ],
    "false_loop": [
-    3,
     5,
+    6,
     6
    ]
   },
@@ -193,7 +201,7 @@
    "dynamic": 2,
    "texture": 0,
    "dropped": 0,
-   "false_loop": 1
+   "false_loop": 0
   },
   "m_time_offset": "0.005",
   "ans_time_offset": "yes",
@@ -207,21 +215,21 @@
   "ans_texture": "yes",
   "m_dropped": "0.3",
   "ans_dropped": "yes",
-  "m_false_loop": "0.3",
+  "m_false_loop": "0.1",
   "ans_false_loop": "yes",
-  "b1_acc_pct": "44",
-  "b1_correct": 21,
+  "b1_acc_pct": "42",
+  "b1_correct": 20,
   "b1_n": 48,
   "confusion": [
    [
     2,
     0,
-    4,
+    3,
     0,
     0,
     0,
     0,
-    0
+    1
    ],
    [
     0,
@@ -284,14 +292,14 @@
     0
    ],
    [
+    1,
     0,
     0,
     0,
     0,
     0,
     0,
-    0,
-    6
+    5
    ]
   ],
   "test_warnings": "none",
@@ -302,7 +310,7 @@
   "b1_dynamic": 1,
   "b1_texture": 6,
   "b1_dropped": 6,
-  "b1_false_loop": 6,
+  "b1_false_loop": 5,
   "confusion_train": [
    [
     4,
@@ -397,30 +405,30 @@
   "ate_clean_train_mm": "24.1",
   "ate_clean_train_range_mm": "18.8 to 42.8",
   "myst_fault": "false_loop",
-  "myst_mag": 0.3274,
+  "myst_mag": 0.1091,
   "myst_pred": "false_loop",
   "myst_gap": "1",
   "myst_tracks_min": "0.479",
-  "myst_loop_max": "5.01",
+  "myst_loop_max": "1.32",
   "myst_outlier_max": "0.117",
   "myst_ba_step": "0.083",
   "myst_offset_ms": "-0.00469",
   "myst_radial": "0.206",
   "myst_imu_chi2": "1.9",
   "myst_res_px": "0.19",
-  "myst_ms_p95": "332",
+  "myst_ms_p95": "1.66e+03",
   "myst_offset_dev": "0.119",
   "myst_radial_dev": "0.695",
   "myst_ate_mm": "38.3",
-  "b1_clean_as_false_loop": 0,
+  "b1_clean_as_false_loop": 1,
   "b1_time_offset_as_false_loop": 6,
   "b1_intrinsics_as_false_loop": 5,
   "b1_bias_step_as_false_loop": 5,
   "b1_dynamic_as_false_loop": 5,
   "b1_texture_as_false_loop": 0,
   "b1_dropped_as_false_loop": 0,
-  "b1_false_loop_as_false_loop": 6,
-  "b1_clean_as_intrinsics": 4,
+  "b1_false_loop_as_false_loop": 5,
+  "b1_clean_as_intrinsics": 3,
   "b1_time_offset_trueloop_over": 6,
   "b1_intrinsics_trueloop_over": 5,
   "b1_bias_step_trueloop_over": 5,
@@ -439,8 +447,8 @@
   "ans_dynamic_n": "1/4/6",
   "ans_texture_n": "6/6/6",
   "ans_dropped_n": "6/6/6",
-  "ans_false_loop_n": "3/5/6",
-  "myst_ms_med": "211",
+  "ans_false_loop_n": "5/6/6",
+  "myst_ms_med": "887",
   "ho_warnings": "none",
   "p9r_b": "0.39",
   "p9r_band": "0.140",
@@ -487,6 +495,6 @@
   "ex_loop1_verdict": "false loop",
   "ex_loop2_verdict": "none",
   "ex_loop3_verdict": "false loop",
-  "minutes": "5.5"
+  "minutes": "4.4"
  }
 }

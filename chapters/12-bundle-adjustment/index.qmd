@@ -546,7 +546,9 @@ with a Huber kernel of width 2 (the width of chapter 10's pose refinement). Obse
 the 95 % chi-square bound ($\sqrt{5.991}$ for 2 rows, $\sqrt{7.815}$ for 3) are then marked as outliers and left out
 of later windows. A tracked frame's pose is stored relative to its keyframe, and the trajectory is assembled at the end
 from the adjusted keyframes, as ORB-SLAM3 writes its frame trajectory [@orbslam3code, src/System.cc:702--703]. With a window of 0 nothing is adjusted, and the
-run reproduces chapter 10 exactly: {{< var ch12.kb_w0_kf >}} keyframes and {{< var ch12.kb_w0_terr >}} % (KB0).
+run reproduces chapter 10 exactly: {{< var ch12.kb_w0_kf >}} keyframes and {{< var ch12.kb_w0_terr >}} % (KB0). That
+includes chapter 10's rule that a tracked point takes its newest descriptor, which serves an odometry and fails a map
+that is revisited (@sec-vo-tracking says why); chapter 16 changes it there.
 
 The question and its answer were fixed in `validate.py` before the first run. Chapter 10's odometry has a held-out
 translation error of {{< var ch12.kb_w0_held >}} % against ORB-SLAM3's {{< var ch12.orb_held >}} % with loop closure

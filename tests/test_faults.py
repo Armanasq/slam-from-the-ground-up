@@ -91,3 +91,29 @@ def test_diagnose_follows_the_rule_order():
     assert faults.diagnose({**sig, "offset_ms": 9.0}, model) == "time_offset"
     assert faults.diagnose({**sig, "offset_ms": 9.0, "gap": 7.0}, model) == "dropped"
     assert faults.diagnose({**sig, "loop_max": 1.5}, model) == "false_loop"
+
+
+def test_loop_chi2_has_six_degrees_of_freedom_when_the_noise_is_the_stated_one():
+    """One true loop per run, odometry noise drawn from the model the gate assumes: the statistic must be chi^2 with 6
+    dof (mean 6, 1 % above the 99 % bound), and to first order the cost of the solved graph, which for a single loop is
+    the innovation's Mahalanobis distance. The residual after the solve, whitened by the loop alone, is far below."""
+    from slamkit import lie
+    n, sig = 60, (2e-3, 5e-3)
+    t = 0.2 * np.arange(n)                                                 # two laps of 6 s, so laps meet after > 5 s
+    a = 2 * np.pi * t / 6.0
+    Tg = np.tile(np.eye(4), (n, 1, 1))
+    Tg[:, :3, :3] = [lie.exp_so3([0, 0, x]) for x in a]
+    Tg[:, :3, 3] = np.c_[2 * np.cos(a), 2 * np.sin(a), 0.05 * a]
+    rng, x, post = np.random.default_rng(1), [], []
+    for s in range(100):
+        d = rng.normal(size=(n - 1, 6)) * np.r_[np.full(3, sig[1]), np.full(3, sig[0])]
+        Tw = [Tg[0]]
+        for k in range(n - 1):
+            Tw.append(Tw[-1] @ lie.inv_T(Tg[k]) @ Tg[k + 1] @ lie.exp_se3(d[k]))
+        l, = faults.loop_stage(t, np.array(Tw), (t, Tg), {"fault": "clean", "seed": s}, sig, max_loops=1)
+        x.append(l["chi2"]); post.append(l["chi2_post"])
+        assert np.isclose(l["chi2"], l["cost"], rtol=0.05, atol=0.05)
+    se = np.sqrt(12 / len(x))
+    assert abs(np.mean(x) - 6) < 4 * se, np.mean(x)
+    assert np.sum(faults.loop_test(x)) <= 5                                  # binomial(100, 0.01): P(> 5) = 5e-4
+    assert np.mean(post) < 0.7 * np.mean(x)
