@@ -106,7 +106,8 @@ $$ {#eq-lk-fa}
 
 and the update $\mathbf{p} \leftarrow \mathbf{p} + \Delta\mathbf{p}$. This is the original Lucas-Kanade algorithm
 [@baker2004lk, p. 5]. Its cost is in the Jacobian: $\nabla I$ is sampled at new pixels every iteration, so
-$\mathbf{J}_I$ and $H_I$ are rebuilt every iteration.
+$\mathbf{J}_I$ and $H_I$ are rebuilt every iteration. Lucas and Kanade introduced it in 1981 for stereo matching
+[@lucas1981iterative, pdf p. 3].
 
 ### Inverse compositional
 
@@ -198,8 +199,9 @@ also compares one composition from a fixed $(\mathbf{p}, \Delta\mathbf{p})$.
 
 ### What the two forms share, measured
 
-Baker and Matthews prove that the two algorithms take the same step to first order in $\Delta\mathbf{p}$
-[@baker2004lk, sec. 3.2.5, pp. 14 to 15]. Taken one step further, the difference between the two steps is of second order,
+Baker and Matthews prove that the two algorithms take the same step to first order in $\Delta\mathbf{p}$, in two
+stages: the additive form equals a forwards-compositional one [@baker2004lk, sec. 3.1.5, p. 10], and that equals the
+inverse one [@baker2004lk, sec. 3.2.5, p. 15]. Taken one step further, the difference between the two steps is of second order,
 so the ratio $|\Delta\mathbf{p}_{FA} - \Delta\mathbf{p}_{IC}| / |\Delta\mathbf{p}_{FA}|$ should shrink in
 proportion to the distance from the solution: halve the distance and the ratio halves. The lab starts both
 algorithms at the known warp moved by 0.25 to 4 px in eight directions, on {{< var ch11.n_templates >}} templates
@@ -234,7 +236,9 @@ work that the inverse form saves more than the work both forms share.
 ## Pyramids and the basin of convergence {#sec-direct-pyramid}
 
 The photometric error of an image has a narrow bowl around the right answer and many small bowls elsewhere
-[@gao2021slam, p. 211], and Gauss-Newton descends whichever bowl its start lies in. The figure below shows it for one
+[@gao2021slam, p. 211], and Gauss-Newton descends whichever bowl its start lies in. Lucas and Kanade worked out the
+width for a pure sinusoid: the start may be off by up to half a wavelength, which is their reason for smoothing the
+images and working from coarse to fine [@lucas1981iterative, pdf p. 3]. The figure below shows it for one
 KITTI template: the square root of the mean squared photometric error for every translation of the template within
 ±32 px, with the rest of the warp held at zero. At level 0 the bowl around the true shift (the cross) is about as
 wide as the image's texture; at level 3, where each pixel averages 8 × 8 pixels of the original, the bowl is wider,
@@ -312,7 +316,9 @@ grey square is the true warp and the orange one the estimate.
 
 ## Direct alignment on SE(3) {#sec-direct-se3}
 
-Replace the affine warp by the motion of a camera. A pixel $\mathbf{u}$ of the reference image $I_1$ with depth $z$
+Replace the affine warp by the motion of a camera. Steinbrücker, Sturm and Cremers posed visual odometry this way, as the
+rigid motion that makes one RGB-D image match the next [@steinbrucker2011rgbd, pdf p. 1], and Kerl and others added a
+robust error function [@kerl2013robust, pdf p. 1]. A pixel $\mathbf{u}$ of the reference image $I_1$ with depth $z$
 back-projects to the point $\mathbf{X} = z\,K^{-1}[\mathbf{u}^\top\;1]^\top$ in camera 1. The pose $T = T_{21}$ moves
 it into camera 2 and $\pi$ projects it (@eq-pinhole). The photometric error over the selected pixels is
 
@@ -326,7 +332,8 @@ where $\mathcal{N}$ is DSO's pattern of eight pixels around each selected pixel,
 in chapter 10, and $(a, b)$ is the brightness model of @sec-direct-brightness. The pixels are chosen as DSO does:
 the image is split into 32 × 32 blocks, each block's median gradient magnitude plus 7 grey levels per pixel is its
 threshold, and in each 16 × 16 cell the strongest pixel above the threshold is kept [@engel2018dso, p. 9]. DSO
-adapts the cell size to reach a target count; the course keeps it fixed, which gives a median of
+adapts the cell size to reach a target count, and weights each residual down where the gradient is strong
+[@engel2018dso, p. 5]; the course keeps the size fixed and leaves the weight out, which gives a median of
 {{< var ch11.n_pts_med >}} points per KITTI frame. Depth comes from stereo with the semi-global matcher of chapter 07
 (@sec-cameras).
 
@@ -372,11 +379,13 @@ def pose_rows(g, X):
             J_ic = pose_rows(np.einsum("ni,nij->nj", gr, project_jacobian(X, KL)), X)   # eq-direct-jac-ic
 ```
 
-On SE(3) the inverse form is an approximation that the 2D case does not need. The reference image is sampled at
-$\pi(\mathrm{Exp}(\boldsymbol{\xi})\mathbf{X})$ with the depth held fixed, so a motion of a point along its own ray
-leaves the reference sample unchanged: the forward-motion part of each point's row is seen only through the other
-points. The two forms reach the same pose, and the lab measures how closely. On 20 consecutive KITTI pairs the
-inverse and forwards forms differ by a median of {{< var ch11.s4_mm >}} mm and {{< var ch11.s4_deg >}}°, a small
+On SE(3) the inverse form is an approximation that the 2D case does not need. Moving a point along its own ray in camera
+1 leaves its reference pixel where it was, so @eq-direct-jac-ic gives that motion a zero derivative. In camera 2, which
+stands at another place, the same motion slides the projection along the epipolar line, by a fraction of about the
+baseline over the depth of a full sideways motion, and @eq-direct-jac-fc sees it. The two Jacobians therefore differ even
+at the right pose. That changes the path of the iteration, and moves its end only as far as the residuals left at the
+minimum are not zero. Here the two forms reach nearly the same pose, and the lab measures how closely. On 20
+consecutive KITTI pairs the inverse and forwards forms differ by a median of {{< var ch11.s4_mm >}} mm and {{< var ch11.s4_deg >}}°, a small
 fraction of the ground truth's own per-step error, and one iteration costs {{< var ch11.s4_ms_ic >}} ms against
 {{< var ch11.s4_ms_fc >}} ms. Their median distances from the ground truth are {{< var ch11.s4_ic_gt_mm >}} and
 {{< var ch11.s4_fc_gt_mm >}} mm.
@@ -422,7 +431,7 @@ between them.
 
 The residual in @eq-direct-cost predicts the grey level the second image should show as an affine function of the
 first, $e^a I_1 + b$. DSO puts such a transfer function on every frame and writes the gain as an exponential, which
-keeps it positive and keeps a multiplicative drift from growing exponentially [@engel2018dso, p. 5]. Two frames need
+keeps it positive and avoids numerical trouble when the gain drifts by a factor per frame [@engel2018dso, p. 5]. Two frames need
 only the relative pair $(a, b)$. Their derivatives join the pose's six columns:
 
 $$
@@ -467,8 +476,9 @@ pairs without one it makes no difference. The median rotation error on the expos
 {{< var ch11.e_med_on_deg >}}° with the model, {{< var ch11.e_med_off_deg >}}° without and
 {{< var ch11.e_med_feat_deg >}}° for features (@fig-direct-brightness, middle). The model is not free of risk: DSO
 notes that the least-squares gain is biased when both images are noisy, so it drifts when left unconstrained, and
-that this may bias the poses when the scene has only few, weak intensity variations [@engel2018dso, p. 5]. That is
-why DSO adds a prior pulling the affine parameters to zero when the exposure times are known [@engel2018dso, p. 5].
+that this may bias the poses when the scene has only few, weak intensity variations [@engel2018dso, p. 5]. DSO adds a
+prior pulling the affine parameters to zero when the exposure times are known, and none when they are not
+[@engel2018dso, p. 5]. The course does not use exposure times, so it is in the second case.
 
 ![Left: rotation change of the KITTI alignment when the second image's gain is changed (bias fixed at 15), with the
 brightness model and without it; median of 20 pairs. Middle: rotation error of EuRoC V2_02 frame pairs against the
@@ -554,8 +564,15 @@ difference of one pair, which 20 pairs cannot resolve (X2, retired). On 200 othe
 the same degraded image, features were right on {{< var ch11.x2r_feat >}} % and the direct alignment on
 {{< var ch11.x2r_dir >}} %: {{< var ch11.x2r_b >}} pairs only features got right against {{< var ch11.x2r_c >}} only
 the direct alignment got right, and an exact McNemar test gives p = {{< var ch11.x2r_p >}} (X2r). Starting the pyramid
-two levels lower makes it worse, {{< var ch11.x2br_dir >}} % (X2br). Gao's prediction does not hold for this
-implementation at this contrast.
+two levels lower makes it worse, {{< var ch11.x2br_dir >}} % (X2br). The prediction was read from Gao's remark that a
+direct method still works where no corners can be extracted [@gao2021slam, p. 211]; that remark is about scenes with
+edges and no corners, not about contrast, so this result does not contradict it.
+
+Nor does the loss belong to contrast alone. The alignment starts here from no motion and $(a, b) = (0, 0)$, while the
+features need no start. A later test on the same 200 pairs and on 200 fresh ones gave the alignment the start it has in an
+odometry, the motion of the previous frame pair, and the difference disappeared; starting $(a, b)$ from the ratio of the
+two images' standard deviations recovered part of it (`ledger.md`, 2026-12-22, exploratory). X2r measures a direct
+alignment without a prediction.
 
 ![Success rate of the direct alignment and of chapter 10's feature pipeline on 20 KITTI pairs: against the frame gap
 (left; direct with and without a pyramid), the blur of the tracked image (middle) and its contrast with 2 grey levels
@@ -563,7 +580,8 @@ of noise (right). Line styles separate the methods.](figures/wins-losses.png){#f
 
 Exposure changes are the fourth case, measured on EuRoC in @tbl-direct-euroc: without its brightness model the direct
 method loses to features, and with it the two are level. Rolling shutter, the fifth case DSO names
-[@engel2018dso, p. 14], is not measured here, because both KITTI and EuRoC use global-shutter cameras.
+[@engel2018dso, p. 14], is not measured here, because the cameras of KITTI [@geiger2013vision, pdf p. 1] and EuRoC
+[@qin2018vinsmono, pdf p. 11] have global shutters.
 
 ## Semi-direct: SVO {#sec-direct-svo}
 
@@ -732,7 +750,8 @@ L2 failed first because the harness ran ECC with its default prefilter, which sm
 differently from the image; with the prefilter off it passes on its unchanged threshold. L3 was a failure of the
 instrument, whose known answer was less clean than the check assumed; X2 was a prediction that one pair in 20
 decided. Their replacements answer both: the step difference grows with the offset as the derivation says (L3r), and
-on 200 pairs the direct alignment loses at low contrast (X2r, X2br, open). @sec-direct-disagree gives the test behind each.
+on 200 pairs the direct alignment, started from no motion, loses at low contrast (X2r, X2br, open).
+@sec-direct-disagree gives the test behind each.
 
 ### Your turn: `exercise.py`
 

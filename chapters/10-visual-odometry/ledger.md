@@ -2,6 +2,41 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-22 EuRoC: most of the gap to ORB-SLAM3 is the calibration, not the missing bundle adjustment
+
+- Claim tested: "the gap [on both datasets] is the part of a visual SLAM front end the course has not built yet".
+- Cause suspected: `stereo_row_offset` shifts the rows by a constant, but a pitch delta between the cameras also changes
+  the disparity by f x y delta, with opposite signs in neighbouring corners.
+- Test (scratch, no library change): 8823 SIFT matches from 20 frames of V2_01 (150 to 2050, every 100th), rows only, no
+  ground truth. Fit dv/f = -(1 + y^2) wx + x y wy + x wz: 0.215 deg pitch, 0.024 deg roll. Rectifying again with that
+  rotation moves the median row difference from -1.73 to +0.04 px (robust spread 0.33 px).
+- `stereo_vo` with the lab's settings (n = 1200), same code, ATE after SE(3): published calibration 0.118 m (the value
+  `results.json` holds, so the harness is the lab's), corrected 0.0675 m; before the landing 0.0778 and 0.0683 m. The best
+  scale to the ground truth goes from 1.019 to 1.009. ORB-SLAM3's median is 0.053 m on the published calibration.
+- So 0.050 of the 0.065 m gap goes with the rotation. One sequence, one deterministic run each; V2_02 and V2_03 not run.
+- Text corrected. `euroc_rectify` and the results are unchanged; the library fix is for the owner to decide, since chapters
+  11, 12, 16 and 20 use the same function.
+
+## 2026-12-22 self-found errors in the text (chapter review, fixed)
+
+- "The baseline-to-depth ratio approximates the parallax angle": only for sideways motion. The angle is (b/z) sin alpha.
+  Test: stereo points of 34 KITTI 00 frames (1000 to 4300) with the true direction of motion and b / median z = 0.02 have
+  a median parallax of 0.30 deg; 10 % reach 1 deg.
+- "The keyframe rule fires as soon as the parallax is barely enough, so most new points lie near the gate": false on KITTI
+  00. One frame of motion already gives b / median z >= 0.02 on 97 % of those frames. In `mono_vo` on frames 1000 to 1399
+  and 2000 to 2399 the ratio at a keyframe is 0.08 to 0.11 in the median, 0.045 or more in nine of ten, and the inlier
+  ratio decides. With the 1 deg gate 15 and 20 % of the new points have a true parallax within 0.23 deg of the gate.
+- The mechanism itself, tested for the first time (depth of each new point over its stereo depth, in units of the
+  estimated baseline; 4808 to 14649 points per run): 1 deg gate, median 0.973 and 0.971, with 0.84 and 0.90 for true
+  parallax 0.5 to 1 deg and 0.98 and 0.94 for 1 to 1.5 deg; 0.25 deg gate, 1.009 and 0.996. One keyframe per 1.44 and
+  1.94 m then predicts -1.9 and -1.5 per 100 m of log scale for the 1 deg gate. Measured on those runs: -5.0, and -3.1 and
+  -1.5. The direction and the order hold, the value does not, so another cause adds to it (open).
+- "The lower gate has the weaker bias" was implied; at theta = g the 0.25 deg gate is the stronger one (0.77 against 0.93
+  for 1 px), and it wins only because few of the points lie that low.
+- "Within one row (a mask)": the mask is two rows, the one-row limit applies after the Lucas-Kanade refinement.
+- The V2 row offset was put down to the dataset's calibration in general; V1_01, V1_03 and MH_01 align with the same file.
+- ORB-SLAM's reason for refusing a keyframe below 50 points is good tracking (paper, p. 8), not its bundle adjustment.
+
 ## 2026-12-20 owner's ruling: V3 is a finding about the devkit
 
 - Ruling (decisions.json): V3 records a true fact about the KITTI devkit, not a fault of the course's metric: the

@@ -2,6 +2,40 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-22 X2r's loss is mostly the start, not the contrast (exploratory; X2r and X2br stay open and unchanged)
+
+- Question: X2r starts the direct alignment at the identity pose with (a, b) = (0, 0), while the features need no start.
+- Harness check first: X2r's 200 pairs and noise seeds give X2r's own numbers, direct 92.5 %, features 96.5 %,
+  discordant 10 against 2, p = 0.019.
+- Variants, on X2r's pairs and on 200 fresh pairs (frames 1305 to 3295, every 10th); discordant = features only / direct
+  only:
+
+  | start | X2r's pairs | fresh pairs |
+  |:--|:--|:--|
+  | features | 96.5 % | 95.5 % |
+  | identity, (0, 0), as in X2r | 92.5 % (10/2, p 0.019) | 92.0 % (7/0, p 0.008) |
+  | identity, (a, b) from the images' std and mean at level 2 | 94.0 % (7/2, p 0.09) | 93.5 % (4/0, p 0.06) |
+  | true motion of the previous pair, (0, 0) | 97.5 % (0/2) | 94.0 % (3/0, p 0.13) |
+  | previous motion and (a, b) from the images | 97.5 % (0/2) | 95.0 % (1/0, p 0.5) |
+  | identity, full contrast | 96.0 % | 94.0 % |
+
+- Reading: with the start that `direct_vo` always has, no difference is left that 200 pairs resolve. Limits: the previous
+  motion comes from the ground truth, not from an estimate; not pre-registered; several variants were looked at.
+- Text corrected: the loss is reported as that of an alignment without a prediction.
+
+## 2026-12-22 self-found errors in the text (chapter review, fixed)
+
+- "Gao's prediction does not hold": Gao (pdf p. 211) says the direct method works on images with edges and no corners. He
+  says nothing about contrast. The prediction was the course's own.
+- The inverse form on SE(3): "the forward-motion part of each point's row is seen only through the other points" is wrong. Only
+  motion along the point's own ray has a zero row; a forward motion does not, except on the optical axis. The difference from
+  the forwards form is the epipolar shift that motion causes in camera 2, about b / Z of a sideways motion.
+- "Baker and Matthews prove that the two algorithms ...": section 3.2.5 links the inverse form to the forwards-compositional
+  one; the link to the additive form is section 3.1.5 (p. 10). Both are now cited.
+- "That is why DSO adds a prior": DSO does not give that reason, and sets the prior to zero when no photometric calibration is
+  available. DSO's exponential gain avoids numerical trouble; it does not stop a drift from growing.
+- DSO's gradient-dependent residual weight, left out by the course, was not mentioned.
+
 ## 2026-12-20 owner's ruling: L3, X2, X2b retired and replaced by L3r, X2r, X2br (L3r pass; X2r, X2br fail, open)
 
 - Ruling (Arman, 2026-12-20): L3 retired (the 0.1 bound assumed the second image is the template exactly resampled;

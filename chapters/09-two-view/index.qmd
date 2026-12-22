@@ -66,7 +66,8 @@ homogeneous forms $\tilde x_i = (x_i, 1)$. In the frame of camera 1, three vecto
 - the ray to the point from camera 2, along $R\,\tilde x_2$ (camera 2's ray rotated into camera 1)
 - the baseline from camera 1 to camera 2, $t$
 
-The two rays meet at the point and both cameras sit on the baseline, so the three vectors lie in one plane, the
+The constraint, and the linear solution from eight matches that @sec-eight-point refines, are due to Longuet-Higgins
+[@longuethiggins1981computer, pdf p. 1]. The two rays meet at the point and both cameras sit on the baseline, so the three vectors lie in one plane, the
 epipolar plane. Three vectors are coplanar exactly when their triple product is zero:
 
 $$
@@ -189,7 +190,8 @@ def eight_point(x1, x2, normalise=True, essential=False):
 ### A bound on the condition number, worked for these images
 
 Hartley argues about the ratio $\kappa = d_1/d_8$ of the largest to the eighth singular value of $A^\top A$ (the ninth
-is near zero by construction). A lower bound follows from two facts. The largest eigenvalue of a symmetric matrix is at
+is near zero by construction), and bounds it from below for a $200 \times 200$ image [@hartley1997defense, pdf p. 4].
+The same argument, written for any image size, uses two facts. The largest eigenvalue of a symmetric matrix is at
 least its largest diagonal entry. And by Cauchy's interlacing theorem the second-smallest eigenvalue of $A^\top A$ is at
 most the larger eigenvalue of any 2 × 2 principal block, which is at most the block's trace. The block of the last two
 columns of @eq-eight-row holds $\sum v_2^2$, $\sum v_2$ and $N$, so
@@ -306,8 +308,16 @@ eight-point sample costs eight times the five-point one.](figures/ransac.png){#f
 Inside the lab the inlier ratio falls with the baseline, and the adaptive count follows it: the course's RANSAC
 (eight-match samples, $p = 0.999$) draws a median of {{< var ch09.k_kitti_1 >}} samples at KITTI gap 1
 ({{< var ch09.inl_kitti_1 >}} % inliers) and {{< var ch09.k_kitti_16 >}} at gap 16 ({{< var ch09.inl_kitti_16 >}} %).
-The course's inlier test is the larger of the two point-to-line distances within 1 px. OpenCV thresholds a Sampson-type
-distance instead, which on the same match is smaller by up to about $\sqrt 2$, so at the same nominal threshold
+The course's inlier test is the larger of the two point-to-line distances within 1 px. OpenCV thresholds the Sampson
+distance instead, the first-order distance of the match $(u_1, u_2)$ from satisfying the constraint,
+
+$$
+d_S = \frac{|\tilde u_1^\top F \tilde u_2|}{\sqrt{a^2 + b^2}}, \qquad a = \|(F \tilde u_2)_{1:2}\|,\quad
+b = \|(F^\top \tilde u_1)_{1:2}\| .
+$$ {#eq-sampson}
+
+The course's distance is the same numerator over $\min(a, b)$, so it is larger by $\sqrt{a^2 + b^2}/\min(a, b)$, at least
+$\sqrt 2$ on every match and more when $a$ and $b$ differ. At the same nominal threshold
 OpenCV keeps more matches, and on some wide EuRoC pairs far more (ledger.md, smoke run 2).
 
 ## From E to a pose: four solutions and the cheirality test {#sec-decompose}
@@ -338,7 +348,7 @@ The projection @eq-e-project looks harmless, and in most pairs it is. On KITTI's
 eight-point refit to several hundred inliers left them about a tenth of a pixel from their epipolar lines as a rank-2
 matrix. Setting its two singular values equal, which changed them by less than half a percent, moved the same matches
 beyond the 1 px threshold, and the "refined" model kept fewer than ten of the inliers its sample had found (ledger.md,
-full run 2). Why so small a change costs so much on this geometry is not yet explained. The library now keeps the refit
+full run 2); @sec-two-view-disagree derives why. The library now keeps the refit
 only when it keeps at least as many inliers as the best sample, and a regression test holds it to that.
 
 A call site with real arguments: the exercise's pair, KITTI 00 frames 1000 and 1002, through the course's RANSAC, the
@@ -386,7 +396,9 @@ $$
 x_2 P_2^{3\top} - P_2^{1\top}\\ y_2 P_2^{3\top} - P_2^{2\top}\end{pmatrix} \tilde X = 0 ,
 $$ {#eq-tri-linear}
 
-solved by the null vector, as for $F$. The midpoint method instead finds the closest points of the two rays,
+solved by the null vector, as for $F$. What it minimises has no geometric meaning; the estimate that is optimal under
+Gaussian pixel noise moves both pixels as little as possible until their rays meet, which takes the roots of a polynomial of degree six
+[@hartleysturm1997triangulation, pdf pp. 3--4, 9]. The midpoint method instead finds the closest points of the two rays,
 $s_1 \tilde x_1$ and $t + s_2 R \tilde x_2$, and returns the point half way between them:
 
 $$
@@ -721,9 +733,25 @@ On three KITTI stereo pairs the best RANSAC sample had hundreds of inliers and t
 fewer than ten. The refit as a rank-2 matrix left those matches about a tenth of a pixel from their epipolar lines.
 Setting its two singular values equal (@eq-e-project), which changed them by under half a percent, moved the same
 matches about 1.5 px away. Hartley normalisation on or off made no difference, and the row of a match in one image
-against the other has a slope within 0.1 % of 1, so the rectification is not the cause. Why so small a change in the
-singular values costs 1.5 px on these pairs is not explained; the ledger keeps the question open. The library guards
-against the symptom instead (the refit is kept only when it keeps at least as many inliers as the sample), and a
+against the other has a slope within 0.1 % of 1, so the rectification is not the cause.
+
+The cause is where the projection puts the correction. For a sideways baseline, $E$ is close to $[e_x]_\times$, and all
+that matters is its lower right block, with $y$ the vertical normalised coordinate:
+
+$$
+\begin{pmatrix} y_1 & 1 \end{pmatrix}
+\begin{pmatrix} d & -1 \\ 1 & c \end{pmatrix}
+\begin{pmatrix} y_2 \\ 1 \end{pmatrix} = d\,y_1 y_2 - y_1 + y_2 + c .
+$$ {#eq-twoview-block}
+
+$c$ is a constant row offset and the matches fix it to hundredths of a pixel. $d$ multiplies $y_1 y_2$, which is at most
+0.07 on an image as flat as KITTI's, so noise moves $d$ by half a percent at no visible cost. The block has equal
+singular values only if $d = c$, and @eq-e-project gets there by changing both by $|d - c|/2$. For $d$ that is
+harmless; for $c$ it is a shift of every epipolar line by $f\,|d - c|/2$, which is 1.8 px for half a percent. On eight stereo
+pairs this product predicts the measured shift to within 0.4 px (`ledger.md`). The nearest matrix in the Frobenius
+norm is not the nearest in pixels: Hartley makes the same objection to the rank-2 step
+[@hartley1997defense, pdf p. 5]. The full repair is to minimise the pixel error over $(R, t)$. The library guards
+against the symptom (the refit is kept only when it keeps at least as many inliers as the sample), and a
 regression test holds it there. Any step that "refines" should be checked against the quantity the step before it
 maximised.
 

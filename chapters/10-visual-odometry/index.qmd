@@ -46,7 +46,9 @@ with the distance travelled, faster than linearly when heading errors are integr
 [@fraundorfer2012vo, p. 8]. What an odometry can do is make each step small in error and avoid steps that depend only
 on the last frame. The two ideas that do most of that work are tracking against a map of points kept from several
 earlier frames instead of only the last one, and keyframes: a subset of frames that create the map, so the costly
-map update runs at keyframe rate instead of at every frame [@carlone2026handbook, p. 224].
+map update runs at keyframe rate instead of at every frame [@carlone2026handbook, p. 224]. Both come from PTAM, which
+tracked every frame against a map and built that map from keyframes by batch optimisation in a second thread
+[@klein2007ptam, pdf p. 1 and 2].
 
 This chapter builds that system in `slamkit/vo.py`, about 400 lines of Python, for a stereo camera and for a single
 camera. It has no bundle adjustment and no loop closure; later chapters add them. It is milestone M1 of the course,
@@ -54,8 +56,11 @@ defined before the first full run in `validate.py`:
 
 - M1a: on KITTI 00, stereo, the devkit's mean translation error over all segments is at most 2.0 % and at most three
   times that of ORB-SLAM3 in the same mode with loop closure off
-- M1b: on EuRoC V2_01, stereo, the ATE after SE(3) alignment is at most three times that of ORB-SLAM3 with loop
-  closure off
+- M1b: on EuRoC V2_01 [@burri2016euroc], stereo, the ATE after SE(3) alignment is at most three times that of
+  ORB-SLAM3 with loop closure off
+
+ORB-SLAM3 is the reference because it runs in the same stereo and monocular modes [@campos2021orbslam3, pdf p. 2] and its
+code is public [@orbslam3code].
 
 Outcome: M1 {{< var ch10.m1 >}}. The course's stereo VO has {{< var ch10.st_terr >}} % on KITTI 00 against
 ORB-SLAM3's {{< var ch10.orb_st_terr >}} %, and {{< var ch10.eu_ate_m >}} m ATE on EuRoC V2_01 against
@@ -93,8 +98,9 @@ $$ {#eq-vo-stereo-depth}
 
 with $f$ the focal length in pixels and $b$ the baseline. On KITTI $f b$ = 386 m px, so a point at 40 m has a depth
 sigma of about 2 % per 0.2 px of disparity noise and a point at 190 m is two pixels of disparity. `vo.stereo` matches
-ORB features between the two images only within one row (a mask on the brute-force matcher), then refines each
-right-image position to a fraction of a pixel with Lucas-Kanade on the image patch. The default keeps every match with
+ORB features between the two images only within two rows (a mask on the brute-force matcher), refines each
+right-image position to a fraction of a pixel with Lucas-Kanade on the image patch, and keeps it if it then lies within
+one row. The default keeps every match with
 at least 1 px of disparity; the lab measures what a tighter depth limit does (@sec-vo-depth-limit).
 
 The check that this is right comes from a second sensor. On {{< var ch10.v1_n >}} stereo matches from ten KITTI frames
@@ -104,10 +110,20 @@ that have a Velodyne point within 1 px, the course's disparity minus the lidar's
 
 On EuRoC the same code first found no matches at all. After OpenCV's rectification of the dataset's calibration the
 two images of a match still differ in row by {{< var ch10.eu_row_offset >}} px, nearly constant over the image, which
-is outside the 1 px row search. Rectifying a synthetic scene with the same calibration leaves no such offset, so the
-residual comes from the dataset's extrinsics (a small rotation about the baseline), not from the code.
+is outside the one-row limit after refinement. Rectifying a synthetic scene with the same calibration leaves no such
+offset, so the residual comes from the dataset's extrinsics (a small rotation about the baseline), not from the code. The
+MH_01 and V1 sequences ship the same calibration and align to a fraction of a pixel, so the rig, not the file, differs in
+the V2 recordings (chapter 08's ledger).
 `vo.stereo_row_offset` measures the offset on the first pair (KITTI: {{< var ch10.kitti_row_offset >}} px, check V6)
 and the row search is shifted by it. The test is in `ledger.md`.
+
+The shift repairs the search, not the geometry. A right camera pitched by a small angle $\delta$ moves an image point at
+normalised coordinates $(x, y)$ by $f(1 + y^2)\,\delta$ in row and by $f x y\,\delta$ in column. The row part is the
+nearly constant offset. The column part is a disparity error that is zero on the image axes and has opposite signs in
+neighbouring corners: with $f = 436$ px, $\delta = 0.215°$ and a corner at $x = 0.8$, $y = 0.5$ it is
+$436 \cdot 0.4 \cdot 0.00375 = 0.65$ px, 4 % of the 16 px of disparity that a point at 3 m has. The repair is to correct
+the rotation between the cameras and rectify again. A test of that is in the ledger, and it changes how the EuRoC
+result below should be read.
 
 ### A single camera: two views, and a choice
 
@@ -132,8 +148,8 @@ Each new frame is placed relative to the map, not to the previous frame. The pos
 the points of the local map are projected with that prediction, and each projection is matched to the ORB features
 within 15 px (Hamming distance at most 64, ratio test 0.9). If fewer than 30 points match this way, the frame is matched
 against the whole local map without a prior. From these 3D-to-2D matches, PnP inside RANSAC gives a pose that does not
-depend on the prediction (OpenCV's AP3P, 300 iterations, 2-sigma threshold); 3D-to-2D is the more accurate choice
-over aligning two point clouds [@scaramuzza2011vo, p. 10]. Then the pose is refined on all inliers by minimising the
+depend on the prediction (OpenCV's AP3P solver [@ke2017ap3p, pdf p. 1], 300 iterations, 2-sigma threshold);
+3D-to-2D is the more accurate choice over aligning two point clouds [@scaramuzza2011vo, p. 10]. Then the pose is refined on all inliers by minimising the
 whitened reprojection error
 
 $$
@@ -256,10 +272,10 @@ $$
 $$ {#eq-vo-keyframe}
 
 with $n_{\text{ref}}$ the inliers of the first frame tracked after the last keyframe and $\tau = 0.7$. Two differences
-from ORB-SLAM are deliberate. ORB-SLAM refuses a keyframe below 50 tracked points, because its local bundle adjustment
-and relocalisation handle a weak frame; the course has neither, so a weak frame is the moment it most needs new
-points. And $\tau$ was set to 0.7 on the development frames, where 0.5, 0.7 and 0.9 gave nearly the same error; the
-local map mattered more.
+from ORB-SLAM are deliberate. ORB-SLAM refuses a keyframe below 50 tracked points, to keep badly tracked frames out of the
+map, and relocalises when tracking fails [@murartal2015orbslam, p. 8]; the course cannot relocalise, so a weak frame is
+the moment it most needs new points. And $\tau$ was set to 0.7 on the development frames, where 0.5, 0.7 and 0.9 gave
+nearly the same error; the local map mattered more.
 
 ```{.python filename="slamkit/vo.py"}
     if b_over_z < 0.02:
@@ -273,14 +289,17 @@ local map mattered more.
 ```
 
 The first line is for a single camera only, where a keyframe also triangulates new points against the previous
-keyframe, which needs a baseline. With $\bar z$ the median depth of the tracked points, the baseline-to-depth ratio
-approximates the parallax angle in radians, and
+keyframe, which needs a baseline. A point at distance $z$, seen at an angle $\alpha$ from the direction of motion, has a
+parallax of about $(b/z)\sin\alpha$ radians. For a camera moving sideways $\sin\alpha \approx 1$, and with $\bar z$ the
+median depth of the tracked points
 
 $$
-\frac{b}{\bar z} \ge 0.02 \quad (\approx 1.1^\circ)
+\frac{b}{\bar z} \ge 0.02 \quad (\approx 1.1^\circ \text{ for sideways motion})
 $$ {#eq-vo-parallax}
 
-must hold before a monocular frame can become a keyframe.
+must hold before a monocular frame can become a keyframe. A camera driving forward gets much less from the same baseline:
+a point 15° off the direction of motion has $\sin\alpha = 0.26$, so $b/\bar z = 0.02$ gives it 0.3°, below the 1° that
+the triangulation asks for.
 
 The local map is the set of points created by the last 30 keyframes, a temporal window as is usual for odometry
 [@carlone2026handbook, p. 225]. The lab varies the rule and the window on KITTI 00 and scores them on the held-out
@@ -357,12 +376,14 @@ symmetry with its known baseline, which is why its drift is smaller for small mo
 Once set, the scale is carried from frame to frame by the map: a frame tracked against points at the current scale
 gets a translation at that scale, and a keyframe triangulates new points from that translation. Any systematic error
 in the depth of new points therefore changes the scale of everything after them, and the errors multiply. ORB-SLAM
-corrects the accumulated scale only when it closes a loop, with a similarity transformation [@murartal2015orbslam,
-p. 9]; with loop closure off, nothing does.
+corrects the accumulated scale only when it closes a loop, with a similarity transformation [@murartal2015orbslam, p. 9],
+an idea of Strasdat and others, who describe this drift and its cause [@strasdat2010scaledrift, pdf p. 1]; with loop
+closure off, nothing does.
 
 ### A bias the parallax gate creates
 
-New points are kept only if their parallax angle is above a gate (1° in the course, as in many systems), because
+New points are kept only if their parallax angle is above a gate (1° in the course, the value ORB-SLAM3 uses for its
+two-view start [@orbslam3code]), because
 low-parallax points have huge depth errors. But the gate tests the measured angle $\hat\theta$, not the true one. With
 pixel noise $\sigma$ in both images, $\hat\theta \approx \theta + \varepsilon$ with
 $\varepsilon \sim \mathcal N(0, \sigma_\theta^2)$ and $\sigma_\theta = \sqrt 2\,\sigma / f$; on KITTI at 1 px that is
@@ -390,11 +411,13 @@ compares the prediction with a simulation through `triangulate_pair` itself:
 ![Median depth ratio of the points a parallax gate keeps, against their true parallax: @eq-vo-gate-bias for a 1°
 gate (solid) and a 0.25° gate (dashed), and the simulation (dots).](figures/parallax-bias.png){#fig-vo-parallax-bias width=65%}
 
-A forward-moving camera triangulates most of its new points near the gate, because the keyframe rule
-(@eq-vo-parallax) fires as soon as the parallax is barely enough. Shortened new points make the next translations
-shorter, which shortens the next points again: the prediction is that the scale shrinks, faster with a 1° gate than
-with a 0.25° gate, at a rate per keyframe that compounds with distance. Lowering the gate trades this bias for more
-noise in the depths; it does not remove the drift.
+A forward-moving camera has many candidate points near or below the gate, because its parallax is $(b/z)\sin\alpha$ and
+most of the image lies within a few tens of degrees of the direction of motion. Shortened new points make the next
+translations shorter, which shortens the next points again, so the scale shrinks at a rate per keyframe that compounds
+with distance. Whether a 1° or a 0.25° gate shrinks it faster depends on where the true parallaxes lie: at $\theta = g$
+the lower gate has the stronger bias, since the noise is a larger part of the angle, but fewer of KITTI's points lie
+that low. The prediction for the lab is that the 1° gate shrinks the scale faster.
+Lowering the gate trades this bias for more noise in the depths; it does not remove the drift.
 
 ::: {.callout-tip}
 ## Predict before you run
@@ -418,12 +441,14 @@ scale still shrinks, more slowly. Fitted per segment, the logarithm of the scale
 {{< var ch10.mo_g1_slope_held >}} per 100 m with the 1° gate and by {{< var ch10.mo_g025_slope_held >}} with 0.25°
 (medians over the {{< var ch10.mo_g1_n_held >}} and {{< var ch10.mo_g025_n_held >}} held-out segments that run at least
 100 m; check S2): the scale falls to a sixth of itself every 100 m with the higher gate and to about two thirds with the
-lower one. That is the direction @eq-vo-gate-bias predicts. The lab measures the direction and the slopes; it does not
-test a full model of the loop, in which shrinking points also change when the next keyframe passes @eq-vo-parallax and
-how close to the gate its new points lie.
+lower one. That is the predicted direction. The slopes alone do not show that the gate is the cause, since anything that
+makes the 1° gate worse gives the same order. A separate test compared the depths of new points with stereo on two
+stretches of 400 frames: with the 1° gate a keyframe's new points come out about 3 % too short in the median, with 0.25°
+within 1 %, and the shortening sits in the points whose true parallax is below or just above 1° (`ledger.md`). It also
+showed that @eq-vo-parallax almost never delays a keyframe on this sequence; the inlier ratio decides. The product of
+those 3 % factors gives a slope of the right order, but not the slope of each stretch, so other errors contribute.
 
-Straight road is where the gate's bias should act most, since the parallax of a forward-moving camera grows slowly and
-new points are made close to the gate. KITTI 00 is mostly blocks and turns: only {{< var ch10.straight_pct >}} % of its
+Straight road is where the gate's bias should act most, since the parallax of a forward-moving camera grows slowly. KITTI 00 is mostly blocks and turns: only {{< var ch10.straight_pct >}} % of its
 frames lie on stretches whose heading changes by less than 3° over 50 m. Over 20 m windows, the 0.25° gate lost on
 average {{< var ch10.mo_g025_dlog_straight >}} % of log scale per window on straight road
 ({{< var ch10.mo_g025_n_win_straight >}} windows) and {{< var ch10.mo_g025_dlog_turn >}} % in turns
@@ -478,10 +503,11 @@ both. Before writing a check for a smoke subset, compute from the ground truth w
 ### Zero stereo matches on a dataset that works elsewhere
 
 On EuRoC the first stereo run found no matches at all. The rows of matched points after OpenCV's rectification
-differed by {{< var ch10.eu_row_offset >}} px, nearly constant over the image, outside the 1 px row search. A bug in
+differed by {{< var ch10.eu_row_offset >}} px, nearly constant over the image, outside the one-row limit. A bug in
 the matcher, in the rectification call, or in the calibration could each cause that. Rectifying a synthetic scene with
 the same calibration left no offset, which clears the code and points at the dataset's extrinsics, a small rotation
-about the baseline. The fix measures the offset on the first pair (`vo.stereo_row_offset`) and shifts the search;
+about the baseline. The fix measures the offset on the first pair (`vo.stereo_row_offset`) and shifts the search, which
+makes the matcher work and leaves the disparity error of the rotation in place (@sec-vo-lab gives its cost);
 KITTI's is {{< var ch10.kitti_row_offset >}} px (check V6). Rendering a synthetic input through the same parameters is
 the general test that separates the code from the data.
 
@@ -557,9 +583,11 @@ nearly as good, and the difference is in what accumulates. The ORB-SLAM3 runs th
 ({{< var ch10.orb_eu_ate_runs >}} m), which is why each mode was run three times and the median compared.
 
 M1 passes by the definition written before the run, with ratios of {{< var ch10.m1a_ratio >}} and
-{{< var ch10.m1b_ratio >}} against a limit of 3. The course is about twice as far off as ORB-SLAM3 on both datasets, and
-the gap is the part of a visual SLAM front end the course has not built yet: local bundle adjustment and a covisibility
-map in place of a temporal window.
+{{< var ch10.m1b_ratio >}} against a limit of 3. The course is about twice as far off as ORB-SLAM3 on both datasets, but
+the two gaps have different causes. On KITTI a large part is what the course has not built yet, local bundle adjustment
+(@sec-ba-local measures it). On EuRoC most of it is the calibration: with the rotation between the cameras corrected from
+the rows of matched points, and nothing else changed, the same code's ATE falls by more than 40 %, to within 1.5 cm of
+ORB-SLAM3's, which used the published calibration (`ledger.md`, 2026-12-22).
 
 ::: {.content-visible when-format="html"}
 ```{ojs}

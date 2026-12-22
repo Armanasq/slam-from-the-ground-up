@@ -2,6 +2,25 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-22 self-found (chapter review): EuRoC's V2 stereo pair does not match its published calibration (data finding)
+
+- The chapter had left open why cam0-cam1 SIFT matches lie 1.7 to 1.9 px from their epipolar lines.
+- Test: same code, `sensor.yaml` extrinsics and intrinsics (identical in every sequence), SIFT ratio 0.7, five frames per
+  sequence (300, 700, 1100, 1500, 1900). Median distance, px: V1_01 0.13 to 0.19, V1_03 0.19 to 0.32, MH_01 0.15 to
+  0.26; V2_01 1.69 to 2.19, V2_02 1.84 to 2.17, V2_03 1.62 to 2.50 (frame 1900 left out, 14 matches). The signed median
+  on V2 is +1.6 to +2.3 px in every frame, with a spread of 0.3 to 0.5 px where matches are many.
+- So the code is right (V1, MH), and on V2 the relative pose of the two cameras differs from the published one, mostly in
+  pitch: 1.9 px / 458 px = 0.24 deg. The horizontal disparity offset was not measured.
+- Reaches: `slamkit.vo.euroc_rectify`, whose default sequence is V2_01, and every chapter that uses it.
+
+## 2026-12-22 self-found errors in the text (chapter review, fixed)
+
+- "A pose error of fixed size matters more as the baseline grows" is false for the epipolar distance. Test: 20,000 points
+  at 12 to 60 m, KITTI's K, forward motion of 0.8, 1.6, 3.2, 6.4 m; 90th percentile of the distance for a 2 cm lateral
+  error 0.30, 0.31, 0.33, 0.37 px, for 0.05 deg of yaw 0.42 px at every baseline. The error itself must grow with the gap.
+- "ORB does not see a gain": true of the descriptor, false of the detector. Halving the brightness of ten EuRoC frames
+  cuts ORB keypoints from a median of 1943 to 1130 at the default FAST threshold of 20, and from 2000 to 1922 at 10.
+
 ## 2026-12-20 owner's ruling: K2 stays open
 
 - The owner reviewed the failed checks on 2026-12-20 and ruled that K2 shows a real limit of the method: bilinear

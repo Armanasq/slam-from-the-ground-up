@@ -2,6 +2,21 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-22 self-found error (chapter review): the near-range stereo failure was blamed on the search limit (text corrected, cause open)
+
+- Claim removed: below 5 m "a true match near the limit competes with candidates on one side only". No test backed it.
+- Test: KITTI 00, 16 frames (every 300th), same SGBM settings, search range 128, 192 and 256 px, on the pixels right
+  of column 260 (reachable by all three). Points with |disparity error| > 3 px, for 128 / 192 / 256: 32.9 / 29.4 /
+  30.2 % at 3 to 4 m; 16.9 / 16.3 / 16.0 % at 4 to 5 m. Dropping points more than 10 % behind the nearest Velodyne
+  return in an 11 x 11 window (occlusion): 33.9 % and 17.1 % at 128, so occlusion is not the cause either. Not tested:
+  the slant of the road inside a 5 x 5 block, the P1/P2 smoothness, the 3-way mode.
+- The same run shows the median disparity offset at 0.6 (3-4 m), 0.5 (4-5 m), 0.5 (5-7.5 m) and 0.0 px (10-15 m). A
+  constant depth offset would fall as 1/z^2 (3.5 : 2.0 : 1 : 0.25 over those bins), so that candidate fits badly.
+- Also corrected: "no unbiased estimator gets below 0.3 %" (the bound is on the covariance, now stated); the cost of a
+  wrong focal length (a stretch along the axis, not a change of scale); the front matter promised rectification, which
+  the chapter does not teach; OpenCV's 5-iteration error compared with this chapter's measured corner noise.
+- Status: the cause below 5 m is open.
+
 ## 2026-12-22 smoke size reduced (rows 07-a, 07-b of docs/plan/2026-12-21-smoke-sizes.md, approved by the owner)
 
 - Change: smoke only. C4 Monte Carlo 100 calibrations instead of 200; tilt-sweep Monte Carlo 25 per tilt instead of

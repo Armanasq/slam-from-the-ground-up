@@ -2,6 +2,27 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-22 the open question of full run 2 is answered: why equal singular values cost 1.5 px on stereo pairs
+
+- Question: equalising singular values 0.45 % apart moved KITTI stereo matches from 0.12 to 1.67 px.
+- Derivation: for a sideways baseline the lower right 2 x 2 block of E is [[d, -1], [1, c]]. c is a constant row offset,
+  fixed by the matches; d multiplies y1 y2 <= 0.07 and is nearly free. Equal singular values need d = c, and the
+  Frobenius projection moves both by |d - c|/2, so every line shifts by f |d - c|/2. For 0.45 %: 718.856 x 0.00225 =
+  1.62 px, against the 1.67 px measured.
+- Test: stereo pairs of KITTI 00 frames 100, 700, 1300, 1900, 2500, 3100, 3700, 4300 (270 to 697 matches within 0.5 px of a
+  RANSAC F). Rank-2 fit: 0.11 to 0.16 px. After the projection, measured / f |d - c|/2 in px: 4.44/4.39, 1.08/1.03,
+  2.18/2.24, 2.35/2.37, 2.63/2.61, 8.43/8.80, 0.98/0.90, 2.33/2.40. c stayed within 0.0011 of zero, |d| ran to 0.026.
+- At gaps 1 and 2 on the same frames the projection costs 0.00 to 0.37 px: two different directions of E carry it.
+- Status: answered. The library's guard stays; the repair would be to minimise pixel error over (R, t).
+
+## 2026-12-22 self-found errors in the text (chapter review, fixed)
+
+- "The Sampson distance is smaller by up to about sqrt 2": the course's distance is s / min(a, b), Sampson's is
+  s / sqrt(a^2 + b^2), so the ratio is at least sqrt 2, reached when a = b, and larger near an epipole. The Sampson
+  distance was used and never defined; it is now @eq-sampson.
+- @eq-kappa-bound was presented as the course's own. Hartley derives it by the same interlacing argument for a 200 x 200
+  image (pdf p. 4); the course's part is the general image size.
+
 ## 2026-12-20 owner's ruling and the replacement checks
 
 - Ruling (decisions.json): C1, C2, T3 and T3c retired and replaced by C1r, C2r, T3r and T3cr, registered after the
