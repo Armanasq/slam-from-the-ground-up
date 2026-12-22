@@ -197,3 +197,15 @@ and removes the ambiguity, or with a separate, looser threshold for new landmark
 - Reading: the gate alone makes 14 of the 16.5 duplicates and none of the misplaced landmarks. A looser gate removes duplicates and
   lets through twice the wrong pairings, and the map gets worse. The seeds had been used, so this is not a check:
   `docs/plan/proposals/06-X2r2.md` proposes one on fresh seeds.
+
+## 2026-12-23 X2r2 registered (approved proposal), before any run on its seeds
+
+- `docs/plan/proposals/06-X2r2.md`, reviewed and approved on 2026-12-23. The check is in `validate.py`'s docstring with the
+  proposal's two criteria: (a) one-sided sign test at 5 %, nearest neighbour worse than the true pairing with the same gate among the
+  runs that differ; (b) the gated control's median duplicate count at least half of nearest neighbour's. 50 runs, seeds 66000 to 66049. X2r keeps its PASS.
+- Seeds: searched in every worktree, every branch and the scratch scripts that call `assoc.simulate`; none uses 66000 to 66049.
+- Smoke: the same code on the used seeds 63000 to 63049 must give the pilot's stored numbers: worse in 30 runs, better in 2; median duplicates
+  0, 14, 16.5; median wrong pairings of nearest neighbour 20; median position errors 0.120, 0.144, 0.189 m. Only then the full run, once.
+- Prediction: (a) passes, worse in 25 to 38 runs and better in 0 to 5; (b) passes, 12 to 16 against 14 to 20.
+- What the outcomes mean, from the proposal: if (a) fails, the text says that no damage from wrong pairings was shown in this world; if (b)
+  fails, the gate explanation of the duplicates is withdrawn. It covers one world and one twin spacing.
