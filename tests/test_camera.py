@@ -2,6 +2,7 @@
 a hand calculation for KITTI's depth, and the known truth for Zhang's closed form."""
 import cv2
 import numpy as np
+import pytest
 from slamkit import camera as cam, pose
 
 rng = np.random.default_rng(7)
@@ -69,6 +70,54 @@ def test_undistort_map_matches_opencv():
     mx, my = cam.undistort_map(K, D, (752, 480))
     cx, cy = cv2.initUndistortRectifyMap(K, D, None, K, (752, 480), cv2.CV_32FC1)
     assert max(np.abs(mx - cx).max(), np.abs(my - cy).max()) < 1e-3
+
+
+# ---- rectification
+def _pair(seed):
+    """A side-by-side rig: camera 1 about 0.1 to 0.5 m to the right (left for odd seeds), up to 0.1 rad off, X1 = R X0 + t."""
+    r = np.random.default_rng(seed)
+    R01, C1 = pose.rotvec_to_R(r.uniform(-0.1, 0.1, 3)), r.uniform(-0.05, 0.05, 3)
+    C1[0] = r.uniform(0.1, 0.5) * (-1) ** seed
+    return R01.T, -R01.T @ C1, C1
+
+
+def test_rectifying_rotations_match_opencv():
+    for seed in range(20):
+        R10, t10, C1 = _pair(seed)
+        R0, R1, b = cam.rectifying_rotations(R10, t10)
+        c0, c1, P0, P1, *_ = cv2.stereoRectify(K, D, K, D, (752, 480), R10, t10, alpha=0)
+        assert max(np.abs(R0 - c0).max(), np.abs(R1 - c1).max()) < 1e-12
+        assert abs(b + P1[0, 3] / P1[0, 0]) < 1e-12 and abs(abs(b) - np.linalg.norm(C1)) < 1e-12
+
+
+def test_rectified_pair_shares_rows_and_depth():
+    X0 = np.c_[rng.uniform(-2, 2, 500), rng.uniform(-1, 1, 500), rng.uniform(2, 10, 500)]
+    for seed in range(20):
+        R10, t10, _ = _pair(seed)
+        R0, R1, b = cam.rectifying_rotations(R10, t10)
+        assert np.abs((X0 @ R10.T + t10) @ R1.T + [b, 0, 0] - X0 @ R0.T).max() < 1e-12
+
+
+def test_rectification_by_hand():
+    """Chapter 07's plane example: camera 1 at (0.50, 0, 0.05) m, turned in by 6 deg."""
+    R01, C1 = pose.rotvec_to_R(np.radians([0, -6.0, 0])), np.array([0.5, 0, 0.05])
+    R0, R1, b = cam.rectifying_rotations(R01.T, -R01.T @ C1)
+    assert np.allclose(R0, [[0.995037, 0, 0.099504], [0, 1, 0], [-0.099504, 0, 0.995037]], atol=1e-6)
+    assert np.allclose(R1, pose.rotvec_to_R(np.radians([0, np.degrees(np.arctan(0.1)) - 6.0, 0])), atol=1e-12)
+    assert abs(b - np.hypot(0.5, 0.05)) < 1e-15
+
+
+def test_rectify_map_matches_opencv():
+    R10, t10, _ = _pair(4)
+    R0, _, P0, *_ = cv2.stereoRectify(K, D, K, D, (752, 480), R10, t10, alpha=0)
+    mx, my = cam.rectify_map(K, D, R0, P0[:, :3], (752, 480))
+    cx, cy = cv2.initUndistortRectifyMap(K, D, R0, P0[:, :3], (752, 480), cv2.CV_32FC1)
+    assert max(np.abs(mx - cx).max(), np.abs(my - cy).max()) <= np.spacing(np.float32(752))
+
+
+def test_rectifying_rotations_refuses_a_vertical_pair():
+    with pytest.raises(ValueError):
+        cam.rectifying_rotations(np.eye(3), np.array([0.01, -0.1, 0]))
 
 
 def test_kitti_depth_by_hand():

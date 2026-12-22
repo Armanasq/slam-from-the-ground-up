@@ -22,6 +22,7 @@ the KITTI stereo passes.
 - project a 3D point to a pixel through a pinhole with radial-tangential or equidistant distortion, with its Jacobian
 - undistort a pixel to the precision you need, and say how far a fixed number of iterations leaves you
 - calibrate a camera from views of a plane and read from the Jacobian whether those views fix the focal length
+- rectify a raw stereo pair from its calibration, and say what a row offset between the images does and does not reveal
 - turn a disparity into a depth with an error bar, and test that error bar against a second sensor
 :::
 
@@ -494,11 +495,156 @@ not reproduce either.
 parallel views. The parallel views fit equally well at any focal length. Right: standard deviation of $f_x$ against
 the tilt of every view, from @eq-calib-cov (line) and from 100 Monte Carlo calibrations (crosses).](figures/calib-observability.png){#fig-calib-observability}
 
+## Rectifying a raw stereo pair {#sec-rectify}
+
+A stereo matcher looks for the partner of a pixel in the other image. If it may search along one row, each pixel has a
+hundred or so candidates. If it may not, the candidates lie on a line that changes from pixel to pixel, through a lens
+that bends it. Rectification resamples both images so that a match always sits on the same row
+[@fraundorfer2012vo, pdf p. 5]. KITTI ships its images in that state. EuRoC ships them as recorded, with a rotation of
+{{< var ch07.rect_deg10 >}}° between the two cameras, and in simulation the two raw projections of one point differ by
+{{< var ch07.rect_raw_lo >}} to {{< var ch07.rect_raw_hi >}} px in $v$. Chapters 10 to 12, 16, 20, 21 and 32 all
+start from the step derived here.
+
+### Turning a camera moves pixels without needing depth
+
+Let a camera rotate about its own centre by $R$, so that a point with coordinates $X$ now has coordinates $RX$. Its ray
+in the old image is $K^{-1}\tilde u$, up to length. Rotation acts on rays as on points, and the new image may have any
+intrinsic matrix $K_n$ we like:
+
+$$
+\tilde u' \sim K_n\, R\, K^{-1}\, \tilde u .
+$$ {#eq-rectify-homography}
+
+The depth has cancelled, because a rotation about the centre does not move the centre: two points on one ray stay on one
+ray. So the turned image can be computed from the recorded one alone. A translation has no such formula, and no
+resampling can undo a baseline. That settles what rectification may do. Both cameras stay where they are and both turn.
+
+### What the two turns must satisfy
+
+The calibration gives camera 1's coordinates of a point from camera 0's, $X_1 = R\,X_0 + t$. Call the unknown turns
+$R_0$ and $R_1$, and the turned coordinates $X_0' = R_0X_0$ and $X_1' = R_1X_1$. Substituting,
+
+$$
+X_1' = R_1 R\, R_0^\top X_0' + R_1 t .
+$$
+
+With one $K_n$ for both cameras, the row of a point is $v = f_y\,Y'/Z' + c_y$. The rows agree for every point exactly when
+$Y'$ and $Z'$ agree, which needs
+
+$$
+R_1 R = R_0, \qquad R_1 t = (-b,\, 0,\, 0)^\top .
+$$ {#eq-rectify-condition}
+
+The first condition says that the two cameras end up parallel. The second says that their common $x$ axis is the line
+through the two centres, since $R_1 t$ is camera 0's centre in the turned camera 1. What is left is
+$X_1' = X_0' - (b, 0, 0)^\top$, and subtracting the columns gives $u_0 - u_1 = f_x b/Z'$, the disparity of the next section.
+The length $b = \lVert t\rVert$ comes from the calibration. No image can supply it.
+
+These conditions fix two of the three degrees of freedom of the common orientation. The third is a rotation of both
+cameras about the baseline. It changes $Y'$ and $Z'$ of both cameras together, so the rows stay equal whatever it is. It is
+a free choice, and a sensible one keeps the new images close to the old ones. The course makes the choice that reproduces
+OpenCV's output. The relative rotation is shared: each camera takes half of $R$, after which they are parallel, and then
+both make the smallest turn that brings the baseline onto $x$. In code, with the half taken in the rotation vector:
+
+```{.python filename="slamkit/camera.py"}
+    half = rotvec_to_R(R_to_rotvec(R10) / 2)
+    t = half.T @ t10                                              # both cameras now share the mean orientation
+    if abs(t[0]) <= abs(t[1]):
+        raise ValueError("the baseline is closer to the y axis than to x: not a side-by-side pair")
+    x = np.array([np.sign(t[0]), 0.0, 0.0])
+    axis, n = np.cross(t, x), np.linalg.norm(t)
+    s = np.linalg.norm(axis)
+    turn = rotvec_to_R(axis / s * np.arctan2(s, t @ x)) if s > 0 else np.eye(3)
+    return turn @ half, turn @ half.T, -x[0] * n
+```
+
+Check the first condition on the last line: $R_1R = (W H^\top)(H H) = W H = R_0$, where $H$ is half of $R$ and $W$ the
+second turn. The sign in `x` handles a camera 1 mounted on the left, for which $b$ comes out negative.
+
+![Rectification from above and in the images. The rig is turned in by 20°, far more than a real one, so that the effect
+is visible. Left: each camera turns about its own centre until both face the same way, square to the line through the
+centres (dotted). Middle: a flat board 2 m away seen by both raw cameras. Dotted lines join the two images of one board
+point, and they slope by an amount that depends on where the point is. Right: after rectification every such line is
+level. The board's rows are still slanted, because the cameras no longer face it squarely, but both images show the same
+slant.](figures/rectify.png){#fig-rectify}
+
+### A rig small enough for paper
+
+Two cameras have $f = 400$ px and centre $(320, 240)$. Camera 1 sits at $(0.50, 0, 0.05)$ m in camera 0's frame and is
+turned in by 6° about the vertical. Take the point $X_0 = (0.4, 0.3, 2.0)$ m.
+
+Raw, camera 0 sees it at $v = 240 + 400 \times 0.3/2.0 = 300.0$. Its position relative to camera 1 is $(-0.1, 0.3, 1.95)$,
+and turning that by 6° gives $X_1 = (0.1044, 0.3, 1.9498)$, hence $v = 240 + 120/1.9498 = 301.5$. The two cameras are level, and
+the rows still differ by 1.5 px, because the point's depth along the two axes differs.
+
+The new $x$ axis points along the baseline: $(0.50, 0, 0.05)/0.50249 = (0.99504, 0, 0.09950)$. The vertical stays
+$(0, 1, 0)$, since nothing here tilts, and $z' = x' \times y' = (-0.09950, 0, 0.99504)$. These three are the rows of $R_0$. Then
+
+$$
+X_0' = R_0 X_0 = (0.5970,\ 0.3,\ 1.9503), \qquad X_1' = X_0' - (0.5025,\ 0,\ 0) = (0.0945,\ 0.3,\ 1.9503).
+$$
+
+Both cameras now read $v = 240 + 120/1.9503 = 301.5$. The columns are 442.4 and 339.4, so the disparity is 103.1 px,
+and $f b/Z' = 400 \times 0.50249/1.9503 = 103.1$. The library agrees:
+
+```python
+import numpy as np
+from slamkit import camera as cam, pose
+
+R01, C1 = pose.rotvec_to_R(np.radians([0, -6.0, 0])), np.array([0.5, 0, 0.05])   # camera 1 in camera 0's frame
+R, t = R01.T, -R01.T @ C1                                                        # X1 = R X0 + t
+R0, R1, b = cam.rectifying_rotations(R, t)
+X0 = np.array([0.4, 0.3, 2.0])
+print(np.round(R0 @ X0, 4), np.round(R1 @ (R @ X0 + t), 4), round(b, 5))
+```
+
+```
+[0.597  0.3    1.9503] [0.0945 0.3    1.9503] 0.50249
+```
+
+### Building the images
+
+To fill the new image, start from each of its pixels and ask where to look in the raw one. The new pixel gives a ray
+$K_n^{-1}\tilde u'$, the transpose $R_i^\top$ turns it back into the raw camera, and the projection of this chapter, lens
+included, gives the raw pixel:
+
+```{.python filename="slamkit/camera.py"}
+    xn = pixel_to_normalised(np.c_[u.ravel(), v.ravel()], K_new)
+    uv = project(np.c_[xn, np.ones(len(xn))] @ R, K, dist, model)      # a row times R is R^T times the column
+```
+
+`undistort_map` is this function with $R = I$ and $K_n = K$. $K_n$ does not enter @eq-rectify-condition except in having to
+be the same for both cameras. It decides how much of each view survives and how many black pixels appear at the border.
+OpenCV's `alpha = 0` picks a focal length and centre for which every output pixel has a source. For EuRoC that gives
+$f =$ {{< var ch07.rect_f >}} px and $b =$ {{< var ch07.rect_b >}} m. Camera 0 turns by {{< var ch07.rect_deg0 >}}° and
+camera 1 by {{< var ch07.rect_deg1 >}}°.
+
+`vo.euroc_rectify`, which the later chapters call, is OpenCV's `stereoRectify`. The derivation above is a second route to the
+same numbers: rotations and baseline agree to {{< var ch07.rect_rot_err >}}, and the two pairs of maps are equal in every
+entry (check S1). The bound allowed one step of float32 near 752, $6 \times 10^{-5}$ px. In simulation the rectified rows agree
+to better than $10^{-6}$ px (check S2).
+
+### What the rows can tell you, and what they cannot {#sec-rectify-rows}
+
+Rectification is only as good as the $R$ and $t$ it is given. Suppose the true relative rotation differs from the file by
+a small angle $\varepsilon$. About the $x$ axis, every row moves by about $f\varepsilon$: with $f = 436$ px, a tenth of a degree is
+0.76 px. A matcher that allows two rows of slack finds almost nothing once the angle passes a quarter of a degree, so
+this error announces itself. About the $y$ axis, the same $f\varepsilon$ goes into the columns. The rows remain almost perfect and every
+disparity is off by a constant, which by $Z = fb/d$ is a depth error of $Z^2\varepsilon/b$. With EuRoC's 11 cm baseline, a tenth of a
+degree makes a point at 5 m wrong by 0.4 m.
+
+So measure the row offsets of matched features before using any stereo calibration. It takes a minute and needs no ground
+truth. If the median is not near zero, or if it varies across the image, the calibration does not describe the rig. If
+the rows are good, you have confirmed the rotation about $x$ and $z$, and learned next to nothing about the one that
+biases depth. For that, compare the depth with something else: a second sensor, as the next section does, or a target of
+known size. @sec-visual-odometry runs the row test on EuRoC's published calibration, which does not pass it.
+
 ## Stereo: depth from disparity
 
 ### What the KITTI files say
 
-A rectified stereo pair is two pinhole cameras with the same $K$, displaced along $x$ by the baseline $b$. KITTI's
+After @sec-rectify a stereo pair is two pinhole cameras with the same $K$, displaced along $x$ by the baseline $b$.
+KITTI's authors rectified their images with OpenCV's conventions [@geiger2013vision, pdf p. 4], and
 `calib.txt` gives each camera as $P_i = K[I \mid t_i]$ in the rectified frame of camera 0, so
 $P_i[0, 3] = f_x t_{i,x}$ and the baseline is a difference of two numbers:
 
@@ -701,7 +847,8 @@ python chapters/07-cameras/validate.py            # 51 KITTI frames, about ten m
 ```
 
 Status: {{< var ch07.status >}}. Each check was written in `validate.py` before its first run, except Z2, which is
-labelled post hoc, and Z2r, registered after the owner's ruling of 2026-12-20 and written before its first run.
+labelled post hoc, Z2r, registered after the owner's ruling of 2026-12-20 and written before its first run, and S1 and S2, added with
+@sec-rectify on 2026-12-22 and also written before their first run.
 
 | Check | What is compared | Independent answer | Threshold | Outcome |
 |---|---|---|---|---|
@@ -709,6 +856,8 @@ labelled post hoc, and Z2r, registered after the owner's ruling of 2026-12-20 an
 | P2 | equidistant projection and Jacobian | `cv2.fisheye.projectPoints` | 1e-6 px, 1e-6 relative | pass |
 | P3 | Newton undistortion of every EuRoC pixel | round trip; `cv2.undistortPointsIter` | 1e-6 px; 1e-4 px | pass |
 | P4 | undistortion map | `cv2.initUndistortRectifyMap` | 1e-3 px | pass |
+| S1 | rectifying rotations, baseline and maps of EuRoC's pair | `cv2.stereoRectify`, `cv2.initUndistortRectifyMap` | 1e-12; 6.1e-5 px | pass |
+| S2 | rows of 5000 simulated points after rectification | equality of rows | 1e-6 px | pass |
 | Z1 | Zhang's simulation as printed | Zhang, pdf p. 10 | 0.3 %, 2 px | finding about the paper, @sec-zhang-repro |
 | Z2 (post hoc) | the same, $t_z$ / 10 | Zhang, pdf p. 10 | 0.3 %, 2 px | retired, @sec-zhang-repro |
 | Z2r (registered after the ruling) | the same, measured over predicted error | @eq-calib-cov at the truth | {{< var ch07.z2r_lo >}} to {{< var ch07.z2r_hi >}} | pass |
@@ -746,5 +895,9 @@ $10^{-5}$ m. A fixed-point undistortion with five iterations will fail the corne
 4. Using $\sigma_d$ from @tbl-stereo, at what depth does a KITTI stereo point have the same depth error as a Velodyne
    point with 2 cm range noise? Check your answer against the near rows of the table
 5. Change SGBM's block size to 9 and predict, before running, which rows of @tbl-stereo change most
-6. Write the back-projection of a depth image for a sensor that stores range along the ray, and test it by
+6. Take EuRoC's rig and rectify it with $K_n$'s focal length halved. Predict what happens to the rows, to the disparity
+   of a point, and to its depth, then check with `rectify_map` and one simulated point
+7. Rectify the simulated EuRoC rig with a rotation that is wrong by 0.2° about $y$, then about $x$. Before running, write
+   down the median row offset and the depth error at 5 m for each. Which of the two would your matcher have noticed?
+8. Write the back-projection of a depth image for a sensor that stores range along the ray, and test it by
    projecting the points back
