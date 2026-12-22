@@ -11,7 +11,8 @@ description: "Occupancy maps built from a trajectory, and the double wall a head
 Status: {{< var ch28.status >}}. On 20 December 2026 the course owner ruled both failures findings about outside
 references. M1 failed because the KITTI ground truth is not consistent with itself where the car revisits a street
 (@sec-gt-revisit). T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found
-by a further test and is in `ledger.md`.
+by a further test and is in `ledger.md`. H1, the check of map quality, passes, and a map with no obstacle in it would pass too
+(@sec-h1-classes).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -105,7 +106,7 @@ volumetric systems store voxels sparsely, in hashed blocks or trees [@carlone202
 The occupancy map also answers a question the point cloud cannot. Of the {{< var ch28.hit_voxels >}} voxels that some
 return hit at 0.4 m, {{< var ch28.cleared_voxels >}} ({{< var ch28.cleared_pct >}} %) end the run free because later
 beams passed through them. Some are cars and people that moved; others are thin structure and surfaces seen at a
-grazing angle that later beams cut through. The lab does not separate the two. The accumulated point cloud keeps all of
+grazing angle that later beams cut through. @sec-h1-classes separates the two, on held-out scans. The accumulated point cloud keeps all of
 them, and Gao and Zhang name moving objects among the reasons a point cloud is a poor map for navigation
 [@gao2021slam, pdf pp. 303–304].
 
@@ -254,6 +255,31 @@ reconstruction literature calls accuracy and completeness, the definition used i
 |---|---:|---:|---:|---:|
 | LiDAR odometry | {{< var ch28.icp_iou_02 >}} | {{< var ch28.icp_iou >}} | {{< var ch28.icp_iou_08 >}} | {{< var ch28.icp_chamfer_m >}} |
 | dead reckoning | {{< var ch28.dr_iou_02 >}} | {{< var ch28.dr_iou >}} | {{< var ch28.dr_iou_08 >}} | {{< var ch28.dr_chamfer_m >}} |
+
+These rows are distances to a reference that is itself wrong where the car drives a street twice (@sec-gt-revisit), by up to about a
+metre. How much of a score can that alone cost? The lab takes the {{< var ch28.fl_scans >}} scans of the second pass and places
+them twice, with their ground-truth poses and with each scan registered onto the ground-truth map of the first pass. The registration moves
+them by {{< var ch28.fl_cross_shift_med_m >}} m in the median and {{< var ch28.fl_cross_shift_max_m >}} m at most. Both maps come from the same scans, so the poses are
+the only difference. As a control, registering each scan onto its neighbours of the same pass moves it by
+{{< var ch28.fl_ctrl_shift_med_m >}} m in the median.
+
+| Second pass of the revisited street only | IoU at 0.2 m | IoU at 0.4 m | IoU at 0.8 m | Chamfer at 0.4 m (m) |
+|---|---:|---:|---:|---:|
+| control: registered onto its own pass | {{< var ch28.fl_ctrl_iou_02 >}} | {{< var ch28.fl_ctrl_iou_04 >}} | {{< var ch28.fl_ctrl_iou_08 >}} | {{< var ch28.fl_ctrl_chamfer_04_m >}} |
+| floor: second pass registered onto the first | {{< var ch28.fl_cross_iou_02 >}} | {{< var ch28.fl_cross_iou_04 >}} | {{< var ch28.fl_cross_iou_08 >}} | {{< var ch28.fl_cross_chamfer_04_m >}} |
+| dead reckoning, {{< var ch28.sweep1_sig_deg >}}° per frame | {{< var ch28.fl_sw1_iou_02 >}} | {{< var ch28.fl_sw1_iou_04 >}} | {{< var ch28.fl_sw1_iou_08 >}} | {{< var ch28.fl_sw1_chamfer_04_m >}} |
+| dead reckoning, {{< var ch28.sweep2_sig_deg >}}° per frame | {{< var ch28.fl_sw2_iou_02 >}} | {{< var ch28.fl_sw2_iou_04 >}} | {{< var ch28.fl_sw2_iou_08 >}} | {{< var ch28.fl_sw2_chamfer_04_m >}} |
+| dead reckoning, {{< var ch28.sweep3_sig_deg >}}° per frame | {{< var ch28.fl_dr_iou_02 >}} | {{< var ch28.fl_dr_iou_04 >}} | {{< var ch28.fl_dr_iou_08 >}} | {{< var ch28.fl_dr_chamfer_04_m >}} |
+| LiDAR odometry | {{< var ch28.fl_icp_iou_02 >}} | {{< var ch28.fl_icp_iou_04 >}} | {{< var ch28.fl_icp_iou_08 >}} | {{< var ch28.fl_icp_chamfer_04_m >}} |
+
+: Every map against the ground-truth map of the same {{< var ch28.fl_scans >}} scans. The floor row is what a trajectory would score that
+agrees with the scans and with the first pass (post hoc). {#tbl-map-floor}
+
+A trajectory that fits the scans and the first pass would score {{< var ch28.fl_cross_iou_04 >}} at 0.4 m, and no more, on this street.
+Read the ranking with that in mind. The two real trajectories are far beyond the floor: their Chamfer distances are
+{{< var ch28.fl_dr_chamfer_04_m >}} and {{< var ch28.fl_icp_chamfer_04_m >}} m against {{< var ch28.fl_cross_chamfer_04_m >}} m, so their
+order stands. Dead reckoning at {{< var ch28.sweep1_sig_deg >}}° per frame scores better than the floor. Here the table can no longer
+rank anything: a better trajectory could score worse, because it would disagree with the reference where the reference is wrong.
 
 The IoU depends on the voxel size as much as on the trajectory. A wall displaced by half a voxel loses about half its
 occupied voxels to the neighbouring layer, so the same trajectory scores higher on a coarser grid. Report the voxel
@@ -490,6 +516,73 @@ or rebuilt when a loop closes, and that explicit representations such as points 
 voxel grids [@carlone2026handbook, pdf p. 163]. For an occupancy grid the usual answer is to keep the scans and their
 pose-graph nodes and reintegrate.
 
+## A check that an empty map passes {#sec-h1-classes}
+
+The course has one check of the map's quality, H1. It leaves every fifth scan out, builds the map from the rest, and asks how many of the
+voxels the left-out scans saw agree with the map, the measure of Hornung et al. [@hornung2013octomap, pdf p. 11]. It gives
+{{< var ch28.h1_agree_pct >}} %, above its bound of 90 %.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you read on
+
+What would a map score that calls every voxel free, and so has no obstacle in it?
+:::
+
+It would score {{< var ch28.h1_allfree_pct >}} %, more than the real map. A scan crosses many voxels for each one it ends in, so the
+crossed voxels decide the pooled number. Counted apart, the two classes are far from equal:
+
+| Held-out voxels | known to the map | agree with the map (%) | agree with an empty map (%) |
+|---|--:|--:|--:|
+| crossed by a beam, should read free | {{< var ch28.h1_n_crossed >}} | {{< var ch28.h1_crossed_pct >}} | 100 |
+| hit by a beam, should read occupied | {{< var ch28.h1_n_hit >}} | {{< var ch28.h1_hit_pct >}} | 0 |
+| pooled, as H1 counts | | {{< var ch28.h1_agree_pct >}} | {{< var ch28.h1_allfree_pct >}} |
+
+: H1 split into its two classes (post hoc; H1 itself is unchanged). {#tbl-h1-classes}
+
+A third of the surfaces that a held-out scan touches are free space in this map. To find out why, `h1_cause.py` rebuilds the map with
+one suspect removed at a time and scores the same scans again:
+
+| What was changed | hit voxels that read occupied (%) | crossed voxels that read free (%) |
+|---|--:|--:|
+| nothing (H1) | {{< var ch28.h1c_base_hit >}} | {{< var ch28.h1c_base_crossed >}} |
+| moving objects removed, by their SemanticKITTI label | {{< var ch28.h1c_static_hit >}} | {{< var ch28.h1c_static_crossed >}} |
+| no clamp | {{< var ch28.h1c_no_clamp_hit >}} | {{< var ch28.h1c_no_clamp_crossed >}} |
+| beams raised by the 0.205° of @sec-lidar-3d | {{< var ch28.h1c_elevation_hit >}} | {{< var ch28.h1c_elevation_crossed >}} |
+| beams that end on the ground stop clearing 1.5 voxels above it | {{< var ch28.h1c_short_hit >}} | {{< var ch28.h1c_short_crossed >}} |
+| voxels of 0.1 m | {{< var ch28.h1c_voxel_0_1_hit >}} | {{< var ch28.h1c_voxel_0_1_crossed >}} |
+| voxels of 0.4 m | {{< var ch28.h1c_voxel_0_4_hit >}} | {{< var ch28.h1c_voxel_0_4_crossed >}} |
+| only the four scans within 10 frames, ground-truth poses | {{< var ch28.h1c_window_ground_truth_hit >}} | {{< var ch28.h1c_window_ground_truth_crossed >}} |
+| the same four scans, each registered to the held-out one | {{< var ch28.h1c_window_icp_poses_hit >}} | {{< var ch28.h1c_window_icp_poses_crossed >}} |
+| the same, and ground beams stop short | {{< var ch28.h1c_window_icp_poses_short_hit >}} | {{< var ch28.h1c_window_icp_poses_short_crossed >}} |
+
+: One suspect removed at a time (post hoc). {#tbl-h1-cause}
+
+Three suspects are cleared. Moving objects are {{< var ch28.h1c_who_moving_share_of_misread >}} % of the misread voxels, so removing them
+changes nothing. The clamp and the beam elevation move the number by a point or three.
+
+The largest single cause is geometry. The scanner is 1.7 m above the road, so at 20 m its beam comes down at about 5° and runs through the
+road's own layer of voxels for about 2 m before it ends. Every such voxel gets a miss, and the next scans, from a metre further on, do the
+same to the voxels where this scan ended. Half of the held-out road voxels within 20 m read free
+({{< var ch28.h1c_who_ground_under_10_m_hit >}} % right below 10 m, {{< var ch28.h1c_who_ground_10_to_20_m_hit >}} % from 10 to 20 m), against
+{{< var ch28.h1c_who_building_fence_hit >}} % right on buildings and fences. When beams that end on the ground stop clearing just above it, the hit
+score rises from {{< var ch28.h1c_base_hit >}} to {{< var ch28.h1c_short_hit >}} %. Smaller voxels make it worse and larger ones better, as a beam that skims a
+thick layer would. The rest of the grid pays for the change with {{< var ch28.h1c_base_crossed >}} to
+{{< var ch28.h1c_short_crossed >}} % on crossed voxels.
+
+The second cause is that scans from far along the drive do not land where the near ones do. A map of only the four nearest
+scans, with the same poses, scores {{< var ch28.h1c_window_ground_truth_hit >}} %, and registering those four onto the held-out scan
+raises that to {{< var ch28.h1c_window_icp_poses_hit >}} %, by moves of
+{{< var ch28.h1c_icp_moves_20m_cm_horizontal >}} cm sideways and {{< var ch28.h1c_icp_moves_20m_cm_vertical >}} cm in height at 20 m. A fifth of a voxel is
+enough to matter. Where the street is driven twice the full map scores {{< var ch28.h1c_revisit_driven_twice_hit >}} %, elsewhere
+{{< var ch28.h1c_revisit_driven_once_hit >}} %.
+
+With both causes treated the score is {{< var ch28.h1c_window_icp_poses_short_hit >}} %, and the ground is no longer the problem:
+{{< var ch28.h1c_who_window_vegetation_share_of_misread >}} % of what is still misread is vegetation, where one beam can stop and the
+next one pass. The scans that built the map do not agree with it either; scored against themselves they
+reach {{< var ch28.h1c_in_sample_hit >}} %. So an occupancy grid at 0.2 m with these settings is a poor witness for the road
+surface and a fair one for walls. A planner should take the ground from a map made for it, such as a height per cell, and read
+from this grid only the obstacles that stand above it.
+
 ## A short film of the map being built
 
 ::: {.content-visible when-format="html"}
@@ -504,6 +597,12 @@ A map compared with a reference returns an IoU and a Chamfer distance whatever w
 whether the trajectory, the map builder, the instrument that measures the map or the reference is at fault. The cases
 below were met while building this chapter. Each was settled by stating the symptom as a number, listing what could
 cause it, and changing one input at a time.
+
+### A high score on a rare class
+
+H1 reads {{< var ch28.h1_agree_pct >}} %, and the thing the map is for, its obstacles, is right {{< var ch28.h1_hit_pct >}} % of the time. The
+test takes one line: score the constant answer. If "everything is free" does as well as the map, the measure is counting the common
+class. Then score each class by itself, and look for causes only in the class that is wrong (@tbl-h1-cause).
 
 ### A control that fails
 
@@ -549,7 +648,7 @@ python chapters/28-maps-for-purpose/validate.py
 ```
 
 The tests check hand-built rays, the log-odds counts, the Open3D comparison and the octree counts. The full run takes
-about {{< var ch28.runtime_s >}} s on 8 processes.
+about {{< var ch28.runtime_s >}} s on 6 processes.
 
 `validate.py` reads the stretch, runs the LiDAR odometry, builds {{< var ch28.n_used >}}-scan maps from each trajectory at
 three voxel sizes, compares them, and writes the figures, `data/maps.json` and the video. The screen of the ORB-SLAM3
@@ -560,7 +659,7 @@ file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the 
 | R1 | traversal of 200 random segments | brute-force sampling, 50,001 points per segment | ≥ 98 % identical, none missed | pass |
 | R2 | toy room, 20,000 beams | walls on known voxel centres | hits on walls, no free voxel outside | pass |
 | O1 | voxels hit at 0.4 m over the stretch | Open3D `VoxelGrid` of the same points | symmetric difference ≤ 10⁻⁴ | pass |
-| H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | pass |
+| H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | pass; so would an empty map (@sec-h1-classes) |
 | M1 | 1° injected into the second pass | $r\,\delta\psi$ at 30 m = 0.524 m | within 0.10 m; control below 0.10 m | fail, a finding about the ground truth (@sec-gt-revisit) |
 | M2 | double-wall offset, real trajectories | prediction from the pose errors, @eq-wall-shift | within 0.15 m + 25 % | pass |
 | N1 | every map and trajectory | | no NaN | pass |
@@ -569,11 +668,9 @@ file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the 
 | T0 (post hoc) | the ORB-SLAM3 file | the ground-truth path length | within 5 % | fail, a finding about the file |
 
 The failure shown is the double wall at the revisit (@fig-double-wall), and the one nobody planted is in the reference
-itself (@sec-gt-revisit). H1 gave {{< var ch28.h1_agree_pct >}} % agreement, with {{< var ch28.h1_unknown_pct >}} % of the held-out voxels unknown
-to the map and left out, which is how the course reads Hornung et al.'s definition. The number is weaker evidence than
-it looks. A scan crosses far more voxels than it hits, so a map that called every known voxel free would score as high on
-this measure as the real one. H1 therefore says that free space is right, and almost nothing about the occupied voxels a
-planner must avoid; for those, score the held-out hits separately.
+itself (@sec-gt-revisit). H1 passed at {{< var ch28.h1_agree_pct >}} % agreement, with {{< var ch28.h1_unknown_pct >}} % of the
+held-out voxels unknown to the map and left out, which is how the course reads Hornung et al.'s definition. What that
+number is worth is the subject of @sec-h1-classes.
 
 ### The reader's lab
 
@@ -594,7 +691,7 @@ beam with `maps.traverse` and look for a step past the end voxel on an axis the 
 3. Predict the IoU between two copies of a flat wall one voxel thick, offset perpendicular to the wall by $d < v$, in
    terms of $d/v$. Then shift the ground-truth map by 0.1 m in `validate.py` and compare at 0.2 and 0.4 m.
 4. Change the inverse sensor model to $p = 0.9$ and $p = 0.2$. Predict which voxels change state, then rebuild the
-   ground-truth map and compare H1.
+   ground-truth map and compare the two rows of @tbl-h1-classes.
 5. The planning grid treats unknown cells as neither free nor occupied. Find the unknown cells on the road in
    @fig-representations and explain why the sensor never saw them.
 

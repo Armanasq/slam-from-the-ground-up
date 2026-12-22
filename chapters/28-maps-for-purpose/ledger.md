@@ -89,3 +89,29 @@ One entry per failed check. Status stays open until the course owner closes it.
   bound. H1's pass stands as recorded; the text now says what it does not show. A replacement would bound the agreement on
   hit voxels and on crossed voxels separately. Why a third of the held-out hits read free is not tested (candidates:
   grazing beams clearing the road, one beam per hit voxel, moving objects, pose error).
+
+## 2026-12-22 H1 cannot see the obstacles (review finding; values added, no check or threshold changed)
+
+- Defect confirmed. H1 passes at 93.24 % and a map that calls every known voxel free scores 93.63 %. Per class: 95.17 % of
+  the crossed voxels read free and 64.91 % of the hit voxels read occupied (`h1_cause.py`, whose first row had to give the
+  93.24 % of the lab and the per-class values of the review, and did).
+- Ground-truth floor. The maps are ranked against a reference that disagrees with itself where the street is driven twice.
+  `validate.py` now places the scans of the second pass twice, with their ground-truth poses and registered onto the first pass, and
+  scores one map against the other; control: registered onto their own pass.
+- Predictions for the floor before any run: registration moves the second pass by 0.5 to 1.2 m, the control by under 0.1 m;
+  floor IoU at 0.2 m below 0.35 and Chamfer distance 0.2 to 0.5 m; the LiDAR odometry's score on the same scans is not
+  distinguishable from the floor, dead reckoning's at 0.001° is worse than it.
+- Outcome of the floor (29 scans of the second pass, full run). Registration onto the first pass moves the scans by 0.75 m in the median
+  (1.10 m at most), the control by 0.03 m (0.07 m). Floor against control: IoU 0.224 / 0.405 / 0.586 against 0.734 / 0.865 / 0.925
+  at 0.2 / 0.4 / 0.8 m; Chamfer distance about 0.20 m against 0.03 m. Dead reckoning at 0.0573 deg per frame: 0.207 and
+  0.665 m at 0.4 m; LiDAR odometry: 0.047 and 1.403 m; dead reckoning at 0.0057 deg: 0.519 and 0.132 m, better than the floor.
+- One prediction was wrong: the LiDAR odometry is far worse than the floor, not level with it (its map is off in height, as the
+  tilt test above already showed). The order of the two real trajectories stands; differences below the floor cannot be ranked.
+- Causes of the misread hit voxels (`h1_cause.py`, one input changed at a time; hit / crossed in %):
+  base 64.91 / 95.17; moving objects removed 64.92 / 95.16; no clamp 63.81 / 95.60; beams raised 0.205 deg 67.56 / 95.29; ground beams
+  stop clearing 1.5 voxels above their end 76.66 / 92.84; voxel 0.1 m 42.71 / 98.24, 0.4 m 83.40 / 89.09; only the four nearest scans
+  77.02 / 96.35, those registered by ICP 81.00 / 96.64, and with short ground beams 87.82 / 96.01; in-sample 77.72 / 95.86.
+  So: grazing ground beams first, disagreement between scans far apart second, not movers, not the clamp. About 12 % stay
+  misread with both treated, half of them on vegetation; why was not tested.
+- All other checks and values are as before (full run: M1 and T0 fail, the rest pass; only `runtime_s` changed among the old values).
+  The pool is 6 processes instead of 8. Replacement for H1: `docs/plan/proposals/28-H1r.md`, waiting for review.
