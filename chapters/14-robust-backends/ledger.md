@@ -239,3 +239,25 @@
 - Code moved for this: the graphs, methods and scoring of `validate.py` are now in `bench.py`, imported by both, with
   Phi and the noise draw as arguments whose defaults are the old constants. A full run of `validate.py` at the end
   has to give the old values.
+
+### B3 outcome: Phi = 1 was the cause for DCS, both causes for switchable constraints; intel's weak information does not explain PCM (2026-12-23)
+
+- Smoke PASS before the full run. Known answers: 12.35 % of 32,800 calibrated closures above 10 (12.47 % expected) and
+  98.62 % above 1 (98.56 %); Phi = 1 gives the stored counts (82, 82, 49, 25) and distances; Phi = 1e12 gives least
+  squares (2 rejected, poses within 5.4e-10 m, verdict "parameter"), Phi = 1 the verdict "start"; PCM on intel gives
+  the stored median. No warning. Full run 55 s for 227 solves (one core each, 12 processes), no warning, no solve at
+  the cap. The stored times per solve in this chapter are about ten times longer: they were measured under load 44
+  to 100.
+- KITTI 00 clean, from dead reckoning, Phi = 10: DCS rejects 2 of 82 (parameter), SC 31 (both). From X*: 2 and 6. The
+  prediction from X*, "within a few of 2", holds for DCS and is at its edge for SC.
+- KITTI 00 sweep at Phi = 10: neither method accepts a false closure in 48 graphs each. DCS stays at its clean
+  answer throughout. SC keeps its own answer with random closures and leaves it at 40 % grouped, where the count of
+  rejected true closures jumps between 6, 31, 39 and 74 without a false closure accepted; in four of those seven draws
+  the new answer rejects fewer true closures than the clean one.
+- Intel, PCM at 10 % random: 3, 4 and 5 false closures accepted with the stored information, 3, 4 and 4 with it
+  multiplied by 100. The candidate explanation is wrong and its sentence is out of the text; no other cause was tested.
+- Text: new section on Phi with a table, two rows in the clean table, the sentence that Phi = 1 was the only value run
+  removed, "a redescending kernel drops both" limited to a narrow scale in three places, exercise 1 replaced because
+  the table now answers it.
+- Not shown: another value than 10, a noise model that is not exact, the intel and M3500 sweeps. On clean M3500 DCS
+  with Phi = 10 still depends on the start (6.1 from X* against 0.0034).

@@ -73,6 +73,10 @@ def values(rows=None, new=NEW, ratios=RATIOS, seeds=(0, 1, 2), n=82):
             V[f"b3_acc_{q}"] = first(lambda x: x["false_acc"] > 0)
             V[f"b3_nacc_{q}"], V[f"b3_n_{q}"] = sum(x["false_acc"] > 0 for x in every), len(every)
             V[f"b3_trmin_{q}"], V[f"b3_trmax_{q}"] = min(x["true_rej"] for x in every), max(x["true_rej"] for x in every)
+            if pol == "group":
+                V[f"b3_tr_{k}"] = "{} to {}".format(V[f"b3_trmin_{q}"], V[f"b3_trmax_{q}"])
+                o = [T["kitti", pol, r, s, "dr", m, 1.0]["true_rej"] for r in ratios for s in seeds]
+                V[f"b3_old_tr_{k}"] = f"{min(o)} to {max(o)}"
             V[f"b3_dmax_{q}"] = f"{max(x['dev0'] for x in every):.2g}"
     for g in ("intel", "intel100"):
         P = [T[g, "random", 0.1, s, "dr", "PCM", 1.0] for s in (0, 1, 2)]

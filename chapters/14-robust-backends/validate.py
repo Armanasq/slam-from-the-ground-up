@@ -91,6 +91,9 @@ its reference X* is not SC's answer even without false closures (ledger.md). P2 
      start alone, measured in the same run); (c) the number of true closures rejected within the floor t0 of the
      clean run's count, t0 the difference between the clean counts from the two starts. Three draws per ratio decide
      "holds" per case, not a rate (A0 above)
+Experiments registered on 2026-12-23, each in its own script with its criterion and smoke test: b3.py (Phi = 10; PCM on
+intel with rescaled loops), b2.py (PCM with a misstated odometry covariance), b1.py (30 paired draws for four fixed
+comparisons). They hold no check of this file; it reads their raw rows from data/ and does not repeat the solves.
 Smoke (--smoke): KITTI 00 cut to its first 2500 frames (250 keyframes), intel to its first 600 poses, M3500 to its
 first 1000; seed 0 only for the sweep (SEEDS) and seed 3 only for P1r (P1R_SEEDS); ratios, policies, methods,
 the 400 M2b draws and every check unchanged. Smoke pass: every check passes and the run
@@ -113,6 +116,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
 from slamkit import datasets, graph, lie, opt, robust
 from bench import *  # noqa: F403  graphs, methods and scoring, shared with b1.py, b2.py and b3.py
+import b3
 
 warnings.simplefilter("always")
 R = Results(__file__)
@@ -672,6 +676,9 @@ for m in ("DCS", "GNC-TLS"):
 print(f"warnings during the run: {len(WARN)}")
 for w in WARN[:20]:
     print("  WARNING", w)
+# the experiments b1.py, b2.py and b3.py: their values from the raw rows in data/, which only those scripts measure
+for b in (b3,):
+    R.values.update(b.values())
 R["n_warnings"] = len(WARN)
 R["run_min"] = f"{(time.time() - t_start) / 60:.1f}"
 R.write()

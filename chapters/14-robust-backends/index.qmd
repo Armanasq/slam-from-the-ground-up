@@ -110,7 +110,9 @@ Geman-McClure, DCS and switchable constraints reject the false closure and every
 ({{< var ch14.fold_trej_gm >}} of {{< var ch14.kitti_loops >}}), and stay where dead reckoning left them,
 {{< var ch14.fold_dev_gm >}} m from $X^\star$. That is @sec-batch-estimation's failure in all three forms of one cost:
 K2 shows that switchable constraints and Geman-McClure are the same method, and DCS's factor 2 cannot help when every
-true closure starts far outside $\Phi$. From dead reckoning the true closures look as wrong as the false one.
+true closure starts far outside $\Phi$. From dead reckoning the true closures look as wrong as the false one, at
+least to a kernel with $\Phi = 1$; @sec-robust-phi repeats the clean graph and the sweep with $\Phi = 10$, and DCS then
+keeps them.
 
 GNC with either kernel and PCM reject the false closure and keep almost every true one. They end
 {{< var ch14.fold_dev_gncgm >}}, {{< var ch14.fold_dev_gnctls >}} and {{< var ch14.fold_dev_pcm >}} m from
@@ -234,9 +236,9 @@ weights at several values of $\mu$. The dotted line is the rejection gate $\sqrt
 
 ## Graduated non-convexity {#sec-robust-gnc}
 
-A bounded kernel discards the information it needs to find its own basin. From dead reckoning the true loop closures
-are as far off as the false ones, so a redescending kernel cannot tell them apart and drops both, which is the failure
-@sec-batch-estimation measured. Graduated non-convexity starts from a surrogate cost that is convex, or nearly so,
+A bounded kernel can discard the information it needs to find its own basin. From dead reckoning the true loop closures
+are as far off as the false ones, so a redescending kernel with a narrow scale cannot tell them apart and drops both,
+which is the failure @sec-batch-estimation measured. Graduated non-convexity starts from a surrogate cost that is convex, or nearly so,
 and makes it less convex step by step until it is the kernel wanted [@yang2020gnc, pdf p. 3]. Each step starts from
 the previous answer, so the estimate is carried along while the kernel sharpens.
 
@@ -494,19 +496,19 @@ as its best case. GNC-TLS breaks at
 {{< var ch14.brk0_kitti_random_gnctls >}} random and {{< var ch14.brk0_kitti_group_gnctls >}} grouped. Geman-McClure,
 DCS and switchable constraints also "hold", but at dead reckoning: they reject all {{< var ch14.kitti_loops >}} true
 closures at 0 % already and stay {{< var ch14.z_dev_kitti_dcs >}} m from $X^\star$, so nothing the false closures do
-can move them. A method that rejects everything is never broken by outliers. That is a result about $\Phi = 1$, the
-only value the lab runs: a true closure with six degrees of freedom has an expected $\chi^2$ of 6, so $\Phi = 1$ starts
-to down-weight it well below its usual size (@sec-robust-hand). It says nothing about either method with $\Phi$ set to
-the scale of calibrated closures, which is exercise 1.
+can move them. A method that rejects everything is never broken by outliers. That is a result about $\Phi = 1$: a true
+closure with six degrees of freedom has an expected $\chi^2$ of 6, so $\Phi = 1$ starts to down-weight it well below its
+usual size (@sec-robust-hand). @sec-robust-phi gives the same rows for $\Phi = 10$, where they change.
 
 Intel turns this round. Its true loop closures are underconfident (mean $\chi^2$ at $X^\star$
 {{< var ch14.intel_chi2_loop >}} against 3 for a calibrated 3-dof block), so from dead reckoning the true closures
 already look good under $\Phi = 1$, and DCS holds to {{< var ch14.brk0_intel_random_dcs >}} random and
 {{< var ch14.brk0_intel_group_dcs >}} grouped, with median distance {{< var ch14.d50_intel_group_dcs >}} from $X^\star$
 at 50 % grouped. PCM breaks at {{< var ch14.brk0_intel_random_pcm >}} random and
-{{< var ch14.brk0_intel_group_pcm >}} grouped, and the lab does not say why. One candidate is the same weak information
-read the other way (large loop covariances make the pairwise gate loose), and exercise 2's rescaling, run with PCM in
-place of GNC-TLS, would test it. GNC breaks at {{< var ch14.brk0_intel_random_gnctls >}} (TLS) and
+{{< var ch14.brk0_intel_group_pcm >}} grouped, and the lab does not say why. The obvious candidate, that large loop
+covariances make the pairwise gate loose, was tested and fails: at 10 % random PCM accepts
+{{< var ch14.b3_pcm_intel_acc >}} of {{< var ch14.b3_pcm_intel_nfalse >}} false closures on the three draws with the
+file's loop information, and {{< var ch14.b3_pcm_intel100_acc >}} with that information multiplied by 100. GNC breaks at {{< var ch14.brk0_intel_random_gnctls >}} (TLS) and
 {{< var ch14.brk0_intel_random_gncgm >}} (Geman-McClure) with random closures; @sec-robust-disagree has the two
 causes the lab found.
 
@@ -519,6 +521,44 @@ Manhattan trials but one successful with up to 1000 outliers [@sunderhauf2012swi
 start and their Manhattan file differ from the lab's, and their error is the relative pose error between poses, which a
 map bent by a slow drift barely raises. P1 shows that the claim does not
 carry over to this setup.
+
+### Phi at the scale of a true closure {#sec-robust-phi}
+
+DCS leaves a closure at full weight while $\chi^2 \le \Phi$. A calibrated closure with six degrees of freedom exceeds 1
+in 98.6 % of draws and 10 in 12.5 %, so $\Phi = 1$ turns down nearly every true closure even at $X^\star$ and
+$\Phi = 10$ about one in eight. A second experiment, `b3.py`, solves the clean graphs and the KITTI 00 sweep again with
+$\Phi = 10$ on the same draws. Its rule was fixed before the run: if a method, started from dead reckoning on the clean
+graph, rejects at most 6 true closures, four more than least squares, the parameter was the cause of the total
+rejection; if it rejects half of them or more, the start is; in between, both.
+
+| back end | clean, rejected from dead reckoning / from $X^\star$ | random: leaves its own answer at | grouped: leaves its own answer at | grouped: true closures rejected, all draws |
+|---|---:|---:|---:|---:|
+| DCS, $\Phi = 1$ | {{< var ch14.z_trej_kitti_dcs >}} / {{< var ch14.zo_trej_kitti_dcs >}} | {{< var ch14.brk0_kitti_random_dcs >}} | {{< var ch14.brk0_kitti_group_dcs >}} | {{< var ch14.b3_old_tr_dcs >}} |
+| DCS, $\Phi = 10$ | {{< var ch14.b3_trej_kitti_dr_dcs >}} / {{< var ch14.b3_trej_kitti_opt_dcs >}} | {{< var ch14.b3_brk0_random_dcs >}} | {{< var ch14.b3_brk0_group_dcs >}} | {{< var ch14.b3_tr_dcs >}} |
+| switchable constraints, $\Phi = 1$ | {{< var ch14.z_trej_kitti_sc >}} / {{< var ch14.zo_trej_kitti_sc >}} | {{< var ch14.brk0_kitti_random_sc >}} | {{< var ch14.brk0_kitti_group_sc >}} | {{< var ch14.b3_old_tr_sc >}} |
+| switchable constraints, $\Phi = 10$ | {{< var ch14.b3_trej_kitti_dr_sc >}} / {{< var ch14.b3_trej_kitti_opt_sc >}} | {{< var ch14.b3_brk0_random_sc >}} | {{< var ch14.b3_brk0_group_sc >}} | {{< var ch14.b3_tr_sc >}} |
+
+: KITTI 00, {{< var ch14.kitti_loops >}} true loop closures: DCS and switchable constraints at two values of $\Phi$. The
+sweep columns use the ratios, draws and 0.1 m threshold of @tbl-robust-break0. {#tbl-robust-phi}
+
+For DCS the parameter was the cause. With $\Phi = 10$ it rejects {{< var ch14.b3_trej_kitti_dr_dcs >}} true closures
+from dead reckoning, as many as least squares, ends {{< var ch14.b3_dev_kitti_dr_dcs >}} m from $X^\star$ instead of
+{{< var ch14.z_dev_kitti_dcs >}}, and accepts no false closure in any of the {{< var ch14.b3_n_random_dcs >}} random and
+{{< var ch14.b3_n_group_dcs >}} grouped graphs, up to 70 %. A start that is metres off does not by itself defeat a
+redescending kernel here. For switchable constraints the answer is both. The larger $\Phi$ brings the count down from
+{{< var ch14.z_trej_kitti_sc >}} to {{< var ch14.b3_trej_kitti_dr_sc >}}, but the same method started at $X^\star$ rejects
+{{< var ch14.b3_trej_kitti_opt_sc >}}, so the start still matters. With grouped false closures it
+accepts none of them and still leaves its own clean answer at {{< var ch14.b3_brk0_group_sc >}}, because the number of
+true closures it drops jumps between a few fixed answers from draw to draw ({{< var ch14.b3_tr_sc >}}), sometimes to a
+better one than its clean answer. The two methods have the same $\Phi$ and different weights: DCS keeps
+full weight up to $\Phi$ and four times the switch's weight far beyond it.
+
+The practical reading is that $\Phi = 1$, the value both papers use, is a poor default for calibrated closures with six
+degrees of freedom, and that a comparison which condemns DCS should say which $\Phi$ it ran. It does not make 10 the right
+value for a front end. This is one graph whose noise model is exact, 10 was not compared with 5 or 20, and on the clean
+M3500 graph DCS with $\Phi = 10$ still ends {{< var ch14.b3_dev_manha_dr_dcs >}} from $X^\star$ when it starts at dead
+reckoning and {{< var ch14.b3_dev_manha_opt_dcs >}} when it starts at $X^\star$ (@tbl-robust-zero). The intel and M3500
+sweeps were not run at $\Phi = 10$.
 
 The median time per solve on M3500 was {{< var ch14.t_manha_dcs >}} s for DCS, {{< var ch14.t_manha_sc >}} s for
 switchable constraints, {{< var ch14.t_manha_gnctls >}} s for GNC-TLS and {{< var ch14.t_manha_pcm >}} s for PCM with
@@ -604,12 +644,15 @@ $X^\star$, where every true closure fits, how many will they reject? Write a num
 | Geman-McClure | {{< var ch14.z_dev_kitti_gm >}} | {{< var ch14.z_trej_kitti_gm >}} / {{< var ch14.zo_trej_kitti_gm >}} | {{< var ch14.z_dev_intel_gm >}} | {{< var ch14.z_trej_intel_gm >}} / {{< var ch14.zo_trej_intel_gm >}} | {{< var ch14.z_dev_manha_gm >}} | {{< var ch14.z_trej_manha_gm >}} / {{< var ch14.zo_trej_manha_gm >}} |
 | DCS | {{< var ch14.z_dev_kitti_dcs >}} | {{< var ch14.z_trej_kitti_dcs >}} / {{< var ch14.zo_trej_kitti_dcs >}} | {{< var ch14.z_dev_intel_dcs >}} | {{< var ch14.z_trej_intel_dcs >}} / {{< var ch14.zo_trej_intel_dcs >}} | {{< var ch14.z_dev_manha_dcs >}} | {{< var ch14.z_trej_manha_dcs >}} / {{< var ch14.zo_trej_manha_dcs >}} |
 | switchable constraints | {{< var ch14.z_dev_kitti_sc >}} | {{< var ch14.z_trej_kitti_sc >}} / {{< var ch14.zo_trej_kitti_sc >}} | {{< var ch14.z_dev_intel_sc >}} | {{< var ch14.z_trej_intel_sc >}} / {{< var ch14.zo_trej_intel_sc >}} | {{< var ch14.z_dev_manha_sc >}} | {{< var ch14.z_trej_manha_sc >}} / {{< var ch14.zo_trej_manha_sc >}} |
+| DCS, $\Phi = 10$ | {{< var ch14.b3_dev_kitti_dr_dcs >}} | {{< var ch14.b3_trej_kitti_dr_dcs >}} / {{< var ch14.b3_trej_kitti_opt_dcs >}} | {{< var ch14.b3_dev_intel_dr_dcs >}} | {{< var ch14.b3_trej_intel_dr_dcs >}} / {{< var ch14.b3_trej_intel_opt_dcs >}} | {{< var ch14.b3_dev_manha_dr_dcs >}} | {{< var ch14.b3_trej_manha_dr_dcs >}} / {{< var ch14.b3_trej_manha_opt_dcs >}} |
+| switchable constraints, $\Phi = 10$ | {{< var ch14.b3_dev_kitti_dr_sc >}} | {{< var ch14.b3_trej_kitti_dr_sc >}} / {{< var ch14.b3_trej_kitti_opt_sc >}} | {{< var ch14.b3_dev_intel_dr_sc >}} | {{< var ch14.b3_trej_intel_dr_sc >}} / {{< var ch14.b3_trej_intel_opt_sc >}} | {{< var ch14.b3_dev_manha_dr_sc >}} | {{< var ch14.b3_trej_manha_dr_sc >}} / {{< var ch14.b3_trej_manha_opt_sc >}} |
 | GNC-GM | {{< var ch14.z_dev_kitti_gncgm >}} | {{< var ch14.z_trej_kitti_gncgm >}} / {{< var ch14.zo_trej_kitti_gncgm >}} | {{< var ch14.z_dev_intel_gncgm >}} | {{< var ch14.z_trej_intel_gncgm >}} / {{< var ch14.zo_trej_intel_gncgm >}} | {{< var ch14.z_dev_manha_gncgm >}} | {{< var ch14.z_trej_manha_gncgm >}} / {{< var ch14.zo_trej_manha_gncgm >}} |
 | GNC-TLS | {{< var ch14.z_dev_kitti_gnctls >}} | {{< var ch14.z_trej_kitti_gnctls >}} / {{< var ch14.zo_trej_kitti_gnctls >}} | {{< var ch14.z_dev_intel_gnctls >}} | {{< var ch14.z_trej_intel_gnctls >}} / {{< var ch14.zo_trej_intel_gnctls >}} | {{< var ch14.z_dev_manha_gnctls >}} | {{< var ch14.z_trej_manha_gnctls >}} / {{< var ch14.zo_trej_manha_gnctls >}} |
 | PCM | {{< var ch14.z_dev_kitti_pcm >}} | {{< var ch14.z_trej_kitti_pcm >}} / {{< var ch14.zo_trej_kitti_pcm >}} | {{< var ch14.z_dev_intel_pcm >}} | {{< var ch14.z_trej_intel_pcm >}} / {{< var ch14.zo_trej_intel_pcm >}} | {{< var ch14.z_dev_manha_pcm >}} | {{< var ch14.z_trej_manha_pcm >}} / {{< var ch14.zo_trej_manha_pcm >}} |
 
 : Each method on the graph without false loop closures: distance from $X^\star$ when started from dead reckoning,
-and the number of true loop closures it rejects from dead reckoning and from $X^\star$. {#tbl-robust-zero}
+and the number of true loop closures it rejects from dead reckoning and from $X^\star$. Geman-McClure, DCS and
+switchable constraints use $\Phi = 1$ except in the two rows that say 10. {#tbl-robust-zero}
 
 Starting at $X^\star$ does not save the kernels with $\Phi = 1$ on KITTI 00. Switchable constraints still reject
 {{< var ch14.zo_trej_kitti_sc >}} of {{< var ch14.kitti_loops >}} true closures and DCS
@@ -715,8 +758,10 @@ the rest, and see which change moves the number. The entries below are from `led
 A robust method ends far from $X^\star$ with no false closure on the graph. Run it from $X^\star$ itself on the clean
 graph. If it moves away and its cost falls, the kernel's own minimum is elsewhere: switchable constraints with
 $\Xi = 1$ on M3500 move units away from $X^\star$ and roughly halve their cost (`ledger.md`, P1), and GTSAM's
-Geman-McClure does the same. The kernel then judges true closures against a $\chi^2$ of 1 (@sec-robust-hand), and the fix is a larger
-$\Phi$ or a better-calibrated noise model, not a different method. Any threshold on distance from $X^\star$ must be
+Geman-McClure does the same. The kernel then judges true closures against a $\chi^2$ of 1 (@sec-robust-hand), and the first
+thing to change is $\Phi$, not the method: at $\Phi = 10$ switchable constraints reject {{< var ch14.b3_trej_manha_dr_sc >}}
+true closures on that graph instead of {{< var ch14.z_trej_manha_sc >}} and end {{< var ch14.b3_dev_manha_dr_sc >}} from
+$X^\star$ instead of {{< var ch14.z_dev_manha_sc >}}. Any threshold on distance from $X^\star$ must be
 measured against this 0 % row first; the lab's P1 was not, and the ledger records that.
 
 The method ends at different places on graphs that differ only in closures it rejected. Count the false closures it
@@ -761,7 +806,7 @@ answer beside distance from $X^\star$ (@tbl-robust-break0).
 ## Where this stops {#sec-robust-stops}
 
 Every method here trusts the odometry and solves locally from dead reckoning. The local solve is the assumption that
-broke first in this lab: the redescending kernels reject everything from a start that is metres off, GNC with a local
+broke first in this lab: the redescending kernels with $\Phi = 1$ reject everything from a start that is metres off, GNC with a local
 inner solver keeps a closure that the first solve absorbed, and switchable constraints land in whichever of many
 nearby stationary points the path reaches. Yang et al. avoid the first two by solving each GNC stage to global
 optimality with SE-Sync [@yang2020gnc, pdf pp. 4, 6], and @sec-certify builds the chordal start and the certificate that
@@ -777,9 +822,9 @@ is located to within what three draws allow.
 
 ## Exercises
 
-1. Before running anything: with $\Phi = 10$ instead of 1, will DCS on the M3500 subset without false closures end
-   closer to $X^\star$ or further from it? Work out the DCS weight of a true closure with $\chi^2 = 3$ for both values,
-   then measure
+1. @tbl-robust-zero gives DCS on the clean M3500 subset at $\Phi = 1$ and 10. Before running anything: at $\Phi = 100$,
+   will it end closer to $X^\star$ from dead reckoning, and what will it cost once 10 % of the closures are false? Work
+   out the DCS weight of a closure with $\chi^2 = 3$ and of one with $\chi^2 = 1000$ for the three values, then measure
 2. Multiply the information of every intel loop closure by 100, which brings their mean $\chi^2$ at $X^\star$ near
    that of a calibrated 3-dof block. Predict whether GNC-TLS still keeps a false closure at 1 % (P2's failure), then run it
 3. Replace `robust.max_clique` by networkx's exact maximum clique on intel at 30 % grouped. Predict whether the accepted
