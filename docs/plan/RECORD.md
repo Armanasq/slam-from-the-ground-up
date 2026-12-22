@@ -16,6 +16,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 | 2026-12-21 | `slamkit` 2 is built in phases on one factor protocol and one solver | `2026-12-21-slamkit2-design.md` |
 | 2026-12-21 | No GPU backend | profiling: the hot spots are Python overhead on 3x3 to 6x6 blocks |
 | 2026-12-22 | A citation is accepted when `tools/check_citations.py` finds its quote on the page it names | "the passage was read" was a rule nobody could test |
+| 2026-12-22 | Phase 2 rows 2.2 and 2.4 are findings about GTSAM; their FAILs stay on record | owner's ruling; cause tests in `2026-12-22-phase2-log.md` |
 | 2026-12-22 | UI changes are issues in Armanasq/coursebook, not edits here | owner's rule |
 
 ## State
@@ -24,7 +25,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 |---|---|---|
 | 37 chapters | written, not pushed since the 2026-12-21 direction | `git log origin/main..` |
 | `slamkit` phases 0 and 1 | done | design doc C.5, C.6 rows 0.1 to 1.3 |
-| `slamkit` phase 2 (factors, solver, gauge report) | merged: 2.1 and 2.3 pass; 2.2 and 2.4 fail as registered because of the reference; 2.5 and 2.6 not started; v1 solvers stay the default | `2026-12-22-phase2-log.md` |
+| `slamkit` phase 2 (factors, solver, gauge report) | merged: 2.1 and 2.3 pass; 2.2 and 2.4 fail as registered and are findings about GTSAM (owner's ruling, 2026-12-22); 2.5 and 2.6 not started; v1 solvers stay the default | `2026-12-22-phase2-log.md` |
 | ch16 and ch17 full runs after the descriptor change | done 2026-12-22; ch17 timings to repeat on an idle machine | `chapters/16-keyframe-slam/ledger.md` |
 | Citations and review, all chapters | done 2026-12-22, defects below | `review/` |
 | Restructuring for teaching | after the reviews | `2026-12-21-gap-analysis.md` and `review/` |
