@@ -171,6 +171,72 @@ def depth_sigma(z, b_perp, f, sigma_px):
     return np.sqrt(2) * z ** 2 * sigma_px / (f * b_perp)
 
 
+# ---------------------------------------------------------------- homographies
+
+def transfer_map(H, u):
+    """Pixels (N, 2) moved by a homography: H u~, divided by its third coordinate."""
+    p = _h(u) @ H.T
+    return p[:, :2] / p[:, 2:]
+
+
+def transfer_error(H, u1, u2):
+    """Pixel distance between u1 and where H (u1~ ~ H u2~) puts u2."""
+    return np.linalg.norm(u1 - transfer_map(H, u2), axis=1)
+
+
+def ransac_homography(u1, u2, thr=np.sqrt(5.991), p=0.999, max_iter=20000, rng=None):
+    """eq-h-dlt inside RANSAC: H with u1~ ~ H u2~ (eq-homography's order), from samples of four matches. A match is an
+    inlier when the transfer error is within thr pixels in both images. H is then refitted to the inliers until they
+    stop changing. Returns H, inlier mask, samples drawn."""
+    from .camera import homography
+    rng = np.random.default_rng(0) if rng is None else rng
+
+    def inliers(H):
+        with np.errstate(all="ignore"):                       # three collinear points in a sample give a singular H
+            try:
+                return (transfer_error(H, u1, u2) <= thr) & (transfer_error(np.linalg.inv(H), u2, u1) <= thr)
+            except np.linalg.LinAlgError:
+                return np.zeros(len(u1), bool)
+    best, k, need = np.zeros(len(u1), bool), 0, max_iter
+    while k < min(need, max_iter):
+        k += 1
+        i = rng.choice(len(u1), 4, replace=False)
+        with np.errstate(all="ignore"):
+            inl = inliers(homography(u2[i], u1[i]))
+        if inl.sum() > best.sum():
+            best, need = inl, ransac_iterations(inl.mean(), 4, p)
+    if best.sum() < 4:
+        raise ValueError(f"RANSAC found {best.sum()} inliers in {k} samples; four are needed")
+    for _ in range(10):
+        H = homography(u2[best], u1[best])
+        inl = inliers(H)
+        if np.array_equal(inl, best):
+            break
+        best = inl
+    return H, best, k
+
+
+def decompose_homography(H, x2=None):
+    """eq-h-planes, eq-h-pose: every (R, t/d, n) with H ~ R + (t/d) n^T, for H in normalised coordinates (K1^-1 H K2),
+    X_1 = R X_2 + t and the plane n^T X_2 = d in camera 2. Four of them, in pairs (n, t) and (-n, -t). With the
+    normalised inliers x2 given, only those with n^T x2~ > 0 for all of them (the plane in front of camera 2) are kept:
+    two at most. A pure rotation returns one solution, with t/d = 0 and n = NaN."""
+    H = H * np.sign(np.linalg.det(H)) / np.linalg.svd(H, compute_uv=False)[1]       # middle singular value 1, det > 0
+    _, s, Vt = np.linalg.svd(H)
+    if s[0] - s[2] < 1e-12:
+        return [(H, np.zeros(3), np.full(3, np.nan))]
+    a, c = np.sqrt(max(1 - s[2] ** 2, 0)), np.sqrt(max(s[0] ** 2 - 1, 0))
+    out = []
+    for sg in (1, -1):
+        w = (a * Vt[0] + sg * c * Vt[2]) / np.hypot(a, c)      # with Vt[1], spans a plane that H maps without stretch
+        n = np.cross(Vt[1], w)
+        Hv, Hw = H @ Vt[1], H @ w
+        R = np.stack([Hv, Hw, np.cross(Hv, Hw)], 1) @ np.stack([Vt[1], w, n], 1).T
+        t = (H - R) @ n
+        out += [(R, t, n), (R, -t, -n)]
+    return out if x2 is None else [q for q in out if np.all(_h(x2) @ q[2] > 0)]
+
+
 # ---------------------------------------------------------------- degeneracy: H against F, parallax
 
 def orb_scores(H, F, u1, u2, sigma=1.0):

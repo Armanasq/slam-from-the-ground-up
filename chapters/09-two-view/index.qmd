@@ -27,6 +27,7 @@ bin only, and T3cr in its three nearest. These three are open, and @sec-two-view
   convention
 - decompose E into its four candidate poses and pick one by the cheirality test
 - triangulate a match, predict its depth uncertainty from the baseline, and test the prediction against a lidar
+- estimate a homography from matches, take it apart into rotation, translation and plane, and say why two answers remain
 - tell a pure rotation from a translation before trusting a translation direction, and know which flags work
 - refine a PnP pose by Gauss-Newton on SE(3)
 :::
@@ -466,8 +467,129 @@ $$
 \tilde u_1 \simeq K_1 \Big(R + \frac{t\, n^\top}{d}\Big) K_2^{-1}\, \tilde u_2 ,
 $$ {#eq-homography}
 
-and with $t = 0$ the same holds for any scene with $H = K_1 R K_2^{-1}$. Both cases are the degenerate ones of
-@sec-five-point, and Gao's advice is to estimate $F$ and $H$ together and keep the one with the smaller reprojection
+and with $t = 0$ the same holds for any scene with $H = K_1 R K_2^{-1}$.
+
+### Estimating H from matches {#sec-h-dlt}
+
+The unknown is a $3 \times 3$ matrix up to scale, eight numbers. Let $h_1^\top, h_2^\top, h_3^\top$ be its rows. One match
+says $\tilde u_1 \simeq H\tilde u_2$ with an unknown factor, and dividing by the third coordinate removes it:
+
+$$
+u_1 = \frac{h_1^\top \tilde u_2}{h_3^\top \tilde u_2}, \quad v_1 = \frac{h_2^\top \tilde u_2}{h_3^\top \tilde u_2}
+\quad\Longrightarrow\quad
+\begin{bmatrix} \tilde u_2^\top & 0 & -u_1 \tilde u_2^\top \\ 0 & \tilde u_2^\top & -v_1 \tilde u_2^\top \end{bmatrix}
+\begin{bmatrix} h_1 \\ h_2 \\ h_3 \end{bmatrix} = 0 .
+$$ {#eq-h-dlt}
+
+Compare @eq-eight-row. There a match gave one equation, because a point on a line is free to slide along it. Here a match
+gives two, because $H$ says where the point lands. Four matches, no three on a line, fix $H$, and with more the answer
+is again the singular vector of the smallest singular value. Gao calls this the direct linear transform
+[@gao2021slam, pdf p. 163]. The entries of a row in pixels range from 1 to $10^6$, as they did for $F$, so Hartley's
+normalisation of @eq-hartley-T is applied to both images and undone at the end. Chapter 07 needed the same function for
+calibration boards, so it lives there:
+
+```{.python filename="slamkit/camera.py"}
+    A = np.zeros((2 * len(P), 9))
+    A[0::2, 0:3], A[0::2, 6:9] = a, -b[:, :1] * a
+    A[1::2, 3:6], A[1::2, 6:9] = a, -b[:, 1:2] * a
+    H = np.linalg.svd(A)[2][-1].reshape(3, 3)
+    H = np.linalg.inv(Tb) @ H @ Ta
+    return H / H[2, 2]
+```
+
+Real matches contain outliers, so `ransac_homography` wraps it in the loop of @sec-ransac with samples of four. It accepts
+a match whose transfer error is below $\sqrt{5.991} = 2.45$ px in both images, and refits to the inliers until the set
+stops changing. A homography is cheap to sample: with half the matches good, @eq-ransac-k asks for 72 samples of four at
+99 % confidence, against 1177 samples of eight.
+
+### From H to a pose, by hand {#sec-h-by-hand}
+
+Take a wall 2 m in front of camera 2, facing it, so $n = (0, 0, 1)^\top$ and $d = 2$. Camera 2 stands half a metre to the
+right of camera 1 and looks the same way: $R = I$, $t = (0.5, 0, 0)^\top$. In normalised coordinates
+
+$$
+H = R + \frac{t\,n^\top}{d} = \begin{bmatrix} 1 & 0 & 0.25 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix},
+$$
+
+and every point of the wall moves by 0.25 to the right. Now forget $R$, $t$ and $n$ and try to get them back from $H$.
+
+The key is what $H$ does to directions that lie in the plane. If $n^\top x = 0$ then $Hx = Rx$, and a rotation preserves
+length. So look for vectors that $H$ does not stretch. The $y$ axis is one. For $x = (a, 0, c)$ we have
+$Hx = (a + c/4,\ 0,\ c)$, and equal length requires
+
+$$
+(a + c/4)^2 + c^2 = a^2 + c^2 \quad\Longrightarrow\quad c\,(a/2 + c/16) = 0 .
+$$ {#eq-h-planes}
+
+There are two solutions. $c = 0$ gives the plane spanned by $x$ and $y$, whose normal is $(0, 0, 1)$: the wall. But
+$c = -8a$ works too. It gives the plane spanned by $y$ and $(1, 0, -8)$, whose normal is $(8, 0, 1)/\sqrt{65}$. For that
+plane, $H$ sends $(1, 0, -8)$ to $(-1, 0, -8)$, a rotation by $2\arctan(1/8) = 14.25°$ about the vertical. So the same
+image motion has a second explanation: a wall seen almost edge-on, and a camera that turned by 14° and moved mostly
+along its viewing axis. Both reproduce every pixel exactly.
+
+In general $H$ comes with an unknown scale, and $H^\top H$ is not so sparse. The scale is settled first. A matrix that
+leaves the length of every vector in some plane unchanged has middle singular value 1, so divide by it. Its sign makes
+$\det H > 0$, because $\det(R + t n^\top/d)$ is the ratio of the two cameras' distances to the plane, positive when both are
+on the same side. With singular values $s_1 \ge 1 \ge s_3$ and right singular vectors $v_1, v_2, v_3$, the vector $v_2$ keeps
+its length and so do, by the same calculation as above,
+
+$$
+w_\pm = \frac{\sqrt{1 - s_3^2}\;v_1 \pm \sqrt{s_1^2 - 1}\;v_3}{\sqrt{s_1^2 - s_3^2}} .
+$$
+
+Each pair $(v_2, w_\pm)$ spans one candidate plane with normal $n = v_2 \times w$. The rotation is the one that carries
+$v_2, w, v_2 \times w$ to $Hv_2, Hw, Hv_2 \times Hw$, and what $H$ does to $n$ beyond the rotation is the translation:
+
+$$
+R = \big[\,Hv_2\;\; Hw\;\; Hv_2 \times Hw\,\big]\,\big[\,v_2\;\; w\;\; n\,\big]^\top, \qquad \frac{t}{d} = (H - R)\,n .
+$$ {#eq-h-pose}
+
+```{.python filename="slamkit/twoview.py"}
+        w = (a * Vt[0] + sg * c * Vt[2]) / np.hypot(a, c)      # with Vt[1], spans a plane that H maps without stretch
+        n = np.cross(Vt[1], w)
+        Hv, Hw = H @ Vt[1], H @ w
+        R = np.stack([Hv, Hw, np.cross(Hv, Hw)], 1) @ np.stack([Vt[1], w, n], 1).T
+        t = (H - R) @ n
+```
+
+Changing the sign of $n$ and $t$ together leaves $H$ as it is, so there are four candidates. Points that were seen settle
+the sign: the plane is in front of camera 2, so $n^\top \tilde x_2 > 0$ for every one of them. That removes two. It may also
+remove the false plane. In the example $(8, 0, 1)\cdot(x, y, 1)$ is negative for $x < -1/8$, so one match on the wall in
+the left part of the image is enough. When all the matches lie on one side, both explanations survive and no amount of
+data from these two images will choose. ORB-SLAM triangulates with every candidate and refuses to initialise when none
+wins clearly [@murartal2015orbslam, pdf p. 7]; a third view decides.
+
+```python
+import numpy as np
+from slamkit import camera as cam, twoview as tv
+
+x2 = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])          # four matches, camera 2, normalised
+H = cam.homography(x2, x2 + [0.25, 0])                     # maps camera 2 to camera 1
+for R, t, n in tv.decompose_homography(H, x2):
+    print(np.round(t, 3) + 0.0, np.round(n, 3) + 0.0)
+print(len(tv.decompose_homography(H, np.array([[-0.4, 0.1], [0.3, 0.2]]))))
+```
+
+```
+[0.25 0.   0.  ] [0. 0. 1.]
+[0.031 0.    0.248] [0.992 0.    0.124]
+1
+```
+
+The first line is the wall, with $t/d = 0.25$, half a metre over two. The second is the false plane of the hand
+calculation. The last call adds a match at $x = -0.4$, and one solution is left. Only $t/d$ can be
+recovered, never $t$: the scale is as free as it was for $E$.
+
+The tests compare these four solutions with OpenCV's `decomposeHomographyMat` on 20 random planes and find the same set.
+On the warped pair of @sec-pure-rotation, where the true $H$ is known, the course's fit puts a grid of pixels within
+{{< var ch09.g1_err_c >}} px of the truth and OpenCV's `findHomography` within {{< var ch09.g1_err_cv >}} px. A pure
+rotation leaves $s_1 = s_3 = 1$, and then there is no plane to find. With noise the decomposition still returns one: the
+warped pair gives a rotation within {{< var ch09.g1_turn >}}° of the truth and $\lVert t\rVert/d =$ {{< var ch09.g1_td >}}.
+Read the size of $t/d$ before believing the normal that comes with it.
+
+### Choosing between the two models
+
+Planes and pure rotations are the degenerate cases of @sec-five-point, and Gao's advice is to estimate $F$ and $H$ together and keep the one with the smaller reprojection
 error [@gao2021slam, pdf p. 164]. ORB-SLAM makes that a score. For each model $M$ it sums, over both images and all
 matches, $\rho_M(d^2) = \Gamma - d^2$ when the squared error (in units of a 1 px standard deviation) is below a
 $\chi^2$ threshold, $T_H = 5.99$ for the two-dimensional transfer error of $H$ and $T_F = 3.84$ for the one-dimensional
@@ -479,7 +601,17 @@ $$ {#eq-rh}
 
 and selects the homography if $R_H > 0.45$ [@murartal2015orbslam, pdf p. 7]. The ORB-SLAM3 code uses a different
 threshold, `RH > 0.50`, with a comment that gives the range 0.40 to 0.45 [@orbslam3code, `src/TwoViewReconstruction.cc`,
-line 119]. The next derivation shows that the difference decides whether the score can flag a pure rotation at all.
+line 119]. With $H$ and $E$ estimated as above, the score is one call. `orb_scores` wants the homography that maps image 1 to
+image 2, so the course's is inverted:
+
+```python
+H, inliers, k = tv.ransac_homography(u1, u2)                       # u1 ~ H u2
+E, _, _ = tv.ransac_essential(x1, x2, K)                           # normalised coordinates
+F = np.linalg.inv(K).T @ E @ np.linalg.inv(K)
+S_H, S_F, R_H = tv.orb_scores(np.linalg.inv(H), F, u1, u2)
+```
+
+On the warped pair this gives $R_H =$ {{< var ch09.g1_rh >}}, with no OpenCV in the chain (check G1). The next derivation shows that the difference decides whether the score can flag a pure rotation at all.
 
 ### What $R_H$ does on a pure rotation
 
@@ -794,6 +926,7 @@ triangulates against the Velodyne and runs PnP. The checks were written before t
 | P2 | spread of OpenCV's direction over 20 seeds | random directions | median > 20° | finding: {{< var ch09.w_spread >}}° (OpenCV ignores the seed) |
 | P2b (post hoc) | the same over 20 permutations of the matches | random directions | median > 20° | pass, {{< var ch09.w_spread_p >}}° |
 | P3 | $R_H$ on the warped pair; parallax | @eq-rh-rot at the measured noise | 0.02; 1 px | pass |
+| G1 | the same $R_H$ from the course's own $H$ and $E$ | @eq-rh-rot at the measured noise | 0.02 | pass |
 | P4 | Gauss-Newton direction spread on the warped pair | the derivation in @sec-pure-rotation | below 10° (fails to flag) | pass, {{< var ch09.w_tsig >}}° |
 | C1r (registered after the ruling) | course minus OpenCV error, paired, held-out pairs ≥ 0.15 m | ground truth | 95 % bound within 0.05°, 1° | fail: EuRoC rotation to {{< var ch09.c1r_rot_hi_euroc >}}° |
 | C2r (registered after the ruling) | C2's cells, held-out pairs ≥ 0.15 m | ground truth | bootstrap interval reaches below C2's limits | pass |
@@ -872,7 +1005,11 @@ product in @eq-eight-row; if nothing agrees, at the undoing of the normalisation
    copy. What does that tell you about comparing two runs of a program that calls it?
 5. Take an EuRoC gap-1 pair whose direction error is above 10° and one below. Predict which one each flag (parallax
    below 2 px, $R_H$ above 0.45) marks, then compute both. What would a front end do with a pair it flags?
-6. Replace the course's inlier test (both point-to-line distances within 1 px) with a Sampson distance within 1 px and
+6. A camera moves straight towards a wall it faces, from 2.5 m to 2.0 m. Write $H$ by hand, and find the vectors it does
+   not stretch. How many planes come out this time, and why? Then call `decompose_homography`
+7. Point a simulated camera at the floor, 1.5 m below it, and move it 0.3 m forward. Keep only matches in the lower half of the
+   image. Does $n^\top\tilde x_2 > 0$ leave one solution or two? Predict from the false normal first
+8. Replace the course's inlier test (both point-to-line distances within 1 px) with a Sampson distance within 1 px and
    rerun check C1 on the smoke set. Does the course's RANSAC move closer to OpenCV's, and on which dataset?
 
 ## Where this stops

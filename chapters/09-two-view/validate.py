@@ -41,6 +41,10 @@ it says so.
   P4 the same pair: the Gauss-Newton spread of the translation direction (tdir_sigma) is below 10 deg, i.e. the
      covariance computed at the estimate does not flag the failure (prediction from the text: about 57 deg / sqrt(N))
   M1 KITTI pairs at gaps 4, 8 and 16 (baseline 2.5 m and more): R_H < 0.45 (F chosen) on at least 90 % of them
+Added on 2026-12-22 with the section on estimating H, written before it was run:
+  G1 the same warped pair, with nothing from OpenCV: R_H from the course's own homography (ransac_homography) and its
+     own E is within 0.02 of eq-rh-rot at the measured pixel noise. The bound is P3's, for the same quantity. Reported
+     beside it, no bound: how far that H and OpenCV's findHomography put a grid of pixels from the true warp
 Answerability, computed before building (scratch run, 10 KITTI and 10 EuRoC reference frames, SIFT + OpenCV
   five-point, 0.5 px): KITTI rotation error medians 0.045, 0.09, 0.12, 0.16, 0.43 deg at gaps 1, 2, 4, 8, 16 and
   translation-direction error medians 1.2, 1.3, 0.9, 0.7, 1.0 deg; EuRoC 0.12 to 0.24 deg and 74, 5.0, 1.9, 1.8 deg
@@ -652,6 +656,20 @@ if __name__ == "__main__":
     R_.check("P3 pure rotation: R_H = eq-rh-rot, parallax below 1 px",
              abs(pr["rh"] - rh_pred) <= 0.02 and pr["parallax"] < 1.0,
              f"R_H {pr['rh']:.3f}, predicted {rh_pred:.3f} at sigma {sig_w:.3f} px; parallax {pr['parallax']:.2f} px")
+    Hc, inl_h, _ = tv.ransac_homography(u1, u2)                            # u1 ~ Hc u2
+    rh_c = tv.orb_scores(np.linalg.inv(Hc), np.linalg.inv(KK).T @ tv.ransac_essential(
+        x1, x2, KK, THR, rng=np.random.default_rng(11))[0] @ np.linalg.inv(KK), u1, u2)[2]
+    R_.check("G1 pure rotation: R_H from the course's own H and E = eq-rh-rot", abs(rh_c - rh_pred) <= 0.02,
+             f"R_H {rh_c:.3f}, predicted {rh_pred:.3f}")
+    gu = np.stack(np.meshgrid(np.linspace(100, 1140, 9), np.linspace(40, 340, 5)), -1).reshape(-1, 2)
+    g2 = tv.transfer_map(Hw, gu)                                           # where the true warp puts the grid
+    R_["g1_rh"], R_["g1_inl"] = f"{rh_c:.3f}", f"{100 * inl_h.mean():.1f}"
+    R_["g1_err_c"] = f"{tv.transfer_error(Hc, gu, g2).max():.2f}"
+    Hcv = np.linalg.inv(cv2.findHomography(u1, u2, cv2.RANSAC, np.sqrt(5.991))[0])
+    R_["g1_err_cv"] = f"{tv.transfer_error(Hcv, gu, g2).max():.2f}"
+    R_["g1_turn"] = f"{rot_err(tv.decompose_homography(np.linalg.inv(KK) @ Hc @ KK)[0][0], Rw):.3f}"
+    nrm_td = np.linalg.norm(tv.decompose_homography(np.linalg.inv(KK) @ Hc @ KK)[0][1])
+    R_["g1_td"] = f"{nrm_td:.4f}"
     R_.check("P4 pure rotation: the covariance at the estimate claims better than 10 deg", pr["tsig"] < 10,
              f"tdir_sigma {pr['tsig']:.2f} deg over {int(pr['inl_c'] * pr['n'])} inliers "
              f"(57.3 / sqrt(N) = {57.3 / np.sqrt(pr['inl_c'] * pr['n']):.2f} deg)")
