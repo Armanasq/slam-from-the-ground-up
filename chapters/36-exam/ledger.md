@@ -335,3 +335,13 @@ resolved, and a result there is reported as marginal. The guesser: 4.2 % for fiv
 Smoke (one draw per fault, seeds 59000 to 59400), criteria from outside the code: S1 the gap in the dropped run lies between the drawn gap and one
 keyframe interval more; S2 the time offset is recovered to 1 ms; S3 `pass_rate` and `guess` equal hand counts (5/16 at p = 1/2; 5 of 120
 arrangements).
+
+T4 smoke, first run: FAIL at S2 (0.66 ms read for 8.90 ms injected). Cause found by a test (offsets of 0, 5, 10, 20 ms on five segments of the flight, and
+the failing draw beside its clean twin), before anything else was run:
+- The criterion was wrong. The feature is not a calibration: chapter 34's P1 measured about half of an offset, and on this flight it is a quarter
+  (1.2 to 1.5 ms for 5 ms). In the failing draw the offset also drives the estimator off (ATE 0.55 m against 0.05 m), and what shows is the IMU factor's
+  chi^2, 19.5 against 2.0. S2 becomes: every image in the run is stamped earlier by exactly the drawn offset (1 us).
+- A code bug: at the start of the flight a 10 ms offset stamps the first image before the first IMU sample; its gyro rate was NaN, the high pass spread it to
+  every keyframe, and the offset feature was NaN, which no threshold catches. Fixed in `faults.gyro_at` (nearest sample), with a test. Chapter 34's
+  runs gave no such warning, so its numbers do not depend on it. The study now stops on any signature that is not finite.
+The design, seeds and pass criterion of T4 are unchanged.
