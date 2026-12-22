@@ -10,7 +10,7 @@ from .pose import inv_T, rotation_angle
 
 def associate(t_ref, t_est, max_dt, offset=0.0):
     """Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
-    Each reference time is used at most once; returns index arrays (i_ref, i_est), in increasing time.
+    Each reference time is used at most once, by the estimate nearest to it; returns index arrays (i_ref, i_est), in increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark]."""
     t_est = np.asarray(t_est) + offset
     j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)
@@ -18,8 +18,10 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     j = np.where(np.abs(t_est - left) <= np.abs(right - t_est), j - 1, j)
     ok = np.abs(t_ref[j] - t_est) <= max_dt
     i_ref, i_est = j[ok], np.nonzero(ok)[0]
-    _, first = np.unique(i_ref, return_index=True)   # one estimate per reference sample
-    return i_ref[first], i_est[first]
+    order = np.lexsort((np.abs(t_ref[i_ref] - t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
+    _, first = np.unique(i_ref[order], return_index=True)
+    keep = order[first]
+    return i_ref[keep], i_est[keep]
 
 
 # ---------- alignment ----------

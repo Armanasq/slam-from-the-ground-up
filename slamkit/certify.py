@@ -329,17 +329,38 @@ def staircase(e, M, Y, eta, r_max=None, step0=1e-2):
 # ---------------- simulated graphs with SE-Sync's noise model ----------------
 
 def langevin(n, kappa, d, rng):
-    """n samples of the isotropic Langevin distribution L(I, kappa) on SO(d) as the SLAM Handbook generates them
-    [@carlone2026handbook, pdf p. 172]: angle theta ~ vonMises(0, 2 kappa); about a uniform axis in 3D. kappa may be
-    a scalar or one value per sample."""
-    th = rng.vonmises(0.0, 2 * np.broadcast_to(np.asarray(kappa, float), (n,)), n)
+    """n samples of the isotropic Langevin distribution L(I, kappa) on SO(d), density proportional to
+    exp(kappa tr R). kappa may be a scalar or one value per sample. For small noise the rotation vector is Gaussian with
+    variance 1 / (2 kappa) per axis.
+
+    In 2D the angle is vonMises(0, 2 kappa). In 3D the recipe of the SLAM Handbook [@carlone2026handbook, pdf p. 172],
+    the same angle about a uniform axis, leaves out the volume element 1 - cos(theta) of SO(3) and draws noise sqrt(3)
+    too small. Here the unit quaternion q = (w, v) is drawn instead: tr R = 3 - 4 |v|^2, so q has the Bingham density
+    exp(-4 kappa |v|^2) on the sphere, sampled by rejection from an angular central Gaussian (Kent, Ganeiber and
+    Mardia, 2013, arXiv:1310.8110). Exact for every kappa >= 0."""
+    kappa = np.broadcast_to(np.asarray(kappa, float), (n,))
     if d == 2:
+        th = rng.vonmises(0.0, 2 * kappa, n)
         c, s = np.cos(th), np.sin(th)
         return np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
-    v = rng.standard_normal((n, 3))
-    v /= np.linalg.norm(v, axis=1, keepdims=True)
-    from .lie import exp_so3
-    return exp_so3(th[:, None] * v)
+    lam = 4 * kappa
+    h = lam - 2
+    b = -h + np.sqrt(h * h + 2 * lam)                  # 1 / b + 3 / (b + 2 lam) = 1, the best envelope
+    b = np.where(h > 0, 2 * lam / (h + np.sqrt(h * h + 2 * lam)), b)       # the same root without cancellation
+    q, todo = np.empty((n, 4)), np.arange(n)
+    while len(todo):
+        lt, bt = lam[todo], b[todo]
+        om = 1 + 2 * lt / bt                           # precision of v in the proposal; w has 1
+        x = rng.standard_normal((len(todo), 4))
+        x[:, 1:] /= np.sqrt(om)[:, None]
+        x /= np.linalg.norm(x, axis=1, keepdims=True)
+        v2 = (x[:, 1:] ** 2).sum(1)
+        g = 1 + 2 * lt * v2 / bt                       # x^T Omega x
+        ok = np.log(rng.random(len(todo))) < -lt * v2 + 2 * np.log(g * bt / 4) + (4 - bt) / 2
+        q[todo[ok]] = x[ok]
+        todo = todo[~ok]
+    from .pose import quat_to_R
+    return np.array([quat_to_R(p) for p in q])
 
 
 def cube(s, p_lc, kappa, tau, rng):

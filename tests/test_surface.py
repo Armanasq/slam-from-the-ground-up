@@ -30,6 +30,7 @@ ADDED = {
     "system.Settings": ", descriptor_policy: str = 'representative'",        # 2026-12-22, chapter 16's B0r
     "system.KeyframeSLAM": ", descriptor_policy='representative'",
     "system.run": ", descriptor_policy='representative'",
+    "graph.read_g2o": ", rot_info='log'",                                    # 2026-12-22, g2o's own convention
 }
 
 

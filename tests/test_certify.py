@@ -118,9 +118,11 @@ def test_langevin_rms_angle():
             th = np.arctan2(Rs[:, 1, 0], Rs[:, 0, 0])
         else:
             th = np.arccos(np.clip((np.trace(Rs, axis1=1, axis2=2) - 1) / 2, -1, 1))
-        # E theta^2 under von Mises(0, 2 kappa) by quadrature; 20000 samples give about 1 % scatter
+        # E theta^2 by quadrature under exp(2 kappa cos theta) times the volume element of SO(d), 1 in 2D and
+        # 1 - cos theta in 3D; 20000 samples give about 1 % scatter. (Until 2026-12-22 this used the 2D element for
+        # both, and so agreed with a generator whose 3D noise was sqrt(3) too small.)
         from scipy.integrate import quad
-        from scipy.special import i0e
         lam = 100.0
-        m2 = quad(lambda t: t * t * np.exp(lam * (np.cos(t) - 1)), -np.pi, np.pi)[0] / (2 * np.pi * i0e(lam))
+        w = lambda t: np.exp(lam * (np.cos(t) - 1)) * (1 if d == 2 else 1 - np.cos(t))
+        m2 = quad(lambda t: t * t * w(t), 0, np.pi, points=[0.1, 0.5])[0] / quad(w, 0, np.pi, points=[0.1, 0.5])[0]
         assert abs(np.mean(th ** 2) / m2 - 1) < 0.04

@@ -125,13 +125,20 @@ class PoseGraph:
 
 # ---------------- the g2o format ----------------
 
-def read_g2o(path):
+def read_g2o(path, rot_info="log"):
     """Pose graph from a g2o file. VERTEX_SE2 id x y th; EDGE_SE2 i j x y th, then the upper triangle of the 3x3
     information I11 I12 I13 I22 I23 I33. VERTEX_SE3:QUAT id x y z qx qy qz qw; EDGE_SE3:QUAT i j x y z qx qy qz qw, then
     the upper triangle of the 6x6 information in (translation, rotation) order, row by row (21 numbers). The information
     is used as the information of the residual Log(Z^-1 T_i^-1 T_j), whose tangent order (rho, theta) is the file's
-    order; GTSAM's reader does the same after swapping to its (theta, rho). Returns a dict: G, n, X0 (the file's
+    order; GTSAM's reader does the same after swapping to its (theta, rho).
+    g2o itself means something else in 3D: its residual is (t, q_xyz), the vector part of the quaternion, which is half
+    the rotation vector to first order (g2o edge_se3.cpp:63, isometry3d_mappings.cpp:97). Read as "log", rotation weighs
+    four times what g2o gives it. rot_info="quaternion" converts the information to that of Log, exact for small
+    residuals. The default stays "log", so results compare with GTSAM's and SE-Sync's. Planar files hold an angle and are
+    the same either way. Returns a dict: G, n, X0 (the file's
     vertices, or None when it has none), factors (i, j, Z, L) with L^T L = information, and info (m, k, k)."""
+    if rot_info not in ("log", "quaternion"):
+        raise ValueError(f"rot_info is 'log' or 'quaternion', not {rot_info!r}")
     X0, fac, info = {}, [], []
     with open(path) as f:
         for line in f:
@@ -151,6 +158,9 @@ def read_g2o(path):
                 I = np.zeros((k, k))
                 I[np.triu_indices(k)] = v[m:]
                 I = I + np.triu(I, 1).T
+                if not three and rot_info == "quaternion":
+                    half = np.array([1, 1, 1, 0.5, 0.5, 0.5])            # q_xyz = theta / 2
+                    I = half[:, None] * I * half
                 fac.append((int(w[1]), int(w[2]), Z, np.linalg.cholesky(I).T))
                 info.append(I)
     ids = sorted({i for i, j, *_ in fac} | {j for i, j, *_ in fac} | set(X0))
