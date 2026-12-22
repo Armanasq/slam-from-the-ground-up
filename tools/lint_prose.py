@@ -55,4 +55,4 @@ def main(files):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:] or sorted(str(p) for p in Path(__file__).resolve().parents[1].glob("chapters/*/index.qmd"))))
+    sys.exit(main(sys.argv[1:] or sorted(str(p) for p in Path(__file__).resolve().parents[1].glob("chapters/*/*.qmd"))))

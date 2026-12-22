@@ -55,3 +55,11 @@ All four failed in the smoke run; each cause was found by a test before anything
 - The two causes given for the devkit's disagreement left out a third: `rotationError` takes the arccos of a
   single-precision trace. Smallest non-zero angle 4.9e-4 rad by hand; in a simulation of that formula, a true 3e-4 rad
   reads zero and a true 1e-3 rad reads 2.3 % low on average.
+
+## 2026-12-22 `eval.associate` kept the first estimate per reference sample, not the nearest
+
+- Defect: when several estimates fall on one reference sample, the earliest was kept. Test against brute force on random
+  stamps: `tests/test_core_fixes.py`, failing before the change.
+- Effect on the course: none at camera rate. On the six EuRoC sequences read (MH_01, MH_03, V1_01, V2_01, V2_02, V2_03), the camera stamps against the ground
+  truth give the same pairs with `max_dt` of 2.5, 10 and 20 ms under the old and the new rule; at IMU rate one pair in some
+  20000 changes, at Vicon rate at most six. KITTI scores by index. No chapter's result is rerun for it.

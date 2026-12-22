@@ -291,3 +291,22 @@ middle guess 5.0 % of k*. `exercise.py --reference`: all agree (task 1's time ro
 - GTSAM's missing chart Jacobian is the default build; a compile flag restores it (BetweenFactor.h, 4.2). Added.
 - "Two of these deserve a second look" had lost its table; it has a heading now. The ORB-SLAM3 paper's value for
   V1_02 (14 mm, pdf p. 12) is given beside our five runs.
+
+## 2026-12-22 The page is split, task 1's kind is stated, two parts for a person are added; a new draw is due
+
+- Defect: the candidate's page carried the examiner's reasons. The section on the hidden time's tolerance named the kind of
+  defect, described the pilot's method and said where it struggles; the pilot's section said what kind of fault it had missed
+  in task 4. `results.json` printed task 1's reference scale and ATE (check G1's detail, `p1_scale`, `p1_ate_m`), which are
+  two of the graded answers. All of it is in the repository's history.
+- Page: those sections, the checks and the disagreements moved to `examiner.qmd` (@sec-examiner), behind a warning. The
+  rules name the four public files a candidate leaves closed.
+- Task 1: history cannot be unwritten, so the kind is stated and no longer graded (`exam.grade_task1` lost the row). The time and
+  the size stay secret. What is lost: naming the kind from the trajectory. Task 4 still asks for a diagnosis from outputs.
+- `validate.py`: G1's detail gives differences only; the two values are gone.
+- Task 3: one module must be the reader's own, with an independent test, and the command must run again. Task 6: a design
+  with an error budget. Both are graded by a person with a rubric. No script bound was added or changed, so no tolerance is
+  claimed for them; the pilot has done neither.
+- Due before the next push: tasks 1 and 4 drawn again with new secret seeds, once the corrected loop gate of
+  `slamkit.faults` (chapter 34) is merged, because task 4's runs are made with it. A1r4's tolerance is a property of the
+  generator, not of one draw, and stays.
+- Still open: how far the pilot's task 3 result (0.93 of the bound, one run) moves between runs.

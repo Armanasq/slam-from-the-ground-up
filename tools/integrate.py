@@ -28,7 +28,8 @@ lines = ["  chapters:", "    - index.qmd", "    - roadmap.qmd"]
 for name, a, b in PARTS:
     chs = [d for d in ready if a <= int(d.name[:2]) <= b]
     if chs:
-        lines += [f'    - part: "{name}"', "      chapters:"] + [f"        - chapters/{d.name}/index.qmd" for d in chs]
+        lines += [f'    - part: "{name}"', "      chapters:"] + [
+            f"        - chapters/{d.name}/{f}" for d in chs for f in ("index.qmd", "examiner.qmd") if (d / f).exists()]
 lines.append("    - references.qmd")
 q = (ROOT / "_quarto.yml").read_text()
 q = re.sub(r"  chapters:\n(?:    .*\n|      .*\n|        .*\n)+", "\n".join(lines) + "\n", q, count=1)

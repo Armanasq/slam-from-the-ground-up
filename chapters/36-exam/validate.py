@@ -148,8 +148,8 @@ ref1 = exam.task1_reference(t1, T1, tg, Tg, k1["epoch_s"])
 ate_evo, s_evo, n_evo = evo_scores(tg, Tg, t1 + k1["epoch_s"], T1, True)
 d_ate, d_s = abs(ate_evo - ref1["ate_m"]), abs(s_evo / ref1["scale"] - 1)
 R.check("G1 task 1 grader equals evo", d_ate <= 1e-6 and d_s <= 1e-6 and n_evo == ref1["pairs"],
-        f"ATE {ref1['ate_m']:.6f} against {ate_evo:.6f} m, scale {ref1['scale']:.8f} against {s_evo:.8f}, "
-        f"pairs {ref1['pairs']} and {n_evo}")
+        f"ATE differs by {d_ate:.1e} m, scale by {d_s:.1e} relative, pairs {ref1['pairs']} and {n_evo}")   # the values are
+#                                                          answers of task 1, and this line goes into results.json (public)
 
 full = make_exam.PILOT()
 err, wrong = [], []
@@ -305,7 +305,6 @@ else:
 rows1 = exam.grade_task1(ans1, k1, t1, T1, tg, Tg, TOL["task1"])
 print(exam.table(rows1))
 R.check("P1 pilot passes task 1", exam.passed(rows1, 1), "; ".join(f"{r['name']} {'ok' if r['ok'] else 'NO'}" for r in rows1))
-R["p1_ate_m"], R["p1_scale"] = f"{ref1['ate_m']:.3f}", f"{ref1['scale']:.4f}"
 R["p1_epoch_err_ms"] = f"{1e3 * abs(ans1['epoch_s'] - k1['epoch_s']):.1f}"
 R["p1_time_err_s"] = f"{abs(ans1['hidden_time_s'] - k1['hidden_time_s']):.1f}"
 R["p1_size_err_pct"] = f"{100 * abs(ans1['hidden_size'] / k1['hidden_size'] - 1):.2f}"

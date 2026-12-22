@@ -84,7 +84,7 @@ def main(dirs):
         d = Path(d).resolve()
         rb = d / "refs.bib"
         keys = bib | set(re.findall(r"@\w+\{([^,\s]+),", rb.read_text()) if rb.exists() else [])
-        qmd = (d / "index.qmd").read_text()
+        qmd = "\n".join(f.read_text() for f in sorted(d.glob("*.qmd")))
         for n, line in enumerate((d / "citations.tsv").read_text().splitlines(), 1):
             if not line.strip() or line.startswith("#"):
                 continue

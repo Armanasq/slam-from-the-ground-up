@@ -116,22 +116,20 @@ KINDS = ("none", "scale change", "position jump", "time offset change", "heading
 
 
 def grade_task1(ans, key, t_est, T_est, t_gt, T_gt, tol):
-    """ans: the reader's task1.json; key: the key's task1 part; tol: tolerances.json's task1 part. The hidden defect
-    is one of KINDS; its time and size are graded only when the kind is right. The time's error is the ground-truth
-    distance flown between it and the key's (distance_flown, on the key's epoch), against tol['hidden_time_m']."""
+    """ans: the reader's task1.json; key: the key's task1 part; tol: tolerances.json's task1 part. The kind of the hidden
+    defect is stated in the task since 2026-12-22 and not graded. The time's error is the ground-truth distance flown
+    between it and the key's (distance_flown, on the key's epoch), against tol['hidden_time_m']."""
     ref = task1_reference(t_est, T_est, t_gt, T_gt, key["epoch_s"])
     flown = lambda t: float(distance_flown(t + key["epoch_s"], t_gt, T_gt))
     rel = lambda a, b: abs(a / b - 1)
-    kind_ok = ans.get("hidden_kind") == key["hidden_kind"]
     return [row("epoch_s", ans["epoch_s"], key["epoch_s"], f"+-{tol['epoch_s']} s",
                 abs(ans["epoch_s"] - key["epoch_s"]) <= tol["epoch_s"]),
             row("scale", ans["scale"], ref["scale"], f"+-{tol['scale_rel']:.2%}", rel(ans["scale"], ref["scale"]) <= tol["scale_rel"]),
             row("ate_m", ans["ate_m"], ref["ate_m"], f"+-{tol['ate_rel']:.0%}", rel(ans["ate_m"], ref["ate_m"]) <= tol["ate_rel"]),
-            row("hidden_kind", ans.get("hidden_kind"), key["hidden_kind"], "same kind", kind_ok),
-            row("hidden_time_s", ans.get("hidden_time_s"), key["hidden_time_s"], f"+-{tol['hidden_time_m']} m flown",
-                kind_ok and abs(flown(ans["hidden_time_s"]) - flown(key["hidden_time_s"])) <= tol["hidden_time_m"] + 1e-9),
-            row("hidden_size", ans.get("hidden_size"), key["hidden_size"], f"+-{tol['hidden_size_rel']:.0%}",
-                kind_ok and rel(ans["hidden_size"], key["hidden_size"]) <= tol["hidden_size_rel"])]
+            row("hidden_time_s", ans["hidden_time_s"], key["hidden_time_s"], f"+-{tol['hidden_time_m']} m flown",
+                abs(flown(ans["hidden_time_s"]) - flown(key["hidden_time_s"])) <= tol["hidden_time_m"] + 1e-9),
+            row("hidden_size", ans["hidden_size"], key["hidden_size"], f"+-{tol['hidden_size_rel']:.0%}",
+                rel(ans["hidden_size"], key["hidden_size"]) <= tol["hidden_size_rel"])]
 
 
 # ---------------------------------------------------------------- task 2: a pose graph to the specification
