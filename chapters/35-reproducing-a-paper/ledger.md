@@ -173,3 +173,19 @@ One entry per failed check or false premise, newest last. Only the owner closes 
   files joined.
 - A sentence that said every run lies between the smallest and the largest run was replaced by what the runs show: V2_01
   passes narrowly.
+
+## 14. 2026-12-22 fix list, item 7: error rates of the verdict rule (values and text; the rule is unchanged)
+
+- Confirmed by my own resampling of the stored runs (200 000 draws, ten runs a side from the ten serial V2_03 ATEs):
+  a true reproduction is called "not reproduced" 31 % of the time (the review found 30 %), 1.4 % of it through the
+  range; a method 1.5 times worse passes 31 % (the review found 33 %), one 2 times worse 9 %, 3 times worse 0 %. The
+  rates depend on the source: from the ten parallel runs they are 15 % and 51 %, from all 25 runs 23 % and 42 %. The
+  text gives the serial set, the one made under controlled load
+- Pooled: 25 runs, median 34.0 mm, ratio 1.42, 95.7 % interval 21.0 to 37.6 mm. Printed beside the two verdicts
+- New values `rule_*` and `pool_v203_*` in `validate.py`; no check and no threshold changed
+- Found while running it: `ch35_serial/st` has ten `meta.json`, so the script would have judged R-st_v202r for the
+  first time. Seven of those ten runs exited after 3 s with "Failed to load image": the external drive was gone. The
+  script would have counted them as failures of ORB-SLAM3 and printed "not reproduced". A set with such a run is now
+  incomplete (`st_v202r_noimg`), the verdict stays open and the runs have to be repeated. A run that starts and fails
+  still counts as failed
+- Proposal, not run: `docs/plan/proposals/35-Rr.md`
