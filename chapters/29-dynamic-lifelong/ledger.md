@@ -205,3 +205,24 @@ One entry per failed check. Status stays open until the course owner closes it.
 - The depth constant is from the benchmark's Kinects (Sturm et al. p. 5, Fig. 4: fr1 and fr2); fr3 is an Asus Xtion. Stated.
 - The Sturm et al. paper does not describe the fr3 walking sequences. Bescos et al. p. 5 does, and says the people also
   sit down, which bears on P1's label. Citation and text corrected. DynaSLAM's 0.4 m was tuned on the same dataset. Stated.
+
+## 2026-12-22 does the newest-descriptor rule change this chapter's odometry? (`diag_descriptor.py`)
+
+- Question from the fix list: `dynamic.rgbd_vo` gives a tracked map point its newest descriptor, as chapter 10 does. Kept or
+  changed? Decision rule, written before the run: change it only if the medians over three starts differ by more than the
+  spread between starts, in one direction, on most of the four sequences
+- Smoke (150 frames) ran end to end. Full run: the known answer holds, "newest" from frame 0 gives `results.json`'s static ATE
+  on all four sequences (1.8, 6.6, 13.9, 32.5 cm)
+
+| sequence | newest, starts 0, 1, 2 (cm) | first, starts 0, 1, 2 (cm) | medians |
+|---|---|---|---|
+| sitting_static | 1.8, 1.9, 1.9 | 1.3, 1.3, 1.6 | 1.9 / 1.3 |
+| walking_static | 6.6, 2.2, 2.4 | 2.3, 1.9, 2.4 | 2.4 / 2.3 |
+| walking_xyz | 13.9, 31.0, 31.8 | 16.3, 22.2, 45.9 | 31.0 / 22.2 |
+| walking_halfsphere | 32.5, 22.4, 34.7 | 25.3, 24.7, 27.8 | 32.5 / 25.3 |
+
+- Reading: all four medians are lower with the first descriptor (one chance in eight if there were no effect), and only one
+  gap exceeds the spread. The condition is not met and the chapter is not changed. The first descriptor also makes 10 to 25 %
+  more keyframes. Seen on the way: the static ATE of one sequence moves by a factor of 2 to 3 with the starting
+  frame, more than the text's single run suggests
+- Not tested: ORB-SLAM's representative descriptor in this odometry
