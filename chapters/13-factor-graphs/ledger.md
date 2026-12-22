@@ -104,3 +104,5 @@
 - Known answer for the conversion: `tests/test_core_fixes.py` computes g2o's residual (t, q_xyz) directly and compares
   its cost. All checks of the chapter keep the default reading.
 - Expected from the run: the same numbers, and every check's outcome as on 2026-12-21.
+- Full run (2026-12-23): `q_*` as expected; no verdict and no other value changed except rounding residuals and timings. The timings were taken at
+  load 12 to 17 with other jobs running and are 2 to 3 times slower than on 2026-12-21. To repeat on an idle machine.

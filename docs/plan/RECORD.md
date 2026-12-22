@@ -34,7 +34,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 
 - Descriptor overwrite during tracking, fixed in `system.py`, still in `vo.py`, `ba.py` and `dynamic.py`
 - Chapter 25, C6r: NEES is 18.8 in frames 2300 to 3499 and 1.97 outside; cause unknown
-- Timings to repeat on an idle machine: all of ch17 (last run at load 4 to 27), 12 T1, 06 Q1a, ch19, `m2_baseline`
+- Timings to repeat on an idle machine: ch05, ch13, ch19 (loaded runs of 2026-12-23), all of ch17 (last run at load 4 to 27), 12 T1, 06 Q1a, ch19, `m2_baseline`
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
 - `learnedvo2026` (chapter 31) is an unpublished report: a reader cannot check the three claims that rest on it
@@ -56,12 +56,12 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - `faults.loop_stage` gates on the residual after the solve, which is not chi-square with 6 degrees of freedom. To do:
   test before the solve against the loop and odometry covariance together, with a new check registered first
 - Chapter 35: the verdict rule rejects a true reproduction about 30 % of the time; stereo V2_02 is unexplained
-- Chapter 32: the MSCKF of chapter 20 is about 3 times less accurate than the published one, NEES about 46 times too high
+- Chapters 20 and 32, MSCKF: cause found (accelerometer white-noise density of the sheet too small in flight). Not decided: whether the course's
+  default noise should change; it would move results in chapters 20, 21, 31, 32, 34 and 36. V1_03 has been opened once for this
 - Chapter 36: page split, own-module and design parts added (2026-12-22). To do before the next push: draw tasks 1 and 4 again
   after the loop gate of `slamkit.faults` is merged. Unknown: how far the pilot's 0.93 on task 3 moves between runs
 - Front page: "checks written before the code first ran" and "two public datasets" are not true
 - The sources of `learnedvo2026` and of the go2 projects cited in chapters 31, 32 and 34 are not on this machine
-- Chapter 14 reads the solver's `converged` flag, whose meaning changed in phase 2: rerun it
 - Chapter 02: the interactive figure's RPE text is wrong for Sim(3) alignment
 - Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
 - Chapter 06: X2r's control has no gate, so its attribution is confounded; every filter gets the true noise
@@ -79,3 +79,4 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - 2026-12-22 `certify.langevin` samples the exact 3D density; chapter 33's cube is rerun with check K0 (cost per degree of freedom 1)
 - 2026-12-22 `graph.read_g2o(rot_info="quaternion")` reads g2o's own units; chapter 13 reports how far both 3D optima move
 - 2026-12-22 The text checkers read every page of a chapter, not only `index.qmd`
+- 2026-12-23 Chapter 14 rerun after the convergence flag changed: 547 of 575 values identical, the other 28 are timings; old file kept
