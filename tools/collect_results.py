@@ -22,7 +22,8 @@ for f in sorted(root.glob("chapters/*/results.json")):
     ids = {c["name"].split()[0]: c for c in r["checks"]}
     for k, d in dec.items():
         assert k in ids, f"{dec_f}: ruling on {k}, which is not a check in results.json"
-        assert not ids[k]["pass"], f"{dec_f}: ruling on {k}, which passes"
+        # a retired check stays retired when a later run passes it: its bound was the fault, not its outcome
+        assert not ids[k]["pass"] or d["ruling"] == "retired", f"{dec_f}: ruling on {k}, which passes"
         assert d["ruling"] in ("finding", "retired", "withdrawn"), f"{dec_f}: {k} has ruling {d['ruling']!r}"
         if d["ruling"] == "retired":
             assert d.get("replaced_by") in ids, f"{dec_f}: retired {k} has no replacement check in results.json"
@@ -31,14 +32,14 @@ for f in sorted(root.glob("chapters/*/results.json")):
     failed = [k for k, c in ids.items() if not c["pass"]]
     open_ = [k for k in failed if k not in dec]
     find = [k for k in failed if dec.get(k, {}).get("ruling") == "finding"]
-    ret = [k for k in failed if dec.get(k, {}).get("ruling") == "retired"]
+    ret = [k for k in ids if dec.get(k, {}).get("ruling") == "retired"]
     wd = [k for k in failed if dec.get(k, {}).get("ruling") == "withdrawn"]
     n_checks += len(ids); n_open += len(open_); n_find += len(find); n_ret += len(ret); n_wd += len(wd)
     parts = ["open failed checks: " + ", ".join(open_)] if open_ else ["all checks pass" if not failed else "no open failed checks"]
     if find:
         parts.append("findings about a reference: " + ", ".join(find))
     if ret:
-        parts.append("retired by the owner and replaced: " + ", ".join(f"{k} by {dec[k]['replaced_by']}" for k in ret))
+        parts.append("retired by the owner and replaced: " + ", ".join(f"{k} by {dec[k]['replaced_by']}" + (" (passes now)" if ids[k]["pass"] else "") for k in ret))
     if wd:
         parts.append("withdrawn by the owner (hypothesis shown false, no replacement): " + ", ".join(wd))
     lines.append(f"ch{f.parent.name[:2]}:")

@@ -370,7 +370,7 @@ for s in SLOW:
 # accuracy: every configuration over all of the profile's frames, in parallel (their times are not used)
 items = [(n, "sweep", c) for n, c in SWEEP.items()]
 log(f"sweep for accuracy: {len(items)} processes, load {load_avg('pool_before')}")
-with mp.get_context("fork").Pool(len(items)) as pool:
+with mp.get_context("fork").Pool(min(len(items), int(os.environ.get("SLAM_PROCS", len(items))))) as pool:
     RUNS = dict(pool.map(job, items))
 load_avg("pool_after")
 log("pool done")

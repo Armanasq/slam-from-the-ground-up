@@ -24,6 +24,14 @@ Checks:
   B0  the base configuration (loop closing, culling and relocalisation off) reproduces chapter 12: smoke, the same
       trajectory as ba.stereo_vo_ba on frames 0 to 299 to 1e-9 m; full, 1217 keyframes and t_err 1.12 % on KITTI 00,
       ATE 0.049 m on EuRoC V2_01 (chapter 12's results.json)
+  B0r (re-baselined 2026-12-21 under the owner's delegation; the old B0 asserted equality with chapter 12's descriptor
+      policy, which commit ad23fb7 changed by design: tracking no longer overwrites a map point's descriptor, a
+      representative is chosen at keyframes). Written before its first run. The base configuration with
+      descriptor_policy="newest" (the pre-ad23fb7 overwrite) gives the same trajectory as ba.stereo_vo_ba (window 10,
+      5 iterations) run in the same script, to 1e-9 m in every position, with the same keyframe count, on KITTI 00 and
+      EuRoC V2_01 (n = 1200); full run also: that stereo_vo_ba run has chapter 12's 1217 keyframes on KITTI 00 and its
+      EuRoC ATE 0.049 m (chapter 12's results.json; the link to the committed chapter). Smoke form: frames 0 to 299 of
+      each. B0 stays in this script as measured.
   H1  the four-keyframe loop correction of the text: corrections 0.5, 1.0, 1.5 m and the point at 31 m moved to
       29.5 m, to 1e-9; the covisibility example: weights 3, 1, 4
   C1  covisibility weights from A A^T equal those from Python sets on 200 random keyframe pairs of the full run
@@ -69,7 +77,7 @@ Checks:
   W1  no warnings in any run
 Smoke run: KITTI 00 frames 0 to 199 followed by 4400 to 4540 (the jump between them is a tracking loss; frames 4440 on
 revisit frames 0 to 81), EuRoC V2_01 frames 0 to 299, ORB-SLAM3's 300-frame smoke runs. Its pass criteria, also
-written before running: B0 (smoke form), H1, a loop closed on the jump run and real by L1, the jump run's ATE below 3 m
+written before running: B0 (smoke form; B0r (smoke form) from 2026-12-21), H1, a loop closed on the jump run and real by L1, the jump run's ATE below 3 m
 and the same run without loop closing above 20 m, the ORB-SLAM3 smoke files have 300 rows, W1.
 Run: python chapters/16-keyframe-slam/validate.py [--smoke]
 """
@@ -191,11 +199,14 @@ def vocabulary(name):
 # ================================================================ the jobs
 S = system.Settings
 FULL = S(sweep=(INF, 200, 50, 15))
+JUMP = list(range(0, 200)) + list(range(4400, len(TG)))        # the jump run of the text's call site (and the smoke)
 if SMOKE:
-    JUMP = list(range(0, 200)) + list(range(4400, len(TG)))
     JOBS = {"k_full": ("kitti", JUMP, FULL), "k_noloop": ("kitti", JUMP, S(loops=False)),
             "k_base300": ("kitti", list(range(300)), S(loops=False, cull=False, reloc=False)),
             "k_ch12_300": ("ch12", list(range(300)), None),
+            "k_base300_newest": ("kitti", list(range(300)), S(loops=False, cull=False, reloc=False, descriptor_policy="newest")),
+            "e_ch12": ("ch12e", None, None),
+            "e_base_newest": ("euroc", None, S(n=1200, loops=False, cull=False, reloc=False, descriptor_policy="newest")),
             "e_full": ("euroc", None, S(n=1200)), "e_base": ("euroc", None, S(n=1200, loops=False, cull=False, reloc=False))}
     F1R_IX = [i for i in range(600) if i not in F1R_DROP]
     JOBS.update({"k_gaps": ("kitti", F1R_IX, S()), "k_gaps_noreloc": ("kitti", F1R_IX, S(reloc=False)),
@@ -212,6 +223,10 @@ else:
             "e_base": ("euroc", None, S(n=1200, loops=False, cull=False, reloc=False))}
     F1R_IX = [i for i in ALL if i not in F1R_DROP]
     JOBS.update({"k_gaps": ("kitti", F1R_IX, S()), "k_gaps_noreloc": ("kitti", F1R_IX, S(reloc=False))})
+    JOBS.update({"k_jump": ("kitti", JUMP, S()), "k_jump_noloop": ("kitti", JUMP, S(loops=False))})   # values only
+    JOBS.update({"k_ch12": ("ch12", ALL, None), "e_ch12": ("ch12e", None, None),                     # B0r
+                 "k_base_newest": ("kitti", ALL, S(loops=False, cull=False, reloc=False, descriptor_policy="newest")),
+                 "e_base_newest": ("euroc", None, S(n=1200, loops=False, cull=False, reloc=False, descriptor_policy="newest"))})
     F1R_REF = ("k_full", "k_jitter")
 
 
@@ -227,6 +242,9 @@ def run_job(item):
                                              snap_every=20 if name == "k_full" else 0)
         elif kind == "ch12":
             out["T"], out["st"] = ba.stereo_vo_ba(kitti_frames(ix), K, B_M, window=10, iters=5)
+        elif kind == "ch12e":                                   # chapter 12's eu_ba job
+            maps, Ke, be, _, files, _, _ = euroc_setup()
+            out["T"], out["st"] = ba.stereo_vo_ba(euroc_frames(maps, files), Ke, be, window=10, iters=5, n=1200)
         else:
             maps, Ke, be, _, files, _, _ = euroc_setup()
             out["T"], out["st"] = system.run(euroc_frames(maps, files), Ke, be, vocabulary("kitti"), cfg, lg)
@@ -240,7 +258,9 @@ for nm in ("euroc", "kitti"):                                  # build the cache
     v_ = vocabulary(nm)
     R[f"voc_{nm}_W"], R[f"voc_{nm}_img"], R[f"voc_{nm}_desc"] = v_.W, v_.n_img, v_.n_desc
 log(f"vocabularies ready; running {len(JOBS)} jobs")
-POOL = mp.get_context("fork").Pool(len(JOBS))
+R["n_jobs"], R["n_jobs_kitti"] = len(JOBS), sum(k_ in ("kitti", "ch12") for k_, _, _ in JOBS.values())
+R["n_jobs_euroc"] = len(JOBS) - R.values["n_jobs_kitti"]
+POOL = mp.get_context("fork").Pool(min(len(JOBS), int(os.environ.get("SLAM_PROCS", len(JOBS)))))
 ASYNC = POOL.map_async(run_job, JOBS.items())
 _wcat = warnings.catch_warnings(record=True)
 WARN = _wcat.__enter__()
@@ -393,11 +413,29 @@ else:
             and abs(Ae - float(CH12["eu_ba_ate"])) <= 0.0005,
             f"keyframes {nkb} ({CH12['kb_ba_kf']}), t_err {t_b:.3f} % ({CH12['kb_ba_terr']}), EuRoC ATE {Ae:.4f} m ({CH12['eu_ba_ate']})")
     R["base_terr"], R["base_ate"], R["base_kf"] = f"{t_b:.2f}", f"{a_b:.2f}", nkb
+    R["base_kf_more_pct"] = f"{100 * (nkb / int(CH12['kb_ba_kf']) - 1):.0f}"     # descriptor policy: this base vs chapter 12
+
+# ---------------------------------------------------------------- B0r: the base with the pre-ad23fb7 descriptor policy
+kb_new, kb_12 = ("k_base300_newest", "k_ch12_300") if SMOKE else ("k_base_newest", "k_ch12")
+b0r = {}
+for tag, a_, c_ in (("kitti", kb_new, kb_12), ("euroc", "e_base_newest", "e_ch12")):
+    d_ = float(np.abs(RES[a_]["T"][:, :3, 3] - RES[c_]["T"][:, :3, 3]).max())
+    b0r[tag] = (d_, int(RES[a_]["st"]["keyframe"].sum()), int(RES[c_]["st"]["keyframe"].sum()))
+    R[f"b0r_{tag}_dmax"] = f"{d_:.1e}"
+ok_b0r = all(d_ < 1e-9 and n1 == n2 for d_, n1, n2 in b0r.values())
+msg = "; ".join(f"{t_}: largest position difference {d_:.1e} m, keyframes {n1} and {n2}" for t_, (d_, n1, n2) in b0r.items())
+if not SMOKE:
+    Ae12 = ev.ate(TgE[okE], ev.align(TgE[okE], RES["e_ch12"]["T"][okE], "se3")[0])[1]
+    ok_b0r &= b0r["kitti"][2] == int(CH12["kb_ba_kf"]) and abs(Ae12 - float(CH12["eu_ba_ate"])) <= 0.0005
+    msg += f"; chapter 12: keyframes {CH12['kb_ba_kf']}, EuRoC ATE {Ae12:.4f} m ({CH12['eu_ba_ate']})"
+R.check(f"B0r{' (smoke)' if SMOKE else ''} base with the newest-descriptor policy equals chapter 12's stereo_vo_ba", ok_b0r, msg)
 
 # ---------------------------------------------------------------- scores of every KITTI and EuRoC run
 SC = {}
 for nm, r in RES.items():
-    if nm.startswith("k_") and nm != "k_ch12_300":
+    if "ch12" in nm:
+        continue
+    if nm.startswith("k_"):
         a_, t_, rows_ = kscore(r["ix"], r["T"])
         st_ = r["st"]
         SC[nm] = dict(ate=a_, terr=t_, kf=int(len(st_["kf_frame"])), kf_active=int((~st_["culled"]).sum()),
@@ -747,6 +785,45 @@ if stF["closures"]:
                            T_k_new=np.round(inp["T_k_new"], 9).tolist(), active=c["active"].astype(int).tolist(),
                            kf_frames=[int(x) for x in kfr[:len(c["active"])]]))
     R["ex_loop_ate"] = f"{sweep_rows[-1]['theta100']:.3f}"
+# the jump run of the call site (full run only; values, no check): its first two closures, as the log prints them
+if not SMOKE:
+    for i_, c in enumerate(RES["k_jump"]["st"]["closures"][:2], 1):
+        R[f"jump_c{i_}_k"], R[f"jump_c{i_}_frame"], R[f"jump_c{i_}_l"], R[f"jump_c{i_}_frame_l"] = c["k"], c["frame"], c["l"], c["frame_l"]
+        R[f"jump_c{i_}_inliers"], R[f"jump_c{i_}_m"], R[f"jump_c{i_}_edges"] = c["inliers"], f"{c['jump']:.2f}", c["n_edges"]
+        R[f"jump_c{i_}_cm"], R[f"jump_c{i_}_sec"], R[f"jump_c{i_}_kitti"] = f"{100 * c['jump']:.0f}", f"{c['sec']:.1f}", JUMP[c["frame"]]
+    R["jump_c12_frames"] = R.values["jump_c2_frame"] - R.values["jump_c1_frame"]
+    R["jump_c1_m0"] = f"{float(R.values['jump_c1_m']):.0f}"
+    R["jump_n_frames"] = len(JUMP)
+    c_ = RES["k_jump"]["st"]["closures"][0]                     # L1's first-smoke bug: rows read as KITTI frames
+    R["jump_c1_rows_m"] = f"{np.linalg.norm(TG[c_['frame'], :3, 3] - TG[c_['frame_l'], :3, 3]):.0f}"
+    R["jump_c1_frames_m"] = f"{np.linalg.norm(TG[JUMP[c_['frame']], :3, 3] - TG[JUMP[c_['frame_l']], :3, 3]):.1f}"
+
+# relocalisation at revisits (F1r2, F1r3) and the descriptor test: values only, read from the files written by the
+# scripts that measured them (gapL.py, f1r2.py, f1r3.py, diag_reloc.py; ledger.md has their runs)
+DATA = HERE / "data"
+for tag, fn in (("gapL", "gapL.json"), ("gapL00", "gapL00.json")):
+    d_ = json.loads((DATA / fn).read_text())
+    res_ = json.loads(d_["res"]) if isinstance(d_["res"], str) else d_["res"]
+    Ls = int(d_["L_star"])
+    R[f"{tag}_L"], R[f"{tag}_n_places"] = Ls, len(res_)
+    R[f"{tag}_n_held15"] = sum(not x["lost"] for r_ in res_ for x in r_["rows"] if x["L"] == 15)
+    R[f"{tag}_max_matches"] = max(x["max_matches"] for r_ in res_ for x in r_["rows"] if x["L"] == Ls)
+for tag in ("f1r2", "f1r3"):
+    d_ = json.loads((DATA / f"{tag}.json").read_text())
+    e_ = np.array([r_["e_c"] for r_ in d_["rows"] if r_["reloc"]])
+    R[f"{tag}_L"], R[f"{tag}_n_gaps"], R[f"{tag}_n_lost"] = d_["L"], d_["n_revisit_gaps"], d_["n_lost"]
+    R[f"{tag}_n_reloc"], R[f"{tag}_n_pass"], R[f"{tag}_n_fail"] = d_["n_reloc"], d_["n_pass"], d_["n_revisit_gaps"] - d_["n_pass"]
+    R[f"{tag}_e_m_min"], R[f"{tag}_e_m_max"] = f"{e_[:, 0].min():.2f}", f"{e_[:, 0].max():.2f}"
+    R[f"{tag}_e_deg_min"], R[f"{tag}_e_deg_max"] = f"{e_[:, 1].min():.2f}", f"{e_[:, 1].max():.2f}"
+    R[f"{tag}_bound_m"], R[f"{tag}_bound_deg"] = f"{d_['bound'][0]:.2f}", f"{d_['bound'][1]:.2f}"
+    for i_, r_ in enumerate([r_ for r_ in d_["rows"] if r_["lost_noreloc"] and not r_["reloc"]], 1):
+        sh = d_["shadow"][f"{r_['seq']}/{r_['gap']}"]
+        R[f"{tag}_fail{i_}_matches"], R[f"{tag}_fail{i_}_bow_rank"] = sh["matches"], sh["bow_rank"] + 1
+for tag, fn in (("dg_old", "diag_reloc_overwrite.json"), ("dg_new", "diag_reloc.json")):
+    for r_ in json.loads((DATA / fn).read_text()):
+        key = f"{tag}_{r_['seq']}_{r_['t']}"
+        R[f"{key}_now"], R[f"{key}_created"], R[f"{key}_raw"] = r_["matches_now"], r_["matches_created"], r_["raw"]
+
 R["ex_hand_p1"], R["ex_hand_p3"], R["ex_hand_point"] = f"{X4[1, 0, 3]:.4f}", f"{X4[3, 0, 3]:.4f}", f"{p31:.4f}"
 R["run_min"] = f"{(time.time() - t_start) / 60:.1f}"
 R.write()

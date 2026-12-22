@@ -3,6 +3,14 @@
 One entry per failed check or finding. Status stays open until the course owner closes it. No commits were made; hours
 are wall-clock.
 
+## 2026-12-22 review: text corrections (no code, check or result changed)
+
+- "The second condition is what a keep-last queue of depth 1 needs": it is sufficient, not necessary.
+  `profile.simulate_queue` with a 100 ms period, 50 ms frames and one frame of 190 ms drops nothing; with that frame at
+  210 ms it drops one. The text now says two periods for an isolated slow frame
+- "Below 1 latency stays bounded": utilisation below 1 stops the growth; it gives no bound on a run of slow frames
+- The Handbook's 30 times on a graph processor is for small problems (PDF page 557); "a bundle adjustment" said more
+
 ## Smoke finding 1: the batch slows a configuration by 1.66 (design change before the full run)
 
 - Found: first smoke run, 2026-12-19, which passed every check. The sweep ran its seven configurations in parallel
@@ -117,3 +125,11 @@ are wall-clock.
   (see D3), and with it fixed D3 passes with its criterion as written. The earlier diagnosis attributed a failure to
   the check without a test that isolated the prediction, which is the error this correction records
 - Status: open, for review by the course owner
+
+## Full run after the descriptor fix (2026-12-22)
+
+- Every check passes, as predicted. Keyframes 1243 to 1452, loops 18 to 21, ATE 1.77 to 1.74 m
+- The keyframe ratio 0.5 no longer has a resolved accuracy cost (+2.98 to +0.65 m); 1000 features now has one (+0.93 to
+  +2.30 m). Text corrected
+- The machine was shared: load 4.4 at the start, 23 in the sparsity timing. The accuracy values do not depend on that.
+  Every time in this chapter has to be measured again on an idle machine

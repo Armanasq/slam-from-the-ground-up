@@ -25,7 +25,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 | 37 chapters | written, not pushed since the 2026-12-21 direction | `git log origin/main..` |
 | `slamkit` phases 0 and 1 | done | design doc C.5, C.6 rows 0.1 to 1.3 |
 | `slamkit` phase 2 (factors, solver, gauge report) | in progress | design doc rows 2.1 to 2.6 |
-| ch16 and ch17 full runs after the descriptor change | in progress | `chapters/16-keyframe-slam/ledger.md` |
+| ch16 and ch17 full runs after the descriptor change | done 2026-12-22; ch17 timings to repeat on an idle machine | `chapters/16-keyframe-slam/ledger.md` |
 | Citations and review, all chapters | done 2026-12-22, defects below | `review/` |
 | Restructuring for teaching | after the reviews | `2026-12-21-gap-analysis.md` and `review/` |
 
@@ -33,7 +33,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 
 - Descriptor overwrite during tracking, fixed in `system.py`, still in `vo.py`, `ba.py` and `dynamic.py`
 - Chapter 25, C6r: NEES is 18.8 in frames 2300 to 3499 and 1.97 outside; cause unknown
-- Timings to repeat on an idle machine: 12 T1, 06 Q1a, ch19, `m2_baseline`
+- Timings to repeat on an idle machine: all of ch17 (last run at load 4 to 27), 12 T1, 06 Q1a, ch19, `m2_baseline`
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
 - `learnedvo2026` (chapter 31) is an unpublished report: a reader cannot check the three claims that rest on it

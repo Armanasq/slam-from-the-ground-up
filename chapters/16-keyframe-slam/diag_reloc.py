@@ -7,8 +7,12 @@ frames s0..s1) is matched to frame t with the descriptors as they are and as the
 nothing else differs. Controls: two successes (05 1401 / 648, 06 923 / 92). Known answer: at creation the two agree
 for the points made at the last frame, which no later frame has observed (a test of the capture). A first version
 compared all points the last keyframe observes, which include older tracked points, and so could not hold.
-Run: OMP_NUM_THREADS=1 python chapters/16-keyframe-slam/diag_reloc.py
+Also counted: raw ORB matches between the images of t and c_frame (same matcher), the image-level control.
+Run: OMP_NUM_THREADS=1 python chapters/16-keyframe-slam/diag_reloc.py [name]
+Writes data/<name>.json (default diag_reloc), read by validate.py. data/diag_reloc_overwrite.json is this script run
+against slamkit at a33a02b, before the descriptor fix (tracking overwrote descriptors).
 """
+import json
 import multiprocessing as mp
 import sys
 from pathlib import Path
@@ -39,13 +43,17 @@ def one(case):
     q = vo.orb_features(rv.image(s, t)[0], sl.cfg.n)[1]
     now = len(vo.match(D, q, None, max_dist=50, ratio=0.8)[0])
     orig = len(vo.match(D0[p], q, None, max_dist=50, ratio=0.8)[0])
+    raw = len(vo.match(vo.orb_features(rv.image(s, c_frame)[0], sl.cfg.n)[1], q, None, max_dist=50, ratio=0.8)[0])
     last = np.arange(n0, n)
     changed = float(np.mean(np.any(sl.M.D[p] != D0[p], axis=1)))
-    return dict(seq=s, t=t, c_frame=int(kf[c]), kind=kind, points=len(p), matches_now=now, matches_created=orig,
+    return dict(seq=s, t=t, c_frame=int(kf[c]), kind=kind, points=len(p), matches_now=now, matches_created=orig, raw=raw,
                 share_overwritten=changed, created_last_same=len(last) > 0 and bool((sl.M.D[last] == D0[last]).all()))
 
 
 if __name__ == "__main__":
     with mp.get_context("fork").Pool(len(CASES)) as pool:
-        for r in pool.map(one, CASES):
-            print(r, flush=True)
+        rows = pool.map(one, CASES)
+    for r in rows:
+        print(r, flush=True)
+    name = sys.argv[1] if len(sys.argv) > 1 else "diag_reloc"
+    (Path(__file__).resolve().parent / "data" / f"{name}.json").write_text(json.dumps(rows, indent=1))

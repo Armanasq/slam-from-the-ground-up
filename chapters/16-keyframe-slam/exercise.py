@@ -67,6 +67,17 @@ T3 = make_T(np.eye(3), [28.0, 0, 0])
 X4 = solve(Twc4, [(0, 1), (1, 2), (2, 3)], [(0, 3, T3)], 0, propagate(Twc4, [2], 3, T3))
 p31 = (X4[3] @ np.linalg.inv(Twc4[3]) @ [31.0, 0, 0, 1])[0]
 
+# propagate on its own: the solver above reaches the same end from a wrong start, so a side error hides there.
+# Keyframe 1 at (10, 0, 0) turns 90 degrees left and moves to (10, 1, 0). Keyframe 2, 2 m ahead of it, must stay 2 m
+# ahead, now along +y: (10, 3, 0), turned with it. Keyframe 0 is no neighbour and stays
+Rz = np.array([[0.0, -1, 0], [1, 0, 0], [0, 0, 1]])
+Tp = propagate(np.array([make_T(np.eye(3), [x, 0, 0]) for x in (0.0, 10.0, 12.0)]), [2], 1, make_T(Rz, [10.0, 1, 0]))
+want = np.array([make_T(np.eye(3), [0.0, 0, 0]), make_T(Rz, [10.0, 1, 0]), make_T(Rz, [10.0, 3, 0])])
+ok_prop = bool(np.allclose(Tp, want, atol=1e-12))
+print(f"propagate: keyframe 2 at {np.round(Tp[2, :3, 3], 3).tolist()}, by hand [10, 3, 0]: {'agree' if ok_prop else 'NO'}")
+if not ok_prop:
+    sys.exit(1)
+
 # the last loop of the KITTI run
 d = json.loads((Path(__file__).resolve().parent / "data" / "ex_loop.json").read_text())
 Twc = np.array(d["Twc"])

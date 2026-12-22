@@ -40,6 +40,8 @@ class Settings(NamedTuple):
     cull_obs: int = 3           # ... by more than cull_obs other keyframes at the same, finer or next coarser level
     found_ratio: float = 0.25   # map point culling: found / visible
     sweep: tuple = ()           # extra theta values solved (not applied) at every loop, for the chapter's figure
+    descriptor_policy: str = "representative"  # map-point descriptor: "representative" (ORB-SLAM3, set at keyframes)
+    #                               or "newest" (before ad23fb7: tracking overwrites it; chapter 12's policy)
 
 
 # ---------------------------------------------------------------- covisibility and the spanning tree
@@ -155,6 +157,7 @@ class KeyframeSLAM:
 
     def __init__(self, K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=None):
         self.K, self.b, self.voc, self.cfg, self.log = K, b, voc, cfg, log
+        assert cfg.descriptor_policy in ("representative", "newest"), cfg.descriptor_policy
         self.f = K[0, 0]
         self.max_depth = self.f * b if max_depth is None else max_depth
         self.row_offset = row_offset
@@ -262,6 +265,8 @@ class KeyframeSLAM:
                     reloc, used[ik] = True, True
             else:
                 used[ik], n_inl, im_g = True, len(im), loc[im]     # descriptors change only at keyframes
+                if cfg.descriptor_policy == "newest":
+                    M.D[loc[im]] = desc[ik]
                 if cfg.cull:                                            # found / visible counts (MapPoint::GetFoundRatio)
                     u, z = vo.project_world(M.X[loc], T, K)
                     inside = (z > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < imL.shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < imL.shape[0])
@@ -311,7 +316,8 @@ class KeyframeSLAM:
         if len(self.obD) < ob.n:
             self.obD = np.r_[self.obD, np.zeros((max(ob.n, 2 * len(self.obD)) - len(self.obD), 32), np.uint8)]
         self.obD[ob.n - len(kp):ob.n] = desc[kp]
-        self._update_descriptors(np.unique(im_g))
+        if cfg.descriptor_policy == "representative":
+            self._update_descriptors(np.unique(im_g))
         self.kfT.append(self.T_cw)
         self.kf_frame.append(self.i)
         self.culled.append(False)

@@ -3,6 +3,20 @@
 One entry per failed check or finding. Status stays open until the course owner closes it. No commits were made; hours
 are wall-clock.
 
+## 2026-12-22 review: text corrections (no code, check or result changed)
+
+- Map-point culling: the text said a point with three observations (one stereo keyframe, one monocular) survives.
+  `LocalMapping.cc` lines 356 and 367 remove it with stereo (`Observations() <= 3`). `system.cull_points` and its test
+  were right already
+- Gauge of the essential graph: the paper holds the loop keyframe (PDF page 17), ORB-SLAM3's code the map's first
+  keyframe (`Optimizer.cc` 1558). The text gave the code's lines for the paper's choice
+- "As ORB-SLAM3 does when it merges maps" is true for monocular maps only (`LoopClosing.cc` 1641 to 1695, 1717)
+- `ThDepth` is 35 for KITTI 00 to 02 only, 40 for the others
+- The exercise cannot detect a wrong `propagate`. On `data/ex_loop.json`, starts from the left correction, the right one,
+  its inverse and no correction all converge to an ATE of 1.8010 m and a cost of 2.658e-3 in 18 iterations. The text told
+  the reader that a disagreement would show a right-hand correction. Text corrected; `exercise.py` still needs a direct
+  test of the propagated poses. Status: open
+
 ## L1 (smoke): every closed loop is real, first smoke run
 
 - Found: first smoke run, 2026-12-18. L1 reported the jump run's two loops 134.42 m and 15.48 deg from the ground truth,
@@ -275,3 +289,77 @@ are wall-clock.
   the bound; every per-gap row and the bound identical to the first result (no loop in its runs joins two
   components). First result kept as data/f1r3_run1.json (smoke/data/f1r3_run1.json)
 - Hours: about 2 h more; no commits
+
+## Full runs of 16 and 17 on ad23fb7: predictions, written before running (2026-12-21)
+
+- Against the committed results.json (2026-12-20, before the descriptor fix and the merge case). Check results:
+  B0 PASS -> FAIL (k_base keyframes about 1420 against 1217, +10 to +25 %; t_err and EuRoC ATE off chapter 12's by
+  more than the tolerance). Every other check keeps its result: H1, S1, O1, L1, L2, M2a-c, A1, A2, A4, C1, W1 PASS;
+  A3 FAIL (no keyframe is culled in k_full, so no-culling cannot add 10 %); F1r FAIL (its gaps are turns away from
+  revisits, the fix acts on descriptors of revisited places). F1 (retired) uncertain: it failed on 1.04 deg against
+  1.0, so a small change can flip it either way. SM1 is a smoke-only check and is not in the full run
+- Values: H1, S1, O1 (ORB-SLAM3 files), vocabularies, stretches, ground-truth error unchanged to the digit. Every
+  KITTI and EuRoC run of the system moves: keyframes +10 to +25 % (k_full about 1450), loop count and frames, ATE and
+  t_err within about the run-to-run spread for runs with loops (k_full ATE 1.2 to 2.5 m), larger for k_base/k_noloop
+  (no loop to pull them back), covisibility edge counts, A4 rows, ex_loop, ms per frame (load now 1, was 19 to 55)
+- Chapter 17: every check keeps PASS. p_kf, p_loops, p_ate, p_terr and the sw_* accuracy and keyframe values move as
+  chapter 16's k_full (p_kf = k_full_kf, as committed); stage shares move toward local BA (more keyframes); replay
+  drops, latencies and all ms values move with timing and load
+- Process cap (rule of this task: at most 4 processes): SLAM_PROCS limits each validate.py's worker pool (default
+  unchanged). The pools map independent deterministic jobs and keep order, so only timing values may change;
+  checked by rerunning the smoke with the cap against the existing results.smoke.json
+- Added before the full run (values only, no check): jobs k_jump and k_jump_noloop (the call site's jump run, frames
+  0-199 + 4400-4540, Settings() and loops off) so the text's jump-run numbers come from results.json; predicted equal
+  to the smoke's k_full/k_noloop (107 keyframes, 3 loops at 4458, 4493, 4529, ATE 0.40 m; 58.1 m), as a standalone
+  run of the same code gave. validate.py also reads data/gapL*.json, f1r2.json, f1r3.json and diag_reloc*.json into
+  values (no check)
+- diag_reloc.py now writes data/diag_reloc.json and counts raw ORB matches. Known answer: run against slamkit at
+  a33a02b (git archive, PYTHONPATH) it reproduced the recorded counts exactly (overwritten 52, 21, 137, 149; first
+  descriptors 107, 96, 200, 179) -> data/diag_reloc_overwrite.json; on ad23fb7, 112, 62, 257, 236 as recorded. Raw
+  ORB gave 512 and 300 against the docstring's 497 and 272. Cause, by test: the one-to-one matcher depends on which
+  image is the query; with frame t as query (2000 features, 50 bits, ratio 0.8) it gives 497 and 272 exactly. The
+  script keeps the earlier image as query, as the map matches do
+
+## B0 re-baselined as B0r; predictions added before the full run (2026-12-22)
+
+- Owner's delegation (task A): `Settings.descriptor_policy`, "representative" (default, ad23fb7) or "newest" (the
+  pre-ad23fb7 overwrite: tracking writes the descriptor, no representative update). Default bit-identical: the 14
+  earlier tests of tests/test_system.py pass, and a smoke run of this script on the edited system.py gave every check
+  line and every non-timing value equal to the smoke run on ad23fb7 (results.smoke.json of 2026-12-21 16:51). Known
+  answer for "newest": test_newest_policy_is_the_code_before_ad23fb7 runs ad23fb7^'s slamkit (git archive,
+  PYTHONPATH) and this one on KITTI 06 frames 0 to 39: trajectory, map descriptors and keyframe frames equal bit for
+  bit; "representative" differs on the same run (the test is not vacuous)
+- B0r registered before its first run (docstring): base with "newest" against ba.stereo_vo_ba run in the same script,
+  1e-9 m and equal keyframes, KITTI 00 and EuRoC V2_01; full run also chapter 12's 1217 keyframes and 0.049 m.
+  Label: re-baselined 2026-12-21 under the owner's delegation; the old B0 asserted equality with ch12's policy, which
+  ad23fb7 changed by design. B0 stays in validate.py; decisions.json: B0 retired, replaced by B0r
+- Smoke with B0r: B0 (smoke) FAIL 0.59 m, keyframes 88 against 76 (representative); B0r (smoke) PASS, 2.1e-13 m KITTI
+  (76 and 76 keyframes), 1.3e-15 m EuRoC (11 and 11). Every other check line as before
+- Predictions for the full run, in addition to those of 2026-12-21: B0r PASS; k_base_newest 1217 keyframes, ATE
+  8.74 m, t_err 1.12 % (the committed k_base, which ran the old policy); e_base_newest 243 keyframes, ATE 0.049 m;
+  k_ch12 1217 keyframes; e_ch12 ATE 0.049 m. Policy effect (representative against newest, base configuration):
+  KITTI keyframes about +17 % (about 1420), ATE changes, sign not predicted (no loop); EuRoC keyframes up, ATE within a
+  few mm. New values: n_jobs 21 (14 KITTI, 7 EuRoC); jump_c1_rows_m above 100 m, jump_c1_frames_m below 3 m.
+  No other check changes because of the four added jobs (independent, deterministic; only timing and load values)
+
+## The exercise accepted a wrong propagate (2026-12-22, review)
+
+- `exercise.py` compared only the ATE after the solve. A right-hand correction, its inverse, no correction and moving
+  keyframe k alone all gave 1.801 m and "all agree"
+- Fix: the propagated poses are compared with a case worked by hand, 90° turn, before the solve. All four wrong versions
+  now stop with exit code 1; the reference passes
+- Lesson: a test on the output of an iterative solver does not test its starting point. Test each function on its own
+  output
+
+## Full run on the representative-descriptor policy (2026-12-22): predictions against outcome
+
+- Held: B0 FAIL and B0r PASS (1.3e-12 m KITTI, 6.7e-15 m EuRoC; 1217 and 243 keyframes), k_base 1423 keyframes (about
+  1420 predicted), k_full 1452 keyframes and 1.74 m, A3 and F1r FAIL, every other check PASS, jump runs 0.40 and 58.1 m,
+  jump_c1_rows_m 134, jump_c1_frames_m 0.9
+- Missed: EuRoC ATE was predicted within a few mm. It moved from 0.050 to 0.030 m (full) and 0.049 to 0.064 m (base).
+  EuRoC now closes 2 loops, both real (0.032 m, 0.44 deg). Single runs there spread from 0.030 to 0.128 m, so the
+  text no longer ranks configurations on EuRoC
+- F1 flipped to PASS (1.04 to 0.63 deg), as the prediction allowed. It stays retired: its bound sits less than a factor
+  of two over the tracker's own error. tools/collect_results.py now accepts a retired check that passes, and says so
+- Not predicted: k_gaps ATE 79.3 to 3.00 m, with 4 relocalisations counted in the run (0 before). F1r finds none of them within
+  its bound at a gap. Where they happen was not looked at

@@ -55,7 +55,7 @@ $$ {#eq-rt-lindley}
 where $a_k$ is the arrival and $f_k$ the finish. The recursion on the right is Lindley's: a frame starts when it has
 arrived and the previous one is done. Throughput is the number of frames finished per second. With the mean service
 time $\bar s$, the utilisation $\rho = \bar s / T$ decides the long run: below 1 the system keeps up on average and
-latency stays bounded, above 1 the work piles up by $\bar s - T$ per frame and something must give.
+latency does not grow without end, though a run of slow frames can still make it large, above 1 the work piles up by $\bar s - T$ per frame and something must give.
 
 KITTI 00 by hand. The sequence has {{< var ch17.n_frames >}} frames (image files, timestamps and poses all agree:
 check H1), and its timestamps run from 0 to {{< var ch17.dur_s >}} s, so the mean period is
@@ -278,7 +278,7 @@ the M/M/1/K blocking probability.
 With arrivals at rate $\lambda$, service at rate $\mu$ and room for $K$ frames (one in service and $K - 1$ waiting),
 the number in the system is a birth-death chain on $0..K$. Balance between neighbours gives $\pi_{j+1} = \rho\,\pi_j$
 with $\rho = \lambda/\mu$, so $\pi_j \propto \rho^j$. Normalising, $\pi_K = (1-\rho)\rho^K / (1 - \rho^{K+1})$. Poisson
-arrivals see the time average, so $\pi_K$ is the share of arrivals that find the system full and are discarded.
+arrivals see the time average [@bertsekas1992data, pdf p. 25], so $\pi_K$ is the share of arrivals that find the system full and are discarded.
 :::
 
 With $\rho = 0.9$ and $K = 4$ the formula gives {{< var ch17.q2_formula >}}; 200 000 simulated arrivals gave
@@ -416,9 +416,10 @@ model's prediction from the profile was {{< var ch17.pred_unb_s3_lat_end_s >}} s
 ## Local mapping in a second thread {#sec-rt-threads}
 
 The keyframe frames are the slow ones, and their extra work is local mapping. ORB-SLAM runs it in its own thread
-[@murartal2015orbslam, p. 4], so tracking can take the next frame while mapping works on the last keyframe. A queue of
+[@murartal2015orbslam, pdf p. 4], so tracking can take the next frame while mapping works on the last keyframe. A queue of
 keyframes then sits between the threads, and it needs a rule for when mapping falls behind. ORB-SLAM3's tracker
-reads a flag that the local mapper clears while it works and sets when it waits (`LocalMapping.cc` lines 71 and 273).
+reads a flag that the local mapper clears while it works and sets when it waits (commit 4452a3c [@orbslam3code],
+`LocalMapping.cc` lines 71 and 273).
 When a keyframe is wanted, an idle mapper takes it; a busy one gets an interrupt for its bundle adjustment, and for a
 stereo camera the keyframe is still inserted if fewer than three keyframes wait, otherwise it is refused and tracking
 asks again at the next frame (`Tracking.cc` lines 3191 to 3209). Refusing is back-pressure: the producer slows to what
@@ -494,7 +495,9 @@ an exact check, and it shows the same queue behaviour; the price is the stalenes
 
 The budget, stated in `validate.py` before any of the runs below: on one core at KITTI's frame rate, every stage in
 one thread, the mean time per frame at most 50 ms and the 99th percentile at most 100 ms, one period, over frames 0
-to 599. The second condition is what a keep-last queue of depth 1 needs to drop almost nothing (@eq-rt-drop). Each
+to 599. The second condition is enough for a keep-last queue of depth 1 to drop almost nothing, and stricter than it
+needs: a slow frame that starts on an empty queue pushes a frame out only if it runs past two periods, when a second
+arrival finds the first still waiting. Each
 change below alters one setting of `system.Settings`; its time is measured alone on frames 0 to 599, and its accuracy
 over all of KITTI 00, with a run of the base configuration started at frame 1 (`jitter`) to set the resolution floor
 of chapter 16: {{< var ch17.floor_ate >}} m in ATE and {{< var ch17.floor_terr >}} points in segment error.
@@ -521,13 +524,13 @@ of KITTI 00, changes against the base configuration. {#tbl-rt-sweep}
 One change met the whole budget: 500 features, at {{< var ch17.sw_n500_ms >}} ms on average and
 {{< var ch17.sw_n500_p99 >}} ms at the 99th percentile. 1000 features ({{< var ch17.sw_n1000_ms >}} ms) and the
 keyframe ratio 0.5 ({{< var ch17.sw_rule05_ms >}} ms) also cut the mean below 50 ms but left the 99th percentile
-above the period. The cuts that matter cost accuracy that one run resolves: 500 features and the ratio 0.5 changed the
-ATE by {{< var ch17.sw_n500_date >}} m and {{< var ch17.sw_rule05_date >}} m, beyond the floor of
-{{< var ch17.floor_ate >}} m, and the number of loops closed fell from {{< var ch17.sw_base_loops >}} to
-{{< var ch17.sw_n500_loops >}} and {{< var ch17.sw_rule05_loops >}}. Fewer features shorten every frame, as
+above the period. Fewer features cost accuracy that one run resolves: 1000 and 500 features changed the ATE by
+{{< var ch17.sw_n1000_date >}} m and {{< var ch17.sw_n500_date >}} m, beyond the floor of {{< var ch17.floor_ate >}} m.
+The two differ from each other by less than the floor, so this run does not order them. The ratio 0.5 changed
+the ATE by {{< var ch17.sw_rule05_date >}} m, which one run does not resolve, although it closed
+{{< var ch17.sw_rule05_loops >}} loops against {{< var ch17.sw_base_loops >}}. Fewer features shorten every frame, as
 @tbl-rt-stages predicts, but they probably also leave fewer matches for loop detection (not tested here); a keyframe rule that fires less often
-removes two fifths of the keyframes ({{< var ch17.sw_rule05_kf >}} against {{< var ch17.sw_base_kf >}}) and with them
-the map's density. A smaller bundle adjustment window changed the accuracy by less than the floor and shortened the
+removes about a third of the keyframes ({{< var ch17.sw_rule05_kf >}} against {{< var ch17.sw_base_kf >}}). A smaller bundle adjustment window changed the accuracy by less than the floor and shortened the
 mean less than either of those. The 99th percentile is set by keyframe frames, and only the smallest feature count
 brought those under one period here, at the price above; the remedy of @sec-rt-threads, moving local mapping off the tracking thread, attacks
 exactly that tail, and the two-thread model's tracking latency, {{< var ch17.m_slow1_track_lat_ms >}} ms at the
@@ -632,17 +635,17 @@ work with local computation and messages between neighbours in the factor graph,
 matrix [@carlone2026handbook, pdf pp. 556 to 557].
 
 Gaussian belief propagation is such an estimator. Each variable and factor of the graph stores its own Gaussian and
-sends messages only to its neighbours [@davison2019futuremapping2, p. 1], and the schedule can be asynchronous with no global coordination
+sends messages only to its neighbours [@davison2019futuremapping2, pdf p. 1], and the schedule can be asynchronous with no global coordination
 [@carlone2026handbook, pdf p. 557]. On loopy
 graphs it converges, when it converges, to the correct means with overconfident covariances, and convergence is not
-guaranteed; damping the messages helps [@davison2019futuremapping2, pp. 18 to 19]. On a 2D pose graph in the paper,
+guaranteed; damping the messages helps [@davison2019futuremapping2, pdf pp. 18 to 19]. On a 2D pose graph in the paper,
 relative estimates were good after 6 synchronous steps, while it took 171 steps for the anchor's absolute information
-to reach every node [@davison2019futuremapping2, pp. 13 to 14].
+to reach every node [@davison2019futuremapping2, pdf pp. 13 to 14].
 
 When does it pay? The authors say plainly that on a CPU it is not competitive with sparse Cholesky solvers such as
-g2o, GTSAM and Ceres, because it needs many iterations [@davison2019futuremapping2, p. 13]. It pays where the CPU's
+g2o, GTSAM and Ceres, because it needs many iterations [@davison2019futuremapping2, pdf p. 13]. It pays where the CPU's
 global view is not available or not affordable: a graph processor with thousands of cores and local memory, where a
-bundle adjustment ran 30 times faster than on a CPU, or a team of robots sharing one factor graph over an unreliable
+few small bundle adjustments ran 30 times faster than on a CPU, or a team of robots sharing one factor graph over an unreliable
 network [@carlone2026handbook, pdf pp. 557 to 558]. On the single core of this chapter, @sec-rt-sparse's sparse
 solve is the right tool; the slopes there are why.
 
