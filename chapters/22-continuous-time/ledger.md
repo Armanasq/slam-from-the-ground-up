@@ -130,3 +130,17 @@
   a constant world-frame vector delta (r = b_a + R^T delta) gives a horizontal delta of 0.538 deg of tilt and leaves 0.088.
   Fitted on one half and scored on the other: 0.142 -> 0.103 and 0.108 -> 0.081. The 0.54 deg tilt was already in the L7
   budget (a_tilt_term). What is left is a slow drift, mainly on x and z; still no cause.
+
+## 2026-12-23 the L7 remainder: half of it is a constant tilt (review item 3; values added, no check or threshold changed)
+
+- "No cause found yet" was wrong in the text. The fit of the 2026-12-22 entry is now in `validate.py` as the values `rem_*`: spline with
+  0.05 s knots on every second ground-truth pose, residual below 5 Hz, r = b + R_WB^T delta, constant part removed from every RMS.
+- Smoke (40 s): 0.139 to 0.093 m/s^2, tilt 0.64 deg, but fitted on one half and scored on the other the gain is small (0.104 to 0.101
+  and 0.099 to 0.091): 20 s of this flight do not turn enough to separate b from delta. The transfer has to be read on the full flight.
+- Prediction for the full run, from the review's numbers: 0.121 to 0.088 m/s^2, tilt 0.54 deg, 0.142 to 0.103 and 0.108 to 0.081;
+  every existing value unchanged. If the transfer fails there too, the text has to withdraw "constant".
+- Full run: 0.116 to 0.079 m/s^2, tilt 0.54 deg, 53 % of the variance; first half to second 0.097 to 0.074, second to first 0.129 to
+  0.088. The transfer holds. The sizes are a few per cent below the review's, which had other knots at the ends. No existing value changed.
+- After that run the value for the band below 1 Hz (0.119, above the 0.116 it is a part of) was found to come from `sosfiltfilt` at the
+  two ends of the record: 3 s away from them it is 0.111 of 0.113 m/s^2. It is now a share of the variance, `rem_slow_pct`, without those
+  ends, and the full run was repeated.
