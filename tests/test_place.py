@@ -85,3 +85,42 @@ def test_anchor_from_loop_recovers_the_session_offset():
     Xb = np.linalg.inv(T_AB) @ Xb_true                 # the same pose in B's own frame
     Z = np.linalg.inv(Xa) @ Xb_true
     assert np.allclose(place.anchor_from_loop(Xa, Z, Xb), T_AB, atol=1e-12)
+
+
+# ---------------------------------------------------------------- the image verifier
+
+K_V = np.array([[700.0, 0, 600], [0, 700.0, 180], [0, 0, 1]])
+
+
+def _pair(X2, rng):
+    """Pixels of points X2 (in camera 2) in both images of a pair with a known pose, and one random descriptor each."""
+    a = np.radians(8)
+    R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    X1 = X2 @ R.T + np.array([0.8, -0.1, 0.5])
+    px = lambda X: (X @ K_V.T)[:, :2] / (X @ K_V.T)[:, 2:]
+    return X1, px(X1), px(X2), rng.integers(0, 256, (len(X2), 32), np.uint8)
+
+
+def test_verifier_counts_true_matches():
+    rng = np.random.default_rng(0)
+    _, u1, u2, D = _pair(rng.uniform([-8, -3, 6], [8, 3, 40], (40, 3)), rng)
+    assert place.verify_pair(u1, D, u2, D, K_V, np.random.default_rng(0)) == (40, 40)
+
+
+def test_verifier_counts_a_repeated_keypoint_once():
+    """Nine points, each detected three times in image 1: 27 epipolar inliers, nine independent ones."""
+    rng = np.random.default_rng(1)
+    _, u1, u2, D = _pair(rng.uniform([-8, -3, 6], [8, 3, 40], (9, 3)), rng)
+    n, m = place.verify_pair(np.repeat(u1, 3, 0), np.repeat(D, 3, 0), u2, D, K_V, np.random.default_rng(0))
+    assert (n, m) == (9, 9)
+
+
+def test_verifier_drops_points_behind_the_cameras():
+    """25 points in front of both cameras and 15 behind both project to exact epipolar matches (E cannot tell a point
+    from its mirror image through the centre); only the 25 can have been seen."""
+    rng = np.random.default_rng(2)
+    X2 = rng.uniform([-8, -3, 6], [8, 3, 40], (40, 3))
+    X2[25:] *= -1
+    X1, u1, u2, D = _pair(X2, rng)
+    assert (X1[:25, 2] > 0).all() and (X1[25:, 2] < 0).all()
+    assert place.verify_pair(u1, D, u2, D, K_V, np.random.default_rng(0)) == (25, 40)

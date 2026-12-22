@@ -216,3 +216,29 @@ made; hours are wall-clock.
 - Cause: the 29 are not the five-point solver alone. A minimal solver fits a consensus of 12 from about 8 distinct
   keypoints counted with their duplicates; 12 is inside the null of the matches this pipeline produces. Open; V1r
   unchanged
+
+## 2026-12-22 the image verifier fixed: distinct matches, points in front of both cameras
+
+- Confirmed. The verifier was written twice inside `validate.py` (`verify`, `verify_r`) and shared with nothing:
+  `slamkit/system.py` verifies by PnP on the map's stereo points (50 inliers) with `vo.match`, which already uses each
+  keypoint once. A minimal sample of P3P puts its points in front, so chapters 16 and 17 are not affected
+- Tests, written first (`tests/test_place.py`): nine corners detected three times each counted 27 inliers, 9 expected; 25
+  points in front and 15 mirrored behind the cameras counted 40, 25 expected. Both pass with the new shared function
+  `place.verify_pair` (`vo.match`, chapter 09's RANSAC, `twoview.relative_pose`)
+- The registered checks (P1, P2, P1r, P2r, V1, V1r, V1rb) keep the raw count they were written for. The strict verifier is
+  added as values: a third row of the detector table, and every held-out candidate under both counts
+- Predictions, before the smoke: all checks and all existing values identical; the strict verifier accepts fewer pairs beyond
+  10 m than the raw count, at most 3 of the 29 pairs OpenCV alone accepts, and loses fewer than 1 % of the candidates
+  within 4 m. It will not reach zero: pair 1638/168 (23 m, 17 distinct inliers) is likely a far view both images share
+- Smoke (83 min on four cores of a machine at load 60 to 130): every check and every old value as in the last smoke. New values: at
+  alpha 0.3 the strict verifier accepts 17 loops and the raw count 18, 14 true in both; on held-out candidates beyond 10 m
+  both accept 1 of 1677, within 4 m both accept 53 of 53. The largest count beyond 50 m falls from 8 to 0, while the smallest
+  within 4 m is 49. None of the 17 pairs that only OpenCV accepts passes. Two known RuntimeWarnings from
+  `twoview.hartley_T`, both in the raw verifier (eight matches on one repeated keypoint), which `verify_pair` cannot produce
+- Outcome (full run, 47 min at load 5 to 25): all 21 checks and every old value identical. At alpha 0.3 the strict verifier accepts 150
+  loops against 152, 139 true in both. Beyond 10 m it accepts 28 of 4332 held-out candidates against 33; within 4 m both
+  accept 599 of 599; of the 29 pairs only OpenCV accepts, none. The predictions held (fewer beyond 10 m, at most 3 of
+  29, under 1 % lost near), and the gain is small
+- Not expected: beyond 50 m the largest count is 20 against 19 for the raw count, and the smallest within 4 m is 19 (raw 46). The
+  matching differs (one use per keypoint), so the consensus found differs. With distinct matches the two populations overlap,
+  and the "30" read off the raw counts does not carry over to `verify_pair`

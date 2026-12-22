@@ -90,6 +90,7 @@ revisit, so the merge threshold is tuned on the whole smoke stretch (declared de
 Run: python chapters/15-loop-closure/validate.py [--smoke]
 """
 import json
+import os
 import sys
 import time
 import warnings
@@ -204,7 +205,7 @@ def chunks(a, m):
     return [a[k::m] for k in range(m)]
 
 
-def pmap(fn, items, m=24):
+def pmap(fn, items, m=min(24, len(os.sched_getaffinity(0)))):
     parts = chunks(list(items), m)
     with ProcessPoolExecutor(m) as ex:
         res = list(ex.map(fn, parts))
@@ -341,6 +342,13 @@ def verify(i, j):
     return GV[(i, j)]
 
 
+def verify_strict(prs):
+    """The verifier the course recommends, place.verify_pair: distinct matches that triangulate in front of both cameras.
+    Added 2026-12-22 (values only). The checks keep the count they were registered with, verify's."""
+    return [place.verify_pair(KP[i].astype(float), DS[i], KP[j].astype(float), DS[j], K, np.random.default_rng(i))[0]
+            for i, j in prs]
+
+
 ALPHAS = np.round(np.r_[np.arange(0.05, 0.5, 0.05), np.arange(0.5, 1.01, 0.1)], 2)
 rows2 = []
 ACC = {a: place.temporal_detector(S5, GAP5, a, k=3)[0] for a in ALPHAS}
@@ -385,6 +393,16 @@ R.check("P1 DBoW2's working point accepts no false loop", gv_dp["acc"] == gv_dp[
         f"alpha 0.3, k 3, verified: {gv_dp['tp']} of {gv_dp['acc']} accepted loops are true")
 R.check("P2 recall at DBoW2's working point", 0.25 <= gv_dp["rec"] <= 0.45,
         f"recall {gv_dp['rec']:.3f} of {n_pos5} queries with a revisit at 2 Hz")
+acc03 = ACC[0.3]
+q03 = np.flatnonzero(acc03 >= 0)
+n03 = np.array(pmap(verify_strict, [(int(F5[t]), int(F5[acc03[t]])) for t in q03]))
+d03 = np.array([gt_dist(F5[t], F5[acc03[t]]) for t in q03])
+raw03 = np.array([verify(F5[t], F5[acc03[t]])[0] for t in q03])
+tp_s = int(np.sum((n03 >= 12) & (d03 <= RAD)))
+R["dp_strict_acc"], R["dp_strict_tp"] = int(np.sum(n03 >= 12)), tp_s
+R["dp_strict_prec"], R["dp_strict_rec"] = f"{tp_s / max(np.sum(n03 >= 12), 1):.2f}", f"{tp_s / max(n_pos5, 1):.2f}"
+log(f"strict verifier at alpha 0.3: {tp_s}/{np.sum(n03 >= 12)} true; accepted beyond 10 m: "
+    f"{np.sum((n03 >= 12) & (d03 > 10))} against {np.sum((raw03 >= 12) & (d03 > 10))}")
 log(f"2 Hz detector: alpha 0.3 temporal {dp[0]['tp']}/{dp[0]['acc']}, verified {gv_dp['tp']}/{gv_dp['acc']}, "
     f"recall {gv_dp['rec']:.3f}")
 
@@ -550,6 +568,20 @@ R.check("V1r (registered after the owner's ruling of 2026-12-20) verification ag
         f"{len(hold)} held-out candidates beyond D_F: slamkit-only accepts {v1r[0]}, OpenCV-only {v1r[1]}, McNemar p "
         f"{v1r[2]:.2g}; controls: another seed {v1r_seed[0]}/{v1r_seed[1]} p {v1r_seed[2]:.2g}, OpenCV's Sampson "
         f"count {v1r_samp[0]}/{v1r_samp[1]} p {v1r_samp[2]:.2g}; precision {prec_(0):.3f} against {prec_(3):.3f}")
+# the strict verifier on every held-out candidate, and on the pairs OpenCV alone accepts beyond D_F (values only)
+held = [k for k in GVR if k[0] % 5 != 0]
+GVS = dict(zip(held, pmap(verify_strict, held)))
+far_, near_ = [k for k in held if gt_dist(*k) > D_F], [k for k in held if gt_dist(*k) <= RAD]
+cv29 = [k for k in far_ if GVR[k][0] < 12 and GVR[k][3] >= 12]
+R["vs_far_n"], R["vs_near_n"] = len(far_), len(near_)
+for tag, cnt in (("raw", {k: GVR[k][0] for k in held}), ("strict", GVS)):
+    R[f"vs_{tag}_far"] = sum(cnt[k] >= 12 for k in far_)
+    R[f"vs_{tag}_near"] = sum(cnt[k] >= 12 for k in near_)
+    R[f"vs_{tag}_far50_max"] = max((cnt[k] for k in far_ if gt_dist(*k) > 50), default=0)
+    R[f"vs_{tag}_near_min"] = min((cnt[k] for k in near_), default=0)
+R["vs_strict_cv29"], R["vs_cv29_n"] = sum(GVS[k] >= 12 for k in cv29), len(cv29)
+log(f"strict verifier on held-out candidates: beyond D_F {R.values['vs_strict_far']} (raw {R.values['vs_raw_far']}) of "
+    f"{len(far_)}, within {RAD:.0f} m {R.values['vs_strict_near']} (raw {R.values['vs_raw_near']}) of {len(near_)}")
 # V1rb (post hoc, added 2026-12-20 after V1r failed; ledger.md): V1r rescored OpenCV's E without transposing it into
 # slamkit's convention, so its rescored counts were near zero on every pair. The same test with E transposed, after a
 # self-test of the rescorer on a synthetic pair with a known 15 deg rotation (all 200 matches must score as inliers).
