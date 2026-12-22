@@ -140,21 +140,27 @@ relative pose and the upper triangle of its information matrix
 the file's $\Omega$ is used as it stands. GTSAM orders its Pose3 tangent (rotation, translation) and its reader swaps the blocks
 to match.
 
-The units of the rotation block hide a trap that neither reader handles. g2o writes the rotation part of the residual as
+The units of the rotation block hide a trap that GTSAM's reader does not handle and ours handles only when asked. g2o writes the rotation part of the residual as
 the vector part $(q_x, q_y, q_z)$ of the error's unit quaternion (RainerKuemmerle/g2o, commit fd65627,
 `g2o/types/slam3d/edge_se3.cpp:58--64` and `isometry3d_mappings.cpp:80--102`; the paper gives the same parameters for
 its increments [@kummerle2011g2o, pdf p. 3]). For a small error that vector is $\theta/2$, half the rotation vector in
 $\operatorname{Log}$. An information matrix meant for g2o's residual therefore gives
 $(\theta/2)^\top \Omega_q\, (\theta/2) = \theta^\top (\Omega_q/4)\, \theta$: read as the information of
-$\operatorname{Log}$, as `read_g2o` and GTSAM do, it weighs rotation four times as heavily as g2o would. An angle error
+$\operatorname{Log}$, as GTSAM and, by default, `read_g2o` do, it weighs rotation four times as heavily as g2o would. An angle error
 of $0.02$ rad with $\Omega_q = 400$ costs $\frac12 \cdot 400 \cdot 0.01^2 = 0.02$ in g2o and $0.08$ here. g2o's
 own sphere generator shows the factor. It draws $(q_x, q_y, q_z)$ with a default standard deviation of 0.005, an angle of
 0.01 rad per axis, and writes $1/0.005^2 = 40000$ as the information
 (`g2o/examples/sphere/create_sphere.cpp:78--98` and `176--184`), the number in the file Gao prints
 [@gao2021slam, pdf p. 250]. As the information of a rotation vector it should have been 10000.
 So the costs of @tbl-graph-bench are not the $\chi^2$ that g2o prints for the same file, and the optimum is not the
-same either, because translation and rotation are traded at another rate. Every comparison in this chapter reads
-$\Omega$ the same way on both sides.
+same either, because translation and rotation are traded at another rate. `read_g2o(path, rot_info="quaternion")`
+converts the matrix to the information of $\operatorname{Log}$, halving its rotation rows and columns. Solved that way,
+sphere2500 has its optimum elsewhere: the poses move by {{< var ch13.q_spher_med >}} m in the median and
+{{< var ch13.q_spher_max >}} m at most, on a sphere {{< var ch13.q_spher_size >}} m across. On parking-garage, whose
+longest side is {{< var ch13.q_parki_size >}} m, they move by {{< var ch13.q_parki_med >}} m and at most
+{{< var ch13.q_parki_max >}} m. Neither file says which reading its author meant, so before you compare a trajectory
+with somebody's published one, find out which reader produced it. Every comparison in this chapter reads $\Omega$ as
+the information of $\operatorname{Log}$ on both sides.
 
  R1 compares `slamkit.graph.read_g2o` with `gtsam.readG2o` on every file; the poses and measurements agree to
 {{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on a wrong

@@ -117,3 +117,55 @@
 - 16 degrees: the text said nothing in the cost flags the wrong minimum. It is 548.3 and the correct answers span 336
   to 494, so it lies just above the range. Reworded.
 - H1b tests the small-noise limit; the text presented it beside the large-sample limit as if they were one. Named.
+
+## 2026-12-22 The 3D Langevin sampler corrected; the cube is rerun (written before the run)
+
+- Defect: `certify.langevin` drew the 3D angle without the volume factor 1 - cos(theta), so its noise was sqrt(3) smaller
+  than kappa claims (entry above). Its test compared 3D samples with the 2D second moment and so agreed with the error.
+  Now the unit quaternion is drawn from the exact Bingham density by rejection; tests compare it with the quadrature of
+  the density at kappa 0.3, 5, 100 and 1e5.
+- Level definition: a level is an RMS angle sigma. Under the exact density E theta^2 = 3 / (2 kappa), so
+  kappa = 3 / (2 sigma^2). The angles drawn keep their RMS; the rotation weights are three times larger than before,
+  relative to tau = 75.
+- K1 (retired), K1b, K1r and K2 keep their bands. K1r's reference and held-out sets are both redrawn, so it still
+  compares like with like. SE-Sync's curve (its eq. 58 is the recipe) used rotation weights a third of the correct ones
+  for the same RMS angle; the comparison K1 made is one more step away from the paper than before.
+- New check K0 with its band in `validate.py`.
+- Predictions: the RMS column equals the level within 2 %; K0 passes near 1.00; K2 and K1r pass; all of the toy,
+  benchmark and intel results are unchanged to the last printed digit (2D noise, or no noise drawn). The direction in
+  which tightness moves is not predicted: rotations and translations are now traded at another rate.
+
+### First smoke with the new weights: crash in `min_eigenvalue` (no result; found and fixed 2026-12-23)
+
+- ARPACK error -9999 on one of 20 cubes at 20 degrees (seed 20010, the rank-4 certificate, lambda_min -3.39, shift -10).
+  K0 was not reached, so no prediction has been tested yet.
+- Tests on the saved matrix: finite, symmetric; dense LAPACK fine, inertia counts agree with it; solve residual 2e-13. The
+  default call failed 3 of 3 times (with two different error codes), 8 of 8 other start vectors, 4 of 5 other Krylov sizes, 3 of
+  3 shifts further down. So it is the formulation: the pencil's mass matrix B is singular (0 on translations).
+- Same error as the toy's in the first smoke run of the chapter, where capping ncv at dn was recorded as the cause. That was
+  the trigger for that size. Fix: ARPACK on the rotation block of (S_g - sigma B)^-1, no mass matrix.
+- `tests/test_certify.py::test_min_eigenvalue_with_a_far_shift` fails on the old code, passes on the new. No threshold moved.
+  C3 (LAPACK against `min_eigenvalue`) keeps its bound and is evaluated again by the rerun.
+
+### Smoke run with the fixed eigensolver (2026-12-23), and a surprise in K1
+
+- PASS on everything but H1 (open since 2026-12-17). Predictions: RMS 8.1 and 20.3 degrees against 8 and 20 (within 2 %);
+  K0 1.023 +- 0.008 at 8 degrees, inside its band but three standard errors above 1, to be compared with 4 degrees in the
+  full run; K1r and K2 pass; toy, benchmarks and intel unchanged to rounding.
+- Not predicted: the mean rounded gap at 20 degrees falls from 1.4e-1 to 1.1e-2, and K1, retired as failed, passes on its old
+  bands (SE-Sync's curve reads 9.8e-3). The drawn RMS is the same as before; only the rotation weights changed, by 3.
+- This is not a replication. SE-Sync states kappa = 16.67 for an expected RMS of 10 degrees (pdf p. 20), which is
+  1 / (2 sigma^2) = 16.4 up to its eq. 63: the setting this chapter had before, which gave 1.4e-1. The setting that now matches is
+  not the one the paper describes. K1 stays retired and is reported as "passes now".
+- What it does change: the entry of 2026-12-17 names the number of loop closures as what mostly sets the gap. The weight ratio
+  moves it by a factor of 12 as well, so there are at least two inputs that can put this cube on SE-Sync's curve, and the
+  comparison identifies neither.
+
+### Full run with the corrected sampler (2026-12-23, 24 min)
+
+- K0 0.990 at 4 degrees, spread 0.047 (expected scatter of one realisation: sqrt(2 / 1040) = 0.044), so 1 within one standard
+  error. The 1.023 at 8 degrees is 1.6 standard errors by the expected scatter.
+- FAIL: G1 (finding) and H1 (open), as before. K1 passes and stays retired. K1r smallest p 0.26; K2 80 of 80, largest rank 6.
+- Tight in 10 of 10 up to 12 degrees, 8 at 14, 6 at 16, 0 at 18 and 20. The old weights lost tightness from 8 degrees on.
+- The wrong minimum shown in the text is now at 18 degrees, 2 % above the best, inside the range of correct costs. Text corrected.
+- Toy, benchmarks and intel unchanged to rounding, as predicted. No warnings.

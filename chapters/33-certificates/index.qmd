@@ -11,9 +11,11 @@ description: "Local minima, chordal initialisation, and certifying a pose graph'
 Checks: {{< var ch33.status >}}. Each failure has a test that found its cause, in `ledger.md` and in
 @sec-certify-disagree. The course owner ruled on them on 20 December 2026. G1 is a finding about GTSAM: its chordal
 initialiser anchors the first rotation softly, which on an inconsistent graph is a different estimator
-(@sec-certify-chordal). K1 was retired: the gap of SE-Sync's rounded estimate on the cube depends on how many loop
-closures the cube has, which the paper does not specify (@sec-certify-sweep). Its replacement K1r takes this
-book's own cube as the reference and passes on ten new realisations per level. H1 stays open: the
+(@sec-certify-chordal). K1 was retired: the gap of SE-Sync's rounded estimate on
+the cube depends on how many loop closures the cube has, which the paper does not specify. Since the noise sampler was
+corrected on 22 December 2026 K1 lands inside its band, at a setting that is not the paper's, so it stays retired
+(@sec-certify-disagree). Its replacement K1r takes this book's own cube as the reference and passes on ten new realisations
+per level. H1 stays open: the
 maximum-likelihood estimate does not reach the Cramér-Rao bound at intel's own noise level; it does at a tenth of it
 (@sec-certify-accuracy), a limit of the estimator, not of the code.
 :::
@@ -390,9 +392,11 @@ $$
 S_g\, v = \lambda\, B\, v, \qquad B = \operatorname{Diag}(0_{n-1}, I_{dn}),
 $$ {#eq-certify-mineig}
 
-with $S_g$ being $S$ with pose 0's translation row and column removed. ARPACK in shift-invert mode finds the
-eigenvalues of the pencil nearest a shift $\sigma$, and the eigenvalues wanted are the smallest, so $\sigma$ must lie
-below all of them. Sylvester's law of inertia gives that without guessing: in an $LDL^\top$ factorisation of
+with $S_g$ being $S$ with pose 0's translation row and column removed. A Lanczos solver such as ARPACK finds the largest
+eigenvalues of an operator fastest. The rotation block of $(S_g - \sigma B)^{-1}$ is $(\tilde S - \sigma I)^{-1}$, whose
+eigenvalues are $1/(\lambda - \sigma)$: with $\sigma$ below every $\lambda$ they are all positive, and the largest belong to
+the smallest $\lambda$. One sparse factorisation applies it, and $\tilde S$ is never formed. So $\sigma$ must lie below all the
+eigenvalues. Sylvester's law of inertia gives that without guessing: in an $LDL^\top$ factorisation of
 $S_g - \sigma B$, the number of negative pivots is the number of eigenvalues below $\sigma$ (the translation block is
 positive definite and contributes none). `min_eigenvalue` moves $\sigma$ down by factors of ten until that count is
 zero, then calls ARPACK. The threshold for "zero" is $\eta = 10^{-9}\lambda_{\max}(M)$, three to four decades above
@@ -495,14 +499,23 @@ from optimal.
 SE-Sync's cube experiment measures where tightness ends [@rosen2019sesync, pdf pp. 20 to 22]: a robot visits the
 $10^3$ points of a unit lattice, with odometry between consecutive poses and a loop closure between lattice
 neighbours with probability 0.1, rotation noise from the isotropic Langevin distribution and translation noise with
-$\tau = 75$. `certify.cube` builds the same scenario, with its own path and orientations; the Langevin samples follow
-the handbook's recipe [@carlone2026handbook, pdf p. 172], which is SE-Sync's [@rosen2019sesync, pdf p. 26, eq. 58]. In
-3D that recipe is not quite the density it is named after. It draws the angle from a von Mises distribution of
-concentration $2\kappa$ about a uniform axis, but the volume of $SO(3)$ at angle $\theta$ grows as $1 - \cos\theta$, so the
-density $\propto e^{\kappa \operatorname{tr}(M^\top R)}$ gives an angle density $\propto e^{2\kappa\cos\theta}(1 - \cos\theta)$. For small
-noise $\kappa\lVert R - I\rVert_F^2 \approx 2\kappa\theta^2$ then averages 3 under the density and 1 under the recipe: the noise drawn is
-$\sqrt 3$ smaller than the weights claim. The cube keeps the recipe, because SE-Sync's curve was made with it, but its costs
-should not be compared with a $\chi^2$ of $6m - 6(n-1)$ degrees of freedom. In 2D the two agree. At each noise level, {{< var ch33.k_nreal >}} realisations
+$\tau = 75$. `certify.cube` builds the same scenario, with its own path and orientations.
+
+The rotation noise needs care. The handbook's recipe [@carlone2026handbook, pdf p. 172], which is SE-Sync's
+[@rosen2019sesync, pdf p. 26, eq. 58], draws the angle from a von Mises distribution of concentration $2\kappa$ about a
+uniform axis. In 2D that is the Langevin distribution. In 3D it is not, because there are more rotations at a larger angle:
+the volume of $SO(3)$ at angle $\theta$ grows as $1 - \cos\theta$, so the density
+$\propto e^{\kappa \operatorname{tr}(M^\top R)}$ gives an angle density
+$\propto e^{2\kappa\cos\theta}(1 - \cos\theta)$. For small noise the rotation vector is then Gaussian with variance
+$1/(2\kappa)$ on each of three axes, and $\kappa\lVert R - I\rVert_F^2 \approx 2\kappa\theta^2$ averages 3. Under the
+recipe it averages 1: the noise is $\sqrt 3$ smaller than the weights claim. This course's sampler followed the recipe
+until 22 December 2026, and its test did too, so the two agreed. What exposes the error is a number neither of them
+computes. A correct model spends 6 units of cost per edge and gets 6 back per free pose, so the optimal cost divided by
+$6m - 6(n-1)$ should be 1. With the recipe it was 0.57. `certify.langevin` now draws the unit quaternion from the exact
+density, and the cube's ratio at the lowest noise level is {{< var ch33.k0_cost_dof >}} (check K0).
+
+A noise level below is an RMS angle $\sigma$ over all three axes, so $\kappa = 3/(2\sigma^2)$. SE-Sync's own curve was drawn
+with the recipe; at the same RMS angle its rotations carry a third of the weight they carry here. At each noise level, {{< var ch33.k_nreal >}} realisations
 (about {{< var ch33.k_m_mean >}} edges each) are solved from all three starts, certified, and sent up the staircase
 when the chordal answer fails.
 
@@ -569,19 +582,16 @@ p^\star_{\mathrm{SDP}}$ for the rounded estimate as SE-Sync reports it, and for 
 "Success": the start reached the lowest cost. The noise is the RMS angle of the rotation noise actually drawn.
 {#tbl-certify-sweep}
 
-Up to 10 degrees the relaxation is tight in most realisations: {{< var ch33.k_4_tight >}},
-{{< var ch33.k_8_tight >}} and {{< var ch33.k_10_tight >}} of {{< var ch33.k_nreal >}} at the three lowest levels.
-Where it is not, the gap is too small to matter ({{< var ch33.k_8_gap >}} on average at 8 degrees), which is why
-SE-Sync's figure, on a linear axis, shows zero there. In this cube tightness ends at about 12 degrees:
-{{< var ch33.k_12_tight >}} of {{< var ch33.k_nreal >}} realisations are tight at 12 degrees and
-{{< var ch33.k_14_tight >}} at 14, and at the higher levels the staircase climbs to rank {{< var ch33.k_rmax >}}
-before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on its cube
-[@rosen2019sesync, pdf pp. 20 to 21]; @sec-certify-disagree shows why the two cubes need not agree. Above the threshold the rounded estimate is poor: its mean gap at 20 degrees is {{< var ch33.k_20_gap >}},
-several times SE-Sync's published curve (K1 fails; @sec-certify-disagree traces it to how many loop closures the
-cube has). The curve is a property of this cube, not of the ten realisations drawn: ten new ones per level give a
-mean gap of {{< var ch33.k1r_20_ho >}} at 20 degrees, and no level differs from the first ten by an exact
-permutation test (smallest p {{< var ch33.k1r_pmin >}}, against {{< var ch33.k1r_alpha >}} for eight levels; K1r).
-Refined by Newton, the same estimate is within
+Up to 12 degrees the relaxation is tight in every realisation ({{< var ch33.k_12_tight >}} of
+{{< var ch33.k_nreal >}} at 12 degrees). At 14 degrees it is tight in {{< var ch33.k_14_tight >}}, at 16 in
+{{< var ch33.k_16_tight >}}, and at 18 in {{< var ch33.k_18_tight >}}; there the staircase climbs, to rank
+{{< var ch33.k_rmax >}} at most, before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on
+its cube [@rosen2019sesync, pdf pp. 20 to 21]. Above the threshold the rounded estimate degrades: its mean gap at 20
+degrees is {{< var ch33.k_20_gap >}}. That is close to SE-Sync's published curve, and @sec-certify-disagree explains why it
+is not evidence that the two experiments are the same. The curve is a property of this cube, not of the ten
+realisations drawn: ten new ones per level give a mean gap of {{< var ch33.k1r_20_ho >}} at 20 degrees, and no level
+differs from the first ten by an exact permutation test (smallest p {{< var ch33.k1r_pmin >}}, against
+{{< var ch33.k1r_alpha >}} for eight levels; K1r). Refined by Newton, the same estimate is within
 {{< var ch33.k_20_gapref >}} of the bound on average.
 
 The starts separate as the noise grows. Random rotations never reach the best answer. Odometry reaches it in
@@ -592,9 +602,9 @@ start also needs fewer LM iterations: a median of {{< var ch33.k_8_it_chordal >}
 
 At {{< var ch33.wr_deg >}} degrees the chordal start, after LM and
 Newton, ends at $F$ = {{< var ch33.wr_F >}}, with a gradient that is zero to rounding. The best rank-3 answer for the
-same graph costs {{< var ch33.wr_Fbest >}}, so this one is {{< var ch33.wr_pct >}} % worse. The number itself is weak evidence: the best answers of the realisations
-at the same noise level range from {{< var ch33.wr_range >}}, so the wrong one sits just above the range and its excess is
-smaller than the spread between correct answers to different graphs from the same model. The certificate
+same graph costs {{< var ch33.wr_Fbest >}}, so this one is {{< var ch33.wr_pct >}} % worse. The number itself says nothing: the best
+answers of the realisations at the same noise level range from {{< var ch33.wr_range >}}, and the wrong one sits among them.
+Correct answers to different graphs from the same model differ by more than this one is wrong. The certificate
 rejects it with $\lambda_{\min}$ = {{< var ch33.wr_lam >}}. The same table shows the certificate's limit: above
 the tightness threshold it fails at every chordal answer, the right ones included ({{< var ch33.k_20_cert >}} of
 {{< var ch33.k_nreal >}} certified at 20 degrees), because no rank-3 answer can match the relaxation's bound there.
@@ -651,14 +661,21 @@ needs no reference: a certificate, a dense eigensolver, a uniqueness check. Then
 computation. Only then question the expectation, and when the expectation goes, add a post hoc check that records
 what the test found, labelled as such, and leave the failed check failed.
 
-### The eigensolver crashes on the smallest problem
+### The eigensolver crashes, twice
 
 The first smoke run stopped in `min_eigenvalue` on the three-pose toy with ARPACK error $-9999$, while the same call
-worked on graphs of thousands of poses. A crash that only the small problem triggers points at a default size that
-assumes a large one. The separating test compares ARPACK's default Krylov dimension with the dimension the pencil of
-@eq-certify-mineig actually has: on the toy the pencil is $8 \times 8$ and $B$ has rank $dn = 6$, while the default
-asks for 8 vectors. With the Krylov dimension capped at $dn$ the same call returns the eigenvalues dense LAPACK gives
-for the formed $\tilde S$. The cap is in `min_eigenvalue`.
+worked on graphs of thousands of poses. The function then handed ARPACK the pencil of @eq-certify-mineig itself, with $B$ as
+the mass matrix. A test showed that ARPACK's default asked for 8 Krylov vectors where $B$ has rank $dn = 6$. Capping the
+number at $dn$ made the toy work, and the case was closed.
+
+Later, one cube of twenty stopped with the same error. It had 1000 poses, so the cap could not matter. The matrix was
+finite and symmetric, dense LAPACK gave its eigenvalues without trouble, and a linear solve with the shifted matrix was
+accurate to $10^{-13}$. Eight other starting vectors failed too, and of five other Krylov sizes only one worked. Neither the
+matrix nor bad luck was to blame. What the two crashes share is $B$. It is zero on every translation, so the inner product
+ARPACK measures its vectors with cannot see translation components. The operator returns them all the same.
+The repair is to give ARPACK the rotation block alone, an ordinary symmetric operator with no $B$. It returns the failing
+cube's five smallest eigenvalues within $10^{-10}$ of LAPACK's, and that matrix is now a test. The cap had fixed the case,
+not the cause. When a repair explains only the instance in front of you, write down what it does not explain.
 
 ### A staircase stops without a certificate
 
@@ -679,27 +696,31 @@ the replica reproduces the library's output to rounding, then change one setting
 Here the setting was the anchor's unit precision (@sec-certify-chordal). Neither code is wrong: the course owner ruled
 on 20 December 2026 that G1's failure is a finding about GTSAM, and the text names the two estimators.
 
-### A published curve that cannot be matched (K1)
+### A published curve, missed and then matched, and neither means much (K1)
 
-The rounded estimate's mean gap at 20 degrees, {{< var ch33.k_20_gap >}}, is several times the value read off
-SE-Sync's Fig. 2a [@rosen2019sesync, pdf p. 22]. Three tests made sure the number means what K1 assumes. Every
-$p^\star_{\mathrm{SDP}}$ behind it is certified, so it is the relaxation's optimum and not a solver's guess. A
-staircase started from a random point at SE-Sync's rank 5 reaches the same $Z$ to rounding, so the optimum is unique
-and the gap is a property of the data. SE-Sync's published `round_solution.m` does what `round_solution` does. That
-leaves the input. The paper draws loop closures between "nearby nonsequential poses" with probability 0.1
+K1 compares the rounded estimate's mean gap at 20 degrees with the value read off SE-Sync's Fig. 2a, about $10^{-2}$
+[@rosen2019sesync, pdf p. 22]. Until 22 December 2026 this cube gave $1.4 \cdot 10^{-1}$, and K1 failed. Three tests made
+sure the number meant what K1 assumes. Every $p^\star_{\mathrm{SDP}}$ behind it was certified, so it was the relaxation's
+optimum and not a solver's guess. A staircase started from a random point at SE-Sync's rank 5 reached the same $Z$ to
+rounding, so the gap was a property of the data. SE-Sync's published `round_solution.m` does what `round_solution` does.
+That left the input. The paper draws loop closures between "nearby nonsequential poses" with probability 0.1
 [@rosen2019sesync, pdf p. 20] and does not say what nearby means. Drawn among all 26 lattice neighbours of a pose
-instead of its 6 face neighbours, the same pipeline's gap at 20 degrees falls by more than two orders of magnitude,
-and SE-Sync's value lies between the two readings. When a reference leaves an input unspecified, run its plausible
-readings: if the reference falls between them, the comparison cannot pass or fail until that input is known. K1b,
-written after this failure and labelled post hoc, applies K1's bands to the Newton-refined estimate,
-{{< var ch33.k_20_gapref >}} at 20 degrees, and passes. SE-Sync's looser stopping rules, a gradient norm of
-$10^{-2}$ or a relative decrease of $10^{-5}$ [@rosen2019sesync, pdf p. 20], are a second possible contribution that
-was not tested. The course owner retired K1 on 20 December 2026. Its replacement, K1r, asks the question the data
-can answer: whether this book's cube, specified in full, gives the same curve on realisations nobody had looked
-at. Ten new ones per level, compared level by level with the first ten by an exact permutation test, do (smallest p
-{{< var ch33.k1r_pmin >}}). A permutation test of ten against ten resolves a change of the 20-degree mean by a factor
-of about three, far less than the factor of several hundred that the loop-closure density makes, so the reference
-is now fixed to within the effect that matters.
+instead of its 6 face neighbours, the gap fell by more than two orders of magnitude, and SE-Sync's value lay between the two
+readings. K1 was retired as a comparison whose reference leaves an input open, and the number of loop closures went
+into the ledger as the thing that mostly sets the gap.
+
+Then the sampler was corrected. The angles kept their RMS, the rotation weights became three times larger, and the gap fell
+to {{< var ch33.k_20_gap >}}, inside K1's band. It is tempting to call that a replication. It is not one. SE-Sync gives
+$\kappa = 16.67$ for an RMS angle of 10 degrees [@rosen2019sesync, pdf p. 20], which is $1/(2\sigma^2)$, the setting this
+cube had when it missed the curve. It matches the curve with $3/(2\sigma^2)$, which the paper does not use. So
+at least two inputs move the gap by a factor of ten or more, either can put this cube on the curve, and the comparison cannot
+say which one, if any, explains the original. A match deserves the same questions as a miss. Had K1 passed on its first run,
+nobody would have looked at the sampler.
+
+K1 therefore stays retired although it passes now, and so does K1b, which applies its bands to the Newton-refined estimate
+({{< var ch33.k_20_gapref >}} at 20 degrees). K1r asks the question the data can answer: whether this book's cube,
+specified in full, gives the same curve on realisations nobody had looked at. Ten new ones per level, compared level by
+level with the first ten by an exact permutation test, do (smallest p {{< var ch33.k1r_pmin >}}).
 
 ### A statistic outside its band at the real noise level (H1)
 
@@ -716,7 +737,7 @@ maximum-likelihood estimate is guaranteed to reach the bound only asymptotically
 
 The assumption that breaks first is that every edge is an inlier drawn from the noise its weight claims. The
 relaxation is guaranteed exact only below a noise level that depends on the graph [@rosen2019sesync, pdf p. 13, Proposition 2],
-and in the cube it stopped being tight at about 12 degrees of rotation noise; one false loop closure is an error of
+and in the cube it began to lose tightness at 14 degrees of rotation noise; one false loop closure is an error of
 tens of degrees or metres on a single edge. Relaxations that keep a truncated cost inside the certified problem exist,
 with exactness reported at 60 to 90 % outliers but run times far from real time [@yang2022certifiable, pdf p. 1]; this
 chapter does not build one. With the quadratic cost used here the certificate then fails because the relaxation is no longer tight, or
@@ -748,9 +769,10 @@ on garage and intel and the cube at six noise levels before then, and its number
 | C3 | `min_eigenvalue` on the pencil | LAPACK on the dense $\tilde S$ | $10^{-10}\lambda_{\max}(M)$ | pass |
 | G1 | `chordal_rotations` | GTSAM `InitializePose3` | $10^{-8}$ rad | fail, a finding about GTSAM |
 | S1 | connection Laplacian and $\lambda_{\min}$ | GTSAM `ShonanAveraging3` | $10^{-12}$; $10^{-4}$ | pass |
-| K1 | mean relative gap, cube | SE-Sync Fig. 2a [@rosen2019sesync, pdf p. 22] | $\le 10^{-4}$ to 10°; $[2\cdot10^{-3}, 5\cdot10^{-2}]$ at 20° | fail, retired |
+| K1 | mean relative gap, cube | SE-Sync Fig. 2a [@rosen2019sesync, pdf p. 22] | $\le 10^{-4}$ to 10°; $[2\cdot10^{-3}, 5\cdot10^{-2}]$ at 20° | retired; passes since the sampler changed |
 | K1b (post hoc) | the same, rounded estimate refined by Newton | SE-Sync Fig. 2a | the same | pass |
 | K1r | K1's mean gap on ten new realisations per level | this cube's first ten realisations | exact permutation test, $0.01/8$ per level | pass |
+| K0 | the cube's optimal cost per degree of freedom, lowest noise level | 3 + 3 units per edge, 6 per free pose, by hand | 0.95 to 1.05 | {{< var ch33.k0_cost_dof >}} |
 | K2 | every staircase | Theorem 7 at the final rank | certified | pass |
 | H0 | translation information, intel | networkx Laplacian ⊗ $I_2$ | $10^{-12}$ relative | pass |
 | H1 | NEES of the farthest pose, 200 draws | the CRLB | $\chi^2$ 99 % band | fail |

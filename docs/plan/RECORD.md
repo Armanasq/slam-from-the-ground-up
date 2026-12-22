@@ -38,9 +38,6 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
 - `learnedvo2026` (chapter 31) is an unpublished report: a reader cannot check the three claims that rest on it
-- `graph.read_g2o` reads SE(3) rotation information as that of Log; g2o means the quaternion vector part, so rotation
-  weighs four times more than g2o gives it. GTSAM and SE-Sync read as we do, so comparisons stand; the optimum moves up
-  to 3.3 m on sphere2500 (`review/13.md`). To do: an option in the reader, off by default, and a row that reports it
 - Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
 - Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
 - Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)
@@ -56,17 +53,14 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 23: correlated GNSS noise is never tested (review run: same reported covariance, 1.33 m against 0.31 m)
 - Chapter 19: real-data NEES above 1000 leads the reader to no procedure for the covariance
 - Chapter 22: L7's remainder is slow, and a fixed 0.54 degree tilt removes about half its variance; not "no cause"
-- `certify.langevin` in 3D follows a published recipe whose rotation noise is sqrt(3) too small (exact density gives rms
-  angle 1.735 times larger at kappa = 100). To do: sample the exact density, rerun chapter 33
 - `faults.loop_stage` gates on the residual after the solve, which is not chi-square with 6 degrees of freedom. To do:
   test before the solve against the loop and odometry covariance together, with a new check registered first
 - Chapter 35: the verdict rule rejects a true reproduction about 30 % of the time; stereo V2_02 is unexplained
 - Chapter 32: the MSCKF of chapter 20 is about 3 times less accurate than the published one, NEES about 46 times too high
-- Chapter 36: the page needs an examiner's rewrite and a new draw before it can be used as an exam; no build task
+- Chapter 36: page split, own-module and design parts added (2026-12-22). To do before the next push: draw tasks 1 and 4 again
+  after the loop gate of `slamkit.faults` is merged. Unknown: how far the pilot's 0.93 on task 3 moves between runs
 - Front page: "checks written before the code first ran" and "two public datasets" are not true
 - The sources of `learnedvo2026` and of the go2 projects cited in chapters 31, 32 and 34 are not on this machine
-- `eval.associate` promises the nearest match but keeps the first of several estimates that share a reference time.
-  Matters only when estimates are denser than the reference. To do: keep the closest, then compare every chapter's ATE
 - Chapter 14 reads the solver's `converged` flag, whose meaning changed in phase 2: rerun it
 - Chapter 02: the interactive figure's RPE text is wrong for Sim(3) alignment
 - Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
@@ -78,3 +72,10 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 07: rectification is used and never derived; the cause of stereo errors below 5 m is unknown
 - Chapter 09: the homography is never estimated, so a reader cannot compute R_H
 - Chapter 11: X2r's low-contrast loss is mostly the zero-motion start; no semi-direct odometry works
+
+## Defects closed
+
+- 2026-12-22 `eval.associate` keeps the nearest estimate. No camera-rate pair changes on six EuRoC sequences, so no result moved
+- 2026-12-22 `certify.langevin` samples the exact 3D density; chapter 33's cube is rerun with check K0 (cost per degree of freedom 1)
+- 2026-12-22 `graph.read_g2o(rot_info="quaternion")` reads g2o's own units; chapter 13 reports how far both 3D optima move
+- 2026-12-22 The text checkers read every page of a chapter, not only `index.qmd`

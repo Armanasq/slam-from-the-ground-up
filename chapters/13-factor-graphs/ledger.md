@@ -94,3 +94,13 @@
 - 2026-12-21, idle re-timing (load 3.7 at start, 3.5 at end, 32 cores): I2 still fails (batch slope +0.59 against
   0.7) on a quiet machine, so load was not its cause; the retirement's reason (warm-started LM does almost no work per
   step, I2b) stands. I2r passes (+1.03). No other outcome changed.
+
+## 2026-12-22 The optimum under g2o's own units (a reported value, no check)
+
+- `graph.read_g2o` gained `rot_info="quaternion"` (default unchanged). Before the chapter's run a scratch script solved
+  both 3D files with it: on sphere2500 the cost goes from 675.70 to 363.64 and the poses move 1.99 m in the median, 3.32 m
+  at most; on parking-garage 0.6342 to 0.6193, 2.09 m and 3.01 m. Starting from the file's poses and from the other
+  optimum gives the same answer (2e-8 m), so this is one minimum moving, not two minima of one cost.
+- Known answer for the conversion: `tests/test_core_fixes.py` computes g2o's residual (t, q_xyz) directly and compares
+  its cost. All checks of the chapter keep the default reading.
+- Expected from the run: the same numbers, and every check's outcome as on 2026-12-21.

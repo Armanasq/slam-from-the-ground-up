@@ -32,8 +32,9 @@ Data. g2o: intel, manhattan, sphere2500, parking-garage, sha256 checked as in ch
 objective and weights throughout (graph.sync_weights, graph.SyncProblem). Starts: odometry composed from the identity
 (graph.odometry_chain), chordal (eq-certify-chordal), random (uniform rotations, seed 0); translations optimal for
 the start's rotations (eq-certify-t). Local solver: opt.solve LM on graph.SyncProblem (at most 300 iterations), then
-certify.newton to a critical point. Cube: certify.cube(10, 0.1, kappa, 75), kappa = 1 / (2 sigma^2) for RMS angle
-sigma, 10 realizations per level. Toy: 3 poses on a 3-4-5 triangle, all three edges, measurement noise 0.05 rad and
+certify.newton to a critical point. Cube: certify.cube(10, 0.1, kappa, 75), kappa = 3 / (2 sigma^2) for RMS angle
+sigma (1 / (2 kappa) per axis, three axes; until 2026-12-22 it was 1 / (2 sigma^2), with a generator sqrt(3) too
+quiet: ledger.md), 10 realizations per level. Toy: 3 poses on a 3-4-5 triangle, all three edges, measurement noise 0.05 rad and
 0.05 m, weights claiming 0.6 rad and 0.05 m.
 
 Checks.
@@ -86,6 +87,11 @@ Checks.
      where every gap in both sets is 0 (the relaxation exact) give p = 1. The check itself is tested before the run
      on a known pass (two samples from one distribution) and a known fail (the same with one shifted by 10 sd).
      (registered after the owner's ruling of 2026-12-20)
+  Registered 2026-12-22 with the corrected 3D Langevin sampler, before any run with it:
+  K0 the cube's noise is what its weights claim: at the lowest noise level of the run, the mean over the ten
+     realizations of p_SDP / (6 m - 6 (n - 1)) lies in [0.95, 1.05]. By hand: kappa ||R - I||_F^2 = 2 kappa theta^2 has
+     mean 3 per edge, tau |t|^2 has mean 3, and the optimum absorbs 6 per free pose. Ten realizations of about 1040
+     degrees of freedom scatter by sqrt(2 / 10400) = 1.4 %; the old generator gives 0.57 (ledger.md)
 
 Smoke (--smoke): the toy, intel and parking-garage only, the cube at 8 and 20 deg (ten realizations each), the Monte
 Carlo unchanged. Every check is evaluated on what the smoke run has.
@@ -118,7 +124,7 @@ FSTAR = {"sphere2500": (1687.0, 0.5), "parking-garage": (1.263, 0.0005)}     # S
 LEVELS = [8.0, 20.0] if SMOKE else [4.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0]
 NREAL, NMC = 10, 200
 STARTS = ["odometry", "chordal", "random"]
-WORKERS = min(28, os.cpu_count() or 4)
+WORKERS = int(os.environ.get("SLAM_PROCS", min(28, os.cpu_count() or 4)))
 
 
 # ================= helpers =================
@@ -201,7 +207,7 @@ def cube_job(args):
     kinds = args[2] if len(args) > 2 else STARTS          # K1r's held-out instances run the chordal start only
     seed = int(1000 * deg) + k
     rng = np.random.default_rng(seed)
-    X, e = cf.cube(10, 0.1, 1 / (2 * np.radians(deg) ** 2), 75, rng)
+    X, e = cf.cube(10, 0.1, 3 / (2 * np.radians(deg) ** 2), 75, rng)
     n, d = e["n"], 3
     Rtrue = np.swapaxes(X[e["I"], :3, :3], 1, 2) @ X[e["J"], :3, :3]
     ang = np.linalg.norm(graph._log_so3_b(np.swapaxes(Rtrue, 1, 2) @ e["R"]), axis=1)
@@ -521,6 +527,10 @@ def main():
               f"chordal certified {row['chordal_cert']}, chordal not best {row['wrong']}, success "
               + ", ".join(f"{k} {row['succ_' + k]}" for k in STARTS) + "; median it "
               + ", ".join(f"{k} {row['it_' + k]:.0f}" for k in STARTS))
+    k0 = [c["p_sdp"] / (6 * c["m"] - 6 * (c["n"] - 1)) for c in cube if c["deg"] == LEVELS[0]]
+    R_.check("K0 (registered 2026-12-22) the cube's cost per degree of freedom is 1", 0.95 <= np.mean(k0) <= 1.05,
+             f"{np.mean(k0):.3f} at {LEVELS[0]:g} deg, spread {np.std(k0):.3f} over {len(k0)}")
+    R_["k0_cost_dof"] = f"{np.mean(k0):.2f}"
     lo = [r["gap"] for r in rows if r["deg"] <= 10]
     hi = [r["gap"] for r in rows if r["deg"] == 20]
     R_.check("K1 cube suboptimality bound against SE-Sync's Fig. 2a",

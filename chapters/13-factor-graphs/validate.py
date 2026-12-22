@@ -278,6 +278,19 @@ for name in BENCH:
     print(f"B1 {name}: LM {len(h['cost']) - 1} it, {t_lm:.1f} s, cost {h['cost'][0]:.6g} -> {h['cost'][-1]:.10g}, "
           f"gradient {g0:.2e} -> {g1:.2e}")
 
+    # Reported, no check (2026-12-22): the optimum when the file's information is read as g2o means it in 3D
+    if G.dim == 6:
+        gq = graph.read_g2o(f, rot_info="quaternion")
+        pq = graph.PoseGraph(G, n, gq["factors"], fixed=[0])
+        Xq, hq = opt.solve(pq, X, method="lm", g_tol=0, max_iter=300)
+        dq = np.linalg.norm(Xq[:, :3, 3] - X[:, :3, 3], axis=1)
+        R[f"q_{key}_cost"], R[f"q_{key}_max"] = f"{hq['cost'][-1]:.4g}", f"{dq.max():.2g}"
+        R[f"q_{key}_med"], R[f"q_{key}_rot"] = f"{np.median(dq):.2g}", f"{np.degrees(pose_diff(G, X, Xq)[1]):.2g}"
+        R[f"q_{key}_size"] = f"{np.ptp(X[:, :3, 3], axis=0).max():.0f}"
+        print(f"g2o's units {name}: cost {h['cost'][-1]:.6g} -> {hq['cost'][-1]:.6g}, optimum moves {np.median(dq):.3g} "
+              f"median, {dq.max():.3g} largest, {np.degrees(pose_diff(G, X, Xq)[1]):.3g} deg; gradient "
+              f"{grad(pq, X):.1e} -> {grad(pq, Xq):.1e}")
+
     # B2: SE-Sync's objective
     if name in FSTAR:
         d = 2 if G.dim == 3 else 3
