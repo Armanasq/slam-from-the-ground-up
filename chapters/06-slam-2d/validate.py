@@ -133,6 +133,17 @@ replaces a retired check, named with an r, and uses seeds no earlier run of this
        has no duplicate or merge in any run (by construction, the control); NN's median of duplicates plus merges
        per run is at least 1; and the fraction of true landmarks whose best slot lies outside its 99 % ellipse is
        larger with NN than with known association in more runs than a one-sided sign test at 5 % allows by chance
+Registered 2026-12-23, before any run on its seeds (docs/plan/proposals/06-X2r2.md, reviewed and approved that day). X2r keeps its
+PASS. X2r's control has neither the gate nor the wrong pairings, so it cannot tell them apart:
+  X2r2 X2r's world, trajectory and noise, 50 runs on fresh seeds 66000 + r. Two filters on the same measurements: nearest
+       neighbour with the 99 % gate, a refused measurement opens a new slot; and the true pairing with the same gate and
+       the same rule for new slots, which differs from it only in the choice of slot. Score per run: the fraction of observed
+       landmarks whose best slot has NEES above chi^2_2(0.99), the duplicates, and the final position error. (a) the
+       fraction is larger with nearest neighbour than with the gated control in more of the runs that differ than a
+       one-sided sign test at 5 % allows by chance; (b) the gated control's median duplicate count is at least half of
+       nearest neighbour's. (a) and (b) are separate checks. Reported without a criterion: the true pairing with no gate; if
+       the gated control's mean fraction exceeds its by more than 0.02, the gate itself harms the map and (a) is read
+       against that. Smoke: seeds 63000 + r, already used, where the pilot's numbers are known (X2r2 S)
 Smoke (--smoke): the same world, steps, runs and trials; only the levels 0.1, 0.4, 1.6 deg, the spacings above, the
 timing sizes to 400 and no video. Checks on levels or spacings the smoke does not run are evaluated on those it does.
 Run: python chapters/06-slam-2d/validate.py [--smoke]
@@ -447,6 +458,46 @@ def loop_run(r, d=0.7, base=61000):
     return out
 
 
+def gated_run(r, base):
+    """X2r2: true pairing without a gate, true pairing with the 99 % gate, nearest neighbour with the 99 % gate."""
+    L, _ = assoc.make_world(n_sites=NSITE, seed=0, twin=0.7)
+    sim = assoc.simulate(L, sig_u=(0.02, 0.01, MID), seed=base + r, **SIM)
+    seen = np.unique(np.concatenate([o[0] for o in sim["obs"]]))
+    out = {}
+    for name in ("known", "gated", "nn"):
+        creator, scans, wrong_ = [], iter([ids for ids, Z in sim["obs"] if len(Z)]), 0
+
+        def pair(mu, P, Z, R_):
+            nonlocal wrong_
+            ids = next(scans)
+            if name == "nn":
+                h = assoc.nearest_neighbour(mu, P, Z, R_, alpha=0.99)
+            else:                                   # among the slots this landmark created, the nearest inside the gate
+                h = np.full(len(Z), -1)
+                zhat, _, _, S = assoc._predict_all(mu, P, R_) if creator else (None,) * 4
+                for a, (i, z) in enumerate(zip(ids, Z)):
+                    best = np.inf
+                    for j in [j for j, c in enumerate(creator) if c == i]:
+                        nu = z - zhat[j]
+                        nu[1] = assoc.wrap(nu[1])
+                        d2, ok = assoc.gate(nu, S[j], 0.99)
+                        if ok and d2 < best:
+                            h[a], best = j, d2
+            for i, j in zip(ids, h):
+                if j < 0:
+                    creator.append(int(i))
+                else:
+                    wrong_ += creator[j] != int(i)
+            return h
+        e = assoc.run_ekf(sim, assoc_fn=None if name == "known" else pair)
+        n = len(e["ids"])
+        mu_s, P_s = e["mu"][3:].reshape(n, 2), e["P"][3:, 3:]
+        best = [min(nees(mu_s[a] - L[l], P_s[2 * a:2 * a + 2, 2 * a:2 * a + 2]) for a in range(n)) for l in seen]
+        out[name] = (n - len(set(e["ids"].tolist())), wrong_, float(np.mean(np.array(best) > chi2.ppf(0.99, 2))),
+                     float(np.hypot(*(e["mu"][:2] - sim["x"][-1, :2]))))
+    return out
+
+
 # ---------- checks registered after the owner's ruling of 2026-12-20 ----------
 
 def g_run(task):
@@ -537,6 +588,7 @@ with Pool(min(32, os.cpu_count())) as pool:
     trials2r = pool.map(partial(assoc_trial2, base=53000), [(d, r) for d in SPACINGS for r in range(NA)])
     wrong_r = pool.map(wrong_run2, range(NMC))
     loops_r = pool.map(partial(loop_run, base=63000), range(NMC))
+    gated = pool.map(partial(gated_run, base=63000 if SMOKE else 66000), range(NMC))      # X2r2, registered 2026-12-23
 R["t_runs_s"] = f"{time.time() - t0:.0f}"
 by = {s: [o for o in runs[li * NMC:(li + 1) * NMC]] for li, s in enumerate(LEVELS)}
 
@@ -889,6 +941,34 @@ R.check(f"X2r NN in the loop duplicates and merges landmarks and leaves them out
         known0 and np.median(dm) >= 1 and p_b < 0.05,
         f"known association: no duplicate or merge in any run ({known0}); NN median {np.median(dm):.0f} duplicates and "
         f"merges per run; best-slot fraction outside 99 % NN > known in {up_} runs, < in {dn_} (sign test p = {p_b:.1e})")
+
+# ---------- X2r2 (registered 2026-12-23): the gate and the wrong pairings apart ----------
+g_ = {k: np.array([o[k] for o in gated]) for k in ("known", "gated", "nn")}              # run x (dup, wrong, fraction, position)
+dg = g_["nn"][:, 2] - g_["gated"][:, 2]
+gu, gd = int((dg > 0).sum()), int((dg < 0).sum())
+p_g = binomtest(gu, gu + gd, 0.5, alternative="greater").pvalue if gu + gd else 1.0
+gc = g_["gated"][:, 2] - g_["known"][:, 2]
+med = {k: np.median(v, 0) for k, v in g_.items()}
+for k, v in g_.items():
+    R[f"x2r2_{k}_dup"], R[f"x2r2_{k}_wrong"] = f"{med[k][0]:g}", f"{med[k][1]:g}"
+    R[f"x2r2_{k}_frac"], R[f"x2r2_{k}_fmean"] = f"{med[k][2]:.2f}", f"{v[:, 2].mean():.2f}"
+    R[f"x2r2_{k}_pos"] = f"{med[k][3]:.2f}"
+R["x2r2_up"], R["x2r2_dn"], R["x2r2_eq"], R["x2r2_p"] = gu, gd, NMC - gu - gd, f"{p_g:.0e}"
+R["x2r2_diff"], R["x2r2_diff_se"] = f"{dg.mean():.2f}", f"{dg.std(ddof=1) / np.sqrt(NMC):.2f}"
+R["x2r2_gate_diff"] = f"{gc.mean():.3f}"
+if SMOKE:
+    R.check("X2r2 S (smoke) the pilot's stored numbers on seeds 63000 + r",
+            (gu, gd) == (30, 2) and [med[k][0] for k in ("known", "gated", "nn")] == [0, 14, 16.5] and med["nn"][1] == 20
+            and all(abs(med[k][3] - x) < 5e-4 for k, x in (("known", 0.120), ("gated", 0.144), ("nn", 0.189))),
+            f"up {gu}, down {gd}; medians " + ", ".join(f"{k} {np.round(v, 3).tolist()}" for k, v in med.items()))
+R.check("X2r2 (a) nearest neighbour leaves more landmarks outside their ellipse than the true pairing with the same gate "
+        "(registered 2026-12-23)", p_g < 0.05,
+        f"worse in {gu} runs, better in {gd}, equal in {NMC - gu - gd} (sign test p = {p_g:.1e}); mean difference {dg.mean():.3f} "
+        f"+- {dg.std(ddof=1) / np.sqrt(NMC):.3f}; gated minus ungated control {gc.mean():+.3f}")
+R.check("X2r2 (b) the gate alone makes at least half of nearest neighbour's duplicates (registered 2026-12-23)",
+        med["gated"][0] >= 0.5 * med["nn"][0],
+        "medians (duplicates, wrong pairings, fraction outside, position error m): "
+        + "; ".join(f"{k} {np.round(v, 3).tolist()}" for k, v in med.items()))
 
 # =================================== figures ===================================
 w0 = wrong[0]

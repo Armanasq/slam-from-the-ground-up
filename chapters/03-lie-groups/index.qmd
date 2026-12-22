@@ -512,7 +512,8 @@ central differences with the course's retraction. The largest relative differenc
 ## Where the numbers go wrong
 
 The lab measured three places where a closed form loses digits in float64, each against an answer that shares no
-code with `slamkit`.
+code with `slamkit`. Those errors are small, and an optimiser usually survives them. A fourth trouble is not rounding and is
+much larger: the log jumps at a half turn, in exact arithmetic too (@sec-log-jump).
 
 ::: {.callout-tip}
 ## Predict before you run
@@ -548,6 +549,70 @@ both. `pose.R_to_rotvec` now delegates to `lie.log_so3`, and `tests/test_pose.py
 with the generating one near $\pi$. The shipped version stays in this chapter's `validate.py` as
 `ch01_R_to_rotvec`, so the curve labelled "chapter 01 R_to_rotvec" in @fig-numerical is the old function, not the
 one a reader calls today.
+
+### The jump at a half turn {#sec-log-jump}
+
+Turn a camera by 179° about its vertical axis, then by two degrees more. The rotation moved by two degrees. Its log
+went from $+179$° to $-179$°, because a turn of 181° is the same rotation as a turn of $-179$° and the log always reports the short
+way round. In radians the third component falls from about $+\pi$ to about $-\pi$, a jump of $2\pi$. A better formula does not
+remove it. Rotations by $\pi$ about $a$ and about $-a$ are one rotation with two logs, so every choice of a single one
+has to jump somewhere.
+
+Follow a residual $r = \operatorname{Log}(Z^{-1}X)$ across that line. The cost $\tfrac12\lVert r\rVert^2$ does not jump: it climbs to
+$\tfrac12\pi^2$ and comes down on the other side. Its gradient does. On one side the solver is told to turn back, on the other to turn on.
+Neither is a mistake, since both lead to $r = 0$ for a single factor. The harm comes when other factors know which way round is right.
+
+Take a robot that turns on the spot in ten steps of 36° and ends where it started. Its odometry reads 56° for every step, 20° too much. The steps add
+up to 560°, 200° more than the full turn. The loop closure says that the last heading equals the first, so its residual at
+dead reckoning should be 200°. The log reports $560 - 720 = -160$°. The solver now believes that the turns are too small.
+
+Solve it by hand. All eleven factors have the same weight, so the misfit is shared equally among them: every step takes a
+correction of $160/11 = 14.55$° in the wrong direction and becomes $70.55$°. The right answer gives back $200/11 = 18.18$° per
+step, $37.82$°. Its cost is higher, because 200° of misfit had to be shared and not 160°:
+
+```python
+import numpy as np
+from slamkit import lie
+
+def turn(deg):
+    return lie.exp_so3(np.radians([0, 0, deg]))
+
+def log_z(R):
+    return np.degrees(lie.log_so3(R)[2])
+
+print([round(log_z(turn(d)), 6) for d in (178, 179, 181, 182)])
+
+J = np.vstack([np.eye(10), np.ones(10)])            # unknowns: the ten turns; rows: ten odometry factors, the closure
+for start in (56.0, 36.0):
+    x = np.full(10, start)
+    for _ in range(5):
+        r = np.r_[[log_z(turn(56.0).T @ turn(a)) for a in x], log_z(turn(x.sum()))]
+        x = x - np.linalg.solve(J.T @ J, J.T @ r)
+    r = np.r_[[log_z(turn(56.0).T @ turn(a)) for a in x], log_z(turn(x.sum()))]
+    print(f"start {start:.0f}: each turn {x[0]:.2f} deg, closure residual {r[-1]:.2f} deg, cost {r @ r / 2:.0f}")
+```
+
+```
+[178.0, 179.0, -179.0, -178.0]
+start 56: each turn 70.55 deg, closure residual -14.55 deg, cost 1164
+start 36: each turn 37.82 deg, closure residual 18.18 deg, cost 1818
+```
+
+Both are exact minima of the same cost, and the wrong one is the lower. No solver setting repairs that. The first start, dead reckoning, is
+where a back end begins, and the only sign of trouble in its result is a set of odometry residuals that are all 14.55° and share one
+sign. What decides between the two is information from outside this cost: a gyroscope, or a closure made before the heading drift reaches a
+half turn. The drift in this example is exaggerated so that the numbers stay short. A long route with a small error per step gets there too.
+
+Four habits follow
+
+- keep a rotation as a matrix or quaternion and update it with $\operatorname{Exp}$. Do not store its log as the state
+- compare two rotations with $\operatorname{Log}(R_1^\top R_2)$, never by subtracting their logs. The logs of 179° and 181° differ by 358°, the
+  rotations by 2°. Averages have the same trap: the mean of those two logs is 0°
+- do not run a numerical derivative of the log across the line. Central differences with a step of $10^{-6}$ at exactly $\pi$ about a fixed axis
+  give $(-\pi - \pi)/(2 \times 10^{-6}) \approx -3.1 \times 10^6$, where the slope on either side is 1. The log has no derivative there, so test Jacobians at
+  residuals away from it
+- before solving, print the largest rotation residual at the starting point. Anything beyond about 90° asks whether the start is good enough, and one near
+  180° means that the sign of the correction is close to a coin toss
 
 ### A small-angle threshold {#sec-threshold}
 
@@ -885,3 +950,6 @@ functions reproduce the book's numbers. `--reference` runs the book's functions 
    @sec-graph-factor-graphs
 7. GTSAM's log is off near $\pi$. Design a check that would have caught it with GTSAM as the only reference, without
    a third implementation
+8. In the turning robot of @sec-log-jump, predict the smallest odometry error per step for which dead reckoning falls on the wrong side, then
+   find it with the code. Give the odometry a tenth of the closure's standard deviation. Does the wrong solution still have
+   the lower cost, and why?
