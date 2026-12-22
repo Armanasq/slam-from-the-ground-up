@@ -65,6 +65,23 @@ invalid; preserve the learning objective and difficulty"), before any of its dra
      and ATE keep A1's condition on these draws. Answerability, before the draws: resampling the diagnosis map (grid
      at 0.02, refined to 0.005 in the hard places) inside SPAN, 300 + 300 draws pass with probability 0.96 (100 + 100:
      0.82; 200 + 200: 0.93); t lands between 2.1 and 2.9 s in 90 % of resamples. The result stands either way
+Registered 2026-12-21 under the owner's delegation, after A1r2's cause was found (ledger.md), before any of its draws
+was made:
+  A1r4 the hidden time scored as distance flown. The answer is still a time; its error is |s(t + E) - s(t* + E)| in
+     metres, E the key's epoch and s the ground-truth path length (exam.distance_flown: the polyline through the 200 Hz
+     ground-truth positions, its cumulative length linearly interpolated in time between samples, held at the ends).
+     Span unchanged, make_exam.SPAN = 15-85 % of the flight. Derivation, 300 fresh draws (seeds 40000 to 40299):
+     t_m = the smallest multiple of 0.1 m (0.1 to 10 m) at which the pilot passes the time row in metres and the
+     unchanged 3 % size row on at least 98 %; the committed hidden_time_m must equal it. Judging, on 300 other fresh
+     draws (seeds 41000 to 41299): the pilot passes both rows on at least 95 % AND the middle-of-flight guess passes
+     the time row for at most 10 % of make_exam's equally likely k* (counted over every k* in SPAN). Reported, not
+     judged: the best constant guess. Seeds disjoint from every earlier set (A1 10000-10019, A1r 10100-10119 and
+     10200-10219, A1r2 10300-10899, diagnosis 20000-20001, A1r3 and A1r4 practice 30000-30013; a1r4_study.py --smoke
+     checks it). Answerability, before the draws ($SLAM_EXTRA/exam_key/a1r4_study.py --grid, practice seed 30006, 846
+     forced places x sizes): the pilot passes 97.3 % at 1.2 m, 97.9 % at 1.3 m, 98.0 % at 1.4 m, the middle guess 5 to
+     6 % there. With M = 300 the floor is 285 of 300; P(clear) = 0.98 at a true rate of 97 %, 1.00 at 98 %, 0.85 at
+     96 % (M = 200: 0.96 at 97 %; A1r2 had 0.87). If the derivation shows the pilot cannot reach 97 %, the line stops
+     there. The result stands either way
 --smoke: every check on the same data, with the trajectories of tasks 1 and 3 thinned to every 5th pose (task 1's
 pilot answer is recomputed on the thinned estimate); the 20 practice draws and both task 2 solvers run in full.
 Run: python chapters/36-exam/validate.py [--smoke]
@@ -151,8 +168,8 @@ for seed in range(10_000, 10_020):
                   abs(mid - kk["hidden_time_s"]), abs(1 / kk["hidden_size"] - 1)])
 p95, wmed = np.percentile(err, 95, axis=0), np.median(wrong, axis=0)
 names1 = ["epoch_s", "scale_rel", "ate_rel", "hidden_time_s", "hidden_size_rel"]
-tol1 = np.array([TOL["task1"][k] for k in names1])
-tol1_a1 = np.array([TOL["task1"].get(k + "_2026_12_19", TOL["task1"][k]) for k in names1])   # A1 judges the tolerances as first written
+tol1 = np.array([TOL["task1"][k if k in TOL["task1"] else k + "_2026_12_21"] for k in names1])   # hidden time: A1r2's 2.0 s
+tol1_a1 = np.array([TOL["task1"].get(k + "_2026_12_19", t) for k, t in zip(names1, tol1)])   # A1 judges the tolerances as first written
 ok1 = (3 * p95 <= tol1_a1) & (tol1_a1 <= wmed / 3)
 R.check("A1 task 1 tolerances between spread and wrong answer", ok1.all(),
         "; ".join(f"{k}: 3 x {p:.3g} <= {t:g} <= {w:.3g} / 3 {'yes' if o else 'NO'}"
@@ -162,7 +179,8 @@ R["a1_rows"] = [[k, f"{p:.2g}", f"{t:g}", f"{w:.2g}", bool(o)] for k, p, t, w, o
 
 def task1_draws(seeds, span, raw=False):
     """Pilot-method errors and typical-wrong-answer errors of A1's five quantities on the practice draws of seeds, the
-    hidden time drawn over `span` of the flight: their 95th percentiles and medians, or (raw) the per-draw rows."""
+    hidden time drawn over `span` of the flight: their 95th percentiles and medians, or (raw) the per-draw rows. A
+    sixth column (A1r4) is the hidden time's error as distance flown, |s(t) - s(t*)| in metres on the key's epoch."""
     er, wr = [], []
     for seed in seeds:
         te, Te, kk = make_exam.draw_task1(np.random.default_rng(seed), full, span)
@@ -174,9 +192,11 @@ def task1_draws(seeds, span, raw=False):
         rn = exam.task1_reference(te, Te, tg, Tg, naive)
         mid = 0.5 * (te[0] + te[-1])
         er.append([abs(a["epoch_s"] - kk["epoch_s"]), abs(a["scale"] / rr["scale"] - 1), abs(a["ate_m"] / rr["ate_m"] - 1),
-                   abs(a["hidden_time_s"] - kk["hidden_time_s"]), abs(a["hidden_size"] / kk["hidden_size"] - 1)])
+                   abs(a["hidden_time_s"] - kk["hidden_time_s"]), abs(a["hidden_size"] / kk["hidden_size"] - 1),
+                   float(abs(np.diff(exam.distance_flown(np.array([a["hidden_time_s"], kk["hidden_time_s"]]) + kk["epoch_s"], tg, Tg)))[0])])
         wr.append([abs(naive - kk["epoch_s"]), abs(rn["scale"] / rr["scale"] - 1), abs(rn["ate_m"] / rr["ate_m"] - 1),
-                   abs(mid - kk["hidden_time_s"]), abs(1 / kk["hidden_size"] - 1)])
+                   abs(mid - kk["hidden_time_s"]), abs(1 / kk["hidden_size"] - 1),
+                   float(abs(np.diff(exam.distance_flown(np.array([mid, kk["hidden_time_s"]]) + kk["epoch_s"], tg, Tg)))[0])])
     return (np.array(er), np.array(wr)) if raw else (np.percentile(er, 95, axis=0), np.median(wr, axis=0))
 
 
@@ -189,8 +209,8 @@ def round_up(x, digits):
 p95_d, wmed_d = task1_draws(range(10_100, 10_120), make_exam.SPAN_2026_12_19)
 lo_d, hi_d = 3 * p95_d[3], wmed_d[3] / 3
 t_der = next((round_up(lo_d, k) for k in (1, 2, 3) if round_up(lo_d, k) <= hi_d), None)
-p95_h, wmed_h = task1_draws(range(10_200, 10_220), make_exam.SPAN_2026_12_19)
-tol1_a1r = np.array([TOL["task1"].get(k + "_2026_12_20", TOL["task1"][k]) for k in names1])  # A1r judges its own 2.2 s
+p95_h, wmed_h = (x[:5] for x in task1_draws(range(10_200, 10_220), make_exam.SPAN_2026_12_19))   # A1r's five rows
+tol1_a1r = np.array([TOL["task1"].get(k + "_2026_12_20", t) for k, t in zip(names1, tol1)])  # A1r judges its own 2.2 s
 ok1r = (3 * p95_h <= tol1_a1r) & (tol1_a1r <= wmed_h / 3)
 R.check("A1r (registered after the owner's ruling of 2026-12-20) task 1 tolerances between spread and wrong answer, held-out draws",
         t_der is not None and abs(TOL["task1"]["hidden_time_s_2026_12_20"] - t_der) < 1e-12 and ok1r.all(),
@@ -208,7 +228,7 @@ er_d, _ = task1_draws(range(10_300, 10_600), SPAN, raw=True)
 cand = np.round(np.arange(1, 100) * 0.1, 1)                                    # multiples of the 0.1 s pose interval
 t_der2 = float(next(c for c in cand if pass_rate(er_d, c) >= 0.98))
 er_j, wr_j = task1_draws(range(10_600, 10_900), SPAN, raw=True)
-tt = TOL["task1"]["hidden_time_s"]
+tt = TOL["task1"]["hidden_time_s_2026_12_21"]                               # A1r2 judges its own 2.0 s
 pilot_rate = pass_rate(er_j, tt)
 tf = full["t"] - full["t"][0]                                                  # the estimate's clock, less its offset
 ks = np.arange(int(SPAN[0] * len(tf)), int(SPAN[1] * len(tf)))                 # make_exam's k* values, equally likely
@@ -251,6 +271,30 @@ for k, p, w in zip(names1, p95_j, wmed_j):                                     #
     R[f"t1_{k}_p95"], R[f"t1_{k}_wrong"] = f"{p:.2g}", f"{w:.2g}"
 R["t1_mid_guess_pass_pct"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s_2026_12_19']):.0f}"
 R["t1_mid_guess_pass_pct_new"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s_2026_12_20']):.0f}"
+# A1r4 (registered 2026-12-21 under the owner's delegation): the hidden time scored as distance flown. Its derivation
+# and judging draws were made once, by $SLAM_EXTRA/exam_key/a1r4_study.py through task1_draws above (seeds 40000-40299
+# and 41000-41299); their per-draw errors are read back here, not drawn again.
+_tl = np.arange(0, 10.0001, 0.005); _Tl = np.tile(np.eye(4), (len(_tl), 1, 1))
+_Tl[:, :3, 3] = 1.3 * _tl[:, None] * np.array([0.6, 0.8, 0.0])               # known answer: s(t) = 1.3 t, held at the ends
+_q = np.array([-1.0, 0.0012, 3.3337, 12.0])
+line_err = float(np.abs(exam.distance_flown(_q, _tl, _Tl) - 1.3 * np.clip(_q, 0, 10)).max())
+tm = TOL["task1"]["hidden_time_m"]
+er_d4, er_j4 = (np.load(KEYDIR / "work" / f"a1r4_{w}.npy") for w in ("derive", "judge"))
+rate4 = lambda er, t: float(np.mean((er[:, 5] <= t + 1e-9) & (er[:, 4] <= size_tol)))   # as grade_task1 compares
+t_der4 = next((float(c) for c in np.round(np.arange(1, 101) * 0.1, 1) if rate4(er_d4, c) >= 0.98), None)
+pilot4 = rate4(er_j4, tm)
+d_mid4 = np.abs(exam.distance_flown(full["t"][ks], tg, Tg) - exam.distance_flown(0.5 * (full["t"][0] + full["t"][-1]), tg, Tg))
+blind4 = float(np.mean(d_mid4 <= tm + 1e-9))                                  # over make_exam's k*, equally likely
+ok_r4 = (line_err < 1e-9 and len(er_d4) == len(er_j4) == 300 and t_der4 is not None and abs(tm - t_der4) < 1e-9
+         and pilot4 >= 0.95 and blind4 <= 0.10)
+R.check("A1r4 (registered 2026-12-21 under the owner's delegation) hidden time scored as distance flown: the pilot passes, a blind guess does not",
+        ok_r4, f"s(t) on a straight line off by {line_err:.0e} m; derived {t_der4} m (the pilot passes {100 * rate4(er_d4, t_der4 or tm):.1f} % "
+        f"of the derivation draws there), committed {tm:g} m; judging draws: pilot passes time and size on {100 * pilot4:.1f} % "
+        f"(>= 95 %); blind middle guess passes {100 * blind4:.1f} % of k* (<= 10 %)")
+R["a1r4_tol"], R["a1r4_der_pct"] = f"{tm:g}", f"{100 * rate4(er_d4, tm):.1f}"
+R["a1r4_pilot_pct"], R["a1r4_blind_pct"] = f"{100 * pilot4:.1f}", f"{100 * blind4:.1f}"
+R["a1r4_m_p50"], R["a1r4_m_p95"] = f"{np.median(er_j4[:, 5]):.2f}", f"{np.percentile(er_j4[:, 5], 95):.2f}"
+R["a1r4_m_max"], R["a1r4_guess_med_m"] = f"{er_j4[:, 5].max():.1f}", f"{np.median(d_mid4):.0f}"
 
 if SMOKE:
     with tempfile.TemporaryDirectory() as d:
@@ -389,6 +433,7 @@ R["p5_n"] = n5
 
 # ---- figure: each tolerance between the spread and the wrong answer ----
 rows = [(f"1 {k}", p, t, w) for k, p, t, w in zip(("epoch", "scale", "ATE", "hidden time", "hidden size"), p95_j, tol1, wmed_j)]   # A1r2's judging draws
+rows[3] = ("1 hidden time (m flown)", np.percentile(er_j4[:, 5], 95), tm, np.median(d_mid4))                     # A1r4's
 rows += [(f"2 {k}", s, t, w) for k, s, t, w in zip(("position", "heading", "cost"), spread2, tol2, w2)]
 rows += [("3 ATE bound", floor, t3["bound_m"], roww[0]["yours"])]
 f, ax = plt.subplots(figsize=(6.4, 3.6))

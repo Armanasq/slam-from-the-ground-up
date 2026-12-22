@@ -103,13 +103,24 @@ def task1_reference(t_est, T_est, t_gt, T_gt, epoch, max_dt=0.01):
     return {"scale": float(c), "ate_m": float(s["ate"]), "pairs": int(s["pairs"])}
 
 
+def distance_flown(t, t_gt, T_gt):
+    """Ground-truth path length (m) from the first ground-truth sample to time(s) t on the ground truth's clock: the
+    length of the polyline through the ground-truth positions (200 Hz), linearly interpolated in time between samples,
+    held at the ends outside them. Task 1 scores the hidden time by it: a scale change shows only in proportion to
+    the distance flown after it."""
+    p = T_gt[:, :3, 3]
+    return np.interp(t, t_gt, np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+
+
 KINDS = ("none", "scale change", "position jump", "time offset change", "heading drift", "missing segment")
 
 
 def grade_task1(ans, key, t_est, T_est, t_gt, T_gt, tol):
     """ans: the reader's task1.json; key: the key's task1 part; tol: tolerances.json's task1 part. The hidden defect
-    is one of KINDS; its time and size are graded only when the kind is right."""
+    is one of KINDS; its time and size are graded only when the kind is right. The time's error is the ground-truth
+    distance flown between it and the key's (distance_flown, on the key's epoch), against tol['hidden_time_m']."""
     ref = task1_reference(t_est, T_est, t_gt, T_gt, key["epoch_s"])
+    flown = lambda t: float(distance_flown(t + key["epoch_s"], t_gt, T_gt))
     rel = lambda a, b: abs(a / b - 1)
     kind_ok = ans.get("hidden_kind") == key["hidden_kind"]
     return [row("epoch_s", ans["epoch_s"], key["epoch_s"], f"+-{tol['epoch_s']} s",
@@ -117,8 +128,8 @@ def grade_task1(ans, key, t_est, T_est, t_gt, T_gt, tol):
             row("scale", ans["scale"], ref["scale"], f"+-{tol['scale_rel']:.2%}", rel(ans["scale"], ref["scale"]) <= tol["scale_rel"]),
             row("ate_m", ans["ate_m"], ref["ate_m"], f"+-{tol['ate_rel']:.0%}", rel(ans["ate_m"], ref["ate_m"]) <= tol["ate_rel"]),
             row("hidden_kind", ans.get("hidden_kind"), key["hidden_kind"], "same kind", kind_ok),
-            row("hidden_time_s", ans.get("hidden_time_s"), key["hidden_time_s"], f"+-{tol['hidden_time_s']} s",
-                kind_ok and abs(ans["hidden_time_s"] - key["hidden_time_s"]) <= tol["hidden_time_s"]),
+            row("hidden_time_s", ans.get("hidden_time_s"), key["hidden_time_s"], f"+-{tol['hidden_time_m']} m flown",
+                kind_ok and abs(flown(ans["hidden_time_s"]) - flown(key["hidden_time_s"])) <= tol["hidden_time_m"] + 1e-9),
             row("hidden_size", ans.get("hidden_size"), key["hidden_size"], f"+-{tol['hidden_size_rel']:.0%}",
                 kind_ok and rel(ans["hidden_size"], key["hidden_size"]) <= tol["hidden_size_rel"])]
 

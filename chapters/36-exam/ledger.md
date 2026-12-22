@@ -206,3 +206,78 @@ Verification: the full `validate.py` (2026-12-21 15:30-15:36, load 97 at start a
 before: A1, A1r and A1r2 FAIL, everything else PASS. results.json carries the a1r3_* values the text cites. These
 values matched the logs in an isolated smoke run before that (pilot 76, one-model 76, oracle 81 % in 69-75 %;
 p_floor 87 %).
+
+## A1r4: the hidden time scored as distance flown (registered 2026-12-21 under the owner's delegation, after A1r2's cause was found)
+
+The owner chose to score in the distance-travelled domain. The task and the answer (a time) are unchanged; the error
+is |s(t_est) - s(t*)|, the ground-truth path length between the two times, against a tolerance in metres. A scale
+change shows only in proportion to the distance flown after it, so this scores what the trajectory can show.
+
+Registration, written before any draw (also in `validate.py`'s docstring):
+- Metric: s(t) = `exam.distance_flown`, the length of the polyline through the 200 Hz ground-truth positions, its
+  cumulative length linearly interpolated in time between samples and held at the ends; both times go onto the ground
+  truth's clock with the key's epoch. Decimating the ground truth to 50 Hz changes the flight's 75.89 m by 1 cm, so
+  Vicon noise does not inflate it.
+- Derivation: as A1r2's but in metres. On 300 fresh draws (seeds 40000-40299), the tolerance is the smallest multiple
+  of 0.1 m (grid 0.1 to 10 m) at which the pilot passes the time row (in metres) and the unchanged 3 % size row on at
+  least 98 %.
+- Judging: on 300 other fresh draws (seeds 41000-41299), the pilot passes both rows on at least 95 % AND the
+  middle-of-flight guess passes the time row for at most 10 % of make_exam's equally likely k*. The best constant
+  guess is reported, not judged.
+- Span: 15-85 % of the flight, as now.
+- Seeds: earlier sets were A1 10000-10019, A1r 10100-10119 and 10200-10219, A1r2 10300-10899, diagnosis 20000 and
+  20001, A1r3 practice 30000-30005, and A1r4's own practice 30006-30013. None meets 40000-40299 or 41000-41299, and
+  those two do not meet each other (`a1r4_study.py --smoke`, S5).
+
+Answerability, computed first (`$SLAM_EXTRA/exam_key/a1r4_study.py --grid`, log `a1r4_grid.log`; practice seed
+30006, the pilot's signed time error on 141 places x 6 sizes, converted to metres): the pilot passes 95.3 % at 1.0 m,
+97.3 % at 1.2 m, 97.9 % at 1.3 m and 98.0 % at 1.4 m. The size row never fails. The middle guess passes 5.0 to 5.9 %
+there and the best constant guess 7.5 to 8.0 %. M = 300 judging draws (floor 285): P(clear 95 %) = 0.98 if the true
+rate is 97 %, 1.00 at 98 %, 0.85 at 96 %. M = 200 would give 0.96 at 97 %. A1r2 had 0.87. If the derivation shows
+the pilot cannot reach 97 %, the line stops there.
+
+Smoke (`a1r4_study.py --smoke`, log `a1r4_smoke.log`; criteria in the script before it ran): S1 s(t) on a hand-built
+straight line at 1.3 m/s equals 1.3 t, held at the ends, to 2.4e-13 m (PASS); S2 s at the end of V1_02 equals evo's
+`path_length` of the whole ground truth to 1.7e-13 m (PASS); S3 four practice draws (30010-30013) end to end: every
+metre error is at most the ground truth's top speed (2.19 m/s) times the time error (PASS); S5 seeds disjoint (PASS).
+No warnings.
+
+Derivation (run once, `a1r4_derive.log`): 1.2 m; the pilot passes 98.3 % of seeds 40000-40299 there (97 % is first
+reached at 1.0 m; the size row passes on all 300). Its error as distance flown: p50 0.40 m, p95 0.87 m, max 2.28 m.
+The pilot can reach 97 %, so the line goes on to the judging draws at 1.2 m.
+
+Judging (run once, `a1r4_judge.log`), seeds 41000-41299 at 1.2 m: **PASS**. The pilot passes time and size on
+98.0 % (294 of 300; floor 95 %); the middle-of-flight guess passes 5.0 % of k* (limit 10 %); the best constant
+guess, reported only, passes 7.5 %. The size row failed on none. The pilot's error is p50 0.41 m, p95 0.91 m and
+max 2.62 m as distance flown (p95 2.0 s as time). A1, A1r and A1r2 keep their recorded FAILs.
+
+### A1r4 resumed 2026-12-22 (the previous session died in a reboot after the judging draw)
+
+Review of the registration, before touching anything: the derivation and the judging draw had already been run once
+each (`a1r4_derive.log` 17:09:52, `a1r4_judge.log` 17:10:29 on 2026-12-21, after the smoke at 17:06:47 and the grid at
+17:08:47; `validate.py`'s registration text was saved at 17:09:14, before the derivation finished). They were not run
+again; their saved per-draw errors (`work/a1r4_derive.npy`, `work/a1r4_judge.npy`) recount to the logged 98.3 % at
+1.2 m and 98.0 %. Seeds: 40000-40299 and 41000-41299 meet no earlier set (grep of every key-folder script: A1 10000-,
+A1r 10100-/10200-, A1r2 10300-10899, diagnosis 20000-20001, practice 30000-30013; the exam's own draw uses a secret
+seed). Metric: `exam.distance_flown` is the cumulative polyline length interpolated in time and held at the ends, as
+written; an independent known answer (scratch script, a straight line at 0.7 m/s: s = 0.7 t to 4e-15 m; out and back
+over 10 m: s = 20 m, not the displacement 0) passes. The smoke (`a1r4_study.py --smoke`) re-run after the reboot
+gives the same five PASS lines. No defect in the registration was found, so nothing in it was changed.
+
+Defect found in the working tree, not in the registration: the A1r4 edit gave `task1_draws` a sixth column, which
+broke A1r's held-out comparison in `validate.py` (shapes 6 against 5); `validate.py` had not been run after that edit.
+Fixed mechanically (A1r reads the first five columns); A1r's recorded result is unchanged (FAIL, the same numbers).
+
+Change for students and examiners (A1r4 passed): `tolerances.json` task1 `hidden_time_m` = 1.2, the 2.0 s under
+`hidden_time_s_2026_12_21`; `exam.grade_task1` scores the hidden time as |s(t + E) - s(t* + E)| <= hidden_time_m (row
+still named `hidden_time_s`, the answer is a time); one sentence in the task statement; examiner text in
+@sec-exam-task1-metres and the tables; `validate.py` gains check A1r4 (straight-line known answer, derived value equals
+the committed one, judging rates read from the saved arrays) and the figure shows the hidden time in metres flown.
+The key, `key_digest.json` and `make_exam.py` are unchanged: the answer and the draw are the same. `exercise.py`
+needed no change (it passes `tolerances.json` through to the grader).
+
+Verification (2026-12-22, under `python -W error`, no warnings): `validate.py --smoke` then the full run (13.5 min,
+machine load about 60): K1, G1-G4, A1r4, A2-A4, P1-P5 PASS; A1, A1r, A1r2 FAIL as recorded, with their recorded
+numbers. A1r4 in the full run: straight line off by 2e-14 m, derived 1.2 m (98.3 %), committed 1.2 m, pilot 98.0 %,
+middle guess 5.0 % of k*. `exercise.py --reference`: all agree (task 1's time row in metres flown). `lint_prose` and
+`check_snippets` on the chapter: 0 findings, 0 drift.
