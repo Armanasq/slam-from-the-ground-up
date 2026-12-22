@@ -363,3 +363,26 @@ are wall-clock.
   of two over the tracker's own error. tools/collect_results.py now accepts a retired check that passes, and says so
 - Not predicted: k_gaps ATE 79.3 to 3.00 m, with 4 relocalisations counted in the run (0 before). F1r finds none of them within
   its bound at a gap. Where they happen was not looked at
+
+## 2026-12-22 the theta table moved to the closure with the largest correction; identity information tested there
+
+- Confirmed: the table `tbl-sys-theta` printed `sweep_rows[-1]`, closure 21 of 21 at frame 4525, keyframe ATE 1.77 m before and
+  1.78 m after. The other rows were computed in the run and not stored, so a rerun is needed to print another one
+- Change (`validate.py`, values only): the row with the largest `jump` (how far the loop measurement moves the current
+  keyframe; it needs no ground truth); every closure's row goes to `data/a4_closures.json`; the same closure solved with
+  rotation weights 100 and 0.01 and with loop weight 100. Known answer, asserted: weights of 1 give the closure's own
+  keyframe ATE within 1e-9 m. A4 and every other check unchanged
+- Read in ORB-SLAM3's source, `LoopClosing.cc` 1141 to 1164 and `Optimizer.cc` 1573 to 1600: fusion first, then one
+  identity edge for every new covisible pair with 100 shared points or more. The text said its loop has one vote; ours has
+- Predictions, before the smoke: the largest correction is a first closure, 9 m or so, keyframe ATE falls by metres; the four
+  graphs agree there within `a4_dmax`, 0.08 m, because A4 already covers every closure. The rotation weight matters more
+  than at the last closure (0.01 m there): I expect 0.1 to 1 m between 0.01 and 100, sign not predicted. Loop weight 100:
+  the loop is one of about a hundred edges or more on the cycle, so its share of the disagreement is already small and
+  the ATE moves by less than 0.1 m. Every check and every value outside `a4_*` as committed, timings aside
+- Outcome (full run, 30 min at load 5 to 23; smoke before it: every check as before). Every check and every value outside `a4_*`
+  is as committed, timings aside. The identity weights reproduce the closure within 1e-9 m
+- The largest correction is closure 19, frame 4457, 9.58 m, the first on the fourth revisit stretch and not the first of the
+  run as I had written. Keyframe ATE 2.79 m before; after it 1.81 (tree), 1.80 (200), 1.76 (100), 1.75 (50), 1.78 m (15).
+  Four of 21 closures correct more than 1 m. A4's conclusion holds where it is tested: the spread is 0.07 m against a gain of 1 m
+- Weights at that closure: rotation x 100 gives 1.77 m, x 0.01 gives 2.43 m, loops x 100 gives 1.76 m, identity 1.76 m. Held:
+  0.1 to 1 m over the rotation range, less than 0.1 m for the loop weight. The effect is one-sided

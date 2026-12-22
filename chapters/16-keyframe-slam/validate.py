@@ -525,14 +525,46 @@ for c in stF["closures"]:
         Tm = np.tile(np.eye(4), (act.sum(), 1, 1)); Tm[:, :3, 3] = P[act]
         return ev.ate(Gs, ev.align(Gs, Tm, "se3")[0])[1]
     row = dict(frame=int(ix_full[c["frame"]]), n=int(act.sum()), before=kate(c["before"]), theta100=kate(c["after"]),
-               edges100=c["n_edges"], sec100=c["sec"])
+               edges100=c["n_edges"], sec100=c["sec"], jump=c["jump"])
     for th, (P, ne, sec) in c["sweep"].items():
         row[f"t{th}"], row[f"e{th}"], row[f"s{th}"] = kate(P), ne, sec
     sweep_rows.append(row)
 if sweep_rows:
     dmax = max(abs(r[f"t{th}"] - r["theta100"]) for r in sweep_rows for th in FULL.sweep)
     R["a4_dmax"] = f"{dmax:.2f}"
-    last = sweep_rows[-1]
+    # the table: the closure whose measurement moves the current keyframe furthest. Until 2026-12-22 it was the last one,
+    # where nothing was left to correct and every graph agrees whatever it is worth (ledger.md)
+    big = int(np.argmax([r["jump"] for r in sweep_rows]))
+    last = sweep_rows[big]
+    R["a4_jump"], R["a4_n_jump1"] = f"{last['jump']:.1f}", sum(r["jump"] > 1 for r in sweep_rows)
+    R["a4_no"] = big + 1
+    R["a4_end_before_ate"], R["a4_end_100_ate"] = f"{sweep_rows[-1]['before']:.2f}", f"{sweep_rows[-1]['theta100']:.2f}"
+    # identity information, tested at the same closure: the rotation rows or the loop edges at 100 times the weight
+    c = stF["closures"][big]
+
+    def kate_w(w_rot, w_loop):
+        """Keyframe ATE after closure c with rotation weighted w_rot and every loop edge w_loop times identity."""
+        nl, plain = len(c["inputs"]["loops"]), system.pose_graph
+
+        def weighted(X0, edges, fixed, iters=20):
+            L = np.diag(np.sqrt([1, 1, 1, w_rot, w_rot, w_rot]))          # tangent (rho, theta), translation first
+            fac = [(i, j, Z, L * (np.sqrt(w_loop) if m >= len(edges) - nl else 1)) for m, (i, j, Z) in enumerate(edges)]
+            return opt.solve(graph.PoseGraph(lie.SE3, len(X0), fac, fixed=fixed), X0, max_iter=iters)
+        system.pose_graph = weighted
+        try:
+            q = c["inputs"]
+            X, _ = system.correct_loop(q["Twc"], q["Twc"], q["edges"], q["loops"], c["l"], q["nb"], q["T_k_new"], c["k"],
+                                       FULL.eg_iters)
+        finally:
+            system.pose_graph = plain
+        return kate(X[:, :3, 3])                                          # reads act and Gs, set below for c
+    act = c["active"]
+    Gs = TG[kfr[:len(act)]][act]
+    same = abs(kate_w(1, 1) - last["theta100"])
+    assert same < 1e-9, f"identity weights do not reproduce the closure: {same:.2e} m"
+    for k_, w_ in (("rot100", (100, 1)), ("rot001", (0.01, 1)), ("loop100", (1, 100))):
+        R[f"a4_{k_}_ate"] = f"{kate_w(*w_):.2f}"
+    R.data("a4_closures", [{k_: round(float(v), 4) for k_, v in r.items()} for r in sweep_rows])
     for th in FULL.sweep:
         tag = "tree" if th == INF else f"{th:.0f}"
         R[f"a4_{tag}_ate"], R[f"a4_{tag}_edges"], R[f"a4_{tag}_ms"] = (f"{last[f't{th}']:.2f}", last[f"e{th}"],
