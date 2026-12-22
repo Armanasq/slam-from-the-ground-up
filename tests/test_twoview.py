@@ -115,6 +115,80 @@ def test_planar_design_matrix_has_rank_six():
     assert s[5] / s[0] > 1e-6 and s[6] / s[0] < 1e-12
 
 
+# ---- homographies
+def plane_scene(seed, n=80, sigma=0.0):
+    """Points on a random visible plane n^T X2 = d in camera 2, and their pixels in both images."""
+    r = np.random.default_rng(seed)
+    nrm = np.array([*r.uniform(-0.6, 0.6, 2), 1.0]); nrm /= np.linalg.norm(nrm)
+    d, R, t = r.uniform(3, 8), lie.exp_so3(r.uniform(-0.15, 0.15, 3)), r.uniform(-0.8, 0.8, 3)
+    u2 = r.uniform([150, 50], [1100, 330], (n, 2))
+    ray = np.c_[(u2 - K[:2, 2]) / K[0, 0], np.ones(n)]
+    X2 = ray * (d / (ray @ nrm))[:, None]
+    X1 = X2 @ R.T + t
+    assert X2[:, 2].min() > 0 and X1[:, 2].min() > 0
+    u1 = X1[:, :2] / X1[:, 2:] * K[0, 0] + K[:2, 2]
+    return R, t / d, nrm, u1 + sigma * r.standard_normal((n, 2)), u2 + sigma * r.standard_normal((n, 2))
+
+
+def test_homography_by_hand():
+    """Chapter 09's example: a wall 2 m away, camera 2 half a metre to the right: H = [[1, 0, 1/4], [0, 1, 0], [0, 0, 1]]."""
+    from slamkit.camera import homography
+    x2 = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])
+    H = homography(x2, x2 + [0.25, 0])
+    assert np.abs(H - [[1, 0, 0.25], [0, 1, 0], [0, 0, 1]]).max() < 1e-12
+    sols = tv.decompose_homography(H)
+    nz = np.array([s[2] for s in sols])
+    assert len(sols) == 4 and np.abs(np.abs(nz) - [0, 0, 1]).max(1).min() < 1e-12
+    other = [s for s in sols if abs(s[2][0]) > 0.5][0]                    # normal (8, 0, 1) / sqrt(65), a turn of 2 atan(1/8)
+    assert np.abs(other[2] * np.sign(other[2][0]) - np.array([8, 0, 1]) / np.sqrt(65)).max() < 1e-12
+    assert abs(pose.rotation_angle(other[0]) - 2 * np.arctan(1 / 8)) < 1e-12
+    both = np.array([[-0.4, 0], [-0.3, 0.2], [0.0, 0.1]])                  # points left of x = -1/8 rule it out
+    left = tv.decompose_homography(H, both)
+    assert len(left) == 1 and np.abs(left[0][1] - [0.25, 0, 0]).max() < 1e-12
+
+
+def test_homography_decomposition_recovers_the_pose_and_matches_opencv():
+    for seed in range(20):
+        R, td, n, u1, u2 = plane_scene(seed)
+        H, inl, _ = tv.ransac_homography(u1, u2)
+        Ht = K @ (R + np.outer(td, n)) @ np.linalg.inv(K)
+        assert inl.all() and np.abs(H - Ht / Ht[2, 2]).max() / np.abs(Ht).max() < 1e-9
+        Hn = np.linalg.inv(K) @ H @ K
+        sols = tv.decompose_homography(Hn, (u2 - K[:2, 2]) / K[0, 0])
+        assert 1 <= len(sols) <= 2
+        assert min(np.abs(np.r_[(Rs - R).ravel(), ts - td, ns - n]).max() for Rs, ts, ns in sols) < 1e-7
+        _, Rc, tc, nc = cv2.decomposeHomographyMat(H, K)
+        for Rs, ts, ns in tv.decompose_homography(Hn):
+            assert min(np.abs(np.r_[(Rs - a).ravel(), ts - b.ravel(), ns - c.ravel()]).max() for a, b, c in zip(Rc, tc, nc)) < 1e-6
+
+
+def test_ransac_homography_with_outliers_and_noise():
+    R, td, n, u1, u2 = plane_scene(3, 200, sigma=0.5)
+    bad = np.random.default_rng(1).choice(200, 80, replace=False)
+    u1[bad] += np.random.default_rng(2).uniform(30, 200, (80, 2))
+    H, inl, _ = tv.ransac_homography(u1, u2)
+    assert not inl[bad].any() and inl.sum() >= 105              # both transfer errors pass at chi2_2: at least 0.9 of 120
+    Hc, _ = cv2.findHomography(u2, u1, cv2.RANSAC, np.sqrt(5.991))
+    Ht = K @ (R + np.outer(td, n)) @ np.linalg.inv(K)
+    grid = np.array([[200, 80], [1000, 80], [1000, 300], [200, 300.0], [600, 190]])
+    e = lambda A: np.sqrt(np.mean(((tv.transfer_map(A, grid) - tv.transfer_map(Ht, grid)) ** 2).sum(1)))
+    assert e(H) < 0.5 and e(Hc) < 0.5
+
+
+def test_pure_rotation_homography_and_score():
+    rng = np.random.default_rng(5)
+    R = lie.exp_so3(np.array([0.01, 0.05, -0.02]))
+    H12 = K @ R @ np.linalg.inv(K)
+    u2 = rng.uniform([0, 0], [1241, 376], (3000, 2))
+    u1 = tv.transfer_map(H12, u2) + rng.normal(0, 0.5, (3000, 2))
+    u2 = u2 + rng.normal(0, 0.5, u2.shape)
+    H, inl, _ = tv.ransac_homography(u1, u2)
+    F = np.linalg.inv(K).T @ pose.hat([1.0, 0, 0]) @ R @ np.linalg.inv(K)
+    rh = tv.orb_scores(np.linalg.inv(H), F, u1, u2)[2]
+    assert abs(rh - tv.rh_pure_rotation(0.5)) < 0.005
+    assert len(tv.decompose_homography(R)) == 1
+
+
 def test_orb_score_exact_homography_is_one_half():
     rng = np.random.default_rng(2)
     R = lie.exp_so3(np.array([0.01, 0.05, -0.02]))

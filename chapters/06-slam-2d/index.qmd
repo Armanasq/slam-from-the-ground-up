@@ -689,6 +689,16 @@ on fresh seeds: nearest neighbour leaves a median of {{< var ch06.x2r_nn_dup >}}
 that fits it best, a true landmark lies outside its 99 % ellipse more often with nearest neighbour than with known
 association in {{< var ch06.x2r_up >}} runs and less often in {{< var ch06.x2r_dn >}}.
 
+X2r passed, but it cannot say what did the damage. Its control has the right pairings and also no gate, so two things
+change at once between the two columns. A comparison isolates a cause only when the control shares everything else. I therefore
+ran a third filter after the fact, on X2r's own seeds: it is told which landmark each measurement belongs to and still
+refuses the pairing when the 99 % gate does, and then adds a new landmark, as nearest neighbour would. That splits the
+result in two. The third filter leaves most of the duplicates that nearest neighbour leaves, although it never pairs anything wrongly. But its
+landmarks stay inside their ellipses about as often as with no gate at all, and nearest neighbour is worse than it in nearly every run where
+the two differ. On those runs the gate makes duplicates, and wrong pairings push landmarks outside their ellipses.
+The counts are in `ledger.md` (23 December 2026). They come from seeds that had been looked at, so a check on fresh seeds is
+proposed and not yet run.
+
 The batch estimator was given X1's corrupted data too. With one wrong measurement among about 1400 its map RMS error is
 {{< var ch06.x_bl2_rms >}} m, against {{< var ch06.x_bclean_rms >}} m clean and {{< var ch06.x_bcauchy_rms >}} m with
 the Cauchy kernel of chapter 05. The Handbook's grossly wrong least-squares maps come from 15 % outliers

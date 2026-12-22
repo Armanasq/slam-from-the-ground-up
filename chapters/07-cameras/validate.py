@@ -47,6 +47,13 @@ Registered after the owner's ruling of 2026-12-20 (decisions.json), written befo
      beta (relative) and u0, v0 (px), each within 1 +- 2.5 x 0.756 / sqrt(n), n the trials with a closed form. 0.756
      is the standard deviation of |e| over its mean for a Gaussian, sqrt(1 - 2/pi) / sqrt(2/pi); 2.5 is the two-sided
      5 % point for four parameters (Bonferroni). First order holds here: 0.5 px against a pattern about 450 px wide
+Added on 2026-12-22 with the section on rectification, written before it was run:
+  S1 rectification of EuRoC V2_01's raw pair from its sensor.yaml files: slamkit's two rotations and baseline agree
+     with cv2.stereoRectify (through vo.euroc_rectify's own inputs) to 1e-12, and the sampling maps of both cameras
+     agree with cv2.initUndistortRectifyMap at every pixel to 6.1e-5 px, one step of float32 at 752 px: both libraries
+     round a double to float32, so they can land on neighbouring values and no further apart
+  S2 the same rig in simulation: 5000 points 1 to 10 m away projected through both raw lenses, then undistorted and
+     rotated: rows equal to 1e-6 px (P3's round-trip tolerance)
 Run: python chapters/07-cameras/validate.py [--smoke]    (smoke: 5 KITTI frames instead of 51,
     100 C4 Monte Carlo runs instead of 200, 25 tilt-sweep Monte Carlo runs per tilt instead of 100; everything else equal)
 """
@@ -61,7 +68,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import camera as cam, datasets, pose
+from slamkit import camera as cam, datasets, pose, vo
 
 R = Results(__file__)
 rng = np.random.default_rng(2026)
@@ -118,6 +125,39 @@ mx, my = cam.undistort_map(K, D, (W, H))
 cx_, cy_ = cv2.initUndistortRectifyMap(K, D, None, K, (W, H), cv2.CV_32FC1)
 e_map = max(np.abs(mx - cx_).max(), np.abs(my - cy_).max())
 R.check("P4 undistortion map = OpenCV", e_map < 1e-3, f"max {e_map:.1e} px")
+
+# ---- rectification of EuRoC's raw pair (S1, S2)
+K1, D1, _, _ = cam.euroc_camera(cam="cam1")
+TB0, TB1 = (datasets.yaml_T(datasets.euroc_dir() / c / "sensor.yaml") for c in ("cam0", "cam1"))
+T10 = pose.inv_T(TB1) @ TB0
+Rr0, Rr1, br = cam.rectifying_rotations(T10[:3, :3], T10[:3, 3])
+cvr = cv2.stereoRectify(K, D, K1, D1, (W, H), T10[:3, :3], T10[:3, 3], alpha=0)
+Kn = cvr[2][:, :3]
+e_rot = max(np.abs(Rr0 - cvr[0]).max(), np.abs(Rr1 - cvr[1]).max(), abs(br + cvr[3][0, 3] / cvr[3][0, 0]))
+maps_cv, Kv, bv, _ = vo.euroc_rectify()                                # what every EuRoC stereo chapter uses
+e_rmap = max(np.abs(np.array(cam.rectify_map(Ki, Di, Ri, Kn, (W, H))) - np.array(mc)).max()
+             for Ki, Di, Ri, mc in ((K, D, Rr0, maps_cv[0]), (K1, D1, Rr1, maps_cv[1])))
+R.check("S1 rectification = OpenCV", e_rot < 1e-12 and e_rmap <= np.spacing(np.float32(W)) and np.array_equal(Kn, Kv),
+        f"rotations and baseline {e_rot:.1e}, maps {e_rmap:.1e} px")
+rr = np.random.default_rng(20261222)
+X0 = np.c_[rr.uniform(-0.6, 0.6, 5000), rr.uniform(-0.4, 0.4, 5000), np.ones(5000)] * rr.uniform(1, 10, (5000, 1))
+raw0, raw1 = cam.project(X0, K, D), cam.project(X0 @ T10[:3, :3].T + T10[:3, 3], K1, D1)
+
+
+def to_rectified(uv, Ki, Di, Ri):
+    y = np.c_[cam.undistort(cam.pixel_to_normalised(uv, Ki), Di)[0], np.ones(len(uv))] @ Ri.T
+    return y[:, :2] / y[:, 2:] * [Kn[0, 0], Kn[1, 1]] + Kn[:2, 2]
+
+
+rec0, rec1 = to_rectified(raw0, K, D, Rr0), to_rectified(raw1, K1, D1, Rr1)
+dv_raw, dv_rec = raw0[:, 1] - raw1[:, 1], rec0[:, 1] - rec1[:, 1]
+R.check("S2 rectified rows are equal", np.abs(dv_rec).max() < 1e-6, f"max {np.abs(dv_rec).max():.1e} px, raw rows up to "
+        f"{np.abs(dv_raw).max():.1f} px apart")
+R["rect_rot_err"], R["rect_map_err"] = f"{e_rot:.0e}", f"{e_rmap:.0e}"
+R["rect_f"], R["rect_b"] = f"{Kn[0, 0]:.1f}", f"{br:.4f}"
+R["rect_deg0"], R["rect_deg1"] = (f"{np.degrees(np.linalg.norm(pose.R_to_rotvec(Q))):.2f}" for Q in (Rr0, Rr1))
+R["rect_deg10"] = f"{np.degrees(np.linalg.norm(pose.R_to_rotvec(T10[:3, :3]))):.2f}"
+R["rect_raw_lo"], R["rect_raw_hi"] = f"{dv_raw.min():.1f}", f"{dv_raw.max():.1f}"
 
 # ---- where EuRoC's distortion matters, in pixels
 pix_un = xn_all * [K[0, 0], K[1, 1]] + [K[0, 2], K[1, 2]]
@@ -558,4 +598,33 @@ for a, (k1, k2, title) in zip(ax, [(D[0], D[1], "EuRoC cam0: k1, k2"), (D[0], 0,
     a.add_patch(plt.Rectangle((0, 0), W, H, fill=False, ec=REF, lw=1.2))
     a.set_xlim(-200, W + 200); a.set_ylim(H + 150, -150); a.set_aspect("equal"); a.set_axis_off(); a.set_title(title)
 R.fig(f7, "grid-warp")
+
+# rectification: a rig turned in by 20 deg (far more than a real one, so that the page can show it), a board 2 m away
+f8, ax = plt.subplots(1, 3, figsize=(11, 3.5))
+Rx, Cx = pose.rotvec_to_R(np.radians([0, -20.0, 0])), np.array([0.5, 0, 0.1])
+Q0, Q1, bx = cam.rectifying_rotations(Rx.T, -Rx.T @ Cx)
+wing = np.array([[0, 0, 0], [-0.12, 0, 0.2], [0.12, 0, 0.2], [0, 0, 0]])
+for o, Ra, Rb, name in ((np.zeros(3), np.eye(3), Q0.T, "camera 0"), (Cx, Rx, Rx @ Q1.T, "camera 1")):
+    for Rw, col, ls in ((Ra, REF, "--"), (Rb, C[0], "-")):
+        q = wing @ Rw.T + o
+        ax[0].plot(q[:, 0], q[:, 2], ls, color=col, label=("raw" if ls == "--" else "rectified") if name == "camera 0" else None)
+    ax[0].text(o[0], o[2] - 0.07, name, ha="center", fontsize=8)
+ax[0].plot([-0.15 * Cx[0], 1.3 * Cx[0]], [-0.15 * Cx[2], 1.3 * Cx[2]], ":", color="#666666", lw=1)
+ax[0].legend(fontsize=8, loc="upper left")
+ax[0].set(xlabel="x (m)", ylabel="z (m)", aspect="equal", title="from above", ylim=(-0.13, 0.45))
+gx, gy = np.meshgrid(np.linspace(-0.45, 0.95, 8), np.linspace(-0.6, 0.6, 7))
+Xg = np.c_[gx.ravel(), gy.ravel(), np.full(gx.size, 2.0)]
+Kg = np.array([[400, 0, 320], [0, 400, 240], [0, 0, 1.0]])
+X1g = (Xg - Cx) @ Rx
+for a, A0, A1, ttl in ((ax[1], Xg, X1g, "raw"), (ax[2], Xg @ Q0.T, X1g @ Q1.T, "rectified")):
+    u0, u1 = cam.project(A0, Kg).reshape(7, 8, 2), cam.project(A1, Kg).reshape(7, 8, 2)
+    for r_ in range(7):
+        a.plot(*u0[r_].T, "-o", ms=3, lw=1.2, color=C[0], label="camera 0" if r_ == 0 else None)
+        a.plot(*u1[r_].T, "--s", ms=3, lw=1.2, color=C[1], label="camera 1" if r_ == 0 else None)
+    for r_ in range(7):                                         # the same board point in the two images
+        a.plot([u0[r_, -1, 0], u1[r_, -1, 0]], [u0[r_, -1, 1], u1[r_, -1, 1]], ":", color=REF, lw=1.2, zorder=4)
+    a.set(xlabel="u (px)", ylabel="v (px)", title=ttl); a.invert_yaxis()
+ax[1].legend(fontsize=8, loc="lower center", bbox_to_anchor=(0.5, 1.08), ncol=2)
+f8.tight_layout()
+R.fig(f8, "rectify")
 R.write()

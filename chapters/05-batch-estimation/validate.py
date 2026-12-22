@@ -49,6 +49,14 @@ seed 0; start from dead reckoning; gauge fixed by holding keyframe 0 at the trut
      (at the truth) lie in [0.866, 1.134]
   V2 same draws: the fraction of errors inside the 95 % region of each draw's own reported covariance is within
      0.95 +- 0.021 and the mean NEES within 6 +- 0.33, at both keyframes
+Added on 2026-12-22 (review 05, open 1), written before it was run:
+  V5 the graph of V1, 1000 new draws whose odometry noise keeps its standard deviations but takes 5 % of its variance
+     from a bias common to the whole run. The independent answer is the first-order covariance of a least-squares
+     estimate whose weights are wrong, H^-1 J^T Sigma J H^-1 (eq-cov-sandwich), computed at the truth. At V1's two
+     keyframes: the ratios of Monte Carlo to that covariance lie in [0.866, 1.134]; the coverage of the 95 % region the
+     solver reports is within 3 binomial standard errors of the coverage a Gaussian with that covariance would have;
+     twice the converged cost has the mean trace((I - J H^-1 J^T) Sigma) within 3 standard errors. The same at 50 %
+     is reported without a check, since its errors are larger than V1 showed to be linear
 Bearing-only point from two observers at (-1, 0) and (1, 0), point at (0, 20), 1000 draws, LM from the truth:
   V3 sigma_theta = 1 mrad: coverage within 0.95 +- 0.021 and both variance ratios (range and cross-range directions
      of the predicted covariance) in [0.866, 1.134]
@@ -558,6 +566,64 @@ R.check("V2 reported covariance covers the truth", all(abs(c - 0.95) <= cov_band
         "; ".join(f"keyframe {k}: coverage {c:.3f}, mean NEES {m:.2f}" for k, (c, m) in zip(kv, v2)))
 R["v_nkf"] = len(kv)
 R["nees_band"] = f"{3 * np.sqrt(12 / NMC):.2f}"
+
+# ---- V5: the same graph when the odometry errors share a bias ----
+J_true = g_fix.jacobian(Xt)                                       # whitened; odometry factors come first
+no = N - 1
+SIG_O = np.sqrt(np.diag(G["cov_odo"]))
+Bc = np.vstack([np.eye(6)] * no + [np.zeros((6, 6))] * Lc)        # one common bias enters every odometry factor
+lu_t = splu(H_true)
+Pi_B = J_true @ lu_t.solve(J_true.T @ Bc)
+V_b = Bc.T @ (Bc - Pi_B)                                          # covariance of the sum of the fitted residuals, white noise
+
+
+def mc_bias(a):
+    s, f = a
+    rng_ = np.random.default_rng(20_000 + s)
+    n_o = (np.sqrt(1 - f) * rng_.standard_normal((no, 6)) + np.sqrt(f) * rng_.standard_normal(6)) * SIG_O
+    fk = [(i, j, inv_T(Xt[i]) @ Xt[j] @ lie.exp_se3(n_o[k] if k < no else np.linalg.solve(L, rng_.standard_normal(6))), L)
+          for k, (i, j, _, L) in enumerate(fac)]
+    gk = opt.PoseGraph(N, fk, fixed=[0])
+    Xk, hk = opt.solve(gk, Xt, method="gn", max_iter=20, g_tol=1e-10)
+    Sk = opt.marginal_cov(opt.hessian(gk, Xk), [k - 1 for k in kv], 6)
+    e = [lie.log_se3(inv_T(Xt[k]) @ Xk[k]) for k in kv]
+    b = gk.residual(Xk)[:no].sum(0)
+    return e, [float(x @ np.linalg.solve(S, x)) for x, S in zip(e, Sk)], 2 * hk["cost"][-1], float(b @ np.linalg.solve(V_b, b))
+
+
+for f, tag in ((0.0, "w"), (0.05, "b5"), (0.5, "b50")):
+    with Pool(min(6, os.cpu_count())) as pool:
+        ob = pool.map(mc_bias, [(s, f) for s in range(NMC)], chunksize=20)
+    Eb, NEb = np.array([o[0] for o in ob]), np.array([o[1] for o in ob])
+    C2b, Tb = np.array([o[2] for o in ob]), np.array([o[3] for o in ob])
+    ok5, txt = True, []
+    for q, k in enumerate(kv):
+        sel = np.zeros((H_true.shape[0], 6)); sel[6 * (k - 1) + np.arange(6), np.arange(6)] = 1
+        A_ = J_true @ lu_t.solve(sel)                             # (m, 6): J H^-1 for this keyframe's block
+        Ao = A_[:6 * no]
+        P_s = A_.T @ A_ - f * Ao.T @ Ao + f * (Bc.T @ A_).T @ (Bc.T @ A_)     # eq-cov-sandwich
+        rq = np.diag(np.cov(Eb[:, q].T)) / np.diag(P_s)
+        g_ = np.random.default_rng(5).standard_normal((400_000, 6)) @ np.linalg.cholesky(P_s).T
+        c_pred = np.mean(np.einsum("ni,ij,nj->n", g_, np.linalg.inv(S_true[k - 1]), g_) <= k95)
+        c_mc = np.mean(NEb[:, q] <= k95)
+        ok5 &= ratios_in(rq) and abs(c_mc - c_pred) <= 3 * np.sqrt(c_pred * (1 - c_pred) / NMC)
+        txt.append(f"keyframe {k}: ratios {rq.min():.3f} to {rq.max():.3f}, coverage {c_mc:.3f} predicted {c_pred:.3f}")
+        R[f"{tag}_cov_{q}"], R[f"{tag}_cov_pred_{q}"] = f"{c_mc:.2f}", f"{c_pred:.2f}"
+        R[f"{tag}_nees_{q}"] = f"{NEb[:, q].mean():.1f}"
+        R[f"{tag}_psig_{q}"] = f"{np.sqrt(np.trace(P_s[:3, :3]) / np.trace(S_true[k - 1][:3, :3])):.2f}"
+    c2_pred = dof - f * (6 * no - (J_true[:6 * no].multiply(lu_t.solve(J_true[:6 * no].T.toarray()).T)).sum()) + f * np.trace(V_b)
+    ok5 &= abs(C2b.mean() - c2_pred) <= 3 * C2b.std(ddof=1) / np.sqrt(NMC)
+    txt.append(f"twice the cost {C2b.mean():.1f} predicted {c2_pred:.1f}")
+    R[f"{tag}_chi2"], R[f"{tag}_chi2_pred"] = f"{C2b.mean():.0f}", f"{c2_pred:.0f}"
+    R[f"{tag}_pow_chi2"] = f"{100 * np.mean(C2b > chi2.ppf(0.95, dof)):.0f}"
+    R[f"{tag}_pow_bias"] = f"{100 * np.mean(Tb > k95):.0f}"
+    txt.append(f"flagged by the cost {R.values[f'{tag}_pow_chi2']} %, by the sum of the residuals {R.values[f'{tag}_pow_bias']} %")
+    if tag == "b5":
+        R.check("V5 5 % of the odometry variance common to the run: the sandwich covariance predicts what the inverse "
+                "Hessian misses", ok5, "; ".join(txt))
+    else:
+        print(f"bias share {f}: " + "; ".join(txt))
+R["b_sumsd"] = f"{np.sqrt(0.95 + 0.05 * no):.1f}"
 
 # ---- V3, V4: bearing-only, where the inverse Hessian lies ----
 obs = np.array([[-1.0, 0.0], [1.0, 0.0]])

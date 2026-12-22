@@ -11,7 +11,8 @@ description: "Cumulative B-splines on SE(3), fitted to the Vicon on EuRoC and ch
 Checks: {{< var ch22.status >}}. See the lab section and `ledger.md`. The three failures trace to one cause, found
 by a test: below 5 Hz the Vicon record and the ground truth disagree by a few milliradians, and the success level was
 written assuming that error was white. On 20 December 2026 the course owner ruled L2, L6 and L7 findings about that
-reference error. Part of the accelerometer residual, 0.13 to 0.16 m/s², has no cause found yet. The clock
+reference error. A constant tilt of the ground truth's world frame against the accelerometer explains about half the variance of what is left of the
+accelerometer residual; the rest is slow and has no cause yet. The clock
 offset, both biases and the gyro residual at the chosen knot spacing came out as predicted.
 :::
 
@@ -485,11 +486,29 @@ residual is {{< var ch22.a_raw >}} m/s², mostly vibration. The bias comes out a
 ({{< var ch22.ba_gt >}}) in the ground-truth file. The predicted low-band level was {{< var ch22.a_lo_pred >}} m/s²
 and the check (L7) failed for the same reason as the gyro: the Vicon-minus-ground-truth position carries
 {{< var ch22.p2_p_band_mm >}} mm between 0.2 and 5 Hz against {{< var ch22.p2_white_mm >}} mm if white, and twice
-differentiated that is {{< var ch22.p2_a_from_p >}} m/s². What remains, about 0.13 to 0.16 m/s² that also appears
-when the spline is fitted to the ground truth instead, has no cause found yet. It does not decide the check: with the
-reference error removed in quadrature the residual is about 0.11 m/s², and 0.155 m/s² with the ground-truth fit, both
-under the 0.185 m/s² the check allowed, so the owner ruled L7 a finding about the reference and the remainder stays an
-open question in `ledger.md`.
+differentiated that is {{< var ch22.p2_a_from_p >}} m/s². The owner ruled L7 a finding about the reference: with that error
+removed in quadrature the residual is under what the check allowed (`ledger.md`).
+
+That does not explain everything. Fit the spline to the ground-truth poses, so that the Vicon and the clock offset drop out, and
+{{< var ch22.rem_rms >}} m/s² is still left below 5 Hz. Two questions narrow it down. Is it fast or slow? The part
+below 1 Hz holds {{< var ch22.rem_slow_pct >}} % of its variance, so the spline is not losing motion between its knots. A slow residual on an
+accelerometer usually means gravity is subtracted in the wrong direction. If the ground truth's world frame is tilted by a small
+constant angle, gravity is wrong by a constant vector $\delta$ in the world, and the accelerometer sees it turned into the body
+frame:
+
+$$
+r(t) = b + R_{WB}(t)^\top\delta .
+$$ {#eq-tilt-residual}
+
+The bias $b$ is constant in the body, $\delta$ is constant in the world, and they separate only because the vehicle turns. The
+fit is linear in six unknowns. It gives a horizontal $\delta$ equal to a tilt of {{< var ch22.rem_tilt_deg >}}°, takes the residual to
+{{< var ch22.rem_rms_tilt >}} m/s² and removes {{< var ch22.rem_var_pct >}} % of its variance. Six free parameters always remove something, so the test
+is whether they transfer. Fitted on the first half of the flight and scored on the second, they take
+{{< var ch22.rem_x12_before >}} m/s² to {{< var ch22.rem_x12_after >}}; fitted on the second and scored on the first, {{< var ch22.rem_x21_before >}} to {{< var ch22.rem_x21_after >}}.
+A tilt this size was expected: @sec-gravity-check found a median of {{< var ch01.diag_median_deg >}}°, and the prediction for L7
+already had a term for it, {{< var ch22.a_tilt_term >}} m/s². The fit says that the tilt is mostly one constant angle. It does not say whether
+the ground truth or the accelerometer's axes are tilted. What is left after it, a slow drift, still has no cause, and
+@sec-preint-persistent shows what such a residual does to an IMU factor.
 
 ![Accelerometer (grey) and the specific force predicted from the spline (dashed), both low-passed at 5 Hz, over 20 s
 around the window of @fig-gyro-window.](figures/accel.png){#fig-accel}
@@ -596,9 +615,10 @@ that this was detectable before the first run.
 
 Part of a residual stays after the reference is changed (L7). The Vicon-minus-ground-truth position,
 differentiated twice, accounts for {{< var ch22.p2_a_from_p >}} of the {{< var ch22.a_lo >}} m/s² below 5 Hz (P2),
-but fitted to the ground truth the spline still leaves part of the accelerometer residual (`ledger.md`, T8). A linear regression of that remainder on the predicted specific force
-removes little of it, so an error proportional to the specific force is not the main part. The cause is open; the
-chapter shows the number instead of a bound widened to hide it.
+but fitted to the ground truth the spline still leaves {{< var ch22.rem_rms >}} m/s². A linear regression of that remainder on the predicted specific
+force removes little of it, so an error proportional to the specific force is not the main part. A constant tilt of the world frame
+(@eq-tilt-residual) removes {{< var ch22.rem_var_pct >}} % of its variance and holds from one half of the flight to the other. Look at the frequency of a residual before
+you look for its cause: a slow one points to gravity, bias or the reference, a fast one to the knots, the noise or the timing.
 
 An extrinsic estimated from rates disagrees with one estimated from poses, and the full run fails where the 40 s
 smoke passed (L2). Split the record into pieces and estimate both on each: on {{< var ch22.l2_chunks >}} pieces of 20 s the pose-side

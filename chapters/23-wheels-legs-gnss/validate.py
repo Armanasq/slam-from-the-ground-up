@@ -56,6 +56,13 @@ ruling and kept in results.json as measured):
       of the outage, L = sqrt(R / q) the smoother's averaging length, the edge effect used in the answerability note
       above (4 % at 3.2 lengths); the 1e-7 rad rotation noise contributes about 1e-5 relative (PM2's measurement),
       far below it
+Added 2026-12-23 after the review (ledger.md); criteria written before the first run of this block, with a pilot already seen:
+  F3 one axis (sig_t, fixes of 1 m every 10 frames, 20001 frames, 600 chains, frames 5000 to 15000), fixes whose errors keep
+     the 1 m sigma and are correlated over 300 frames (30 s). (a) control, white fixes: RMS within 10 % of eq-rw-smooth; (b)
+     correlated fixes, smoother told they are white: RMS within 10 % of eq-coloured-smooth, while the variance it reports is
+     less than a tenth of the true one; (c) the same fixes given the variance that matches their noise density at
+     zero frequency, 2 tau / N times r: reported variance within 25 % of the true one. Monte Carlo standard error of the
+     RMS about 2 % in (b), and below 5 % in (c)
 Real-time ("causal") estimate in the outage: the graph solved with frames 0..790 only, then chained odometry.
 Run: python chapters/23-wheels-legs-gnss/validate.py [--smoke]   (--smoke: frames 0..2999, same 200 runs)
 """
@@ -67,6 +74,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
 import gtsam
+from scipy.signal import lfilter
 from slamkit import datasets, fusion
 
 R = Results(__file__)
@@ -319,6 +327,35 @@ R.check("O2 (H) outage, real time", abs(ratio["O2"] - 1) <= 0.25,
         f"RMS {meas['O2']:.2f} m against {pred['O2']:.2f} m predicted, ratio {ratio['O2']:.2f}")
 tl, tt = rms(MC["H"]["causal"][:, G - 1]), rms(MC["H"]["tight"])
 R.check("T1 (H) tight coupling beats loose in the canyon", tt < tl, f"tight {tt:.2f} m, loose {tl:.2f} m at frame {F1 - 1}")
+
+# ---- F3: fixes with correlated errors, one axis ----
+TAU, K_C, M_C = 300, 20001, 600                               # frames (30 s), chain length, chains
+RM_C = SIG_G ** 2 * 2 * TAU / EVERY                           # white variance with the same density at zero frequency
+rng = np.random.default_rng(23)
+f3 = {}
+for tag, tau, rm in (("w", 0, SIG_G ** 2), ("c", TAU, SIG_G ** 2), ("m", TAU, RM_C)):
+    x = np.cumsum(np.vstack([np.zeros(M_C), SIG_T * rng.standard_normal((K_C - 1, M_C))]), 0)
+    phi = np.exp(-EVERY / tau) if tau else 0.0
+    e_ = rng.standard_normal((K_C // EVERY + 1, M_C))
+    e_[1:] *= np.sqrt(1 - phi ** 2)
+    z = x[::EVERY] + SIG_G * lfilter([1], [1, -phi], e_, axis=0)          # stationary, standard deviation SIG_G at every fix
+    xh = fusion.rw_smooth(z, qc, rm, EVERY, K_C)
+    res_ = (z - xh[::EVERY])[500:1501]
+    cost2 = ((z - xh[::EVERY]) ** 2).sum(0) / rm + (np.diff(xh, axis=0) ** 2).sum(0) / qc       # 2 F, chi2 with n_fix - 1 dof
+    true_, rep_ = fusion.coloured_smoother(qc, SIG_G ** 2, EVERY, tau, rm) if tau else (rw["mean"], rw["mean"])
+    f3[tag] = dict(rms=np.sqrt(3 * ((xh - x)[5000:15001] ** 2).mean()), pred=np.sqrt(3 * true_), rep=np.sqrt(3 * rep_),
+                   nees=((xh - x)[5000:15001] ** 2).mean() / rep_)
+    R[f"f3_{tag}_rms"], R[f"f3_{tag}_pred"], R[f"f3_{tag}_rep"] = (f"{f3[tag][k]:.2f}" for k in ("rms", "pred", "rep"))
+    R[f"f3_{tag}_nees"] = f"{f3[tag]['nees']:.1f}"
+    R[f"f3_{tag}_res"], R[f"f3_{tag}_lag"] = f"{res_.std():.2f}", f"{(res_[1:] * res_[:-1]).sum() / (res_ ** 2).sum():.2f}"
+    R[f"f3_{tag}_cost"] = f"{cost2.mean() / (K_C // EVERY):.2f}"
+    print(f"      F3 {tag}: residual std {R.values[f'f3_{tag}_res']}, lag-1 correlation {R.values[f'f3_{tag}_lag']}, 2F/dof {R.values[f'f3_{tag}_cost']}")
+R["f3_sig_match"] = f"{np.sqrt(RM_C):.1f}"
+R.check("F3 fixes with errors correlated over 30 s",
+        abs(f3["w"]["rms"] / f3["w"]["pred"] - 1) <= 0.1 and abs(f3["c"]["rms"] / f3["c"]["pred"] - 1) <= 0.1
+        and f3["c"]["nees"] > 10 and abs(f3["m"]["nees"] - 1) <= 0.25,
+        "; ".join(f"{k}: RMS {v['rms']:.3f} m, predicted {v['pred']:.3f}, reported {v['rep']:.3f}, true / reported variance {v['nees']:.2f}"
+                  for k, v in f3.items()))
 
 # ---- values for the text ----
 for k in meas:

@@ -70,6 +70,24 @@ def test_closed_form_jacobians_equal_their_series():
         assert np.allclose(lie.jl_so3(xi[3:]), lie._series(lie.hat(xi[3:])), atol=1e-15), th
 
 
+def test_q_block_of_the_chapter_equals_its_integral():
+    """eq-q-se3 as the page writes it, against Q = int_0^1 [t(s)]x R(s) ds by 30-point Gauss-Legendre quadrature, and the
+    page's hand entries. The quadrature is the independent answer: it uses exp_se3 and no Jacobian."""
+    def q_block(rho, th):
+        P, W, a = lie.hat(rho), lie.hat(th), np.linalg.norm(th)
+        C, D, E = (a - np.sin(a)) / a**3, (1 - a**2 / 2 - np.cos(a)) / a**4, (a - np.sin(a) - a**3 / 6) / a**5
+        return (P / 2 + C * (W @ P + P @ W) - D * (W @ W @ P + P @ W @ W)
+                - (th @ rho) * ((C + 3 * D) * W + (3 * E - D) * W @ W))
+    Q = q_block(np.array([1.0, 0, 2]), np.array([0, 0, 0.1]))
+    assert abs(Q[0, 2] - 0.016658) < 1e-6 and abs(Q[1, 2] + 0.499583) < 1e-6
+    r, (x, w) = np.random.default_rng(3), np.polynomial.legendre.leggauss(30)
+    for _ in range(50):
+        rho, th = r.normal(size=3), r.uniform(0.3, 3) * (lambda a: a / np.linalg.norm(a))(r.normal(size=3))
+        Ts = [(lie.exp_se3(s * np.r_[rho, th]), wi / 2) for s, wi in zip((x + 1) / 2, w)]
+        I = sum(wi * lie.hat(T[:3, 3]) @ T[:3, :3] for T, wi in Ts)
+        assert np.abs(q_block(rho, th) - I).max() < 1e-12 and np.abs(lie.jl_se3(np.r_[rho, th])[:3, 3:] - I).max() < 1e-12
+
+
 def test_adjoint_definition():
     for G in (lie.SO3, lie.SE3, lie.Sim3):
         X, x = G.exp(rand_tangent(G, 1.0)), rand_tangent(G, 0.3)

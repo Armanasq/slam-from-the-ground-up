@@ -549,6 +549,67 @@ from the curvature at the minimum cannot describe the spread.
 and right: the bearing-only point at 1 mrad and at 20 mrad, with the same ellipse, the axes not to the same scale; at 20 mrad
 the errors spill out along the range direction.](figures/covariance.png){#fig-covariance}
 
+### When the errors share a bias {#sec-common-bias}
+
+V1, V2 and the $\chi^2$ test drew exactly the noise the solver assumes, so they could only confirm it. Real odometry
+does not oblige. A wheel radius that is 0.1 % off, or a camera calibration with a slightly wrong focal length, pushes every step the same way.
+Suppose each step has the standard deviation $\sigma$ you gave the solver, but a fraction $f$ of its variance comes from an
+error common to the whole run. One axis and $n$ steps without a loop are enough to see what happens. The solver reports the end's variance as $n\sigma^2$. The independent parts do add up
+to $(1-f)n\sigma^2$, but the common part is multiplied by $n$ before it is squared:
+
+$$
+\operatorname{Var}(\text{end}) = \left((1-f)\,n + f\,n^2\right)\sigma^2 .
+$$ {#eq-common-bias}
+
+With $f = 0.05$ and $n = 100$ that is $595\sigma^2$ against a reported $100\sigma^2$, a standard deviation 2.4 times too small.
+Nobody would notice the bias in one step: it is $\sqrt{0.05} = 0.22$ of $\sigma$. It matters because it never averages out.
+
+In a graph the same calculation needs one line of matrix algebra. Near the truth the estimate's error is
+$-H^{-1}J^\top r$, with $r$ the whitened residuals at the truth. If their covariance is $\Sigma_r$, not the identity
+the weights claim, then
+
+$$
+P = H^{-1} J^\top \Sigma_r\, J\, H^{-1},
+$$ {#eq-cov-sandwich}
+
+which falls back to $H^{-1}$ when $\Sigma_r = I$. Statisticians call it the sandwich covariance. For the common bias, $\Sigma_r$ has an
+extra $f$ between the same components of every pair of odometry factors.
+
+Check V5 redraws the noise of the pose graph 1000 times with $f = 0.05$, every standard deviation unchanged, and solves as before.
+
+| | $f = 0$ | $f = 0.05$ | $f = 0.5$ |
+|---|---:|---:|---:|
+| coverage of the reported 95 % region, keyframe {{< var ch05.v_kf_0 >}} | {{< var ch05.w_cov_0 >}} | {{< var ch05.b5_cov_0 >}} | {{< var ch05.b50_cov_0 >}} |
+| the same from @eq-cov-sandwich | {{< var ch05.w_cov_pred_0 >}} | {{< var ch05.b5_cov_pred_0 >}} | {{< var ch05.b50_cov_pred_0 >}} |
+| mean NEES (6 if consistent), keyframe {{< var ch05.v_kf_0 >}} | {{< var ch05.w_nees_0 >}} | {{< var ch05.b5_nees_0 >}} | {{< var ch05.b50_nees_0 >}} |
+| coverage, keyframe {{< var ch05.v_kf_1 >}} | {{< var ch05.w_cov_1 >}} | {{< var ch05.b5_cov_1 >}} | {{< var ch05.b50_cov_1 >}} |
+| twice the minimum cost, mean ({{< var ch05.main_dof >}} expected) | {{< var ch05.w_chi2 >}} | {{< var ch05.b5_chi2 >}} | {{< var ch05.b50_chi2 >}} |
+| runs flagged by the cost at the 5 % level (%) | {{< var ch05.w_pow_chi2 >}} | {{< var ch05.b5_pow_chi2 >}} | {{< var ch05.b50_pow_chi2 >}} |
+| runs flagged by the sum of the residuals (%) | {{< var ch05.w_pow_bias >}} | {{< var ch05.b5_pow_bias >}} | {{< var ch05.b50_pow_bias >}} |
+
+: The pose graph when a fraction $f$ of the odometry variance is common to the run, 1000 solves per column.
+{#tbl-common-bias}
+
+The estimates themselves are still reasonable. It is the covariance that is wrong, and nothing in the solver's output says so:
+it converges as before and prints the same ellipse. @eq-cov-sandwich predicts the coverage, so the loss is not a failure of
+linearisation as in V4. The model of the noise is wrong.
+
+What should you look for in your own graph?
+
+- **Twice the minimum cost against its degrees of freedom.** It is the cheapest test and the first to run. It needs loop
+  closures: a chain without them fits its odometry exactly, the cost is zero, and the bias cannot be seen at all
+- **The sum of the fitted odometry residuals, component by component.** White errors cancel in the sum and a common bias
+  does not. Dividing by the covariance that the sum has under white noise turns it into a $\chi^2_6$ number, the last row of
+  @tbl-common-bias
+- **The odometry against a reference, if you have one.** Whiten each step's error and take the sum of $n$ of them
+  divided by $\sqrt n$. Its variance should be 1. With a common part it is $1 - f + fn$, so plot it against $n$: a line
+  that keeps climbing is a bias, whatever each step looks like alone
+
+A pass of the first two on one run is weak evidence, because the table shows how many biased runs they let through. When you do find a bias, put it into the state: one more
+unknown per component that every odometry factor shares, as the IMU chapters do. If that is not possible, inflate the
+odometry covariance until runs with a reference have the right coverage at the length you care about. An inflation tuned at one
+length is wrong at another, since @eq-common-bias grows as $n^2$ and an inflated white model only as $n$.
+
 ## GTSAM as a second opinion {#sec-gtsam}
 
 The same graph with a tight prior on keyframe 0 goes into GTSAM 4.2's `LevenbergMarquardtOptimizer` [@gtsam42], with
@@ -773,6 +834,7 @@ far outside that band.
 | V1, V2 | pose-graph covariance | 1000 Monte Carlo solves | ratios, coverage and NEES in band | pass |
 | V3 | bearing at 1 mrad | 1000 Monte Carlo solves | coverage and ratios in band | pass |
 | V4 | bearing at 20 mrad | 1000 Monte Carlo solves | outside the band | pass |
+| V5 | pose graph, 5 % of the odometry variance common to the run | @eq-cov-sandwich against 1000 solves | ratios, coverage and mean cost as predicted | pass |
 | R1 | one false loop closure | clean least-squares ATE | Cauchy and GM within 1.2×, Huber below L2 | fail |
 | R2 | robust kernels | GTSAM robust noise models | $10^{-5}$ m | fail; finding about GTSAM |
 | R2b (post hoc) | GTSAM's robust answers | slamkit started there | ends at slamkit's answer, cost not higher | pass |
@@ -806,6 +868,9 @@ is wrong; if neither agrees, check the sign of the step and the order of the tan
 6. Start Geman-McClure from dead reckoning with $c$ ten times larger, then shrink $c$ by a factor of 2 after each solve
    until it reaches the chapter's value (graduated non-convexity in its simplest form). Does it now find the clean
    answer with the false loop closure present?
+7. Add one six-dimensional bias state that every odometry factor of @tbl-common-bias shares, with prior variance
+   $f\sigma^2$, and lower the odometry variance to $(1-f)\sigma^2$. Predict the coverage before you run it. Then give the bias a
+   prior ten times too small and ten times too large: which mistake costs more?
 
 ## Where this stops
 

@@ -249,6 +249,8 @@ for key, label, Ex in [("drift", "heading drift, 0.01° per frame (S2)", E2), ("
         case["xz"][mode] = {"x": np.round(Am[::10, 0, 3], 2).tolist(), "z": np.round(Am[::10, 2, 3], 2).tolist()}
     rp = [ev.rpe(T, Ex, d) for d in deltas]
     case["rpe_t"] = [float(f"{np.sqrt((a ** 2).mean()):.4g}") for a, _ in rp]
+    # a rigid alignment cancels in P_i^-1 P_(i+d) and the scale of a Sim(3) one does not: Am still holds the last mode, sim3
+    case["rpe_t_sim3"] = [float(f"{np.sqrt((ev.rpe(T, Am, d)[0] ** 2).mean()):.4g}") for d in deltas]
     case["rpe_r_deg"] = [float(f"{np.degrees(b.mean()):.4g}") for _, b in rp]
     xp["cases"][key] = case
 R.data("rpe-ate-explorer", xp)

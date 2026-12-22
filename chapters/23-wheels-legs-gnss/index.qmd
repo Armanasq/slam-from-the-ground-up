@@ -755,6 +755,65 @@ on a noise draw no other run used. Its bound is not M1's 2 % but the edge effect
 used, $e^{-D/L}$, with $D$ the distance to the nearest end of the sequence or of the outage and $L = \sqrt{R/q}$ = 158
 frames: at least {{< var ch23.m1r_bound_min_pct >}} % here. The largest departure was {{< var ch23.m1r_dev_max_pct >}} %.
 
+## Fixes that err together {#sec-wlg-coloured}
+
+Every fix so far had its own independent error. A real receiver's error drifts: the satellites move slowly, the ionosphere changes over
+minutes, and a wall that reflects a signal at one moment reflects it a second later too. The scatter from one fix to the next is small, and the
+whole cloud sits a metre to the side. What does the graph do with that?
+
+Keep one axis and the 1 m standard deviation, and let two fixes $\Delta k$ frames apart have the correlation
+$e^{-|\Delta k|/\tau}$ with $\tau$ = 300 frames, 30 s. The graph is not told. In the continuous limit its smoother is a fixed weighted
+average of the fixes around each frame, with weights $\tfrac{a}{2}e^{-a|\Delta k|}$ and $a = \sqrt{q/R}$, one over the averaging length of
+{{< var ch23.tau_frames >}} frames. White errors average down over that window. Errors that stay the same for 300 frames do
+not. Averaging the correlation with those weights, and adding what the odometry contributes, gives the true variance next to the one the graph reports:
+
+$$
+P_{\text{true}} = \sigma_g^2\,\frac{a\,(2a + 1/\tau)}{2\,(a + 1/\tau)^2} + \frac{q}{4a},
+\qquad
+P_{\text{reported}} = \frac{\sqrt{qR}}{2} .
+$$ {#eq-coloured-smooth}
+
+Two limits check it. If $\tau$ is very long the first term is $\sigma_g^2$: the bias goes straight through and no averaging helps. If $\tau$ is
+short, the first term is $\sigma_g^2 a\tau$, proportional to $\tau$ and small.
+
+With the lab's numbers, $a = 1/158$, $1/\tau = 1/300$ and $q = 4\times10^{-4}$ m². The first term is
+$0.00633 \times 0.01599/(2 \times 0.00966^2) = 0.54$ m² and the second $0.016$ m², so
+$P_{\text{true}} = 0.56$ m² against a reported $0.032$ m². The error is $\sqrt{0.56/0.032} \approx 4.2$ times what the graph claims.
+
+Check F3 solves the chain as one banded system, `fusion.rw_smooth`, 600 times.
+
+| 3D numbers from one axis | white fixes | correlated, assumed white | correlated, $\sigma$ = {{< var ch23.f3_sig_match >}} m assumed |
+|---|---:|---:|---:|
+| RMS error (m) | {{< var ch23.f3_w_rms >}} | {{< var ch23.f3_c_rms >}} | {{< var ch23.f3_m_rms >}} |
+| predicted by @eq-rw-smooth or @eq-coloured-smooth (m) | {{< var ch23.f3_w_pred >}} | {{< var ch23.f3_c_pred >}} | {{< var ch23.f3_m_pred >}} |
+| reported by the graph (m) | {{< var ch23.f3_w_rep >}} | {{< var ch23.f3_c_rep >}} | {{< var ch23.f3_m_rep >}} |
+| true variance over reported | {{< var ch23.f3_w_nees >}} | {{< var ch23.f3_c_nees >}} | {{< var ch23.f3_m_nees >}} |
+| standard deviation of the fix residuals (m) | {{< var ch23.f3_w_res >}} | {{< var ch23.f3_c_res >}} | {{< var ch23.f3_m_res >}} |
+| correlation of neighbouring fix residuals | {{< var ch23.f3_w_lag >}} | {{< var ch23.f3_c_lag >}} | {{< var ch23.f3_m_lag >}} |
+| twice the cost over its degrees of freedom | {{< var ch23.f3_w_cost >}} | {{< var ch23.f3_c_cost >}} | {{< var ch23.f3_m_cost >}} |
+
+: The same fused chain with fixes of 1 m whose errors are independent, or correlated over 30 s. {#tbl-coloured}
+
+Look at the last row before anything else. The cost test of @sec-covariance expects 1. Here it comes out at {{< var ch23.f3_c_cost >}},
+which reads as "the noise is smaller than you assumed". A reader who trusts it lowers $\sigma_g$ and makes an overconfident graph more
+overconfident. The cost is small because the trajectory follows the slow error of the fixes, and what is left over looks tidy. A small residual
+is no evidence that the position is right.
+
+The row above it gives the fault away. Take the fix residuals in time order and correlate each with the next. For white noise the
+result is close to zero, with a standard error of $1/\sqrt n$ for $n$ fixes, about 0.05 for the 454 of KITTI 00. It is
+{{< var ch23.f3_c_lag >}} here. This takes one line of NumPy and no reference, so do it on every log.
+
+What then? The honest repair is to model the correlation: one bias state per axis that decays with $\tau$, observed by every
+fix. A cheaper one keeps the graph as it is and gives the fixes a larger $\sigma$. The smoother works at low frequencies, so match the
+noise there. Fixes $N$ frames apart with correlation time $\tau$ carry as much slow noise as white fixes of variance
+$\sigma_g^2\,2\tau/N$, which is $1 \times 600/10 = 60$ m², or {{< var ch23.f3_sig_match >}} m. The last column uses it. The reported
+variance is then right on average and the error itself falls, because the odometry is trusted over a longer stretch. Its fix residuals are still
+correlated, as they must be, since the errors did not change. The cost is now far below its degrees of freedom, so with
+an inflated $\sigma$ that test is of no use, and the coverage has to be checked against a reference.
+
+Where does $\tau$ come from? Leave the receiver standing still for an hour and compute the autocorrelation of its position, as
+@sec-imu does for the gyroscope with the Allan deviation. The value of 30 s here is an assumption, not a measurement of a receiver.
+
 ## Loose and tight coupling {#sec-wlg-tight}
 
 The fixes so far are loosely coupled: the receiver solves @eq-pseudorange for a position, and the graph sees only
@@ -831,7 +890,8 @@ python chapters/23-wheels-legs-gnss/validate.py          # all frames
 ```
 
 Checks: {{< var ch23.status >}}. Every threshold below was written in `validate.py` before the first run, except PM1
-and PM2, and M1r, written on 20 December 2026 after the owner retired M1 and before M1r's first run. The smoke run failed M1, O1 and PM1; `ledger.md` records the tests that found the cause.
+and PM2, M1r, written on 20 December 2026 after the owner retired M1 and before M1r's first run, and F3, written on
+23 December 2026 after a pilot had shown its numbers. The smoke run failed M1, O1 and PM1; `ledger.md` records the tests that found the cause.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -844,6 +904,7 @@ and PM2, and M1r, written on 20 December 2026 after the owner retired M1 and bef
 | D2 | dead reckoning, last frame, H | @eq-drift-chord | 15 % | pass |
 | F1 | fused, steady state, T | @eq-rw-smooth | 10 % | pass |
 | F2 | fused, steady state, H | @eq-lat-smooth | 15 % | pass |
+| F3 | one axis, fixes correlated over 30 s | @eq-rw-smooth, @eq-coloured-smooth | 10 % on RMS, 25 % on the matched variance | pass |
 | M1 | GTSAM marginals, T | @eq-rw-smooth | 2 % | fail, retired, replaced by M1r |
 | PM1 (post hoc) | M1 with the first orientation pinned | @eq-rw-smooth, @eq-gap-smooth | 2 % | pass (smoke: fail) |
 | PM2 (post hoc) | PM1 with a $10^{-7}$ rad rotation sigma | @eq-rw-smooth, @eq-gap-smooth | 2 % | pass |
@@ -917,10 +978,11 @@ Four errors the lab's checks would show, each with the test that names it:
 The assumption that breaks first is that a fix is the truth plus white noise. In a street with tall buildings, where
 the outages also happen, multipath makes the fix error biased and correlated over seconds (@sec-wlg-gnss). The
 smoother averages about {{< var ch23.tau_frames >}} frames of fixes, which divides white noise and leaves a bias that
-persists over that window untouched. GVINS reports such a bias in its own real-world results and attributes it to orbit
+persists over that window untouched. @sec-wlg-coloured puts a number on it for one axis and a correlation time I chose; no real
+receiver's noise is measured in this chapter. GVINS reports such a bias in its own real-world results and attributes it to orbit
 error, atmospheric modelling and multipath [@cao2022gvins, pdf p. 13]. The robust kernels of @sec-robust down-weight a
 fix that disagrees with the odometry, which helps against one bad fix but not against a slowly varying bias; that needs
-a bias state in the graph, which this course does not build. The closest source read for this chapter is GVINS, which
+a bias state in the graph, which exercise 8 asks for. The closest source read for this chapter is GVINS, which
 fuses raw pseudoranges with vision and an IMU and scores its errors against RTK on real data
 [@cao2022gvins, pdf p. 12]. This chapter solves a simpler problem, odometry and fixes with known noise, and predicts
 each error on paper before measuring it, including the one place where the prediction is wrong and why (M1).
@@ -944,3 +1006,6 @@ each error on paper before measuring it, including the one place where the predi
    end of the canyon, then run it
 7. Move the outage to a straight stretch of the same length. Using @eq-outage, predict how the real-time error at its
    end compares with the lab's, then measure it
+8. Add to `fusion.rw_smooth`'s chain a bias state $b_k$ that every fix observes, with $b_{k+N} = e^{-N/\tau}b_k$ plus noise that keeps
+   its variance at 1 m². Predict first whether its RMS error lies above or below the last column of @tbl-coloured, then
+   solve it. Is the reported variance right now, and what happens to both when your $\tau$ is three times too short?

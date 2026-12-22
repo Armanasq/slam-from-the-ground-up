@@ -63,3 +63,10 @@ All four failed in the smoke run; each cause was found by a test before anything
 - Effect on the course: none at camera rate. On the six EuRoC sequences read (MH_01, MH_03, V1_01, V2_01, V2_02, V2_03), the camera stamps against the ground
   truth give the same pairs with `max_dt` of 2.5, 10 and 20 ms under the old and the new rule; at IMU rate one pair in some
   20000 changes, at Vicon rate at most six. KITTI scores by index. No chapter's result is rerun for it.
+
+## 2026-12-22 the explorer's RPE under Sim(3)
+
+- The figure said the RPE never changes with the alignment, because it drew the RPE of the unaligned estimate under all
+  three choices. `validate.py` now also writes the RPE after the Sim(3) alignment, and the figure draws it. Half scale:
+  rounding error at every gap, where the unscaled value is half the distance driven. No check, threshold or value in
+  `results.json` changed; the checks have the same outcomes as before.

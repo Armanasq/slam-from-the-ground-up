@@ -143,3 +143,25 @@ def test_preintegration_is_second_order_against_closed_form():
         assert abs(pim.dt - 1.0) < 1e-12 and e[0] < 2 * dt ** 2 and e[1] < 20 * dt ** 2 and e[2] < 20 * dt ** 2, (dt, e)
         errs.append(e)
     assert all(a / b > 3.0 for a, b in zip(*errs)), errs
+
+
+def test_persistent_cov():
+    # body that does not turn, a = 0: a constant force error d leaves (0, d T, d T^2 / 2), a constant rate error e leaves
+    # phi = -e T (magnitude e T): the added blocks by hand
+    n, T, sr, sa = 40, 40 * DT, 1e-3, 0.07
+    p = preint.preintegrate(np.zeros((n + 1, 3)), np.zeros((n + 1, 3)), DT, np.zeros(3), np.zeros(3), noise=(SG, SA))
+    add = preint.persistent_cov(p, sr, sa) - p.cov
+    want = np.zeros((9, 9))
+    want[:3, :3] = (sr * T) ** 2 * np.eye(3)
+    want[3:, 3:] = sa ** 2 * np.kron([[T ** 2, T ** 3 / 2], [T ** 3 / 2, T ** 4 / 4]], np.eye(3))
+    assert np.allclose(add, want, rtol=1e-9, atol=1e-15)
+    # a turning body: draws of a constant error integrated with preintegrate itself
+    w, a = rng.normal(0, 0.5, (n + 1, 3)), rng.normal(0, 3, (n + 1, 3)) + [0, 0, 9.8]
+    p = preint.preintegrate(w, a, DT, np.zeros(3), np.zeros(3), noise=(SG, SA))
+    N = 4000
+    q = preint.preintegrate(w + rng.normal(0, sr, (N, 1, 3)), a + rng.normal(0, sa, (N, 1, 3)), DT, np.zeros((N, 3)), np.zeros((N, 3)))
+    e = np.concatenate([lie.log_so3(p.dR.T @ q.dR[i])[None] for i in range(N)])
+    e = np.concatenate([e, q.dv - p.dv, q.dp - p.dp], axis=1)
+    add = preint.persistent_cov(p, sr, sa) - p.cov
+    m = (e @ np.linalg.pinv(add, rcond=1e-10) * e).sum(1).mean()          # rank 6: phi and v follow from six numbers
+    assert abs(m - 6) < 5 * np.sqrt(12 / N)

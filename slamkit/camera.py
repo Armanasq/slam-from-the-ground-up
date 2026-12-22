@@ -145,17 +145,39 @@ def pixel_to_normalised(uv, K):
     return np.c_[(uv[:, 0] - K[0, 2] - K[0, 1] * y) / K[0, 0], y]
 
 
-def undistort_map(K, dist, size, model="radtan"):
-    """For every pixel of the undistorted image (same K), where to sample the raw image: float32 maps for cv2.remap.
-    This is the forward model, not undistort(): each output pixel is a known undistorted ray."""
+def rectify_map(K, dist, R, K_new, size, model="radtan"):
+    """eq-rectify-map: for every pixel of an image with matrix K_new and orientation R (R takes raw camera coordinates to
+    the new frame), where to sample the raw image. Float32 maps for cv2.remap. This is the forward model, not
+    undistort(): each output pixel is a known ray, turned back into the raw camera and projected through its lens."""
     w, h = size
     u, v = np.meshgrid(np.arange(w, dtype=float), np.arange(h, dtype=float))
-    xn = pixel_to_normalised(np.c_[u.ravel(), v.ravel()], K)
-    uv = project(np.c_[xn, np.ones(len(xn))], K, dist, model)
+    xn = pixel_to_normalised(np.c_[u.ravel(), v.ravel()], K_new)
+    uv = project(np.c_[xn, np.ones(len(xn))] @ R, K, dist, model)      # a row times R is R^T times the column
     return uv[:, 0].reshape(h, w).astype(np.float32), uv[:, 1].reshape(h, w).astype(np.float32)
 
 
+def undistort_map(K, dist, size, model="radtan"):
+    """rectify_map with no rotation and the same K: the undistorted image."""
+    return rectify_map(K, dist, np.eye(3), K, size, model)
+
+
 # ---------------------------------------------------------------- stereo
+
+def rectifying_rotations(R10, t10):
+    """Rotations that rectify a side-by-side pair, from X1 = R10 X0 + t10. Returns (R0, R1, b): R0 X0 and R1 X1 have
+    equal y and z and differ by b along x (eq-rectify-condition); b > 0 when camera 1 is on the right.
+    The free angle, a turn of both cameras about the baseline, is set as cv2.stereoRectify sets it: half of R10 to each
+    camera, then the smallest turn that puts the baseline on x."""
+    half = rotvec_to_R(R_to_rotvec(R10) / 2)
+    t = half.T @ t10                                              # both cameras now share the mean orientation
+    if abs(t[0]) <= abs(t[1]):
+        raise ValueError("the baseline is closer to the y axis than to x: not a side-by-side pair")
+    x = np.array([np.sign(t[0]), 0.0, 0.0])
+    axis, n = np.cross(t, x), np.linalg.norm(t)
+    s = np.linalg.norm(axis)
+    turn = rotvec_to_R(axis / s * np.arctan2(s, t @ x)) if s > 0 else np.eye(3)
+    return turn @ half, turn @ half.T, -x[0] * n
+
 
 def stereo_from_P(P_left, P_right):
     """Focal length f (px) and baseline b (m) of a rectified pair from 3x4 projection matrices P = K [I | t],

@@ -7,6 +7,7 @@ Time is counted in frames; q is a variance per frame, R a continuous measurement
 """
 import numpy as np
 import gtsam
+from scipy.linalg import solveh_banded
 
 ROT_KNOWN = 1e-5      # rad: sigma of roll, pitch (and yaw, when no heading noise is injected); "known", not zero
 
@@ -148,6 +149,26 @@ def smoother_gap(Pp, q, G, j):
     """Smoother variance j frames into a gap of G frames between two fixes whose forward and backward filter
     variances are Pp (eq-gap-smooth)."""
     return 1 / (1 / (Pp + j * q) + 1 / (Pp + (G - j) * q))
+
+
+def coloured_smoother(q, r, N, tau, r_model=None):
+    """One axis, the smoother of rw_fix in the continuous limit, given fixes whose errors have variance r and the
+    correlation exp(-|dk| / tau) over dk frames, while it assumes white fixes of variance r_model (default r). Returns
+    (true error variance, variance the smoother reports): eq-coloured-smooth."""
+    rm = r if r_model is None else r_model
+    a, lam = np.sqrt(q / (rm * N)), 1 / tau
+    return r * a * (2 * a + lam) / (2 * (a + lam) ** 2) + q / (4 * a), np.sqrt(q * rm * N) / 2
+
+
+def rw_smooth(z, q, r, N, K):
+    """Batch smoother of a position random walk over K frames (increment variance q) from fixes z (n_fix, ...) of assumed
+    variance r at frames 0, N, 2N, ...: the tridiagonal normal equations, solved as one banded system."""
+    diag = np.full(K, 2 / q)
+    diag[[0, -1]] = 1 / q
+    diag[::N] += 1 / r
+    rhs = np.zeros((K,) + z.shape[1:])
+    rhs[::N] = z / r
+    return solveh_banded(np.vstack([np.full(K, -1 / q), diag]), rhs)
 
 
 def lateral_steady(qc, Qa, R):

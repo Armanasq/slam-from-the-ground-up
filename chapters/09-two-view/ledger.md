@@ -2,6 +2,18 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-23 the homography is estimated and decomposed; check G1 added
+
+- Defect confirmed in part: `slamkit/camera.py` already had a normalised DLT (`homography`, used for calibration), but the chapter
+  never derived or named it, took R_H's H from OpenCV, and had no RANSAC and no decomposition. The text now derives all three;
+  `twoview.ransac_homography` and `twoview.decompose_homography` are new. Tests: known H, OpenCV's `decomposeHomographyMat` on
+  20 planes, the hand example of the page.
+- G1's criterion (P3's 0.02 bound on the same quantity) was written in the docstring before its first run.
+- Prediction for smoke and full, written before either finished: G1 passes, since P3 does on the same pair; every existing value
+  unchanged, since G1 uses its own generator and runs after P3.
+- Smoke and full run (2026-12-23): G1 0.499 against 0.499, PASS. The full run changed no existing value or verdict. 97 % of the matches are
+  inliers of H; its error on a pixel grid is 0.06 px, as OpenCV's. `exercise.py --reference`: all agree.
+
 ## 2026-12-22 the open question of full run 2 is answered: why equal singular values cost 1.5 px on stereo pairs
 
 - Question: equalising singular values 0.45 % apart moved KITTI stereo matches from 0.12 to 1.67 px.

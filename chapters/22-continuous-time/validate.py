@@ -354,6 +354,34 @@ R.check("P2 (post hoc) the Vicon-minus-ground-truth position below 5 Hz, differe
 R["p2_a_from_p"], R["p2_p_band_mm"] = f"{n3(a_from_p):.2f}", ", ".join(f"{1e3 * x:.1f}" for x in p_band)
 R["p2_white_mm"] = f"{1e3 * sig_p.mean() * np.sqrt(4.8 / 50):.2f}"
 
+# Values, not checks, added 2026-12-22 after the review found the cause of half of the L7 remainder (ledger.md): the spline
+# fitted to the ground-truth poses, whose residual below 5 Hz has neither the Vicon's error nor the clock offset in it. A constant
+# tilt of the reference's world frame adds a constant world vector d to gravity, so the residual is r = b + R_WB^T d.
+kg = (tg >= te[0] - 0.1) & (tg <= te[-1] + 0.1)
+s_gt = spline.fit(tg[kg][::2], Tg[kg][::2], 0.05)                   # every second pose, 100 Hz; 0.05 s knots pass 5 Hz
+mt = (te > s_gt.t0) & (te < s_gt.t_end)
+R_gt = spline.so3_eval(s_gt.R, s_gt.t0, s_gt.dt, te[mt])[0]
+r_gt = lp(ae[mt] - spline.predict_imu(s_gt, te[mt])[1])
+A_t = np.concatenate([np.broadcast_to(np.eye(3), R_gt.shape), np.swapaxes(R_gt, 1, 2)], 2)     # (n, 3, 6): b, then d
+
+
+def tilt_fit(m):
+    return np.linalg.lstsq(A_t[m].reshape(-1, 6), r_gt[m].ravel(), rcond=None)[0]
+
+
+all_, h1 = np.ones(len(r_gt), bool), np.arange(len(r_gt)) < len(r_gt) // 2
+rms_c = lambda m, x: n3(np.sqrt(((r_gt[m] - A_t[m] @ x - (r_gt[m] - A_t[m] @ x).mean(0)) ** 2).mean(0)))   # constant part removed
+x_t, x0 = tilt_fit(all_), np.zeros(6)
+sos1 = butter(4, 1.0, fs=FS, output="sos")
+R["rem_rms"], R["rem_rms_tilt"] = f"{rms_c(all_, x0):.3f}", f"{rms_c(all_, x_t):.3f}"
+r_1, in_ = sosfiltfilt(sos1, r_gt - r_gt.mean(0), axis=0), slice(int(3 * FS), -int(3 * FS))            # 3 s from the ends, where filtfilt rings
+R["rem_slow_pct"] = f"{100 * r_1[in_].var(0).sum() / r_gt[in_].var(0).sum():.0f}"
+R["rem_tilt_deg"] = f"{np.degrees(np.arctan2(np.hypot(*x_t[3:5]), G)):.2f}"
+R["rem_var_pct"] = f"{100 * (1 - rms_c(all_, x_t) ** 2 / rms_c(all_, x0) ** 2):.0f}"
+for t_, fit_, score in (("12", h1, ~h1), ("21", ~h1, h1)):
+    R[f"rem_x{t_}_before"], R[f"rem_x{t_}_after"] = f"{rms_c(score, x0):.3f}", f"{rms_c(score, tilt_fit(fit_)):.3f}"
+print("      ground-truth spline: " + ", ".join(f"{k} {v}" for k, v in R.values.items() if k.startswith("rem_")))
+
 # ---- why discrete poses fail: numbers from this data ----
 wn = np.linalg.norm(we - b_g, axis=1)
 w95 = np.percentile(wn, 95)

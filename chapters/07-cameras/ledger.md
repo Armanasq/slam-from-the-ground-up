@@ -101,3 +101,15 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   cv2.fisheye.undistortPoints to 1e-7 px. Normalised coordinates (z = 1) cannot represent a ray at or beyond 90 deg.
 - Change: undistort() returns NaN for those pixels, and a new unproject() returns unit rays at any angle. The test now
   checks the NaN pixels exist and that unproject round-trips every pixel to 1e-8 px. Closed.
+
+## 2026-12-22 rectification derived; checks S1 and S2 added
+
+- The chapter used rectified images and never derived the step (review 07, item 3). The text now derives it, and
+  `camera.rectifying_rotations` and `camera.rectify_map` implement it. `undistort_map` is now a call of `rectify_map` with
+  no rotation; its output on EuRoC cam0 is bit-identical to before. `vo.euroc_rectify` is untouched and still wraps OpenCV.
+- Smoke: S1 rotations and baseline 1.3e-15, maps 0 px; S2 rows equal to 1.2e-10 px. Every older check had its known
+  outcome (Z1 and Z2 fail as ruled, the rest pass).
+- Prediction for the full run, written before it: S1 and S2 as in the smoke, since neither uses the KITTI frames; every
+  value that existed before unchanged, since the new code draws from its own generator.
+- Full run (2026-12-23): S1 and S2 pass with the smoke's numbers; no existing value or verdict changed (Z1 and Z2 fail as ruled).
+  `exercise.py --reference`: all agree.

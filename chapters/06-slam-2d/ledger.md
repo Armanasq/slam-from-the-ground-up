@@ -177,3 +177,23 @@ With no ambiguity at all, 1 % of the measurements still become new landmarks, wh
 rate. X2r's control has known association and no gate, so it could not see this. The text is corrected; X2r's verdict
 (duplicates exist, the map is worse) stands, its attribution does not. Open: rerun X2r with a control that keeps the gate
 and removes the ambiguity, or with a separate, looser threshold for new landmarks.
+
+## 2026-12-23 X2r's control is confounded; a control with the gate separates the two causes (post hoc, no verdict changed)
+
+- Defect confirmed. X2r's control has the true pairings and no gate, so "known association" differs from nearest neighbour
+  in both the gate and the pairings. X2r's verdict stands as written; the text no longer reads a cause into it.
+- Post hoc run on X2r's own 50 runs (world seed 0, twins 0.7 m apart, noise seeds 63000 to 63049): the control "known + gate"
+  has the true pairings, refuses them outside the 99 % gate and then opens a new slot.
+
+| filter | duplicates | wrong pairings | landmarks outside 99 % at their best slot | final position error (m) |
+|---|---:|---:|---:|---:|
+| known, no gate (X2r's control) | 0 | 0 | 0.000 (mean 0.009) | 0.120 (mean 0.139) |
+| known + gate 99 % | 14 | 0 | 0.000 (mean 0.011) | 0.144 (mean 0.160) |
+| nearest neighbour, 99 % | 16.5 | 20 | 0.108 (mean 0.283) | 0.189 (mean 0.300) |
+| nearest neighbour, 99.99 % | 3 | 44 | 0.433 (mean 0.407) | 0.306 (mean 0.571) |
+
+  Medians over the 50 runs. Nearest neighbour against known + gate: more landmarks outside in 30 runs, fewer in 2, equal in 18
+  (one-sided sign test 1e-7); position error larger in 31, smaller in 15, equal in 4.
+- Reading: the gate alone makes 14 of the 16.5 duplicates and none of the misplaced landmarks. A looser gate removes duplicates and
+  lets through twice the wrong pairings, and the map gets worse. The seeds had been used, so this is not a check:
+  `docs/plan/proposals/06-X2r2.md` proposes one on fresh seeds.

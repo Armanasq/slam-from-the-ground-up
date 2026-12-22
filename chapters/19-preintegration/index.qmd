@@ -320,7 +320,7 @@ $a_k$ becomes $a_k - \delta b_a$. Multiplying out, dropping the product of two s
 $$
 \frac{\partial\Delta\bar v_{ij}}{\partial b_a} = -\sum_k\Delta\bar R_{ik}\Delta t,\qquad
 \frac{\partial\Delta\bar v_{ij}}{\partial b_g} = -\sum_k\Delta\bar R_{ik}\,a_k^\wedge\,\frac{\partial\Delta\bar R_{ik}}{\partial b_g}\Delta t,
-$$
+$$ {#eq-bias-jac}
 
 and position collects the velocity Jacobians once more, $\partial\Delta\bar p_{ij}/\partial b =
 \sum_k\big[\partial\Delta\bar v_{ik}/\partial b\,\Delta t + \tfrac12\,\partial(\Delta\bar R_{ik}a_k)/\partial b\,
@@ -636,7 +636,78 @@ residual is the reference: a tilt of {{< var ch01.diag_median_deg >}}° between 
 which @sec-imu could not assign to either side (@sec-imu-bias). In a VIO back end the attitude is estimated, and
 the optimiser will tilt it to explain gravity, so it will not see this residual in full. What it will see is the same
 structure: errors that grow with $T$ and are correlated from one interval to the next, which a white-noise covariance
-does not describe. The back end has to decide how much to trust the factor with that in mind.
+does not describe.
+
+### A covariance that fits the residual {#sec-preint-persistent}
+
+The usual first remedy is a factor $c$ on $\Sigma$, chosen so that the mean NEES comes out at 9. Look at how the two sides
+grow before doing that. A specific-force error $\delta$ that holds still for the whole interval leaves $\delta\,T$ in
+$r_{\Delta v}$, so its variance grows as $T^2$. White noise gives $\Sigma_{vv}$ a variance that grows as $T$. The $c$ that is
+needed therefore grows with $T$, and one number cannot be right at two keyframe rates.
+
+The data say which kind of error this is. Divide the RMS of $r_{\Delta v}$ per axis by $T$:
+{{< var ch19.pc_acc_1 >}} m/s² at 0.1 s, {{< var ch19.pc_acc_3 >}} at 0.3 s and {{< var ch19.pc_acc_5 >}} at 0.5 s. White
+noise would make this fall by $\sqrt5$ from the first to the last. It hardly moves, so the error is constant within an interval.
+From one start to the next, 1 s later, its correlation is still {{< var ch19.pc_ac1 >}}.
+
+A constant error enters the increments exactly as a bias does, and the bias Jacobians of @eq-bias-jac already describe that. Let
+$J_b$ be the $9 \times 6$ matrix that stacks $\partial(\Delta R, \Delta v, \Delta p)/\partial(b_g, b_a)$, let the unknown rate
+error have standard deviation $\sigma_\beta$ per axis and the unknown specific-force error $\sigma_\delta$. Then
+
+$$
+\Sigma' = \Sigma + J_b\begin{bmatrix}\sigma_\beta^2 I & 0\\ 0 & \sigma_\delta^2 I\end{bmatrix}J_b^\top .
+$$ {#eq-persistent-cov}
+
+For a body that does not turn, the added velocity and position part is $\sigma_\delta^2$ times
+$\begin{bmatrix}T^2 & T^3/2\\ T^3/2 & T^4/4\end{bmatrix}$ on each axis. With $\sigma_\delta = 0.07$ m/s² and $T = 0.5$ s that is
+35 mm/s of velocity and 8.75 mm of position, fully correlated. The white part of @tbl-residual is a few mm/s.
+
+```{.python filename="slamkit/preint.py"}
+    J = np.concatenate([np.concatenate([pim.dR_dbg, np.zeros_like(pim.dR_dbg)], -1),
+                        np.concatenate([pim.dv_dbg, pim.dv_dba], -1),
+                        np.concatenate([pim.dp_dbg, pim.dp_dba], -1)], -2)
+    return pim.cov + (J * np.repeat([s_rate ** 2, s_acc ** 2], 3)) @ np.swapaxes(J, -1, -2)
+```
+
+The procedure has four steps
+
+1. Compute the residuals of @eq-residual on a part of the data that has a reference
+2. Read the two sizes at the longest interval: $\sigma_\beta$ is the RMS of $r_{\Delta R}$ per axis divided by $T$, and
+   $\sigma_\delta$ the RMS of $r_{\Delta v}$ per axis divided by $T$. Here the first half of the flight at 0.5 s gives
+   {{< var ch19.pc_rate_mrads >}} mrad/s and {{< var ch19.pc_acc >}} m/s²
+3. Score $\Sigma'$ on data that did not set the sizes: the second half of the flight, and the other interval lengths
+4. Score the blocks and then the full nine components. They answer different questions
+
+Step 4 is where this data set has a surprise. Each $3 \times 3$ block passes: its mean NEES, which should be 3, is at most
+{{< var ch19.pc_blk_5 >}} at 0.5 s. All nine together give {{< var ch19.pc_two_5 >}} instead of 9. The reason is in the matrix above. If
+the only errors are white noise and a constant $\delta$, then $r_{\Delta p}$ has to equal $\tfrac12 T\,r_{\Delta v}$ up to a
+fraction of a millimetre, and $\Sigma'$ claims to know that combination very well. The reference does not respect it, because its
+velocities have errors of their own. An error $\nu$ shared by $v_i$ and $v_j$ cancels in $r_{\Delta v}$ and leaves
+$-R_i^\top\nu\,T$ in $r_{\Delta p}$. The RMS of $r_{\Delta p} - \tfrac12 T\,r_{\Delta v}$ divided by $T$ gives its size,
+$\sigma_\nu$ = {{< var ch19.pc_ref_mms >}} mm/s, and $\sigma_\nu^2T^2 I$ is added to the position block.
+
+| mean NEES on the second half, should be 9 | 0.1 s | 0.2 s | 0.3 s | 0.4 s | 0.5 s |
+|---|---:|---:|---:|---:|---:|
+| $c$ that $\Sigma$ would need | {{< var ch19.pc_c_1 >}} | {{< var ch19.pc_c_2 >}} | {{< var ch19.pc_c_3 >}} | {{< var ch19.pc_c_4 >}} | {{< var ch19.pc_c_5 >}} |
+| $c\,\Sigma$ with the first half's $c$ = {{< var ch19.pc_c5 >}} at 0.5 s | {{< var ch19.pc_one_1 >}} | {{< var ch19.pc_one_2 >}} | {{< var ch19.pc_one_3 >}} | {{< var ch19.pc_one_4 >}} | {{< var ch19.pc_one_5 >}} |
+| $\Sigma'$, constant rate and force error | {{< var ch19.pc_two_1 >}} | {{< var ch19.pc_two_2 >}} | {{< var ch19.pc_two_3 >}} | {{< var ch19.pc_two_4 >}} | {{< var ch19.pc_two_5 >}} |
+| $\Sigma'$ and the reference's velocity error | {{< var ch19.pc_three_1 >}} | {{< var ch19.pc_three_2 >}} | {{< var ch19.pc_three_3 >}} | {{< var ch19.pc_three_4 >}} | {{< var ch19.pc_three_5 >}} |
+
+: Four covariances for the residual of @tbl-residual, {{< var ch19.pc_n >}} intervals per length. The first row is mean NEES
+divided by 9; the sizes in the other rows were fitted on the first half of the flight at 0.5 s. {#tbl-persistent}
+
+The needed $c$ goes from {{< var ch19.pc_c_1 >}} to {{< var ch19.pc_c_5 >}}, as the growth argument says. The last row uses three
+numbers fitted at 0.5 s and stays between {{< var ch19.pc_three_1 >}} and {{< var ch19.pc_three_5 >}} at all five lengths. It is below 9 because the
+second half of this flight has smaller errors than the first, so the covariance is somewhat cautious there. These values were
+computed after the residuals had been seen, and $\sigma_\nu$ was added after the full NEES came out wrong, so they show how the
+procedure works on this flight and are not a test of it. Another flight would be one.
+
+What to carry into a back end follows from where each error lives. The reference's velocity error does not go in, since a back
+end estimates the velocity. The rate and force errors do. If the graph has bias states, leave $\Sigma$ white and let the bias
+take them: a bias with prior variance $\sigma_\beta^2$ and $\sigma_\delta^2$, eliminated from a single factor, gives exactly
+@eq-persistent-cov, and it also carries the correlation from one interval to the next. If there are no bias states, use
+$\Sigma'$ in each factor, and remember that the graph still treats neighbouring factors as independent, so its covariance over many
+intervals remains too small. Doing both counts the same error twice.
 
 ### The same factor in other systems {#sec-preint-systems}
 
@@ -794,7 +865,8 @@ all intervals, and the same interpolation in both.
 
 The assumption that breaks first is the noise model, not the algebra. On EuRoC's own ground truth the residual's
 median NEES is {{< var ch19.r_nees_5 >}} at 0.5 s (@tbl-residual), because the errors that dominate are a tilt and
-bias that persist from one interval to the next, and @eq-cov-rec describes only white noise. Holding the bias
+bias that persist from one interval to the next, and @eq-cov-rec describes only white noise. @sec-preint-persistent gives a
+covariance for one factor; the correlation between factors is left to the bias states. Holding the bias
 constant over the interval is the next to go: the random walk of @eq-bias-factor and the combined measurement of
 check G3 let it drift, but the first-order correction still limits how far it may move (@tbl-crossing). Estimating
 the attitude and the biases with a camera is the work of @sec-visual-inertial, and @sec-continuous-time
@@ -814,7 +886,8 @@ checks every quantity against GTSAM after converting its conventions.
    then test it with constant samples
 4. Implement Barfoot's exact per-sample integration [@barfoot2026state, pdf p. 443, eqs. 9.213 and 9.214] and predict
    its gap to @eq-preint on V2_01 at 0.5 s before measuring it
-5. Weight the ground-truth residual of @tbl-residual by a covariance inflated by a factor $c$. Which $c$ brings the
-   median NEES to 9, and does one $c$ work for every interval length?
+5. From the three sizes in @sec-preint-persistent, predict by hand the RMS of $r_{\Delta v}$ and $r_{\Delta p}$ at $T = 1$ s and
+   the $c$ that $\Sigma$ would need there. Then measure all three. Which of them is furthest off, and does that say the
+   error stopped being constant?
 6. Write the Jacobian of $r_{\Delta v}$ with respect to $\delta\phi_i$ and check it with `numdiff` under the mixed
    retraction of @sec-preint-factor, and then under a pure right retraction. Which one passes?

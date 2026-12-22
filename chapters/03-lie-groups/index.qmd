@@ -18,6 +18,7 @@ fails because I let its grid of angles reach below the threshold it tests (@sec-
 ## After this chapter you can
 
 - write exp, log and the Jacobians of SO(3), SE(3) and Sim(3), including the cases near zero and near $\pi$
+- derive those Jacobians, the coupling block of SE(3) among them, and derive the Jacobian of an expression no book lists
 - say which side a perturbation is on and in which order a pose tangent is written, and convert between libraries
   that disagree
 - test any Jacobian with central differences, using the retraction your estimator uses
@@ -47,15 +48,61 @@ three-dimensional surface, so to first order their $9\times9$ covariance has ran
 
 ## Exp and log
 
+### Where the exponential comes from {#sec-why-exp}
+
+Three numbers should describe a rotation near the current one. Ask first what the velocity of a rotation looks like. A
+rotation matrix that changes with time satisfies $R^\top R = I$ at every instant. Differentiate:
+
+$$
+\dot R^\top R + R^\top \dot R = 0 .
+$$
+
+So $R^\top\dot R$ is minus its own transpose, a skew-symmetric matrix, and a $3 \times 3$ skew-symmetric matrix has exactly
+three free entries. Call it $[\omega]_\times$, the matrix for which $[\omega]_\times v = \omega \times v$. Then
+
+$$
+\dot R = R\,[\omega]_\times .
+$$ {#eq-rdot}
+
+Nine entries of $\dot R$, and only three numbers in them. For $R_{WB}$ they are the angular velocity written in the body
+frame, which is what a gyroscope bolted to the body reports. That is why $\omega$ sits on the right of $R$ and why this
+course perturbs on the right.
+
+Now hold $\omega$ constant for one unit of time. @eq-rdot is a linear differential equation with a constant coefficient, and
+like its scalar cousin it is solved by an exponential, here of a matrix:
+
+$$
+R(1) = R(0)\,\operatorname{Exp}(\omega), \qquad \operatorname{Exp}(\omega) = \sum_{n \ge 0} \frac{K^n}{n!}, \quad K = [\omega]_\times .
+$$
+
+The exponential of a rotation vector is the rotation you reach by turning at that rate for one second. It needs no
+constraint to keep it orthonormal, because every point on the way satisfied $R^\top R = I$.
+
 ### The SO(3) exp
 
-For a rotation vector $\omega = \theta a$ with $K = [\omega]_\times$,
+The infinite sum has a closed form, because the powers of $K$ repeat. Writing out the double cross product gives
+$K^2 = \omega\omega^\top - \theta^2 I$ with $\theta = \lVert\omega\rVert$. Multiply once more by $K$ and use
+$K\omega = \omega\times\omega = 0$:
+
+$$
+K^3 = -\theta^2 K .
+$$ {#eq-k-cubed}
+
+Every odd power is therefore a multiple of $K$ and every even power from the second on a multiple of $K^2$. Collect them:
+
+$$
+\operatorname{Exp}(\omega) = I + \Big(1 - \frac{\theta^2}{3!} + \frac{\theta^4}{5!} - \dots\Big) K
++ \Big(\frac{1}{2!} - \frac{\theta^2}{4!} + \frac{\theta^4}{6!} - \dots\Big) K^2 .
+$$
+
+The brackets are the series of $\sin\theta/\theta$ and $(1 - \cos\theta)/\theta^2$, so
 
 $$
 \operatorname{Exp}(\omega) = I + \frac{\sin\theta}{\theta} K + \frac{1-\cos\theta}{\theta^2} K^2,
 $$ {#eq-exp-so3}
 
-which is @eq-rodrigues of @sec-frames [@sola2018micro, p. 15, eq. 134]. Both coefficients are $0/0$ at $\theta = 0$,
+which is @eq-rodrigues of @sec-frames [@sola2018micro, p. 15, eq. 134]. The same folding produces every coefficient in this
+chapter: write a power series in $K$, reduce it with @eq-k-cubed, and name the two sums that are left. Both coefficients are $0/0$ at $\theta = 0$,
 so `slamkit.lie` replaces every such coefficient by its Taylor series to $\theta^8$ when $|\theta| < 0.2$ rad
 (@sec-threshold explains the number):
 
@@ -176,8 +223,11 @@ $$
 $$ {#eq-exp-se3}
 
 where $J_l$ is the left Jacobian of SO(3) (@eq-jacobians-so3) [@sola2018micro, pp. 16–17, eqs. 172–174;
-@barfoot2026state, pdf p. 308, eqs. 8.33–8.35]. Note that $\rho$ is not the translation; it becomes the translation
-after $J_l(\theta)$ bends it along the rotation. A similarity adds a scale $s = e^\sigma$ and a seventh coordinate,
+@barfoot2026state, pdf p. 308, eqs. 8.33–8.35]. The reason is
+the series again. The matrix of $\tau$ is $\begin{bmatrix} K & \rho \\ 0 & 0\end{bmatrix}$ with $K = [\theta]_\times$, its $n$-th power is
+$\begin{bmatrix} K^n & K^{n-1}\rho \\ 0 & 0\end{bmatrix}$, and the translation therefore sums to $\sum_{n\ge1} K^{n-1}\rho/n!$, which
+@sec-jac-derive identifies as $J_l(\theta)\rho$. Note that $\rho$ is not the translation. It is a constant velocity in the
+body frame. A body that turns while it moves at constant body velocity follows an arc, and $J_l(\theta)\rho$ is the chord. A similarity adds a scale $s = e^\sigma$ and a seventh coordinate,
 $\tau = (\rho, \theta, \sigma)$ [@gao2021slam, pdf p. 93, eqs. 3.49–3.52]:
 
 $$
@@ -250,7 +300,10 @@ def numdiff(f, X, plus, minus, dim, h=1e-6):
 A perturbation on one side of an element can be moved to the other. From $\mathcal{X}\operatorname{Exp}(\tau) =
 \operatorname{Exp}(\operatorname{Ad}_{\mathcal{X}}\tau)\,\mathcal{X}$, the adjoint maps a local tangent to a global
 one [@sola2018micro, p. 7, eqs. 30 and 32]. For SO(3) it is $R$ itself
-[@sola2018micro, p. 15, eq. 139]. For SE(3) in the course's order, and for Sim(3),
+[@sola2018micro, p. 15, eq. 139]: turning two vectors turns their cross product, so $R\,[\theta]_\times R^\top = [R\theta]_\times$,
+and the same holds for every power in the series, hence $R\operatorname{Exp}(\theta)R^\top = \operatorname{Exp}(R\theta)$. For SE(3),
+multiply out $T\,\tau^\wedge\,T^{-1}$: the rotation block is $R[\theta]_\times R^\top = [R\theta]_\times$ and the translation is
+$R\rho - [R\theta]_\times t = R\rho + [t]_\times R\theta$. For SE(3) in the course's order, and for Sim(3),
 
 $$
 \operatorname{Ad}_T = \begin{bmatrix} R & [t]_\times R \\ 0 & R \end{bmatrix},
@@ -269,9 +322,58 @@ this line.
 
 ## The Jacobians
 
-Every Jacobian in `slamkit.lie` is one of a short list. The right and left Jacobians of Exp relate a change of the
+Every Jacobian in `slamkit.lie` is one of a short list, and all of them come from two moves. The first is to perturb the
+input on the right, push the perturbation to the right end of the expression with the adjoint, and read off what
+multiplies it. The second handles a perturbation inside Exp, and it needs an integral.
+
+### Moving the perturbation to the end {#sec-jac-pattern}
+
+Take a rotated point, $f(R) = Rp$. Perturb: $R\operatorname{Exp}(\delta)p$. For small $\delta$, $\operatorname{Exp}(\delta) = I +
+[\delta]_\times$ to first order, so
+
+$$
+R\operatorname{Exp}(\delta)\,p - Rp = R\,[\delta]_\times p = -R\,[p]_\times \delta ,
+$$
+
+where the last step is $\delta \times p = -p \times \delta$. The Jacobian is $-R[p]_\times$. Every reprojection and point-to-point
+factor of this course starts with that line. For a pose acting on a point, $T\operatorname{Exp}(\rho, \theta)\,p$ adds the
+translation $R\rho$, giving $[\,R\;\; -R[p]_\times\,]$.
+
+For a product, perturb the first factor and move the perturbation across the second:
+$\mathcal{X}\operatorname{Exp}(\tau)\,\mathcal{Y} = \mathcal{X}\mathcal{Y}\operatorname{Exp}(\operatorname{Ad}_{\mathcal{Y}^{-1}}\tau)$. What multiplies $\tau$ is
+the Jacobian. For an inverse, $(\mathcal{X}\operatorname{Exp}(\tau))^{-1} = \operatorname{Exp}(-\tau)\,\mathcal{X}^{-1} =
+\mathcal{X}^{-1}\operatorname{Exp}(-\operatorname{Ad}_{\mathcal{X}}\tau)$. The table at the end of this section lists the results.
+
+### A perturbation inside Exp {#sec-jac-derive}
+
+The right and left Jacobians of Exp relate a change of the
 tangent argument to a change of the element, $\operatorname{Exp}(\tau + \delta) \approx \operatorname{Exp}(\tau)
-\operatorname{Exp}(J_r(\tau)\delta)$ [@sola2018micro, p. 10, eq. 68]. For SO(3), with $K = [\omega]_\times$,
+\operatorname{Exp}(J_r(\tau)\delta)$ [@sola2018micro, p. 10, eq. 68]. If rotations commuted, $J_r$ would be the identity. They do
+not, so think of $\operatorname{Exp}(\omega)$ as a turn that lasts one second and of $\delta$ as a small extra rate that is present all
+the time. The extra turn made at time $s$ is made in the body frame of time $s$, and the body keeps turning afterwards. Seen
+from the final body frame, it is rotated by $\operatorname{Exp}(-(1-s)\omega)$, the inverse of the turn still to come. Add up the
+contributions:
+
+$$
+J_r(\omega) = \int_0^1 \operatorname{Exp}(-(1 - s)\,\omega)\,ds = \int_0^1 \operatorname{Exp}(-s\,\omega)\,ds .
+$$ {#eq-jr-integral}
+
+The formal version is three lines. Let $Y(s) = \operatorname{Exp}(-s\omega)\operatorname{Exp}(s(\omega + \delta))$, so that $Y(0) = I$ and
+$Y(1) = \operatorname{Exp}(\omega)^{-1}\operatorname{Exp}(\omega + \delta)$ is what we want. Its derivative is
+$Y' = \operatorname{Exp}(-s\omega)\,[\delta]_\times \operatorname{Exp}(s(\omega+\delta)) = [\operatorname{Exp}(-s\omega)\delta]_\times\,Y$. To first order in
+$\delta$ replace $Y$ on the right by $I$ and integrate from 0 to 1.
+
+Insert @eq-exp-so3 with angle $-s\theta$ and integrate its two coefficients:
+
+$$
+\int_0^1 \frac{\sin s\theta}{\theta}\,ds = \frac{1 - \cos\theta}{\theta^2}, \qquad
+\int_0^1 \frac{1 - \cos s\theta}{\theta^2}\,ds = \frac{\theta - \sin\theta}{\theta^3} .
+$$
+
+The left Jacobian has $+s$ in place of $-s$, which flips the sign of $K$. Integrating the series of the exponential term by
+term instead gives $J_l = \sum_{n\ge0} K^n/(n+1)!$, the sum that appeared in @eq-exp-se3. The inverse must again be of the form $I + aK + fK^2$;
+multiplying it by $J_r$, reducing with @eq-k-cubed and asking for the identity gives two linear equations, solved by $a =
+\tfrac12$ and the $f$ below. For SO(3), with $K = [\omega]_\times$,
 
 $$
 \begin{aligned}
@@ -285,19 +387,106 @@ $J_r^{-1}$ contains $1 + \cos\theta$, which cancels near $\pi$: a unit test of t
 the round trip off by $8\times10^{-10}$. `slamkit` evaluates it as $1/\theta^2 - 1/(2\theta\tan(\theta/2))$, the same
 number without the cancellation.
 
-For SE(3) the left Jacobian has a $3\times3$ block $Q(\rho, \theta)$ coupling rotation into translation,
+### The coupling block of SE(3) {#sec-q-block}
+
+The integral argument used nothing special to rotations. For any group of this chapter, $J_l(\tau) = \int_0^1
+\operatorname{Ad}_{\operatorname{Exp}(s\tau)}\,ds$, with $-s$ for $J_r$; for SO(3) the adjoint is the rotation itself, which is
+@eq-jr-integral. For SE(3) the adjoint has $R(s) = \operatorname{Exp}(s\theta)$ on its diagonal and $[t(s)]_\times R(s)$ in the corner, with
+$t(s)$ the translation of $\operatorname{Exp}(s\tau)$. So the left Jacobian repeats SO(3)'s on the diagonal and has a $3\times3$ block
+$Q(\rho, \theta)$ coupling rotation into translation,
 
 $$
 J_l(\rho, \theta) = \begin{bmatrix} J_l(\theta) & Q(\rho, \theta) \\ 0 & J_l(\theta)\end{bmatrix},
 \qquad J_r(\tau) = J_l(-\tau),
 $$ {#eq-jl-se3}
 
-with $Q$ a sum of products of $[\rho]_\times$ and $[\theta]_\times$ whose coefficients go up to $1/\theta^5$
-[@sola2018micro, p. 17, eqs. 179–180]. For Sim(3), `slamkit` uses the defining series
+with $Q = \int_0^1 [t(s)]_\times R(s)\,ds$. Through it a small change of the turn rate changes the translation as well as
+the rotation: turn a little faster and the arc ends somewhere else.
+
+To get a formula, use the series. Integrating $\operatorname{Ad}_{\operatorname{Exp}(s\tau)} = \sum_n s^n \operatorname{ad}_\tau^n/n!$ gives
+$J_l = \sum_n \operatorname{ad}_\tau^n/(n+1)!$, where $\operatorname{ad}_\tau = \begin{bmatrix} W & P \\ 0 & W \end{bmatrix}$, $W = [\theta]_\times$ and
+$P = [\rho]_\times$. The corner of the $n$-th power of that matrix collects every product with one $P$ and $n - 1$ factors $W$, so
+
+$$
+Q = \sum_{i,j \ge 0} \frac{W^i\,P\,W^j}{(i + j + 2)!} .
+$$ {#eq-q-series}
+
+Two identities reduce it. The first is @eq-k-cubed for $W$. The second is $WPW = -(\theta^\top\rho)\,W$, which you can check by
+applying both sides to a vector $v$: $\theta \times (\rho \times (\theta \times v)) = \theta\times\big(\theta\,(\rho^\top v) -
+v\,(\rho^\top\theta)\big) = -(\rho^\top\theta)\,\theta\times v$. So as soon as $W$ stands on both sides of $P$, the matrix $P$
+disappears and only the number $\theta^\top\rho$ is left. Sort the terms into $P$ alone, $W$ on one side only, and $W$ on both
+sides, and sum each group with
+
+$$
+C = \frac{\theta - \sin\theta}{\theta^3}, \qquad D = \frac{1 - \theta^2/2 - \cos\theta}{\theta^4}, \qquad
+E = \frac{\theta - \sin\theta - \theta^3/6}{\theta^5} .
+$$
+
+In the third group the power $W^{q}$, $q \ge 1$, appears $q$ times with the factor $-(\theta^\top\rho)/(q+3)!$, and
+
+$$
+\frac{q}{(q+3)!} = \frac{1}{(q+2)!} - \frac{3}{(q+3)!}
+$$
+
+brings it back to the same three sums. The result is
+
+$$
+Q = \tfrac12 P + C\,(WP + PW) - D\,(W^2P + PW^2) - (\theta^\top\rho)\big[(C + 3D)\,W + (3E - D)\,W^2\big] .
+$$ {#eq-q-se3}
+
+Solà et al. and Barfoot print the same block with $WPW$ and $WPW^2 + W^2PW$ left standing
+[@sola2018micro, p. 17, eq. 180; @barfoot2026state, pdf p. 320], and `lie.jl_se3` follows their form. Use whichever you
+find easier to type without an error.
+
+A case small enough to check on paper: $\theta = (0, 0, 0.1)$ and $\rho = (1, 0, 2)$, a slow turn about $z$ while moving along
+$x$ and climbing. Then $\theta^\top\rho = 0.2$, $C = 0.166583$, $D = -0.041653$, and
+
+$$
+P = \begin{bmatrix} 0 & -2 & 0 \\ 2 & 0 & -1 \\ 0 & 1 & 0\end{bmatrix}, \quad
+WP + PW = \begin{bmatrix} -0.4 & 0 & 0.1 \\ 0 & -0.4 & 0 \\ 0.1 & 0 & 0\end{bmatrix}, \quad
+W^2P + PW^2 = \begin{bmatrix} 0 & 0.04 & 0 \\ -0.04 & 0 & 0.01 \\ 0 & -0.01 & 0\end{bmatrix} .
+$$
+
+$W$ and $W^2$ have no third column, so the last bracket of @eq-q-se3 does not reach it. The entry in row 1, column 3 is
+$0.1\,C = 0.016658$, and the one in row 2, column 3 is $-\tfrac12 - 0.01\,D = -0.499583$. In code:
+
+```python
+import numpy as np
+from slamkit import lie
+
+def q_block(rho, th):                                      # eq-q-se3
+    P, W, a = lie.hat(rho), lie.hat(th), np.linalg.norm(th)
+    C = (a - np.sin(a)) / a**3
+    D = (1 - a**2 / 2 - np.cos(a)) / a**4
+    E = (a - np.sin(a) - a**3 / 6) / a**5
+    return (P / 2 + C * (W @ P + P @ W) - D * (W @ W @ P + P @ W @ W)
+            - (th @ rho) * ((C + 3 * D) * W + (3 * E - D) * W @ W))
+
+rho, th = np.array([1.0, 0, 2.0]), np.array([0, 0, 0.1])
+Q = q_block(rho, th)
+print(Q.round(6))
+print(np.abs(Q - lie.jl_se3(np.r_[rho, th])[:3, 3:]).max())
+```
+
+```
+[[-0.0666   -0.997501  0.016658]
+ [ 0.997501 -0.0666   -0.499583]
+ [ 0.016658  0.499583  0.      ]]
+1.1657341758564144e-14
+```
+
+The disagreement with `slamkit` is $10^{-14}$, a hundred times more than rounding should leave. It comes from the closed
+forms of $C$, $D$ and $E$, which cancel at small angles. The function above is correct algebra and must not be used below
+about 0.2 rad; at $\theta = 0$ it returns NaN. @sec-threshold explains why the switch to a series has to be so early.
+`tests/test_lie.py` compares @eq-q-se3 with the integral evaluated by quadrature at random tangents.
+
+For Sim(3), `slamkit` uses the defining series
 $J_l(\tau) = \sum_{n\ge0}\operatorname{ad}_\tau^n/(n+1)!$ [@barfoot2026state, pdf p. 319, eq. 8.90b] with the
 $7\times7$ $\operatorname{ad}$ of sim(3).
 
-The Jacobians of the group operations follow from the adjoint [@sola2018micro, pp. 10 and 17, eqs. 62–66
+### The list {#sec-jac-table}
+
+The Jacobians of the group operations follow from the adjoint, as in @sec-jac-pattern [@sola2018micro, pp. 10 and 17, eqs. 62–66
 and 182]:
 
 | function | Jacobian (right perturbation) |
@@ -690,5 +879,9 @@ functions reproduce the book's numbers. `--reference` runs the book's functions 
    `results.json`
 5. Change the noise so that it enters on the left, $T_{k+1} = T_k \operatorname{Exp}(n_k) \Delta T_k$. Which line of
    @eq-cov-prop changes, and does the coverage?
-6. GTSAM's log is off near $\pi$. Design a check that would have caught it with GTSAM as the only reference, without
+6. Derive the right Jacobians of the odometry residual $r = \operatorname{Log}(Z^{-1}T_1^{-1}T_2)$ with respect to $T_1$ and
+   $T_2$, using @sec-jac-pattern twice and $J_r^{-1}(r)$ once. Test both with `numdiff` at residuals of 0.01, 0.5 and 2 rad.
+   Then leave $J_r^{-1}$ out and predict how the error grows with $\lVert r\rVert$ before you measure it. This is the factor of
+   @sec-graph-factor-graphs
+7. GTSAM's log is off near $\pi$. Design a check that would have caught it with GTSAM as the only reference, without
    a third implementation
