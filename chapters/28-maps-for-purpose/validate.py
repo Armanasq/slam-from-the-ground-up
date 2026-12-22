@@ -24,6 +24,17 @@ Criteria, written before the first run (2026-12-17):
      procedure agrees with the offset predicted from the pose errors at the two passes, E_a E_b^-1 with E = T_est T_gt^-1,
      within 0.15 m + 25 % of the prediction
   N1 no NaN in any map or trajectory
+Registered 2026-12-23, before its first run (proposal docs/plan/proposals/28-H1r.md, approved in review):
+  H1r held-out agreement per class, beside H1, which a map without an obstacle passes. Data: KITTI 00, frames 0 to 1119, 1180
+      to 2299 and 3420 to 4539, on which no map of this chapter was built; every 5th scan, every 5th of those held out (44 per
+      stretch), v = 0.2 m, ground-truth poses. Per held-out scan, among the voxels the map knows: the share of hit voxels, ground and moving
+      objects left out by their SemanticKITTI label, that read occupied; the share of crossed voxels that read free; and the
+      sum of the two minus the same sum with the scan moved 0.2 m to its left. Averages over scans; 95 % percentile
+      intervals from 10,000 resamples (seed 28) of blocks of 3 neighbouring held-out scans, no block across two stretches. Pass: lower
+      end above 50 % for the hit class, above 50 % for the crossed class, and above 0 for the difference. A map that
+      answers occupied with probability p without looking scores p and 1 - p, so not above 50 % in both, and 0 on the third.
+      Expected: 70 to 78 %, 95 %, 13 points. Ground hits are reported, not tested. The smoke run does the same on the lab's own
+      stretch, where the answer is known (h1r.KNOWN); it is not evidence
 Run: python chapters/28-maps-for-purpose/validate.py [--smoke]
 """
 import os
@@ -38,6 +49,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, GRID, SMOKE, Results, plt
+import h1r
 from slamkit import datasets, maps, pose
 from slamkit import eval as ev
 
@@ -227,6 +239,25 @@ print(f"H1 per class: hit {R.values['h1_hit_pct']} %, crossed {R.values['h1_cros
       f"a map with no obstacle scores {R.values['h1_allfree_pct']} %")
 if not SMOKE:
     R.add_diagnostic("h1_cause")
+
+# H1r: the same agreement per class on stretches this chapter had not used, and with the held-out scans moved one voxel
+hr, hr_each, hr_n = h1r.run(POOL, h1r.OLD if SMOKE else h1r.NEW)
+for k, x in hr.items():
+    print(f"H1r {k:<14} {x[0]:6.2f}  95 % [{x[1]:.2f}, {x[2]:.2f}]  SE {x[3]:.2f}   per stretch {[round(e[k], 2) for e in hr_each]}")
+    t = "h1r_" + k.replace(" ", "_")
+    R[t], R[t + "_lo"], R[t + "_hi"] = (f"{y:.1f}" for y in x[:3])
+    for i, e in enumerate(hr_each):
+        R[f"{t}_s{i + 1}"] = f"{e[k]:.1f}"
+R["h1r_scans"], R["h1r_blocks"], R["h1r_n_hit"], R["h1r_n_crossed"] = hr_n["scans"], hr_n["blocks"], hr_n["n_hit"], hr_n["n_crossed"]
+if SMOKE:
+    got = {k: hr_n.get(k) or round(hr[k][0], 1) for k in h1r.KNOWN}
+    R.check("H1r-smoke known answer on the old stretch", all(abs(got[k] - v) < 1e-9 for k, v in h1r.KNOWN.items()), f"{got} against {h1r.KNOWN}")
+else:
+    R.check("H1r (registered 2026-12-23) both classes of held-out voxels, on new frames",
+            hr["obst"][1] > 50 and hr["crossed"][1] > 50 and hr["diff"][1] > 0,
+            "; ".join(f"{n_} {hr[k][0]:.1f} {u} [{hr[k][1]:.1f}, {hr[k][2]:.1f}]" for n_, k, u in (
+                ("obstacle hits occupied", "obst", "%"), ("crossed free", "crossed", "%"), ("minus moved 0.2 m", "diff", "points")))
+            + f"; {hr_n['scans']} scans, {hr_n['blocks']} blocks")
 
 
 # ---------------- comparisons ----------------

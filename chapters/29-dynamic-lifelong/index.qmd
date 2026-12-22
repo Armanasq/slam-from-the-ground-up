@@ -19,7 +19,8 @@ and A1b, R1b, M1b, which say that with three start frames per method the floor o
 {{< var ch29.floorb_mc_walking_xyz_cm >}} cm against an effect of about 7 cm, so whether either rejection lowers the
 error cannot be answered with these data (@sec-dyn-seeds). More starts would not settle it: with every person masked out this
 odometry still errs by {{< var ch29.ate_mask_walking_xyz_cm >}} cm on walking_xyz, so its own drift is larger than what
-it was built to measure. Each cause was found by a further test and is in
+it was built to measure. R3, a score without drift, was registered on 23 December 2026 and failed: masks did not measurably
+lower the two-frame error where people walk past an almost still camera, and they raised it where people sit still (@sec-dyn-pairs). Each cause was found by a further test and is in
 `ledger.md`.
 :::
 
@@ -371,7 +372,7 @@ An instrument for the question has to leave the drift out. One way is a system t
 adjustment and loop closure, shown first to reach a few centimetres with the masks on. The other is a score with nothing to
 accumulate: the relative pose of two frames a fraction of a second apart, estimated from the same matches with and without
 the points on people, against the motion capture. That gives hundreds of paired trials per sequence instead of three
-trajectories. Neither has been run here.
+trajectories. The first has not been built here. The second is @sec-dyn-pairs.
 
 ![ATE RMSE per sequence and method on a log scale, with ORB-SLAM3 RGB-D's three runs. The static method, motion
 consistency and masks are offset left to right within each sequence; the crosses are ORB-SLAM3.](figures/dyn-ate.png){#fig-dyn-ate}
@@ -421,6 +422,46 @@ Plot.plot({
 ![Four frames of walking_xyz with the tested keypoints (flagged ones larger) and the two methods' position errors at
 those times.](figures/dyn-frames.png){#fig-dyn-frames}
 :::
+
+### The same question, two frames at a time {#sec-dyn-pairs}
+
+::: {.callout-tip appearance="simple"}
+## Predict before you read on
+
+Take two frames 0.17 s apart and drop every match on a person before estimating the motion. On which sequence should the error fall
+most: people sitting, people walking past a camera that stands almost still, or people walking while the camera moves? Could it rise?
+:::
+
+Check R3 takes every pair of frames five apart, matches ORB features, and estimates the relative pose with PnP in RANSAC, three times. Arm A
+keeps all matches. Arm B drops the ones on people, by the same masks as before. Arm N drops as many matches at random, so B minus N
+is what it is worth to know where the people are, with the cost of having fewer points taken out. The error is the
+translation against the motion capture. The rule was written before arm B was run: people removed must lower the error on
+walking_static, and must cost less than 1 mm on sitting_static.
+
+| Sequence | pairs | matches on people (%) | A, all (mm) | N, random (mm) | B, no people (mm) | B − N, 95 % interval (mm) | detectable (mm) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| sitting_static (control) | {{< var ch29.r3_sitting_static_pairs >}} | {{< var ch29.r3_sitting_static_on_pct >}} | {{< var ch29.r3_sitting_static_A_mm >}} | {{< var ch29.r3_sitting_static_N_mm >}} | {{< var ch29.r3_sitting_static_B_mm >}} | {{< var ch29.r3_sitting_static_BN_mm >}} ({{< var ch29.r3_sitting_static_BN_lo >}} to {{< var ch29.r3_sitting_static_BN_hi >}}) | {{< var ch29.r3_sitting_static_BN_det >}} |
+| walking_static (tested) | {{< var ch29.r3_walking_static_pairs >}} | {{< var ch29.r3_walking_static_on_pct >}} | {{< var ch29.r3_walking_static_A_mm >}} | {{< var ch29.r3_walking_static_N_mm >}} | {{< var ch29.r3_walking_static_B_mm >}} | {{< var ch29.r3_walking_static_BN_mm >}} ({{< var ch29.r3_walking_static_BN_lo >}} to {{< var ch29.r3_walking_static_BN_hi >}}) | {{< var ch29.r3_walking_static_BN_det >}} |
+| walking_xyz | {{< var ch29.r3_walking_xyz_pairs >}} | {{< var ch29.r3_walking_xyz_on_pct >}} | {{< var ch29.r3_walking_xyz_A_mm >}} | {{< var ch29.r3_walking_xyz_N_mm >}} | {{< var ch29.r3_walking_xyz_B_mm >}} | {{< var ch29.r3_walking_xyz_BN_mm >}} ({{< var ch29.r3_walking_xyz_BN_lo >}} to {{< var ch29.r3_walking_xyz_BN_hi >}}) | {{< var ch29.r3_walking_xyz_BN_det >}} |
+| walking_halfsphere | {{< var ch29.r3_walking_halfsphere_pairs >}} | {{< var ch29.r3_walking_halfsphere_on_pct >}} | {{< var ch29.r3_walking_halfsphere_A_mm >}} | {{< var ch29.r3_walking_halfsphere_N_mm >}} | {{< var ch29.r3_walking_halfsphere_B_mm >}} | {{< var ch29.r3_walking_halfsphere_BN_mm >}} ({{< var ch29.r3_walking_halfsphere_BN_lo >}} to {{< var ch29.r3_walking_halfsphere_BN_hi >}}) | {{< var ch29.r3_walking_halfsphere_BN_det >}} |
+
+: Mean translation error over frame pairs 0.17 s apart. Intervals resample blocks of 60 frames, 2 s, because errors come in episodes.
+The last column is the smallest effect that this many blocks would show four times in five. {#tbl-dyn-pairs}
+
+R3 fails on both of its parts. On walking_static the masks lower the mean error by about a seventh, and the interval still includes zero. The
+data could have shown {{< var ch29.r3_walking_static_BN_det >}} mm. So an improvement as large as the whole share of the people, 4.6 mm, is
+unlikely, and one of a millimetre or two is neither shown nor excluded.
+
+The control is the clearer result. Where people sit still, removing them raises the error from {{< var ch29.r3_sitting_static_N_mm >}} to
+{{< var ch29.r3_sitting_static_B_mm >}} mm, and the interval is far from zero. Dropping as many matches at random costs almost nothing, so it matters which points
+go. People who sit still are part of the static scene, and in this recording they carry nearly half of the matches. A likely reason is that they are also
+near the camera, where depth is accurate and a small motion moves a point most; that was not tested. A mask by class
+cannot tell a sitting person from a walking one, and here that costs more than it gains.
+
+The last two rows were reported and not tested. On walking_xyz the masks help by {{< var ch29.r3_walking_xyz_BN_mm >}} mm, against the expectation
+written before the run, which was no effect. An unexpected result in an untested row is a question for new data and not a finding. On
+walking_halfsphere the interval is tens of millimetres wide: a few pairs with very large errors decide the mean. None of these numbers is an ATE. They
+say what happens to one step of an odometry, on one recording each.
 
 ## Tracking the movers instead [P] {#sec-dyn-mot}
 
@@ -580,7 +621,7 @@ lab takes about {{< var ch29.runtime_s >}} s on 14 processes; the odometry runs 
 to Python 3 by changing only print statements and `.keys()` calls, are the independent scorer.
 
 Checks, written before the first run unless marked post hoc; D2r and F2r were registered after the owner's ruling of
-20 December 2026 and before their first run:
+20 December 2026 and R3 on 23 December, all before their first run:
 
 | Check | What is compared | Independent answer | Threshold | Outcome |
 |---|---|---|---|---|
@@ -598,6 +639,7 @@ Checks, written before the first run unless marked post hoc; D2r and F2r were re
 | R2, M2 | ATE not higher on sitting_static | | beyond the floor | pass, void |
 | A1b (post hoc) | start-frame floor on walking_xyz | | < half the static ATE | fail: floor {{< var ch29.floorb_mc_walking_xyz_cm >}} cm |
 | R1b, M1b (post hoc) | R1 and R2, M1 and M2 with the start-frame floor | | as R1, R2 | fail: all unresolved |
+| R3 | two-frame error without the matches on people against as many dropped at random | the motion capture | 95 % interval below 0 on walking_static, upper end < 1 mm on sitting_static | fail on both (@tbl-dyn-pairs) |
 | P1 | flags against the person label | the DeepLab mask | precision ≥ 2 × base, recall ≥ 0.2 | fail (label, @tbl-dyn-gap) |
 | C1 | background flags on sitting_static | the chi-square tail α = 1 % | 0.2 α to 5 α | pass |
 | X1 | ICP between the two sessions | the shared motion capture | < 2 cm, < 1° | fail, finding (offset) |

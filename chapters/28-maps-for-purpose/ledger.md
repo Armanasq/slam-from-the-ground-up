@@ -115,3 +115,20 @@ One entry per failed check. Status stays open until the course owner closes it.
   misread with both treated, half of them on vegetation; why was not tested.
 - All other checks and values are as before (full run: M1 and T0 fail, the rest pass; only `runtime_s` changed among the old values).
   The pool is 6 processes instead of 8. Replacement for H1: `docs/plan/proposals/28-H1r.md`, waiting for review.
+
+## 2026-12-23 H1r registered before any run on its frames
+
+- H1r as in `docs/plan/proposals/28-H1r.md`, approved in review; full text in `validate.py`, code in `h1r.py`. Frames 0 to
+  1119, 1180 to 2299 and 3420 to 4539 of KITTI 00; bootstrap seed 28, 10,000 resamples, blocks of 3 held-out scans. Pass: lower ends
+  of the 95 % intervals above 50 % (obstacle hits), above 50 % (crossed) and above 0 (unmoved minus moved 0.2 m).
+- Expected: 70 to 78 %, 95 % and about 13 points.
+- Smoke: the same code on frames 2300 to 3419 must give 65.5 % (all hits), 72.5 % (obstacle hits), 95.0 % (crossed), 59.9 and 94.5 %
+  moved, a difference of 13.2 points, and H1's counts of 1,006,586 hit and 14,783,041 crossed voxels.
+- H1 stays as measured. The outcome of H1r is kept whatever it is.
+- Smoke: PASS, all eight known answers reproduced to the printed digit. M1 and T0 fail as before.
+- Full run, once: H1r PASS. Obstacle hits 75.8 % [74.2, 77.2], crossed 95.4 % [95.1, 95.6], unmoved minus moved 12.8 points [11.7, 14.1];
+  132 scans, 45 blocks; standard errors 0.76, 0.12 and 0.62. By stretch: 75.8 / 73.4 / 78.1 %, 95.6 / 95.4 / 95.2 %, 13.0 / 12.7 / 12.9 points.
+  All three inside the expected ranges. Ground hits, not tested: 50.8 % [48.7, 52.9], and 50.3 % moved, as a flat road should.
+- The standard errors came out about half of the proposal's (1.4 and 0.9): the scans of these stretches
+  vary less than the lab's. The lab's stretch has a street driven twice and these have none; whether that is the reason was not tested.
+- All eleven earlier checks give the same outcome and detail; among the old values only `runtime_s` changed.

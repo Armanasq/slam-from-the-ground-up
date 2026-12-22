@@ -214,3 +214,28 @@ One entry per failed check. Status stays open until the course owner closes it.
 - Text: the callout, @tbl-dyn-ate's reading and the closing section now say that the instrument is at fault and that more
   starts would not help. R1, M1, R2 and M2 stay as measured and marked void; A1b, R1b and M1b stay open.
 - Proposal for a score without drift, on data on disk: `docs/plan/proposals/29-R3.md`, not run.
+
+## 2026-12-23 R3 registered before arm B was run
+
+- R3 as in `docs/plan/proposals/29-R3.md`, approved in review; full text in `validate.py`, code in `r3.py`. Every pair (k, k + 5)
+  of the four sequences; RANSAC seed 0, random arm seed k, bootstrap seed 29, 10,000 resamples, blocks of 60 frames. Pass:
+  95 % interval of B - N below 0 on walking_static and its upper end below 1 mm on sitting_static.
+- The review's condition: the detectable effect is computed from the measured spread of B - N; above 4.6 mm on
+  walking_static the outcome is "undecided", whatever the interval.
+- Expected: walking_static between 0 and -4.6 mm; walking_xyz no effect; walking_halfsphere no prediction.
+- Smoke: arms A and N must repeat 671 / 709 / 759 / 930 pairs, 6.3 / 12.3 / 32.9 / 31.0 mm and N - A of +0.21 / -0.33 / +1.06 / +1.54 mm.
+  Arm B is a second random draw there, so no result with the masks is seen before the full run, and the rule must not pass.
+- The pool of the odometry runs is 6 processes instead of 14; it changes no number.
+- Smoke: arms A and N reproduced all twelve stored numbers. With a second random draw as arm B the rule did not pass, and B - N was
+  within 1.4 mm of zero with every interval across it. The other checks gave their known smoke outcomes.
+- Full run, once: R3 FAIL, on both parts. B - N with 95 % interval, detectable effect, pairs:
+  sitting_static +2.55 mm [+1.77, +3.29], 1.1 mm, 671 (needed an upper end below 1 mm);
+  walking_static -1.67 mm [-4.27, +0.65], 3.5 mm, 709 (needed an upper end below 0);
+  walking_xyz -4.00 mm [-6.25, -1.83], 3.1 mm, 759; walking_halfsphere +4.07 mm [-8.86, +24.34], 24.5 mm, 928 (both reported only).
+- The review's condition: the detectable effect on walking_static, 3.5 mm from the measured spread of B - N, is below 4.6 mm, so
+  the outcome is "fail" and not "undecided". The proposal had assumed 1.3 mm from the spread of N - A; the true standard error is 2.6
+  times larger (1.26 against 0.48 mm). An effect of 1 to 3 mm is therefore not excluded, and the text says so.
+- Wrong predictions: the control was expected to pass, and walking_xyz to show no effect.
+- The proposal's reading of a failed control, "masks remove needed background", does not fit: the masks remove people who sit still and so
+  belong to the static scene. Why their points matter more than random ones (near, accurate depth?) was not tested.
+- All 23 earlier checks give the same outcome and detail; only the two timing values changed. R3 stays open.
