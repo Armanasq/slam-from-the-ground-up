@@ -197,6 +197,64 @@ def test_the_report_names_a_failure_instead_of_inventing_a_step():
     assert np.isfinite(rep.cost).all() and 0.4 < x["x"][0, 0] <= 0.5 and rep.rejected >= len(rep.failures)
 
 
+def test_a_sign_flipped_jacobian_is_not_reported_as_convergence():
+    """Every step then climbs: LM rejects until the damped step is below dx_tol. Known answers: the right Jacobian on
+    the same data converges, in slamkit 1 (opt and ba) and in the core."""
+    r = np.random.default_rng(2315)
+    p, v = graph_(r, S3, 40, 10, hold=True)
+
+    class Flipped(fa.Between):
+        def error(self, *x, jac=True):
+            e, J = super().error(*x, jac=jac)
+            return e, [-j for j in J] if jac else None
+    f = p.factors[0]
+    bad = Flipped(S3, "x", f.keys[0][1], f.keys[1][1], S3.inv(f.Zinv), f.noise)
+    _, rep = solve.solve(solve.Problem(p.manifolds, [bad], p.fixed), v)
+    assert not rep.converged and rep.stop == "step" and rep.accepted == 0 and rep.rejected > 5
+    assert solve.solve(p, v)[1].converged
+
+    g = PoseGraph(opt.lie.SE3, 40, [(a, b, z, np.eye(6) / 0.02) for a, b, z in zip(f.keys[0][1], f.keys[1][1], S3.inv(f.Zinv))],
+                  fixed=[0])
+    good = opt.solve(g, v["x"])[1]
+    right = g.jacobian
+    g.jacobian = lambda X: -right(X)
+    assert good["converged"] and not opt.solve(g, v["x"])[1]["converged"]
+
+    sc = ba.synthetic_scene(5, 40, stereo=True, seed=2316)
+    b, s = sc["prob"], sc["init"]
+    assert ba.solve(b, s, fixed=[0])[1]["converged"]
+    blocks = b.blocks
+    b.blocks = lambda s: (lambda r, Jc, Jp: (r, -Jc, -Jp))(*blocks(s))
+    assert not ba.solve(b, s, fixed=[0])[1]["converged"]
+
+
+def test_noise_free_problems_converge_with_and_without_a_gauge():
+    """The cost goes to 0, so nothing relative to it can be judged: the gradient or the step must. Stopping at a scaled
+    gradient of 1e-10 leaves at most F = N (1e-10)^2 / (2 lambda), lambda the smallest non-zero eigenvalue of the
+    scaled H."""
+    for hold in (True, False):
+        p, v = graph_(np.random.default_rng(2317), S3, 40, 10, hold=hold, noise=0.0)
+        v["x"][1:] = v["x"][1:] @ S3.exp(np.random.default_rng(2318).normal(size=(39, 6)) * 0.01)
+        x, rep = solve.solve(p, v)
+        J = solve.jacobian(p, x).toarray()
+        lam = np.linalg.svd(J / np.linalg.norm(J, axis=0), compute_uv=False)[J.shape[1] - (0 if hold else 6) - 1] ** 2
+        assert rep.converged and rep.cost[-1] <= J.shape[1] * 1e-20 / (2 * lam), (rep, lam)
+
+
+def test_a_real_graph_converges():
+    """parking-garage from its file's start, cost of design row 2.2 (GTSAM's exact-Jacobian LM: 0.634192399632)."""
+    import os
+    from slamkit.graph import read_g2o
+    path = os.path.join(os.environ.get("SLAM_EXTRA", ""), "g2o", "parking-garage.g2o")
+    if not os.path.exists(path):
+        pytest.skip("SLAM_EXTRA/g2o is not there")
+    g = read_g2o(path)
+    x, rep = solve.solve(solve.from_pose_graph(PoseGraph(g["G"], g["n"], g["factors"], fixed=[0])), {"x": g["X0"]})
+    assert rep.converged and rep.nullity == 0 and abs(rep.cost[-1] - 0.634192399632) < 1e-11
+    _, rep = solve.solve(solve.from_pose_graph(PoseGraph(g["G"], g["n"], g["factors"], fixed=[0])), {"x": g["X0"]}, max_iter=2)
+    assert rep.stop == "max_iter" and not rep.converged
+
+
 def test_a_factor_that_touches_two_eliminated_variables_is_refused():
     f = fa.Between(S3, "x", [0], [1], np.eye(4)[None], fa.Noise.sigmas(np.ones(6)))
     with pytest.raises(ValueError, match="cannot be eliminated"):

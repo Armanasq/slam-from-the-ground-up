@@ -61,3 +61,22 @@ def test_gauge_is_the_null_space():
         assert (ev < 1e-10 * ev[-1]).sum() == dim
         G = ba.gauge_basis(p, s, scale=not stereo)
         assert np.abs(H @ G).max() < 1e-9 * np.abs(H).max()
+
+
+def test_core_reaches_the_minimum_of_the_schur_and_full_solvers():
+    """to_core against ba.solve and opt.solve on the full sparse system: pinhole, and stereo with a fifth of the u_R
+    missing, 5 % outliers and a Huber kernel."""
+    from slamkit import solve
+    for stereo, kernel in ((False, opt.L2), (True, opt.huber(2.8))):
+        sc = ba.synthetic_scene(n_cams=6, n_pts=80, stereo=stereo, outliers=0.05 if stereo else 0.0, seed=2401)
+        p, s = sc["prob"], sc["init"]
+        if stereo:
+            p.z[::5, 2] = np.nan
+        fixed = ba.gauge_fix(p, s, scale=not stereo)
+        x, rep = solve.solve(*ba.to_core(p, s, kernel, fixed))
+        s1, h1 = ba.solve(p, s, kernel, fixed, max_iter=300)
+        s2, h2 = opt.solve(ba.FullProblem(p, 6, 80, fixed), s, kernel=kernel, max_iter=300)
+        assert rep.converged and rep.nullity == 0
+        for h, a in ((h1, s1), (h2, s2)):
+            assert h["converged"] and abs(rep.cost[-1] / h["cost"][-1] - 1) < 1e-11
+            assert np.abs(x["X"] - a.X).max() < 1e-6 and np.abs(x["T"] - a.T).max() < 1e-6

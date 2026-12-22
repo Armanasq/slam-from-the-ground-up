@@ -18,7 +18,7 @@ from scipy.sparse.linalg import splu
 from . import factors as fa
 from .certify import _below
 from .core import lie
-from .opt import L2
+from .opt import L2, at_minimum
 
 
 class Problem:
@@ -60,7 +60,9 @@ class SolveReport:
     nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
     nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
     test cannot tell weak from unseen, or when the two tests disagree."""
-    stop: str = "max_iter"          # "gradient", "step", "cost", "max_iter" or "failed"
+    stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost", "max_iter", "singular" (no damping made
+    #                                 H positive definite) or "damping" (none made the cost fall)
+    converged: bool = False         # opt.at_minimum at the answer: gradient or undamped step, whatever the stop was
     cost: list = field(default_factory=list)          # at the start and after every accepted step
     mu: list = field(default_factory=list)            # damping of every accepted step
     accepted: int = 0
@@ -71,10 +73,6 @@ class SolveReport:
     nullity_from: str = None
     nullity_sure: bool = None
     failures: list = field(default_factory=list)      # (iteration, what happened)
-
-    @property
-    def converged(self):
-        return self.stop in ("gradient", "step", "cost")
 
 
 # ---------------- linearisation ----------------
@@ -229,6 +227,11 @@ class _Structure:
             Hee[:, np.arange(e), np.arange(e)] += ~self.free[self.elim]
         return Hkk, Hke, Hee, g[:self.N], g[self.N:].reshape(n, e)
 
+    def gradient_and_scale(self, H):
+        """g and D = diag(H), stacked. A variable no factor sees gets D = 1: damped in place, its step is 0."""
+        D = np.r_[H[0][self.diag], np.einsum("pii->pi", H[2]).ravel()]
+        return np.r_[H[3], H[4].ravel()], np.where(D > 0, D, 1.0)
+
     def step(self, H, mu, D):
         """Solve (H + mu diag(D)) dx = -g; returns dx, stacked. Raises LinAlgError or RuntimeError when the damped
         matrix is not positive definite."""
@@ -296,8 +299,10 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
     ratio [@madsen2004nlls], as opt.solve does. A step is accepted only if the cost falls; the fall is summed block by
     block, which keeps it accurate when it is 1e-12 of the cost. A failed factorisation or a cost that is not finite
     is a rejected step, recorded in the report, and raises mu: no step is ever invented.
-    Stops when max |g| <= g_tol, |dx| <= dx_tol (the units of g and dx are mixed), or an accepted step lowers the
-    cost by at most f_tol of it (0 runs to rounding; bundle adjustment, whose valley is flat, wants 1e-12). rank=False skips the rank test, which can cost more than the solve."""
+    Stops when max |g_i| / sqrt(H_ii) <= g_tol, |dx| <= dx_tol (its units are mixed), or an accepted step lowers the
+    cost by at most f_tol of it (0 runs to rounding; bundle adjustment, whose valley is flat, wants 1e-12). rank=False skips the rank test, which can cost more than the solve.
+    None of these is a claim of success: heavy damping also makes dx small. `converged` is decided afterwards, on a
+    fresh linearisation at the answer (opt.at_minimum)."""
     st = prob.structure(values)
     rep = SolveReport(held=int(sum((~m).sum() for m in st.free.values())))
     rep.unknowns = sum(m.size for m in st.free.values()) - rep.held
@@ -306,12 +311,10 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
     mu, nu = tau, 2.0
     for it in range(max_iter):
         H = st.assemble(prob, values)
-        g = np.r_[H[3], H[4].ravel()]
-        if np.abs(g).max() <= g_tol:
+        g, D = st.gradient_and_scale(H)
+        if np.abs(g / np.sqrt(D)).max() <= g_tol:
             rep.stop = "gradient"
             break
-        D = np.r_[H[0][st.diag], np.einsum("pii->pi", H[2]).ravel()]
-        D = np.where(D > 0, D, 1.0)                       # a variable no factor sees: damped in place, dx = 0
         stop = None
         while stop is None:
             try:
@@ -333,7 +336,7 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
             if dx is not None and np.linalg.norm(dx) <= dx_tol:
                 stop = "step"
             elif mu > 1e30:
-                stop = "failed"
+                stop = "singular" if dx is None else "damping"
         if stop:
             rep.stop = stop
             break
@@ -349,6 +352,9 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
         if gain <= f_tol * rep.cost[-2]:
             rep.stop = "cost"
             break
+    H = st.assemble(prob, values)
+    g, D = st.gradient_and_scale(H)
+    rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
     if rank:
         rep.nullity, rep.nullity_from, rep.nullity_sure = nullity(prob, values)
     return values, rep

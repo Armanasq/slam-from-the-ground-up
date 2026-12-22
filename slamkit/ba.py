@@ -17,7 +17,7 @@ import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
 from . import factors, lie, solve as core, vo
 from .camera import project, project_jacobian
-from .opt import L2, huber
+from .opt import L2, at_minimum, huber
 from .pose import inv_T
 
 
@@ -264,7 +264,11 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
         hist["cost"].append(F)
         hist["mu"].append(mu)
         if hist["singular"] or rho <= 0 or np.linalg.norm(dx) <= dx_tol:
-            hist["converged"] = bool(np.linalg.norm(dx) <= dx_tol)
+            def undamped(m):
+                dc, dp = schur_solve(U + m * dU[:, :, None] * np.eye(c), V + m * dV[:, :, None] * np.eye(3), W, prob.ci,
+                                     prob.pj, gc, gp, free)
+                return np.r_[dc[free], dp]
+            hist["converged"] = not hist["singular"] and at_minimum(g, d, F, undamped, g_tol, dx_tol)
             break
     return s, hist
 
@@ -334,8 +338,8 @@ class BalReprojection(factors.Factor):
 
 def to_core(prob, s, kernel=L2, fixed=()):
     """A BA problem and its state as (solve.Problem, values) with the points eliminated; fixed as in free_mask.
-    solve() above keeps slamkit 1's numbers; the core finds the same minimum with other rounding, about as fast per
-    point and much faster in the Schur product (tests/test_solve_ba.py)."""
+    solve() above keeps slamkit 1's numbers; the core finds the same minimum with other rounding. It is about 4 times
+    faster where many cameras see every point and equal on a sparse problem (tools/phase2_ba.py)."""
     noise = factors.Noise.sigmas(prob.s[:, None])
     held = ~free_mask(len(s.T), prob.cdim, fixed).reshape(-1, prob.cdim)
     if prob.K is None:
