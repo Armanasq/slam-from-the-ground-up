@@ -12,7 +12,7 @@ Status: {{< var ch28.status >}}. On 20 December 2026 the course owner ruled both
 references. M1 failed because the KITTI ground truth is not consistent with itself where the car revisits a street
 (@sec-gt-revisit). T0 records that the ORB-SLAM3 file named for this chapter is not a trajectory. Each cause was found
 by a further test and is in `ledger.md`. H1, the check of map quality, passes, and a map with no obstacle in it would pass too
-(@sec-h1-classes).
+(@sec-h1-classes). H1r, which such a map fails, was registered on 23 December 2026 and passes on new frames (@sec-h1r).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -583,6 +583,34 @@ reach {{< var ch28.h1c_in_sample_hit >}} %. So an occupancy grid at 0.2 m with t
 surface and a fair one for walls. A planner should take the ground from a map made for it, such as a height per cell, and read
 from this grid only the obstacles that stand above it.
 
+### A check that an empty map fails {#sec-h1r}
+
+H1r asks three questions where H1 asks one. Does the map read occupied where a beam stopped on an obstacle? Does it read free where
+beams passed? And does it know the place: if the held-out scan is put 0.2 m to its left, one voxel, does the agreement drop? A map that
+answers "occupied" with probability $p$ without looking scores $p$ on the first and $1-p$ on the second, so it cannot exceed 50 % on
+both, and it gains nothing on the third. The bounds are therefore 50 %, 50 % and 0, and the lower end of each 95 % interval has to clear its bound.
+
+The criterion was written down before the run, and the frames are new to this chapter: 0 to 1119, 1180 to 2299 and 3420 to 4539 of the
+same sequence. Obstacles are all hit voxels whose SemanticKITTI label is neither ground nor a moving object. The ground is left out because the
+test above showed what grazing beams do to it.
+
+| {{< var ch28.h1r_scans >}} held-out scans | agree, with 95 % interval (%) | moved 0.2 m (%) | the three stretches (%) |
+|---|--:|--:|--:|
+| obstacle hits that read occupied | {{< var ch28.h1r_obst >}} ({{< var ch28.h1r_obst_lo >}} to {{< var ch28.h1r_obst_hi >}}) | {{< var ch28.h1r_obst_moved >}} | {{< var ch28.h1r_obst_s1 >}} / {{< var ch28.h1r_obst_s2 >}} / {{< var ch28.h1r_obst_s3 >}} |
+| crossed voxels that read free | {{< var ch28.h1r_crossed >}} ({{< var ch28.h1r_crossed_lo >}} to {{< var ch28.h1r_crossed_hi >}}) | {{< var ch28.h1r_crossed_moved >}} | {{< var ch28.h1r_crossed_s1 >}} / {{< var ch28.h1r_crossed_s2 >}} / {{< var ch28.h1r_crossed_s3 >}} |
+| ground hits that read occupied, not tested | {{< var ch28.h1r_ground >}} ({{< var ch28.h1r_ground_lo >}} to {{< var ch28.h1r_ground_hi >}}) | {{< var ch28.h1r_ground_moved >}} | {{< var ch28.h1r_ground_s1 >}} / {{< var ch28.h1r_ground_s2 >}} / {{< var ch28.h1r_ground_s3 >}} |
+: H1r on new frames. Intervals resample {{< var ch28.h1r_blocks >}} blocks of three neighbouring held-out scans, because neighbours see the
+same street. {#tbl-h1r}
+
+H1r passes. The first two rows together lose {{< var ch28.h1r_diff >}} points ({{< var ch28.h1r_diff_lo >}} to {{< var ch28.h1r_diff_hi >}}) when the scan is moved by one voxel, so the
+map does say where the obstacles are. It says so with a soft edge: one voxel off the right place, {{< var ch28.h1r_obst_moved >}} % of the obstacle hits
+still meet an occupied voxel, as they would if walls and hedges filled more than one voxel layer.
+
+What the pass does not say matters as much. The bound separates the map from ignorance. It is no measure of quality, and a quarter of the
+obstacle voxels that a new scan touches still read free. The shift is sideways only, so nothing is said about height or about the
+direction of travel. The ground, at {{< var ch28.h1r_ground >}} %, stays as poor as before. And the poses are the ground truth, on streets driven once, so a map built
+from estimated poses would have to earn the number again.
+
 ## A short film of the map being built
 
 ::: {.content-visible when-format="html"}
@@ -660,6 +688,7 @@ file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the 
 | R2 | toy room, 20,000 beams | walls on known voxel centres | hits on walls, no free voxel outside | pass |
 | O1 | voxels hit at 0.4 m over the stretch | Open3D `VoxelGrid` of the same points | symmetric difference ≤ 10⁻⁴ | pass |
 | H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | pass; so would an empty map (@sec-h1-classes) |
+| H1r | the same per class, obstacles and crossed voxels, on three new stretches; and against the scans moved 0.2 m | a map that does not look: p and 1 − p, and 0 | lower ends of the 95 % intervals above 50 %, 50 % and 0 points | pass |
 | M1 | 1° injected into the second pass | $r\,\delta\psi$ at 30 m = 0.524 m | within 0.10 m; control below 0.10 m | fail, a finding about the ground truth (@sec-gt-revisit) |
 | M2 | double-wall offset, real trajectories | prediction from the pose errors, @eq-wall-shift | within 0.15 m + 25 % | pass |
 | N1 | every map and trajectory | | no NaN | pass |
