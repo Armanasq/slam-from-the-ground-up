@@ -687,7 +687,7 @@ file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the 
 | R1 | traversal of 200 random segments | brute-force sampling, 50,001 points per segment | ≥ 98 % identical, none missed | pass |
 | R2 | toy room, 20,000 beams | walls on known voxel centres | hits on walls, no free voxel outside | pass |
 | O1 | voxels hit at 0.4 m over the stretch | Open3D `VoxelGrid` of the same points | symmetric difference ≤ 10⁻⁴ | pass |
-| H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | pass; so would an empty map (@sec-h1-classes) |
+| H1 | held-out scans against a map built without them | Hornung et al. report 95.80 to 98.46 % [@hornung2013octomap, pdf p. 11] | ≥ 90 % agree | retired 2026-12-23; passes, and so would an empty map (@sec-h1-classes) |
 | H1r | the same per class, obstacles and crossed voxels, on three new stretches; and against the scans moved 0.2 m | a map that does not look: p and 1 − p, and 0 | lower ends of the 95 % intervals above 50 %, 50 % and 0 points | pass |
 | M1 | 1° injected into the second pass | $r\,\delta\psi$ at 30 m = 0.524 m | within 0.10 m; control below 0.10 m | fail, a finding about the ground truth (@sec-gt-revisit) |
 | M2 | double-wall offset, real trajectories | prediction from the pose errors, @eq-wall-shift | within 0.15 m + 25 % | pass |

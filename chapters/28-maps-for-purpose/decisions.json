@@ -1,12 +1,18 @@
 {
-  "M1": {
-    "ruling": "finding",
-    "date": "2026-12-20",
-    "reason": "KITTI 00's ground truth disagrees with itself at the revisit: raw Velodyne scan pairs across the two passes (9 pairs, 2347/3285 to 2453/3405), placed with ground-truth poses and registered with Open3D point-to-plane ICP and no chapter code, need corrections growing to 0.77 m across the street, 1.26 m along it and 0.34 m up, against under 0.02 deg within one pass; a rigid fit absorbs this as the control's +0.36 deg rotation and 0.646 m at 30 m, above the 0.10 m bound. The injection itself is recovered relative to the control to 0.03 deg (P1 passes)"
-  },
-  "T0": {
-    "ruling": "finding",
-    "date": "2026-12-20",
-    "reason": "The v1 file v1/results/orb_slam3_kitti_00/result.json is not an ORB-SLAM3 trajectory: 4480 poses whose rotations are all exactly the identity, constant 3.3 mm steps in x, a 14.9 m path against 3724 m for KITTI 00, execution_time_seconds 0.0"
-  }
+ "M1": {
+  "ruling": "finding",
+  "date": "2026-12-20",
+  "reason": "KITTI 00's ground truth disagrees with itself at the revisit: raw Velodyne scan pairs across the two passes (9 pairs, 2347/3285 to 2453/3405), placed with ground-truth poses and registered with Open3D point-to-plane ICP and no chapter code, need corrections growing to 0.77 m across the street, 1.26 m along it and 0.34 m up, against under 0.02 deg within one pass; a rigid fit absorbs this as the control's +0.36 deg rotation and 0.646 m at 30 m, above the 0.10 m bound. The injection itself is recovered relative to the control to 0.03 deg (P1 passes)"
+ },
+ "T0": {
+  "ruling": "finding",
+  "date": "2026-12-20",
+  "reason": "The v1 file v1/results/orb_slam3_kitti_00/result.json is not an ORB-SLAM3 trajectory: 4480 poses whose rotations are all exactly the identity, constant 3.3 mm steps in x, a 14.9 m path against 3724 m for KITTI 00, execution_time_seconds 0.0"
+ },
+ "H1": {
+  "ruling": "retired",
+  "date": "2026-12-23",
+  "reason": "decided in review under the owner's delegation of 2026-12-21: a map with no obstacle in it scores 93.6 % against this map's 93.2 %, so H1's pass does not test the map (ledger.md). It passes as measured",
+  "replaced_by": "H1r"
+ }
 }

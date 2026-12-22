@@ -42,10 +42,8 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
 - Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)
 - Chapter 16: the theta table is printed at a closure with nothing to correct (`review/16.md`)
-- Chapter 28, H1 (the only check of map quality) passes for a useless map: calling every voxel free scores 93.6 %, our
-  map 93.24 %, and 64.9 % of held-out hits read occupied. To do: retire H1, register a per-class replacement first
-- Chapter 28: maps are ranked against a reference with a double wall of about 1 m
-- Chapter 29: with every person masked the odometry still errs 25 cm, so it cannot measure rejection of movers
+- Chapter 28: the last 12 % of hit voxels read free without a known cause; nothing tests whether the map is good enough to plan with
+- Chapter 29, R3 FAIL: masking people who sit still costs 2.5 mm per frame pair; no gain shown on walking_static (-1.7 mm, interval -4.3 to 0.7)
 - Chapter 30: 73 % of voxels labelled car are cars; fused confidence is badly overconfident
 - Chapter 25, C6r: its pass pools two regimes, the same split as the NEES defect above
 - Chapter 26, M4: rests on the one sequence it was developed on; a third of the frames stop at the iteration cap
@@ -81,3 +79,4 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - 2026-12-22 The text checkers read every page of a chapter, not only `index.qmd`
 - 2026-12-23 Chapter 14 rerun after the convergence flag changed: 547 of 575 values identical, the other 28 are timings; old file kept
 - 2026-12-23 Chapter 06, X2r2 on fresh seeds: the gate alone makes 13 of 15 median duplicates; misplaced landmarks come with wrong pairings
+- 2026-12-23 Chapter 28: H1 retired, H1r passes on unused frames (obstacle hits 75.8 %, crossed 95.4 %); the reference's own floor stands beside the ranking

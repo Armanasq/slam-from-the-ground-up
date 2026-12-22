@@ -132,3 +132,8 @@ One entry per failed check. Status stays open until the course owner closes it.
 - The standard errors came out about half of the proposal's (1.4 and 0.9): the scans of these stretches
   vary less than the lab's. The lab's stretch has a street driven twice and these have none; whether that is the reason was not tested.
 - All eleven earlier checks give the same outcome and detail; among the old values only `runtime_s` changed.
+
+## 2026-12-23 H1 retired, replaced by H1r
+
+Decided in review under the owner's delegation of 2026-12-21. H1 passes as measured, and so does a map without obstacles, so its pass says
+nothing about the map. H1r was registered, run once on unused frames and passes. The owner can reverse this in `decisions.json`.
