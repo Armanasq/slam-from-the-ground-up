@@ -209,3 +209,16 @@ and removes the ambiguity, or with a separate, looser threshold for new landmark
 - Prediction: (a) passes, worse in 25 to 38 runs and better in 0 to 5; (b) passes, 12 to 16 against 14 to 20.
 - What the outcomes mean, from the proposal: if (a) fails, the text says that no damage from wrong pairings was shown in this world; if (b)
   fails, the gate explanation of the duplicates is withdrawn. It covers one world and one twin spacing.
+- Smoke (seeds 63000 to 63049): every stored pilot number came back, 30 worse and 2 better, medians 0, 14, 16.5 duplicates, 20 wrong pairings, position
+  errors 0.120, 0.144, 0.189 m. The old checks failed as in the smoke of 2026-12-20. No warnings.
+- Full run, once (seeds 66000 to 66049): **(a) PASS**, nearest neighbour worse than the gated control in 25 runs, better in 2, equal in 23, sign test
+  p = 2.8e-6, mean difference of the fraction 0.222 +- 0.041. **(b) PASS**, median duplicates 13 (gated control) against 15 (nearest neighbour).
+  Medians, true pairing without gate / with gate / nearest neighbour: wrong pairings 0 / 0 / 18, fraction outside 0 / 0 / 0.033, position error
+  0.118 / 0.132 / 0.172 m. The gated control's mean fraction is 0.008 above the ungated one, under the 0.02 that would have qualified (a).
+- The effect is smaller than in the pilot: 27 runs differ (32), 0.22 (0.27), and the median fraction is 0.033 (0.108). The pilot's seeds were the ones the
+  question came from.
+- It does not show that the 13 duplicates are the same ones nearest neighbour makes, nor anything about other spacings, other worlds or JCBB. No criterion was
+  written for the position error.
+- Side effects of the full `validate.py` (6 processes, load about 20 from other jobs): no old verdict and no value changed except timings, which are
+  faster than the recorded ones (largest update 577.9 ms to 82.4 ms, slope 2.26 to 2.06, total 846 s to 726 s), so the earlier file held the more loaded ones. The new ones were
+  not taken on an idle machine either.

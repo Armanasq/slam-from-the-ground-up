@@ -333,7 +333,7 @@ Joseph form's guarantee of a positive semi-definite result; the lab symmetrises 
 runs lost definiteness.
 
 Q1a asked for a slope between 1.7 and 2.3, and the timing has failed it twice, 2.54 in
-the first smoke run on maps of 100 to 400 landmarks and 2.30 in a full run, and passed twice, 1.98 and
+the first smoke run on maps of 100 to 400 landmarks and 2.30 in a full run, and passed three times, 1.98, 2.26 and
 {{< var ch06.q_slope_update >}} in the full run whose numbers this page shows. The update reads and writes all of $P$ a few times and does
 little arithmetic per entry, so its speed is the speed of memory. The test that found why timed a plain copy of $P$ at
 the same sizes, with the machine shared with other jobs as it was during the run: per entry, the copy costs about
@@ -691,13 +691,26 @@ association in {{< var ch06.x2r_up >}} runs and less often in {{< var ch06.x2r_d
 
 X2r passed, but it cannot say what did the damage. Its control has the right pairings and also no gate, so two things
 change at once between the two columns. A comparison isolates a cause only when the control shares everything else. I therefore
-ran a third filter after the fact, on X2r's own seeds: it is told which landmark each measurement belongs to and still
-refuses the pairing when the 99 % gate does, and then adds a new landmark, as nearest neighbour would. That splits the
-result in two. The third filter leaves most of the duplicates that nearest neighbour leaves, although it never pairs anything wrongly. But its
-landmarks stay inside their ellipses about as often as with no gate at all, and nearest neighbour is worse than it in nearly every run where
-the two differ. On those runs the gate makes duplicates, and wrong pairings push landmarks outside their ellipses.
-The counts are in `ledger.md` (23 December 2026). They come from seeds that had been looked at, so a check on fresh seeds is
-proposed and not yet run.
+added a third filter. It is told which landmark each measurement belongs to and still refuses the pairing when the 99 % gate does, and then
+adds a new landmark, as nearest neighbour would. It differs from nearest neighbour in one thing, the choice of landmark. I tried it first on X2r's own
+seeds, wrote the criteria down, and ran it on 50 fresh ones (X2r2).
+
+| median over 50 runs | true pairing, no gate | true pairing, 99 % gate | nearest neighbour, 99 % gate |
+|---|---:|---:|---:|
+| duplicates | {{< var ch06.x2r2_known_dup >}} | {{< var ch06.x2r2_gated_dup >}} | {{< var ch06.x2r2_nn_dup >}} |
+| wrong pairings | {{< var ch06.x2r2_known_wrong >}} | {{< var ch06.x2r2_gated_wrong >}} | {{< var ch06.x2r2_nn_wrong >}} |
+| fraction of landmarks outside their 99 % ellipse, median | {{< var ch06.x2r2_known_frac >}} | {{< var ch06.x2r2_gated_frac >}} | {{< var ch06.x2r2_nn_frac >}} |
+| the same, mean | {{< var ch06.x2r2_known_fmean >}} | {{< var ch06.x2r2_gated_fmean >}} | {{< var ch06.x2r2_nn_fmean >}} |
+| final position error (m) | {{< var ch06.x2r2_known_pos >}} | {{< var ch06.x2r2_gated_pos >}} | {{< var ch06.x2r2_nn_pos >}} |
+
+: Three filters on the same measurements, twins 0.7 m apart. {#tbl-gate-or-pairing}
+
+The result splits in two. The gate alone, without one wrong pairing, makes {{< var ch06.x2r2_gated_dup >}} of the {{< var ch06.x2r2_nn_dup >}} duplicates that nearest
+neighbour leaves. Its landmarks stay inside their ellipses about as often as with no gate at all. The misplaced landmarks come with the wrong pairings:
+nearest neighbour puts more of them outside than the gated control in {{< var ch06.x2r2_up >}} runs, fewer in {{< var ch06.x2r2_dn >}}, and the two are equal in {{< var ch06.x2r2_eq >}}.
+The median and the mean of nearest neighbour are far apart, so this is not a small loss in every run: about half the runs come out as good
+as the control, and some lose a large part of the map. So the two faults ask for different repairs: a separate, looser threshold before a
+measurement may open a new landmark, and a better association for the wrong pairings. I have not tested the first. All of this is one world and one twin spacing.
 
 The batch estimator was given X1's corrupted data too. With one wrong measurement among about 1400 its map RMS error is
 {{< var ch06.x_bl2_rms >}} m, against {{< var ch06.x_bclean_rms >}} m clean and {{< var ch06.x_bcauchy_rms >}} m with
@@ -817,11 +830,12 @@ python chapters/06-slam-2d/validate.py
 python chapters/06-slam-2d/exercise.py
 ```
 
-The full run took {{< var ch06.t_total_s >}} s on 32 cores. The smoke run uses the same world, steps, runs and trials, and
+The full run took {{< var ch06.t_total_s >}} s with six worker processes. The smoke run uses the same world, steps, runs and trials, and
 only three heading levels, three spacings and maps up to 400 landmarks for the timing. Status:
 {{< var ch06.status >}}. Every threshold was written in `validate.py` before the first run; the post hoc checks were
 written after the first smoke run and before they were run, and the checks registered after the owner's ruling of
-2026-12-20 were written before their first run, on seeds no earlier run used.
+2026-12-20 were written before their first run, on seeds no earlier run used. So was X2r2, on 23 December 2026, after a pilot on other
+seeds.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -857,6 +871,8 @@ written after the first smoke run and before they were run, and the checks regis
 | A1br (registered after the ruling) | A2 on new seeds | true identities | JCBB at most half NN where NN errs in 20 % | pass |
 | X1r (registered after the ruling) | pose NEES right after one wrong pairing | clean runs | above the band; sign test 5 % | pass |
 | X2r (registered after the ruling) | duplicates, merges, best-slot NEES | known association | at least 1 per run; sign test 5 % | pass |
+| X2r2 (a) (registered 2026-12-23) | landmarks outside their ellipse, nearest neighbour | true pairing with the same gate | sign test 5 % | pass, worse in {{< var ch06.x2r2_up >}}, better in {{< var ch06.x2r2_dn >}} |
+| X2r2 (b) (registered 2026-12-23) | duplicates of the gated control | nearest neighbour's | at least half | pass, {{< var ch06.x2r2_gated_dup >}} of {{< var ch06.x2r2_nn_dup >}} |
 
 : Checks of the chapter 06 lab. The outcome column is that of the full run; the status line above is generated from
 it. {#tbl-slam2d-checks}
