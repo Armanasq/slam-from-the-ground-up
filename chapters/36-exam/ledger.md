@@ -310,3 +310,28 @@ middle guess 5.0 % of k*. `exercise.py --reference`: all agree (task 1's time ro
   `slamkit.faults` (chapter 34) is merged, because task 4's runs are made with it. A1r4's tolerance is a property of the
   generator, not of one draw, and stays.
 - Still open: how far the pilot's task 3 result (0.93 of the bound, one run) moves between runs.
+
+## 2026-12-23 T4 registered before its first run: can task 4 be answered on this flight?
+
+Why. Task 4 is to be drawn again, and two of its premises no longer hold. (1) It draws from "the faults chapter 34 found visible, between
+m* and 2 m*". By chapter 34's current results that is five faults, not six: the focal-length error is never visible on its ladder, the moving object
+needs 80 points and not 20, and with the corrected gate the false loop is visible from 0.1 m. (2) With five labels, blind guessing names 2 of 3 runs in 10.4 %
+of cases, above A4's 10 %. And no one had measured whether a solver can name these faults on V1_02_medium; the pilot's 2 of 3 is one draw.
+
+Design (`$SLAM_EXTRA/exam_key/t4_study.py`, kept with the key because it runs the pilot's script).
+- Candidates: time offset 5 ms, moving object 80 points, texture 0.3, dropped stream 0.3 s, false loop 0.1 m; each magnitude uniform in m* to 2 m*,
+  segment, onset and direction drawn as `make_exam.py` draws them.
+- Named by the pilot's script of 2026-12-19, unchanged. Chapter 34's own rule is reported beside it, not judged.
+- Derivation, 24 draws per fault (seeds 50000 to 50423): a fault stays in the pool if the pilot names at least half of its draws. Fewer than four
+  left: stop, task 4 needs another design.
+- The new task: four runs with four different faults from the pool, three named correctly to pass.
+- Judging, 24 other draws per fault (seeds 51000 to 51423). PASS if the pilot passes at least 80 % of exams (mean over the equally
+  likely fault sets, from its rate per fault) and the better of two blind guessers (independent labels, distinct labels) at most 10 %.
+
+Answerability. If every fault is named at rate p, the exam is passed at 95 % for p = 0.9, 82 % for p = 0.8 and 74 % for p = 0.75. With 120 judging
+runs the rate per run has a standard error of 0.03 to 0.04, so p = 0.9 is told from p = 0.75 at about four standard errors. Rates near 0.8 are not
+resolved, and a result there is reported as marginal. The guesser: 4.2 % for five faults, 5.1 % for four.
+
+Smoke (one draw per fault, seeds 59000 to 59400), criteria from outside the code: S1 the gap in the dropped run lies between the drawn gap and one
+keyframe interval more; S2 the time offset is recovered to 1 ms; S3 `pass_rate` and `guess` equal hand counts (5/16 at p = 1/2; 5 of 120
+arrangements).
