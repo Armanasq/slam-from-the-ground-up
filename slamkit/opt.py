@@ -79,6 +79,25 @@ def _cost(r, kernel):
     return float(np.sum(kernel.rho(np.linalg.norm(r, axis=1))))
 
 
+def at_minimum(g, d, cost, undamped, g_tol=1e-10, dx_tol=1e-10):
+    """Whether a solve has arrived, judged without the damping: a step can be small only because mu is large, as it is
+    after a run of rejections with a wrong Jacobian. # eq-converged
+    g is the gradient, d = diag(H), cost = F, undamped(mu) the solution of (H + mu D) dx = -g for a tiny mu (it only
+    keeps a free gauge solvable). True when one of three holds: max |g_i| / sqrt(d_i) <= g_tol (whitened units, so it
+    does not depend on metres or radians); |dx| <= dx_tol; or the model promises less than 1e-8 of the cost,
+    -g^T dx / 2 <= 1e-8 F. It trusts the Jacobian that made g: one whose wrong g is zero cannot be caught here
+    (factors.check_factor does that)."""
+    if np.abs(g / np.sqrt(np.where(d > 0, d, 1.0))).max() <= g_tol:
+        return True
+    for mu in (1e-12, 1e-8):
+        try:
+            dx = undamped(mu)
+        except (np.linalg.LinAlgError, RuntimeError):
+            continue
+        return bool(np.linalg.norm(dx) <= dx_tol or 0 <= -0.5 * g @ dx <= 1e-8 * cost)
+    return False
+
+
 def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",
           g_tol=1e-10, dx_tol=1e-10, keep_path=False):
     """Minimise sum_i rho(|r_i(x)|) by Gauss-Newton (method='gn') or Levenberg-Marquardt ('lm'). # eq-gn-step
@@ -87,7 +106,8 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
     (Madsen et al. 2004, eq. 3.14); with D = diag(H) that scale is already in D, so mu_0 = tau. LM
     accepts a step only if the cost falls, and updates mu from the gain ratio by Nielsen's rule or Marquardt's x10.
     Returns x and a history dict: cost after every iteration, mu, accepted steps, number of factorisations, whether the
-    normal matrix was singular, and with keep_path the estimate after every iteration."""
+    normal matrix was singular, and with keep_path the estimate after every iteration. converged is at_minimum's verdict,
+    not the size of the last damped step (it was until 2026-12-22)."""
     r = prob.residual(x)
     cost = _cost(r, kernel)
     hist = dict(cost=[cost], mu=[], accepted=0, factorisations=0, converged=False, finite=True, singular=False,
@@ -157,7 +177,8 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
         if keep_path:
             hist["x"].append(x)
         if hist["singular"] or rho <= 0 or np.linalg.norm(dx) <= dx_tol:      # no step lowers the cost any more, or the step is negligible
-            hist["converged"] = bool(not hist["singular"] and np.linalg.norm(dx) <= dx_tol)   # dx is unset if the first factorisation failed
+            D = sp.diags(d) if sp.issparse(H) else np.diag(d)
+            hist["converged"] = not hist["singular"] and at_minimum(g, d, cost, lambda m: _solve(H + m * D, -g), g_tol, dx_tol)
             break
     return x, hist
 
