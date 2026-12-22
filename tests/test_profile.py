@@ -116,3 +116,19 @@ def test_keyframe_queue_by_hand():
 def test_clock_step_is_positive_and_small():
     s = profile.clock_step(time.perf_counter, 20_000)
     assert 0 < s < 1e-4
+
+
+def test_keep_last_drops_exactly_when_the_unbounded_latency_passes_d_plus_one_arrivals():
+    """eq-rt-nodrop, with jittered arrivals: no frame is pushed out iff every frame, in an unbounded queue, finishes before
+    the (d + 1)-th arrival after it. Hand case at depth 1, period 1: 2.0 alone is kept, 1.6 twice loses a frame."""
+    assert not profile.simulate_queue(np.arange(5.0), [2.0, 0.1, 0.1, 0.1, 0.1], 1)[2].any()
+    assert profile.simulate_queue(np.arange(5.0), [1.6, 1.6, 0.1, 0.1, 0.1], 1)[2].sum() == 1
+    rng, seen = np.random.default_rng(0), set()
+    for _ in range(1000):
+        a, d = np.cumsum(rng.uniform(0.8, 1.2, 30)), int(rng.integers(1, 4))
+        s = rng.gamma(4, rng.uniform(0.1, 0.35), 30)
+        fin = profile.simulate_queue(a, s)[1]
+        late = bool((fin[:-(d + 1)] > a[d + 1:]).any())
+        assert late == profile.simulate_queue(a, s, d)[2].any()
+        seen.add(late)
+    assert seen == {True, False}

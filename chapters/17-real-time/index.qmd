@@ -495,9 +495,21 @@ an exact check, and it shows the same queue behaviour; the price is the stalenes
 
 The budget, stated in `validate.py` before any of the runs below: on one core at KITTI's frame rate, every stage in
 one thread, the mean time per frame at most 50 ms and the 99th percentile at most 100 ms, one period, over frames 0
-to 599. The second condition is enough for a keep-last queue of depth 1 to drop almost nothing, and stricter than it
-needs: a slow frame that starts on an empty queue pushes a frame out only if it runs past two periods, when a second
-arrival finds the first still waiting. Each
+to 599. The second condition is enough for a keep-last queue of depth 1 to drop almost nothing, and stricter than the
+queue needs. What the queue needs follows from @eq-rt-lindley. Let $\ell_k$ be the latency frame $k$ would have in an
+unbounded queue. With depth $d$, a frame is pushed out exactly when some frame is still running as the $(d+1)$-th
+arrival after it comes in, so with arrivals every $T$
+
+$$
+\text{no drops} \iff \ell_k = \max(\ell_{k-1} - T,\, 0) + s_k \;\le\; (d+1)\,T \quad \text{for every } k .
+$$ {#eq-rt-nodrop}
+
+For depth 1 a lone slow frame may take two periods, not one. Two in a row may not: 1.6 periods twice gives
+$\ell = 1.6$, then $0.6 + 1.6 = 2.2$, and a frame is lost. In the profile {{< var ch17.p_over_period >}} frames ran longer
+than one period and {{< var ch17.p_over_2period >}} longer than two, so a limit of one period counts about four times as
+many frames as can cost a drop on their own. The budget was fixed before the runs and is kept: it is a budget for latency,
+met by a system whose frames are nearly all done before the next one arrives. A budget for drops alone would
+bound the 99th percentile of $\ell_k$ by two periods. Each
 change below alters one setting of `system.Settings`; its time is measured alone on frames 0 to 599, and its accuracy
 over all of KITTI 00, with a run of the base configuration started at frame 1 (`jitter`) to set the resolution floor
 of chapter 16: {{< var ch17.floor_ate >}} m in ATE and {{< var ch17.floor_terr >}} points in segment error.
@@ -535,6 +547,13 @@ mean less than either of those. The 99th percentile is set by keyframe frames, a
 brought those under one period here, at the price above; the remedy of @sec-rt-threads, moving local mapping off the tracking thread, attacks
 exactly that tail, and the two-thread model's tracking latency, {{< var ch17.m_slow1_track_lat_ms >}} ms at the
 99th percentile, is inside the budget's second condition without any loss of keyframes.
+
+Read the 99th-percentile column again with @eq-rt-nodrop in mind. 1000 features, the window of 3 and the ratio 0.5 miss
+100 ms and stay below 200 ms, so at most one frame in a hundred can cost a drop on its own there; a keep-last queue
+might accept any of the three, and the first and last also meet the condition on the mean. How many frames each would drop depends on whether slow frames
+follow each other, which a percentile cannot say. These runs stored the percentiles and not each frame's time, so the
+count is missing from the table; `validate.py` now records it (`sw_*_drop`) for the next timed run. "Only 500 features
+passed" is a statement about the budget, not about the queue.
 
 ![Each configuration's 99th-percentile time per frame against its ATE over KITTI 00. A point that met the whole budget
 (mean and 99th percentile) is drawn in blue; only 500 features did. The dashed line is the 99th-percentile limit.](figures/budget.png){#fig-rt-budget width=70%}

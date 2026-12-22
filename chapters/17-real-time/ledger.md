@@ -133,3 +133,17 @@ are wall-clock.
   +2.30 m). Text corrected
 - The machine was shared: load 4.4 at the start, 23 in the sparsity timing. The accuracy values do not depend on that.
   Every time in this chapter has to be measured again on an idle machine
+
+## 2026-12-22 the budget's second condition: what a keep-last queue needs (text; one added value; no check changed)
+
+- Confirmed. In the last full run 1449 of 4541 frames exceed one period and 360 exceed two, so the condition counts four
+  times the frames that can cost a drop on their own. On frames 0 to 599 of `data/queue.json`: 162 over one period, 58
+  over two, 59 dropped by the model at depth 1
+- Derived and tested: with depth d a frame is dropped if and only if some frame, in an unbounded queue, finishes after the
+  (d + 1)-th arrival behind it (`tests/test_profile.py`, 1000 random queues, both outcomes seen). Lone slow frames may take two
+  periods; 1.6 periods twice in a row may not
+- The budget was registered before the runs and stays; so does "only 500 features meets it". `validate.py` now stores the
+  model's drops and the frames over two periods of each configuration (`sw_*_drop`, `sw_*_over2`), as values. Not rerun in
+  full: the machine was at load 40 to 56 and this chapter's times are waiting for an idle machine anyway
+- Smoke (5 min, load 12 to 26): PASS on every check; the new counts are there for all six timed configurations. The full run waits for
+  an idle machine, with the rest of this chapter's times

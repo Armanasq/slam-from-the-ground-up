@@ -389,6 +389,9 @@ for n in SWEEP:
     R[f"sw_{n}_ate"], R[f"sw_{n}_terr"] = f"{a_:.2f}", f"{t_:.2f}"
     R[f"sw_{n}_ms"], R[f"sw_{n}_p99"] = ms(sw[n]["mean"]), ms(sw[n]["p99"])
     R[f"sw_{n}_kf"], R[f"sw_{n}_loops"] = o["kf"], o["loops"]
+    if n in TIMED:                       # reported, not part of the budget (2026-12-22): the drops a keep-last queue of
+        R[f"sw_{n}_drop"] = int(profile.simulate_queue(arr, tt, 1)[2].sum())   # depth 1 makes with these service times
+        R[f"sw_{n}_over2"] = int((tt > 2 * period).sum())
     R[f"sw_{n}_meets"] = "yes" if sw[n]["meets"] else "no"
     R[f"sw_{n}_load"] = ", ".join(map(str, TIMED.get(n, o)["load"][:3]))
 fl_a = max(1.0, 2 * abs(sw["base"]["ate"] - sw["jitter"]["ate"]))
