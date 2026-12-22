@@ -61,6 +61,10 @@ class Results:
         self.checks.append({"name": name, "pass": bool(ok), "detail": detail})
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
 
+    def add_diagnostic(self, name):
+        """Take over the values that the diagnostic script <name>.py measured last (see diagnostic below)."""
+        self.values.update(json.loads((self.dir / f"{name}.json").read_text()))
+
     def data(self, name, obj):
         """Small JSON for an interactive (OJS) figure: chapters/NN-*/data/<name>.json, loaded with FileAttachment."""
         (self.out("data") / f"{name}.json").write_text(json.dumps(obj, separators=(",", ":")))
@@ -76,6 +80,18 @@ class Results:
         (self.dir / name).write_text(json.dumps(out, indent=1, default=_plain) + "\n")
         print(("SMOKE " if SMOKE else "") + ("PASS" if ok else "FAIL"))
         sys.exit(0 if ok else 1)
+
+
+def diagnostic(script, values):
+    """For a diagnostic script beside validate.py: writes its values to <script>.json and into the chapter's results.json, so
+    the text can quote them without a full run. validate.py reads the same file (Results.add_diagnostic), so a later
+    full run keeps them. Values only: a diagnostic never touches a check."""
+    p = Path(script).resolve()
+    p.with_suffix(".json").write_text(json.dumps(values, indent=1, default=_plain) + "\n")
+    f = p.parent / "results.json"
+    r = json.loads(f.read_text())
+    r["values"].update(values)
+    f.write_text(json.dumps(r, indent=1, default=_plain) + "\n")
 
 
 def compare(rows, script):
