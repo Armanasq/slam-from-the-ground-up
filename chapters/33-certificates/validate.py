@@ -592,7 +592,7 @@ def main():
     ax[1].axhline(np.median([1e-9 * 600]), color=REF, ls="--", lw=1)
     ax[1].text(0.03, 0.62, "eta (typical); circles pass, triangles fail", transform=ax[1].transAxes, fontsize=8)
     ax[1].set(yscale="log", ylim=(1e-15, 10), xlabel="RMS rotation error (deg)",
-              ylabel="-lam_min at the chordal answer (1e-14: >= 0)")
+              ylabel="-lam_min at the chordal answer")
     for kind, ls, mk in zip(STARTS, [":", "-", "--"], ["s", "o", "^"]):
         ax[2].plot([r["rms"] for r in rows], [r[f"succ_{kind}"] / NREAL for r in rows], ls, marker=mk, label=kind)
     ax[2].set(xlabel="RMS rotation error (deg)", ylabel="fraction reaching the best rank-3 cost", ylim=(-0.05, 1.05))
