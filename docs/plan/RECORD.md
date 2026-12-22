@@ -71,7 +71,8 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
 - Chapter 06: X2r's control has no gate, so its attribution is confounded; every filter gets the true noise
 - EuRoC V2_01 to V2_03 do not match their published stereo calibration: rows 1.8 px apart, controls fit. One rotation
-  repairs the rows of all three. Whether the cause is a rotation or a shifted principal point is open (H2, H2r fail).
+  repairs the rows of all three. The cause is open (H2, H2r fail), and so is the effect on odometry (H4 fails with its control). Stopped, with a
+  penalty entry in chapter 10's ledger.
   `tools/stereo_calib_check.py`, `tools/stereo_calib_odometry.py`. Chapters 10, 11, 12, 16, 20, 21 and 32 use the pair
 - Chapter 07: rectification is used and never derived; the cause of stereo errors below 5 m is unknown
 - Chapter 09: the homography is never estimated, so a reader cannot compute R_H

@@ -121,9 +121,10 @@ The shift repairs the search, not the geometry. A right camera pitched by a smal
 normalised coordinates $(x, y)$ by $f(1 + y^2)\,\delta$ in row and by $f x y\,\delta$ in column. The row part is the
 nearly constant offset. The column part is a disparity error that is zero on the image axes and has opposite signs in
 neighbouring corners: with $f = 436$ px, $\delta = 0.215°$ and a corner at $x = 0.8$, $y = 0.5$ it is
-$436 \cdot 0.4 \cdot 0.00375 = 0.65$ px, 4 % of the 16 px of disparity that a point at 3 m has. The repair is to correct
-the rotation between the cameras and rectify again. A test of that is in the ledger, and it changes how the EuRoC
-result below should be read.
+$436 \cdot 0.4 \cdot 0.00375 = 0.65$ px, 4 % of the 16 px of disparity that a point at 3 m has. A principal point that moved by a pixel or two gives the same rows and no disparity error at all. The two causes differ
+only by the $y^2$ term, a few tenths of a pixel at the top and bottom of the image. We fitted both together on frames of
+the three V2 sequences: one of them points to a rotation, the other two to a mixture, so the rows do not say which it is
+(`tools/stereo_calib_check.py`). The library keeps the published calibration and the row shift.
 
 ### A single camera: two views, and a choice
 
@@ -585,9 +586,11 @@ nearly as good, and the difference is in what accumulates. The ORB-SLAM3 runs th
 M1 passes by the definition written before the run, with ratios of {{< var ch10.m1a_ratio >}} and
 {{< var ch10.m1b_ratio >}} against a limit of 3. The course is about twice as far off as ORB-SLAM3 on both datasets, but
 the two gaps have different causes. On KITTI a large part is what the course has not built yet, local bundle adjustment
-(@sec-ba-local measures it). On EuRoC most of it is the calibration: with the rotation between the cameras corrected from
-the rows of matched points, and nothing else changed, the same code's ATE falls by more than 40 %, to within 1.5 cm of
-ORB-SLAM3's, which used the published calibration (`ledger.md`, 2026-12-22).
+(@sec-ba-local measures it). On EuRoC V2_01 the calibration may be part of it.
+Rectifying with a rotation fitted to the rows brings this one trajectory's ATE below ORB-SLAM3's. The error over 2 s,
+which has many more independent samples than one ATE, does not change by an amount the data resolve, on V2_01, V2_02 or
+V2_03. A deliberately wrong rotation on V1_01 is not resolved either, so that test could not have seen the effect
+(`ledger.md`, 2026-12-22). One better ATE is a reason to look, not a result.
 
 ::: {.content-visible when-format="html"}
 ```{ojs}

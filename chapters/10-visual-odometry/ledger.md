@@ -2,7 +2,25 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
-## 2026-12-22 EuRoC: most of the gap to ORB-SLAM3 is the calibration, not the missing bundle adjustment
+## 2026-12-22 Penalty (answerability): the calibration's effect on odometry was tested without computing what the test could see
+
+- Question: does the rotation fitted on V2_01's rows improve stereo odometry on V2_02 and V2_03? Script written and its
+  criteria fixed before running: `tools/stereo_calib_odometry.py`
+- Result: H4 FAIL and P4, the positive control, FAIL. Paired change of the 2 s error, rotation minus published: V2_02 +2.3
+  mm (-12.7 to +10.8), V2_03 +5.3 (-8.0 to +22.0), V2_01 +1.0 (-2.3 to +4.1). V1_01 with the wrong rotation: +0.6 (-1.8
+  to +3.1). ATE, one run each: V2_01 0.118 to 0.040 m, V2_02 0.472 to 0.432, V2_03 3.32 to 2.95, V1_01 0.144 to 0.281
+- The control shows the test cannot see an effect of this size, so H4's FAIL says nothing about the rotation. The ATEs all
+  point the same way and are four single runs: suggestive, not evidence
+- Own error: the script says "the interval's width is the detectable effect and is printed", which is after the run.
+  The interval of the 400-frame smoke, already up to 250 mm wide, was the warning. H2 of `stereo_calib_check.py` had the
+  same fault: its expected gain (0.021 px) was computed after it failed. H2r then failed because the simulation behind
+  it used independent noise and the real residuals vary from frame to frame
+- Spent: about 0.6 h, 3 min of compute, one commit. Earliest detectable: before the first run, by scoring the control alone
+- The line stops here. `vo.euroc_rectify` is unchanged. It reopens only with a detectable effect computed first and
+  reviewed by someone else
+- The entry below overstated its result; its title and the chapter's text are corrected
+
+## 2026-12-22 EuRoC: one run suggests most of the gap to ORB-SLAM3 is the calibration, not the missing bundle adjustment
 
 - Claim tested: "the gap [on both datasets] is the part of a visual SLAM front end the course has not built yet".
 - Cause suspected: `stereo_row_offset` shifts the rows by a constant, but a pitch delta between the cameras also changes

@@ -476,8 +476,8 @@ and set aside: EuRoC's cam0 and cam1 with their `sensor.yaml` extrinsics leave S
 {{< var ch08.eu_stereo_med >}} px from their epipolar lines (three pairs), so that stereo pair would fail the trust
 test. The cause is in the data. All sequences ship the same `sensor.yaml`, and on V1_01 and MH_01 the same test finds a
 residual of a fraction of a pixel, while on V2_01, V2_02 and V2_03 every line is missed on the same side by nearly the
-same amount, as a small change in pitch between the two cameras would do (numbers in `ledger.md`). The rig was no longer the one that was calibrated when
-the V2 sequences were recorded. A stereo front end on V2 meets it as rows that do not line up.
+same amount, as a small change in pitch between the two cameras, or a principal point that moved, would do (numbers in
+`ledger.md`). The published calibration does not describe the rig as it was when the V2 sequences were recorded. A stereo front end on V2 meets it as rows that do not line up.
 
 ## Results on the course data {#sec-results}
 
