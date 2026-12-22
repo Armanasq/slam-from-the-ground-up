@@ -104,3 +104,16 @@
   against 0.01 / 8 = 0.00125; every held-out staircase certified. At 8 and 10 deg at least one held-out instance was not
   tight; one or two instances cannot reach significance (p = 1 and 0.47), the limit of a test on ten. The other
   checks give the results of 2026-12-17. No warnings
+
+## 2026-12-22 Text errors found in the review (corrected; no check, code or result changed)
+
+- Toy: "the cost here is close to a chi-square with 3 degrees of freedom" holds only if the noise is what the weights
+  claim. The toy draws 0.05 rad and claims 0.6 rad, so its global cost is 0.0148. Now conditional.
+- Cube: the 3D Langevin recipe (Handbook p. 172, SE-Sync p. 26 eq. 58, `certify.langevin`) omits the volume factor
+  1 - cos(theta) of SO(3), so the rotation noise is sqrt(3) smaller than kappa claims. Test (scratch script, cube of
+  side 6 at kappa for 4 degrees, 5 seeds): optimal cost over degrees of freedom 0.57 with the recipe, 1.00 with angles
+  drawn from exp(2 kappa cos)(1 - cos). The comparison with SE-Sync's curve is unaffected (same recipe); intel's H1 is 2D
+  and unaffected. The docstring of `certify.langevin` still calls it the isotropic Langevin distribution: open.
+- 16 degrees: the text said nothing in the cost flags the wrong minimum. It is 548.3 and the correct answers span 336
+  to 494, so it lies just above the range. Reworded.
+- H1b tests the small-noise limit; the text presented it beside the large-sample limit as if they were one. Named.

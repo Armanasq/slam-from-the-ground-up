@@ -52,7 +52,8 @@ NEES alone suggests.
 ## NEES, by hand first {#sec-consistency-hand}
 
 The normalised estimation error squared is the squared Mahalanobis length of the error under the estimator's own
-covariance [@barfoot2026state, pdf p. 195, eq. 5.11]:
+covariance, a standard check of a Kalman filter's tuning [@barfoot2026state, pdf p. 195, eq. 5.11;
+@chen2018nees, pdf p. 2]:
 
 $$
 \epsilon_k = \hat e_k^\top \hat P_k^{-1} \hat e_k .
@@ -170,8 +171,8 @@ Before the lab was built, the arithmetic for its two data sets was:
 : What each test can see at 80 % power. $\lambda$ is the true error covariance over the reported one. {#tbl-cons-mde}
 
 The legged-robot covariance of @sec-consistency-claim, at a mean NEES per degree of freedom of 0.33 to 0.56, lies
-below the over-conservative limit of both, so either test would catch an error of that size four times in five. An
-error of 20 % in variance would pass both unseen.
+below the over-conservative limit of both, so either test would catch an error of that size four times in five. A
+variance 20 % too small would pass either velocity test about three times in four.
 
 ### NIS, when there is no ground truth
 
@@ -197,7 +198,7 @@ The dense inverse costs $O(n^3)$ time and $n^2$ memory and is the reference the 
 Column solves, `opt.marginal_cov` from chapter 05, factor $H$ once and solve $HX = E$ for the columns of the wanted
 blocks; the cost grows with the number of blocks wanted. The third works on the factor itself. With $H = R^\top R$ and
 $R$ upper triangular, $R^\top R\Sigma = I$ gives a recursion over the rows of $R$ from the last to the first
-[@kaess2009covariance, pdf p. 3, eqs. 4 to 7]:
+[@kaess2009covariance, pdf p. 3, eqs. 4 to 7, where the sparse form is credited to Golub and Plemmons]:
 
 $$
 \sigma_{il} = -\frac{1}{r_{ii}}\sum_{j > i,\ r_{ij}\neq 0} r_{ij}\,\sigma_{jl}\quad (l > i),
@@ -290,7 +291,7 @@ overconfident "regardless of the sign of the bias" [@barfoot2026state, pdf p. 19
 
 Wrong observability. A standard EKF evaluates its Jacobians at estimates that change from step to step, and its
 linearised model then has an observable subspace larger than the real system's, so the covariance shrinks in
-directions no measurement informs [@huang2008analysis, p. 1]. Chapter 06 measured the EKF-SLAM pose NEES peaking at
+directions no measurement informs [@huang2008analysis, pdf p. 1]. Chapter 06 measured the EKF-SLAM pose NEES peaking at
 {{< var ch06.e1_peak_nees >}} just after a loop closure (@sec-ekfslam-nees). Chapter 20 found the same spurious
 direction in the MSCKF's observability matrix, but over {{< var ch20.n_runs >}} simulated runs the mean pose NEES was
 {{< var ch20.n_std >}} for the standard filter and {{< var ch20.n_fej >}} with first-estimates Jacobians (FEJ), both
@@ -318,7 +319,7 @@ filter of @sec-consistency-claim is a measured instance whose cause its report l
 Three responses to a failed NEES test are on the table. Inflating multiplies the reported covariance by a factor and
 leaves the estimate alone. Tuning changes a noise parameter of the model, which changes the gain and therefore the
 estimate. Fixing changes the model's structure, for example by adding a bias to the state, which Barfoot shows makes
-the biased Kalman filter consistent again when the bias is observable [@barfoot2026state, pdf p. 200, eq. 5.38]. Each
+the biased Kalman filter consistent again when the bias is observable [@barfoot2026state, pdf pp. 200, 201, eqs. 5.38 to 5.42]. Each
 can bring the mean NEES to $d$, so the mean NEES cannot choose between them. Something else has to.
 
 A linear filter lets that question be answered exactly. A filter with model $(F, H, Q, R, \hat P_0)$ runs on a truth
@@ -373,7 +374,8 @@ the mean NEES over the second half is 2 gives $q$ = {{< var ch32.k_q_tuned >}}, 
 true white noise, and a NEES profile between {{< var ch32.k_tuned_min >}} and {{< var ch32.k_tuned_max >}}, inside the
 band everywhere. On NEES alone the tuned filter passes. It is still wrong, and the innovations show it. For the optimal
 filter the innovation at a fix is uncorrelated with every earlier measurement, because the prediction is the
-conditional mean given them, so successive innovations are uncorrelated and their normalised variance, the NIS, is 1.
+conditional mean given them, so successive innovations are uncorrelated and their normalised variance, the NIS, is 1; Chen and co-authors list this
+whiteness as a condition of consistency beside the two on the error [@chen2018nees, pdf p. 2].
 The tuned filter's normalised innovations at consecutive fixes have a correlation of {{< var ch32.k_rho_t >}} and a mean
 NIS of {{< var ch32.k_nis_t >}}; the filter with the bias in its state gives {{< var ch32.k_rho_a >}} and
 {{< var ch32.k_nis_a >}}, and its expected NEES is exactly 3 at every step (K5). A bias treated as white noise leaves
@@ -382,9 +384,9 @@ its signature in time, where a white model cannot put it.
 So the order of tests is: NEES against the band for the size of the problem, the NEES profile over time and per
 direction for its shape, then the innovations' whiteness and NIS for its structure. Barfoot's supervised covariance
 estimation, which fits $Q$ and $R$ from residuals evaluated at the ground truth, ends with the same advice: validate the
-estimated covariances with the consistency tests on a separate data set [@barfoot2026state, pdf pp. 192 and 193,
+estimated covariances with the consistency tests on a separate data set [@barfoot2026state, pdf pp. 212 and 213,
 eqs. 5.80 and 5.81]. His adaptive estimation, which fits the noise to a trailing window of innovations, is in his words
-an attempt to make the filter consistent according to the NIS test [@barfoot2026state, pdf p. 195], so it inherits
+an attempt to make the filter consistent according to the NIS test [@barfoot2026state, pdf p. 215], so it inherits
 NIS's blindness to which noise is wrong.
 
 ## NEES of the MSCKF on the simulator {#sec-consistency-sim}
@@ -471,8 +473,8 @@ three axes, inside the pre-registered 0.3 (E1).
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
 
-The MSCKF on this sequence scores {{< var ch32.e_ate_mm >}} mm of ATE, a good result for an open-loop filter. Before
-looking at @fig-cons-euroc, guess the velocity NEES: inside the band, a few times the dimension, or ten times more?
+The MSCKF on this sequence scores {{< var ch32.e_ate_mm >}} mm of ATE. OpenVINS's stereo filter, the same kind of estimator,
+reports 53 mm [@geneva2020openvins, pdf p. 6, Table II], so this one is not among the good ones. Before looking at @fig-cons-euroc, guess the velocity NEES: inside the band, a few times the dimension, or ten times more?
 :::
 
 ![Velocity NEES of the FEJ MSCKF on EuRoC V2_01. Left: every frame (line) and the {{< var ch32.e_n >}} samples 5 s
@@ -491,10 +493,13 @@ deviations of {{< var ch32.e_sig_axes_mms >}} mm/s, and the vertical axis carrie
 @sec-consistency-disagree gives the tests that located the cause. In short: not the pairing, not a clock offset, and
 only partly the reference, whose own velocity disagrees with the derivative of its own positions by
 {{< var ch32.e_gt_selfdiff_mms >}} mm/s RMS per axis. Re-running the smoke's 600 frames with one noise of the model
-scaled at a time moved the covariance much more than the error, and the bias random walks moved it most. A post hoc
+scaled at a time moved the covariance much more than the error, and the bias random walks moved it most. The whole
+sequence says more. A post hoc
 run of the whole sequence with both bias random-walk densities ten times larger, which no check reads, gives a mean
 NEES of {{< var ch32.e10_mean >}} at the same samples, an error RMS of {{< var ch32.e10_err_v_rms_mms >}} mm/s and a
-median standard deviation of {{< var ch32.e10_sig_v_med_mms >}} mm/s. That is tuning on the test sequence, so it
+median standard deviation of {{< var ch32.e10_sig_v_med_mms >}} mm/s. So over 110 s the error halves as the reported
+deviation doubles: a bias model that is too stiff holds a wrong bias, which corrupts the estimate as well as its
+covariance. That is tuning on the test sequence, so it
 says where the model is short, not what the right densities are; @sec-consistency-fix showed that a tuned noise can
 pass NEES and still be wrong, and the run is still above the band. Chapter 20 already called its
 accelerometer-bias prior provisional, and this is the measurement that says by how much the covariance it produces
@@ -541,7 +546,8 @@ cheapest first:
    {{< var ch32.e_gt_selfdiff_mms >}} mm/s RMS per axis, against a filter standard deviation of
    {{< var ch32.e_sig_axes_mms >}} mm/s. A reference as noisy as the claimed covariance can at most double the NEES
 4. The estimator. Change one noise of its model at a time on the same data and watch whether the error or the
-   covariance moves. Here the covariance moved and the error did not, and the bias random walks moved it most
+   covariance moves. On the first 600 frames only the covariance moved, most with the bias random walks; on the whole
+   sequence those walks moved the error as much, so run the test on the full record before saying which one is at fault
 
 ### A correlation test on too short a record
 
@@ -629,6 +635,6 @@ variance that is too small by a large factor usually means the sum over $J$ was 
    NEES?
 5. Fill in `exercise.py` and run it until every row agrees. Then replace the recursion's diagonal formula with
    $1/r_{ii}^2$ only. Which printed number changes, and by roughly how much on a graph with loop closures?
-6. The post hoc EuRoC run with bias random walks ten times larger changed the velocity NEES and barely moved the
+6. The post hoc EuRoC run with bias random walks ten times larger changed the velocity NEES and halved the
    error. Write down what you would need, and from which data, to decide between that model and a larger
    accelerometer-bias prior, without testing on the sequence you tuned on

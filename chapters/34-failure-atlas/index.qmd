@@ -14,7 +14,8 @@ drift. P5 failed because the window's drift is correlated from keyframe to keyfr
 of the method. P9, A1 and D1 could not pass as written; the course owner retired them on 20 December 2026, and their
 replacements P9r, A1r and D1r were written before their held-out runs on V2_02 and new simulation seeds. A1r and D1r
 pass. P9r passed, then failed after `slamkit`'s IMU integration and the window's marginalisation were fixed on
-20 December 2026, and P2, which predicted the half-sample lag that fix removed, fails with it (`ledger.md`).
+20 December 2026. P2, which predicted the half-sample lag that fix removed, fails with it and was withdrawn on
+21 December 2026 (`ledger.md`).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -53,7 +54,10 @@ signature is predicted from the physics of the fault before the run: otherwise a
 the signature. Every prediction in this chapter is a check in `validate.py`, written before the first run,
 with the theory it came from.
 
-The SLAM Handbook lists where gross errors come from: wrong data association, which includes loop closures between
+Cadena and co-authors ask for SLAM that knows when it is about to fail, and list wrong
+association, degraded sensors and changing scenes among the causes [@cadena2016past, pdf pp. 7, 8]. Bujanca and
+co-authors measure what such conditions cost open-source systems in accuracy, one at a time and combined
+[@bujanca2021robust, pdf p. 1]. The SLAM Handbook lists where gross errors come from: wrong data association, which includes loop closures between
 places that only look alike; objects that move although the model assumes a static world; and sensors that fail or
 degrade [@carlone2026handbook, pdf p. 92]. It then shows that one such measurement in a least-squares problem can bend
 the whole estimate [@carlone2026handbook, pdf p. 93]. That chapter is about removing outliers once they are suspected.
@@ -102,9 +106,9 @@ print(round(out["truth"]["ate_m"] * 1e3, 1), "mm")
 ```
 
 ```
-{'gap': 1.0, 'tracks_min': 0.516, 'loop_max': 0.585, 'outlier_max': 0.084, 'ba_step': 0.557, 'offset_ms': 4.354,
- 'radial': 1.113, 'imu_chi2': 240.939, 'res_px': 0.51, 'ms_p95': 266.636}
-69.1 mm
+{'gap': 1.0, 'tracks_min': 0.516, 'loop_max': 0.947, 'outlier_max': 0.233, 'ba_step': 0.344, 'offset_ms': 5.344,
+ 'radial': 0.934, 'imu_chi2': 21.519, 'res_px': 0.601, 'ms_p95': 286.359}
+51.6 mm
 ```
 
 `ms_p95` here is the 95th percentile of keyframe time while thirty runs shared the machine; alone the window takes
@@ -152,14 +156,23 @@ estimate should see only a fraction of $d$, so the prediction (P1) was written a
 Qin and Shen model the same lag on the whole feature velocity, $z(t_d) = z + t_d V$ [@qin2018td, pdf p. 3, eq. 4],
 and estimate $t_d$ inside the optimiser; @eq-atlas-offset only reads a finished run's residuals.
 
-The second signature is simpler. A loop factor's residual $r$ after the solve, whitened by its covariance, has chi²
-$r^\top\Sigma^{-1} r$ with 6 degrees of freedom if the loop and the odometry are both right; above the 99 % point,
-16.81, the loop disagrees with everything else [@mangelson2018pcm, pdf p. 3]. A 0.3 m error in $x$ with 0.05 m of
+The second signature is simpler. Compose a loop measurement with the odometry between its ends. If both are right, the
+disagreement $e$, whitened by its own covariance, has a chi² distribution with 6 degrees of freedom
+[@mangelson2018pcm, pdf p. 3], and above the 99 % point, 16.81, the two disagree. A 0.3 m error in $x$ with 0.05 m of
 standard deviation per axis gives $(0.3/0.05)^2 = 36 > 16.81$ (check H2):
 
 $$
 \chi^2 = r^\top \Sigma^{-1} r \;>\; \chi^2_{6,\,0.99} = 16.81 .
 $$ {#eq-atlas-loopgate}
+
+The loop stage reads something slightly different, and the difference has a direction. It takes $r$ to be the loop
+factor's residual after the solve, and $\Sigma = \Sigma_l$ the loop's covariance alone. For one loop in a linear chain
+whose odometry between the two ends has covariance $\Sigma_o$, the solve splits $e$ so that
+$r = \Sigma_l(\Sigma_l + \Sigma_o)^{-1} e$. Then
+$r^\top\Sigma_l^{-1}r = e^\top(\Sigma_l+\Sigma_o)^{-1}\Sigma_l(\Sigma_l+\Sigma_o)^{-1}e \le e^\top(\Sigma_l+\Sigma_o)^{-1}e$, the
+proper chi². In one dimension with $\Sigma_o = 3\Sigma_l$ it is a quarter of it. So this gate is conservative: with
+right covariances it flags a true loop less often than 1 % of the time, and it misses small false loops that the
+proper test would catch.
 
 ## Can the fault be seen at all? {#sec-atlas-answer}
 
@@ -181,12 +194,13 @@ since the gyro integration was fixed). How many of the six segments will show a 
 of the six clean runs, the dashed line the threshold. Intrinsics: focal error in percent (solid) or $k_1$ times 100
 (dashed). The bias step never leaves the band.](figures/atlas_answer.png){#fig-atlas-answer}
 
-@fig-atlas-answer gives the answer. Time offset, moving object, texture loss and the dropped stream are visible at the
+@fig-atlas-answer gives the answer. Time offset, texture loss and the dropped stream are visible at the
 smallest magnitude on every segment, so their $m^*$ is the bottom of the ladder: {{< var ch34.m_time_offset >}} s,
-{{< var ch34.m_dynamic >}} points, a strip {{< var ch34.m_texture >}} of the width, a gap of {{< var ch34.m_dropped >}}
-s. The false loop needs {{< var ch34.m_false_loop >}} m. Intrinsics crossed on {{< var ch34.ans_intrinsics_n >}} segments at the three
-steps, so $m^*$ is the largest, {{< var ch34.m_intrinsics >}}. The bias step crossed on {{< var ch34.ans_bias_step_n >}} (check A1
-fails): the clean runs' accelerometer bias itself moves by up to the threshold within 3 s while it converges from
+a strip {{< var ch34.m_texture >}} of the width, a gap of {{< var ch34.m_dropped >}}
+s. The false loop needs {{< var ch34.m_false_loop >}} m. The moving object crossed on {{< var ch34.ans_dynamic_n >}} segments at the three
+steps, so it needs the largest cluster, {{< var ch34.m_dynamic >}} points. Intrinsics crossed on {{< var ch34.ans_intrinsics_n >}} and never reached five
+of six; the largest step, {{< var ch34.m_intrinsics >}}, is used without having met the rule. The bias step crossed on {{< var ch34.ans_bias_step_n >}} (check A1
+fails on these two): the clean runs' accelerometer bias itself moves by up to the threshold within 3 s while it converges from
 zero, so a step of 0.4 m/s² hides inside that settling. The held-out bias runs were made at 0.4 to 0.8 m/s² anyway,
 and the confusion matrix below shows what that buys. Subtracting the clean run of the same segment removes the
 settling: A1r (after the owner's ruling) takes the change of $b_a$(fault) $-$ $b_a$(clean) over 3 s, and on six new
@@ -268,7 +282,7 @@ after its stamp, comes out short by $\alpha T\,\Delta t/2$, a lag of exactly $\D
 centred on each stamp is exact. With today's integrator P2's own derivation predicts a clean offset of zero, and the
 clean runs are spread far less than 0.7 ms, so the statistic would have seen the predicted offset had it been there.
 The general lesson: a prediction that takes its size from a defect of the pipeline measures that defect, and it dies
-with the fix. P2 is proposed for withdrawal without a replacement, pending the owner (`ledger.md`); a check that the
+with the fix. P2 was withdrawn without a replacement on 21 December 2026 (`ledger.md`); a check that the
 clean offset is zero would only repeat chapter 21's C1. A 10 ms offset raises $\hat d$ by {{< var ch34.p1_10_ms >}} ms and a 20 ms offset by {{< var ch34.p1_20_ms >}} ms (P1): about half of
 the injected offset reaches the residual, at both sizes, and on all six segments within a fraction of a millisecond
 (@fig-atlas-timeoffset). On the whole of V2_01 the estimate moves from {{< var ch34.full_offset_ms >}} to
@@ -332,8 +346,9 @@ the clean runs' 3 s bias change spans {{< var ch34.a1_clean_ba_step >}} m/s² an
 {{< var ch34.a1_ba_th >}} m/s². A step is visible as a step only against a bias that
 has already settled, which in this set-up means segments longer than 30 s or a bias carried over from a previous run.
 The error against the ground truth does show it: the held-out bias-step runs have a median ATE of
-{{< var ch34.ate_bias_step_mm >}} mm against {{< var ch34.ate_clean_mm >}} mm clean, the largest of any fault. A fault
-that costs the most and shows the least in the outputs is the one to worry about. Chapter 32's NEES test is the check
+{{< var ch34.ate_bias_step_mm >}} mm against {{< var ch34.ate_clean_mm >}} mm clean. The moving object
+({{< var ch34.ate_dynamic_mm >}} mm) and the time offset ({{< var ch34.ate_time_offset_mm >}} mm) cost more, but both cross
+their thresholds. The bias step multiplies the error and crosses nothing, which makes it the one to worry about. Chapter 32's NEES test is the check
 that sees it with ground truth: an overconfident bias model is what made its EuRoC velocity NEES fail (E2).
 
 ### Moving object {#sec-atlas-dynamic}
@@ -373,7 +388,7 @@ segments (@fig-atlas-falseloop). The other half of the check failed (P5): {{< va
 between the two ends of a loop, the window had drifted up to {{< var ch34.p5_drift_ratio_max >}} times what the
 one-step noise model predicts when its errors are added as independent steps. The window's error is correlated from keyframe to keyframe
 (it follows the bias and tilt estimates), so a covariance built from one-step errors is too small over 75 keyframes.
-The chi² test assumes Gaussian noise with the stated covariance [@mangelson2018pcm, pdf p. 3]; the odometry here does
+The gate errs towards accepting loops (@sec-atlas-hand), so the true excess is larger than this share suggests. The chi² test assumes Gaussian noise with the stated covariance [@mangelson2018pcm, pdf p. 3]; the odometry here does
 not have it.
 
 ![Loop factor chi² after the solve: the 20 true loops of the clean training runs, and the false loop at each of three
@@ -404,7 +419,7 @@ exactly and ORB-SLAM's score $R_H$ picks it, {{< var ch34.d2_rh_rot >}} for a 5�
 rotation row of the same table [@carlone2026handbook, pdf p. 342]. Chapter 09's $R_H$
 test and chapter 20's initialisation checks are the ones that catch these. Li and Mourikis show the time-offset
 version of the same problem: under constant angular velocity the offset cannot be identified from rotations at all
-[@li2014online, pdf p. 9].
+[@li2014online, pdf pp. 9, 10].
 
 ## The atlas on one page {#sec-atlas-table}
 
@@ -444,8 +459,10 @@ rest below it. That is a candidate false loop, and the obvious objection is the 
 supports: any fault that adds drift makes a correct loop look wrong. The residual panels decide it. The rotational
 residual against the rate has a slope that gives an offset {{< var ch34.myst_offset_dev >}} ms from the clean
 reference, inside the clean spread; the IMU chi² median is {{< var ch34.myst_imu_chi2 >}}, inside it too; the bias
-moves by {{< var ch34.myst_ba_step >}} m/s² over 3 s, less than clean runs settle. Nothing but the one loop is
-abnormal, so the loop itself is wrong. The label: {{< var ch34.myst_fault >}}, {{< var ch34.myst_mag >}} m; the rule
+moves by {{< var ch34.myst_ba_step >}} m/s² over 3 s, less than clean runs settle. One more feature crosses its
+threshold: the outer-to-inner residual ratio is {{< var ch34.myst_radial_dev >}} from the V2_01 reference. The clean V2_02
+runs sit {{< var ch34.b1_radial_dev_clean_test >}} away, so on this sequence it says nothing (@sec-atlas-blind). A reader
+without clean V2_02 runs could not have dismissed it. What remains is the one loop, so the loop itself is wrong. The label: {{< var ch34.myst_fault >}}, {{< var ch34.myst_mag >}} m; the rule
 said {{< var ch34.myst_pred >}}. The ATE, {{< var ch34.myst_ate_mm >}} mm, is that of the clean run, because the
 loop stage runs after the window and does not feed back into it. The processing time per keyframe (median {{< var ch34.myst_ms_med >}} ms)
 is not a fault either: thirty runs shared the machine, and chapter 17 found the same load dependence
@@ -533,7 +550,7 @@ a warning. Checks: {{< var ch34.status >}}.
 | H1 | offset from one centred feature | hand calculation | 1e-9 s | pass |
 | H2 | loop chi² against the bound | hand calculation | exact | pass |
 | P1 | offset estimate rise for 10 and 20 ms | the injection, attenuated | 0.3 to 1.2 of $d$ | pass |
-| P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | {{< var ch34.p2_clean_ms >}} ms, fail (the lag it predicts was removed on 2026-12-20; `p2_cause.py`) |
+| P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | {{< var ch34.p2_clean_ms >}} ms, fail, withdrawn (the lag it predicts was removed on 2026-12-20; `p2_cause.py`) |
 | P3 | largest keyframe gap | timestamp accounting | $m/0.1$ to $m/0.1 + 1.5$ | pass |
 | P4 | lowest track share | the strip width | $\le 2q + 0.05$ | pass |
 | P5 | false loops above, true loops below the bound | chi² with 6 dof | 5 of 6; at most 5 % | fail |
@@ -584,13 +601,13 @@ fires for several causes is a symptom, not a diagnosis, and its place in the ord
 
 The assumption that breaks first is that one run has one fault. Real failures stack: a time offset in a system that
 also drifts makes every loop look false, which is the B1 result in another form. The atlas also reads only outputs a
-deployed estimator logs; the faults that cost the most here, the bias step and the $k_1$ error, are the ones the
+deployed estimator logs; the bias step and the $k_1$ error raise the ATE and are the ones the
 outputs hide best, and finding them takes ground truth (chapter 32's NEES) or a calibration target (chapter 07).
 Chapter 35 turns the same discipline on other people's numbers, and chapter 36's task 4 asks the reader to name the
 fault in three runs made with this module. The closest source read for this chapter, the Handbook's chapter on
 outliers [@carlone2026handbook, pdf pp. 91 to 94], explains why a wrong measurement bends a least-squares estimate and
 how to make the back end resist it; this chapter measures, on one estimator, which faults can be told apart from its
-outputs at all, and finds that the most damaging one cannot.
+outputs at all, and finds that one of the costly ones cannot.
 
 ## Exercises {#sec-atlas-exercises}
 

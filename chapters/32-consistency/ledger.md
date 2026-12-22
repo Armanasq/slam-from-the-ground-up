@@ -123,3 +123,17 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
   139.27, band [2.08, 4.08] (FAIL); e_ate_mm 118.4 -> 174.0; 10x-noise run mean 9.84 -> 8.24. Timings (e_sec,
   g_t_*) were taken at a different load and are not comparable.
 - Prose: the double-counting paragraph no longer says chapter 20 re-creates continuing tracks (it did until this fix).
+
+## 2026-12-22 Text errors found in the review (corrected; no check, code or result changed)
+
+- Stale after the 20 December rerun: the text and exercise 6 said the x10 bias random walks moved the covariance and
+  barely the error. True of the first 600 frames; on the whole sequence the error RMS goes 32.2 -> 16.4 mm/s while
+  the median sigma goes 3.7 -> 7.1 mm/s. Both move by a factor of two.
+- 174.0 mm of ATE was called "a good result". OpenVINS's stereo filter reports 53 mm on V2_01 (its Table II), and none
+  of the 13 entries there is above 144 mm. The sentence was written when the value was 118 mm.
+- Three Barfoot citations gave printed pages for PDF pages: 192, 193, 195 are PDF 212, 213, 215.
+- "An error of 20 % in variance would pass both unseen": a true variance 1.2 times the reported one is caught with
+  probability 0.27 (simulator, velocity) and 0.21 (EuRoC). Now "about three times in four".
+- E2, extra diagnosis (no check reads it; `job_euroc` rerun, same settings, NEES 139.5): the world alignment is not the
+  cause. Aligning over the whole run gives 137.1, yaw only 139.3, and the speed error, which needs no alignment, has a
+  1-dof NEES of 40 (error RMS 34 mm/s, speeds above 0.1 m/s).

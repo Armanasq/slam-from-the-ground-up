@@ -281,3 +281,13 @@ machine load about 60): K1, G1-G4, A1r4, A2-A4, P1-P5 PASS; A1, A1r, A1r2 FAIL a
 numbers. A1r4 in the full run: straight line off by 2e-14 m, derived 1.2 m (98.3 %), committed 1.2 m, pilot 98.0 %,
 middle guess 5.0 % of k*. `exercise.py --reference`: all agree (task 1's time row in metres flown). `lint_prose` and
 `check_snippets` on the chapter: 0 findings, 0 drift.
+
+## 2026-12-22 citation and wording review (no code, tolerance, key, data or result changed)
+
+- "One rule made every number below" was not true: tasks 3, 4 and 5 and the hidden time have rules of their own. Reworded.
+- "Each tolerance was written before the secret parts were drawn" left out the hidden time, changed afterwards. Added.
+- The six faults of task 4 were called "found visible" by chapter 34. That chapter's results say the intrinsics error never
+  met its visibility rule (corrected there the same day). Now: the seven without the bias step.
+- GTSAM's missing chart Jacobian is the default build; a compile flag restores it (BetweenFactor.h, 4.2). Added.
+- "Two of these deserve a second look" had lost its table; it has a heading now. The ORB-SLAM3 paper's value for
+  V1_02 (14 mm, pdf p. 12) is given beside our five runs.

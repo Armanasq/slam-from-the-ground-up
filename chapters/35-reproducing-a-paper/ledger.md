@@ -158,3 +158,18 @@ One entry per failed check or false premise, newest last. Only the owner closes 
   gate (`scratch/ch35_serial.sh`, still running); 1 of 25 was done when the load rose again for over an hour.
   Their retired rulings go into `decisions.json` when `validate.py` has scored them; until then R-st_v202 and
   R-mi_v201 show as open
+
+## 13. 2026-12-22 citation and wording review (no code, check or result changed)
+
+- Cause of the V2_03 difference. The text said the load on the machine "is what moved the V2_03 median". The data do not
+  show that. Mann-Whitney on the ten parallel and the ten serial ATEs of `results.json`: U = 58 of 100, one-sided p 0.29,
+  two-sided 0.57; with the five D1 runs added to the serial side, two-sided p 0.28. Each set's 97.9 % interval holds
+  the other's median. (A test chosen after the results.) Text corrected in three places: V2_03 meets the rule when rerun;
+  the load is a candidate cause, not a shown one.
+- Range rule. The text gave 0.2 % (n = 10) and one in sixteen (n = 5) as the chance that a true reproduction leaves the
+  range. Those hold for a known true median; the paper's value is a median of ten runs. Simulated (2e6 draws): 0.115 for
+  n = 5, 0.0167 for n = 10, 0.0039 for n = 15, the values `validate.py` line 59 already used. Derivation added.
+- "Byte-for-byte" for the ground truth became "every row equals": G1 compares rows to 1e-6, and the authors' file is three
+  files joined.
+- A sentence that said every run lies between the smallest and the largest run was replaced by what the runs show: V2_01
+  passes narrowly.

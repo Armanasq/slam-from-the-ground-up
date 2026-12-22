@@ -46,7 +46,9 @@ multipliers are shaky, the three-pose example of @sec-certify-hand computes them
 go downhill from where they start and stop where the gradient vanishes, and because rotations make the cost
 non-convex, that point can be the wrong one. A back end can do two things about it: start close to the answer, which
 is what the chordal initialisation does, and check afterwards whether the answer is the global optimum, which is what
-a certificate does. The check is the stronger guarantee, and it costs one sparse eigenvalue computation. The code is `slamkit/certify.py`, built on
+a certificate does. The check is the stronger guarantee, and it costs one sparse eigenvalue computation. That is
+not always cheap: with a standard Lanczos method it can take longer than the optimisation it checks
+[@rosen2022eigensolvers, pdf p. 1], which is why @sec-certify-certificate uses a shift. The code is `slamkit/certify.py`, built on
 `slamkit/graph.py` and `slamkit/opt.py`; the independent answers are SE-Sync's published optima, a brute-force search,
 LAPACK, and GTSAM's chordal initialiser and Shonan certificate.
 
@@ -74,8 +76,9 @@ every heading wrong can still be a local minimum: turning any one heading back t
 translations, and that costs more than the rotation error it removes.
 
 On this toy the second minimum costs {{< var ch33.toy_mirror_ratio >}} times the first, and a $\chi^2$ test on the
-cost would reject it. The cost here is close to a $\chi^2$ variable with $3m - 3(n-1) = 3$ degrees of
-freedom, whose 95 % point is {{< var ch33.toy_chi2_95 >}}. On a larger graph the net has holes: @sec-certify-sweep shows a wrong minimum whose excess cost is
+cost would reject it. If the noise were what the weights claim, the cost at the right answer would be close to a
+$\chi^2$ variable with $3m - 3(n-1) = 3$ degrees of freedom, whose 95 % point is {{< var ch33.toy_chi2_95 >}}. The
+rotation noise drawn here is 12 times smaller than claimed, which is why the global cost is far below 3. On a larger graph the net has holes: @sec-certify-sweep shows a wrong minimum whose excess cost is
 as large as the spread between the right answers to different graphs drawn from the same model. Hartley et al.
 give the cleanest example for rotations alone: a single loop whose measured rotations compose to a full turn. The
 identity at every pose is then a local minimum, while the global one spreads the turn along the loop, and the two
@@ -144,7 +147,9 @@ $$
 \qquad R_0 = I .
 $$ {#eq-certify-chordal}
 
-Without the constraint this is linear least squares [@martinec2007robust, pdf p. 5, eq. 6]. Its normal matrix is the
+Without the constraint this is linear least squares, the method of Martinec and Pajdla [@martinec2007robust, pdf p. 5,
+eq. 6]; Carlone and co-authors compared it with other rotation estimators as a start for pose graphs and found it
+among the two best [@carlone2015init, pdf pp. 6, 7]. Its normal matrix is the
 connection Laplacian $L$, the rotation block of $M$ with $\tau = 0$. Row $q$ of every $R_i$ appears only in row $q$ of
 every residual, so the $d$ rows decouple and share one factorisation of $L$ with pose 0's block removed; the solve has
 $d$ right-hand sides. The answer is then projected block by block onto $SO(d)$, the nearest rotation in the Frobenius
@@ -290,8 +295,10 @@ non-zero eigenvalue, nothing changes qualitatively and the relaxation stays exac
 theorems: the relaxation is exact when the noise is below a level $\beta$ that depends on the graph
 [@carlone2026handbook, pdf p. 177, Theorem 6.1; @rosen2019sesync, pdf p. 13, Proposition 2]. The handbook's
 version states it in exactly these terms: exact recovery holds when $\lVert \tilde Q - \bar Q \rVert_2 < \beta$, with
-$\bar Q$ built from noise-free measurements. The theorem gives no number for $\beta$, so where tightness ends has to
-be measured, which @sec-certify-sweep does. The margin the argument depends on can be measured too: at the certified optimum, the first eigenvalue of the certificate
+$\bar Q$ built from noise-free measurements. The theorem gives no number for $\beta$. For rotations alone and special
+graphs there are numbers: on a complete graph, residuals below 42.9° at a stationary point are enough for it to be the
+global optimum [@eriksson2018duality, pdf p. 5, Corollary 4.1]. For a general pose graph, where tightness ends has to be
+measured, which @sec-certify-sweep does. The margin the argument depends on can be measured too: at the certified optimum, the first eigenvalue of the certificate
 above the $d$ zeros is {{< var ch33.b_intel_lam1 >}} on intel and {{< var ch33.b_parki_lam1 >}} on parking-garage.
 
 ## The certificate {#sec-certify-certificate}
@@ -348,7 +355,8 @@ $\Lambda_i = 0.0304\, I_2$, and their traces add to $6 \times 0.0304 = 0.1823 = 
 $\tilde S = \tilde Q - 0.0304\, I$ then has eigenvalues 0, 3.2552 and 2.6537, each twice in the real $6 \times 6$
 form. The smallest is zero, so the optimum is certified, with a margin of 2.6537 to the next eigenvalue. That margin
 is $2\cos(\varphi/3) - 2\cos((360^\circ - \varphi)/3)$, and it closes at $\varphi = 180^\circ$, where spreading the loop error
-as $+60^\circ$ or $-60^\circ$ per edge costs the same.
+as $+60^\circ$ or $-60^\circ$ per edge costs the same. That is the general rule for a single cycle of $n$ rotations: a
+stationary point is global when its residuals are at most $\pi/n$ [@eriksson2018duality, pdf p. 5, Theorem 4.2].
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
@@ -463,7 +471,8 @@ eigenvector in the tangent space means the candidate is a saddle point, while $\
 is stronger than the second-order condition a local solver can check.
 
 The second piece handles a failed certificate. If the relaxation is tight, a failure means the candidate is a wrong
-local minimum. If it is not tight, no rank-$d$ answer can pass. The Riemannian staircase covers both
+local minimum. If it is not tight, no rank-$d$ answer can pass. The Riemannian staircase, due to Boumal
+[@boumal2015staircase, pdf p. 5, Algorithm 1] and used by SE-Sync, covers both
 [@rosen2019sesync, pdf p. 16, Algorithm 1]: it factors $Z = Y^\top Y$ with $Y$ of rank $r > d$ (each $Y_i$ an
 $r \times d$ matrix with orthonormal columns, the Burer-Monteiro form, @rosen2019sesync, pdf p. 15, Problem 9), steps
 from the failed candidate along the eigenvector of $\lambda_{\min}$ in the new dimension, which lowers the cost, and
@@ -487,7 +496,13 @@ SE-Sync's cube experiment measures where tightness ends [@rosen2019sesync, pdf p
 $10^3$ points of a unit lattice, with odometry between consecutive poses and a loop closure between lattice
 neighbours with probability 0.1, rotation noise from the isotropic Langevin distribution and translation noise with
 $\tau = 75$. `certify.cube` builds the same scenario, with its own path and orientations; the Langevin samples follow
-the handbook's recipe [@carlone2026handbook, pdf p. 172]. At each noise level, {{< var ch33.k_nreal >}} realisations
+the handbook's recipe [@carlone2026handbook, pdf p. 172], which is SE-Sync's [@rosen2019sesync, pdf p. 26, eq. 58]. In
+3D that recipe is not quite the density it is named after. It draws the angle from a von Mises distribution of
+concentration $2\kappa$ about a uniform axis, but the volume of $SO(3)$ at angle $\theta$ grows as $1 - \cos\theta$, so the
+density $\propto e^{\kappa \operatorname{tr}(M^\top R)}$ gives an angle density $\propto e^{2\kappa\cos\theta}(1 - \cos\theta)$. For small
+noise $\kappa\lVert R - I\rVert_F^2 \approx 2\kappa\theta^2$ then averages 3 under the density and 1 under the recipe: the noise drawn is
+$\sqrt 3$ smaller than the weights claim. The cube keeps the recipe, because SE-Sync's curve was made with it, but its costs
+should not be compared with a $\chi^2$ of $6m - 6(n-1)$ degrees of freedom. In 2D the two agree. At each noise level, {{< var ch33.k_nreal >}} realisations
 (about {{< var ch33.k_m_mean >}} edges each) are solved from all three starts, certified, and sent up the staircase
 when the chordal answer fails.
 
@@ -577,9 +592,9 @@ start also needs fewer LM iterations: a median of {{< var ch33.k_8_it_chordal >}
 
 At {{< var ch33.wr_deg >}} degrees the chordal start, after LM and
 Newton, ends at $F$ = {{< var ch33.wr_F >}}, with a gradient that is zero to rounding. The best rank-3 answer for the
-same graph costs {{< var ch33.wr_Fbest >}}, so this one is {{< var ch33.wr_pct >}} % worse. Nothing in the number itself flags it: the best answers of the {{< var ch33.k_nreal >}} realisations
-at the same noise level range from {{< var ch33.wr_range >}}, so the error is of the same size as the spread between
-correct answers to different graphs from the same model. The certificate
+same graph costs {{< var ch33.wr_Fbest >}}, so this one is {{< var ch33.wr_pct >}} % worse. The number itself is weak evidence: the best answers of the realisations
+at the same noise level range from {{< var ch33.wr_range >}}, so the wrong one sits just above the range and its excess is
+smaller than the spread between correct answers to different graphs from the same model. The certificate
 rejects it with $\lambda_{\min}$ = {{< var ch33.wr_lam >}}. The same table shows the certificate's limit: above
 the tightness threshold it fails at every chordal answer, the right ones included ({{< var ch33.k_20_cert >}} of
 {{< var ch33.k_nreal >}} certified at 20 degrees), because no rank-3 answer can match the relaxation's bound there.
@@ -592,7 +607,9 @@ question, answered by the Cramér-Rao bound: for an unbiased estimator, the cova
 Fisher information $\mathcal I = J^\top \Sigma^{-1} J$, with $J$ the Jacobian of the measurement model at the truth
 [@carlone2026handbook, pdf pp. 190 to 191, eqs. 6.41 and 6.45]. The maximum-likelihood estimate reaches the bound
 asymptotically, as the number of measurements grows [@carlone2026handbook, pdf pp. 190 to 191]; a real graph has a
-fixed number of measurements, so whether it reaches the bound at its noise level is worth checking.
+fixed number of measurements, so whether it reaches the bound at its noise level is worth checking. For a fixed graph
+the useful limit is the other one, small noise: Boumal and co-authors derive the bound for rotation synchronisation,
+again from a graph Laplacian, and state it "asymptotically for small errors" [@boumal2014crb, pdf p. 3].
 
 With known rotations, the translation part of the information is the weighted graph Laplacian:
 $\mathcal I_t = L_\tau \otimes I_d$ [@carlone2026handbook, pdf p. 193, eq. 6.52]. Accuracy is then a property
@@ -618,7 +635,8 @@ ellipse. Two tests decide between a wrong harness and a real effect (`ledger.md`
 are all certified global optima, so they are not wrong local minima. And with the noise σ divided by 10, the same
 Monte Carlo gives {{< var ch33.h1b_nees >}}, inside the band (H1b, post hoc). The Handbook promises
 the bound only asymptotically, as the number of measurements grows [@carlone2026handbook, pdf pp. 190 to 191], so
-a miss at intel's real noise does not contradict it. Over all poses jointly the normalised error is {{< var ch33.h1_nees_all >}} per degree of freedom, close to
+a miss at intel's real noise does not contradict it. H1b tests the small-noise limit, not that one: the graph and its
+number of measurements stay fixed. Over all poses jointly the normalised error is {{< var ch33.h1_nees_all >}} per degree of freedom, close to
 one because most poses are near pose 0 or close to a loop closure.
 
 Knowing the rotations would shrink the farthest pose's position σ to {{< var ch33.h1_sig_xy_known >}} cm: most of the
@@ -699,7 +717,9 @@ maximum-likelihood estimate is guaranteed to reach the bound only asymptotically
 The assumption that breaks first is that every edge is an inlier drawn from the noise its weight claims. The
 relaxation is guaranteed exact only below a noise level that depends on the graph [@rosen2019sesync, pdf p. 13, Proposition 2],
 and in the cube it stopped being tight at about 12 degrees of rotation noise; one false loop closure is an error of
-tens of degrees or metres on a single edge. The certificate then fails because the relaxation is no longer tight, or
+tens of degrees or metres on a single edge. Relaxations that keep a truncated cost inside the certified problem exist,
+with exactness reported at 60 to 90 % outliers but run times far from real time [@yang2022certifiable, pdf p. 1]; this
+chapter does not build one. With the quadratic cost used here the certificate then fails because the relaxation is no longer tight, or
 it certifies the global optimum of a cost whose optimum is the wrong map, and in neither case does it say which edge
 is to blame. @sec-robust-backends injects false closures into KITTI 00, intel and M3500 and measures which kernels and
 consistency tests remove them. The closest source read for this chapter is Rosen et al.'s SE-Sync paper, which

@@ -36,7 +36,8 @@ The course claims that a reader who finishes it can work alone: build an estimat
 out why. An exam is the only place that claim meets evidence, so this one is built like the labs. Each task has an
 answer that does not come from the reader's code: the EuRoC ground truth, a second solver, injected labels, or a
 paper's own pages. Each tolerance was written into `tolerances.json` before the secret parts were drawn and before
-any answer was graded, with a reason, and `validate.py` checks that each one sits above the reference's own spread
+any answer was graded, with a reason. One of them, for task 1's hidden time, was changed afterwards
+(@sec-exam-task1-change). For each, `validate.py` checks that it sits above the reference's own spread
 and below the error of a typical wrong answer. Where that check failed, the chapter says so.
 
 ## How to take it {#sec-exam-rules}
@@ -119,7 +120,7 @@ visual-only. Code from the course is allowed; it is your system once you run it.
 
 `exam-data/task4/` holds the logged outputs of six runs of chapter 34's instrumented window on 30 s segments of
 V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a`, `run_b`, `run_c` have one each. The faults come from
-the six that chapter 34 found visible above clean runs (@tbl-atlas-summary): time offset, intrinsics (focal length),
+chapter 34's seven without the bias step, which its outputs hide (@tbl-atlas-summary): time offset, intrinsics (focal length),
 moving object, texture loss, dropped stream, false loop. `slamkit.exam.load_run(path)` returns the dict
 `slamkit.faults.signature` reads; ground truth and the configuration are not in the files. Hand in `task4.json`,
 `{"run_a": label, "run_b": label, "run_c": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
@@ -147,11 +148,13 @@ mechanism.
 
 ## The tolerances {#sec-exam-tolerances}
 
-One rule made every number below, and it was written first: a tolerance is three times the reference's own spread,
+One rule made the numbers of tasks 1 and 2, except the hidden time, and it was written first: a tolerance is three times the reference's own spread,
 rounded up to one significant digit, never below the instrument floor, and at most a third of the error of a typical
 wrong answer. The reference's spread is whichever applies: the error of a correct method on 20 practice draws that
 are not the exam's (task 1), the disagreement of two independent solvers (task 2), or the movement of the reference
-when an allowed choice changes, such as the pairing window. @fig-exam-tolerances puts each tolerance between the
+when an allowed choice changes, such as the pairing window. The hidden time is set by measured pass rates
+(@sec-exam-task1-metres), task 3 by a factor over a reference system, and tasks 4 and 5 by a count.
+@fig-exam-tolerances puts each tolerance between the
 two.
 
 | Task | Quantity | Tolerance | Reason | Spread | Wrong answer |
@@ -262,9 +265,12 @@ The pilot is off by a median of {{< var ch36.a1r4_m_p50 >}} m of flight and {{< 
 percentile; the middle guess by a median of {{< var ch36.a1r4_guess_med_m >}} m. A1, A1r and A1r2 keep their fails,
 because each judged the tolerance it was registered with.
 
-Two of these deserve a second look. Task 3's bound is not a property of the flight: it is chapter 20's rule M3, fixed
+### Tasks 3 and 2, a second look {#sec-exam-task3-bound}
+
+Task 3's bound is not a property of the flight: it is chapter 20's rule M3, fixed
 before chapter 20's first run, applied to five runs of ORB-SLAM3 v1.0 stereo-inertial on V1_02_medium
-({{< var ch36.orb_runs_mm >}} mm, median {{< var ch36.orb_median_mm >}} mm). The reference floor, the Vicon lever arm
+({{< var ch36.orb_runs_mm >}} mm, median {{< var ch36.orb_median_mm >}} mm). The authors report 14 mm for this
+sequence, also a median and also after SE(3) alignment [@campos2021orbslam3, pdf pp. 11, 12]. The reference floor, the Vicon lever arm
 times chapter 22's extrinsic error, is {{< var ch36.t3_floor_mm >}} mm, under a third of the bound, so the bound is
 not inside the ground truth's own error. And the 5 % scale error that fails it does so by a factor of
 {{< var ch36.t3_wrong_mm >}} over {{< var ch36.t3_bound_mm >}}, not three: a bound four times a good system's error
@@ -313,7 +319,8 @@ $10^{-12}$ relative change from the specification's start, end at the minimum? I
 :::
 
 It does not. GTSAM stops at $F$ = {{< var ch36.t2_F_gtsam >}} against {{< var ch36.t2_F >}}, with poses up to
-{{< var ch36.t2_gtsam_mm >}} mm away. Its `BetweenFactor` linearises without the Jacobian of the chart
+{{< var ch36.t2_gtsam_mm >}} mm away. In the default build its `BetweenFactor` linearises without the Jacobian of the chart
+(a compile flag named `GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR` puts it back)
 [@gtsam42between, BetweenFactor.h lines 108 to 121], so the point where its step vanishes is not where the gradient
 of $F$ vanishes. The test that settles it needs no Jacobian at all: the central-difference gradient of $F$ is
 {{< var ch36.g2_grad_gtsam >}} at GTSAM's answer and {{< var ch36.g2_grad_min >}} at the grader's (check G2). The

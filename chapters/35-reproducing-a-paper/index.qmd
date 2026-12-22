@@ -63,7 +63,7 @@ chooses to show:
 | Problem | Visual, visual-inertial and multi-map SLAM with monocular, stereo and RGB-D cameras; stereo-inertial reaches 3.5 cm on EuRoC on average [@campos2021orbslam3, pdf p. 2] | |
 | Assumptions | A stereo rig is two cameras with a constant SE(3) between them [@campos2021orbslam3, pdf p. 6]; IMU biases follow a random walk and IMU data are preintegrated between frames (pdf p. 6); stereo-inertial initialisation fixes the scale to one, and visual-inertial BA runs 5 and 15 s after it (pdf p. 8) | What the system does before it initialises |
 | Data | All 11 EuRoC sequences, single session, four sensor configurations (pdf p. 11) | Whether any frames are cut; the code's timestamp files answer it |
-| Metric and alignment | RMS ATE as in [81], which is Sturm et al. (pdf pp. 11, 17); SE(3) alignment in every configuration except pure monocular, which uses Sim(3); scale error as the distance of the Sim(3) scale from 1 (pdf p. 11); all frames, against the processed ground truth (pdf p. 12) | The maximum time difference for pairing; how lost frames count |
+| Metric and alignment | RMS ATE as in [81], which is Sturm et al. [@campos2021orbslam3, pdf pp. 11, 17], where ATE is defined [@sturm2012benchmark, pdf p. 7]; SE(3) alignment in every configuration except pure monocular, which uses Sim(3); scale error as the distance of the Sim(3) scale from 1 (pdf p. 11); all frames, against the processed ground truth (pdf p. 12) | The maximum time difference for pairing; how lost frames count |
 | Baseline | VINS-Fusion, BASALT and Kimera for stereo-inertial (pdf p. 12) | Footnotes mark numbers taken with raw ground truth, with keyframes only, from a third paper, or run by the authors themselves (pdf p. 12): one table, several protocols |
 | Claimed number | 0.032, 0.014, 0.024 m on V2_01, V2_02, V2_03, stereo-inertial; scale error 1.1, 0.2, 0.2 % (pdf p. 12) | |
 | Runs | Median of 10 executions (pdf p. 11), each shown as a coloured square in their Fig. 4 | How a failed execution enters the median |
@@ -72,7 +72,8 @@ chooses to show:
 
 The alignment is SE(3) for the visual-inertial runs. [Chapter 02](../02-scoring/index.qmd) argued that a camera with
 an IMU observes roll and pitch, so only yaw and translation should be removed. SE(3) removes two more degrees of freedom and
-can only lower the error. The paper's choice is stated plainly, so the reproduction uses it, and the lab also reports
+can only lower the error; Zhang and Scaramuzza's tutorial gives the yaw-only alignment for this sensor set
+[@zhang2018tutorial, pdf p. 3]. The paper's choice is stated plainly, so the reproduction uses it, and the lab also reports
 the 4-DoF number to show what the choice is worth.
 
 The code that produced Table II is not the code one downloads. The arXiv version of the paper is dated 23 April
@@ -90,7 +91,8 @@ The saved trajectory holds only one map. `System::SaveTrajectoryEuRoC` finds the
 writes every frame whose reference keyframe belongs to it, skipping frames marked lost. If a run loses tracking and
 starts a second map that is never merged, the frames of the smaller map are not in the file, and an ATE over "all
 the frames in the trajectory" quietly becomes an ATE over the frames that survived. The lab therefore counts the
-pairs against the frames given and treats a run with fewer than 90 % of them as failed.
+pairs against the frames given and treats a run with fewer than 90 % of them as failed. Bujanca and co-authors report
+the share of time tracked correctly beside the ATE for the same reason [@bujanca2021robust, pdf p. 3].
 
 The stereo-inertial system waits for motion. Before it creates a map, `Tracking::StereoInitialization` requires the
 mean acceleration between two frames to change by 0.5 m/s² (`src/Tracking.cc`, line 2347), and it prints "not
@@ -117,8 +119,8 @@ Compiling ORB-SLAM3 as C++14 built, and every run then aborted at the first map 
 
 A backtrace put the abort in g2o, freeing an edge inside `Optimizer::PoseOptimization`. The cause was in the build
 flags: g2o's own CMake file sets no language standard, so g++ 11 compiled it as C++17, its default, while
-ORB-SLAM3 was C++14. Eigen allocates its aligned objects differently under the two standards, and an object allocated
-by one library was freed by the other. On the authors' Ubuntu 18.04 the compiler's default was C++14 and the two
+ORB-SLAM3 was C++14. Eigen leaves the allocation of its aligned objects to the compiler from C++17 on and supplies its own
+`operator new` before that [@eigenalign, sec. 1], so an object allocated by one library was freed by the other. On the authors' Ubuntu 18.04 the compiler's default was C++14 and the two
 sides agreed. With every part built as C++14 the runs complete. No source file was changed; the build script with
 the history of each attempt is in `$SLAM_EXTRA/orbslam3_runs/src/build_ch35.sh`, and `ledger.md` keeps the record.
 
@@ -279,9 +281,9 @@ values the table rounds to 0.1, so the stereo-inertial scale reproduces.
 
 @fig-per-run shows every run against the paper's value, and @tbl-verdict applies the rule written in `validate.py`
 before the first run: the paper's value must lie inside the range of our runs, and our median must be within a
-factor 1.5 of it. With 10 runs, the chance that all of them fall on one side of their own true median is 0.2 %, so a
-paper value outside the range is evidence of a different distribution; the factor asks whether the difference
-matters.
+factor 1.5 of it. If our 10 runs and the paper's 10 came from one distribution, the paper's median would still fall
+outside our range 1.7 % of the time (@sec-repro-median-hand), so a paper value outside the range is evidence of a
+different distribution; the factor asks whether the difference matters.
 
 ### What ten runs can resolve, by hand {#sec-repro-median-hand}
 
@@ -301,8 +303,15 @@ For $n = 5$ the range covers with $1 - 2/32 = 0.938$, and the next interval with
 `1 - 2 * sum(comb(n, j) for j in range(k)) / 2 ** n` prints 0.9980, 0.9785, 0.8906 and 0.9375 for these cases, and
 `repro.verdict` applies $k = 1$.
 
-Two consequences follow before any table is read. With five runs, a paper value that is the true median of our runs
-still falls outside their range one time in sixteen, so the five-run verdicts below are stricter than the ten-run
+The paper's value is not the true median, though. It is the median of ten runs and scatters too. Map every ATE through
+its own distribution function, so that the runs become uniform on $[0, 1]$, and call the paper's median $p$. All $n$ of
+our runs fall below it with probability $p^n$ and above it with probability $(1-p)^n$, so a true reproduction leaves
+our range with probability $\mathbb{E}[p^n + (1-p)^n]$ over the distribution of $p$. Simulated with
+`p = np.median(rng.random((10**6, 10)), axis=1)`, it is 0.11 for $n = 5$, 0.017 for $n = 10$ and 0.004 for $n = 15$,
+against 0.0625, 0.002 and 0.00006 if $p$ were exactly one half.
+
+Two consequences follow before any table is read. With five runs, a true reproduction fails the range condition about
+one time in nine, so the five-run verdicts below are stricter than the ten-run
 ones. And the factor condition is only as sharp as the interval around our median: on a sequence where the second
 smallest and second largest runs are far apart, ten runs cannot say whether the true median is within a factor 1.5
 of anything.
@@ -373,8 +382,9 @@ after initialisation have run [@campos2021orbslam3, pdf p. 8].
 : The stereo-inertial runs. Every stereo-inertial run kept a single map. {#tbl-runs}
 
 V2_02 reproduces as closely as Table II's 1 mm rounding allows (@fig-overlay). V2_01 reproduces under the rule, with our
-median {{< var ch35.si_v201_ratio >}} times the paper's; every one of our runs lies between {{< var ch35.si_v201_min_mm >}}
-and {{< var ch35.si_v201_max_mm >}} mm. Part of the excess comes from the start: with the first 15 s of each run left
+median {{< var ch35.si_v201_ratio >}} times the paper's, but narrowly: all runs except one lie above the paper's value
+(@tbl-runs), so the interval of @eq-repro-median-ci with $k = 2$ starts at the paper's value, within the table's 1 mm rounding.
+Part of the excess comes from the start: with the first 15 s of each run left
 out of the score, the V2_01 median is {{< var ch35.si_v201_mature_median_mm >}} mm.
 
 ![The median stereo-inertial V2_02 run (run {{< var ch35.ex_run >}}, the file `exercise.py` reads) after SE(3)
@@ -404,9 +414,10 @@ its 24 mm. That points at load, but it does not settle it. Five runs can only sh
 @tbl-runs is the majority, as `validate.py` states beside the rule, and a rank test of the five serial runs against the
 ten parallel ones gives a one-sided p of {{< var ch35.d1_mw_p >}}, a test chosen after the result was seen. The
 verdict on the ten parallel runs stays the one the pre-registered rule gave them; ten new runs, one at a time on a
-quiet machine, then settled it (@sec-repro-serial). What the result does show is that
-"hardware" in a real-time system includes what else the machine is doing, and the paper reports only the processor
-[@campos2021orbslam3, pdf p. 11].
+quiet machine, then met the rule (@sec-repro-serial). In a real-time system
+"hardware" may include what else the machine is doing, and the paper reports only the processor and the memory
+[@campos2021orbslam3, pdf p. 11]. In a study of several SLAM systems on three machines, ORB-SLAM2 and ORB-SLAM3 were
+the least consistent from run to run and from machine to machine [@bujanca2021robust, pdf p. 5].
 
 The causes that were not tested are the code version, the machine, and the timestamp file. The repository has two
 for V2_03, `V203.txt` and `V203_2.txt`, the second starting later in the sequence, and nothing in the paper or the repository
@@ -451,7 +462,8 @@ finding about what Table II scored: none of them is an error in this chapter's c
 
 The course owner retired three of the verdicts above on 20 December 2026: stereo-inertial V2_03 and stereo V2_02,
 because the runs shared the machine with other jobs and that was never tested, and monocular-inertial V2_01, because
-five runs judged by a range rule across nine verdicts reject a true reproduction 11 % of the time. Their
+a range rule with five runs rejects a true reproduction 11 % of the time (@sec-repro-median-hand), and nine verdicts
+were given. Their
 replacements were written into `validate.py` before any new run: ten runs each for the first two, one at a time,
 each started only when the one-minute load average was below 4, and fifteen for the third, the smallest number for
 which a reproduction falls outside the range with probability below 0.05/9 (0.0039 for 15 runs, 0.0088 for 12).
@@ -460,8 +472,13 @@ Stereo-inertial V2_03 now reproduces. The ten serial runs score {{< var ch35.si_
 {{< var ch35.si_v203r_median_mm >}} mm, {{< var ch35.si_v203r_ratio >}} times the paper's 24 mm, and the tail that
 reached {{< var ch35.si_v203_max_mm >}} mm with three runs at a time stops at {{< var ch35.si_v203r_max_mm >}} mm
 (R-si_v203r). Each run started at a load of at most {{< var ch35.si_v203r_load_max >}}; other jobs started during two
-of them, and the load after those runs reached 14. The same rule that rejected the parallel runs accepts these, so
-the load on the machine, not the code or the timestamp file, is what moved the V2_03 median. The stereo V2_02 and
+of them, and the load after those runs reached 14. The same rule that rejected the parallel runs accepts these, with
+the same code and the same timestamp file, so neither of those is needed to explain the first verdict. It does not
+follow that the load moved the median. By @eq-repro-median-ci with $k = 2$, the interval of the parallel runs holds the
+serial median and the interval of the serial runs holds the parallel one, and a rank test between the two sets of ten
+sees no difference (`ledger.md`). Two samples of ten from one wide distribution can fall on either side of a factor 1.5. The
+honest statement is that V2_03 reproduces within what ten runs can resolve, and that an effect of the load is possible and not
+shown. The stereo V2_02 and
 monocular-inertial V2_01 reruns were queued behind the same load gate and had not run when this was written; those
 two verdicts stay open until `validate.py` scores them.
 
@@ -477,11 +494,12 @@ by the rule declared before the runs. {#tbl-verdict-serial}
 What was reproduced. With the authors' V1.0 code, their settings files and timestamp files, their alignment and
 their ground truth, the stereo-inertial accuracy on V2_01 and V2_02 matches Table II under a rule written before
 the runs, and so does the scale error on all three sequences. The scorer agrees with evo
-to {{< var ch35.e1_f1ok_max_diff_m >}} m wherever the file has no repeated rows, and the ground truth is byte-for-byte the authors' evaluation file.
+to {{< var ch35.e1_f1ok_max_diff_m >}} m wherever the file has no repeated rows, and every row of the ground truth equals a row of the authors' evaluation file.
 
-What was not. The stereo-inertial V2_03 median is {{< var ch35.si_v203_ratio >}} times the paper's, outside the
-pre-registered factor, with a tail of runs far worse than the table suggests; five runs made one at a time had a
-median of {{< var ch35.d1_median_mm >}} mm, which points at machine load without proving it. Monocular-inertial V2_01 and
+What was not, or only in part. Ten stereo-inertial V2_03 runs, three at a time, had a median {{< var ch35.si_v203_ratio >}} times the paper's, outside the
+pre-registered factor, with a tail of runs far worse than the table suggests; ten runs made one at a time had
+{{< var ch35.si_v203r_ratio >}} times and passed. The two sets do not differ by more than their spread, so machine load is a
+candidate cause and not a demonstrated one. Monocular-inertial V2_01 and
 stereo V2_02 do not reproduce, for causes not tested here. Stereo V2_03 cannot be reproduced under a rule that
 requires a run to cover 90 % of its frames, because no run did.
 
@@ -493,8 +511,8 @@ whether the program runs at all.
 What a reader should believe afterwards. The V2_01 and V2_02 stereo-inertial numbers describe what the released code
 does, within a few millimetres, on a different machine. The V2_03 number is a median of a wide distribution whose
 tail reaches {{< var ch35.si_v203_tail_ratio >}} times the median; {{< var ch35.si_v203_far_runs >}} of
-our {{< var ch35.si_v203_n >}} runs scored more than twice the paper's value, and the table gives no hint of such runs (its Fig. 4 shows the ten runs only as colours on a 0 to 0.5 m scale,
-[@campos2021orbslam3, pdf p. 11]). Differences of a few millimetres between systems in Table II are below what this
+our {{< var ch35.si_v203_n >}} runs scored more than twice the paper's value, and the table gives no hint of such runs (the paper says high variance marks a system that is not robust and
+shows its ten runs only as colours on a 0 to 0.5 m scale, in Fig. 4 [@campos2021orbslam3, pdf p. 11]). Differences of a few millimetres between systems in Table II are below what this
 protocol can resolve: the alignment choice alone moves the V2_02 keyframes from {{< var ch35.kf_v202_se3_mm >}}
 to {{< var ch35.kf_v202_yaw_mm >}} mm, and the ground-truth choice moves V2_01 by {{< var ch35.v1_shift_mm >}} mm.
 
@@ -564,10 +582,9 @@ explained F1 would have had to be found by running again.
 ## Where this stops {#sec-repro-stops}
 
 The assumption that breaks first is that the runs are independent draws from one distribution, the premise of
-@eq-repro-median-ci and of the paper's median of ten. Runs three at a time on a shared machine and runs one at a time
-gave different V2_03 medians, so the load on the machine is part of what is being sampled. The paper does not
-report it; this chapter controlled it for one sequence, and the median moved from 1.55 to
-{{< var ch35.si_v203r_ratio >}} times the paper's. No later chapter relaxes it: that needs a machine with nothing else on it and the load
+@eq-repro-median-ci and of the paper's median of ten. A real-time system does different work on a busy machine, so the load may be part of what is being sampled. The paper does not
+report it; this chapter controlled it for one sequence, and the median went from {{< var ch35.si_v203_ratio >}} to
+{{< var ch35.si_v203r_ratio >}} times the paper's, a change ten runs a side cannot tell from chance. No later chapter relaxes it: that needs a machine with nothing else on it and the load
 reported with the result. The closest source read for this chapter is the ORB-SLAM3 paper itself, which reports the median of ten
 executions per sequence and shows their spread only as colours in its Fig. 4 [@campos2021orbslam3, pdf p. 11]. This chapter reports every run, names the protocol items that the paper and the code leave open, and
 measures which of them move the number by more than the differences Table II ranks.

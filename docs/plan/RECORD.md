@@ -55,3 +55,12 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 23: correlated GNSS noise is never tested (review run: same reported covariance, 1.33 m against 0.31 m)
 - Chapter 19: real-data NEES above 1000 leads the reader to no procedure for the covariance
 - Chapter 22: L7's remainder is slow, and a fixed 0.54 degree tilt removes about half its variance; not "no cause"
+- `certify.langevin` in 3D follows a published recipe whose rotation noise is sqrt(3) too small (exact density gives rms
+  angle 1.735 times larger at kappa = 100). To do: sample the exact density, rerun chapter 33
+- `faults.loop_stage` gates on the residual after the solve, which is not chi-square with 6 degrees of freedom. To do:
+  test before the solve against the loop and odometry covariance together, with a new check registered first
+- Chapter 35: the verdict rule rejects a true reproduction about 30 % of the time; stereo V2_02 is unexplained
+- Chapter 32: the MSCKF of chapter 20 is about 3 times less accurate than the published one, NEES about 46 times too high
+- Chapter 36: the page needs an examiner's rewrite and a new draw before it can be used as an exam; no build task
+- Front page: "checks written before the code first ran" and "two public datasets" are not true
+- The sources of `learnedvo2026` and of the go2 projects cited in chapters 31, 32 and 34 are not on this machine

@@ -234,3 +234,18 @@ One entry per failed check, false premise or warning, newest last. Only the owne
   reproduced, 82 quaternion-only near w = 0, 1 tie (sum 1944). GT1 does not meet the standard and is not written to
   `decisions.json`.
 - Cost: about 40 minutes.
+
+## 13. 2026-12-22 Text errors found in the review (corrected; no check, code or result changed)
+
+- Truncated unrolling: the text said DPVO's two-step gradient is off by $\rho^2$ times the Gauss-Newton error.
+  @eq-learned-trunc with $K = 2$ gives $\rho^1$, and the lab's own errors agree (2.0e-2 at $K = 1$, 4.0e-4 at $K = 2$, $\rho$ = 0.020).
+- V2_02 against M3: the text said M3's 50.6 mm lies above four of five DPVO runs and that DPVO is better there. The
+  runs (52.2, 50.0, 45.6, 45.6, 79.3 mm) put three below and two above, medians 0.6 mm apart. Now "order nothing".
+- MH_03: "a published value a tenth above ours would have failed" is false. Median 146.3 mm, band 123 to 170 mm:
+  161 mm is inside. The band excludes a fifth either way.
+- KITTI: 111.8 m is 1.2 % below 113.21 m, not "within 1 %"; the ratio is now read from the results.
+- KITTI cause: K2 (rotation drift) cannot see flow errors on near points, so "not a new failure of learned matching"
+  went further than the test. Reworded.
+- DROID-SLAM's first two poses are held at run time too [pdf p. 6]; the table and text had this for training only.
+- Handbook page of the fronto-parallel patch was wrong (401, it is 400); DPVO's own page is cited instead.
+- Two formulas had lost their backslash commands to control characters (`\varepsilon`, `\text`, `\top`).

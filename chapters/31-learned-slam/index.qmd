@@ -47,8 +47,8 @@ depth and pose, correspondences, or the whole reconstruction [@carlone2026handbo
 
 | Classical piece (where you built it) | Assumption written by hand | Learned replacement | What is assumed instead |
 |---|---|---|---|
-| Photometric error (@sec-direct) | a point keeps its grey level between frames, up to the gain and bias of @sec-direct-brightness | correlation of learned feature maps, as in RAFT and DPVO [@carlone2026handbook, pdf p. 393; @teed2023dpvo, pdf p. 4] | the same point gives similar features, for the kinds of change seen in training |
-| ORB descriptor and ratio test (@sec-features) | a binary test pattern on a rotated patch identifies a point | descriptors and matchers trained with a contrastive or assignment loss: SuperPoint, SuperGlue, LightGlue [@carlone2026handbook, pdf pp. 390 to 391] | ground-truth correspondences of the training scenes cover the viewpoint and lighting changes met later |
+| Photometric error (@sec-direct) | a point keeps its grey level between frames, up to the gain and bias of @sec-direct-brightness | correlation of learned feature maps, introduced for optical flow by RAFT [@teed2020raft, pdf p. 2] and used by DPVO [@teed2023dpvo, pdf p. 4] | the same point gives similar features, for the kinds of change seen in training |
+| ORB descriptor and ratio test (@sec-features) | a binary test pattern on a rotated patch identifies a point | SuperPoint's detector and descriptor [@detone2018superpoint, pdf p. 1], and the matchers SuperGlue [@sarlin2020superglue, pdf p. 1] and LightGlue [@lindenberger2023lightglue, pdf p. 1]; training losses in [@carlone2026handbook, pdf p. 390] | ground-truth correspondences of the training scenes cover the viewpoint and lighting changes met later |
 | Noise model, $\sigma_k = 1.2^{o}$ (@eq-ba-cost) | one standard deviation per pyramid level, fixed before the run | a confidence per residual predicted from the images, DROID-SLAM's $w_{ij}$ and DPVO's $\Sigma_{kj}$ [@teed2021droid, pdf p. 5; @teed2023dpvo, pdf p. 5] | the confidence learned on synthetic data ranks and scales real errors |
 | Stereo or two-view depth (@sec-visual-odometry) | depth from a known baseline, or none in monocular | single-image depth networks, trained on 20 or more datasets [@carlone2026handbook, pdf p. 385] | metric scale can be read from appearance |
 
@@ -99,7 +99,9 @@ $$
 H = \frac{\partial g}{\partial x} = J^\top W J + \sum_i w_i\, r_i\, \nabla^2 r_i .
 $$ {#eq-learned-ift}
 
-Only the solution enters, not the path to it, so the memory is that of one linearisation. The $H$ here is the full
+Only the solution enters, not the path to it, so the memory is that of one linearisation. Theseus, a PyTorch library for
+nonlinear least squares with learned inputs, implements this by differentiating a single Newton step taken at the
+solution [@pineda2022theseus, pdf p. 7, Proposition 1]. The $H$ here is the full
 Hessian of $E$. Gauss-Newton's $J^\top W J$ drops the second term, which is harmless for finding the minimum
 (@sec-gn-fails measured when it is not) but changes the derivative of the minimum whenever residuals are not zero.
 
@@ -188,9 +190,9 @@ so the gradient of $U = \tfrac12 \lVert x^* - x_{\text{true}} \rVert^2$ is exact
 rounding noise by rounding noise. With the linear upper loss $U_2 = c^\top x^*$, whose gradient is not zero, the same
 comparison gives {{< var ch31.pg3_rel >}} (post hoc check P-G3). The owner retired G3 on 20 December 2026, and its
 replacement G3r repeats both claims with $U_2$ on five new noise and weight draws (seeds 32 to 36). Its bound for the
-noise-free case is ten times the rounding floor of a central difference, $arepsilon\,|U_2| / (h \max|	ext{fd}|)$,
+noise-free case is ten times the rounding floor of a central difference, $\varepsilon\,|U_2| / (h \max|\text{fd}|)$,
 which comes to {{< var ch31.g3r_bound >}} here; the largest error was {{< var ch31.g3r_a_max >}}, and on the noisy draws
-$J^	op W J$ was at least {{< var ch31.g3r_ratio_min >}} times further from finite differences than the full Hessian
+$J^\top W J$ was at least {{< var ch31.g3r_ratio_min >}} times further from finite differences than the full Hessian
 (G3r {{< var ch31.chk_g3r >}}). `ledger.md` entry 2 has the original test.
 
 ### Truncated unrolling, one step further {#sec-learned-trunc}
@@ -214,8 +216,11 @@ $$
 D_K - D^* = M^{K-1}\,(D_1 - D^*), \qquad M = I - H_{\mathrm{gn}}^{-1} H = -H_{\mathrm{gn}}^{-1}\sum_i w_i\, r_i\, \nabla^2 r_i .
 $$ {#eq-learned-trunc}
 
-Every extra step multiplies the gradient error by the spectral radius $\rho$ of $M$, which is the dropped term
-measured against $J^\top W J$. On a zero-residual problem $M = 0$ and one step is exact. On the range problem the
+Every extra step multiplies the gradient error by at most the spectral radius $\rho$ of $M$, which is the dropped term
+measured against $J^\top W J$. ("At most" holds in the norm $\lVert v \rVert^2 = v^\top H_{\mathrm{gn}} v$, in which $M$ is
+symmetric.) That truncation error falls geometrically was proved for gradient-descent inner loops by Shaban and
+co-authors [@shaban2019truncated, pdf p. 3, Proposition 3.1]; @eq-learned-trunc is the Gauss-Newton case, where the
+rate is set by the residuals and not by a step size. On a zero-residual problem $M = 0$ and one step is exact. On the range problem the
 lab computes $\rho =$ {{< var ch31.g4_rho >}}, so the errors for $K = 1, 2, 3$ should fall by that factor each step;
 they are {{< var ch31.g4_err_k1 >}}, {{< var ch31.g4_err_k2 >}} and {{< var ch31.g4_err_k3 >}}, and check G4 confirms
 @eq-learned-trunc to $10^{-9}$ for $K = 1$ to 6 (@fig-learned-grad-cost, left). An unroll from the start $x_0$ instead
@@ -223,8 +228,8 @@ of the solution has a second error source, the iterate not yet at $x^*$, and nee
 {{< var ch31.g_start_err_k4 >}}.
 
 For DPVO the derivation says this much and no more: if an update starts near the minimum of its own objective, its
-two-step gradient is the exact implicit gradient up to a factor $\rho^2$ times the Gauss-Newton error, with $\rho$ set
-by residuals over the curvature of the reprojection. Its updates do not start at that minimum, because the network
+two-step gradient ($K = 2$) misses the exact implicit gradient by $\rho$ times the one-step, Gauss-Newton-Hessian
+error, with $\rho$ set by the residuals times the curvature of the reprojection, measured against $J^\top W J$. Its updates do not start at that minimum, because the network
 revises the measurements $\delta_{kj}$ at each update, so the bound describes the end of training on a sequence
 better than the start.
 
@@ -243,8 +248,9 @@ $R^2 =$ {{< var ch31.m1_r2 >}} through 1 to 16 steps (check M1), reaching {{< va
 {{< var ch31.m1_ms_k16 >}} ms. The implicit gradient after 16 steps run without a graph peaks at
 {{< var ch31.m1_mb_ift >}} MB and takes {{< var ch31.m1_ms_ift >}} ms. The price of the implicit route is the full
 Hessian: here a $2\times 2$ term per problem written out by hand, in a bundle adjustment the second derivatives of
-every projection, which is why the Handbook falls back on Hessian-vector products and iterative solves for large
-problems [@carlone2026handbook, pdf p. 124]. DPVO trains with 18 unrolled update iterations, each with two
+every projection. For large problems the Hessian is also too big to form, and the Handbook replaces it with
+Hessian-vector products inside an iterative solve [@carlone2026handbook, pdf pp. 123, 124]. Theseus measured the same two memory
+curves, linear for unrolling and flat for the implicit gradient [@pineda2022theseus, pdf p. 10]. DPVO trains with 18 unrolled update iterations, each with two
 Gauss-Newton steps, on a single RTX-3090 for 3.5 days [@teed2023dpvo, pdf p. 5]; the detaching between updates is what
 keeps that memory bounded.
 
@@ -272,7 +278,9 @@ $$
 \qquad p^*_{ij} = p_{ij} + r_{ij}, \quad \Sigma_{ij} = \mathrm{diag}\, w_{ij}
 $$ {#eq-learned-droid-ba}
 
-[@teed2021droid, pdf p. 5, eq. 4]. Set this beside @eq-ba-cost. The measurement $z_k$ is now $p^*_{ij}$, a point the
+[@teed2021droid, pdf p. 5, eq. 4]. The paper's norm multiplies each squared component by $w_{ij}$, so $\Sigma_{ij}$ here is an
+information matrix. Elsewhere in this course $\Sigma$ in a norm is a covariance and enters inverted. Set this beside
+@eq-ba-cost. The measurement $z_k$ is now $p^*_{ij}$, a point the
 network moved; the weight $1/\sigma_k^2$ is now $w_{ij}$, predicted per pixel; the 3D point $X_j$ is a pixel with one
 inverse depth, so each point has one unknown instead of three. That last change makes chapter 12's $V$ diagonal with
 scalar entries, and the Schur complement of @eq-ba-schur becomes the paper's eq. 5 with $C^{-1} = 1/C$ elementwise,
@@ -282,7 +290,7 @@ objective expressed relative to the current estimate [@carlone2026handbook, pdf 
 
 DPVO replaces the dense depth maps with sparse patches [@teed2023dpvo, pdf pp. 3 to 5]. A patch is a $3 \times 3$
 grid of pixels from one frame, sampled at random positions, with a single inverse depth for the whole patch, a
-fronto-parallel plane in its source frame [@carlone2026handbook, pdf p. 401]. Edges connect each patch to the frames
+fronto-parallel plane in its source frame [@teed2023dpvo, pdf p. 3]. Edges connect each patch to the frames
 within a window of its source frame. The update operator adds two pieces DROID-SLAM's convolution did not need: a
 convolution along each patch's track through time, and a soft aggregation over edges that share a patch or a frame.
 The factor head outputs a 2D revision $\delta_{kj}$ of the patch centre and a confidence $\Sigma_{kj} \in (0, 1)^2$,
@@ -303,7 +311,7 @@ over the poses and patch depths, with two Gauss-Newton steps per update and the 
 | weight $1/\sigma_k^2$, fixed | $w_{ij}$ per pixel, predicted | $\Sigma_{kj}$ per edge, predicted, in $(0, 1)$ |
 | $V$, $3\times3$ blocks | scalars, $C^{-1} = 1/C$ | scalars |
 | Levenberg-Marquardt damping (@sec-ba-gauge-step) | predicted $\lambda$ on the depth block | fixed at $10^{-4}$ (`dpvo.py`, line 338) |
-| gauge: hold or prior (@sec-ba-gauge) | first two poses fixed to ground truth in training | poses older than the optimisation window held (`dpvo.py`, line 351) |
+| gauge: hold or prior (@sec-ba-gauge) | first two poses fixed, to ground truth in training and to their own estimates at run time | poses older than the optimisation window held (`dpvo.py`, line 351) |
 | iterations to convergence | a few Gauss-Newton steps per update, many updates | two Gauss-Newton steps per update |
 
 : The bundle adjustment of chapter 12 and the layer inside each learned system. DROID-SLAM: pdf pp. 3 to 6; DPVO:
@@ -312,11 +320,12 @@ pdf pp. 3 to 5, and the DPVO code where the paper is silent. {#tbl-learned-mappi
 The gauge row has a detail worth noticing. A monocular bundle adjustment has seven free directions, and DROID-SLAM
 removes them in training by fixing the first two poses to ground truth, one for the rigid motion and the second for
 the scale, because a gauge-invariant loss alone still left the linear system badly conditioned
-[@teed2021droid, pdf p. 6]. At test time the scale is free, which is why every number below is scored after a Sim(3)
+[@teed2021droid, pdf p. 6]. At run time the front end still holds its first two poses (same page), but they are its own
+estimates, so the scale is whatever the initialisation chose. That is why every number below is scored after a Sim(3)
 alignment.
 
-Both systems are trained on TartanAir, a synthetic dataset [@teed2023dpvo, pdf p. 11; @carlone2026handbook, pdf p.
-398]. DPVO samples training clips whose frame-to-frame optical flow is between 16 and 72 pixels, and supervises the
+Both systems are trained on TartanAir, a dataset rendered in photo-realistic simulation [@wang2020tartanair, pdf p. 1;
+@teed2023dpvo, pdf p. 11; @carlone2026handbook, pdf p. 398]. DPVO samples training clips whose frame-to-frame optical flow is between 16 and 72 pixels, and supervises the
 pose of every pair of frames after a Umeyama scale alignment, plus the flow the estimate induces
 [@teed2023dpvo, pdf p. 5]. Those two facts are the training distribution in the sense that matters for the
 failure in @sec-learned-kitti.
@@ -392,7 +401,7 @@ stays open. The table below gives both scorings.
 
 ### Can the runs answer the question?
 
-Before any run, the authors' own five runs per sequence decide what the rule of @sec-repro-median-hand can resolve.
+Before any run, the authors' own five runs per sequence [@dpvocode] decide what the rule of @sec-repro-median-hand can resolve.
 They span {{< var ch31.v201_authors_runs_mm >}} mm on V2_01, {{< var ch31.v202_authors_runs_mm >}} mm on V2_02 and
 {{< var ch31.v203_authors_runs_mm >}} mm on V2_03. On each sequence every run lies within a factor 1.5 of the median
 (check A1), so the rule's factor is wider than the run-to-run spread and a verdict can fail only for a real shift.
@@ -546,7 +555,7 @@ the authors' five (standard deviation {{< var ch31.mh01_sd_mm >}} and {{< var ch
 median of five of ours could land anywhere from {{< var ch31.mh01_lo_mm >}} to {{< var ch31.mh01_hi_mm >}} mm. That
 is wider than the floor computed in advance, and this test cannot see a gap of a few centimetres on MH_01. MH_03 is
 the informative flight. Its band, {{< var ch31.mh03_lo_mm >}} to {{< var ch31.mh03_hi_mm >}} mm, is tight enough
-that a published value a tenth above ours would have failed. These runs used torch 2.12 and CUDA 13 with the stand-in
+that a published value a fifth above or below our median would have failed; one a tenth away would have passed. These runs used torch 2.12 and CUDA 13 with the stand-in
 module (`ledger.md`, entry 1), under a load average of {{< var ch31.load_start >}}. They are the first evidence in this
 chapter that was not fitted, rescored or diagnosed on the same data.
 
@@ -565,9 +574,10 @@ The three systems do not see the same sensors, so the table orders them on this 
 pair and an IMU is the most accurate on all three sequences, by the widest margin on V2_03, where DPVO's median is
 {{< var ch31.v203_c_median_mm >}} mm and ORB-SLAM3's {{< var ch31.v203_orb_sim3_mm >}} mm. Against the reader's M3, the authors' spread
 decides, as @sec-learned-dpvo predicted. On V2_01 M3's {{< var ch20.v201_tight_mm >}} mm lies below every one of the
-ten DPVO runs, so M3 is better there; on V2_02 M3's {{< var ch20.v202_tight_mm >}} mm lies above four of the five,
-so DPVO is better there. Sim(3) also removed a free scale from DPVO's numbers and not from M3's, and it can only lower
-a number. So the V2_01 ordering would stand under a common alignment, and the V2_02 ordering might not.
+ten DPVO runs, so M3 is better there. On V2_02 M3's {{< var ch20.v202_tight_mm >}} mm lies above three of the five and
+below two, with the medians less than a millimetre apart, so these runs order nothing on V2_02. Sim(3) also removed a
+free scale from DPVO's numbers and not from M3's, and it can only lower a number, so the V2_01 ordering would stand
+under a common alignment.
 
 ## Outside the training data: KITTI 00 {#sec-learned-kitti}
 
@@ -575,8 +585,8 @@ KITTI 00 differs from TartanAir in the way that matters for the flow range DPVO 
 a metre between frames along the optical axis, at 10 Hz, with every second frame skipped, over 3.7 km with no loop
 closure in the odometry. DPV-SLAM, by DPVO's authors, reports DPVO's ATE on KITTI 00 as 113.21 m, against 6.77 m for
 ORB-SLAM3 with loop closure [@lipson2024dpvslam, pdf p. 12]. The same table shows the pattern the authors name
-"the challenge of generalizing across domains": DROID-SLAM is the best indoors and fails on KITTI, classical systems the
-reverse [@lipson2024dpvslam, pdf p. 12].
+"the challenge of generalizing across domains": DROID-SLAM does very well indoors and struggles on KITTI, classical
+systems the reverse [@lipson2024dpvslam, pdf p. 12].
 
 A large ATE does not by itself say why. Two causes predict it. If the network's flow fails on driving images, the
 frame-to-frame motion is wrong, and the rotation is wrong with it. If the motion is right and only the scale wanders,
@@ -592,7 +602,7 @@ Monocular ORB-SLAM3 without loop closure scored {{< var ch10.orb_mo_ate_m >}} m 
 DPVO's ATE, and whether its rotation drift is closer to ORB-SLAM3's or several times worse.
 :::
 
-DPVO's three runs scored {{< var ch31.k_runs_m >}} m, a median of {{< var ch31.k_median_m >}} m, within 1 % of DPV-SLAM's 113.21 m.
+DPVO's three runs scored {{< var ch31.k_runs_m >}} m, a median of {{< var ch31.k_median_m >}} m, {{< var ch31.k_ratio >}} times DPV-SLAM's 113.21 m.
 Even so, the paper's value lies 0.6 m above our largest run, so K1 fails by the letter of chapter 35's rule. Three more
 seeds, run after the failure to find its cause, scored up to 113.4 m, so the paper's value is a single draw from
 DPVO's own spread. The authors' script runs one trial by default, and a fourth draw falls outside the range of three
@@ -609,11 +619,14 @@ to 1 %": with this spread it could not have seen a gap smaller than about 5 % of
 control, 1.05 times 113.21 m, landed outside the interval by only 0.5 m.
 
 The rotation separates the two causes. DPVO's rotation drift is {{< var ch31.k_rerr_deg >}} degrees per 100 m and monocular
-ORB-SLAM3's is {{< var ch31.k_orb_rerr_deg >}}, a ratio of {{< var ch31.k_rerr_ratio >}} (K2 passes). The network's flow keeps working on
-driving images. What fails is the scale. Over each 200 m stretch, DPVO's scale relative to its whole run ranges from
+ORB-SLAM3's is {{< var ch31.k_orb_rerr_deg >}}, a ratio of {{< var ch31.k_rerr_ratio >}} (K2 passes). So the network's flow still
+fixes the rotation on driving images. Rotation is set by all points, far ones included; translation and scale
+rest on the parallax of near points, which K2 does not test. What visibly fails is the scale. Over each 200 m stretch, DPVO's scale relative to its whole run ranges from
 {{< var ch31.k_scale_range >}}, against {{< var ch31.k_orb_scale_range >}} for ORB-SLAM3, and its translation drift is {{< var ch31.k_terr_pct >}} %
 against {{< var ch31.k_orb_terr_pct >}} %. This is the known weakness of any monocular odometry without loop closure, worse in
-DPVO than in ORB-SLAM3 on this sequence. It is not a new failure of learned matching. Loop closure and an IMU are the
+DPVO than in ORB-SLAM3 on this sequence. Whether the extra drift comes from worse flow on near, fast-moving points or
+from DPVO's short window is open: the comparison of rotations rules out a general collapse of the matching and nothing
+finer. Loop closure and an IMU are the
 remedies, and DPV-SLAM adds the first [@lipson2024dpvslam, pdf p. 12].
 
 ![KITTI 00. Left: the median DPVO run and the median monocular ORB-SLAM3 run of chapter 10, each after its own Sim(3)
@@ -647,7 +660,8 @@ number of its own to compare; MASt3R-SLAM and MUSt3R, which do, are described in
 
 ## Neural fields and Gaussian splatting inside SLAM {#sec-learned-splat}
 
-A neural field or a set of 3D Gaussians is a map that can be rendered into an image and differentiated, so the
+A neural field [@mildenhall2020nerf, pdf p. 1] or a set of 3D Gaussians is a map that can be rendered into an image and
+differentiated; iMAP was the first real-time SLAM system whose only map is such a network [@sucar2021imap, pdf p. 1]. The
 tracking residual becomes a rendered image minus the observed one. That is the photometric error of @sec-direct with
 the map replaced; brightness constancy returns as an assumption, now about the rendered colour.
 
@@ -655,7 +669,7 @@ the map replaced; brightness constancy returns as an assumption, now about the r
 the image with the Jacobian of the projection and alpha-blended front to back [@carlone2026handbook, pdf p. 426, eqs.
 14.5 to 14.7]. In its original form it starts from the sparse points and camera poses of a structure-from-motion
 calibration, optimises for minutes (51 minutes for its best quality) and then renders at 30 frames per second or more
-at 1080p [@kerbl2023gaussian, pdf p. 1]. The poses are inputs there. Gaussian Splatting SLAM (MonoGS) makes them
+at 1080p [@kerbl2023gaussian, pdf pp. 1, 2]. The poses are inputs there. Gaussian Splatting SLAM (MonoGS) makes them
 unknowns: each frame's pose is found by minimising $\lVert I(\mathcal{G}, T_{CW}) - \bar I \rVert_1$, the rendered
 image against the captured one, with Jacobians of the splatting with respect to the camera pose derived on the Lie
 group [@matsuki2024gaussian, pdf p. 4, eqs. 3, 4 and 7]. It runs live at 3 frames per second from a monocular camera,
@@ -725,7 +739,7 @@ moved to the camera, and the course scorer had been given the body (GT1, P-GT1).
 
 A learned system fails on a new dataset. Separate "the network's measurement fails" from "the estimator's known weakness
 appears" with a quantity only one of them moves. On KITTI that quantity was rotation drift per distance, which scale
-drift leaves alone (K2).
+drift leaves alone (K2). State what the quantity cannot see as well: here, flow errors that spare the rotation.
 
 ## Where this stops {#sec-learned-stops}
 
@@ -737,8 +751,8 @@ ground truth with NEES, which is the tool for checking a learned weight as much 
 factor graphs are where an IMU or loop closures bound the drift that @sec-learned-kitti measured. The closest source
 read for this chapter is the Handbook's chapter on differentiable optimisation, which presents unrolled, truncated and
 implicit differentiation side by side [@carlone2026handbook, pdf pp. 120 to 124]. This chapter checks each against
-finite differences on one problem, derives the rate at which a truncated unroll from a detached solution approaches
-the implicit gradient (@eq-learned-trunc), and re-runs DPVO under the course's scorer against the authors' own logged
+finite differences on one problem, works out the truncation rate for Gauss-Newton started at its detached solution
+(@eq-learned-trunc, a case of the known geometric decay [@shaban2019truncated, pdf p. 3]), and re-runs DPVO under the course's scorer against the authors' own logged
 runs.
 
 ## Lab {#sec-learned-lab}

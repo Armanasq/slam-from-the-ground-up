@@ -52,7 +52,9 @@ quarto render                                            # HTML in _book/; add -
   Velodyne scan drawn on a KITTI image) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and
   Urtasun, published under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). Those figures are
   shared under the same licence and for non-commercial use only.
-- EuRoC MAV data (Burri et al., 2016; DOI 10.3929/ethz-b-000690084) is used only to compute the plotted numbers; no
-  EuRoC images are reproduced. Its licence was not confirmed when this repository was published.
+- EuRoC MAV data (Burri et al., 2016; [DOI 10.3929/ethz-b-000690084](https://doi.org/10.3929/ethz-b-000690084)) is
+  registered as [In Copyright, Non-Commercial Use Permitted](http://rightsstatements.org/page/InC-NC/1.0/). One figure
+  reproduces an image from it: the raw and undistorted frame of V2_01 in chapter 07. That figure is for non-commercial
+  use only. The other EuRoC figures plot numbers computed from the data.
 - No datasets are redistributed here; the readers load them from your own copies.
 - The repository's own code and text carry no licence yet; that choice is the owner's.

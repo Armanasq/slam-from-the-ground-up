@@ -237,3 +237,18 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 - The owner delegated the decision ("find the best answer and do it", 2026-12-21). tools/collect_results.py now accepts
   a "withdrawn" ruling (evidence required, no replacement), as proposed above; P2 is withdrawn in decisions.json. Its
   FAIL stays in results.json. Course totals after the change: 627 checks, 44 open, 1 withdrawn.
+
+## 2026-12-22 citation and wording review (no code, check or result changed)
+
+- Moving object: the text said it is visible at the smallest magnitude on every segment. `ans_dynamic_n` says the count
+  grows over the ladder and reaches 6 of 6 only at 80 points; text corrected.
+- Intrinsics never reached A1's rule (5 of 6) either; the text named only the bias step. Corrected.
+- Bias step: called the largest ATE of any fault and "the most damaging". The stored medians put the moving object and
+  the time offset above it. Reworded: costly and unseen, not the most costly.
+- Mystery run: the text said nothing but the loop is abnormal, while its radial deviation (`myst_radial_dev`) is over the
+  threshold `b1_radial_th`. Clean V2_02 runs are over it too, which is now stated.
+- Loop chi²: the chi² with 6 dof belongs to the disagreement before the solve, whitened by the loop's and the odometry's
+  covariance together. `slamkit/faults.py` `loop_stage` whitens the residual after the solve by the loop's covariance
+  alone, which is never larger. Derivation added to the text; the gate is conservative, so P5's excess is a lower bound.
+- P2 was described as proposed for withdrawal; it was withdrawn on 2026-12-21. The printed output of the hand example was
+  stale (before the 2026-12-20 fixes) and was replaced by a rerun of the same snippet.
