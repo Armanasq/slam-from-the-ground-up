@@ -177,10 +177,11 @@ pose at each point's time instead of a fraction of $T_\Delta$. The Handbook call
 that noise, bias, estimation error and clock offsets can make it worse than a simpler method
 [@carlone2026handbook, pdf p. 248]. On raw KITTI sweeps, KISS-ICP reports nearly the same error with IMU de-skewing as
 with its constant-velocity one, 0.51 % and 0.49 %, against 0.91 % without de-skewing [@vizzo2023kiss, pdf p. 7, Table
-V]. For a car on KITTI, the IMU bought nothing over the constant-velocity model.
+V]. For a car on KITTI, the IMU bought nothing over the constant-velocity model in their system.
 
 The KITTI odometry scans used here are already motion-compensated according to the KISS-ICP authors
-[@vizzo2023kiss, pdf p. 7]; chapter 24's own test could not confirm it (@sec-skew). The lab measures what
+[@vizzo2023kiss, pdf p. 7] and to the CT-ICP authors, who name the GPS/IMU trajectory as the motion used
+[@dellenbach2022cticp, pdf p. 4]; chapter 24's own test could not confirm it (@sec-skew). The lab measures what
 @eq-deskew-cv does on these scans as given, and what it does when a known skew is added to them.
 
 ## Scan-to-map registration {#sec-scan-to-map}
@@ -196,9 +197,9 @@ The Handbook says the same in words: single scans are sparse, so many points fin
 previous scan and the registration errors accumulate; a local map built around the sensor "has been seen to reduce
 overall drift rates" [@carlone2026handbook, pdf p. 251].
 
-There is a second reason that has nothing to do with density. In scan-to-scan odometry each step compares two
-independent scans, so the step errors are independent and the position error grows like a random walk with every
-frame. In scan-to-map odometry a wall seen for 20 frames is in the map from its first sighting, and every later scan
+There is a second reason that has nothing to do with density. In scan-to-scan odometry nothing ties a step to
+anything older than the previous scan, so the errors of the steps add up over every frame, and a heading error made
+once bends everything after it. In scan-to-map odometry a wall seen for 20 frames is in the map from its first sighting, and every later scan
 is aligned to that same wall. Errors made while the wall stays in view do not accumulate frame by frame; drift starts
 only when the map content is replaced by new content. Check S1 of the lab measures the difference.
 
@@ -230,8 +231,11 @@ w_i = \left(\frac{\kappa^2}{\kappa^2 + r_i^2}\right)^2, \qquad \kappa = d_{\max}
 $$ {#eq-gm}
 
 which is the weight of iteratively reweighted least squares for the loss $\rho(r) = \tfrac12 r^2/(\kappa^2 + r^2)$,
-up to a constant factor. KISS-ICP uses the same kernel on point-to-point residuals with an adaptive scale
-[@vizzo2023kiss, pdf p. 5, eq. 13]. The Gauss-Newton step is
+up to a constant factor. KISS-ICP uses the Geman-McClure kernel on point-to-point residuals with an adaptive scale
+[@vizzo2023kiss, pdf p. 5, eq. 13], and prints it without the square: $\kappa_t + e^2$ with $\kappa_t = \sigma_t/3$, a
+length added to a squared length. Its weight therefore falls to a quarter at $e = \sqrt{\kappa_t}$, a value that would
+change if the points were given in centimetres. Copying its constant into @eq-gm gives a different kernel. The Gauss-Newton
+step here is
 
 $$
 \xi = -\big(J^\top W J\big)^{-1} J^\top W r, \qquad J_i = \big[\, n_i^\top \;\; ((p_i - o) \times n_i)^\top \,\big],
@@ -291,9 +295,13 @@ it; with the course rotation projected back to SO(3) before each call, it was st
 
 The inverse of a pose was taken as $(R^\top, -R^\top t)$, which is the inverse only if $R$ is a rotation. Write the
 last two estimates as $R_{k-1} = Q_{k-1}(I + E_{k-1})$ with $E$ small and symmetric, the part that is not a rotation.
-The prediction $R_{k-1} R_{k-2}^\top R_{k-1}$ then carries $E_{k-1} + 2E_{k-2}$ to first order, and the update
-multiplies by an exact rotation, which keeps it. So the deviation obeys $e_k \approx e_{k-1} + 2 e_{k-2}$, whose
-solution grows like $2^k$. A test with random small updates and no data shows it: the deviation grows by a factor
+The prediction $R_{k-1} R_{k-2}^\top R_{k-1}$ contains $R_{k-1}$ twice and $R_{k-2}$ once. While the car turns little
+between frames, the factors $Q$ nearly commute with the $E$ terms, and the product carries $2E_{k-1} + E_{k-2}$ to
+first order. The update multiplies by an exact rotation, which keeps it. So the deviation obeys
+$e_k \approx 2 e_{k-1} + e_{k-2}$. Trying $e_k = \mu^k$ gives $\mu^2 = 2\mu + 1$, so $\mu = 1 + \sqrt 2 = 2.41$: the
+deviation more than doubles every frame. With the exact inverse the sign of the last term flips,
+$e_k \approx 2 e_{k-1} - e_{k-2}$, both roots are 1, and rounding error grows like a power of $k$, not exponentially. A test with random small
+updates and no data shows the first case: the deviation grows by a factor
 of {{< var ch26.orth_growth >}} per step and passes $10^{-3}$ after {{< var ch26.orth_steps_1e3 >}} steps, starting
 from rounding error. A rotation matrix $10^{-3}$ off orthonormal shears a wall 12 m away by about a centimetre, which
 is enough for the registration to start sliding. The fix is one line in `apply_about`, projecting $R$ to the nearest rotation after
@@ -315,12 +323,15 @@ def apply_about(xi, T):
 
 The general lesson: any loop that feeds its own output back through a product of poses must keep its rotations on
 the manifold, and a check of $\max |R R^\top - I|$ belongs in its tests. A wrong explanation came first: the working
-note said the run was sensitive to "tiny numeric differences". The differences were tiny once and doubled every frame.
+note said the run was sensitive to "tiny numeric differences". The differences were tiny once and more than doubled
+every frame.
 
 ### One correction before registration
 
-KISS-ICP's KITTI reader applies a "correction for KITTI datasets" to every scan, in compiled code and without a
-stated reason [@kissicp130]. Its effect is to raise every point's elevation by 0.205°: the course function
+KISS-ICP's KITTI reader applies a "correction for KITTI datasets" to every scan, in compiled code
+[@kissicp130]. The reason is in an older paper: Deschaud found the KITTI scans distorted by a wrong intrinsic
+calibration and corrected the vertical angle of all beams by 0.22°, a value fitted on the training data
+[@deschaud2018imls, pdf p. 5]. KISS-ICP uses 0.205° and raises every point's elevation by it: the course function
 `kitti_vertical_correction` does exactly that, and the lab checks it against KISS-ICP's own function on every 25th
 frame (K2). The course odometry uses it so that both systems see the same points; whether it helps the course
 odometry was not tested.
@@ -435,7 +446,7 @@ old or the old to the new, on the direction of rotation of the sensor, and on wh
 them wrong and the code still runs, every residual still shrinks, and nothing crashes. The scan is skewed twice
 instead of not at all.
 
-Since the KITTI scans are probably compensated already, the lab first adds a known skew to every scan: one sweep
+Since the KITTI scans are reported to be compensated already, the lab first adds a known skew to every scan: one sweep
 of the ground-truth motion of that frame, with the sweep starting behind the car and turning counter-clockwise, through
 the exact inverse of @eq-deskew (`lio.skew`). Then it runs the same odometry three ways: no de-skew, de-skew with
 $\alpha = +1$ and with $\alpha = -1$. Before the run, F1 asked that the right direction bring the error back to
@@ -455,8 +466,8 @@ consistency between scans matters more than the correction itself (@sec-skew).
 The same @eq-deskew-cv applied to the scans as they come changes the translational error from {{< var ch26.lo_t >}} %
 to {{< var ch26.lo_cv_t >}} %, a ratio of {{< var ch26.cv_ratio >}}. By the rule written before the run, that is
 "{{< var ch26.cv_verdict >}}". It agrees with the KISS-ICP authors, who say the KITTI odometry scans are already
-compensated [@vizzo2023kiss, pdf p. 7], and it takes chapter 24's open question one step further (@sec-skew). It does
-not close it. The lab assumes the sweep starts behind the car and turns counter-clockwise; if that is wrong, a
+compensated [@vizzo2023kiss, pdf p. 7], and it takes chapter 24's test one step further (@sec-skew). It is not an
+independent proof. The lab assumes the sweep starts behind the car and turns counter-clockwise; if that is wrong, a
 correction would also make things worse on raw scans. F1 shows only that the de-skew undoes the skew model it was
 given.
 
@@ -466,8 +477,8 @@ in the right direction, and de-skewed in the wrong direction, and for the scans 
 
 ## LOAM's features, and what they buy here {#sec-loam}
 
-Before direct methods were fast enough, LiDAR odometry registered a few hundred features per scan. LOAM
-[@zhang2014loam] is the reference design. For each point $X_i$ on a ring it computes a smoothness value over the set
+Matching every point was too slow in the early systems [@carlone2026handbook, pdf p. 251], so they registered a selected
+few. LOAM [@zhang2014loam] is the design most later systems start from. For each point $X_i$ on a ring it computes a smoothness value over the set
 $S$ of its neighbours on the same ring (five on each side here),
 
 $$
@@ -481,8 +492,9 @@ edge points (largest $c$) and four planar points (smallest $c$), so features are
 through three [@zhang2014loam, pdf p. 4, eqs. 2 and 3]. The system interleaves a 10 Hz scan-to-scan odometry with a
 1 Hz scan-to-map refinement [@zhang2014loam, pdf p. 3], which the Handbook explains as a compromise forced by the
 computers of the time [@carlone2026handbook, pdf p. 251]. LOAM also models motion within a sweep as constant velocity
+[@zhang2014loam, pdf p. 4]
 and interpolates each point's pose linearly in time [@zhang2014loam, pdf p. 5, eq. 4]: the same idea as
-@eq-deskew-cv, ten years earlier.
+@eq-deskew-cv, except that LOAM estimates the motion of the current sweep and @eq-deskew-cv reuses the last one.
 
 The measured comparison here is narrow on purpose. The course odometry is run twice with the same map, the same
 point-to-plane cost and the same number of registration points; only the choice of points changes, from one per
@@ -543,7 +555,9 @@ with $\hat\omega = \omega_m - b_g$, $\hat a = a_m - b_a$, and the position rows 
 `tests/test_lio.py` checks the mean against chapter 18's strapdown step and $F$ against finite differences.
 
 At a scan, the filter has a prior $\hat x$ with covariance $\hat P$ and a set of point-to-plane residuals
-$z_j(x) = n_j^\top(R\, p_j + p - c_j)$. FAST-LIO2 states the update as the maximum a posteriori problem
+$z_j(x) = n_j^\top(R\, p_j + p - c_j)$. Iterating the update matters because the matched planes and the
+linearisation both depend on the pose they are computed at; an iterated Kalman filter converges to a local maximum of
+the posterior, which a single update does not [@barfoot2026state, pdf p. 140]. FAST-LIO2 states the update as the maximum a posteriori problem
 [@xu2022fastlio2, pdf p. 6, eq. 13]
 
 $$
@@ -570,7 +584,10 @@ $$
 $$ {#eq-iekf}
 
 using $(P^{-1} + H^\top R^{-1} H)^{-1} P^{-1} = I - KH$. This is FAST-LIO2's eq. 14
-[@xu2022fastlio2, pdf p. 6], with $J^{-1} = \operatorname{diag}(J_r(e_\theta), I)$. Two limits make it checkable.
+[@xu2022fastlio2, pdf p. 6], with $J^{-1} = \operatorname{diag}(J_r(e_\theta), I)$. The textbook gain
+$P H^\top (H P H^\top + R)^{-1}$ equals this $K$ but inverts a matrix with one row per point, a thousand here; this
+form inverts one the size of the state, 15, which is what made a filter on raw scans run in real time
+[@xu2021fastlio, pdf p. 5]. Two limits make it checkable.
 At the first iteration $e = 0$ and it is the ordinary Kalman update. With a flat prior on the pose, $P^{-1} \to 0$,
 the second term vanishes and $\delta x$ is the Gauss-Newton step of @eq-p2pl-w with the rotation perturbed on the
 right: the LiDAR-only odometry is the filter with no IMU. `tests/test_lio.py` checks both limits, and the measurement
@@ -683,7 +700,7 @@ $\max|RR^\top - I|$, along the run: it grew by {{< var ch26.orth_growth >}} per 
 LiDAR: any loop that feeds its own output back through products and transposes of poses must project its rotations
 back onto SO(3), because an inverse taken as $R^\top$ multiplies the error it is given, and the test that guards it
 is one assertion. A note that blames "tiny numeric differences" for a divergence is a hypothesis to test, not an
-explanation: here the differences were tiny once and doubled every frame.
+explanation: here the differences were tiny once and more than doubled every frame.
 
 ## Where this stops
 
@@ -809,8 +826,8 @@ the chapters on motion distortion and on accumulating a point cloud map in the m
 3. Keep the newest point per voxel instead of the oldest (`LocalMap(newest=True)`) and predict the sign of the change
    in drift from the anchoring argument. Does the run agree?
 4. Remove the SO(3) projection from `apply_about`, use `pose.inv_T` in the prediction, and predict from
-   $e_k \approx e_{k-1} + 2e_{k-2}$ the frame at which $\max|RR^\top - I|$ passes $10^{-6}$. How far off is the
-   measured frame, and why does the growth factor differ from 2?
+   $e_k \approx 2e_{k-1} + e_{k-2}$ the frame at which $\max|RR^\top - I|$ passes $10^{-6}$. How far off is the
+   measured frame? Then use `np.linalg.inv` instead and predict the growth before you run it
 5. In the LIO, each scan contributes about a thousand residuals with $\sigma = 5$ cm, treated as independent. Estimate
    the standard deviation of the attitude they imply, compare it with what the gyroscope adds over 0.1 s at chapter
    18's density, and say which sensor the filter of @eq-iekf will follow. What does that predict for @fig-tilt?

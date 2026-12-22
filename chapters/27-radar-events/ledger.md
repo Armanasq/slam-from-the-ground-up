@@ -58,3 +58,12 @@ frame's eq-doppler-cov covariance. Rule-8 self-tests: errors drawn from the mode
   the vertical standard deviation 0.096 against 0.075 m/s predicted: the slow movers of R3.
 - Status: R2r open. The bound is right for the first-order model; the model omits the errors-in-variables bias and
   the movers inside the gate, as its docstring said before the run. Nothing was adjusted after the result.
+
+## 2026-12-22 Source review: a second value for the lever arm (no code, check or result changed)
+
+- The fitted lever arm (0.60 +- 0.03 m) had no independent value beside it. The KITTI mounting drawing (Geiger et al. 2013,
+  p. 2, Fig. 3, read as an image) gives 2.71 - 1.68 - 0.27 = 0.76 m from the rear axle to the Velodyne, five standard errors
+  away. Tyre slip (the no-slide point moves ahead of the axle) and noise in the yaw-rate regressor both push the fit
+  this way; no test separates them. The text now gives both numbers. Status: open. Deciding test: fit r_x in two speed
+  bands; slip makes it fall with speed squared, regressor noise makes it fall with small yaw-rate range.
+- The papers by Kellner et al. (2013) and Doer and Trommer (2020) have no open copy found; both stay cited through the Handbook.

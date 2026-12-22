@@ -97,3 +97,18 @@ pairs and draws): ratios 1.054, 0.953, 0.995, PASS. The rule-8 control, noise 2 
 gave 1.86 (fails, as it must). Why it is 1.86 and not 2.0 was not tested; a nonlinearity at 0.1 m noise is a
 guess, and it does not touch R6r, whose draws are at 0.05 m. Status: R6 retired (`decisions.json`), R6r passes. The smoke and full runs fail only on R1, R6 and, in
 the smoke, P6, with the numbers of 2026-12-17.
+
+## 2026-12-22 Text corrected after a source review (no code, check or result changed)
+
+- Chen and Medioni's reason for the point-to-plane distance was given as sampling offsets. Their page 3 gives slower
+  convergence, caused by control points whose constraints are incompatible. Corrected; the sampling argument stays as ours.
+- lambda_min(S)/N was called "the share of the normals' weight" along the weakest direction. S = H_tt minus a positive
+  semidefinite term, so it is an upper-bounded quantity (at most that share), and it depends on the origin of the target
+  frame. Checked on a synthetic corridor: moving the origin 50 m sideways took it from 0.041 to 0.0003 with H_tt fixed.
+- "Any covariance an ICP reports as sigma^2 H^-1 is a lower bound" was stronger than one measured pair allows. Now stated
+  for this pair, with Brossard et al. for the general verdict.
+- The point-to-cell NDT was cited to a Handbook page that describes the cell-to-cell variant. Now cited to Magnusson.
+- The text said both answers are asserted about KITTI's motion compensation. CT-ICP (p. 4) and KISS-ICP (p. 6) both state
+  that the odometry scans are corrected. The "undecided" verdict of the lab stands as measured.
+- The de-skew formula drops the left Jacobian on the translation; the text now says so, with its size (6 mm).
+- `kb/papers/MAGNUSSON-2009/magnusson2009.pdf` was a truncated download that no reader opened; replaced by a full copy.

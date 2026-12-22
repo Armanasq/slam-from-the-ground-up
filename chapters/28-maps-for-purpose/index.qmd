@@ -52,7 +52,10 @@ The table's last column is the useful one. A point cloud and a mesh describe sur
 be empty from space never seen, and every occupancy method can [@carlone2026handbook, pdf p. 161]. A planner that
 treats unknown space as free will drive into whatever the sensor never looked at. In the other direction, an occupancy
 voxel says nothing finer than its own size, and implicit surfaces such as a TSDF give smooth, sub-voxel surfaces but
-tend to lose thin obstacles [@carlone2026handbook, pdf p. 142].
+tend to lose thin obstacles [@carlone2026handbook, pdf p. 142]. A planner that optimises a smooth path asks for one more
+thing, the distance from any point to the nearest obstacle and its gradient. Neither is stored in an occupancy map; a
+Euclidean signed distance field, computed from an occupancy map or from a TSDF, holds the first and yields the second
+[@oleynikova2017voxblox, pdf p. 1]. This chapter does not build one.
 
 ![The same stretch three ways. Left: the integrated LiDAR returns placed with ground-truth poses. Middle: a 2D planning
 grid cut from the 3D occupancy map between 0.3 and 2.0 m above the road, with occupied, free and never-observed cells
@@ -169,7 +172,8 @@ punches holes in the road it has just measured.
 
 ### Walking a beam through the grid
 
-The crossed voxels come from Amanatides and Woo's traversal, the method OctoMap uses [@hornung2013octomap, pdf p. 10].
+The crossed voxels come from Amanatides and Woo's traversal [@amanatides1987traversal, pdf pp. 2–3], the method OctoMap
+uses [@hornung2013octomap, pdf p. 10].
 Write the beam as $o + t\,(p - o)$ for $t \in [0, 1]$, in units of voxels. Per axis $a$, keep the parameter
 $t_{\max,a}$ at which the beam crosses the next voxel boundary on that axis, and the parameter step between boundaries:
 
@@ -253,7 +257,8 @@ reconstruction literature calls accuracy and completeness, the definition used i
 
 The IoU depends on the voxel size as much as on the trajectory. A wall displaced by half a voxel loses about half its
 occupied voxels to the neighbouring layer, so the same trajectory scores higher on a coarser grid. Report the voxel
-size with every IoU, and the Chamfer distance beside it, which is in metres and does not saturate.
+size with every IoU, and the Chamfer distance beside it, which is in metres and still grows once no voxel overlaps. It
+stops growing too when a shifted wall comes closer to a different structure than to its own copy.
 
 ![Occupied voxels in the 0.3 to 2.0 m band: grey in both maps, blue only in the ground-truth map, orange only in
 the estimated map. A displaced wall shows as a blue line beside an orange one.](figures/disagreement.png){#fig-disagreement}
@@ -434,15 +439,19 @@ no code from this chapter. If the KITTI poses were consistent the corrections wo
 consecutive scans of one pass. They are not: along the second pass the correction grows to
 {{< var ch28.gtx_across_max_m >}} m across the street, {{< var ch28.gtx_along_max_m >}} m along it and
 {{< var ch28.gtx_up_max_m >}} m vertically, while the heading never differs by more than {{< var ch28.gtx_yaw_max_deg >}}°.
-The car's speed is the same on both passes where the offset is largest, so a clock offset between scans and poses does
-not explain it. A rigid fit of one pass onto the other absorbs an offset that grows along the street as a rotation,
+The car drives both passes in the same direction, and at the same speed where the offset across the street is largest,
+so a clock offset between scans and poses does not explain it. A rigid fit of one pass onto the other absorbs an offset that grows along the street as a rotation,
 which is the control's rotation of a few tenths of a degree.
 
 So the ground-truth map of this street holds a double wall of its own, up to about a metre, and the pre-registered
 bound assumed the reference was consistent to 0.1 m. The injected degree itself was recovered: the difference between
 the injected and control rotations is {{< var ch28.p1_dyaw_deg >}}°, a post hoc record (P1), not a pre-registered
 check. Chapter 00 quoted the KITTI ground truth as accurate to better than 10 cm; at this revisit, its consistency is
-an order of magnitude worse. Any map error below that floor cannot be measured on this street.
+an order of magnitude worse. The makers of SemanticKITTI met the same thing: with the poses KITTI supplies, streets
+revisited after some time lie at different heights, so they labelled on poses from a LiDAR SLAM system instead
+[@behley2019semantickitti, pdf pp. 3–4]. Deschaud reports errors of more than 5 m in the GPS data used as
+ground truth at the beginning of sequence 08 [@deschaud2018imls, pdf p. 5]. Any map error below that floor cannot be
+measured on this street.
 
 ## The double wall {#sec-double-wall}
 
@@ -561,7 +570,10 @@ file runs only when `SLAM_ORB3_V1` points to it. Its checks, written before the 
 
 The failure shown is the double wall at the revisit (@fig-double-wall), and the one nobody planted is in the reference
 itself (@sec-gt-revisit). H1 gave {{< var ch28.h1_agree_pct >}} % agreement, with {{< var ch28.h1_unknown_pct >}} % of the held-out voxels unknown
-to the map and left out, which is how the course reads Hornung et al.'s definition.
+to the map and left out, which is how the course reads Hornung et al.'s definition. The number is weaker evidence than
+it looks. A scan crosses far more voxels than it hits, so a map that called every known voxel free would score as high on
+this measure as the real one. H1 therefore says that free space is right, and almost nothing about the occupied voxels a
+planner must avoid; for those, score the held-out hits separately.
 
 ### The reader's lab
 
@@ -601,6 +613,7 @@ subject of the companion course [3D Map Reconstruction from Real Sensor Data](ht
 treats the ghosts that moving objects leave. The chapter builds no TSDF: at the 0.2 to 0.8 m voxels a 50 m LiDAR map
 needs, a sub-voxel surface is not what a planner asks for, and at the centimetre voxels where it pays, the memory table
 says it needs sparse storage. The closest source read for this chapter is OctoMap, whose clamped update, octree and held-out-scan
-test the lab reuses. Its evaluation scores a map against the scans that built it and puts the remaining error partly
-down to imperfect scan alignment [@hornung2013octomap, pdf p. 11]; this chapter measures how a trajectory's error
+test the lab reuses. Its evaluation scores a map against the scans that built it and against every fifth scan held out,
+and puts the remaining error down to sensor noise, discretisation or imperfect scan alignment, without separating them
+[@hornung2013octomap, pdf p. 11]; this chapter measures how a trajectory's error
 becomes map error at a revisit, and finds that the reference trajectory disagrees with itself there by about a metre.

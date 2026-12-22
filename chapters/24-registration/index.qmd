@@ -39,7 +39,9 @@ rigid transform $T_{AB}$ that carries the points of scan $B$ (the source) onto t
 target). With correspondences known, the answer is closed-form. They are never known for LiDAR, so ICP alternates two
 steps: pair each source point with its nearest target point under the current guess, then solve for the transform
 that best aligns the pairs [@besl1992method, pdf p. 6]. Besl and McKay prove that this iteration reduces the mean
-squared distance monotonically and so converges, but only to a local minimum [@besl1992method, pdf p. 6]. Which
+squared distance monotonically and so converges, but only to a local minimum [@besl1992method, pdf p. 6]. Their proof
+is for the point-to-point cost with every point kept: once pairs beyond a distance are dropped, the set being averaged
+changes between iterations, and the proof does not cover the point-to-plane, GICP and NDT costs below. Which
 minimum depends on the start. They describe the set of starts that reach the correct minimum as a region of
 attraction, and note that its shape is hard to characterise and potentially different for every shape
 [@besl1992method, pdf p. 8]. This chapter measures it on KITTI.
@@ -153,10 +155,13 @@ centimetres from its nearest target point along the surface, and those in-plane 
 
 ### Point-to-plane
 
-Chen and Medioni replaced the distance to a point by the distance to the tangent plane at that point. Their reason
-is the one above: the error then constrains only the direction along which the distance can be reduced, and leaves
-the point free to slide within the plane, where the sampling offsets live [@chen1991object, pdf p. 3]. With $n_i$
-the unit normal of the target at $q_i$, each pair gives one scalar residual
+Chen and Medioni replaced the distance to a point by the distance to the tangent plane at that point. Their reason was
+speed: pairs that are not true correspondences impose constraints that contradict each other, and a point-to-point
+cost has to work through them slowly, while a distance to a plane constrains only the direction along which it can be
+reduced and leaves the point free in the other two [@chen1991object, pdf p. 3]. The same freedom removes the sampling
+offsets described above, which lie in the plane. They found the paired point by intersecting the surface normal with
+the other surface; the nearest-neighbour pairing used here is Besl and McKay's. With $n_i$ the unit normal of the target at
+$q_i$, each pair gives one scalar residual
 
 $$
 r_i(T) = n_i^\top (T p_i - q_i).
@@ -207,14 +212,20 @@ H = \sum_i w_i A_i^\top M_i A_i, \qquad \xi = -H^{-1} \sum_i w_i A_i^\top M_i (p
 A_i = \begin{bmatrix} I & -[p_i']_\times \end{bmatrix}.
 $$ {#eq-info-gn}
 
-Point-to-plane is the case $M_i = n_i n_i^\top$, which the unit tests confirm gives the same step.
+Point-to-plane is the case $M_i = n_i n_i^\top$, which the unit tests confirm gives the same step. For GICP,
+$M_i = (C_i^q + R C_i^p R^\top)^{-1}$ is recomputed at every iteration but held fixed inside the step, so the term
+$\partial M_i / \partial \phi$ is left out of the gradient. The iteration therefore stops where the frozen cost is
+stationary, which is close to, and not exactly, a stationary point of the cost of Segal et al.
 
 ### NDT
 
-The normal distributions transform replaces the target by a grid: the points in each voxel are summarised by a mean
-and a covariance, and the source is scored against these Gaussians instead of against nearest neighbours
-[@carlone2026handbook, pdf p. 246]. The lab's version uses 2 m cells with at least six points, floors each
-covariance's eigenvalues at 1 % of its largest so flat cells stay invertible, scores each source point against the
+The normal distributions transform replaces the target by a grid: the points in each cell are summarised by a mean
+and a covariance, and the source points are scored against these Gaussians instead of against nearest neighbours.
+Biber and Straßer proposed it for 2D scans in 2003, and Magnusson extended it to 3D
+[@magnusson2009ndt, pdf p. 73]. (The Handbook uses the same name for the later variant that matches cells to cells
+[@carlone2026handbook, pdf p. 246].) The lab's version uses 2 m cells with at least six points and floors each
+covariance's eigenvalues at 1 % of its largest so flat cells stay invertible, both as in Magnusson's thesis
+[@magnusson2009ndt, pdf p. 78]. It scores each source point against the
 three nearest cell means within one cell edge, and minimises $-\sum \exp(-m/2)$ with
 $m = (p' - \mu)^\top \Sigma^{-1} (p' - \mu)$. Its gradient equals that of the weighted quadratic
 $\tfrac12 \sum_i w_i m_i$ with weights $w_i = \exp(-m_i/2)$ held fixed, so one reweighted step of @eq-info-gn per
@@ -224,9 +235,9 @@ $$
 w_i = \exp\!\left(-\tfrac12 (p_i' - \mu_i)^\top \Sigma_i^{-1} (p_i' - \mu_i)\right), \qquad M_i = \Sigma_i^{-1}.
 $$ {#eq-ndt-irls}
 
-This optimiser is the course's choice. No open copy of Biber and Straßer's paper [@biber2003ndt] was found, so how
-the published method optimises the score was not checked, and the NDT numbers below are for this implementation with
-2 m cells.
+This optimiser is the course's choice. Magnusson minimises the score with Newton's method and the analytic Hessian, and
+fits the score to a mixture of the Gaussian and a uniform outlier term [@magnusson2009ndt, pdf pp. 77-79]. No open copy
+of Biber and Straßer's paper [@biber2003ndt] was found. The NDT numbers below are for this implementation with 2 m cells.
 
 ## Checking the implementation
 
@@ -367,8 +378,9 @@ each basin's edge is a budget, not a property of the cost.
 Yaw, not translation, sets the edge: a 20° yaw error moves a point 30 m
 away by about 10 m, far beyond $d_{\max}$, while a 6 m translation moves every point by 6 m. The NDT basin is the
 smallest here, although the Handbook describes NDT's cost surface as smoother [@carlone2026handbook, pdf p. 246];
-with a single 2 m grid, a point more than one cell from its cell's mean sees nothing, and coarse-to-fine grids exist
-to fix that. And success depends on the threshold. Every successful point-to-plane run on this pair ends at a
+with a single 2 m grid, a point more than one cell from its cell's mean sees nothing. Magnusson states the trade: small
+cells register only scans that start close together, large cells blur the surface and lose precision
+[@magnusson2009ndt, pdf p. 83], which is why grids are used from coarse to fine. And success depends on the threshold. Every successful point-to-plane run on this pair ends at a
 rotation error of {{< var ch24.basin_p2pl_re_med_deg >}}° (all within {{< var ch24.basin_p2pl_re_span_deg >}}° of
 each other): the runs share one minimum, and it is not at the ground truth. Move the rotation slider below that value
 and every run fails at once. That shared minimum is a bias of this ICP cost as preprocessed, not an error in the
@@ -395,8 +407,10 @@ Barfoot shows that the point-to-point iteration needs at least three non-colline
 [@barfoot2026state, pdf p. 416]. Point-to-plane has a stronger requirement, and it can be read from $H$. Write
 @eq-p2pl-gn's Hessian in blocks for translation (t) and rotation (r). The translation block is
 $H_{tt} = \sum_i n_i n_i^\top$: a road and two parallel walls give normals along up and across, and nothing along
-the road. Rotation can absorb some translation, so the information about translation with rotation left free is the
-Schur complement
+the road. Gelfand et al. read the directions in which two surfaces can slide from the eigenvectors of this $6 \times 6$
+matrix [@gelfand2003stable, pdf p. 3]. Its first three rows are in different units from its last three, so the lab
+takes translation alone. Rotation can absorb some translation, so the information about translation with rotation left
+free is the Schur complement
 
 $$
 S = H_{tt} - H_{tr} H_{rr}^{-1} H_{rt}.
@@ -411,9 +425,13 @@ $$
 \frac{\lambda_{\min}(S)}{N} \le \frac13 .
 $$ {#eq-crlb}
 
-The bound on the right holds because the eigenvalues of $H_{tt}/N$ sum to one for unit normals. So
-$\lambda_{\min}/N$ is the share of the normals' weight that points along the weakest direction, a number between 0
-(a perfect corridor) and 1/3 (normals spread evenly), independent of how many points there are.
+The bound on the right holds because the eigenvalues of $H_{tt}/N$ sum to one for unit normals and the Schur complement
+only subtracts from $H_{tt}$. So $\lambda_{\min}/N$ is at most the share of the normals' weight that points along the
+weakest direction, a number between 0 (a perfect corridor) and 1/3, independent of how many points there are. It equals
+that share only when rotation absorbs none of the translation. It also depends on where the origin of the target frame
+lies, because $p' \times n$ does: moving the origin to one side of the road lowers $\lambda_{\min}(S)$ and leaves
+$H_{tt}$ alone. The lab keeps the origin at the sensor, so its values can be compared between frames, and not with
+values computed in a map frame.
 
 ### Along KITTI 00
 
@@ -422,7 +440,7 @@ The lab computes $\lambda_{\min}(S)/N$ at the ground-truth pose for every tenth 
 below 0.01. None does ({{< var ch24.deg_below_001 >}} frames). The median is {{< var ch24.deg_lmed >}}, the weakest frame is
 {{< var ch24.deg_fmin >}} with {{< var ch24.deg_lmin >}}, and its weakest direction in the Velodyne frame is
 ({{< var ch24.deg_umin >}}), along the road, as the corridor argument predicts (@fig-degeneracy). KITTI 00 is a
-residential area with parked cars, kerbs, gaps between houses and trees; even its weakest frame keeps a tenth of
+residential area with parked cars, kerbs, gaps between houses and trees; even its weakest frame keeps about a tenth of
 the normal weight along the road.
 
 ![$\lambda_{\min}(S)/N$ along KITTI 00. Left: on the ground-truth path, with the weakest frame circled. Right: the
@@ -450,8 +468,11 @@ and repeats the noisy runs with Gauss-Newton alone: the ratio is then {{< var ch
 
 So @eq-crlb is exact for the Gauss-Newton step, and the association step adds the rest. When a point moves, its
 nearest target point changes, and on a 0.5 m voxel grid of surfaces that are not quite planes each change is a new
-error; ICP makes those changes at every iteration. Any covariance an ICP reports as $\sigma^2 H^{-1}$ is a lower
-bound for this reason, here by the factor R6 measured along the weakest direction. R6 asked the formula about ICP
+error; ICP makes those changes at every iteration. A covariance that an ICP reports as $\sigma^2 H^{-1}$ leaves this
+out and is too small, here by the factor R6 measured along the weakest direction. Brossard et al. report the same
+verdict on formulas that linearise the ICP cost at the converged pose: far too optimistic for sensor fusion on real
+scans, and they add the spread caused by the initial guess, which no Hessian contains
+[@brossard2020icpcov, pdf pp. 2, 6]. R6 asked the formula about ICP
 as a whole and was retired by the owner on 20 December 2026. Its replacement R6r asks it about what it describes: on
 three pairs that no earlier run used ((2005, 2006), (3005, 3006), (4005, 4006)), with 300 noise draws each and the
 associations held fixed, the spread along the weakest direction is {{< var ch24.r6r_ratios >}} times
@@ -469,14 +490,23 @@ With exact normals the axial information is zero; the PCA normals give $\lambda_
 normals. That small, spurious information is what moved part of the axial error, in no particular direction: on a
 real road it would be pulled by whatever the edges happen to contain.
 
+Detecting this is half the job; the other half is not to believe the update. Zhang, Kaess and Singh compare each
+eigenvalue of the normal matrix with a threshold, apply the solved update only along the directions above it, and keep
+the prediction (from odometry or an IMU) along the rest [@zhang2016degeneracy, pdf p. 4]. Their threshold is set
+from recorded scenes of both kinds, not derived. The chapter's code does not do this: `register` returns $H$ and
+leaves the decision to the caller, and a caller that ignores it writes the slide measured above into the pose graph as
+a confident edge.
+
 ## Scan skew and whether KITTI is motion-compensated {#sec-skew}
 
 A spinning LiDAR takes a tenth of a second for one sweep at 10 Hz [@carlone2026handbook, pdf p. 247], so each point
 is measured from a different sensor pose. At 10 m/s the sensor moves 1 m during one sweep. Unless the scan is
 corrected, points at the start and the end of the sweep are in frames 1 m apart, and the Handbook lists
 constant-velocity, continuous-time and IMU-based correction among the standard remedies
-[@carlone2026handbook, pdf p. 248]. Whether the KITTI odometry scans were already corrected is often asserted in
-both directions. The data can decide.
+[@carlone2026handbook, pdf p. 248]. The scans of the KITTI odometry benchmark are reported to be corrected already, with
+the GPS/IMU trajectory [@dellenbach2022cticp, pdf p. 4], and the KISS-ICP authors switch their own correction off for
+that reason [@vizzo2023kiss, pdf p. 6]. The files do not say so themselves, and a dataset without such a paper has to
+be tested. This section builds the test and applies it to scans whose published answer is $\alpha = 0$.
 
 For a point measured at a fraction $s$ of the sweep, with constant velocity $v$ and angular rate $\omega$ in the
 sensor frame (taken from the ground truth), moving it into the sensor frame at the reference fraction $s_{\mathrm{ref}}$
@@ -486,7 +516,9 @@ $$
 p_{\mathrm{ref}} = \operatorname{Exp}(\omega \tau)\, p + v \tau, \qquad \tau = \alpha\,(s - s_{\mathrm{ref}})\, T_{\mathrm{sweep}},
 $$ {#eq-deskew}
 
-where $s$ follows from the point's azimuth and the azimuth at which the sweep starts. The factor $\alpha$ makes it a
+where $s$ follows from the point's azimuth and the azimuth at which the sweep starts. The translation is first order:
+the exact constant-twist motion is $J_l(\omega\tau)\, v \tau$ (@sec-lie), which differs from $v\tau$ by about
+$\tfrac12 |\omega| |v| \tau^2$, or 6 mm at 10 m/s, 0.5 rad/s and $\tau = 0.05$ s. The factor $\alpha$ makes it a
 test: $\alpha = 0$ leaves the scan as given, $\alpha = 1$ removes one sweep of skew, $\alpha = -1$ adds one. If the
 scans are raw, the scan-to-scan residual after registration is smallest near $|\alpha| = 1$; if they are already
 corrected, it is smallest at $\alpha = 0$ and grows both ways. The sign absorbs the direction of rotation, and the
@@ -512,11 +544,11 @@ added to the same scans, $\alpha^*$ moves to {{< var ch24.skew_ainj >}}.
 The undecided verdict still rules out raw sweeps. If the scans were raw and the model of the sweep were right,
 $\alpha = 1$ would lower the residual; instead it raises it, by {{< var ch24.skew_res_a1_180_pct >}} % with the seam at
 180° and {{< var ch24.skew_res_a1_0_pct >}} % with the seam at 0°. So the scans are not raw sweeps that start at either
-of these azimuths. What the data cannot say is that they are compensated: the minimum of the mean curve is shallow, and
-the best $\alpha$ of single pairs (seam at 180°) ranges from {{< var ch24.skew_a180_pairs >}}. Two explanations remain
-open and this lab does not separate them: a correction already applied, or a sweep whose real start and direction differ
-from the storage order assumed here. A reader who needs the answer should look for per-point timestamps, which the
-KITTI odometry files do not carry.
+of these azimuths, which agrees with the published statement. What the lab cannot show by itself is that they are
+compensated: the minimum of the mean curve is shallow, and the best $\alpha$ of single pairs (seam at 180°) ranges from
+{{< var ch24.skew_a180_pairs >}}. From these data alone, a sweep whose real start and direction differ from the storage
+order would look the same. The control that would separate the two is the same test on the raw KITTI recordings, where
+$\alpha^*$ should come out near 1; the odometry files carry no per-point timestamps to settle it another way.
 
 ![Median point-to-plane residual after registration, relative to the scans as given, against the de-skew factor
 $\alpha$, for two seam positions and for scans with one sweep of skew added.](figures/skew.png){#fig-skew}

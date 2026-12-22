@@ -43,10 +43,12 @@ its two-dimensional case: the test in this chapter is the same gate on a pixel r
 
 The odometry of chapter 10 and the keyframe SLAM of chapter 16 estimate the camera's motion from points they take to
 be fixed in the world. A person who walks through the view breaks that assumption at three places, and the TUM RGB-D benchmark lets each be measured
-[@sturm2012benchmark]. Its freiburg3 "walking" sequences show two people walking around a desk in an office while the
-camera stays almost still (`walking_static`), translates along its axes (`walking_xyz`) or moves over a half sphere
-(`walking_halfsphere`); in `sitting_static` the same two people sit and talk, and the camera hardly moves. That last
-sequence is the control: people in view, little motion.
+[@sturm2012benchmark]. In its freiburg3 "walking" sequences two people walk in front of and behind a desk in an office
+and at times sit down at it, while the camera stays almost still (`walking_static`), translates along its axes
+(`walking_xyz`) or moves over a half sphere (`walking_halfsphere`); in `sitting_static` two people sit and talk, and
+the camera hardly moves [@bescos2018dynaslam, pdf p. 5]. That last sequence is the control: people in view, little
+motion. The sensor is an Asus Xtion, by the
+[sequence descriptions](https://cvg.cit.tum.de/data/datasets/rgbd-dataset/download) on the benchmark's site.
 
 | Sequence | Frames | Duration (s) | Person in image, mean / max (%) |
 |---|---:|---:|---:|
@@ -102,13 +104,18 @@ looking at @fig-dyn-pull.
 
 The static method (`dynamic.rgbd_vo` with no rejection) reaches an ATE of {{< var ch29.ate_static_walking_xyz_cm >}} cm
 on walking_xyz and {{< var ch29.ate_static_sitting_static_cm >}} cm on sitting_static, a factor of
-{{< var ch29.f1_ratio >}}. ORB-SLAM3's RGB-D mode, run three times from the authors' code with their TUM3 settings,
-fails the same way: {{< var ch29.orb_ate_sitting_static_cm >}} cm on sitting_static against
+{{< var ch29.f1_ratio >}}. ORB-SLAM3's RGB-D mode [@campos2021orbslam3, pdf p. 2], run three times from the authors' code with their
+TUM3 settings, fails the same way: {{< var ch29.orb_ate_sitting_static_cm >}} cm on sitting_static against
 {{< var ch29.orb_ate_walking_xyz_cm >}} cm on walking_xyz (median of three). Its three runs on walking_xyz span
 {{< var ch29.orb_ate_walking_xyz_range_cm >}} cm; the multi-threaded system does not repeat itself. Bescos et al. report
 ORB-SLAM2 RGB-D at 0.459 m on walking_xyz and 0.090 m on walking_static, median of ten runs, against 0.015 m and
 0.006 m for DynaSLAM, which removes people with Mask R-CNN and a multi-view depth test
 [@bescos2018dynaslam, pdf p. 6].
+
+Do not read the whole factor as the people's doing. walking_xyz also moves the camera along a path of several metres and
+sitting_static does not, so part of the difference is ordinary drift. The clean comparison holds the camera motion
+fixed: sitting_xyz against walking_xyz, where Bescos et al. measure ORB-SLAM2 at 0.009 m and 0.459 m
+[@bescos2018dynaslam, pdf p. 6]. This lab did not run sitting_xyz. Its own evidence for people is the time course below.
 
 ![Position error after SE(3) alignment for the static method (solid) and with motion-consistency rejection (dashed),
 over time, with the share of the image covered by people shaded. On walking_static the static method's error is flat
@@ -155,9 +162,13 @@ $$
 d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
 $$ {#eq-dyn-d2}
 
-The constant $c$ = 0.0028 m⁻¹ is the geometric mean of the two values Sturm et al. give, 0.01 m at 2 m and 0.05 m at
-4 m [@sturm2012benchmark, pdf p. 5]. The ego-motion's error is left out of $\Sigma$; the calibration check below
-shows whether that is acceptable.
+The square comes from triangulation: a structured-light sensor measures a disparity, and a fixed disparity error becomes
+a depth error that grows as $z^2$ [@khoshelham2012kinect, pdf p. 7]. The constant $c$ = 0.0028 m⁻¹ is the geometric mean
+of the two values Sturm et al. give, 0.01 m at 2 m and 0.05 m at 4 m [@sturm2012benchmark, pdf p. 5]. Both were measured
+on the benchmark's Kinects, not on the Xtion used here, and Khoshelham and Elberink measured about half as much on
+theirs, 4 cm at 5 m [@khoshelham2012kinect, pdf p. 14]. Between consecutive frames the choice hardly matters, as the hand example shows:
+the depth term is a few thousandths of a square pixel beside two for the keypoints. The ego-motion's error is left out
+of $\Sigma$; the calibration check below shows whether that is acceptable.
 
 If $\mathbf{r}$ is Gaussian with covariance $\Sigma$, $d^2$ is chi-square with two degrees of freedom, whose tail is
 $P(d^2 > x) = e^{-x/2}$. A threshold that flags a static point with probability $\alpha$ is therefore
@@ -219,9 +230,21 @@ leaves the map. Two is this chapter's choice; the Handbook describes the rule, n
 
 ### What the test cannot see
 
-A point that moves along the frame-0 viewing ray changes only its depth. The prediction moves along $\mathbf{j}$, the
-same direction a depth error moves it, so the motion is absorbed by the $\sigma_z^2\mathbf{j}\mathbf{j}^\top$ term and
-by any depth error the sensor makes. A person walking straight at the camera is the worst case.
+A point that moves by $\Delta z$ along the frame-0 viewing ray gives the residual $\mathbf{j}\,\Delta z$, in the
+direction a depth error moves the prediction, and $\mathbf{j}$ is small when the camera has moved little. In the hand
+example, a person walking at 1 m/s along the ray covers 3.3 cm in one frame and moves the pixel by
+$6.69 \times 0.033 = 0.22$ px, far inside the keypoint noise; even 30 cm gives $d^2 = 2.8$ and passes. With no camera
+translation the residual is exactly zero. A person walking straight at the camera is the worst case. The blindness
+belongs to this test, not to the sensor: an RGB-D camera measures the depth in frame 1 too, and @eq-dyn-pred predicts
+it. The 3.3 cm is about twice the noise of the difference of two depth readings at 2 m, and the 30 cm nearly twenty times.
+Adding that third residual, with $\chi^2_3$ as the threshold, is the obvious improvement, and the
+lab does not have it.
+
+The second blind case is worse, because it is the failure the test was meant to repair. The odometry tests points
+against the ego-motion it has just estimated. When a person has won the consensus, that ego-motion is relative to the
+person: their keypoints have small residuals and pass, and the background is flagged and removed. The test cleans up
+after a vote the static scene has won. It cannot overturn one it has lost; that takes a source of motion the person
+does not influence, such as an IMU, a mask, or a prediction from the frames before.
 
 With a monocular camera there is no $z_0$, and the test that remains is the distance of $\mathbf{u}_1$ from the
 epipolar line of $\mathbf{u}_0$. DS-SLAM uses it, combined with a segmentation network [@yu2018dsslam, pdf pp. 3–4].
@@ -285,9 +308,10 @@ The second approach does not look at motion at all. A segmentation network marks
 move, and keypoints inside the mask are dropped before tracking. The Handbook names the two weaknesses: a closed set of
 classes misses objects it was not trained on, and an object that can move is not necessarily moving
 [@carlone2026handbook, pdf pp. 441–442]. DynaSLAM therefore combines Mask R-CNN with a multi-view depth test whose
-threshold, 0.4 m, was chosen on 30 hand-tagged images [@bescos2018dynaslam, pdf p. 4].
+threshold, 0.4 m, was chosen on 30 hand-tagged images of the TUM dataset, the one it is then scored on
+[@bescos2018dynaslam, pdf p. 4].
 
-The lab uses torchvision's DeepLabV3 with a ResNet-101 backbone and the weights `COCO_WITH_VOC_LABELS_V1`
+The lab uses torchvision's DeepLabV3 [@chen2017deeplabv3, pdf p. 1] with a ResNet-101 backbone and the weights `COCO_WITH_VOC_LABELS_V1`
 (`deeplabv3_resnet101_coco-586e9e4e.pth`, published at `download.pytorch.org` with torchvision, whose code is
 BSD-3-Clause), trained on a subset of COCO with the 20 Pascal VOC classes; class 15 is person. The weights were already
 in the local cache and the lab refuses to download them. It runs once per frame at full resolution
@@ -328,17 +352,23 @@ start-frame medians do not even agree on the direction (mask lowers it on walkin
 walking_static). A start one or two frames later moves the same method's ATE by more than those differences. The extreme case is motion consistency on walking_xyz: one of its three
 starts ends at {{< var ch29.ats_mc_walking_xyz_max_cm >}} cm, a range of {{< var ch29.ats_mc_walking_xyz_range_cm >}} cm.
 Even the static method on walking_static spans {{< var ch29.ats_static_walking_static_range_cm >}} cm, because one start
-avoids the episode of @fig-dyn-pull and the others do not. Only sitting_static, with ranges of a few millimetres, could
+meets the episode of @fig-dyn-pull and the other two do not. Only sitting_static, with ranges of a few millimetres, could
 have resolved a difference, and there was none to resolve. With one odometry run per start and three starts, this lab
 cannot say whether either rejection helps; DynaSLAM's ten runs per sequence, with their minimum and maximum, are the
 kind of evidence that could [@bescos2018dynaslam, pdf p. 6].
+
+One row can be read without a floor. With every person masked out, the odometry still errs by
+{{< var ch29.ate_mask_walking_xyz_cm >}} cm on walking_xyz, where DynaSLAM with its masks alone reaches 1.5 cm
+[@bescos2018dynaslam, pdf p. 6, Table I]. People cannot cause what remains after they are removed, unless the masks miss
+them, so most of the error on that sequence is likely the odometry's own: no loop closure, no local bundle adjustment. An
+odometry that drifts by tens of centimetres is a poor instrument for an effect of a few.
 
 ![ATE RMSE per sequence and method on a log scale, with ORB-SLAM3 RGB-D's three runs. The static method, motion
 consistency and masks are offset left to right within each sequence; the crosses are ORB-SLAM3.](figures/dyn-ate.png){#fig-dyn-ate}
 
 ![Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On
 walking_static the static method's excursion of 20 to 30 cm is the episode of @fig-dyn-pull; on walking_xyz all three
-methods scatter by tens of centimetres around a path less than a metre long.](figures/dyn-traj.png){#fig-dyn-traj}
+methods scatter by tens of centimetres around a path that stays within about a metre.](figures/dyn-traj.png){#fig-dyn-traj}
 
 The frame viewer below shows walking_xyz with the keypoints the motion-consistency run tested, flagged ones in orange,
 and the two methods' position errors. Move to 6 s and to 23 s, where the rejection is worse than none, and look at
@@ -585,8 +615,8 @@ frame 1. If it is slightly off, check that the depth term uses $z_0^2$ and the J
    depth term matter now?
 3. A person walks straight towards the camera at 1 m/s, 2 m away, on the optical axis. How many pixels does a keypoint
    on their chest move in one frame, and what $d^2$ does @eq-dyn-d2 give it?
-4. Run the epipolar test and the reprojection test on the hand example with the point moved 2.4 cm along the camera's
-   own direction of motion instead of across it. Which one flags it?
+4. In the hand example the point moves along the camera's own direction of motion. Run the epipolar test and the
+   reprojection test on it, then on the same point moved 2.4 cm straight up instead. Which test flags which?
 5. In `validate.py`, set the number of flags before a map point is removed to 1 and to 4. Predict which of the walking
    sequences changes most, then run the three walking sequences only
 6. Repeat X2 with every 30th frame instead of every 10th. Should the number of invented changes go up or down, and why?
@@ -601,7 +631,7 @@ DynaSLAM does and what this chapter did not build. The second limit is the evalu
 spread taken from three start frames, cannot rank methods whose differences are a few centimetres on sequences where a
 start one frame later moves the ATE by as much. [The semantic-maps chapter](../30-semantic-maps/index.qmd) adds semantics to the map
 itself. The closest source read
-for this chapter is DynaSLAM [@bescos2018dynaslam], which reports 1.5 cm on walking_xyz from ten runs of its full
+for this chapter is DynaSLAM [@bescos2018dynaslam, pdf p. 6], which reports 1.5 cm on walking_xyz from ten runs of its full
 system; this chapter derives and calibrates the geometric test on its own, measures what it can and cannot detect
 against a label, and finds that most of the walking sequences' person keypoints are not detectably moving between
 consecutive frames.

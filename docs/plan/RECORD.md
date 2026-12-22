@@ -35,4 +35,19 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 25, C6r: NEES is 18.8 in frames 2300 to 3499 and 1.97 outside; cause unknown
 - Timings to repeat on an idle machine: 12 T1, 06 Q1a, ch19, `m2_baseline`
 - Chapters 15 and 29 lack independent data: TUM was unreachable
-- Chapter 35: MH ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
+- Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
+- `learnedvo2026` (chapter 31) is an unpublished report: a reader cannot check the three claims that rest on it
+- `graph.read_g2o` reads SE(3) rotation information as that of Log; g2o means the quaternion vector part, so rotation
+  weighs four times more than g2o gives it. GTSAM and SE-Sync read as we do, so comparisons stand; the optimum moves up
+  to 3.3 m on sphere2500 (`review/13.md`). To do: an option in the reader, off by default, and a row that reports it
+- Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
+- Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
+- Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)
+- Chapter 16: the theta table is printed at a closure with nothing to correct (`review/16.md`)
+- Chapter 28, H1 (the only check of map quality) passes for a useless map: calling every voxel free scores 93.6 %, our
+  map 93.24 %, and 64.9 % of held-out hits read occupied. To do: retire H1, register a per-class replacement first
+- Chapter 28: maps are ranked against a reference with a double wall of about 1 m
+- Chapter 29: with every person masked the odometry still errs 25 cm, so it cannot measure rejection of movers
+- Chapter 30: 73 % of voxels labelled car are cars; fused confidence is badly overconfident
+- Chapter 25, C6r: its pass pools two regimes, the same split as the NEES defect above
+- Chapter 26, M4: rests on the one sequence it was developed on; a third of the frames stop at the iteration cap

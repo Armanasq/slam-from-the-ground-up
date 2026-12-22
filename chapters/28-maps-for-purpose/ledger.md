@@ -73,3 +73,19 @@ One entry per failed check. Status stays open until the course owner closes it.
   control 0.604 m; T0 fails); full run identical to the previous one (M1 0.700 m, control 0.646 m; T0 path 14.9 m),
   no warnings. Load average at the start (75.7, 35.1, 19.5); the machine was shared with other chapters' runs, and no
   check is timed (runtime_s changed only).
+
+## 2026-12-22 Text corrected after a source review (no code, check or result changed)
+
+- The closing section said OctoMap's evaluation scores a map only against the scans that built it. Hornung et al. (p. 11)
+  also hold out every fifth scan, which is what check H1 copies; the section contradicted H1. They name three causes of
+  the remaining error (noise, discretisation, alignment) and do not separate them. Both corrected.
+- "The Chamfer distance does not saturate" was too strong. Nearest-neighbour distance is bounded by the spacing of the
+  structures: a wall moved by more than half the spacing matches a different wall. Reworded.
+- The clock-offset argument at the revisit needs both passes driven in the same direction. Checked from the KITTI poses at
+  the nine pairs (velocity vectors agree in sign and axis); now stated in the text.
+- H1 cannot fail for a useless map (open, needs a new check). Recomputed on the same data with the two classes apart:
+  the same 93.24 % of 15,789,627 known voxels, made of 95.2 % agreement on 14,783,041 crossed voxels and 64.9 % on
+  1,006,586 hit voxels. A map that calls every known voxel free would score 93.6 %, above the real map and above the 90 %
+  bound. H1's pass stands as recorded; the text now says what it does not show. A replacement would bound the agreement on
+  hit voxels and on crossed voxels separately. Why a third of the held-out hits read free is not tested (candidates:
+  grazing beams clearing the road, one beam per hit voxel, moving objects, pose error).

@@ -71,7 +71,8 @@ apparent angle $\arctan(z/r)$ changes with range. Beyond 20 m that offset no lon
 the ring's elevation. The measured fan runs from {{< var ch25.g_el_top >}}° down to {{< var ch25.g_el_bottom >}}°,
 with {{< var ch25.g_el_spacing >}}° between neighbours in the upper block (@fig-rings).
 
-Which rings to keep follows from the geometry. With the sensor 1.73 m above a flat road, a beam $\epsilon$ below
+Which rings to keep follows from the geometry. With the sensor 1.73 m above a flat road
+[@geiger2013vision, pdf p. 2], a beam $\epsilon$ below
 horizontal meets the road at $1.73/\tan\epsilon$: 132 m for $\epsilon = 0.75^\circ$, 50 m for 2°. A band of ±0.75° therefore
 keeps the road out of the scan to beyond the 80 m range cut, and it holds {{< var ch25.g_rings_med >}} rings. The
 check G1 asks for under 1 % of the scan's points below $z = -1.3$ m (within 0.43 m of the road), and the worst sampled
@@ -99,10 +100,13 @@ reaches it. Both effects come back later in the chapter.
 
 ## Occupancy from Bayes' rule
 
-An occupancy grid stores, for every cell $m$, the probability that something occupies it given the scans so far. Thrun
+An occupancy grid stores, for every cell $m$, the probability that something occupies it given the scans so far.
+Moravec and Elfes introduced it for sonar, whose 30° beam says that something is in a cone without saying where
+[@moravec1985sonar, pdf p. 1]. Thrun
 writes the problem out in full and then makes the assumption that makes it cheap: each cell is estimated on its own, as
-if a measurement depended on one cell only, which he calls incorrect even in a static world because a beam sweeps
-several cells [@thrun2003occupancy, p. 5]. With that assumption and a static world, Bayes' rule for one cell, divided
+if a measurement depended on one cell only, which he calls incorrect even in a static world because a sensor reading, a
+sonar cone in his example, sweeps several cells [@thrun2003occupancy, p. 5]; for a laser's narrow beam he expects less
+harm [@thrun2003occupancy, p. 3]. With that assumption and a static world, Bayes' rule for one cell, divided
 by the same rule for the cell being free, leaves the odds:
 
 $$
@@ -118,7 +122,7 @@ l_t = l_{t-1} + \log\frac{p(m \mid z_t)}{1 - p(m \mid z_t)} - \log\frac{p(m)}{1 
 $$ {#eq-logodds-2d}
 
 The middle term is the inverse sensor model, the probability of occupancy given one scan alone. The course uses
-OctoMap's, the same as @sec-maps-for-purpose:
+OctoMap's [@hornung2013octomap, pdf p. 10], the same as @sec-maps-for-purpose:
 
 $$
 p(m \mid z_t) = \begin{cases} 0.7 & \text{the beam ended in } m \\ 0.4 & \text{the beam passed through } m \\ 0.5 & \text{otherwise}\end{cases}
@@ -212,7 +216,7 @@ cell's state depends on how often it was observed, not on what it is now.
 ## Correlative scan matching
 
 ICP (@sec-registration) needs a guess close enough that nearest neighbours are the right
-correspondences, and it reports one answer with no measure of how sure it is. Olson's correlative matcher gives up on
+correspondences, and its Hessian describes only the minimum it fell into. Olson's correlative matcher gives up on
 correspondences altogether [@olson2009correlative, p. 3]. It treats each return of the new scan as an independent
 sample, scores a candidate pose by the log-likelihood of all returns under a model built from the reference scan, and
 evaluates that score over a whole window of poses [@olson2009correlative, p. 3]:
@@ -222,8 +226,9 @@ S(x, y, \theta) = \sum_{k} L\big(R(\theta)\,p_k + t\big), \qquad
 L(q) = -\frac{\min(d(q), d_{\max})^2}{2\sigma^2},
 $$ {#eq-csm-score}
 
-where $d(q)$ is the distance from $q$ to the nearest reference point. $L$ is computed once on a raster, a lookup table,
-so scoring a pose costs one memory read per point. The floor at $d_{\max}$ keeps a point with no counterpart, a car that
+where $d(q)$ is the distance from $q$ to the nearest reference point. Scoring by distance ignores what the beam passed
+through on its way, a simplification Olson states and shares with earlier work [@olson2009correlative, p. 3]. $L$ is
+computed once on a raster, a lookup table, so scoring a pose costs one memory read per point. The floor at $d_{\max}$ keeps a point with no counterpart, a car that
 moved or a wall seen only now, from dominating the sum. The lab uses 0.1 m cells, $\sigma = 0.2$ m and
 $d_{\max} = 0.6$ m, so a point contributes between $-4.5$ and 0.
 
@@ -236,10 +241,11 @@ $d_{\max} = 0.6$ m, so a point contributes between $-4.5$ and 0.
 Translations step by one table cell. For rotation, Olson evaluates the window in 2D slices: rotate the scan once per
 angle, then slide it over every translation, which costs no trigonometry [@olson2009correlative, p. 4]. The rotation
 step should move the farthest point by about one cell. A point at range $d$ rotated by $\delta\theta$ moves along a
-chord of length $2d\sin(\delta\theta/2)$; setting that to the cell size $r$ and using the law of cosines gives
+chord of length $2d\sin(\delta\theta/2)$; setting that to the cell size $r$ at the largest range $D$ (not the score's
+$d_{\max}$) and using the law of cosines gives
 
 $$
-\delta\theta = \arccos\!\left(1 - \frac{r^2}{2 d_{\max}^2}\right) \approx \frac{r}{d_{\max}},
+\delta\theta = \arccos\!\left(1 - \frac{r^2}{2 D^2}\right) \approx \frac{r}{D},
 $$ {#eq-dtheta}
 
 which is Hess et al.'s eq. (7) [@hess2016realtime, p. 3]. With returns out to 80 m, $\delta\theta$ =
@@ -252,9 +258,10 @@ Olson's answer is a second, coarse table: score blocks of translations at once, 
 stop when no unopened block can beat the best pose found. That is exact only if a block's coarse score is an upper
 bound on every score inside it. Olson builds the coarse table by giving each low-resolution cell the maximum of the
 high-resolution cells it covers, which he says guarantees that no maximum is missed [@olson2009correlative, p. 4]. Hess
-et al. instead precompute, for each cell, the maximum over the $f \times f$ box that starts there, and say that
-lower-resolution grids give worse bounds [@hess2016realtime, pp. 4–5]. Neither paper shows whether the low-resolution
-table is a bound at all, so here is the argument.
+et al. instead precompute, for each cell, the maximum over the $f \times f$ box that starts there, prove in three lines
+that this is an upper bound [@hess2016realtime, p. 4], and describe Olson's lower-resolution grids as another way to get
+upper bounds, worse ones [@hess2016realtime, p. 5]. Their own proof, written out, shows that Olson's table is not a
+bound at all.
 
 Take a block of translations $a \in [a_0, a_0 + f)$, $b \in [b_0, b_0 + f)$ in cells, and let point $k$ fall in cell
 $(i_k, j_k)$ at zero shift. For every translation in the block,
@@ -433,8 +440,9 @@ the centimetre level between consecutive frames, and nothing so far has measured
 
 A third estimate of the same steps can measure it. Chapter 24's 3D point-to-plane ICP on the full scans shares no
 code with the 2D matcher. With three estimates of the same step whose errors are independent, each pairwise
-difference has variance $\sigma_a^2 + \sigma_b^2$, and the three differences solve for the three variances, the
-three-cornered hat:
+difference has variance $\sigma_a^2 + \sigma_b^2$, and the three differences solve for the three variances. Gray and
+Allan used this to find the noise of one clock when only noisier clocks are there to compare it with
+[@gray1974stability, pdf p. 1]; it is known as the three-cornered hat:
 
 $$
 \sigma_{\text{gt}}^2 = \tfrac12\left(V_{\text{csm,gt}} + V_{\text{icp,gt}} - V_{\text{csm,icp}}\right),
@@ -458,7 +466,8 @@ Against 3D ICP instead of ground truth, the mean NEES on the same pairs falls fr
 to {{< var ch25.c6_nees_icp_pairs >}}, and that number still contains ICP's own error.
 
 The hat is a rough instrument here. Its 3D ICP variance in $y$ came out negative, shown as zero. Sampling noise in
-{{< var ch25.n_pairs >}} pairs can do that, and so can correlated errors: both matchers read the same scans, so an
+{{< var ch25.n_pairs >}} pairs can do that, as Gray and Allan warn for the quietest clock of a set
+[@gray1974stability, pdf p. 2], and so can correlated errors: both matchers read the same scans, so an
 error of the scans themselves is shared and is booked to the ground truth. What the measurement
 supports is this: the covariance is somewhat optimistic, by much less than the factor C6 suggests, and ground truth at
 this level cannot settle by how much. The KITTI paper quotes its GPS/IMU at under 5 cm in open sky
@@ -681,8 +690,8 @@ the IoU and Chamfer numbers in the text are the measurement.](figures/smear.png)
 
 ## Two ways to close the loop
 
-This chapter's pipeline estimates the trajectory first and draws the map from it. The two systems that made 2D LiDAR
-SLAM practical put the map in the loop, in different ways.
+This chapter's pipeline estimates the trajectory first and draws the map from it. GMapping and Cartographer put the map
+in the loop, in different ways.
 
 ### Rao-Blackwellised particle filters (GMapping's idea)
 
@@ -752,9 +761,9 @@ heading bias of first-point thinning, so that one was the chapter's own.
 A 2D scanner assumes the world is vertical walls cut by one plane. On KITTI that breaks first where the band grazes
 rising ground (@sec-bad-match), and it breaks on any platform that pitches. @sec-lidar-3d drops the assumption and
 registers the full 3D scan to a local map. Hess et al. use the precomputed sliding-box grids of @eq-bound for their
-branch-and-bound search and state that lower resolutions give worse bounds [@hess2016realtime, pp. 4–5]; this chapter
-proves which of the two published tables is a bound, shows the other one returning wrong poses against brute force,
-and measures the reference's own per-step noise before testing a covariance against it.
+branch-and-bound search, prove that they bound the score, and take Olson's fixed-block table to be a looser bound
+[@hess2016realtime, pp. 4–5]; this chapter shows that it is not a bound, with the wrong poses it returns against brute
+force, and measures the reference's own per-step noise before testing a covariance against it.
 
 ## Lab
 

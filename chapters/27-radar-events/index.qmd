@@ -270,7 +270,13 @@ On KITTI 00 the lab measures both terms of @eq-yaw. Ground truth fixes the lever
 Velodyne's lateral velocity on the yaw rate (@fig-radar-yaw, left) gives $r_x =$ {{< var ch27.r_x_m >}} m with a
 standard error of {{< var ch27.r_x_se_m >}} m, a mounting yaw of {{< var ch27.psi_deg >}}°, and a scatter of
 {{< var ch27.s_res_ms >}} m/s around the no-skid line. The Velodyne sits that far ahead of the point of the car that
-does not slide sideways, so a radar mounted there could in principle give yaw rate.
+does not slide sideways, so a radar mounted there could in principle give yaw rate. The mounting drawing gives an
+independent value: a wheelbase of 2.71 m and the Velodyne 1.68 + 0.27 m behind the front axle
+[@geiger2013vision, pdf p. 2, Fig. 3] put it 0.76 m ahead of the rear axle, several standard errors more than the
+fit. Tyre slip would act in that direction: in a turn the rear axle drifts outwards, so the point that does not slide lies
+ahead of the axle, and further ahead at higher speed. Noise in the yaw rate would also flatten the slope. The lab does
+not separate the two. The consequence is the same: the lever arm taken from the drawing is not the one the
+no-skid model needs.
 
 In practice the radar-only yaw rate misses the ground truth by {{< var ch27.yaw_rms_degs >}}°/s RMS, on a drive whose
 yaw rates reach {{< var ch27.yaw_gt_p95_degs >}}°/s at the 95th percentile (@fig-radar-yaw, right). The prediction
@@ -361,7 +367,9 @@ pixel to pixel with a standard deviation of 2 to 4 % contrast [@gallego2020event
 Without an event camera, events can be made from ordinary video by assuming the log intensity moves linearly in
 time between frames and firing a pixel each time its line crosses a level $C$ away from the stored one. This is how
 the simulators described in the Handbook start: ESIM renders frames adaptively, Vid2E interpolates video frames before
-simulating, and v2e adds a noise model of the pixel circuit [@carlone2026handbook, pdf pp. 311-313]. The lab's
+simulating, and v2e adds a noise model of the pixel circuit [@carlone2026handbook, pdf pp. 311-313]. ESIM samples
+adaptively because frames at a fixed rate miss events where the signal changes fast [@rebecq2018esim, pdf p. 4], which is
+the loss the lab measures below. The lab's
 generator does the same for the EuRoC V2_01 left camera at its native 20 Hz [@burri2016euroc], using a log that turns
 linear below 20 grey levels so that sensor noise in dark pixels does not turn into a storm of events. v2e's pipeline
 has a lin-log step of this kind [@carlone2026handbook, pdf p. 312, Fig. 10.5]; the knee value is this course's
@@ -506,7 +514,8 @@ or sums polarities over a window, as the interactive figure above does; it quant
 on how many events go into it, which by @eq-event-rate depends on the speed. A time surface stores the latest timestamp
 per pixel and keeps the timing. A voxel grid keeps a few time slices. Contrast maximisation uses @eq-event-rate
 directly: the events of one edge, warped back by the right motion, all land on that edge, so the method picks the
-motion whose warped event image is sharpest [@carlone2026handbook, pdf p. 308]. Where a warp can send the events onto
+motion whose warped event image is sharpest, measured by the variance of its pixels [@gallego2018contrast, pdf p. 2].
+Where a warp can send the events onto
 a few pixels or a line, that warp is sharper still, an unwanted global optimum [@carlone2026handbook, pdf p. 308].
 
 Back ends are where event-based SLAM is least developed. Most systems run tracking and mapping in parallel without a

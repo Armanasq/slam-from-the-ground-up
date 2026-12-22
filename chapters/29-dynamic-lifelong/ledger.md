@@ -187,3 +187,21 @@ One entry per failed check. Status stays open until the course owner closes it.
   F2r stays open and unchanged
 - Other checks: as before (D2, E1, F2, A1b, R1b, M1b, P1, X1, X2 fail; no warning)
 - Status: D2r pass; F2r, A1b, R1b, M1b, P1, X2 open
+
+## 2026-12-22 Text corrected after a source review (no code, check or result changed)
+
+- F1's factor was presented as the effect of people. walking_xyz and sitting_static differ in camera motion too. The text
+  now says so and gives the clean pair (sitting_xyz against walking_xyz, Bescos et al. Table II: 0.009 and 0.459 m).
+- "One start avoids the episode and the others do not" was the wrong way round: the seed run (start 0) met it, starts 1
+  and 2 did not (F2r entry above: about 2.1 cm against 6.6 cm).
+- "A path less than a metre long" for walking_xyz: TUM lists 5.79 m of path within 0.94 x 0.82 x 1.15 m. Reworded.
+- "What the test cannot see" gave the wrong reason. The depth term does not absorb radial motion (0.0056 px^2 against 2);
+  the residual j dz is small because the baseline is. Run with `mc_test` on the hand example: 3.3 cm gives 0.22 px,
+  30 cm gives d2 = 2.78, both pass. The depth measured in frame 1 would see them (2.1 and 18.9 sigma) and is not used.
+- Added: the test fails when the mover has won the consensus. Synthetic run with 600 points, PnP RANSAC and `mc_test`:
+  with 30 % of the points on a mover, 95 % of them and 1 % of the background are flagged; with 60 %, 1 % and 98 %.
+- Exercise 4 asked for motion along the baseline "instead of across it"; the hand example already moves along it, and
+  the epipolar test gives d2 = 0 there. Reworded.
+- The depth constant is from the benchmark's Kinects (Sturm et al. p. 5, Fig. 4: fr1 and fr2); fr3 is an Asus Xtion. Stated.
+- The Sturm et al. paper does not describe the fr3 walking sequences. Bescos et al. p. 5 does, and says the people also
+  sit down, which bears on P1's label. Citation and text corrected. DynaSLAM's 0.4 m was tuned on the same dataset. Stated.

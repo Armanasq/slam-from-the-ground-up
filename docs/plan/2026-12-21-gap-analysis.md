@@ -181,7 +181,7 @@ IDs moved to the lab record (section 5).
 
 | Ch | Finding (ledger) | General lesson | Where it should live |
 |---|---|---|---|
-| 26 | rotation left SO(3); with `inv_T` as transpose the deviation doubles every frame under constant-velocity prediction (`LEDGER.md:1997-2050`; text `26:275-318`) | manifold invariants decay silently; any chained composition must re-project; a "tiny numeric difference" that decides runs is an exponential | 03 (exp/log and projection to SO(3)), as a worked counterexample with the recurrence $e_k \approx e_{k-1} + 2e_{k-2}$ |
+| 26 | rotation left SO(3); with `inv_T` as transpose the deviation grows 2.41 times every frame under constant-velocity prediction (`LEDGER.md:1997-2050`; text `26:275-318`) | manifold invariants decay silently; any chained composition must re-project; a "tiny numeric difference" that decides runs is an exponential | 03 (exp/log and projection to SO(3)), as a worked counterexample with the recurrence $e_k \approx 2e_{k-1} + e_{k-2}$ |
 | 20 | a residual zeroed for points behind the camera let the optimiser lower the cost by pushing points behind (`LEDGER.md:1517-1520`, `20:241-242`) | a cost that rewards discarding data is a defect class; gates must penalise, not zero | 05 robust kernels / 12 BA |
 | 20 | FEJ MSCKF diverged at 19 s: covariance asymmetry grew from 1e-16 (`LEDGER.md:1512-1515`) | symmetrise covariances; monitor invariants (symmetry, PSD) as health signals | 04 Joseph form section (`04:199-240`) |
 | 20 | marginalisation policies that dropped the gauge prior or starved the window (`LEDGER.md:1522-1529`) | marginalisation policy is a design decision with failure modes, not an implementation detail | 13 marginalisation (`13:433-483`) and 20 |

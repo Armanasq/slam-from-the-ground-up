@@ -99,3 +99,14 @@ C9r open. Nothing was adjusted after the result.
   about half way): 1187 s before, 1008 s after (179 s saved). Every check the same verdict (10 pass; C6, C8, C9,
   C9r fail as before); only runtimes and Open3D's c4_med_um (1e-8 um) changed. No warnings.
 - Status: 25-a open for the owner (a smaller smoke for C6r/C9r needs another design).
+
+## 2026-12-22 Text corrected after a source review (no code, check or result changed)
+
+- "Neither paper shows whether the low-resolution table is a bound at all" was wrong about Hess et al. Their eqs. 15 to 17
+  (p. 4) prove the sliding-box bound, which is @eq-bound, and on p. 5 they call Olson's lower-resolution grid an upper
+  bound too, only a worse one. The chapter now credits the proof to them. C2's result contradicts their p. 5 remark.
+- @eq-dtheta used d_max for the largest range while @eq-csm-score uses d_max for the score's truncation (80 m and 0.6 m).
+  The range is now D.
+- ICP was said to give "no measure of how sure it is"; chapter 24 reads one from its Hessian. Reworded.
+- "The two systems that made 2D LiDAR SLAM practical" had no source; removed.
+- `references.bib` points thrun2003occupancy at a path that no longer exists; the file is now `kb/papers/THRUN-2003`.

@@ -114,7 +114,8 @@ lab below builds the two lowest layers outdoors and says what is missing.
 ## Open-vocabulary maps
 
 A closed-set map can only answer questions in its training vocabulary. Open-vocabulary maps store, instead of a
-class, a feature vector from a model trained to align images and text, such as CLIP, and answer a text query by
+class, a feature vector from a model trained to align images and text, such as CLIP
+[@radford2021clip, pdf p. 4], and answer a text query by
 cosine similarity between the query's text embedding and every map element [@carlone2026handbook, pdf pp. 517–519].
 ConceptFusion fuses per-pixel features into each map point with a running weighted average whose weight falls with the
 pixel's distance from the image centre [@carlone2026handbook, pdf p. 518], the dense counterpart of
@@ -124,7 +125,7 @@ Three assumptions sit under these maps. The Handbook's treatment assumes posed R
 geometry comes from an upstream SLAM system [@carlone2026handbook, pdf pp. 516–517]. An open-vocabulary detector
 queried while the map is built does not make the map open: the vocabulary is fixed at that moment
 [@carlone2026handbook, pdf p. 510]. And the right object granularity depends on the task, a piano being one object
-to move and ninety to play [@carlone2026handbook, pdf pp. 527–528].
+to move and more than ninety to play [@carlone2026handbook, pdf pp. 527–528].
 
 The costs are memory and query semantics. Language embeddings are long (768 numbers in the Handbook's example), so
 LangSplat trains a per-scene autoencoder that takes its 512-number CLIP vectors down to 3, and object maps keep one
@@ -180,13 +181,15 @@ The lab builds the dense kind of map of @sec-semantic-dense and checks it agains
 A camera network labels the images, the labels are carried onto the Velodyne points with chapter 1's calibration,
 the points go into a voxel map with the ground-truth poses, and the labels are fused per voxel. SemanticKITTI gives
 every Velodyne point of KITTI's odometry sequences a label drawn by hand in 3D [@behley2019semantickitti, pdf pp. 1, 3–4],
-so every point can be scored before and after fusion. Its labels are distributed separately from KITTI, under CC
+so every point can be scored before and after fusion. The annotators worked on many scans laid over each other, placed
+with a LiDAR SLAM system's poses and not with KITTI's own, which left revisited streets at different heights
+[@behley2019semantickitti, pdf pp. 3–4]. Its labels are distributed separately from KITTI, under CC
 BY-NC-SA, without registration; `slamkit.semantic.fetch_semantickitti` pulls only sequence 00's files out of the
 179 MB archive with HTTP range requests, into `$SLAM_EXTRA`.
 
 ### The network and what it can say
 
-The network is torchvision's DeepLabV3-ResNet101 with the `COCO_WITH_VOC_LABELS_V1` weights. Its metadata says what
+The network is torchvision's DeepLabV3-ResNet101 [@chen2017deeplabv3, pdf p. 1] with the `COCO_WITH_VOC_LABELS_V1` weights. Its metadata says what
 it was trained on: a subset of COCO, using only the 20 categories that Pascal VOC also has, plus background, and its
 reported scores are an mIoU of 67.4 and a pixel accuracy of 92.4 on COCO's validation images with the same labels
 [@torchvisionsegmentation]. None of that is street scenery from a car roof. VOC has no road, building or vegetation,
@@ -409,7 +412,15 @@ small but resolved. Errors independent across views would have given {{< var ch3
 and check F5, which compares the measured count-fusion gain of {{< var ch30.gain_meas >}} points with the
 {{< var ch30.gain_indep >}} that per-point independent errors would give, records that before the run it was
 predicted to be smaller. Fusion delivered roughly half of what its assumption promises. For the rare
-classes fusion did not help: two-wheeler and person accuracy fell with log-probability fusion.
+classes, two-wheeler and person accuracy fell with log-probability fusion.
+
+The table's accuracy counts only the points a class loses, not the points it wrongly gains. IoU counts both, and it
+tells another story. With log-probability fusion the car IoU goes from {{< var ch30.iou_single_car >}} to
+{{< var ch30.iou_logp_car >}} %, several times the change in car accuracy, because what fusion mostly removes is
+background labelled as car. For two-wheelers it goes from {{< var ch30.iou_single_two_wheeler >}} to
+{{< var ch30.iou_logp_two_wheeler >}} % and for people from {{< var ch30.iou_single_person >}} to
+{{< var ch30.iou_logp_person >}} %, upwards where accuracy went down. No interval was computed for the IoUs, and with so few
+two-wheelers and people the rare classes decide nothing either way.
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
@@ -488,8 +499,11 @@ from camera 2, meaning that another point of the same frame in the same 3 × 3 p
 against {{< var ch30.hidden_bg_ok_pct >}} % of correctly labelled background points. Chapter 1 placed camera 0 at
 ({{< var ch01.velo_in_cam_m >}}) m in the Velodyne frame (x forward, z up): the scanner sits behind the cameras and
 slightly above them, so it sees the hedge behind a parked car that the camera does not, and the point takes
-the car's pixel. From another position the same hedge is visible, so fusion corrects
-{{< var ch30.bg_as_car_fixed_pct >}} % of these points and the cell falls to {{< var ch30.confl_01 >}} %.
+the car's pixel. From another position the same hedge is visible. Occlusion as tested here covers only about a quarter of
+the mislabelled points. The rest have no nearer point in their cell, either because the scan is too sparse there to show
+the occluder or because the network's car mask spills over the car's outline; the lab did not separate the two. Of all
+background points labelled car, hidden or not, fusion corrects {{< var ch30.bg_as_car_fixed_pct >}} %, and the cell
+falls to {{< var ch30.confl_01 >}} %.
 
 The second kind repeats in every view, and no rule that combines views can remove it. Two-wheelers are the clearest
 case. Single-view accuracy is {{< var ch30.acc_single_two_wheeler >}} %: {{< var ch30.tw_as_person_pct >}} % of

@@ -121,3 +121,16 @@ This chapter imports `slamkit.imu` only for `GRAVITY`; `slamkit.lio` has its own
 that its synthetic IMU matches, not changed). Smoke (load 62.1) and full (load 18.6, 25 min) give the same checks,
 outcomes and details as before (K1 and L1 FAIL as before). Only timings changed, and `kiss_deskew_effect`
 1.5e-12 -> 8.5e-13 (rounding level).
+
+## 2026-12-22 Text corrected after a source review (no code, check or result changed)
+
+- D3's recurrence was wrong. The prediction R_{k-1} R_{k-2}^T R_{k-1} contains R_{k-1} twice, so the deviation obeys
+  e_k = 2 e_{k-1} + e_{k-2} (not e_{k-1} + 2 e_{k-2}), with growth 1 + sqrt(2) = 2.414 per frame, not 2. Test: the
+  recursion run alone from 1e-15 grows by 2.414 per step, and the measured factor in `results.json` is 2.4. From 1e-16,
+  2.4^36 gives 1e-3 to 1e-2, as measured; 2^36 would give 1e-5. With the exact inverse the recurrence is
+  2 e_{k-1} - e_{k-2} and 400 steps leave the deviation near rounding error. The text, exercise 4 and two sentences are
+  corrected; the cause and the fix of D3 stand. `docs/plan/2026-12-21-gap-analysis.md` line 184 repeats the old formula.
+- "The step errors are independent" in scan-to-scan odometry was wrong: consecutive steps share a scan. Reworded.
+- KISS-ICP's kernel was called "the same". Its eq. 13 has the scale unsquared (metres plus square metres). Stated.
+- The 0.205 degree correction "without a stated reason": IMLS-SLAM (p. 5) gives the reason (wrong intrinsic calibration).
+- LOAM "ten years earlier" than KISS-ICP's de-skew: removed, and the real difference (current motion against last) stated.
