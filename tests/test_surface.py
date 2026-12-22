@@ -24,12 +24,24 @@ def test_surface_size_is_the_design_count():
     assert len(FROZEN["names"]) == 535 and not FROZEN["absent"]
 
 
+# Optional settings added since the freeze, last and with a default, so that every old call still means the same. Each is
+# named here with its exact text; any other change of a signature still fails.
+ADDED = {
+    "system.Settings": ", descriptor_policy: str = 'representative'",        # 2026-12-22, chapter 16's B0r
+    "system.KeyframeSLAM": ", descriptor_policy='representative'",
+    "system.run": ", descriptor_policy='representative'",
+}
+
+
 @pytest.mark.parametrize("full", sorted(FROZEN["names"]))
 def test_name_imports_with_same_kind_signature_and_value(full):
     mod, name = full.split(".")
     m = importlib.import_module("slamkit." + mod)
     assert hasattr(m, name), f"{full} (used by chapters {FROZEN['names'][full]['chapters']}) is gone"
     old, new = FROZEN["names"][full], freeze.describe(getattr(m, name))
+    if full in ADDED:
+        assert new["signature"].count(ADDED[full]) == 1, f"{full}: the recorded addition is not there"
+        new["signature"] = new["signature"].replace(ADDED[full], "")
     assert new["kind"] == old["kind"], f"{full}: {old['kind']} -> {new['kind']}"
     for key in ("signature", "digest", "shape", "dtype"):
         assert new.get(key) == old.get(key), f"{full}: {key} {old.get(key)} -> {new.get(key)}"
