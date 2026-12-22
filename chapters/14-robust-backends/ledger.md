@@ -207,3 +207,17 @@
   subsets: P1, P2, P1b list exactly the seed-0 cases of the three-seed lists; P4 counts 8 graphs instead of 24, M1
   20 instead of 52; P1r reads seed 3 only (distance 2.3 instead of 6); medians and break ratios over one seed. No
   warnings.
+
+### Review of 22 December, item 6 of the fix list: what three draws and an exact covariance allow (text only)
+
+- Confirmed from the code: a table entry is the first of eight ratios at which one of three seeds passes 0.1
+  (`SEEDS`), and `solve_method` gives PCM `d["Codo"]`, the covariance `opt.kitti_pose_graph` drew the noise from.
+  `PHI = 1.0` is the only value run for DCS and switchable constraints.
+- Text: the comparison after the two tables now says they do not rank; PCM's rows on KITTI 00 are its best case, with
+  the arithmetic for an understated covariance (mean 6 becomes 24 at k = 4 when odometry dominates); the conclusion
+  on DCS and switchable constraints is limited to Phi = 1; the explanation of PCM on intel is now a candidate with the
+  run that would test it; "M3500 breaks everything early" removed (PCM and Geman-McClure contradict it); the method
+  list is said to be incomplete.
+- No code, check or number changed and nothing was rerun. Proposals, none of them run: `docs/plan/proposals/14-B1.md`
+  (30 paired draws for four fixed comparisons), `14-B2.md` (covariance misstated by k), `14-B3.md` (Phi = 10, and PCM
+  on intel with rescaled loops).
