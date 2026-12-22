@@ -204,6 +204,56 @@ R["car_instances"] = len(ci)
 R["car_ci"] = f"{100 * lo4:+.1f} to {100 * hi4:+.1f}"
 R["all_ci"] = f"{100 * lo3:+.2f} to {100 * hi3:+.2f}"
 
+# ---- the map itself, voxel by voxel (post hoc, 2026-12-22; values, not checks) ----
+# Everything above scores point observations, so a voxel seen by 200 points counts 200 times. A planner reads voxels: here
+# each voxel counts once, and its true label is the majority of its scored points' labels (the voxel oracle).
+nobs = np.bincount(vox, minlength=nv)
+has = np.bincount(vox[scored], minlength=nv) > 0
+R["vx_scored"] = int(has.sum())
+R["vx_acc_count"], R["vx_acc_logp"] = (f"{100 * (x == oracle)[has].mean():.1f}" for x in (lab_count, lab_logp))
+R["vx_acc_allbg"] = f"{100 * (oracle[has] == 0).mean():.1f}"          # the constant map: every voxel background
+for name, given, tr in [("pt_single", single[scored], true[scored]), ("pt_logp", lab_logp[vox][scored], true[scored]),
+                        ("vx_count", lab_count[has], oracle[has]), ("vx_logp", lab_logp[has], oracle[has]),
+                        ("vx5_logp", lab_logp[has & (nobs >= 5)], oracle[has & (nobs >= 5)])]:
+    R[f"{name}_car_prec"] = f"{100 * (tr[given == 1] == 1).mean():.1f}"
+    R[f"{name}_car_rec"] = f"{100 * (given[tr == 1] == 1).mean():.1f}"
+R["vx_car_n"], R["vx_car_true_n"] = int((lab_logp[has] == 1).sum()), int((oracle[has] == 1).sum())
+
+
+def confidence(beta):
+    """Largest class probability per voxel when the summed log-probabilities are multiplied by beta (n_vox,)."""
+    q = L * np.broadcast_to(beta, nv)[:, None]
+    q = np.exp(q - q.max(1, keepdims=True))
+    return q.max(1) / q.sum(1)
+
+
+EDGES = np.array([0, 0.5, 0.7, 0.9, 0.99, 0.999, 1.0 + 1e-9])
+
+
+def calibration(conf, ok):
+    """Per bin of EDGES: count, mean confidence, share right; and the count-weighted mean |confidence - share right|."""
+    b = np.digitize(conf, EDGES) - 1
+    n = np.bincount(b, minlength=len(EDGES) - 1)
+    c, a = (np.bincount(b, weights=x, minlength=len(n)) / np.maximum(n, 1) for x in (conf, ok.astype(float)))
+    return n, c, a, float((n * np.abs(c - a)).sum() / n.sum())
+
+
+# the same confidences, scored once per point and once per voxel; 1/n: the geometric mean of the views' probabilities
+right = lab_logp == oracle
+once, mean_ = confidence(1.0), confidence(1.0 / np.maximum(nobs, 1))
+CAL = {"pt_single": calibration(prob.max(1)[scored], (single == true)[scored]),
+       "pt_sum": calibration(once[vox][scored], (lab_logp[vox] == true)[scored]),
+       "vx_sum": calibration(once[has], right[has]), "vx_mean": calibration(mean_[has], right[has]),
+       "vx5_sum": calibration(once[has & (nobs >= 5)], right[has & (nobs >= 5)]),
+       "vx5_mean": calibration(mean_[has & (nobs >= 5)], right[has & (nobs >= 5)])}
+for name, (n, c, a_, ece) in CAL.items():
+    R[f"cal_{name}_ece"] = f"{100 * ece:.1f}"
+    for b in (3, 4, 5):                                                  # 0.9 to 0.99, 0.99 to 0.999, above 0.999
+        R[f"cal_{name}_b{b}_n"], R[f"cal_{name}_b{b}_conf"] = int(n[b]), f"{100 * c[b]:.2f}"
+        R[f"cal_{name}_b{b}_acc"] = f"{100 * a_[b]:.1f}" if n[b] else "n/a"
+    print(f"calibration {name:<10} ECE {100 * ece:.1f} %", [(int(x), round(y, 4), round(z, 4)) for x, y, z in zip(n, c, a_)])
+print({k: v for k, v in R.values.items() if k.startswith(("vx", "pt_")) and "ece" not in k})
+
 # ---- views: the first k views of every voxel ----
 rank = se.view_rank(vox, frame)
 C1n = C1 / np.maximum(C1.sum(1, keepdims=True), 1)     # a class absent from the frames has an all-zero row
@@ -496,4 +546,20 @@ ax.set_aspect("equal")
 ax.set_xlabel("x (m)"); ax.set_ylabel("y (m)")
 ax.legend(loc="upper center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.22), markerscale=2)
 R.fig(f, "scene-graph")
+# 5. reliability of the fused confidence, one voxel one vote
+f, a = plt.subplots(figsize=(5.6, 4))
+lg = lambda x: -np.log10(np.maximum(1 - np.asarray(x), 1e-5))           # 0.9 -> 1, 0.99 -> 2, 0.999 -> 3
+a.plot([0, 4], [0, 4], color=REF, lw=1, label="calibrated")
+for name, col, ls, mk, lab in (("vx_sum", C[1], "-", "o", "summed log-probabilities, per voxel"),
+                               ("vx5_sum", C[3], ":", "v", "the same, 5 or more observations"),
+                               ("vx_mean", C[0], "--", "s", "mean log-probability, per voxel"),
+                               ("pt_sum", C[2], "-.", "^", "summed, weighted by points")):
+    n, c, a_, _ = CAL[name]
+    k_ = n >= 100
+    a.plot(np.minimum(lg(c[k_]), 4), np.minimum(lg(a_[k_]), 4), color=col, ls=ls, marker=mk, label=lab)
+tk = [0, 1, 2, 3, 4]
+a.set_xticks(tk, ["0", "0.9", "0.99", "0.999", "0.9999"]); a.set_yticks(tk, ["0", "0.9", "0.99", "0.999", "0.9999"])
+a.set_xlabel("confidence the map states"); a.set_ylabel("share of labels that are right")
+a.legend(fontsize=8, loc="upper left")
+R.fig(f, "reliability")
 R.write()
