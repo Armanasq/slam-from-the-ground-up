@@ -221,3 +221,21 @@
 - No code, check or number changed and nothing was rerun. Proposals, none of them run: `docs/plan/proposals/14-B1.md`
   (30 paired draws for four fixed comparisons), `14-B2.md` (covariance misstated by k), `14-B3.md` (Phi = 10, and PCM
   on intel with rescaled loops).
+
+### B3 registered: switchable constraints and DCS at Phi = 10, PCM on intel with rescaled loops (2026-12-23)
+
+- Proposal `docs/plan/proposals/14-B3.md`, approved with one condition. Question: is "rejects every true closure on
+  KITTI 00" a property of the two methods or of Phi = 1? Code, criterion and smoke checks are in `b3.py`, committed
+  before its first run.
+- Scope. The proposal counts 54 graphs: 6 clean ones (three graphs, two starts) and the 48 of the KITTI 00 sweep. The
+  intel and M3500 sweeps are not run at Phi = 10, so nothing is claimed about them. Phi = 1 is solved again beside
+  Phi = 10 because the stored results keep no per-draw values for seeds 1 and 2.
+- Criterion, per method, clean KITTI 00 from dead reckoning: at most 6 of 82 true closures rejected means the
+  parameter was the cause, 41 or more means the start is, between them both. Prediction in the proposal: open from
+  dead reckoning; from X* within a few of least squares' 2.
+- Intel: PCM at 10 % random, seeds 0 to 2 (the proposal says "the two runs"; three draws because which of them breaks
+  PCM is not stored). The weak information explains the failure if PCM accepts a false closure before the rescaling
+  and none after.
+- Code moved for this: the graphs, methods and scoring of `validate.py` are now in `bench.py`, imported by both, with
+  Phi and the noise draw as arguments whose defaults are the old constants. A full run of `validate.py` at the end
+  has to give the old values.

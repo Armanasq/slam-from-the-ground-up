@@ -99,7 +99,6 @@ Run: python chapters/14-robust-backends/validate.py [--smoke]
 """
 import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
-import hashlib
 import sys
 import time
 import warnings
@@ -113,23 +112,11 @@ import gtsam
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
 from slamkit import datasets, graph, lie, opt, robust
+from bench import *  # noqa: F403  graphs, methods and scoring, shared with b1.py, b2.py and b3.py
 
 warnings.simplefilter("always")
 R = Results(__file__)
 t_start = time.time()
-G2O = Path(os.environ["SLAM_EXTRA"]) / "g2o"
-SHA = {"intel": "3e0724c048e0ba524be9dd268a8b78e19a2497043143584cbb61310638b15c4b",
-       "manhattan": "6ae8d30971720c1af24a00c4b2dd5c5ddafbbbe488bfc771145c47decbffb248"}
-NAMES = ["kitti", "intel", "manhattan"]
-CUT = {"kitti": 2500, "intel": 600, "manhattan": 1000}
-FULL_CUT = {"manhattan": 1500}                            # declared subset of the full run (runtime), see the docstring
-RATIOS = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7]
-SEEDS = [0] if SMOKE else [0, 1, 2]
-P1R_SEEDS = [3] if SMOKE else [3, 4, 5]                   # held-out draws for P1r (docstring)
-POLICIES = ["random", "group"]
-METHODS = ["L2", "Huber", "Cauchy", "GM", "DCS", "SC", "GNC-GM", "GNC-TLS", "PCM"]
-RESTART = "GNC-TLS restart"                               # GTSAM's form, in the initialisation study only
-PHI, OK_DEV = 1.0, 0.1
 mkey = lambda m: m.lower().replace("-", "").replace(" ", "_")
 P6 = lie.GTSAM_PERM
 WARN = []
@@ -154,37 +141,6 @@ def note_warnings(wl, where):
 
 
 # ================= data =================
-def load(name):
-    if name == "kitti":
-        T = datasets.kitti_poses("00")
-        T = T[:CUT[name]] if SMOKE else T
-        GK = opt.kitti_pose_graph(T, stride=10, spacing=1, seed=0)
-        G, n, fac, X0, start = lie.SE3, len(GK["X"]), GK["factors"], GK["X0"], GK["X0"]
-        Xgt = GK["X"]
-    else:
-        f = G2O / f"{name}.g2o"
-        assert hashlib.sha256(f.read_bytes()).hexdigest() == SHA[name], f"{f}: sha256 differs from SOURCE.yaml"
-        g = graph.read_g2o(f)
-        G, n, fac = g["G"], g["n"], g["factors"]
-        if SMOKE or name in FULL_CUT:
-            n = CUT[name] if SMOKE else FULL_CUT[name]
-            fac = [q for q in fac if q[1] < n and q[0] < n]
-        X0 = graph.odometry_chain(G, n, fac)
-        start = g["X0"][:n] if g["X0"] is not None else X0
-        Xgt = None
-    odo = sorted((q for q in fac if q[1] == q[0] + 1), key=lambda q: q[0])
-    loops = [q for q in fac if q[1] != q[0] + 1]
-    assert [q[0] for q in odo] == list(range(n - 1)), f"{name}: odometry is not one chain"
-    Codo = np.array([np.linalg.inv(q[3].T @ q[3]) for q in odo])
-    pg = graph.PoseGraph(G, n, odo + loops, fixed=[0])
-    Xs, h = opt.solve(pg, start, max_iter=300)
-    c = robust.chi2(pg, Xs)
-    return dict(name=name, G=G, n=n, odo=odo, loops=loops, X0=X0, Xs=Xs, Xfile=start if name == "intel" else None,
-                Xgt=Xgt, Codo=Codo, S=robust.odometry_prefix(G, X0, Codo), c2=chi2.ppf(0.99, G.dim),
-                k95=np.sqrt(chi2.ppf(0.95, G.dim)), Xref=Xgt if Xgt is not None else Xs, xs_it=len(h["cost"]) - 1,
-                xs_conv=h["converged"], chi2_loop=c[len(odo):], chi2_odo=c[:len(odo)])
-
-
 with warnings.catch_warnings(record=True) as wl:
     D = {nm: load(nm) for nm in NAMES}
 note_warnings(wl, "load")
@@ -200,60 +156,6 @@ if D["kitti"]["Xgt"] is not None:
     dk = D["kitti"]
     R["kitti_xs_ate"] = f"{np.sqrt(np.mean(np.sum((dk['Xs'][:, :3, 3] - dk['Xgt'][:, :3, 3]) ** 2, 1))):.2f}"
     R["kitti_dr_ate"] = f"{np.sqrt(np.mean(np.sum((dk['X0'][:, :3, 3] - dk['Xgt'][:, :3, 3]) ** 2, 1))):.1f}"
-
-
-def n_out(nin, r):
-    return 0 if r == 0 else max(1, int(round(nin * r / (1 - r))))
-
-
-def make(d, policy, ratio, seed):
-    rng = np.random.default_rng([seed, NAMES.index(d["name"]), POLICIES.index(policy), int(round(ratio * 1000))])
-    bad = robust.inject(d["G"], d["Xref"], n_out(len(d["loops"]), ratio), policy, rng, [q[3] for q in d["loops"]])
-    allf = d["odo"] + d["loops"] + bad
-    return allf, np.r_[np.zeros(len(d["loops"]), bool), np.ones(len(bad), bool)]
-
-
-def dev(d, X):
-    k = d["G"].dim // 3 + 1
-    return float(np.sqrt(np.mean(np.sum((X[:, :k, k] - d["Xs"][:, :k, k]) ** 2, 1))))
-
-
-def solve_method(d, m, allf, start, exact=True):
-    """One back end on graph allf from start. Returns X, the rejected mask over the loop closures, extras."""
-    G, n, no = d["G"], d["n"], len(d["odo"])
-    pg = graph.PoseGraph(G, n, allf, fixed=[0], exact=exact)
-    loop = np.r_[np.zeros(no, bool), np.ones(len(allf) - no, bool)]
-    kw, extra = dict(max_iter=1000, dx_tol=1e-6), {}
-    kern = {"Huber": opt.huber(d["k95"]), "Cauchy": opt.cauchy(d["k95"]), "GM": opt.geman_mcclure(np.sqrt(PHI)),
-            "DCS": robust.dcs(PHI)}
-    if m == "L2":
-        X, h = opt.solve(pg, start, **kw)
-    elif m in kern:
-        X, h = opt.solve(pg, start, kernel=robust.on_loops(kern[m], loop), **kw)
-    elif m == "SC":
-        (X, s), h = opt.solve(robust.Switchable(pg, loop, PHI), (start, np.ones(loop.sum())), **kw)
-        extra["s"] = s
-    elif m.startswith("GNC"):
-        X, w, h = robust.gnc(pg, start, loop, d["c2"], loss="gm" if m == "GNC-GM" else "tls", warm=m != RESTART,
-                             dx_tol=1e-6)
-        extra["outer"] = len(h["mu"])
-        h = dict(converged=True, cost=[0] * (len(h["mu"]) + 1))
-    elif m == "PCM":
-        acc, Q = robust.pcm(G, d["X0"], d["Codo"], allf[no:], S=d["S"])
-        keep = d["odo"] + [q for q, a in zip(allf[no:], acc) if a]
-        X, h = opt.solve(graph.PoseGraph(G, n, keep, fixed=[0]), start, **kw)
-        extra["Q"] = Q
-        return X, ~acc, dict(extra, it=len(h["cost"]) - 1, conv=h["converged"])
-    rej = robust.chi2(pg, X)[no:] > d["c2"]
-    return X, rej, dict(extra, it=len(h["cost"]) - 1, conv=h["converged"])
-
-
-def score(d, X, rej, is_out):
-    p, r = robust.precision_recall(rej, is_out)
-    out = dict(dev=dev(d, X), prec=p, rec=r, true_rej=int(np.sum(rej & ~is_out)), false_acc=int(np.sum(~rej & is_out)))
-    if d["Xgt"] is not None:
-        out["ate"] = float(np.sqrt(np.mean(np.sum((X[:, :3, 3] - d["Xgt"][:, :3, 3]) ** 2, 1))))
-    return out
 
 
 def job(args):
@@ -451,7 +353,7 @@ def m2b_job(seed):
     return Q[np.triu_indices(len(lo), 1)]
 
 
-with Pool(min(28, os.cpu_count())) as pool:
+with Pool(int(os.environ.get("CH14_PROCS", min(28, os.cpu_count())))) as pool:
     vid = pool.apply_async(video_job, (0,))
     m2b = pool.map_async(m2b_job, range(1000, 1400))
     out = []
