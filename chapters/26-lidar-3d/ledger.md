@@ -134,3 +134,27 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - KISS-ICP's kernel was called "the same". Its eq. 13 has the scale unsquared (metres plus square metres). Stated.
 - The 0.205 degree correction "without a stated reason": IMLS-SLAM (p. 5) gives the reason (wrong intrinsic calibration).
 - LOAM "ten years earlier" than KISS-ICP's de-skew: removed, and the real difference (current motion against last) stated.
+
+## 2026-12-22 What the iteration cap costs, and M4 on frames that development had not seen (values added, no check changed)
+
+- Review finding: 34.3 % of the frames stop at the cap of 50 and nothing measured the cost; M4 rests on the sequence the code was
+  developed on. New `cap_cause.py`, a diagnostic: caps 10, 50 and 200 over the whole sequence, and every fifth capped frame
+  continued from the same start to 200.
+- Predictions before the full run: the cap-50 row repeats M4's own numbers (0.516 %, 0.178, 34.3 %); capped frames are in limit
+  cycles, so they never stop, and their shift between iteration 50 and 200 is under 1 mm in the median; cap 200 changes the
+  translational error by less than 0.01 points. On frames 1200 to 4540 both ratios to KISS-ICP are between 0.7 and 1.3.
+- Two smoke runs were started and stopped before the one that counts: 60 frames are shorter than KITTI's shortest segment, and
+  continuing every capped frame one iteration at a time cost more than an hour for 1200 frames.
+- Outcome (full run, 4541 frames). Known answer reproduced: 0.5165 %, 0.1776, 34.3 % at the cap. Of 311 capped frames continued to 200
+  iterations none stopped; pose at 200 against pose at 50: median 0.00 mm, 95th percentile 0.83 mm and 2.6 mdeg, largest 2.7 mm;
+  the poses of the cycle are 0.59 mm apart in the median. Cap 10 / 50 / 200: 0.510 / 0.516 / 0.516 %, 0.1825 / 0.1776 / 0.1855 deg per
+  100 m, ATE 3.20 / 3.14 / 3.27 m. The cap costs no accuracy that this sequence can show. The predictions held.
+- The smoke run raised a doubt: 27.4 % of frames reached 200 in one chain and 33.0 % reached 50 in the other, yet no continued frame
+  stopped. Test on frames 0 to 299: all 101 frames capped at 50 were still running at 200 from their own start, and in the chain with
+  cap 200 every frame that reached 50 reached 200 (82). The two chains put different frames in a cycle (they agree on 64 % of
+  frames), because their maps differ by fractions of a millimetre. No error in the counting.
+- Frames 1200 to 4540: course 0.501 % and 0.184, KISS-ICP 0.503 % and 0.194, ratios 1.00 and 0.95. Over 11 stretches of 320 m the
+  translational ratio runs from 0.75 to 1.53 (standard deviation of its logarithm 0.17; rotation 0.13).
+- Data for a held-out run: Velodyne scans of the odometry benchmark are on disk for 00 only. The one other KITTI drive with scans,
+  raw 2011_09_26_drive_0009, is 321 m long, lacks four scans and is not motion-compensated, so it cannot decide M4. Proposal
+  `docs/plan/proposals/26-M4r.md` (sequences 05, 06, 07 and 01) needs a download.

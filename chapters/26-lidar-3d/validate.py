@@ -406,4 +406,5 @@ if __name__ == "__main__":
                 w.grab_frame()
         plt.close(f)
         R["video_frames"] = len(snaps)
+        R.add_diagnostic("cap_cause")           # what the iteration cap costs, M4 on frames >= 1200 (post hoc, not a check)
     R.write()
