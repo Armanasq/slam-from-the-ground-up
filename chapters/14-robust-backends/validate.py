@@ -92,7 +92,8 @@ its reference X* is not SC's answer even without false closures (ledger.md). P2 
      clean run's count, t0 the difference between the clean counts from the two starts. Three draws per ratio decide
      "holds" per case, not a rate (A0 above)
 Smoke (--smoke): KITTI 00 cut to its first 2500 frames (250 keyframes), intel to its first 600 poses, M3500 to its
-first 1000; ratios, seeds, policies, methods and every check unchanged. Smoke pass: every check passes and the run
+first 1000; seed 0 only for the sweep (SEEDS) and seed 3 only for P1r (P1R_SEEDS); ratios, policies, methods,
+the 400 M2b draws and every check unchanged. Smoke pass: every check passes and the run
 raises no warning.
 Run: python chapters/14-robust-backends/validate.py [--smoke]
 """
@@ -123,8 +124,8 @@ NAMES = ["kitti", "intel", "manhattan"]
 CUT = {"kitti": 2500, "intel": 600, "manhattan": 1000}
 FULL_CUT = {"manhattan": 1500}                            # declared subset of the full run (runtime), see the docstring
 RATIOS = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7]
-SEEDS = [0, 1, 2]
-P1R_SEEDS = [3, 4, 5]                                     # held-out draws for P1r (docstring)
+SEEDS = [0] if SMOKE else [0, 1, 2]
+P1R_SEEDS = [3] if SMOKE else [3, 4, 5]                   # held-out draws for P1r (docstring)
 POLICIES = ["random", "group"]
 METHODS = ["L2", "Huber", "Cauchy", "GM", "DCS", "SC", "GNC-GM", "GNC-TLS", "PCM"]
 RESTART = "GNC-TLS restart"                               # GTSAM's form, in the initialisation study only

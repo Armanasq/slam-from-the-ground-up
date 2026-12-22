@@ -47,7 +47,8 @@ Registered after the owner's ruling of 2026-12-20 (decisions.json), written befo
      beta (relative) and u0, v0 (px), each within 1 +- 2.5 x 0.756 / sqrt(n), n the trials with a closed form. 0.756
      is the standard deviation of |e| over its mean for a Gaussian, sqrt(1 - 2/pi) / sqrt(2/pi); 2.5 is the two-sided
      5 % point for four parameters (Bonferroni). First order holds here: 0.5 px against a pattern about 450 px wide
-Run: python chapters/07-cameras/validate.py [--smoke]    (smoke: 5 KITTI frames instead of 51; everything else equal)
+Run: python chapters/07-cameras/validate.py [--smoke]    (smoke: 5 KITTI frames instead of 51,
+    100 C4 Monte Carlo runs instead of 200, 25 tilt-sweep Monte Carlo runs per tilt instead of 100; everything else equal)
 """
 import os
 import sys
@@ -325,7 +326,7 @@ uv_exact = np.array([truth_uv(*p) for p in tilted])
 J_t = cal_t.jacobian(p_t, PB, uv_exact)
 sd_pred = 0.3 * np.sqrt(np.diag(cam.covariance(J_t)))
 mc = np.array([cam.calibrate(PB, uv_exact + rng.normal(0, 0.3, uv_exact.shape), uncertainty=False)["p"][:n_int]
-               for _ in range(200)])
+               for _ in range(100 if SMOKE else 200)])
 mc_ratio = mc[:, 0].std(ddof=1) / sd_pred[0]
 R.check("C4 Monte Carlo spread = covariance", 0.8 < mc_ratio < 1.25,
         f"fx spread {mc[:, 0].std(ddof=1):.3f} px, predicted {sd_pred[0]:.3f} px, ratio {mc_ratio:.3f}")
@@ -401,7 +402,7 @@ for tdeg in tilts:
     sd_curve.append(0.3 * np.sqrt(cam.covariance(Js)[0, 0]))
     if tdeg in (1, 5, 20):
         runs = [cam.calibrate(PB, uv0 + rng.normal(0, 0.3, uv0.shape), init=truth_init(ps), uncertainty=False)
-                for _ in range(100)]
+                for _ in range(25 if SMOKE else 100)]
         mc_curve[tdeg] = np.std([o["p"][0] for o in runs], ddof=1)
         R[f"tilt_cap_{tdeg}"] = sum(o["nfev"] >= 200 for o in runs)      # solves stopped by the evaluation cap
 R["tilt_sd_1"], R["tilt_sd_5"], R["tilt_sd_20"] = (f"{sd_curve[tilts.index(t)]:.2f}" for t in (1, 5, 20))

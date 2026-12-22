@@ -80,7 +80,7 @@ RES, SIG, DMAX, WXY, WTH, F = 0.1, 0.2, 0.6, 2.0, np.radians(6.0), 8
 LOOP = dict(win_xy=8.0, win_th=np.radians(8.0), coarse=16)
 BAND = (-0.75, 0.75)
 GRES, GSTRIDE = 0.2, 5
-NP = min(8, os.cpu_count() or 1)
+NP = min(24, os.cpu_count() or 1)      # results do not depend on it (ledger.md, 2026-12-21: 8 and 24 workers give identical outputs)
 
 T_all = datasets.kitti_poses("00")
 Tcv = datasets.kitti_calib("00")["T_cam0_velo"]

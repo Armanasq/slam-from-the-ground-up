@@ -2,6 +2,16 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-22 smoke size reduced (rows 07-a, 07-b of docs/plan/2026-12-21-smoke-sizes.md, approved by the owner)
+
+- Change: smoke only. C4 Monte Carlo 100 calibrations instead of 200; tilt-sweep Monte Carlo 25 per tilt instead of
+  100. The full run is unchanged: with SMOKE False the script's syntax tree is identical to the previous commit's.
+- Why: the smoke run spent most of its time in these two loops; the owner's rule is "real everything, small amount".
+- Measured (both smoke runs side by side, load 9 rising to 14-22): 435 s before, 254 s after (181 s saved). Every
+  check has the same verdict (Z1, Z2 fail as before; 14 pass). C4's ratio 0.999 became 0.997. The tilt values changed
+  as the counts explain: tilt_mc_* is a 25-draw spread now, and tilt_sd_* changed because the tilt geometry is drawn
+  from the same generator after C4, which now draws fewer numbers. No warnings.
+
 ## 2026-12-20 owner's ruling: Z1 a finding, Z2 retired and replaced by Z2r
 
 - Ruling (decisions.json): Z1 is a finding about Zhang's paper (the printed geometry cannot give the printed

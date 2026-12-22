@@ -77,3 +77,25 @@ stated noise; 3D point-to-plane ICP on the full scans, started at the ground-tru
 away from it on the 12 listed loop pairs (frames 2350 to 2440 against 3280 to 3390). The ground truth is inconsistent
 at this revisit too, so the oracle's edges carry the reference's error, which the bound does not allow for. Status:
 C9r open. Nothing was adjusted after the result.
+
+## 2026-12-22 smoke sizes: 25-b applied, 25-a tried and withdrawn (docs/plan/2026-12-21-smoke-sizes.md)
+
+- 25-b (both runs): `NP = min(24, cpu)` instead of 8. Test: HEAD's script at full size up to the 48-pair stage
+  (ring statistics and pair_one), run with 8 and with 24 workers: every value bit-identical except Open3D's ICP
+  (o3d_diff, differences up to 4e-14 m), which differs as much between two runs with 8 workers (Open3D's own
+  threading), so the worker count changes no result. With SMOKE False the script is otherwise identical to HEAD's.
+- 25-a (smoke only, held-out stretch 2300 to 3499 instead of 1700 to 4540) failed its smoke and was reverted; the
+  smoke again computes C6r and C9r on the registered stretch. Two failures:
+  - C6r flipped PASS -> FAIL (mean NEES 3.12 -> 8.62; the hat's ground-truth floor in heading 123 -> 44 mdeg). Test
+    (scratch script on HEAD's own run, held-out 1700 to 4540): of the same 200 C6r steps, the 42 + 42 inside 2300 to
+    3499 give floor 30.6 mdeg and NEES 18.8; the 58 + 58 outside give 158 mdeg and NEES 1.97. C6r's pass depends on
+    the frames outside the short stretch, where the ground truth and 3D ICP disagree in heading by up to 1.2 deg.
+    The plan's premise "N6 = 200 still fits, so the check is unchanged" was wrong: a shorter stretch changes which
+    steps the check measures, not only how many.
+  - C9r's rule-8 self-test aborted the run: on the short graph, loop edges turned by 5 deg give ATE 1.93 m, below the
+    oracle 95th percentile 2.01 m, so C9r cannot detect that error there. The short stretch also held 18 loop
+    candidates, not the plan's 20 (HEAD's stretch: 19).
+- Measured smoke, NP 8 -> 24 only, both runs side by side (load 15 rising to 26-52; 32 cores, re-pinned to 31 from
+  about half way): 1187 s before, 1008 s after (179 s saved). Every check the same verdict (10 pass; C6, C8, C9,
+  C9r fail as before); only runtimes and Open3D's c4_med_um (1e-8 um) changed. No warnings.
+- Status: 25-a open for the owner (a smaller smoke for C6r/C9r needs another design).

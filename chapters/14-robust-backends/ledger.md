@@ -180,3 +180,20 @@
   P1b's many-minimum behaviour; two starts on the clean graph underestimate how far the path moves SC on M3500, so a
   distance bound built from them cannot hold. The rejection counts are the part of the claim that held.
 - Other checks: M2 passed in the full run as before; P1, P2, P3, P1b failed as before; no warning.
+
+### Smoke size reduced: rows 14-a, 14-b applied, 14-c withdrawn (2026-12-22, docs/plan/2026-12-21-smoke-sizes.md)
+
+- Change (smoke only): the sweep runs seed 0 only (SEEDS), P1r seed 3 only (P1R_SEEDS): 68 jobs instead of 174. With
+  SMOKE False the script's syntax tree is identical to the previous commit's, so the full run is unchanged.
+- 14-c (100 instead of 400 M2b draws) was applied, measured and reverted. The plan put M2b's smoke error at about
+  0.1 %; this ledger's M2 entry measured a spread of 0.70 % over blocks of 20 draws, so 100 draws have about 0.31 %
+  and the lower band edge (0.5 %, mean 1.0 %) sits at -1.6 SE: about 5 % false failure, against under 0.1 % at 400.
+  The 100-draw smoke gave 1.38 % (400 draws: 0.86 %). It saved no wall time.
+- Measured (before and after side by side, load 7 to 47; 32 cores, re-pinned to 31 from about half way): 1187 s
+  before, 1169 s after; no wall time saved. The bulk of the jobs finishes far earlier (60 jobs at 377 s against
+  160 at 923 s), but the run waits for its longest fixed jobs (initialisation study and video), which these rows do
+  not touch. Saved: CPU time only (about 60 % fewer sweep jobs).
+- Every check has the same verdict (8 pass; M2, P1, P2, P3, P1b fail as before). Changed values are the seed-0
+  subsets: P1, P2, P1b list exactly the seed-0 cases of the three-seed lists; P4 counts 8 graphs instead of 24, M1
+  20 instead of 52; P1r reads seed 3 only (distance 2.3 instead of 6); medians and break ratios over one seed. No
+  warnings.
