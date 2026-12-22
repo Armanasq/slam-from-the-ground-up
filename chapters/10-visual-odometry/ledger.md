@@ -146,3 +146,16 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   number", and after that is fixed, segfaults (exit -11) while printing the settings of a "Rectified" camera
   (`Settings.cc` line 562, `originalCalib2_` null). Worked around by a settings copy in the legacy format
   (`run_orbslam3.py::legacy_rectified`); the ORB-SLAM3 tree was not modified.
+
+## 2026-12-22 the newest-descriptor rule while tracking: kept, and said in the text (no code, check or number changed)
+
+- The rule: a map point takes the descriptor of the last keyframe that tracked it. It loses the descriptor of the first pass,
+  which costs relocalisation and loop search (chapter 16, `descriptor_policy`)
+- Decision: not changed here. Neither this chapter's odometry nor its bundle adjustment ever matches against an old part of the
+  map, which is the only place the rule was shown to do harm. Chapter 16's full run measured both rules in the
+  configuration without loops: KITTI 00 segment error 1.12 % (newest) and 1.14 % (representative), a difference ten times below
+  the resolution floor of 0.2 points; ATE 8.74 and 7.04 m, one run each; EuRoC V2_01 ATE 0.049 and 0.064 m, inside
+  that sequence's spread between runs
+- Changing it would also remove the reference of chapter 16's check B0r, which asks the system to reproduce chapter 12's
+  odometry to 1e-9 m
+- The text now tells the reader where the rule is met and where it stops being harmless
