@@ -24,7 +24,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 |---|---|---|
 | 37 chapters | written, not pushed since the 2026-12-21 direction | `git log origin/main..` |
 | `slamkit` phases 0 and 1 | done | design doc C.5, C.6 rows 0.1 to 1.3 |
-| `slamkit` phase 2 (factors, solver, gauge report) | in progress | design doc rows 2.1 to 2.6 |
+| `slamkit` phase 2 (factors, solver, gauge report) | merged: 2.1 and 2.3 pass; 2.2 and 2.4 fail as registered because of the reference; 2.5 and 2.6 not started; v1 solvers stay the default | `2026-12-22-phase2-log.md` |
 | ch16 and ch17 full runs after the descriptor change | done 2026-12-22; ch17 timings to repeat on an idle machine | `chapters/16-keyframe-slam/ledger.md` |
 | Citations and review, all chapters | done 2026-12-22, defects below | `review/` |
 | Restructuring for teaching | after the reviews | `2026-12-21-gap-analysis.md` and `review/` |
@@ -66,14 +66,13 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - The sources of `learnedvo2026` and of the go2 projects cited in chapters 31, 32 and 34 are not on this machine
 - `eval.associate` promises the nearest match but keeps the first of several estimates that share a reference time.
   Matters only when estimates are denser than the reference. To do: keep the closest, then compare every chapter's ATE
-- `opt.solve` sets `converged=True` whenever the step is small, also when damping alone made it small (seen with a
-  wrong-signed Jacobian). To do in phase 2: separate the stop reason from convergence, judged on the gradient
+- Chapter 14 reads the solver's `converged` flag, whose meaning changed in phase 2: rerun it
 - Chapter 02: the interactive figure's RPE text is wrong for Sim(3) alignment
 - Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
 - Chapter 06: X2r's control has no gate, so its attribution is confounded; every filter gets the true noise
-- EuRoC V2_01 to V2_03 do not match their published stereo calibration: about 0.215 degrees of relative pitch, measured
-  from matched points without ground truth (`review/08.md`, `review/10.md`). `vo.euroc_rectify` uses the published one, so
-  chapters 10, 11, 12, 16 and 20 inherit it. To do: register a check, estimate on some frames and test on others, rerun
+- EuRoC V2_01 to V2_03 do not match their published stereo calibration: rows 1.8 px apart, controls fit. One rotation
+  repairs the rows of all three. Whether the cause is a rotation or a shifted principal point is open (H2, H2r fail).
+  `tools/stereo_calib_check.py`, `tools/stereo_calib_odometry.py`. Chapters 10, 11, 12, 16, 20, 21 and 32 use the pair
 - Chapter 07: rectification is used and never derived; the cause of stereo errors below 5 m is unknown
 - Chapter 09: the homography is never estimated, so a reader cannot compute R_H
 - Chapter 11: X2r's low-contrast loss is mostly the zero-motion start; no semi-direct odometry works
