@@ -82,6 +82,17 @@ Registered after the owner's ruling of 2026-12-20 (D2 and F2 retired; written he
       known-fail control (coverage shifted by half the run against the error) gives a ratio below 2. The seed-0 run
       F2 diagnosed is reported as the known-pass control, not as evidence. Caveat: the held-out runs are the same
       recording, so they test the statistic and the run's sensitivity, not another episode
+Registered 2026-12-23, before its first run (proposal docs/plan/proposals/29-R3.md, approved in review with a condition):
+  R3  removing people improves the motion between two frames. Every pair (k, k + 5) with ground truth of the four sequences: ORB
+      matches, depth of frame k, PnP in RANSAC (OpenCV's generator seeded 0 for every call), translation error against
+      the motion capture. Arm A keeps all matches, B drops those inside the person mask of frame k grown by 5 px, N drops as
+      many at random (seed k). A pair counts when all three arms give a pose. Statistic: mean of B - N, 95 % percentile interval from
+      10,000 resamples (seed 29) of blocks of 60 frames. Pass: on walking_static the upper end is below 0, and on
+      sitting_static the upper end is below 1 mm. Undecided, whatever the interval: the detectable effect, 2.8 x the measured standard
+      error of B - N on walking_static, exceeds 4.6 mm (the headroom: mean error 12.3 mm, 7.7 mm on pairs with under 5 % of
+      the matches on people). Otherwise fail. walking_xyz and walking_halfsphere are reported, not tested. Arms A and N had
+      been run on these pairs, B never. The smoke run takes all pairs with a second random draw as arm B: A and N must
+      give their stored numbers (r3.KNOWN), and the rule must not pass
 Added after the full run, labelled post hoc in the output and in ledger.md: A1b, R1b, M1b (the seeds gave identical
 runs, so the spread is taken from starting each run 1 and 2 frames later), the F2 upper tail and the share of tracking
 inliers on the person label during the error episode, the P1 recall over frame gaps of 1, 3 and 10 with the
@@ -110,6 +121,7 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
+import r3
 from slamkit import dynamic as dy, maps, vo
 from slamkit import eval as ev
 from slamkit.pose import inv_T, rotation_angle
@@ -335,7 +347,7 @@ def key(j):
     return j[:3] if j[3:] == (0, None) else ("ex",) if j[4] is not None else (j[0], j[1], "start", j[3])
 
 
-with mp.get_context("fork").Pool(14) as pool:
+with mp.get_context("fork").Pool(6) as pool:
     OUT = {key(j): (T, st) for j, T, st in pool.imap_unordered(run, JOBS)}
 log(f"{len(JOBS)} runs done")
 
@@ -946,6 +958,27 @@ for a, (D, kept, title) in zip(ax, ((DSp, keptSp, "person pixels kept"), (DS, ke
 ax[0].set_ylabel("z (m)")
 f.tight_layout()
 R.fig(f, "dyn-change")
+
+# ================================================================ R3: people removed or not, on single relative poses
+r3_ = r3.run(MASKS, SMOKE)
+for s, x in r3_.items():
+    print(f"R3 {s}: {x}")
+    R[f"r3_{s}_pairs"], R[f"r3_{s}_blocks"], R[f"r3_{s}_on_pct"] = x["pairs"], x["blocks"], f"{x['on']:.0f}"
+    for a in "ANB":
+        R[f"r3_{s}_{a}_mm"], R[f"r3_{s}_lost_{a}"] = f"{x[a]:.1f}", x["lost"][a]
+    for a in ("BN", "BA"):
+        R[f"r3_{s}_{a}_mm"], R[f"r3_{s}_{a}_lo"], R[f"r3_{s}_{a}_hi"] = (f"{y:+.2f}" for y in x[a][:3])
+    R[f"r3_{s}_BN_se"], R[f"r3_{s}_BN_det"] = f"{x['BN'][3]:.2f}", f"{2.8 * x['BN'][3]:.1f}"
+R["r3_verdict"] = v3 = r3.verdict(r3_)
+if SMOKE:
+    same = all(x["known"][0] == n and round(x["known"][1], 1) == e and round(x["known"][2], 2) == d
+               for x, (n, e, d) in ((r3_[s], r3.KNOWN[s]) for s in r3.SEQS))
+    R.check("R3-smoke arms A and N give their stored numbers and a second random arm does not pass", same and v3 != "pass",
+            f"{ {s: tuple(round(y, 2) for y in x['known']) for s, x in r3_.items()} }; rule says {v3}")
+else:
+    R.check("R3 (registered 2026-12-23) removing people lowers the two-frame error", v3 == "pass", f"{v3}; " + "; ".join(
+        f"{s}: B - N {x['BN'][0]:+.2f} mm [{x['BN'][1]:+.2f}, {x['BN'][2]:+.2f}], detectable {2.8 * x['BN'][3]:.1f} mm, "
+        f"{x['pairs']} pairs" for s, x in r3_.items()))
 
 R["runtime_s"] = f"{time.time() - t_start:.0f}"
 R.write()

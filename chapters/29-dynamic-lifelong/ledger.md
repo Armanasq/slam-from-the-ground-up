@@ -214,3 +214,15 @@ One entry per failed check. Status stays open until the course owner closes it.
 - Text: the callout, @tbl-dyn-ate's reading and the closing section now say that the instrument is at fault and that more
   starts would not help. R1, M1, R2 and M2 stay as measured and marked void; A1b, R1b and M1b stay open.
 - Proposal for a score without drift, on data on disk: `docs/plan/proposals/29-R3.md`, not run.
+
+## 2026-12-23 R3 registered before arm B was run
+
+- R3 as in `docs/plan/proposals/29-R3.md`, approved in review; full text in `validate.py`, code in `r3.py`. Every pair (k, k + 5)
+  of the four sequences; RANSAC seed 0, random arm seed k, bootstrap seed 29, 10,000 resamples, blocks of 60 frames. Pass:
+  95 % interval of B - N below 0 on walking_static and its upper end below 1 mm on sitting_static.
+- The review's condition: the detectable effect is computed from the measured spread of B - N; above 4.6 mm on
+  walking_static the outcome is "undecided", whatever the interval.
+- Expected: walking_static between 0 and -4.6 mm; walking_xyz no effect; walking_halfsphere no prediction.
+- Smoke: arms A and N must repeat 671 / 709 / 759 / 930 pairs, 6.3 / 12.3 / 32.9 / 31.0 mm and N - A of +0.21 / -0.33 / +1.06 / +1.54 mm.
+  Arm B is a second random draw there, so no result with the masks is seen before the full run, and the rule must not pass.
+- The pool of the odometry runs is 6 processes instead of 14; it changes no number.
