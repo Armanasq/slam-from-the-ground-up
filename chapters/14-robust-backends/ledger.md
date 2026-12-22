@@ -296,3 +296,19 @@
 - The full run was repeated once to add a description of the input to the raw file's header (how far the false
   closures are from the truth, post hoc); its 300 rows are identical to the first run's.
 - Not shown: what a high guess costs with false closures close to the truth. One draw in twenty has a group within 5 m.
+
+### B1 registered: 30 paired draws for four fixed comparisons of back ends (2026-12-23)
+
+- Proposal `docs/plan/proposals/14-B1.md`, approved with three conditions. The failure rule and the comparisons are the
+  functions `fails` and `compare` of `b1.py`, committed before the first solve; the discordant counts of all four
+  comparisons are reported whatever Holm says; "not separated" is not called "equal".
+- An error in the proposal, found while writing the rule: Holm's first step at 0.05 / 4 needs eight discordant draws in
+  one direction, not seven (7 of 7 has p = 0.0156). With 30 draws and a method A that never fails, 80 % power needs B to
+  fail in 33 % of draws, not 26 %. The design stays as approved; its resolution is a little worse than stated.
+- One reading fixed: a seed draws the false closures only, and KITTI 00 keeps the lab's noise draw, since a failure is
+  counted against the method's answer on the clean graph and its floor. So the KITTI 00 rows speak about one noisy
+  graph with 30 sets of false closures. B2 draws the noise as well, for the reason given there.
+- With Phi = 1, Geman-McClure, DCS and switchable constraints reject all 82 true closures of the clean KITTI 00 graph,
+  so the rule cannot fail them on it. None of the four comparisons uses them there.
+- Smoke: seed 10 on the cut KITTI 00 graph; and the lab's own seeds 0 to 2 at 10 % on the full graphs, whose medians are
+  stored and whose times give the cost of the full run.
