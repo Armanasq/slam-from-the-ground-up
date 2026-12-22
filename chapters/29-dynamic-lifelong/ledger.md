@@ -205,3 +205,12 @@ One entry per failed check. Status stays open until the course owner closes it.
 - The depth constant is from the benchmark's Kinects (Sturm et al. p. 5, Fig. 4: fr1 and fr2); fr3 is an Asus Xtion. Stated.
 - The Sturm et al. paper does not describe the fr3 walking sequences. Bescos et al. p. 5 does, and says the people also
   sit down, which bears on P1's label. Citation and text corrected. DynaSLAM's 0.4 m was tuned on the same dataset. Stated.
+
+## 2026-12-22 The odometry cannot measure rejection of movers (text; no code, check or result changed)
+
+- Confirmed from `results.json`: ATE on walking_xyz 13.9 cm without rejection, 17.8 with motion consistency, 25.4 with every person
+  masked (seed runs), start-frame ranges 17.9, 88.0 and 13.4 cm. DynaSLAM with masks alone reports 1.5 cm. The residual
+  error with the people removed is larger than any effect the comparison could show.
+- Text: the callout, @tbl-dyn-ate's reading and the closing section now say that the instrument is at fault and that more
+  starts would not help. R1, M1, R2 and M2 stay as measured and marked void; A1b, R1b and M1b stay open.
+- Proposal for a score without drift, on data on disk: `docs/plan/proposals/29-R3.md`, not run.
