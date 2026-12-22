@@ -85,13 +85,15 @@ between two methods is a statement about this sequence, not about places in gene
 
 ## A bag of binary words {#sec-place-bow}
 
-Matching every pair of images is quadratic in their number [@gao2021slam, pdf p. 259]. A bag of words replaces an image
+Matching every pair of images is quadratic in their number [@gao2021slam, pdf p. 259]. Sivic and Zisserman took the
+remedy from text search: cluster the descriptors into visual words and look an image up as a document is looked up
+[@sivic2003video, pdf p. 1]. A bag of words replaces an image
 by a vector over a fixed vocabulary of descriptor clusters, so that two images are compared by comparing two sparse
 vectors, and an inverted index lists, for every word, the images that contain it [@galvezlopez2012dbow, pdf pp. 2 to
 3]. The order of the words is thrown away, which buys invariance to where in the image a feature appears and costs the
 ability to tell two images apart whose features are the same but arranged differently [@gao2021slam, pdf p. 263].
 
-The vocabulary is a tree. Gálvez-López and Tardós cluster binary descriptors into $k_w$ groups by k-medians with
+The vocabulary is a tree, an idea of Nistér and Stewénius [@nister2006scalable, pdf p. 1]. Gálvez-López and Tardós cluster binary descriptors into $k_w$ groups by k-medians with
 k-means++ seeding, a median bit being 1 when more than half the descriptors have it, then cluster each group again, to
 $L_w$ levels; the leaves are the words [@galvezlopez2012dbow, pdf p. 2]. A descriptor finds its word by descending
 the tree, comparing it with $k_w$ centres per level. Gao builds the same tree with k-means [@gao2021slam, pdf p. 265].
@@ -110,7 +112,11 @@ $$
 $$ {#eq-bow-tfidf}
 
 with $n$ training descriptors in all, $n_i$ of them in word $i$, and $n_{i,A}$ of image $A$'s $n_A$ descriptors in word
-$i$. DBoW2 scores two vectors with an L1 distance [@galvezlopez2012dbow, pdf p. 3, eq. 2]:
+$i$. DBoW2's library counts images instead: its $n$ is the number of training images and its $n_i$ the number of images
+in which word $i$ occurs at least once (DBoW2 as bundled in ORB-SLAM3 [@orbslam3code,
+Thirdparty/DBoW2/DBoW2/TemplatedVocabulary.h:943--993]). A word that fills one image hundreds of times and occurs in no other is
+common by Gao's count and rare by DBoW2's, so a score computed with one vocabulary file and the other rule is not
+comparable. The course uses @eq-bow-tfidf as written. DBoW2 scores two vectors with an L1 distance [@galvezlopez2012dbow, pdf p. 3, eq. 2]:
 
 $$
 s(v_1, v_2) = 1 - \frac12 \left\lVert \frac{v_1}{\lVert v_1 \rVert_1} - \frac{v_2}{\lVert v_2 \rVert_1} \right\rVert_1 .
@@ -224,7 +230,9 @@ query before the temporal test. Check P1r ran the detector at that $\alpha$ on t
 loops none lay more than 10 m from its query, the largest {{< var ch15.p1r_dmax >}} m; at $\alpha = 0.3$ on the same
 frames {{< var ch15.p1r_c03_false >}} of {{< var ch15.p1r_c03_acc >}} did. Ten metres is where "false" starts here
 because the verifier itself accepts two views of one street {{< var ch15.reach_m >}} m apart in half the cases
-(measured in the run on consecutive stretches of road), and the owner's ruling capped it at 10 m. The recall at the
+(measured in the run on consecutive stretches of road), and the owner's ruling capped it at 10 m. No false loop among
+$n$ says only that the rate of false loops is below about $3/n$ at 95 % confidence, and that for independent loops; these
+come from a few stretches of road, so the bound is weaker. The recall at the
 calibrated point is {{< var ch15.p2r_r1 >}} on the new frames against {{< var ch15.p2r_r0 >}} on the original ones,
 within the {{< var ch15.p2r_bound >}} that two binomial samples of this size allow (check P2r). Those new frames lie
 0.1 to 0.4 s from the old ones, so this shows the working point does not hinge on which frames were sampled; another
@@ -291,7 +299,7 @@ same layout of walls and road) becomes a main failure [@carlone2026handbook, pdf
 scan by a polar grid around the sensor: $N_r$ rings of $L_{\max}/N_r$ m by $N_s$ sectors of $2\pi/N_s$, each bin
 holding the largest height of its points, 0 when empty [@kim2018scancontext, pdf p. 3, eqs. 1 to 4]. The paper uses
 $N_r = 20$, $N_s = 60$ and $L_{\max} = 80$ m [@kim2018scancontext, pdf p. 5]. KITTI's Velodyne sits 1.73 m above the
-road, so `place.scan_context` adds 1.73 m to $z$ and the road lands near 0.
+road [@geiger2013vision, pdf p. 2], so `place.scan_context` adds 1.73 m to $z$ and the road lands near 0.
 
 Two scans of one place taken with different headings have the same rings and rotated sectors. The distance therefore
 compares columns, the $N_r$-vectors of one sector, by cosine, and takes the best of all column shifts
@@ -303,7 +311,10 @@ d(I^q, I^c) = \frac{1}{N_s} \sum_{j=1}^{N_s} \left(1 - \frac{c^q_j \cdot c^c_j}{
 $$ {#eq-sc-dist}
 
 The paper does not say what the cosine of an empty column is; `place.sc_distance` sets it to 0, so an empty column
-costs 1. Its library computes all 60 shifts at once by FFT along the sectors, and check S1 compares it with the sums of
+costs 1. The first author's own Python implementation leaves out every pair with an empty column and averages over the
+rest (gisbi-kim/PyICP-SLAM, commit 0f60426, `utils/ScanContextManager.py:86--100`), so the two give different distances
+for the same scans and a threshold tuned on one does not serve the other. `place.sc_distance` computes all 60 shifts
+at once by FFT along the sectors, and check S1 compares it with the sums of
 @eq-sc-dist written as loops. The shift is the yaw between the scans at 6° resolution, which the paper offers as a
 start for ICP [@kim2018scancontext, pdf p. 4]; the Handbook calls a descriptor that recovers it pose-aware
 [@carlone2026handbook, pdf p. 254]. The sign is easy to get backwards: if the query's sector $j$ matches the
@@ -621,7 +632,10 @@ cores; no check here is timed.
 The P checks failed with numbers far from their bands: at $\alpha = 0.3$ the verified detector accepts
 {{< var ch15.dp_temporal_gv_acc >}} loops, {{< var ch15.dp_temporal_gv_tp >}} true, recall
 {{< var ch15.dp_temporal_gv_rec >}}. The recall is high and the precision is not because the threshold accepts
-nearly every query (@sec-place-temporal); the papers' numbers hold for their vocabulary, not for this one.
+nearly every query (@sec-place-temporal); the papers' numbers hold for their vocabulary, not for this one. P2's band had a
+second fault. It came from ORB-SLAM3's summary of DBoW2, 30 to 40 % recall at full precision
+[@campos2021orbslam3, pdf p. 9], while DBoW2's own table reports 30.61 to 81.20 % over five datasets
+[@galvezlopez2012dbow, pdf p. 7, Table V]. Take a number from the paper that measured it.
 
 `exercise.py` holds three functions with their bodies removed: `bow` (@eq-bow-tfidf), `l1_score` (@eq-bow-l1) and
 `sc_distance` (@eq-sc-dist). It prints your score for the hand example ({{< var ch15.ex_s_hand >}}), your score for the
@@ -682,9 +696,10 @@ needed it negated once more.
 
 The first assumption to break is that one similarity threshold holds everywhere: on KITTI 00 the score of
 unrelated images and the score of true revisits overlap at every threshold the papers give, and a single straight road
-fooled Scan Context with a group of mutually consistent loops. Each time, the map was saved by a second test after the
-detector, geometric verification for images and chapter 14's GNC and PCM for poses; @sec-robust-backends measured
-how far those go when the false loops agree with each other. The second assumption is a fixed scene: every map here was
+fooled Scan Context with a group of mutually consistent loops. In the merge, chapter 14's GNC removed that group after
+the detector; for images a geometric test did the filtering, and it needs the changes of @sec-place-gv. The wrong place
+M2r accepted between the sessions was not put to either. @sec-robust-backends measured how far such tests go when the
+false loops agree with each other. The second assumption is a fixed scene: every map here was
 built and queried within one day's drive, and the seasonal and lighting changes that learned descriptors are trained
 for are not on this data. The closest source read for this chapter is Gálvez-López and Tardós's DBoW2 paper
 [@galvezlopez2012dbow, pdf pp. 2 to 7], which builds the vocabulary, the normalised score, islands and temporal

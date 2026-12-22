@@ -2,6 +2,21 @@
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
+## 2026-12-22 review: five text errors corrected (no code, check or result changed)
+
+- K2r's rounding bound was printed as broken LaTeX (`$marepsilon$`, `vert`, a tab in `\text` and `\top`): Python
+  escape sequences eaten when the paragraph was written by a script. Restored from the docstring of `validate.py`.
+  Chapter 31 has the same damage at its lines 191 to 193.
+- "The gradient and the Hessian are flat along the gauge" was stated for any Hessian. It holds at every state for
+  J^T J (J G = 0). For the full second derivative it holds where the gradient is zero: (x^2 + y^2)/2 under rotation
+  has the identity as Hessian, so H G = G. The solver uses J^T J, so nothing downstream changes.
+- ORB-SLAM's 95 % chi-square threshold on PDF page 6 belongs to its homography/fundamental initialisation, not to match
+  rejection. The bound in bundle adjustment is in the ORB-SLAM3 code and is now cited there.
+- The caption of the BAL figure said the run with nothing held ends when its factorisation fails. K4 and the entry of
+  17 December say it ends on its step test. The text now also says what the figure shows: the held gauge took the most
+  iterations, and GTSAM's graph holds nothing either.
+- "Its BAL reader parses in single precision" holds for GTSAM 4.2, not for the development version of 2026-12-19.
+
 ## 2026-12-20 owner's ruling: K2, K3, K4, K5 retired; K2r, K3r, K4r, K5r registered and run
 
 - Ruling (Arman, 2026-12-20): all four retired (`decisions.json`); `results.json` keeps them as measured. The

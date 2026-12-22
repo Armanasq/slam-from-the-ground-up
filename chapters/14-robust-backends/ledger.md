@@ -1,5 +1,15 @@
 ## Chapter 14: outliers and robust back ends
 
+### Review, 2026-12-22: text corrections (no code, check or result changed)
+
+- The Handbook page cited for the causes of false closures names moving objects and sensor failure or degradation. The
+  text said "miscalibrated"; corrected.
+- "Holds" in the two break-point tables was printed without its strength. Three draws cannot exclude a failure rate of
+  63 % at the 95 % level (0.37^3 = 0.05); the text now says so.
+- "The published method and the one GTSAM implements" hid a third DCS. g2o at commit fd65627 uses the derivative of
+  s^2 chi^2 as the weight, 4 Phi^2 (Phi - chi^2)/(Phi + chi^2)^3 (checked symbolically), which is negative above Phi.
+  The text now names the three.
+
 ### M2 fails in the smoke run (first smoke run, 2026-12-17)
 
 - What failed: M2 requires the fraction of true loop-closure pairs whose PCM statistic exceeds the 99 % gate to lie

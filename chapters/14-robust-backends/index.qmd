@@ -49,8 +49,8 @@ rates from 1 % to 70 %, so every rejection is scored against the truth. The code
 
 A loop closure is a claim that the robot has been here before, with a relative pose and a covariance. The front end
 that makes the claim can be wrong for reasons the back end never sees: two places that look alike (perceptual
-aliasing: identical corridors, repeated shelving, a row of parked cars), objects that moved between the two visits,
-and failing or miscalibrated sensors [@carlone2026handbook, pdf p. 92]. Whatever the cause, the back end receives a
+aliasing: identical corridors, repeated shelving, a row of parked cars), moving objects, and sensors that fail or
+degrade [@carlone2026handbook, pdf p. 92]. Whatever the cause, the back end receives a
 relative pose with a confident covariance, in the same form as a correct one.
 
 How the errors are spread matters more than why they happen. A matcher fooled once produces a closure between two
@@ -60,6 +60,14 @@ odometry between them. Sünderhauf and Protzel tested both, as random and as gro
 [@sunderhauf2012switchable, pdf p. 3], and the lab here does the same. A group of twenty false closures that agree with
 each other is a second hypothesis about where the robot was, and every method below that looks for agreement will be
 tempted by it.
+
+Systems do not agree on where the defence belongs. ORB-SLAM3 puts it all in the front end: its essential-graph
+optimisation adds every edge without a robust kernel [@orbslam3code, src/Optimizer.cc:1594 to 1719 and 1959 to 2035], so
+a false closure that passes the geometric verification of @sec-loop-closure acts at full weight. VINS-Fusion gives its
+loop edges a Huber kernel (HKUST-Aerial-Robotics/VINS-Fusion, commit be55a93,
+`loop_fusion/src/pose_graph.cpp:470--471` and `649--650`), and so does Cartographer
+(cartographer-project/cartographer, commit 877157a, `cartographer/mapping/internal/optimization/optimization_problem_2d.cc:292--294`).
+The next section shows how much a Huber kernel buys when the closure is far off.
 
 ## One false loop closure, nine back ends {#sec-robust-fold}
 
@@ -211,7 +219,12 @@ cost of @eq-robust-sc-elim without the $\tfrac12$ (`LossFunctions.cpp`, lines 35
 not belong to one cost: in GTSAM's convention, where least squares has loss $\tfrac12 e^2$ and weight 1, that loss
 implies the weight $2\Phi^2/(\Phi + e^2)^2$, half of DCS's in the tail. GTSAM's optimisers step with
 the weight and judge progress with the loss, so near a decision they compare costs of a function whose gradient they
-are not following. `tests/test_robust.py` records it. Check G2 in the lab shows that it does not move GTSAM away from
+are not following. g2o differs again. Its DCS kernel takes $s^2\chi^2$ itself as the cost and its derivative
+$4\Phi^2(\Phi - \chi^2)/(\Phi + \chi^2)^3$ as the weight (RainerKuemmerle/g2o, commit fd65627,
+`g2o/core/robust_kernel_impl.cpp:155--168`, applied in `g2o/core/base_edge.h:156--157`). That derivative is negative for
+$\chi^2 > \Phi$, so a closure just outside the cap enters $H$ with negative information; the older g2o bundled with
+ORB-SLAM3 uses $s^2$ (`Thirdparty/g2o/g2o/core/robust_kernel_impl.cpp:160`). "DCS" in a results table therefore needs a
+library and a version beside it. `tests/test_robust.py` records the GTSAM case. Check G2 in the lab shows that it does not move GTSAM away from
 slamkit's DCS answer on KITTI 00, where both stop on the weight.
 
 ![Left and middle: cost $\rho(u)$ and IRLS weight $w(u)$ against the Mahalanobis norm $u$ of a 3-dof block (intel,
@@ -415,7 +428,9 @@ random or in groups of 20, and every method starts from dead reckoning. At 70 % 
 {{< var ch14.nout1_manha >}}. The first table gives the smallest ratio at which any seed ends more than 0.1 from
 $X^\star$. On KITTI 00 and M3500 almost every entry reads 1 %, and the reason is in the 0 % rows of @tbl-robust-zero:
 without false closures every method that can reject a closure, Huber aside, already ends more than 0.1 from
-$X^\star$ there, so for those methods the first table measures bias, not breakdown. The
+$X^\star$ there, so for those methods the first table measures bias, not breakdown. Both tables rest on three draws per
+cell. "Holds" means that none of three failed, and a method that fails at random in 63 % of draws passes that test one time
+in twenty ($0.37^3 = 0.05$), so read an entry as where failures begin to show, not as a guarantee below it. The
 second table, distance from each method's own clean answer, is the one to read.
 
 ::: {.callout-tip}
@@ -489,7 +504,8 @@ earlier, and switchable constraints leave it at {{< var ch14.brk0_manha_random_s
 accepting a single false closure (`ledger.md`, P1b). Distance is therefore a poor measure of rejection on this graph;
 the precision and recall rows of @fig-robust-curves-random are the better one. Sünderhauf and Protzel report all
 Manhattan trials but one successful with up to 1000 outliers [@sunderhauf2012switchable, pdf p. 4, Table II]; their
-start, their Manhattan file and their error measure differ from the lab's, and P1 shows that the claim does not
+start and their Manhattan file differ from the lab's, and their error is the relative pose error between poses, which a
+map bent by a slow drift barely raises. P1 shows that the claim does not
 carry over to this setup.
 
 The median time per solve on M3500 was {{< var ch14.t_manha_dcs >}} s for DCS, {{< var ch14.t_manha_sc >}} s for

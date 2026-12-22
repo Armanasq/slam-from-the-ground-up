@@ -1,5 +1,18 @@
 ## Chapter 13: factor graphs, pose graphs and incremental smoothing
 
+### Review, 2026-12-22: two text errors corrected (no code, check or result changed)
+
+- "The file's Omega is used as it stands" was stated as if the units matched. The order does; the rotation units do not.
+  g2o's EdgeSE3 residual is (t, q_xyz), half the rotation vector for small errors (read at commit fd65627:
+  `edge_se3.cpp:58-64`, `isometry3d_mappings.cpp:80-102`; its sphere generator draws q_xyz with sigma 0.005 and writes
+  40000). Read as the information of Log, as `graph.read_g2o` and GTSAM do, rotation weighs four times as much.
+  Test: sphere2500 and parking-garage solved twice, with the file's Omega and with its rotation block divided by four.
+  The largest pose moves are 3.3 m and 3.0 m. No check is affected, since both sides of every comparison read Omega the
+  same way, but tbl-graph-bench is not g2o's chi-square and the text now says so. Whether `read_g2o` should convert is
+  open: a change moves every number of @tbl-graph-bench, and the published SE-Sync optima use the file's values.
+- B3 and B4 were stated of GTSAM without a version limit. At commit f29bfa4 (19 December 2026) the exact between
+  Jacobian and the Log residual of Pose2 are both on by default. The text now says so.
+
 ### R1 fails on manhattan (first smoke run, 2026-12-17)
 
 - What failed: R1 required `gtsam.readG2o` to return no vertices for a file that has none (manhattan, M3500). It

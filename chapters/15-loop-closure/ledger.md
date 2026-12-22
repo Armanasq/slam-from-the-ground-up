@@ -6,6 +6,16 @@ numbers: P1 139 of 152 verified loops true at alpha 0.3, P2 recall 0.874 of 159 
 (89.4 %, all disagreements checked below on the smoke run), R1 1 of 6 near frames, M2 27 of 28. No commits were
 made; hours are wall-clock.
 
+## 2026-12-22 review: text corrections (no code, check or result changed)
+
+- P2's band (0.25 to 0.45) came from ORB-SLAM3's summary of DBoW2, "100% precision and 30-40% recall" (PDF page 9). The
+  DBoW2 paper itself reports 55.92, 81.20, 79.45, 74.75 and 30.61 % recall at 100 % precision on its five datasets
+  (PDF page 7, Table V). The band did not describe its source. P2 was already retired; the text now names the fault.
+- The inverse document frequency was given in Gao's form only, beside "follows DBoW2". DBoW2's library counts training
+  images, not descriptors (`TemplatedVocabulary.h:943-993`); `place.Vocabulary` counts descriptors. The text now says so.
+- "Its library computes all 60 shifts at once" read as the paper's library; it is `place.sc_distance`.
+- P1r's zero false loops was printed without the bound a zero count gives (about 3/n at 95 %); added.
+
 ## H2: the 3 x 4 Scan Context example by hand
 
 - Found: first smoke run. Shift 3 gave 0.6301 against the hand value 0.6302

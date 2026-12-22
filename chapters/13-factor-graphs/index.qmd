@@ -79,7 +79,8 @@ flowchart LR
 
 ## Pose graphs {#sec-graph-pose}
 
-A pose graph keeps only poses. Each factor is a measured relative pose $Z_{ij}$ between poses $T_i$ and $T_j$, from
+A pose graph keeps only poses. Lu and Milios proposed the formulation for laser scans in 1997
+[@grisetti2010tutorial, pdf p. 1]. Each factor is a measured relative pose $Z_{ij}$ between poses $T_i$ and $T_j$, from
 odometry, scan matching or a recognised place, with an information matrix $\Omega_{ij} = L_{ij}^\top L_{ij}$. The
 residual compares the predicted relative pose with the measured one in the tangent space:
 
@@ -109,7 +110,7 @@ def between(G, Ti, Tj, Z, exact=True):
 
 The same function serves SE(3), with `slamkit.lie` from @sec-lie, and SE(2), which `slamkit/graph.py` adds because
 two of the benchmarks are planar. With tangent $\xi = (\rho_x, \rho_y, \theta)$, $a = \sin\theta/\theta$ and
-$b = (1-\cos\theta)/\theta$, SE(2) has [@sola2018micro, p. 16, eqs. 158 to 163]
+$b = (1-\cos\theta)/\theta$, SE(2) has [@sola2018micro, pdf p. 16, eqs. 158 to 163]
 
 $$
 \operatorname{Exp}(\xi) = \begin{bmatrix} R(\theta) & V(\theta)\rho \\ 0 & 1\end{bmatrix},\qquad
@@ -137,14 +138,33 @@ The benchmarks come as g2o files: one line per vertex with an initial pose, one 
 relative pose and the upper triangle of its information matrix
 [@gao2021slam, pdf p. 250]. The course reads that matrix in its own SE(3) tangent order, (translation, rotation), so
 the file's $\Omega$ is used as it stands. GTSAM orders its Pose3 tangent (rotation, translation) and its reader swaps the blocks
-to match. R1 compares `slamkit.graph.read_g2o` with `gtsam.readG2o` on every file; the poses and measurements agree to
+to match.
+
+The units of the rotation block hide a trap that neither reader handles. g2o writes the rotation part of the residual as
+the vector part $(q_x, q_y, q_z)$ of the error's unit quaternion (RainerKuemmerle/g2o, commit fd65627,
+`g2o/types/slam3d/edge_se3.cpp:58--64` and `isometry3d_mappings.cpp:80--102`; the paper gives the same parameters for
+its increments [@kummerle2011g2o, pdf p. 3]). For a small error that vector is $\theta/2$, half the rotation vector in
+$\operatorname{Log}$. An information matrix meant for g2o's residual therefore gives
+$(\theta/2)^\top \Omega_q\, (\theta/2) = \theta^\top (\Omega_q/4)\, \theta$: read as the information of
+$\operatorname{Log}$, as `read_g2o` and GTSAM do, it weighs rotation four times as heavily as g2o would. An angle error
+of $0.02$ rad with $\Omega_q = 400$ costs $\frac12 \cdot 400 \cdot 0.01^2 = 0.02$ in g2o and $0.08$ here. g2o's
+own sphere generator shows the factor. It draws $(q_x, q_y, q_z)$ with a default standard deviation of 0.005, an angle of
+0.01 rad per axis, and writes $1/0.005^2 = 40000$ as the information
+(`g2o/examples/sphere/create_sphere.cpp:78--98` and `176--184`), the number in the file Gao prints
+[@gao2021slam, pdf p. 250]. As the information of a rotation vector it should have been 10000.
+So the costs of @tbl-graph-bench are not the $\chi^2$ that g2o prints for the same file, and the optimum is not the
+same either, because translation and rotation are traded at another rate. Every comparison in this chapter reads
+$\Omega$ the same way on both sides.
+
+ R1 compares `slamkit.graph.read_g2o` with `gtsam.readG2o` on every file; the poses and measurements agree to
 {{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on a wrong
 expectation: manhattan has no vertices, the check required GTSAM's reader to return none, and it returns 3500, made
 by composing the odometry from the identity [@gtsam42between, dataset.cpp lines 536 to 541]. They equal
 `graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). The course owner
 recorded R1 as a finding about GTSAM's reader: a reader that fills in vertices a file does not have is a fact to know
 before comparing starts, not an error in either reader. The four files are the versions in the SE-Sync repository; the paper reports certified global optima for sphere2500 and
-parking-garage [@rosen2019sesync, pdf p. 24]. Intel and manhattan (M3500) are planar, sphere2500 and parking-garage are
+parking-garage [@rosen2019sesync, pdf p. 24]. Manhattan is Olson et al.'s simulated graph of 3500 poses
+[@olson2006fast, pdf p. 7]. Intel and manhattan (M3500) are planar, sphere2500 and parking-garage are
 SE(3).
 
 | graph | poses | factors | start cost | final cost | LM iterations | time (s) | gradient after / before |
@@ -188,10 +208,12 @@ $J_r^{-1}(e)$ to first order and notes that setting it to $I$ loses accuracy bec
 B3 expected `graph.PoseGraph(..., exact=False)`, which drops the same term, to reach GTSAM's Gauss-Newton answer from
 the same start. It does on KITTI 00 graph A, to {{< var ch13.b3_kitti_dp >}} m, but not on the benchmarks: on
 manhattan the two differ by {{< var ch13.b3_manha_dp >}} m and on sphere2500 by {{< var ch13.b3_spher_dp >}}, and the
-check fails. Two tests found why. GTSAM's optimizer stops as soon as an iteration raises the error, and from the exact
+check fails. Two tests found why. GTSAM's optimizer stops as soon as an iteration raises the error, which its test counts as
+converged [@gtsam42, gtsam/nonlinear/NonlinearOptimizer.cpp:199--225], and from the exact
 optimum the approximate step always raises it, so GTSAM ran a single iteration. And on SE(2) GTSAM's between residual
 is not Log: the Pose2 chart returns $(x, y, \theta)$ of the error pose [@gtsam42pose2, Pose2.cpp lines 111 to 121], so on intel
-and manhattan GTSAM minimises a different cost. For Pose3 the residual is Log. With GTSAM iterated one step at a time
+and manhattan GTSAM minimises a different cost. g2o's planar edge uses the same three numbers
+(`g2o/types/slam2d/edge_se2.h:46--52`). For Pose3 the residual is Log. With GTSAM iterated one step at a time
 and slamkit given GTSAM's Pose2 residual, the two fixed points agree within {{< var ch13.b3b_manha_dp >}} m on
 manhattan, {{< var ch13.b3b_spher_dp >}} on sphere2500 and {{< var ch13.b3b_kitti_dp >}} m on KITTI 00 (B3b, post
 hoc).
@@ -204,6 +226,10 @@ intel and manhattan, where the residual differs as well, the distance is {{< var
 which is also where a robust kernel is at work. A comparison with GTSAM on planar data therefore has to give both
 sides the same residual before it compares their answers, as B3b does. The course owner recorded B3 as a finding
 about GTSAM 4.2 for these two reasons, its early stop and its Pose2 residual.
+
+Both simplifications are build options, and their defaults have changed since 4.2: in the development version
+(borglab/gtsam, commit f29bfa4, `cmake/HandleGeneralOptions.cmake:57--59`) the exact between Jacobian and the Log
+residual of Pose2 are on. Print the version before you expect these differences.
 
 ## The gauge is the null space of the Jacobian {#sec-graph-gauge}
 
@@ -554,7 +580,8 @@ slope {{< var ch13.i2r_slope_lin >}}, at a load average of {{< var ch13.i2r_load
 {{< var ch13.i2r_cores >}} cores: a shared machine, so the best of five removes much of the load but not all. The right panel of
 @fig-graph-isam2 shows why: a step without a loop closure re-eliminates a median of {{< var ch13.i3_free >}}
 variables, a step with one {{< var ch13.i3_loop >}} (I3). A few steps without a loop closure re-eliminate almost as many.
-They are probably relinearisations after a large correction, which GTSAM checks every few steps, but the lab does
+They are probably relinearisations after a large correction, which GTSAM checks every tenth update by default
+[@gtsam42, gtsam/nonlinear/ISAM2Params.h:170--172 and 231--232], but the lab does
 not separate them.
 
 ![Left: time of each iSAM2 update on KITTI 00 graph B against the step, dots without a loop closure and crosses with
