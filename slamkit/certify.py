@@ -10,7 +10,7 @@ F = tr(Y M Y^T) with M = B^T B. B has d + 1 rows per edge: d for the rotation re
 """
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import splu, eigsh
+from scipy.sparse.linalg import LinearOperator, splu, eigsh
 from . import graph
 
 
@@ -150,8 +150,11 @@ def min_eigenvalue(S, n, d, k=None, delta=1e-6, translations=True):
     """Smallest eigenvalues of the reduced certificate S~ = S_RR - S_Rt S_tt^+ S_tR (translations eliminated, the
     matrix of Rosen et al. Theorem 7) without forming it: they are the finite eigenvalues of the pencil (S_g, B), S_g
     being S with pose 0's translation removed and B = Diag(0, I_dn). # eq-certify-mineig
-    A shift sigma = -delta is moved down by factors of 10 until no eigenvalue lies below it (counted by _below); then
-    ARPACK in shift-invert mode returns the k eigenvalues nearest sigma, which are the smallest. With
+    A shift sigma = -delta is moved down by factors of 10 until no eigenvalue lies below it (counted by _below). Then
+    (S~ - sigma I)^-1 is positive definite, its largest eigenvalues 1 / (lambda - sigma) belong to the smallest lambda,
+    and it is the rotation block of (S_g - sigma B)^-1, so ARPACK gets it as an ordinary symmetric operator. (Given the
+    pencil itself, ARPACK iterates in the inner product of the singular B, does not see the translation components
+    that rounding feeds in, and can stop with error -9999.) With
     translations=False, S is a rotation-only certificate (d n square) and B = I. Returns (eigenvalues ascending,
     eigenvectors of the pencil, sigma used)."""
     k = k or d + 2
@@ -163,10 +166,13 @@ def min_eigenvalue(S, n, d, k=None, delta=1e-6, translations=True):
     sigma = -delta
     while _below(Sg, B, sigma) > 0:
         sigma *= 10
-    ncv = min(d * n, max(2 * k + 1, 20))                  # the B-inner-product space has only d n dimensions
-    w, V = eigsh(Sg, k=k, M=B, sigma=sigma, which="LM", ncv=ncv)
-    o = np.argsort(w)
-    return w[o], V[:, o], sigma
+    N, nt = d * n, Sg.shape[0] - d * n                    # nt translation unknowns come first
+    lu = splu((Sg - sigma * B).tocsc())
+    lift = lambda u: lu.solve(np.concatenate([np.zeros((nt,) + u.shape[1:]), u]))
+    th, U = eigsh(LinearOperator((N, N), matvec=lambda u: lift(u.ravel())[nt:], dtype=float), k=k, which="LA",
+                  ncv=min(N, max(2 * k + 1, 20)))
+    o = np.argsort(-th)
+    return sigma + 1 / th[o], lift(U[:, o]) / th[o], sigma
 
 
 def gap_bound(F, lam_min, n, d):

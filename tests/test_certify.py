@@ -74,6 +74,23 @@ def test_min_eigenvalue_matches_lapack_and_counts_inertia():
         assert cf._below(Sg, B, sigma) == int(np.sum(wd < sigma))
 
 
+def test_min_eigenvalue_with_a_far_shift():
+    """The rank-4 certificate of chapter 33's cube at 20 degrees, seed 20010 (1000 poses). Its smallest eigenvalue is
+    -3.39, so the shift is -10, and ARPACK given the pencil with its singular B stopped here with error -9999."""
+    from pathlib import Path
+    from scipy.sparse import load_npz
+    S = load_npz(Path(__file__).parent / "data" / "certificate_cube_20deg_seed20010.npz")
+    n = 1000
+    D = cf.dense_reduced(S, n)
+    wd = sla.eigh(D, eigvals_only=True, subset_by_index=[0, 4])
+    w, V, sigma = cf.min_eigenvalue(S, n, 3)
+    assert sigma < wd[0] and np.abs(w - wd).max() < 1e-10
+    v = V[n - 1:]                                            # rotation part: an eigenvector of the reduced matrix
+    assert np.abs(D @ v - v * w).max() < 1e-9 and np.abs(v.T @ v - np.eye(5)).max() < 1e-9
+    r = (S[1:, 1:] @ V)[:n - 1]                              # translation part: eliminated exactly
+    assert np.abs(r).max() < 1e-9
+
+
 def test_gap_bound_brackets_the_optimum():
     """F - d n |lam_min| <= p_SDP <= p_MLE <= F at any feasible candidate; checked against Newton's optimum from the
     noise-free truth (certified by its own lam_min >= 0)."""
