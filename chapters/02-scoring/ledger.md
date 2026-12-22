@@ -45,3 +45,13 @@ All four failed in the smoke run; each cause was found by a test before anything
 - S6b ruled a finding: the ground truth's clock sits +0.215 s from the raw Vicon (ATE 3.2 mm there), and 3.35 deg of
   rotation remains, the size chapter 22 measures for the rotation in vicon0/sensor.yaml. The text presents it as a
   fact about EuRoC's reference files.
+
+## 2026-12-22 review: three statements corrected (no code or result changed)
+
+- "Umeyama's, which also estimates a scale and never returns a reflection" implied that Horn's method does neither.
+  Horn (1987, unit quaternions) estimates a scale and always returns a rotation; it is the orthonormal-matrix method of
+  Horn and that of Arun that Umeyama's example breaks (his p. 379).
+- "RPE needs no alignment" holds for rigid alignment only. A scale does not cancel in P_i^-1 P_(i+d).
+- The two causes given for the devkit's disagreement left out a third: `rotationError` takes the arccos of a
+  single-precision trace. Smallest non-zero angle 4.9e-4 rad by hand; in a simulation of that formula, a true 3e-4 rad
+  reads zero and a true 1e-3 rad reads 2.3 % low on average.

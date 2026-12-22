@@ -51,13 +51,13 @@ truth only to the accuracy of its reference system, which is no better than the 
 
 Durrant-Whyte and Bailey state the problem as the joint posterior of the current pose $x_k$ and the map $m$ given all
 observations, controls and the start, $p(x_k, m \mid Z_{0:k}, U_{0:k}, x_0)$, computed recursively from a motion model
-and an observation model [@durrantwhyte2006slam, p. 3, eqs. 1 to 5]. The posterior does not factor into a pose part
-and a map part, and early filters that assumed it did gave inconsistent estimates [@durrantwhyte2006slam, p. 3;
-@julier2001counter, p. 1].
+and an observation model [@durrantwhyte2006slam, pdf p. 3, eqs. 1 to 5]. The posterior does not factor into a pose part
+and a map part, and early filters that assumed it did gave inconsistent estimates [@durrantwhyte2006slam, pdf p. 3;
+@julier2001counter, pdf p. 1].
 
 The reason is in how a landmark is placed. It enters the map at the pose the robot believed it was at when it first
 saw it, so a robot position error at that moment moves every landmark mapped then by the same amount. Those landmarks
-are then far better known relative to each other than in the world frame [@durrantwhyte2006slam, p. 3], and the
+are then far better known relative to each other than in the world frame [@durrantwhyte2006slam, pdf p. 3], and the
 information that says so sits in the off-diagonal blocks of the covariance, between landmarks and between landmarks
 and the robot.
 
@@ -176,7 +176,7 @@ Plot.plot({
 
 The state is the robot pose followed by the landmarks in the order they were first seen,
 $\mu = (x, l_1, \dots, l_n)$, with a full $(3 + 2n) \times (3 + 2n)$ covariance $P$
-[@durrantwhyte2006slam, p. 5; @julier2001counter, p. 3, eqs. 1 to 3].
+[@durrantwhyte2006slam, pdf p. 5; @julier2001counter, pdf p. 3, eqs. 1 to 3].
 
 A prediction moves only the robot. With $F = \partial(x \oplus u)/\partial x$ and $G = \partial(x \oplus u)/\partial u$,
 
@@ -186,7 +186,7 @@ P_{xx} \leftarrow F P_{xx} F^\top + G Q G^\top, \qquad
 P_{xm} \leftarrow F P_{xm},
 $$ {#eq-ekfslam-predict}
 
-and the landmark block $P_{mm}$ is untouched because landmarks do not move [@durrantwhyte2006slam, p. 5, eqs. 8 and 9].
+and the landmark block $P_{mm}$ is untouched because landmarks do not move [@durrantwhyte2006slam, pdf p. 5, eqs. 8 and 9].
 That is $O(n)$ work, provided $P$ is changed in place: copying it would already cost $O(n^2)$.
 
 An update with a measurement $z$ of landmark $j$ uses $H = \partial h / \partial \mu$, which has non-zero columns only
@@ -197,7 +197,7 @@ S = H P H^\top + R, \qquad K = P H^\top S^{-1}, \qquad
 \mu \leftarrow \mu + K\,(z - h(\mu)), \qquad P \leftarrow P - K S K^\top
 $$ {#eq-ekfslam-update}
 
-[@durrantwhyte2006slam, p. 5, eqs. 10 and 11]. Because $H$ touches five columns, $PH^\top$ is five columns of $P$ times a
+[@durrantwhyte2006slam, pdf p. 5, eqs. 10 and 11]. Because $H$ touches five columns, $PH^\top$ is five columns of $P$ times a
 $5 \times 2$ matrix, $O(n)$; the gain has a row for every state, and $KSK^\top$ changes all of $P$, $O(n^2)$. Every
 landmark moves when one is measured: this is how the correlations of @sec-slam2d-joint act.
 
@@ -233,7 +233,7 @@ P_{ll} = G_x P_{xx} G_x^\top + G_z R G_z^\top, \qquad P_{l\,\cdot} = G_x P_{x\,\
 $$ {#eq-ekfslam-augment}
 
 so the new landmark starts correlated with the robot and, through it, with every landmark already in the map
-[@julier2001counter, p. 3].
+[@julier2001counter, pdf p. 3].
 
 ### One landmark by hand {#sec-ekfslam-hand}
 
@@ -316,9 +316,9 @@ measurement also gates it.
 
 ### What a step costs {#sec-ekfslam-cost}
 
-The update cost grows quadratically with the number of landmarks [@durrantwhyte2006slam, p. 5; @carlone2026handbook,
+The update cost grows quadratically with the number of landmarks [@durrantwhyte2006slam, pdf p. 5; @carlone2026handbook,
 pdf p. 30], which Montemerlo et al. give as the reason EKF-SLAM handles only a few hundred landmarks
-[@montemerlo2002fastslam, p. 1]. The lab times one prediction and one update on maps of
+[@montemerlo2002fastslam, pdf p. 1]. The lab times one prediction and one update on maps of
 25 to {{< var ch06.q_n_max >}} landmarks, with one BLAS thread. Over the three largest sizes the update time grows with
 slope {{< var ch06.q_slope_update >}} on a log-log plot (Q1a) and the prediction with slope
 {{< var ch06.q_slope_predict >}} (Q1b). A prediction touches three rows and three columns of $P$; below a few hundred
@@ -365,25 +365,25 @@ reported one, the mean NEES is $\lambda\chi^2_{150}/50$, which leaves the band w
 $\lambda \geq$ {{< var ch06.mde_infl >}}. So 50 runs detect a pose covariance that is {{< var ch06.mde_infl >}} times
 too small (standard deviations {{< var ch06.mde_sigma >}} times too small) four times out of five, and say nothing
 about smaller errors; on the other side the limit is {{< var ch06.mde_defl >}}. Huang et al. report standard-EKF pose
-NEES several times above 3 within a loop [@huang2008analysis, p. 6, figs. 1 and 2], well above this floor, so the
+NEES several times above 3 within a loop [@huang2008analysis, pdf p. 6, figs. 1 and 2], well above this floor, so the
 question is answerable with 50 runs. A pass at the smallest heading noise says only that the filter is within that
 factor.
 
 ### Julier and Uhlmann's stationary vehicle {#sec-ekfslam-julier}
 
 Julier and Uhlmann found the inconsistency in the simplest case they could construct: a vehicle that does not move,
-with no process noise, measuring one beacon in range and bearing [@julier2001counter, p. 5]. The beacon gives no
+with no process noise, measuring one beacon in range and bearing [@julier2001counter, pdf p. 5]. The beacon gives no
 information about the vehicle's heading, so its heading variance should stay at its prior. They proved that the
 filter leaves the vehicle's estimate alone only if the Jacobians used to initialise the beacon and those used in each
-update satisfy a structural condition (pdf p. 4), and that with Jacobians evaluated at noisy estimates it fails for
+update satisfy a structural condition [@julier2001counter, pdf p. 4], and that with Jacobians evaluated at noisy estimates it fails for
 the heading. Their run, with the vehicle known to 0.7 m and 5°, the beacon at (97.89, 70.1) m and
 $R = \operatorname{diag}(0.25\ \text{m}^2, (1^\circ)^2)$, ended with a heading variance below 6 % of its initial value
-(pdf p. 5).
+[@julier2001counter, pdf p. 5].
 
 Huang et al. give the general cause: linearised at the current estimates, the EKF's error-state model has an
 unobservable subspace of dimension two where the real system has three (global position and heading), so the filter
 gains information about the heading that does not exist; with Jacobians taken at the true state, the ideal EKF, the
-dimensions agree [@huang2008analysis, pp. 1 and 4]. The ideal EKF cannot be run on a robot, but in a simulator it is
+dimensions agree [@huang2008analysis, pdf pp. 1 and 4]. The ideal EKF cannot be run on a robot, but in a simulator it is
 the control that separates the linearisation point from everything else.
 
 The lab repeats Julier and Uhlmann's setup for 2000 updates in {{< var ch06.nmc >}} runs, with the true vehicle drawn
@@ -437,7 +437,7 @@ the check fails on its control. On 500 more seeds the ideal EKF's mean NEES two 
 tail of single runs above 10, and four of ten disjoint groups of 50 runs lie above the band: E1e passed by chance, and
 "the ideal EKF inside the band" was never a safe control at the closure. E1br stays open.
 
-Julier and Uhlmann show the same effect on a moving vehicle [@julier2001counter, p. 6]. Here it is short because the
+Julier and Uhlmann show the same effect on a moving vehicle [@julier2001counter, pdf p. 6]. Here it is short because the
 robot sees landmarks at every pose. A robot that loses
 sight of its landmarks for longer builds up more heading uncertainty before the closure, and the linearisation error
 of the closing update grows with it.
@@ -469,7 +469,8 @@ was not.
 ## FastSLAM 1.0 {#sec-fastslam}
 
 If the robot's path were known, the landmarks would be independent of each other: each would be a separate small
-estimation problem. Montemerlo et al. turned that into an algorithm [@montemerlo2002fastslam, p. 1]. Factor the
+estimation problem. Montemerlo et al. credit the observation to Murphy and turn it into an algorithm
+[@montemerlo2002fastslam, pdf p. 1]. Factor the
 posterior over the whole path $X_{0:k}$:
 
 $$
@@ -477,7 +478,7 @@ p(X_{0:k}, m \mid Z_{0:k}, U_{0:k}) = p(X_{0:k} \mid Z_{0:k}, U_{0:k}) \prod_j p
 $$ {#eq-fastslam-factor}
 
 represent the path by particles, and give each particle its own $2 \times 2$ EKF for each landmark
-[@durrantwhyte2006slam, p. 6, eq. 12; @montemerlo2002fastslam, p. 3, eq. 8]. FastSLAM 1.0 draws each particle's new
+[@durrantwhyte2006slam, pdf p. 6, eq. 12; @montemerlo2002fastslam, pdf p. 3, eq. 8]. FastSLAM 1.0 draws each particle's new
 pose from the motion model,
 
 $$
@@ -491,14 +492,14 @@ $$
 w_k^{[i]} \propto w_{k-1}^{[i]}\, \mathcal N\!\left(z_k;\ h(x_k^{[i]}, \mu_l^{[i]}),\ S^{[i]}\right)
 $$ {#eq-fastslam-weight}
 
-[@durrantwhyte2006slam, p. 7, eqs. 16 and 17]. Each landmark update is a $2 \times 2$ filter, so a step costs
+[@durrantwhyte2006slam, pdf p. 7, eqs. 16 and 17]. Each landmark update is a $2 \times 2$ filter, so a step costs
 $O(MK)$ for $M$ particles and $K$ landmarks, and $O(M\log K)$ with the tree Montemerlo et al. use to avoid copying
-maps on resampling [@montemerlo2002fastslam, pp. 2 and 4]. `slamkit` copies the arrays, vectorised over particles; at
+maps on resampling [@montemerlo2002fastslam, pdf pp. 2 and 4]. `slamkit` copies the arrays, vectorised over particles; at
 30 landmarks the tree would save nothing.
 
 The weakness is in the resampling. Durrant-Whyte and Bailey put it as FastSLAM's inability to forget the past: the map
 depends on the whole path, and resampling replaces old path hypotheses with copies of the surviving ones
-[@durrantwhyte2006slam, p. 7]. The lab runs $M$ = 100 particles at 0.4° per step, resampling (systematic, chapter 04)
+[@durrantwhyte2006slam, pdf p. 7]. The lab runs $M$ = 100 particles at 0.4° per step, resampling (systematic, chapter 04)
 when the effective sample size falls below 50. The median ESS over all poses and runs is {{< var ch06.f_ess_med >}},
 and the filter resamples at {{< var ch06.f_nres_med >}} of the 236 poses (median).
 
@@ -551,7 +552,7 @@ $$
 D_j^2 = \nu^\top S_j^{-1} \nu < \chi^2_{2,\alpha}
 $$ {#eq-assoc-gate}
 
-[@neira2001jcbb, p. 2, eq. 4], with $\alpha$ = 0.99 in this chapter.
+[@neira2001jcbb, pdf p. 2, eq. 4], with $\alpha$ = 0.99 in this chapter.
 
 ```{.python filename="slamkit/assoc.py"}
 def gate(nu, S, alpha=0.99):
@@ -568,9 +569,9 @@ $$
 j^\star = \arg\min_{j:\ D_j^2 < \chi^2_{2,\alpha}} D_j^2, \quad \text{or a new landmark if no } j \text{ passes}
 $$ {#eq-assoc-nn}
 
-[@neira2001jcbb, p. 2]. Its flaw is in "independently". The predicted measurements of all landmarks seen from one pose
+[@neira2001jcbb, pdf p. 2]. Its flaw is in "independently". The predicted measurements of all landmarks seen from one pose
 share that pose's error, so their innovations are correlated, and a set of pairings each acceptable alone can be
-impossible together [@neira2001jcbb, pp. 1 and 3].
+impossible together [@neira2001jcbb, pdf pp. 1 and 3].
 
 ### Joint compatibility
 
@@ -582,10 +583,10 @@ D_{\mathcal H}^2 = \nu_{\mathcal H}^\top \left(H_{\mathcal H} P H_{\mathcal H}^\
 \nu_{\mathcal H} < \chi^2_{2|\mathcal H|,\,\alpha}
 $$ {#eq-assoc-jc}
 
-[@neira2001jcbb, p. 4, eqs. 9 and 10]. The off-diagonal blocks of $H_{\mathcal H} P H_{\mathcal H}^\top$ are the
+[@neira2001jcbb, pdf p. 4, eqs. 9 and 10]. The off-diagonal blocks of $H_{\mathcal H} P H_{\mathcal H}^\top$ are the
 correlations that nearest neighbour ignores. Joint compatibility branch and bound (JCBB) searches the tree of
 hypotheses for the one with the most jointly compatible pairings, and stops exploring a branch that cannot beat the
-best found so far [@neira2001jcbb, p. 5]. `slamkit` adds two rules common in implementations: a landmark is used at
+best found so far [@neira2001jcbb, pdf p. 5]. `slamkit` adds two rules common in implementations: a landmark is used at
 most once per hypothesis, and among hypotheses with equally many pairings the smaller $D_{\mathcal H}^2$ wins. It
 computes $D_{\mathcal H}^2$ directly rather than with Neira and Tardós's incremental update (p. 5, eq. 12): with ten
 measurements or fewer at a pose, the direct form is cheap. The test suite checks the search against an exhaustive
@@ -643,7 +644,7 @@ old sites, $k_{c2}$ (median pose {{< var ch06.a2_kc2 >}}), and closes the loop t
 {{< var ch06.a2_0p7_nn >}} of scans at 0.7 m. JCBB errs in
 {{< var ch06.a2_0p7_jc >}}, at every spacing at most a fifth of nearest neighbour's rate. That is Neira and Tardós's
 result, and it needs what their experiment had: several features of the old map in view at once
-[@neira2001jcbb, pp. 5 to 6]. A1br, which replaced A1b, repeats A2 on new seeds: at 0.7 m nearest neighbour errs in
+[@neira2001jcbb, pdf pp. 5 to 6]. A1br, which replaced A1b, repeats A2 on new seeds: at 0.7 m nearest neighbour errs in
 {{< var ch06.a1br_0p7_nn >}} of scans and JCBB in {{< var ch06.a1br_0p7_jc >}}.
 
 A1ar and A1cr, which replaced A1a and A1c, place the twins by the gate instead of by guesswork. The 99 % gate of an old
@@ -655,8 +656,9 @@ it, and the bound on swaps and merges per scan is {{< var ch06.a1r_bound >}}; ne
 
 ### One wrong association {#sec-assoc-failure}
 
-The failure I planned to show was the one in the folklore: one wrong pairing at the loop closure, and the whole map
-corrupted. The lab took the twin world at $d$ = 1.0 m and, at $k_c$, used the first measurement of an old landmark as a
+The failure I planned to show is one the literature states without a number: a misassignment makes the EKF diverge
+[@neira2001jcbb, pdf p. 1], or makes it "fail catastrophically" [@montemerlo2002fastslam, pdf p. 5]. I took that to
+mean one wrong pairing at the loop closure, and the whole map corrupted. The lab took the twin world at $d$ = 1.0 m and, at $k_c$, used the first measurement of an old landmark as a
 measurement of its twin, with every other association correct. In {{< var ch06.x_gate_pass >}} of the runs that
 wrong pairing passes the individual gate, so nearest neighbour could have made it. The prediction (X1) was that at least
 a quarter of the landmarks would end outside their 99 % ellipses. The median fraction is {{< var ch06.x_wrong_frac >}},
@@ -672,7 +674,12 @@ The damage comes when association stays in the loop, because a robot that has be
 pairs its next measurements from there. A post hoc check (X2) ran nearest neighbour and JCBB at every pose of the twin
 world at 0.7 m. Each makes about {{< var ch06.x2_nn_bad >}} (NN) and {{< var ch06.x2_jc_bad >}} (JCBB) wrong pairings
 per run, and both leave {{< var ch06.x2_nn_slots >}} and {{< var ch06.x2_jc_slots >}} landmarks in a map of 60
-(median): a mapped landmark that fails the gate after a bad update is added again as a new one. The final position
+(median). A measurement of a mapped landmark that fails the gate is added again as a new one, and most of these failures
+need no bad update: a 99 % gate refuses one correct measurement in a hundred by design, and the lab uses the same
+number to declare a landmark new. The same code in the world of single, well separated landmarks duplicates about one
+measurement in a hundred too, and with a 99.99 % gate nearly all duplicates disappear in both worlds, while the position
+error among the twins stays (`ledger.md`, 22 December 2026). The duplicates come from the gate; the position error comes
+from the wrong pairings. The final position
 error is {{< var ch06.x2_nn_pos >}} m and {{< var ch06.x2_jc_pos >}} m against {{< var ch06.x2_known_pos >}} m with
 known association. My criterion asked for a quarter of the map slots outside their 99 % ellipses; the median is
 {{< var ch06.x2_nn_frac >}}, because a duplicate sits near the landmark that created it, and X2 failed. The map is
@@ -685,7 +692,10 @@ association in {{< var ch06.x2r_up >}} runs and less often in {{< var ch06.x2r_d
 The batch estimator was given X1's corrupted data too. With one wrong measurement among about 1400 its map RMS error is
 {{< var ch06.x_bl2_rms >}} m, against {{< var ch06.x_bclean_rms >}} m clean and {{< var ch06.x_bcauchy_rms >}} m with
 the Cauchy kernel of chapter 05. The Handbook's grossly wrong least-squares maps come from 15 % outliers
-[@carlone2026handbook, pdf pp. 93 and 94]; one is not enough.
+[@carlone2026handbook, pdf pp. 93 and 94]; here one is not enough. The number that matters is not the share of
+outliers but what else constrains the same pose: this wrong range and bearing competes with several correct ones from
+the same pose and the poses beside it, while the one false loop closure of @sec-robust competed with a handful of true
+ones and bent the whole route.
 
 ![Left: wrong-scan rate against twin spacing for nearest neighbour and JCBB, at the first old site ($k_c$, open
 markers) and with two old sites in view ($k_{c2}$, filled), with 95 % intervals. Middle: one wrong pairing at the
@@ -713,14 +723,19 @@ Jacobian (checked against central differences) and the retraction, which wraps t
         return np.vstack([rp, (self.Lq @ e.T).T, np.c_[ro, np.zeros(len(ro))]])
 ```
 
-The two views store the same problem differently. The EKF has marginalised every past pose, and that makes its
-covariance dense: {{< var ch06.g_dense_cov >}} % of the normalised entries of its final $P$ exceed $10^{-2}$. The graph
-keeps the poses, and its normal matrix has non-zero entries in {{< var ch06.g_nnz_hess >}} % of
-{{< var ch06.g_n_var >}}$^2$ places, because each factor touches one or two variables. The Handbook makes the same
-contrast for visual SLAM: filtering marginalises past cameras and destroys sparsity, keyframe and factor-graph methods
-keep it [@carlone2026handbook, pdf p. 222, fig. 7.4]. The inverse of the EKF's covariance is
-nearly sparse ({{< var ch06.g_dense_info >}} % of entries above $10^{-2}$), which is the observation behind information
-filters. Chapter 13 builds on the graph view.
+The two views store the same problem differently. The EKF stores a covariance, and that is dense:
+{{< var ch06.g_dense_cov >}} % of the normalised entries of its final $P$ exceed $10^{-2}$. The graph stores the inverse
+of a covariance, the normal matrix, which has non-zero entries in {{< var ch06.g_nnz_hess >}} % of
+{{< var ch06.g_n_var >}}$^2$ places, because each factor touches one or two variables. The density of $P$ does not come from
+marginalising the past: invert the graph's normal matrix, with every pose still in it, and the covariance is as dense as
+the EKF's (`ledger.md`, 22 December 2026), because every pose and landmark shares error with every other. What
+marginalising a past pose does is fill the inverse, by linking all the landmarks that were seen from it. A filter's
+covariance and its information matrix both become dense, and the smoother's information matrix stays sparse
+[@carlone2026handbook, pdf p. 35]. The Handbook makes the same
+contrast for visual SLAM: filtering marginalises past cameras, which destroys the sparsity of the graph, keyframe and factor-graph methods
+keep it [@carlone2026handbook, pdf p. 222, fig. 7.4]. On this map the filling is weak: only
+{{< var ch06.g_dense_info >}} % of the entries of the EKF's inverse covariance exceed $10^{-2}$, since landmarks far
+apart were never seen from one pose. A filter that stores the inverse and drops its small entries lives off that. Chapter 13 builds on the graph view.
 
 ![Left: non-zero pattern of the batch normal matrix, poses first and landmarks last. Middle: the EKF's final
 covariance, normalised to correlations, on a log scale. Right: its inverse, normalised the same way.](figures/slam2d-graph.png){#fig-slam2d-graph}
@@ -770,7 +785,8 @@ with two and JCBB's rate fell to a fifth of nearest neighbour's or less.
 A corruption you injected leaves no trace in the metric (X1, X2). Run the corrupted and clean versions side by side and
 difference them pose by pose: the wrong update moved the robot by about twice its σ, and a quarter lap of correct
 measurements pulled the map back. When association stays in the loop the damage is real but takes a form the metric
-does not count: {{< var ch06.x2_nn_slots >}} map slots for 60 landmarks. Check that a metric can see the failure by
+does not count: {{< var ch06.x2_nn_slots >}} map slots for 60 landmarks, most of them from the gate's own false
+rejections (@sec-assoc-failure). Check that a metric can see the failure by
 computing it on a hand-made failure before trusting a zero.
 
 The owner retired these checks on 2026-12-20 for the reasons above, and each replacement fixes the one thing that made
@@ -854,7 +870,7 @@ is far too large, look for an unwrapped bearing in the innovation.
 4. Write the Joseph form so that it uses the five non-zero columns of $H$ and costs $O(n^2)$. Predict the slope before
    timing it, and check that it agrees with `ekf_update` to $10^{-12}$
 5. Implement First Estimates Jacobian EKF: take each landmark's Jacobian at its first estimate and the robot's at its
-   prediction [@huang2008analysis, pp. 1 and 5]. Predict its NEES at pose {{< var ch06.kc_main >}} + 2 at 1.6° per step, then
+   prediction [@huang2008analysis, pdf pp. 1 and 5]. Predict its NEES at pose {{< var ch06.kc_main >}} + 2 at 1.6° per step, then
    measure it against the EKF and the ideal EKF
 6. Solve X2's nearest-neighbour associations in batch with the Cauchy kernel of chapter 05. Does a robust kernel help
    when the error is a duplicate landmark rather than a wrong pairing?
@@ -864,10 +880,10 @@ is far too large, look for an unwrapped bearing in the innovation.
 The assumption that breaks first is that a landmark carries no identity beyond its position. Every association in this
 chapter rests on geometry alone, and with twins 0.7 m apart nearest neighbour in the loop left
 {{< var ch06.x2_nn_slots >}} map slots for 60 landmarks. Real landmarks also look different from different viewpoints
-[@durrantwhyte2006slam, p. 5]. @sec-features gives each point a descriptor that can separate twins that geometry
+[@durrantwhyte2006slam, pdf p. 5]. @sec-features gives each point a descriptor that can separate twins that geometry
 cannot, and @sec-robust-backends tests loop closures for consistency with each other when descriptors fail too. The
 closest source read for this chapter is Durrant-Whyte and Bailey's tutorial, which names convergence, computational
 cost, data association and non-linearity as the four key issues of EKF-SLAM in a paragraph each, and calls the filter
-especially fragile to incorrect association [@durrantwhyte2006slam, p. 5]. This chapter measures three of them, the cost, the association
+especially fragile to incorrect association [@durrantwhyte2006slam, pdf p. 5]. This chapter measures three of them, the cost, the association
 errors and the inconsistency that non-linearity causes, on one simulated world against a detection floor computed
 before the runs, and finds the fragility to one wrong association only when association stays in the loop.

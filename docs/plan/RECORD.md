@@ -64,3 +64,10 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 36: the page needs an examiner's rewrite and a new draw before it can be used as an exam; no build task
 - Front page: "checks written before the code first ran" and "two public datasets" are not true
 - The sources of `learnedvo2026` and of the go2 projects cited in chapters 31, 32 and 34 are not on this machine
+- `eval.associate` promises the nearest match but keeps the first of several estimates that share a reference time.
+  Matters only when estimates are denser than the reference. To do: keep the closest, then compare every chapter's ATE
+- `opt.solve` sets `converged=True` whenever the step is small, also when damping alone made it small (seen with a
+  wrong-signed Jacobian). To do in phase 2: separate the stop reason from convergence, judged on the gradient
+- Chapter 02: the interactive figure's RPE text is wrong for Sim(3) alignment
+- Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
+- Chapter 06: X2r's control has no gate, so its attribution is confounded; every filter gets the true noise

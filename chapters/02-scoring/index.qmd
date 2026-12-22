@@ -42,7 +42,10 @@ because we made them.
 An estimate and its ground truth rarely share timestamps. Sturm et al. assume equal sampling for their definitions
 and note that in practice "an additional data association and interpolation step is required"
 [@sturm2012benchmark, pdf p. 6]. `slamkit.eval.associate` uses the simplest rule: pair each estimate with the
-nearest ground-truth time, accept the pair if the gap is below `max_dt`, and use each ground-truth sample once.
+nearest ground-truth time, accept the pair if the gap is below `max_dt`, and use each ground-truth sample once. When
+two estimates claim the same ground-truth sample it keeps the earlier one, which is not always the closer one; the TUM
+tools sort all candidate pairs by gap and take the smallest first. The two rules differ only when the estimate is sampled
+faster than the reference.
 
 ```{.python filename="slamkit/eval.py"}
 def associate(t_ref, t_est, max_dt, offset=0.0):
@@ -91,8 +94,16 @@ has one minimum and no plateau.
 
 An estimator's world frame is its own: visual odometry usually starts at the origin, and the ground truth is in
 whatever frame the dataset defined. Before positions can be compared, the estimate has to be moved into the ground
-truth's frame. Sturm et al. do this with Horn's closed-form method [@sturm2012benchmark, pdf p. 7]; this course uses
-Umeyama's, which also estimates a scale and never returns a reflection [@umeyama1991].
+truth's frame. Sturm et al. do this with Horn's closed-form method [@sturm2012benchmark, pdf p. 7]. Horn published two.
+The one built on unit quaternions always returns a rotation [@horn1987closed, pdf p. 6]; the one built on orthonormal
+matrices, and Arun's, can return a reflection when the data are badly corrupted, which is the case Umeyama set out to
+fix [@umeyama1991, pdf p. 1]. This course uses Umeyama's.
+
+The two also disagree about scale. Umeyama puts all the error on the ground-truth side. Horn prefers a symmetric error,
+whose best scale is the ratio of the two RMS distances from the centroid and does not depend on the rotation
+[@horn1987closed, pdf p. 4]. Umeyama's scale is that ratio times the correlation between the aligned point sets, so it
+is the smaller of the two whenever the fit is imperfect. For scoring, Umeyama's choice is the right one, because the ATE
+is itself an error in ground-truth metres and this scale minimises it.
 
 Given paired positions $x_i$ (estimate) and $y_i$ (ground truth), Umeyama finds the rotation $R$, translation $t$ and
 scale $c$ minimising $\frac1n \sum_i \|y_i - (cRx_i + t)\|^2$. With means $\mu_x, \mu_y$, the variance $\sigma_x^2$
@@ -104,9 +115,12 @@ R = USV^\top, \qquad c = \frac{\operatorname{tr}(DS)}{\sigma_x^2}, \qquad t = \m
 $$ {#eq-umeyama}
 
 where $S = \operatorname{diag}(1, 1, -1)$ if $\det U \det V = -1$ and the identity otherwise
-[@umeyama1991, eqs. 40–43]. The matrix $S$ is what keeps $R$ a rotation. Umeyama's own example has three 2D points
+[@umeyama1991, pdf p. 3]. The matrix $S$ is what keeps $R$ a rotation. The solution is unique only when
+$\Sigma_{xy}$ has rank 2 or more [@umeyama1991, pdf p. 3]. On a straight road the positions lie on a line, the rank is 1, and
+the roll about that line is arbitrary: the ATE is still right, but the orientations of the aligned trajectory are not,
+and `umeyama` does not warn. Umeyama's own example has three 2D points
 for which the best orthogonal fit is a reflection with zero error; the constrained answer is a rotation with
-$R_{11} = 0.832$, $c = 0.721$ and error 0.533 [@umeyama1991, pdf p. 4]. `tests/test_eval.py` reproduces those printed
+$R_{11} = 0.832$, $c = 0.721$ and mean squared error 0.533 [@umeyama1991, pdf p. 4]. `tests/test_eval.py` reproduces those printed
 numbers to three decimals, which is a check against the paper, not against our own code.
 
 ### Umeyama on four points, by hand {#sec-umeyama-by-hand}
@@ -193,7 +207,9 @@ The code reproduces every number of the hand calculation.
 
 Which alignment to use depends on what the sensor can observe. For a camera with an IMU, the Handbook shows that
 global position and yaw are unobservable while roll and pitch are fixed by gravity [@carlone2026handbook, pdf p. 341];
-the other two rows follow from the same reasoning:
+Zhang and
+Scaramuzza derive all three rows from the transformations that leave the measurements unchanged, and give the yaw-only fit
+in closed form [@zhang2018tutorial, pdf pp. 3–5]:
 
 | Setup | Unobservable from the data | Alignment |
 |---|---|---|
@@ -221,8 +237,9 @@ $$
 E_i = \left(Q_i^{-1} Q_{i+\Delta}\right)^{-1} \left(P_i^{-1} P_{i+\Delta}\right)
 $$ {#eq-rpe}
 
-[@sturm2012benchmark, eq. 1]. RPE needs no alignment, because a change of world frame cancels in $P_i^{-1}P_{i+\Delta}$.
-ATE measures global consistency; RPE measures drift over $\Delta$. In `slamkit` both are a few lines:
+[@sturm2012benchmark, pdf p. 6]. RPE needs no rigid alignment, because a change of world frame cancels in
+$P_i^{-1}P_{i+\Delta}$. A change of scale does not cancel: a monocular estimate must be scaled before its RPE means
+anything. ATE measures global consistency; RPE measures drift over $\Delta$. In `slamkit` both are a few lines:
 
 ```{.python filename="slamkit/eval.py"}
 def ate(T_ref, T_est):
@@ -257,7 +274,8 @@ ATE compares positions. Without alignment the errors are 0, 0, 0.100, 0.300 and 
 $\sqrt{(0.100^2 + 0.300^2 + 0.598^2)/5} = 0.302$ m. The one-step RPE says the estimate's translation is perfect; the
 ATE says it is 0.3 m off and getting worse. Both are right. RPE scores each step, and the steps are right; ATE scores
 the sum of the steps, which inherits every earlier turn. A small, constant error per step is invisible at a short gap
-and dominant in the ATE, and a single bad pose (below) is the reverse.
+and dominant in the ATE, and a single bad pose (below) is the reverse. It also matters when an error happens: the same
+turn made early costs more ATE than made late, because more of the path comes after it [@zhang2018tutorial, pdf p. 5].
 
 ```python
 Q, P = [np.eye(4)], [np.eye(4)]
@@ -287,7 +305,7 @@ ATE se3: per pose [0.1004 0.0498 0.0998 0.0498 0.1004], RMSE 0.0838
 
 The code reproduces the hand values. Its last line adds one the hand calculation skipped: SE(3) alignment cuts the
 ATE to less than a third, by tilting the estimate so that its error is shared out between the start and the end. An
-aligned ATE is always the smallest error any rigid placement allows, never the error at a given time.
+aligned ATE is always the smallest RMSE any rigid placement allows, never the error at a given time.
 
 ### The same disagreement on KITTI
 
@@ -381,10 +399,12 @@ gaps only because fewer segments share the two bad ones. No single $\Delta$ rank
 
 ## The KITTI segment metric
 
-KITTI scores odometry on segments, not on the whole run. In the devkit's `evaluate_odometry.cpp`, for every tenth
+KITTI scores odometry on segments, not on the whole run, because an end-point error depends on when in the run a turn
+was misjudged [@geiger2012kitti, pdf p. 5]. In the devkit's `evaluate_odometry.cpp`, for every tenth
 frame and for each length $L$ from 100 to 800 m, the segment ends at the first frame whose ground-truth path length
 exceeds $L$; the error of the relative pose over the segment is divided by $L$, and the benchmark reports the mean
-translation error as a fraction of distance and the mean rotation error per metre [@kittidevkit].
+translation error as a fraction of distance and the mean rotation error per metre [@kittidevkit,
+`evaluate_odometry.cpp`].
 `slamkit.eval.kitti_segment_errors` re-implements it.
 
 To check it, the lab compiles a driver that calls the devkit's own `calcSequenceErrors` and runs both on the drifting
@@ -405,7 +425,11 @@ KITTI 00 that happens on a handful of segments after frame 1199, and in chapter 
 passes at {{< var ch02.s3_rel_t >}} in translation and {{< var ch02.s3_rel_r >}} in rotation: its drift is constant
 per frame, so moving a segment's end by one frame changes its error per metre very little, and its rotation error of
 {{< var ch02.s3_rerr_deg100m >}}° per 100 m is about twice chapter 10's {{< var ch10.st_rerr >}}, so the file's
-rounding weighs half as much. When the two disagree in the fourth digit, compare with the devkit's in-memory means,
+rounding weighs half as much. A third limit shows only on very good estimates. The devkit takes the segment's angle
+from the arccos of a single-precision trace, the formula this chapter removed from `slamkit`. Near a trace of 3 a
+`float` steps by $2.4 \times 10^{-7}$, so the smallest angle it can report above zero is
+$\arccos(1 - 1.2 \times 10^{-7}) = 4.9 \times 10^{-4}$ rad, 0.028°, and a segment whose true error is below about
+0.02° scores zero. When the two disagree in the fourth digit, compare with the devkit's in-memory means,
 then segment by segment, before suspecting either formula.
 
 ## A real frame and clock mistake {#sec-euroc-clock}
@@ -531,7 +555,8 @@ reference is a GPS/IMU solution that contains a constant-velocity stretch the ca
 (@sec-registration) and disagrees with itself by up to about a metre at one revisit (@sec-gt-revisit). An estimator
 better than the reference is scored partly against the reference's own error. The clock assumption is relaxed in @sec-continuous-time,
 which estimates an offset between two sensors from the data. Sturm et al. define ATE and RPE, the choice of $\Delta$ and the summary statistics
-[@sturm2012benchmark, pdf pp. 6–7]; this chapter checks its scorer against the KITTI devkit's own C++ and Umeyama's
+[@sturm2012benchmark, pdf pp. 6–7], and Zhang and Scaramuzza derive which alignment each sensor allows, assuming the
+two trajectories are already matched in time [@zhang2018tutorial, pdf p. 1]; this chapter checks its scorer against the KITTI devkit's own C++ and Umeyama's
 printed example, and uses it to find a clock offset inside a dataset's own files.
 
 ## Lab

@@ -34,7 +34,8 @@ about $z$ from it by hand before reading on; the worked example below assumes yo
 A Gauss-Newton step adds a correction to the current estimate. For a rotation matrix that addition leaves the group:
 $R + \Delta$ is not orthonormal, and the nine entries have six constraints the solver does not know about. Three
 numbers will not do either, at least not globally. Barfoot notes that no three-parameter representation describes
-orientation both globally and without singularities [@barfoot2026state, pdf p. 304]; @sec-frames met the Euler-angle
+orientation both globally and uniquely [@barfoot2026state, pdf p. 304], and that all of them have singularities
+[@barfoot2026state, pdf p. 262]; @sec-frames met the Euler-angle
 case at pitch $\pm 90^\circ$.
 
 The way out, taken by all three books cited in this chapter and by GTSAM, keeps the estimate as a matrix and lets the
@@ -187,8 +188,10 @@ $$ {#eq-exp-sim3}
 Gao and Zhang print a closed form for $W$ in terms of $\sigma$, $\theta$ and the unit axis; it has removable
 singularities at $\theta = 0$, at $\sigma = 0$ and at both. `exp_sim3` sums the series instead, which converges for
 any argument and has no case to get wrong, at the cost of a loop. A single camera cannot observe scale
-(@sec-scoring), so monocular SLAM estimates poses in Sim(3) and lets loop closures correct scale drift; the seventh
-coordinate is that scale.
+(@sec-scoring), so its scale drifts like its heading does. Tracking and bundle adjustment still use SE(3); Strasdat et
+al. turn the poses into similarities for the loop closure, because a 6-DoF pose graph cannot correct the scale
+[@strasdat2010scaledrift, pdf p. 6], and ORB-SLAM follows them [@murartal2015orbslam, pdf p. 4]. The seventh coordinate
+is that scale.
 
 ## Which side, which order, which J {#sec-conventions}
 
@@ -427,7 +430,8 @@ $$
 $$ {#eq-cov-prop}
 
 because $\operatorname{Exp}(\delta_k)\,\Delta T_k = \Delta T_k \operatorname{Exp}(\operatorname{Ad}_{\Delta T_k^{-1}}
-\delta_k)$ and the two small exponentials combine by addition when both are small.
+\delta_k)$ and the two small exponentials combine by addition when both are small. Barfoot derives the same rule for the
+left perturbation, and the fourth-order terms this one drops [@barfoot2026state, pdf p. 368].
 
 ```{.python filename="slamkit/lie.py"}
 def propagate_cov(dT, Q):
@@ -444,7 +448,9 @@ def propagate_cov(dT, Q):
 The same covariance can be written in Cartesian coordinates: to first order the position is $\bar t + \bar R \rho$,
 so its covariance is $\bar R\,\Sigma_{\rho\rho}\bar R^\top$. Both Gaussians have the same second moments. They differ
 in shape once mapped to the ground: the tangent one bends along the arc a heading error sweeps, the Cartesian one is
-an ellipse. Barfoot shows the bent, "banana"-like density on a simulated example [@barfoot2026state, pdf p. 370].
+an ellipse. That the "banana" of a planar robot is a Gaussian once written in exponential coordinates is the result of
+Long et al. [@long2012banana, pdf p. 1]; Barfoot shows it on a simulated straight drive [@barfoot2026state, pdf p.
+370].
 
 The lab measures it on real motion. It takes KITTI 00's {{< var ch03.frames >}} ground-truth poses, applies noise to
 each relative motion as in the [introduction](../00-slam-problem/index.qmd) ({{< var ch03.sig_t_cm >}} cm per axis, and a heading error about the
@@ -561,7 +567,9 @@ The tangent Gaussian is not exact either. At {{< var ch03.hi_level >}} mrad its 
 places, and at 20 mrad, frame {{< var ch03.p6_c_worst_frame >}}, it falls to {{< var ch03.w_cov_t_20 >}}. Two causes showed up
 in the tests, and which one dominates depends on the place. At the last frame the Monte Carlo variances are
 {{< var ch03.p5_ratio_min >}} to {{< var ch03.p5_ratio_max >}} times the first-order ones while a Gaussian with the
-samples' own moments holds {{< var ch03.p5_own_t >}}, so there the first-order covariance is a few percent small. The
+samples' own moments holds {{< var ch03.p5_own_t >}}, so there the first-order covariance is a few percent small. In
+Barfoot's straight drive the same thing is extreme: the first-order covariance has no spread at all along the road, and
+the fourth-order one does [@barfoot2026state, pdf p. 370]. The
 smoke run (1000 frames, 20 mrad) found the other: a combination of $\rho_x$, $\rho_z$ and $\theta_y$ in which the
 first-order effects of the heading errors cancel is far thinner to first order than in the samples (about a third
 as wide; `ledger.md` has the numbers), because their second-order effects do not cancel, and a Mahalanobis test is dominated by its thinnest direction. A

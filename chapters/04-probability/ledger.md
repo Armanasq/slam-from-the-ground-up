@@ -37,3 +37,14 @@
   and within 5 s a sample has NEES > 100 with sigma < 12 deg, on both sequences.
 - Result, full run: sigma after one update 3.1442 deg on both (hand 3.1442); max NEES in 5 s 1697 (V2_02) and 532
   (V2_03); 1001 qualifying samples each. PASS. Smoke (E cut to 30 s; F1r unchanged): 1694 and 531, PASS.
+
+## 2026-12-22 review: two statements corrected, one alternative cause excluded (no code or result changed)
+
+- The hand NEES example tested the sum of five consecutive NEES values of one run against chi-square with 10 degrees
+  of freedom. They are not independent. 4,000 runs of `linear_chain(5, seed)` with the correct filter: mean 10.12,
+  variance 63.9 (20 if independent), 76 % inside [3.247, 20.48], 95 % of the sums in [1.50, 31.5].
+- The V2_01 score's reference is not independent of the filter: `state_groundtruth_estimate0` is a batch solution over
+  Vicon and the same IMU. Stated in the text.
+- Alternative cause for the bad-start failure: the reset Jacobian taken as the identity. Test: the same filter with
+  P <- G P G^T, G = J_r(dtheta), 120 deg start, sigma_f = 0.5, gyro noise 0.03 rad/s. NEES at 3 s with and without:
+  V2_01 467 and 467, V2_02 803 and 770, V2_03 479 and 479; tilt error 21 to 27 deg in all six. Excluded.

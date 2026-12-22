@@ -162,3 +162,13 @@ t_r2b.py); their findings are copied here.
 - 2026-12-21, idle re-timing (load 1.8 at start, 3.7 at end, 32 cores): S2 passes, dense exponent 2.89, sparse 1.07,
   976x at n = 13620. With the same code, the smoke failure of 2026-12-20 (sparse exponent 1.63 at load in the hundreds)
   did not recur on an idle machine, which supports load as its cause. No other outcome changed.
+
+## 2026-12-22 chapter review: two sentences corrected
+
+1. Gao's eq. 5.34. The chapter said the ratio is "negative for a good step". Numerator and denominator are both changes,
+   not decreases, so a good step gives a positive ratio. The real difference from @eq-gain is the denominator: g^T d
+   leaves out the quadratic term, and for a full Gauss-Newton step on a quadratic cost
+   (g^T d + d^T H d / 2) / g^T d = 1/2.
+2. GTSAM 4.2's between factor. The chapter said the library omits the inverse right Jacobian. The header at tag 4.2
+   (lines 112 to 119) has it behind GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR, off by default; chapter 13 already said so. The
+   measured results stand: they are about the default build that `pip install` gives.

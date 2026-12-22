@@ -149,3 +149,31 @@ E1a, E1c, E2, C1a to C1c, Q1b, Q1c, F1a, F1b and the post hoc E1e, G1b, E1f and 
 minimum is a run whose dead reckoning ends 18 deg off (pose NEES 2707, the other runs 2.52), while another run with
 74 deg of dead-reckoning heading error converges, so the heading error alone does not predict it. X2: 19 (NN) and 18
 (JCBB) wrong pairings per run, 76 map slots for 60 landmarks with either. exercise.py --reference: all agree.
+
+## 2026-12-22 chapter review: two statements corrected
+
+1. "The EKF has marginalised every past pose, and that makes its covariance dense." Wrong cause. Test: one run of the
+   30-landmark world at 0.4 deg per step (noise seed 1). Share of normalised entries above 1e-2: EKF covariance 99.2 %;
+   inverse of the batch normal matrix with all 236 poses kept 98.5 %; the batch normal matrix itself 2.4 % non-zero.
+   Marginalising the poses fills the information matrix: after it, 96 % of the entries exceed 1e-12, 58 % exceed 1e-6 and
+   21 % exceed 1e-2. The text now separates the two.
+2. "One [outlier] is not enough" was stated for least-squares maps in general and contradicts chapter 05, where one false
+   loop closure bends the route. It holds here because correct measurements from the same poses outvote the wrong one.
+
+## 2026-12-22 chapter review: the duplicates of X2 come from the gate, open
+
+The chapter said a duplicate appears when "a mapped landmark fails the gate after a bad update". Test: nearest neighbour
+at every pose, 0.4 deg per step, 20 runs (noise seeds 500 to 519, world seed 0), medians. The gate is also the
+new-landmark rule.
+
+| world | gate | duplicates per run | measurements | final position error (known association) |
+|---|---|---|---|---|
+| 30 single landmarks, 3 m apart | 99 % | 6 | 708 | 0.152 m (0.130) |
+| same | 99.99 % | 0 | 708 | 0.122 m (0.130) |
+| 30 pairs, twins 0.7 m apart | 99 % | 21 | 1418 | 0.254 m (0.130) |
+| same | 99.99 % | 2 | 1418 | 0.261 m (0.130) |
+
+With no ambiguity at all, 1 % of the measurements still become new landmarks, which is the gate's own false-rejection
+rate. X2r's control has known association and no gate, so it could not see this. The text is corrected; X2r's verdict
+(duplicates exist, the map is worse) stands, its attribution does not. Open: rerun X2r with a control that keeps the gate
+and removes the ambiguity, or with a separate, looser threshold for new landmarks.

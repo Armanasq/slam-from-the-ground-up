@@ -112,3 +112,10 @@ Status: open
   tangent coverage 0.9390 < 0.9397, a margin of 0.0007, i.e. 0.2 SE; (b) 10 mrad, all frames, own coverage 0.9460
   (0.95 +- 0.0103) and largest variance ratio 1.082 > 1.067. PASS. Claim (a) passed by less than a quarter of a standard
   error, so another seed could fail it; the text should not lean on it.
+
+## 2026-12-22 review: two statements corrected (no code or result changed)
+
+- "Monocular SLAM estimates poses in Sim(3)": tracking and bundle adjustment estimate SE(3); similarities enter at the
+  loop closure (Strasdat et al. 2010, pdf p. 6; ORB-SLAM, pdf p. 4).
+- The sentence credited to Barfoot, pdf p. 304, said "without singularities"; that page says "both globally and
+  uniquely". The singularity statement is on pdf p. 262, now cited beside it.

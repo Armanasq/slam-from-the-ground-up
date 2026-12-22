@@ -1,0 +1,20 @@
+carlone2026handbook	HANDBOOK	207	The most common SLAM evaluation metric is the trajectory accuracy	most common way to evaluate a SLAM system
+carlone2026handbook	HANDBOOK	207	Each sensor operates at its own sampling rate	every sensor samples at its own rate
+carlone2026handbook	HANDBOOK	341	the global position and yaw of the system are not observable	camera with IMU: position and yaw unobservable, roll and pitch fixed
+sturm2012benchmark	STURM-2012	6	additional data association and interpolation step is required	quoted sentence on pairing
+sturm2012benchmark	STURM-2012	6	measures the local accuracy of the trajectory over a fixed time interval	RPE definition, eq. 1
+sturm2012benchmark	STURM-2012	7	which finds the rigid-body transformation S corresponding to the least-squares solution	alignment with the method of Horn; ATE F_i = Q_i^-1 S P_i
+sturm2012benchmark	STURM-2012	7	errors show up as translational errors when the camera is moved	rotation errors show up as translation errors
+sturm2012benchmark	STURM-2012	7	penalizes rotational errors in the beginning of a trajectory more than towards the end	quoted sentence on Delta = n
+geiger2012kitti	GEIGER-2012	2	PointGrey Flea2 video cameras (10 Hz	camera rate 10 Hz
+geiger2012kitti	GEIGER-2012	5	as this measure depends strongly on the point in time where the error has been made	why KITTI scores segments
+umeyama1991	UMEYAMA-1991	3	SCAN	eqs. 40 to 43, choice of S; unique when rank >= m-1
+umeyama1991	UMEYAMA-1991	4	SCAN	eqs. 63 and 64: Arun and Horn give a reflection; R11 0.832, c 0.721, error 0.533
+horn1987closed	HORN-1987	4	it is more reasonable to use a symmetrical expression for the error term	symmetric scale, independent of the rotation
+horn1987closed	HORN-1987	4	allows one to determine the scale without the need to know the rotation	symmetric scale, independent of the rotation
+horn1987closed	HORN-1987	6	dealing with a rotation, not a reflection	the quaternion method always returns a rotation
+zhang2018tutorial	ZHANG-SCARAMUZZA-2018	3	the predicted measurements remain unchanged only when s = 1	transformations that leave the measurements unchanged
+zhang2018tutorial	ZHANG-SCARAMUZZA-2018	5	Transformations in trajectory alignment for different visual and inertial configurations	Table I: Sim(3), rigid, yaw-only
+zhang2018tutorial	ZHANG-SCARAMUZZA-2018	5	ATE is sensitive to the time when the error occurs	an early turn costs more ATE than a late one
+zhang2018tutorial	ZHANG-SCARAMUZZA-2018	1	the temporal correspondence of the estimate and the groundtruth has already been established	they assume trajectories matched in time
+umeyama1991	UMEYAMA-1991	1	SCAN	abstract: Arun et al. and Horn et al. fail and give a reflection when the data is severely corrupted

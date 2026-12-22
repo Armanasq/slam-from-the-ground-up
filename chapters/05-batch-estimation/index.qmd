@@ -9,8 +9,8 @@ description: "Gauss-Newton and Levenberg-Marquardt on manifolds, robust kernels,
 ## Open check in this chapter
 
 Status of this chapter's lab: {{< var ch05.status >}}. The course owner ruled on the failed checks on 20 December 2026.
-G1, G2 and R2 are findings about GTSAM rather than this chapter's solver: GTSAM 4.2 linearises a between factor without
-the inverse right Jacobian, so it stops at a different point (@sec-gtsam). D1, which tested a claim the source never
+G1, G2 and R2 are findings about GTSAM rather than this chapter's solver: GTSAM 4.2, as built by default, linearises a
+between factor without the inverse right Jacobian, so it stops at a different point (@sec-gtsam). D1, which tested a claim the source never
 made (@sec-damping), and G1b, whose bound sat below slamkit's own stopping accuracy, were retired and replaced by D1r
 and G1br. R1 stays open: a redescending kernel started too far from the answer lands in a wrong minimum
 (@sec-robust).
@@ -90,7 +90,8 @@ H\,\delta = -g, \qquad x \leftarrow x \oplus \delta.
 $$ {#eq-gn-step}
 
 $H$ is not the Hessian of $F$: it drops the term $\sum_i r_i \nabla^2 r_i$. Near a solution with small residuals that
-term is small, and Gauss-Newton converges almost quadratically; far from it the dropped term can dominate, and a full
+term is small, and Gauss-Newton converges almost quadratically; with residuals left at the minimum its final convergence
+is only linear in general [@madsen2004methods, pdf p. 13]. Far from the solution the dropped term can dominate, and a full
 step can raise the cost [@carlone2026handbook, pdf p. 50; @gao2021slam, pdf p. 124].
 
 ### One step by hand {#sec-batch-hand-gn}
@@ -221,8 +222,11 @@ The update of $\mu$ after each trial is a heuristic, and the sources give differ
 
 The Handbook's $L(\delta)$ in eq. 1.39 is the gradient of the
 linearised cost, a vector, where the ratio needs the value of the model; I read it as a misprint and use @eq-gain.
-Gao's ratio is written with the residual vector $f$ where the cost belongs, and with the decrease in the order that
-makes $\varrho$ negative for a good step. The course follows Madsen et al., whose definition is explicit and whose
+Gao's ratio is written with $f$, which is the residual vector in eq. 5.35, where the cost belongs. Read $f$ as the cost
+$F$ and it is still not @eq-gain: its denominator $g^\top\delta$ is the linear part of the predicted change and leaves
+out $\tfrac12\delta^\top H\delta$. For a full Gauss-Newton step $H\delta = -g$, so the quadratic part is
+$-\tfrac12 g^\top\delta$: on an exactly quadratic cost, where the step is perfect, Gao's ratio is ½, and a radius that
+grows only above ¾ never grows. The course follows Madsen et al., whose definition is explicit and whose
 denominator @eq-gain can be computed from quantities the solver already has.
 
 Nielsen's rule, the default in `slamkit.opt`, replaces Marquardt's jumps at 0.25 and 0.75 by a smooth curve, and
@@ -461,7 +465,8 @@ diagonal; each loop closure adds one more pair far from it. With $N$ keyframes a
 has exactly $N + 2(N-1) + 2L = 3N - 2 + 2L$ non-zero blocks, {{< var ch05.s1_blocks >}} out of
 {{< var ch05.s1_dense_blocks >}}, which the lab counts (S1). A dense Cholesky factorisation costs $n^3/3$ flops for
 $n$ unknowns [@carlone2026handbook, pdf p. 47]; a sparse one costs what its fill-in costs, and the ordering decides the
-fill. In pose order, each loop closure fills the factor between its two ends; a minimum-degree ordering reduces the
+fill. In pose order, each loop closure fills the factor between its two ends; a minimum-degree ordering (it eliminates the least connected variables first, since
+the best ordering is NP-hard to find [@dellaert2017factor, pdf p. 57]) reduces the
 factor's non-zeros from {{< var ch05.s_nnz_nat >}} to {{< var ch05.s_nnz_mmd >}}, and a dense factor would hold
 {{< var ch05.s_nnz_dense >}}.
 
@@ -477,7 +482,7 @@ environment.
 
 Every factor in the graph is relative: $Z^{-1}T_i^{-1}T_j$ does not change if every pose is multiplied on the left by
 the same rigid transform $G$, since $(GT_i)^{-1}GT_j = T_i^{-1}T_j$. The cost is flat along those six directions, so
-$H$ has a six-dimensional null space. The lab finds exactly six eigenvalues below $10^{-10}\lambda_{\max}$ with nothing
+$H$ has a six-dimensional null space, at any estimate and not only at the minimum [@triggs2000bundle, pdf p. 41]. The lab finds exactly six eigenvalues below $10^{-10}\lambda_{\max}$ with nothing
 fixed, and a gap of {{< var ch05.k1_gap >}} to the seventh (K1). Holding keyframe 0 removes its six columns and
 the null space with them.
 
@@ -490,7 +495,8 @@ Fixing a pose is a choice of coordinates, and it changes every absolute covarian
 keyframe 1 is {{< var ch05.k3_sa0_m >}} m when keyframe 0 is fixed beside it and {{< var ch05.k3_sa1_m >}} m when the
 last keyframe is fixed instead. The covariance of the relative pose between keyframes 1 and $N-2$ is the same in both
 gauges to {{< var ch05.k3_diff >}} (K3). Only gauge-invariant quantities, relative poses and distances, have an
-uncertainty that means anything without saying which pose was held.
+uncertainty that means anything without saying which pose was held; Triggs et al. put it that there are no absolute
+uncertainties, as there are no absolute reference frames [@triggs2000bundle, pdf p. 43].
 
 ![Left: the 20 smallest eigenvalues of $H$ with nothing fixed and with keyframe 0 fixed. Right: the position standard
 deviation of every keyframe in two gauges; each curve is smallest at the pose that was fixed.](figures/gauge.png){#fig-batch-gauge}
@@ -505,7 +511,8 @@ $$
 \hat P = \left(J^\top J\right)^{-1}\Big|_{\hat x}.
 $$ {#eq-cov-hinv}
 
-For a nonlinear problem it is a first-order approximation, good when the residuals are close to linear over the spread
+For a nonlinear problem it is the Laplace approximation, a Gaussian at the estimate with the curvature of the cost there
+[@barfoot2026state, pdf p. 167]; with $J^\top J$ for the curvature it is good when the residuals are close to linear over the spread
 of the estimate. `opt.marginal_cov` solves $H X = E$ only for the columns of the blocks asked for, which is how a back
 end gets a marginal without forming $H^{-1}$.
 
@@ -551,7 +558,9 @@ slamkit's inverse Hessian by {{< var ch05.g2_max >}} (G2) where I expected $10^{
 
 Linearising one GTSAM `BetweenFactorPose3` with a large residual found the cause. Its Jacobians are $-\operatorname{Ad}$
 and $I$, to machine precision: @eq-between without the factor $J_r^{-1}(e)$. Near the solution $e$ is small and the
-approximation is close, but not exact. Two post hoc checks test this explanation:
+approximation is close, but not exact. This is a choice made when the library is compiled: the header has the exact
+Jacobian behind the flag `GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR`, which is off by default [@gtsam42between,
+BetweenFactor.h lines 112 to 119]. Two post hoc checks test this explanation:
 
 - GTSAM's Marginals equal the inverse of slamkit's Hessian built with GTSAM's Jacobian (`exact=False`) to
   {{< var ch05.g2b_max >}} (G2b)
@@ -562,7 +571,7 @@ approximation is close, but not exact. Two post hoc checks test this explanation
   `ledger.md` has the test
 
 The course owner ruled G1 and G2 findings on 20 December 2026: they are facts about GTSAM 4.2's `BetweenFactor`
-(its Jacobian, `BetweenFactor.h` lines 112 to 119, omits the inverse right Jacobian), and G2b reproduces GTSAM from
+(its default Jacobian omits the inverse right Jacobian), and G2b reproduces GTSAM from
 slamkit with that approximation switched on. G1b was retired because its $10^{-6}$ m sat below what an LM run on this
 cost can resolve. Its replacement G1br, on the graph redrawn with noise seed 1, compares gradients and costs instead:
 the exact gradient is {{< var ch05.g1br_grad_gtsam >}} at GTSAM's answer and {{< var ch05.g1br_grad_after >}} after
@@ -576,7 +585,8 @@ compare its Jacobian with yours, which is the test that found this.
 ## Robust kernels {#sec-robust}
 
 One wrong loop closure is enough to bend a whole trajectory, because a quadratic cost gives a residual an influence
-proportional to its size. A robust kernel replaces $\tfrac12 u^2$ by a function $\rho(u)$ of the block's Mahalanobis
+proportional to its size; with 15 % random outliers added, the Handbook's least-squares maps are unrecognisable
+[@carlone2026handbook, pdf p. 94]. A robust kernel replaces $\tfrac12 u^2$ by a function $\rho(u)$ of the block's Mahalanobis
 norm that grows more slowly [@barfoot2026state, pdf p. 209, eqs. 5.64 to 5.66]. Its gradient is
 $\sum_i \rho'(u_i)\,\partial u_i/\partial x$, and since $\partial u_i/\partial x = r_i^\top J_i / u_i$, it equals the
 gradient of a weighted least-squares cost with weights
@@ -601,7 +611,8 @@ The weights match GTSAM's `mEstimator` classes to machine precision (`tests/test
 $\rho$ and then lists Cauchy, which grows like $\ln u$ without bound [@barfoot2026state, pdf p. 209]; only
 Geman-McClure of the three is bounded.
 
-What one outlier does to the answer follows from the influence $\psi(u) = \rho'(u) = u\,w(u)$, the pull it exerts. For
+What one outlier does to the answer follows from the influence function $\psi(u) = \rho'(u) = u\,w(u)$
+[@carlone2026handbook, pdf p. 102], the pull it exerts. For
 $u \gg k, c$: Huber's $\psi = k$ is constant, Cauchy's $\psi \approx c^2/u$ falls as $u^{-1}$, and Geman-McClure's
 $\psi \approx c^4/u^3$ as $u^{-3}$. If the rest of the graph responds linearly, the largest shift a false loop
 closure causes should follow the same power of its offset $m$: slope 0, $-1$ and $-3$ on a log-log plot, against
@@ -638,7 +649,8 @@ reckoning the true loop closures are themselves far off, the worst at $u$ = {{< 
 one at {{< var ch05.r1_u_false >}}), and Geman-McClure's weight there is {{< var ch05.r1_w_gm_true >}}. It discards the
 true closures along with the false one and settles in a wrong minimum. Started from the clean least-squares solution,
 the same kernel reaches an ATE of {{< var ch05.r1_ate_gm_from_clean_m >}} m. A redescending kernel
-needs a start inside its basin; Barfoot points to graduated non-convexity, which starts with a nearly quadratic kernel
+needs a start inside its basin. The Handbook reports the same failure for Geman-McClure with as few as 10 % outliers
+[@carlone2026handbook, pdf p. 109]; Barfoot points to graduated non-convexity, which starts with a nearly quadratic kernel
 and sharpens it [@barfoot2026state, pdf p. 211].
 
 GTSAM's robust noise models on the same problem (R2) end {{< var ch05.r2_huber_m >}} m (Huber),
@@ -804,5 +816,5 @@ fixed kernel with graduated non-convexity and consistency tests, and @sec-graph-
 whole graph on every new measurement. The closest source is Madsen et al., who derive the gain ratio and state that
 Nielsen's damping update in general outperforms Marquardt's [@madsen2004methods, pdf p. 8]; this chapter runs that
 solver on SE(3) with the exact Jacobian, measures the case where the coarser $\times 10$ rule converges in fewer
-iterations, and shows a widely used library stopping short because its between factor drops $J_r^{-1}$.
+iterations, and shows a widely used library stopping short because its between factor, as built by default, drops $J_r^{-1}$.
 

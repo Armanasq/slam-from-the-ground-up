@@ -50,7 +50,8 @@ $$ {#eq-joint}
 For any joint Gaussian, the Schur complement splits $p(x, z)$ into $p(x \mid z)\,p(z)$, and the conditional is
 $\mathcal N\big(\mu_x + \Sigma_{xz}\Sigma_{zz}^{-1}(z - \mu_z),\ \Sigma_{xx} - \Sigma_{xz}\Sigma_{zz}^{-1}\Sigma_{zx}\big)$
 [@barfoot2026state, pdf p. 39, eq. 2.52b]. Substituting the blocks of @eq-joint and naming
-$S = H\check P H^\top + R$ gives the update, with nothing approximated:
+$S = H\check P H^\top + R$ gives the update of the Kalman filter [@barfoot2026state, pdf p. 23, who cites Kalman's 1960
+paper], with nothing approximated:
 
 $$
 K = \check P H^\top S^{-1},
@@ -173,7 +174,7 @@ $$
 \hat Y = \check Y + H^\top R^{-1} H, \qquad \hat\eta = \check\eta + H^\top R^{-1} z.
 $$ {#eq-info-update}
 
-Each measurement adds its own term and touches only the states it involves. Prediction is where the form pays: it
+Each measurement adds its own term and touches only the states it involves. The cost moves to the prediction, which
 needs $\check P = F Y^{-1} F^\top + Q$ and then its inverse. `info_predict` in `slamkit` does exactly those two
 inversions, and on the same 100-step chain the information filter agrees with the covariance filter to
 {{< var ch04.l2_d >}}.
@@ -265,7 +266,8 @@ about a quarter of its actual error.
 
 ## The unscented filter in one section
 
-The unscented Kalman filter avoids the Jacobian. It places $2n + 1$ sigma points at the mean and at
+The unscented Kalman filter, built on the transformation of Julier and Uhlmann [@barfoot2026state, pdf p. 144], avoids
+the Jacobian. It places $2n + 1$ sigma points at the mean and at
 $\mu \pm \sqrt{n + \kappa}\,L_i$, where $L$ is a Cholesky factor of $P$ and $L_i$ its columns, with weights
 $\kappa/(n+\kappa)$ and $1/(2(n+\kappa))$, passes each point through the nonlinear function, and takes the mean and
 covariance of the results. For a scalar Gaussian, $\kappa = 2$ makes the sigma points' fourth moment equal the
@@ -302,7 +304,7 @@ $$
 N_{\text{eff}} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
 $$ {#eq-ess}
 
-is $N$ for equal weights and 1 when one particle carries everything; the lab resamples when it falls below $N/2$. `slamkit` resamples with Madow's systematic method as Barfoot describes it: one uniform draw and $M$
+is $N$ for equal weights and 1 when one particle carries everything; the lab resamples when it falls below $N/2$, the rule Grisetti et al. use for their particles [@grisetti2007improved, pdf p. 5]. `slamkit` resamples with Madow's systematic method as Barfoot describes it: one uniform draw and $M$
 equally spaced pointers into the cumulative weights, which guarantees a copy to every particle of weight above
 $1/M$ [@barfoot2026state, pdf p. 152]. The same construction gives a particle of weight $w$ either
 $\lfloor Mw \rfloor$ or $\lceil Mw \rceil$ copies, and the test suite checks that property on random weights.
@@ -435,7 +437,9 @@ signals (each sample minus its 0.1 s moving mean) has a spread of {{< var ch04.s
 {{< var ch04.vib_B >}} m/s². The accelerometer has a second error, the vehicle's own acceleration, which the
 measurement model treats as noise. It is not white: the 0.1 s mean of $|f|$ varies by {{< var ch04.sdyn_B >}} m/s²
 with a correlation time $\tau$ of {{< var ch04.tau_B >}} s. A correlated error of size $s$ over $\tau$ carries about
-as much information as white noise of size $s\sqrt{2\tau f_s}$ per sample at rate $f_s$, so
+as much information as white noise of size $s\sqrt{2\tau f_s}$ per sample at rate $f_s$. To see it, average each over a time
+$T \gg \tau$. An error with correlation $e^{-|t|/\tau}$ leaves a variance of $2s^2\tau/T$, because its correlation integrates to
+$2\tau$; white noise of size $\sigma$ leaves $\sigma^2/(f_s T)$; setting the two equal gives $\sigma = s\sqrt{2\tau f_s}$. So
 
 $$
 \sigma_f = \sqrt{\sigma_{\text{vib}}^2 + s^2\, 2\tau f_s} ,
@@ -492,6 +496,12 @@ $[-2\ln 0.975,\ -2\ln 0.025] = [0.0506,\ 7.378]$, and all five values fall insid
 against $\chi^2_{10}$, whose 95 % band is $[3.247,\ 20.48]$ (`scipy.stats.chi2.ppf` gives the same, and so does any
 printed $\chi^2$ table): inside, near the bottom.
 
+That band is right for five values from five separate runs. These five come from one run, and each filtered error
+inherits part of the one before it, so their sum scatters more than $\chi^2_{10}$. Simulating this chain many times
+with the correct filter puts about one sum in four outside the band instead of one in twenty (`ledger.md`, 22 December
+2026). For a real test, compare the NEES at one step across independent runs, or use the innovations, which a correct
+filter leaves uncorrelated from step to step.
+
 The mean NEES of the five is 0.78 against 2, which looks underconfident. It is not evidence of anything, because the
 band on the mean of five samples runs from 0.65 to 4.10. A filter whose covariance is twice too large has an expected
 NEES of 1 and would pass as well, so five samples cannot tell it from an honest one. The band on the mean narrows
@@ -526,7 +536,9 @@ overconfidence from the IMU alone. Tuning B's mean of {{< var ch04.eB_nis_mean >
 per-sample test cannot see.
 
 The ground truth is itself an estimate, and its attitude error is not
-published with the dataset; chapter 1 measures a median disagreement of {{< var ch01.diag_median_deg >}}° between the ground-truth gravity
+published with the dataset. It is also not independent of this filter: it is a batch solution over the Vicon poses and
+the same IMU samples (@sec-gravity-check), so an accelerometer error common to both does not appear in the NEES, and
+part of tuning B's low tilt NEES may come from that. As for its size, chapter 1 measures a median disagreement of {{< var ch01.diag_median_deg >}}° between the ground-truth gravity
 direction and the accelerometer, so a tilt σ much below that could not be checked this way. And one run is one
 draw: a single flight cannot separate a mistuned filter from an unlucky one.
 
@@ -591,6 +603,12 @@ the first update never falls below {{< var ch04.pf_ground_nees120_min >}}, while
 σ shrinks to {{< var ch04.pf1_smin_20s >}}° (@fig-badstart, bottom). The post hoc check PF1 records this with F1's
 thresholds.
 
+The code takes one more shortcut that a correction this large should make you suspect. After the injection the
+covariance has to be turned into the frame of the new estimate, by a Jacobian that Solà notes most implementations take
+as the identity [@sola2017quaternion, pdf p. 65], and `att_update` does too. Putting the exact one, $J_r(\delta\theta)$, back
+leaves the failure as it was on all three EuRoC sequences (`ledger.md`, 22 December 2026), so the linearisation point is
+the cause and the reset is not.
+
 The course owner retired F1 on 20 December 2026. Its replacement F1r was written before it ran and starts from the
 hand calculation: with $\sigma_f$ = 0.5 m/s² and the accelerometer-bias prior of 0.2 m/s², one update must leave a tilt
 σ of {{< var ch04.f1r_sig_hand_deg >}}°, well below a tenth of the start's 120°. It ran on EuRoC V2_02 and V2_03,
@@ -610,7 +628,9 @@ the linearisation point differs.
 The lesson is narrower than "the EKF diverges from a bad start". It fails when a single update is very informative
 compared with the prior and is linearised far from the truth. Two standard remedies follow from that: initialise roll
 and pitch from gravity before the filter starts, as the Handbook's static alignment does [@carlone2026handbook,
-pdf p. 323, eq. 11.6], or relinearise the update at the new estimate and repeat. Neither is measured in this chapter.
+pdf p. 323, eq. 11.6], or relinearise the update at the new estimate and repeat, which is the iterated EKF
+[@barfoot2026state, pdf p. 139]. A third is already printed above: the first update's NIS is 747 against an expected 3, an
+alarm that needs no ground truth. Neither is measured in this chapter.
 
 ## A one-dimensional filter to tune by hand
 

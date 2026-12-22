@@ -1,0 +1,22 @@
+barfoot2026state	BARFOOT-2ED	23	is famously known as the Kalman filter	the Kalman filter, credited to Kalman 1960
+barfoot2026state	BARFOOT-2ED	39	we start with a prior about our state	conditional of a joint Gaussian, eq. 2.52b
+barfoot2026state	BARFOOT-2ED	77	implementing the full batch solution, with no approximation	a smoother implements the full batch solution
+barfoot2026state	BARFOOT-2ED	78	computation time that scales linearly with the size of the state	sparse Cholesky, linear in K
+barfoot2026state	BARFOOT-2ED	96	cleaner, simpler derivation of the Kalman filter can be had using our	derivation by conditioning
+barfoot2026state	BARFOOT-2ED	98	sometimes referred to as the Joseph form of the covariance update	eq. 3.142, footnote 21
+barfoot2026state	BARFOOT-2ED	137	operating point of the linearization is the mean of our estimate of the state, not the true state	main problem of the EKF
+barfoot2026state	BARFOOT-2ED	139	derivation of the iterated extended Kalman filter	relinearise and repeat
+barfoot2026state	BARFOOT-2ED	144	sigmapoint (SP) or unscented transformation (Julier and Uhlmann, 1996)	origin of the unscented transform
+barfoot2026state	BARFOOT-2ED	149	pick κ = 2 to	kappa = 2 matches the fourth moment
+barfoot2026state	BARFOOT-2ED	152	goes up exponentially with the dimension of the state space	number of particles needed
+barfoot2026state	BARFOOT-2ED	152	guarantees that all bins whose size is greater than 1/M will have a sample	systematic resampling
+barfoot2026state	BARFOOT-2ED	195	indeed highly correlated at different times (usually the case)	bounds assume independence
+barfoot2026state	BARFOOT-2ED	195	the estimator is underconfident if	NEES criterion
+gao2021slam	GAO-EN	217	where we omit the subscripts of R and Q for brevity	R for motion, Q for measurement, eq. 8.10
+gao2021slam	GAO-EN	221	we believe that the linear approximation is still valid at the posterior point	EKF linearises once
+sola2017quaternion	SOLA-QUAT-2017	52	The error-state system is always operating close to the origin	why an error state
+sola2017quaternion	SOLA-QUAT-2017	63	its outcome is not guaranteed to be symmetric nor positive definite	footnote 26 on the short form
+sola2017quaternion	SOLA-QUAT-2017	65	This is what most implementations of the ESKF do	reset Jacobian taken as identity
+carlone2026handbook	HANDBOOK	323	we cannot recover the rotation along gravity	static alignment leaves yaw free
+carlone2026handbook	HANDBOOK	322	is the acceleration of the sensor in the world frame	accelerometer model, eq. 11.1
+grisetti2007improved	GRISETTI-2007	5	drops below the threshold of N/2	resample when N_eff falls below N/2

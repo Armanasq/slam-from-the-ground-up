@@ -29,3 +29,14 @@
   against 9.81 +- 0.238, conjugate 147.8 deg. PASS.
 - The DIAG block code was moved into a function `blocks` for reuse; the V2_01 diagnostic values are unchanged
   (diffed against the previous results.json).
+
+## 2026-12-22 review: claim of independence corrected (no code or result changed)
+
+- The gravity section said that agreement is evidence from a second sensor because "the IMU never sees the Vicon
+  system". EuRoC's `state_groundtruth_estimate0/sensor.yaml` says the ground truth is the "nonlinear least-squares
+  batch solution over the Vicon pose and IMU measurements". The accelerometer therefore helped set the orientation, and
+  its bias comes from the same solution. The convention test stands (a misread quaternion misses by over 140 deg); the
+  small angle is not an accuracy figure. Review run on raw `vicon0` poses with T_BS, same still windows: 2.2 deg
+  (V2_01), 2.4 (V2_02), 2.4 (V2_03) against 0.9, 0.8, 0.6 for the fused ground truth.
+- "Only a second sensor settles the rest" of the quaternion choices was too strong. Hamilton local-to-global and JPL
+  global-to-local have the same four numbers and give the same matrix, so no single-pose test separates them.

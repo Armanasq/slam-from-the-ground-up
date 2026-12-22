@@ -1,0 +1,33 @@
+durrantwhyte2006slam	DURRANTWHYTE-2006	3	describes the joint posterior density of the landmark locations and vehicle state	statement of the problem, eqs. 1 to 5
+durrantwhyte2006slam	DURRANTWHYTE-2006	3	a partition such as this leads to inconsistent estimates	pose and map posterior does not factor
+durrantwhyte2006slam	DURRANTWHYTE-2006	3	may be known with high accuracy, even when the absolute location	landmarks better known relative to each other
+durrantwhyte2006slam	DURRANTWHYTE-2006	5	no need to perform a timeupdate for stationary landmarks	prediction leaves the landmark block alone
+durrantwhyte2006slam	DURRANTWHYTE-2006	5	computation grows quadratically with the number of landmarks	update cost
+durrantwhyte2006slam	DURRANTWHYTE-2006	5	especially fragile to incorrect association	data association, one of four key issues
+durrantwhyte2006slam	DURRANTWHYTE-2006	6	when conditioned on the trajectory, the map landmarks become independent	factorisation, eq. 12
+durrantwhyte2006slam	DURRANTWHYTE-2006	7	the samples are weighted according to the marginalised observation model	FastSLAM 1.0 weights, eqs. 16 and 17
+durrantwhyte2006slam	DURRANTWHYTE-2006	7	due to its inability to forget the past	particle depletion
+julier2001counter	JULIER-2001	1	a complete joint covariance matrix comprising the vehicle and all beacon estimates must be maintained	independence gives overconfidence
+julier2001counter	JULIER-2001	3	a new beacon estimate is created and inserted into the map	augmentation, eqs. 8 to 14
+julier2001counter	JULIER-2001	4	normal tuning procedures (such as inflating the observation noise covariances) cannot	structural condition of theorem 1
+julier2001counter	JULIER-2001	5	the orientation covariance is less than 6% of its initial value	the 6 percent of one run and its setup
+julier2001counter	JULIER-2001	6	the map has become inconsistent	moving vehicle
+huang2008analysis	HUANG-2008	1	unobservable subspace of dimension two	cause of the inconsistency
+huang2008analysis	HUANG-2008	4	properties similar to those of the actual, nonlinear SLAM system	ideal EKF has the right dimensions
+huang2008analysis	HUANG-2008	5	only the first estimates of all landmark positions and all robot poses appear	First Estimates Jacobian EKF
+huang2008analysis	HUANG-2008	6	Average NEES of the robot pose errors	NEES well above 3 within loops, figs. 1 and 2
+montemerlo2002fastslam	MONTEMERLO-2002	1	limits the number of landmarks that can be handled by this approach to only a few	few hundred landmarks
+montemerlo2002fastslam	MONTEMERLO-2002	1	This observation was made previously by Murphy	origin of the factorisation
+montemerlo2002fastslam	MONTEMERLO-2002	2	data structure that reduces the running time of FastSLAM to	O(MK) and O(M log K)
+montemerlo2002fastslam	MONTEMERLO-2002	5	false data association will make the conventional EKF approach fail catastrophically	wrong association and the EKF
+neira2001jcbb	NEIRA-2001	1	misassignment causes location estimation methods	divergence after a misassignment
+neira2001jcbb	NEIRA-2001	1	innovations in the matchings of different observations obtained from the same vehicle position are correlated	flaw of nearest neighbour
+neira2001jcbb	NEIRA-2001	2	the one with the smallest Mahalanobis distance	gate and ICNN
+neira2001jcbb	NEIRA-2001	3	compatible pairings are not guaranteed to be jointly compatible	individually compatible is not jointly compatible
+neira2001jcbb	NEIRA-2001	4	is the covariance of the joint innovation	joint compatibility, eqs. 9 and 10
+neira2001jcbb	NEIRA-2001	5	nodes with quality lower than the best available hypothesis are not explored	JCBB bound
+carlone2026handbook	HANDBOOK	29	EKF-SLAM produces grossly incorrect estimates	first of three issues of EKF-SLAM
+carlone2026handbook	HANDBOOK	35	which both become fully dense over time	filter matrices dense, smoothing information sparse
+carlone2026handbook	HANDBOOK	92	incorrect data association creates outliers in the estimation problem	association creates outliers
+carlone2026handbook	HANDBOOK	98	seeks to find the largest set of measurements that are internally	pairwise consistency maximisation
+carlone2026handbook	HANDBOOK	222	out past camera poses, resulting in a dense graph	filtering in visual SLAM, fig. 7.4

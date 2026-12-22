@@ -20,8 +20,10 @@ random variables. The code uses the transform notation $T_{AB}$ of @sec-frames; 
 ## A car that only counts its steps
 
 KITTI sequence 00 is {{< var ch00.frames >}} stereo frames recorded by a car over {{< var ch00.duration_s >}} s and
-{{< var ch00.length_m >}} m of streets [@geiger2012kitti]. Its ground-truth poses come from a GPS/IMU system with
-RTK corrections, which the devkit describes as accurate to better than 10 cm [@kittidevkit]. This chapter takes them as
+{{< var ch00.length_m >}} m of streets, one of the 22 sequences of the KITTI odometry benchmark
+[@geiger2012kitti, pdf p. 2]. Its ground-truth poses come from a GPS/IMU system with
+RTK corrections, which the devkit describes as accurate to better than 10 cm [@kittidevkit, `readme.txt`]; the paper
+claims less than 5 cm for the same unit under open sky [@geiger2012kitti, pdf p. 2]. This chapter takes them as
 the truth. Later chapters test that description and find two places where it does not hold: the first 13 frames are a
 constant-velocity stretch the car did not drive (@sec-registration), and at one revisit the two passes disagree by up
 to about a metre (@sec-gt-revisit).
@@ -168,16 +170,28 @@ and Zhang give the simplest case: a robot that turns left by 90° and right by 9
 89° will never return to its starting point, however well it measures the rest of the path
 [@gao2021slam, pdf p. 30]. That is [the hand example](#sec-heading-by-hand) with the error made once. With a random heading error at every
 step the effect compounds. On a straight road at speed $v$ per frame, the heading error after $i$ frames is a random
-walk with variance $i\sigma_r^2$, and the sideways position error is the sum of $v$ times those headings. Its
-variance grows as $v^2\sigma_r^2 k^3/3$, so the RMS error grows as $k^{3/2}$ instead of $k^{1/2}$.
+walk with variance $i\sigma_r^2$, and the sideways position error is the sum of $v$ times those headings. The
+heading noise of a step first moves the car at the next step, so the variance of that sum is
+
+$$
+v^2\sigma_r^2\sum_{m=1}^{k-1} m^2 = v^2\sigma_r^2\,\frac{(k-1)\,k\,(2k-1)}{6} \;\approx\; \frac{v^2\sigma_r^2 k^3}{3}
+\quad\text{for large } k,
+$$ {#eq-drift-heading}
+
+and the RMS error grows as $k^{3/2}$ instead of $k^{1/2}$. A sum of a random walk appears again in @sec-imu: white
+accelerometer noise integrates to a velocity random walk and then to a position error with the same exponent, 3/2 in
+time [@woodman2007inertial, pdf p. 16]. Barfoot gets the same sum for a robot driving straight with a random turn at
+every step [@barfoot2026state, pdf p. 370].
 
 ![RMS position error against frame number, on log axes. Translation noise follows the hand-calculated
 $\sqrt{3k}\,\sigma_t$; heading noise grows faster and overtakes it at frame {{< var ch00.cross_frame >}}.](figures/drift-growth.png){#fig-drift-growth}
 
 @fig-drift-growth shows both curves. Over frames 2 to 30, where the car drives straight, the fitted slopes are
-{{< var ch00.slope_t >}} for translation noise and {{< var ch00.slope_r >}} for heading noise. The second is a little
-above 3/2 because the car speeds up over those frames, from {{< var ch00.speed_f0 >}} to
-{{< var ch00.speed_f30 >}} m/s, and the derivation assumed constant speed.^[Both speeds come from the ground-truth
+{{< var ch00.slope_t >}} for translation noise and {{< var ch00.slope_r >}} for heading noise. The second is
+above 3/2 because $k$ is small. The exact sum in @eq-drift-heading, at constant speed and fitted over the same frames,
+has a slope of 1.62 by hand, and it settles to 1.50 only after a hundred frames or so. The car also speeds up over those
+frames, from {{< var ch00.speed_f0 >}} to {{< var ch00.speed_f30 >}} m/s, but putting its true positions into the sum moves the slope only
+to 1.64.^[Both speeds come from the ground-truth
 poses, which this simulation treats as the truth. @sec-registration finds that the first 13 frames of that ground truth
 are a constant-velocity stretch the real car did not drive: LiDAR and camera odometry agree that it was still
 accelerating. The simulation is unaffected, because its truth is the file, whatever the car did.] Later the heading
@@ -194,7 +208,10 @@ The translation-noise drift is compared with the hand calculation $\sqrt{3k}\,\s
 ## What SLAM adds
 
 Cadena et al. define SLAM as estimating the state of a robot from its on-board sensors while building a model of the
-environment those sensors perceive [@cadena2016past, pdf p. 2]. The state is at least the pose, and may include
+environment those sensors perceive [@cadena2016past, pdf p. 2]. The acronym dates from a 1995 survey paper, and the
+result that made the problem worth solving came with it: estimated jointly, the map and the pose converge, because the
+correlations between landmarks that earlier work had tried to suppress carry the information
+[@durrantwhyte2006slam, pdf p. 2]. @sec-slam-2d builds that joint filter. The state is at least the pose, and may include
 velocity, sensor biases and calibration. What separates SLAM from odometry, in their words, is the loop closure:
 "if we sacrifice loop closures, SLAM reduces to odometry" [@cadena2016past, pdf p. 3]. A loop closure is the
 recognition that the robot is back somewhere it has been, which turns the long chain of relative steps into a
@@ -227,7 +244,7 @@ that separates them changes only the third: run many more samples on the same da
 
 The first smoke run of this lab failed C2 with a ratio of 1.155 against a ±10 % bound. The same 200 frames with
 4,000 runs instead of 20 gave 1.009, so neither the model nor the code was at fault; the bound was. Per run,
-$\|e_k\|^2/\sigma_t^2$ is a chi-square variable with three degrees of freedom, whose variance is 2/3 of its squared
+$\|e_k\|^2/(k\sigma_t^2)$ is a chi-square variable with three degrees of freedom, whose variance is 2/3 of its squared
 mean. Averaging $N$ runs divides that by $N$, and taking the square root halves the relative spread, so the RMS of $N$
 runs has a relative standard deviation of $\sqrt{1/(6N)}$: 9.1 % for 20 runs, which a ±10 % bound cannot hold, and
 2.9 % for 200. The smoke mode had cut the number of runs to save time. It now cuts frames and keeps all 200 runs, and
@@ -283,7 +300,7 @@ python chapters/00-slam-problem/exercise.py           # your functions, a few se
 ```
 
 The script makes three checks, written before its first run: the sequence has 4,541 poses and timestamps, as the
-KITTI documentation states; the translation-noise drift matches $\sqrt{3k}\,\sigma_t$ within 10 %; no simulated
+devkit's table of frame ranges states [@kittidevkit, `readme.txt`]; the translation-noise drift matches $\sqrt{3k}\,\sigma_t$ within 10 %; no simulated
 trajectory contains a NaN. Status: {{< var ch00.status >}}. The first smoke run failed the second check, for the
 reason given in [When your numbers disagree](#sec-slam-problem-disagree); the change made then is recorded in `LEDGER.md`.
 
