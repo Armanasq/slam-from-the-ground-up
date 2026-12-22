@@ -133,7 +133,7 @@ def job(cfg):
 
 def pool_run(cfgs):
     todo = {i: c for i, c in enumerate(cfgs)}
-    with mp.get_context("fork").Pool(min(30, len(cfgs))) as p:
+    with mp.get_context("fork").Pool(min(30, len(cfgs), len(os.sched_getaffinity(0)))) as p:
         outs = p.map(job, list(todo.values()), chunksize=1)
     return outs
 
@@ -229,6 +229,13 @@ R.check("P5 a false loop of 0.3 m or more exceeds the chi^2 bound, true loops do
 R["p5_true_n"] = len(true_x)
 R["p5_true_pct"] = f"{100 * frac_true:.1f}"
 R["p5_true_median"] = f"{np.median(true_x):.2f}" if true_x else "none"
+post = [l["chi2_post"] for o in clean_o for l in o["loops"] if not l["false"]]       # the gate used until 2026-12-22
+R["p5_post_true_pct"] = f"{100 * np.mean(faults.loop_test(post)):.1f}"
+R["p5_post_true_median"] = f"{np.median(post):.2f}"
+for m in LADDER["false_loop"]:
+    v = [next(l["chi2_post"] for l in o["loops"] if l["false"]) for _, o, _ in lad("false_loop", m)]
+    k_ = str(m).replace(".", "p")                           # a dot in a key would split it in _variables.yml
+    R[f"p5_post_false_{k_}_n"], R[f"p5_false_{k_}_n"] = int(np.sum(faults.loop_test(v))), int(np.sum(faults.loop_test(fl[m])))
 for m in fl:
     R[f"p5_false_{m}_median"] = f"{np.median(fl[m]):.1f}"
 # P6 bias step
@@ -681,7 +688,7 @@ ax.axhline(chi2.ppf(0.99, 6), color=C[1], ls="--")
 ax.text(3.3, chi2.ppf(0.99, 6), "99 % bound", va="bottom", ha="right", fontsize=8, color=REF)
 ax.set_yscale("log")
 ax.set_xticks(range(4)); ax.set_xticklabels(["true loops"] + [f"false, {m} m" for m in LADDER["false_loop"]])
-ax.set_ylabel("loop factor chi^2 after the solve")
+ax.set_ylabel("loop against odometry, chi^2")
 R.fig(fig, "atlas_falseloop")
 
 # figure: the mystery run, without its label
@@ -706,7 +713,7 @@ lx = [l["chi2"] for l in myst["loops"]]
 a.scatter(range(len(lx)), lx, color=REF, s=16)
 a.axhline(chi2.ppf(0.99, 6), color=C[1], ls="--")
 a.text(0, chi2.ppf(0.99, 6), "99 % bound", va="bottom", fontsize=8)
-a.set_yscale("log"); a.set_title("loop factors, chi^2 after the solve"); a.set_xlabel("loop")
+a.set_yscale("log"); a.set_title("loop against odometry, chi^2"); a.set_xlabel("loop")
 a = ax[1, 3]
 a.plot(pdd["t"][:len(myst["ms"])], myst["ms"][:len(pdd["t"])], color=REF, lw=0.7)
 a.set_title("processing time per keyframe (ms)"); a.set_xlabel("time in segment (s)")

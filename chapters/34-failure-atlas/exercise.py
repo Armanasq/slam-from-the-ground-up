@@ -32,7 +32,7 @@ def offset_estimate(rot_a, rot_B, w_cam, skip=20):
 
 
 def loop_test(chi2_values, dof=6, p=0.99):
-    """Boolean per loop factor: is its chi^2 after the solve above the chi^2 bound with dof degrees of freedom?"""
+    """Boolean per loop factor: is its chi^2 against the odometry above the bound with dof degrees of freedom?"""
     raise NotImplementedError(
         "eq-atlas-loopgate: compare each value with scipy.stats.chi2.ppf(p, dof); 16.81 for 6 dof at 99 %")
 

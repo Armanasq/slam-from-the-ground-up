@@ -252,3 +252,29 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   alone, which is never larger. Derivation added to the text; the gate is conservative, so P5's excess is a lower bound.
 - P2 was described as proposed for withdrawal; it was withdrawn on 2026-12-21. The printed output of the hand example was
   stale (before the 2026-12-20 fixes) and was replaced by a rerun of the same snippet.
+
+## 2026-12-22 the loop gate's statistic fixed in `slamkit/faults.py` (code bug); P5, A1 and B1 rerun
+
+- Bug: `loop_stage` returned the loop factor's residual after the solve, whitened by the loop's covariance alone, with
+  "dof 6", and `loop_test` compared it with the 6-dof bound. P5's own sentence needs a statistic with 6 dof.
+- Test, written first: `tests/test_faults.py::test_loop_chi2_has_six_degrees_of_freedom_...`, one true loop per run,
+  odometry noise drawn from the stated model. Before: mean 2.31 over 300 runs (6 expected, standard error 0.20), FAIL.
+  After: within 4 standard errors of 6, and equal within 5 % to the cost of the solved graph (known answer for one loop).
+- Fix: `chi2` is e^T (S_odo + S_loop)^-1 e before the solve, S_odo from `lie.propagate_cov` (chapter 03). The old value
+  stays as `chi2_post`, reported beside it. No threshold, magnitude or criterion changed.
+- Predictions, before the rerun: chi2 is at least chi2_post, so false loops are caught on at least 3, 5 and 6 of 6, and
+  more than 20 % of the 20 true loops exceed the bound: P5 stays FAIL and moves away from passing. A1's false-loop row may
+  reach 5 of 6 at 0.1 m, which lowers its m* and the held-out magnitudes. B1 falls or stays (44 %): more correct loops in
+  drifting runs, and now perhaps in clean ones, are named false loops. Everything that reads no loop is unchanged.
+- Outcome (full run, 57 min at load 50 to 130; smoke before it passed H1, H2, R1, R2). Held: false loops caught 5, 6 and
+  6 of 6 (3, 5, 6 before); P5 FAIL; m* of the false loop 0.1 m (0.3 before) and with it the held-out false loops and the
+  mystery run's (0.109 m, 0.327 before); B1 FAIL, 42 % (44 before): one of the harder 0.1 m loops is missed and one clean run is
+  now called a false loop; every check that reads no loop has the same numbers. No check changed its verdict
+- Missed: I expected more than 20 % of the true loops above the bound. It is 20.0 % (4 of 20) with either statistic; the
+  median rose from 3.30 to 3.82. The four are drifted far past either bound, so P5's failure is the noise model, as the
+  earlier entry said, and not the statistic. The text says so
+- The times (`ms_*`, `myst_ms_*`) were measured under that load and are cached with the runs: 632 ms per keyframe against 72 ms
+  on the quiet machine of 20 December. No check reads them. Remeasure on an idle machine
+- Same defect elsewhere: `slamkit/exam.py` stores each run's loop chi2 from `loop_stage`, so chapter 36's stored files hold the old
+  statistic. Not touched here (chapter 36 belongs to no group)
+- Proposal for the noise model, not run: `docs/plan/proposals/34-P5r.md`
