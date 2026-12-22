@@ -150,3 +150,14 @@ def test_gtsam_dcs_loss_is_the_switch_eliminated_cost_not_the_integral_of_its_we
     assert np.allclose([D.loss(x) for x in d], d**2 / (1 + d**2), rtol=1e-12)
     assert np.allclose([D.weight(x) for x in d], robust.dcs(1.0).weight(d), rtol=1e-12)
     assert not np.allclose([D.loss(x) for x in d], robust.dcs(1.0).rho(d), rtol=1e-2)
+
+
+def test_pcm_odometry_share_goes_from_none_to_all():
+    """The share of Sigma that is odometry: with C the closures' covariance, Sigma = own(C) + odo, so scaling C to nothing
+    gives 1 and a huge C gives 0."""
+    G, n = graph.SE2, 30
+    X = np.array([graph.exp_se2_params(0.5 * k, np.sin(0.2 * k), 0.05 * k) for k in range(n)])
+    S = robust.odometry_prefix(G, X, np.broadcast_to(np.diag([0.05, 0.05, 0.01]) ** 2, (n - 1, 3, 3)))
+    loops = lambda s: [(i, j, G.inv(X[i]) @ X[j], s * np.diag([0.1, 0.1, 0.02]) ** 2) for i, j in ((2, 20), (6, 27))]
+    w = [robust.pcm_consistency(G, X, S, loops(s), share=True)[1][0, 1] for s in (1e-12, 1.0, 1e12)]
+    assert abs(w[0] - 1) < 1e-8 and 0.05 < w[1] < 0.95 and abs(w[2]) < 1e-8

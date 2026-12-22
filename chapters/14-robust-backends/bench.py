@@ -157,6 +157,10 @@ def read_raw(name, smoke=SMOKE):
     return [json.loads(l) for l in raw(name, smoke).read_text().splitlines()]
 
 
+def write_raw(name, rows):
+    raw(name).write_text("".join(json.dumps(r, default=_plain) + "\n" for r in rows))
+
+
 def _solve(job):
     return job, *solve_row(D[job[0][0]], *job)
 

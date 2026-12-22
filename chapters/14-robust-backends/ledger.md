@@ -261,3 +261,18 @@
   the table now answers it.
 - Not shown: another value than 10, a noise model that is not exact, the intel and M3500 sweeps. On clean M3500 DCS
   with Phi = 10 still depends on the start (6.1 from X* against 0.0034).
+
+### B2 registered: PCM with the odometry covariance misstated by k = 0.25 and 4 (2026-12-23)
+
+- Proposal `docs/plan/proposals/14-B2.md`, approved with one condition (an independent known answer in the smoke test:
+  a synthetic pair whose covariance is all odometry). Code, criterion and smoke checks are in `b2.py`, committed before
+  its first run.
+- One reading of the proposal had to be fixed. It says "seeds 10 to 29" and does not say whether a seed draws the
+  graph's noise or only the false closures. Here it draws both. The lab's graph has a single noise draw, so with only
+  the false closures redrawn the 20 clean graphs would be one graph, and the count of rejected true closures would be
+  nearly one number repeated 20 times in the sign test. Seed 0 is then the lab's own graph, as the smoke test needs.
+- Criterion, for each k, 20 graphs at 30 % grouped: the advantage survives if no false closure is accepted in at least
+  17 and at most 8 more true closures than at k = 1 are rejected in at least 15; otherwise it rests on the exact
+  covariance.
+- `robust.pcm_consistency` got an optional second output, the odometry's share of the pair covariance, with a test.
+  Its default return is unchanged.

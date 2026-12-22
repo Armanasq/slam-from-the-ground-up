@@ -152,7 +152,7 @@ def odometry_prefix(G, X0, odo_cov):
     return S
 
 
-def pcm_consistency(G, X0, S, loops, chunk=200_000):
+def pcm_consistency(G, X0, S, loops, chunk=200_000, share=False):
     """Squared Mahalanobis distance of the cycle of every pair of loop closures a = (a0, a1, Za, Ca), b = (b0, b1, Zb,
     Cb), C the covariance of Z, through the odometry [@mangelson2018pcm, pdf p. 3, eq. 4; @carlone2026handbook,
     pdf p. 99, eq. 3.6]:
@@ -160,7 +160,8 @@ def pcm_consistency(G, X0, S, loops, chunk=200_000):
     First order: E = E0 Exp(eps), eps = Ad(E0^-1 Za) n_a - Ad(D2^-1 Zb) n_b + M1 g1 + M2 g2 with D2 = X0_b0^-1 X0_a0,
     g1 = g_b1 - g_a1, g2 = g_a0 - g_b0 the odometry perturbations, M1 = Ad(D2^-1 Zb X0_b1^-1), M2 = Ad(X0_a0^-1).
     g1 and g2 are correlated where their stretches of odometry overlap. Returns the symmetric (m, m) matrix of
-    eps0^T Sigma^-1 eps0 with eps0 = Log(E0) (zero diagonal)."""
+    eps0^T Sigma^-1 eps0 with eps0 = Log(E0) (zero diagonal). share=True: also the part of Sigma that is odometry,
+    tr(Sigma^-1 Sigma_odometry) / d, per pair: 0 when the closures' own noise is all of it, 1 when the odometry is."""
     log, _, Ad, inv = graph._STACKED[G.name]
     m = len(loops)
     i0, i1 = (np.array([l[k] for l in loops]) for k in (0, 1))
@@ -169,7 +170,7 @@ def pcm_consistency(G, X0, S, loops, chunk=200_000):
     Xi = inv(X0)
     AdXi = Ad(Xi)
     T = lambda M: np.swapaxes(M, -1, -2)
-    Q = np.zeros((m, m))
+    Q, W = np.zeros((m, m)), np.zeros((m, m))
     iu, ju = np.triu_indices(m, 1)
     for c in range(0, len(iu), chunk):
         a, b = iu[c:c + chunk], ju[c:c + chunk]
@@ -188,7 +189,10 @@ def pcm_consistency(G, X0, S, loops, chunk=200_000):
                + X12 + T(X12))
         q = np.einsum("ni,ni->n", eps, np.linalg.solve(Sig, eps[..., None])[..., 0])
         Q[a, b] = Q[b, a] = q
-    return Q
+        if share:
+            own = Aa @ Cl[a] @ T(Aa) + Ab @ Cl[b] @ T(Ab)
+            W[a, b] = W[b, a] = 1 - np.trace(np.linalg.solve(Sig, own), axis1=1, axis2=2) / G.dim
+    return (Q, W) if share else Q
 
 
 def max_clique(A):
