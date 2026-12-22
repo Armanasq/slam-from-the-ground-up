@@ -55,3 +55,10 @@ All four failed in the smoke run; each cause was found by a test before anything
 - The two causes given for the devkit's disagreement left out a third: `rotationError` takes the arccos of a
   single-precision trace. Smallest non-zero angle 4.9e-4 rad by hand; in a simulation of that formula, a true 3e-4 rad
   reads zero and a true 1e-3 rad reads 2.3 % low on average.
+
+## 2026-12-22 the explorer's RPE under Sim(3)
+
+- The figure said the RPE never changes with the alignment, because it drew the RPE of the unaligned estimate under all
+  three choices. `validate.py` now also writes the RPE after the Sim(3) alignment, and the figure draws it. Half scale:
+  rounding error at every gap, where the unscaled value is half the distance driven. No check, threshold or value in
+  `results.json` changed; the checks have the same outcomes as before.

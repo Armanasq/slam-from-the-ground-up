@@ -339,8 +339,8 @@ figure below holds the three damaged copies of KITTI 00 from the lab: the headin
 ## Predict before you move the slider
 
 For the heading drift, the one-frame RPE translation error is zero, as in @sec-ate-rpe-by-hand. How fast should it
-grow with $\Delta$: in proportion, or faster? For the displaced pose, should it grow at all? And which of the three
-ATE numbers can the alignment drive to zero?
+grow with $\Delta$: in proportion, or faster? For the displaced pose, should it grow at all? Which of the three
+ATE numbers can the alignment drive to zero, and does the RPE of the same copy follow it?
 :::
 
 ::: {.content-visible when-format="html"}
@@ -354,12 +354,14 @@ explorer = {
   const c = xp.cases[caseKey], k = Math.min(gapIndex, xp.deltas.length - 1);
   const gt = xp.gt.x.map((x, i) => ({x, z: xp.gt.z[i]}));
   const est = c.xz[alignMode].x.map((x, i) => ({x, z: c.xz[alignMode].z[i]}));
-  const rpe = xp.deltas.map((d, i) => ({d, r: Math.max(c.rpe_t[i], 1e-6)}));
-  return {c, k, gt, est, rpe, d: xp.deltas[k], seg: xp.seg_m[k]};
+  const rt = alignMode == "sim3" ? c.rpe_t_sim3 : c.rpe_t;
+  const rpe = xp.deltas.map((d, i) => ({d, r: Math.max(rt[i], 1e-6)}));
+  return {c, rt, k, gt, est, rpe, d: xp.deltas[k], seg: xp.seg_m[k]};
 }
-md`Gap **${explorer.d}** frames, a median of ${explorer.seg} m driven: RPE translation RMSE **${explorer.c.rpe_t[explorer.k].toPrecision(3)} m**,
+md`Gap **${explorer.d}** frames, a median of ${explorer.seg} m driven: RPE translation RMSE **${explorer.rt[explorer.k].toPrecision(3)} m**,
 mean rotation error **${explorer.c.rpe_r_deg[explorer.k].toPrecision(3)}°**. ATE RMSE with this alignment:
-**${explorer.c.ate[alignMode].toPrecision(3)} m**. The RPE does not change when you change the alignment.`
+**${explorer.c.ate[alignMode].toPrecision(3)} m**. Switching between none and SE(3) leaves
+the RPE as it is. Sim(3) rescales the steps, so it changes the RPE translation and leaves the rotation error alone.`
 Plot.plot({
   height: 360, marginLeft: 50, aspectRatio: 1, x: {label: "x (m)"}, y: {label: "z (m)"},
   marks: [
@@ -386,14 +388,19 @@ plot marks the chosen gap with a black ring.
 ::: {.content-visible when-format="pdf"}
 ![The three damaged copies of KITTI 00. Left: RPE translation RMSE against the gap $\Delta$. The heading drift's
 error is zero at one frame and grows as $\Delta^2$ while $\Delta$ is short; the half-scale copy's is half the distance
-driven; the displaced pose gives the same error at every gap. Right: ATE under each alignment. Only Sim(3) removes the
+driven; the displaced pose gives the same error at every gap. These RPE values are computed before any scale is
+applied, so they hold for no alignment and for SE(3). Right: ATE under each alignment. Only Sim(3) removes the
 half scale; nothing removes the drift.](figures/rpe-ate-explorer-static.png){#fig-scoring-explorer}
 :::
 
 The heading drift's RPE grows as $\Delta^2$ for short gaps, because a gap of $\Delta$ steps of length $v$ collects
 turns of $\delta, 2\delta, \ldots$ and a sideways error of $v\delta\,\Delta(\Delta - 1)/2$; its rotation error grows as
-$\Delta$. The half-scale copy has no rotation error at all, and its RPE is half the distance covered by the gap. The
-displaced pose enters two relative motions whatever the gap, so its RPE stays nearly constant, rising a little at long
+$\Delta$. The half-scale copy has no rotation error at all, and its RPE is half the distance covered by the gap. Choose Sim(3)
+and that RPE falls to rounding error at every gap: the alignment multiplies every estimated step by 2, which is exactly
+what the damage took away. Do the same to the heading drift and its one-frame RPE gets worse. That copy has the right
+scale, and Sim(3) changes it anyway, because a slightly different scale fits the bent path better; each step is then too
+long or too short by the same factor. A Sim(3) RPE therefore answers "how good is the drift once the scale is a free
+parameter", and it belongs only to estimates whose scale is not observable. The displaced pose enters two relative motions whatever the gap, so its RPE stays nearly constant, rising a little at long
 gaps only because fewer segments share the two bad ones. No single $\Delta$ ranks these three the way the ATE does, which is why
 @sec-scoring-report asks for both.
 
