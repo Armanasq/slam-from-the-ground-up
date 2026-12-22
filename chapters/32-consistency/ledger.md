@@ -137,3 +137,22 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
 - E2, extra diagnosis (no check reads it; `job_euroc` rerun, same settings, NEES 139.5): the world alignment is not the
   cause. Aligning over the whole run gives 137.1, yaw only 139.3, and the speed error, which needs no alignment, has a
   1-dof NEES of 40 (error RMS 34 mm/s, speeds above 0.1 m/s).
+
+## 2026-12-23 E2's cause corrected: the accelerometer's white noise, not mainly the bias walks
+
+- Diagnosis: `docs/plan/2026-12-22-msckf-diagnosis.md`, scripts in `docs/plan/msckf_diag/`. The entry of 2026-12-18 compared
+  white IMU noise x2 with bias walks x10 and concluded that the bias model moves the covariance most. The factors differ, so the
+  ranking was not supported, and 600 frames hid that the estimate moves too.
+- Repeated from the raw images with this chapter's `job_euroc` by someone other than the diagnosis's author (sheet, accelerometer white
+  noise x10, bias walks x10): ATE V2_01 174.0, 46.4, 55.8 mm; V2_02 79.5, 54.6, 57.4 mm. Velocity NEES falls from above 100 to 4 or 5 and
+  to about 14 (another sample grid and alignment than E2's, so the values are not E2's).
+- Ruled out by the diagnosis: the filter's equations (32 simulated flights inside the band), the pixels, the V2 stereo calibration, the time
+  offset, gate, window length and start.
+- V1_03_difficult was opened once for it, with three predictions registered first; all held (NEES 85 to 6.5, ATE 76 to 68 mm). It is
+  no longer an unseen flight for questions about IMU noise.
+- Lab: a post hoc run with only the accelerometer density x10 (`ea_*`), and the ATE of both post hoc runs. E2 keeps its criterion and its
+  FAIL; no default of `slamkit` changed. Prediction: `ea_ate_mm` 46.4, `e10_ate_mm` 55.8, every existing value unchanged.
+- Open: the physical source; NEES still 1.3 to 2 times too high on V2_02, MH_03 and V1_03; a first update from chapter 20's loose start
+  that is overconfident even in simulation.
+- Smoke, then full run (2026-12-23): `ea_ate_mm` 46.4 and `e10_ate_mm` 55.8 as predicted; `ea_mean` 2.89, inside E2's band [2.08, 4.08] (I had
+  written "above its band" before the run; corrected). E2 with the sheet's noise 139.27, FAIL as before. Nothing else changed but timings.

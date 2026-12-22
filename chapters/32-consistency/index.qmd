@@ -492,18 +492,27 @@ deviations of {{< var ch32.e_sig_axes_mms >}} mm/s, and the vertical axis carrie
 
 @sec-consistency-disagree gives the tests that located the cause. In short: not the pairing, not a clock offset, and
 only partly the reference, whose own velocity disagrees with the derivative of its own positions by
-{{< var ch32.e_gt_selfdiff_mms >}} mm/s RMS per axis. Re-running the smoke's 600 frames with one noise of the model
-scaled at a time moved the covariance much more than the error, and the bias random walks moved it most. The whole
-sequence says more. A post hoc
-run of the whole sequence with both bias random-walk densities ten times larger, which no check reads, gives a mean
-NEES of {{< var ch32.e10_mean >}} at the same samples, an error RMS of {{< var ch32.e10_err_v_rms_mms >}} mm/s and a
-median standard deviation of {{< var ch32.e10_sig_v_med_mms >}} mm/s. So over 110 s the error halves as the reported
-deviation doubles: a bias model that is too stiff holds a wrong bias, which corrupts the estimate as well as its
-covariance. That is tuning on the test sequence, so it
-says where the model is short, not what the right densities are; @sec-consistency-fix showed that a tuned noise can
-pass NEES and still be wrong, and the run is still above the band. Chapter 20 already called its
-accelerometer-bias prior provisional, and this is the measurement that says by how much the covariance it produces
-is off.
+{{< var ch32.e_gt_selfdiff_mms >}} mm/s RMS per axis. What is left is the filter's own model of its sensors.
+
+Two post hoc runs of the whole sequence, which no check reads, each make one part of that model ten times looser.
+With both bias random walks looser the mean NEES at the same samples is {{< var ch32.e10_mean >}}, the velocity error
+{{< var ch32.e10_err_v_rms_mms >}} mm/s and the ATE {{< var ch32.e10_ate_mm >}} mm. With only the accelerometer's white
+noise looser they are {{< var ch32.ea_mean >}}, {{< var ch32.ea_err_v_rms_mms >}} mm/s and {{< var ch32.ea_ate_mm >}} mm. One
+number in the noise model accounts for most of the overconfidence and for most of the position error too.
+
+The number comes from `sensor.yaml`, and it describes the chip. In flight the accelerometer misses the velocity
+increments of the ground truth by three to eight times what that density allows, over half a second to a second. A fixed
+bias, a scale error, a misalignment or a time shift does not explain it on data they were not fitted to. Vibration of the
+airframe is the likely source, but nothing here shows it. A filter that is told the IMU is better than it is
+trusts its own prediction, discounts the images that would correct it, and even rejects good ones at the gate. So a wrong
+covariance does not stay in the covariance: it makes the estimate worse.
+
+Loosening a noise until a test passes on the same flight proves little (@sec-consistency-fix). So the factor of ten was fixed
+before its first run and then tried elsewhere, and on V1_03, a flight kept aside, the result was predicted first: the mean
+NEES fell from 85 to 6.5 and the ATE from 76 to 68 mm (`docs/plan/2026-12-22-msckf-diagnosis.md`). On V2_01 the
+looser filter even lands inside E2's band. That does not make ten the right density. It is a round number that shows
+where the model is short, and on V2_02, MH_03 and V1_03 the same filter is still overconfident, by a factor of 1.3 to 2 in
+variance. E2 stays failed, because it judges the filter with the noise it was given.
 
 The legged robot of @sec-consistency-claim and this filter fail in opposite directions on the same quantity, a
 3-dimensional velocity, by a factor of 2 to 3 one way and about {{< var ch32.e_nees_dof >}} the other. Neither number generalises beyond its filter, its
@@ -546,8 +555,11 @@ cheapest first:
    {{< var ch32.e_gt_selfdiff_mms >}} mm/s RMS per axis, against a filter standard deviation of
    {{< var ch32.e_sig_axes_mms >}} mm/s. A reference as noisy as the claimed covariance can at most double the NEES
 4. The estimator. Change one noise of its model at a time on the same data and watch whether the error or the
-   covariance moves. On the first 600 frames only the covariance moved, most with the bias random walks; on the whole
-   sequence those walks moved the error as much, so run the test on the full record before saying which one is at fault
+   covariance moves. The first try at this went wrong in an instructive way. On 600
+   frames the white IMU noise was scaled by 2 and the bias random walks by 10, the second gave the lower NEES, and the ledger
+   named the bias model as the largest cause. Two knobs turned by different amounts cannot be ranked. Turned equally, on the whole
+   sequence, the accelerometer's white noise does more (NEES {{< var ch32.ea_mean >}} against {{< var ch32.e10_mean >}}), and
+   the estimate improves with it, which 600 frames were too short to show.
 
 ### A correlation test on too short a record
 
@@ -635,6 +647,7 @@ variance that is too small by a large factor usually means the sum over $J$ was 
    NEES?
 5. Fill in `exercise.py` and run it until every row agrees. Then replace the recursion's diagonal formula with
    $1/r_{ii}^2$ only. Which printed number changes, and by roughly how much on a graph with loop closures?
-6. The post hoc EuRoC run with bias random walks ten times larger changed the velocity NEES and halved the
-   error. Write down what you would need, and from which data, to decide between that model and a larger
-   accelerometer-bias prior, without testing on the sequence you tuned on
+6. Loosening the bias random walks tenfold and loosening the accelerometer's white noise tenfold both lower the NEES
+   on V2_01. They describe different errors: one drifts, the other is new at every sample. Write down a measurement on the raw IMU
+   and the ground truth that tells them apart, the flight you would make it on, and the result that would make you
+   choose neither

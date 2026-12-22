@@ -498,7 +498,9 @@ met that condition. The window's ATE is {{< var ch20.v201_m3r_ratio >}} times th
 V2_02 ([{{< var ch20.v202_m3r_lo >}}, {{< var ch20.v202_m3r_hi >}}]), so M3r passes on both.
 
 The MSCKF on the same tracks is at {{< var ch20.v201_msckf_ratio >}} and {{< var ch20.v202_msckf_ratio >}} times
-ORB-SLAM3. With yaw-only alignment, the 4-dof gauge of @sec-vio-obs, the window's ATE becomes
+ORB-SLAM3. On V2_01 most of that is one number in its noise model, not the algorithm: with the accelerometer's white-noise density
+ten times that of `sensor.yaml` its ATE there is {{< var ch32.ea_ate_mm >}} mm (@sec-consistency-disagree and the text before
+it follow the cause). The table keeps the sheet's density for every estimator. With yaw-only alignment, the 4-dof gauge of @sec-vio-obs, the window's ATE becomes
 {{< var ch20.v201_tight_yaw_mm >}} and {{< var ch20.v202_tight_yaw_mm >}} mm; the SE(3) alignment hides an RMS tilt
 of {{< var ch20.v201_tight_tilt_deg >}}° and {{< var ch20.v202_tight_tilt_deg >}}° against ground truth. ORB-SLAM3 in
 mono-inertial mode ran too, as a diagnostic only: most runs crashed at shutdown after saving their trajectories

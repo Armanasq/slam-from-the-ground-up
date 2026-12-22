@@ -181,6 +181,8 @@ a_sim = POOL.map_async(job_sim, [(seed, s) for s in SCALES for seed in range(N_M
 a_eu = POOL.apply_async(job_euroc)
 # (post hoc, after smoke run 3) the bias random walks of the model x10, a diagnostic run that no check reads
 a_eu10 = POOL.apply_async(job_euroc, ("V2_01_easy", vio.Noise()._replace(bg=10 * vio.Noise().bg, ba=10 * vio.Noise().ba)))
+# (post hoc, 2026-12-23) only the accelerometer's white noise x10: docs/plan/2026-12-22-msckf-diagnosis.md; no check reads it
+a_eua = POOL.apply_async(job_euroc, ("V2_01_easy", vio.Noise()._replace(a=10 * vio.Noise().a)))
 
 R = Results(__file__)
 WARN = []
@@ -552,6 +554,15 @@ R["e10_mean"], R["e10_all_mean"] = f"{n10[i_samp].mean():.2f}", f"{n10[after].me
 R["e10_nees_dof"] = f"{n10[i_samp].mean() / 3:.1f}"
 R["e10_err_v_rms_mms"] = f"{1000 * np.sqrt(np.mean(np.sum(e10[after] ** 2, 1) / 3)):.1f}"
 R["e10_sig_v_med_mms"] = f"{1000 * np.median(np.sqrt(np.trace(EU10['P'][after][:, 6:9, 6:9], axis1=1, axis2=2) / 3)):.1f}"
+EUA = a_eua.get()
+WARN += [f"euroc acc x10: {m}" for m in EUA["warn"]]
+ea = np.array([R_al.T @ raw[i, 8:11] - x.v for i, x in zip(ig, EUA["x"])])
+R["ea_mean"] = f"{cs.nees(ea, EUA['P'][:, 6:9, 6:9])[i_samp].mean():.2f}"
+R["ea_err_v_rms_mms"] = f"{1000 * np.sqrt(np.mean(np.sum(ea[after] ** 2, 1) / 3)):.1f}"
+for key, o in (("e10", EU10), ("ea", EUA)):
+    To = np.tile(np.eye(4), (len(o["x"]), 1, 1))
+    To[:, :3, :3], To[:, :3, 3] = [x.R for x in o["x"]], [x.p for x in o["x"]]
+    R[f"{key}_ate_mm"] = f"{1000 * repro.score(tg, Tg, o['t'], To, 'se3', 0.01)['ate']:.1f}"
 
 POOL.close()
 R.check("W1 no warnings", not WARN, f"{len(WARN)} warnings" + ("" if not WARN else ": " + "; ".join(WARN[:5])))
