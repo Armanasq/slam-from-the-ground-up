@@ -134,6 +134,11 @@ never `slamkit`, 120 to 250 lines, at most 76 columns, a few seconds to run. Cha
 - a test compares with an answer that does not come from this code: a hand calculation, a closed form, scipy, a
   documented value, noise-free data with a known truth, or a numeric derivative. Plant the usual bug and see the test fail
 - the last step breaks the method on purpose, with a failure that was run and not guessed, and prints it in `main()`
+- after the failure comes its repair, in a closing step "What a mature system does". Name the cause of the failure and the remedy that
+  removes it: a better model, a check before the result is used, a different algorithm. When it fits in some thirty lines, write it, run it on
+  the same failure and print the row in `main()`. Otherwise point to the chapter or the `slamkit` function that has it. Say what the remedy costs and
+  what it still does not solve. A remedy that was tried and did not help is reported as that. Raising a threshold until the demo passes is no remedy.
+  What another system does is stated only from a source the chapter already cites
 - every claim about what happens (a bug's effect, a failure, a speed) is run before it is written. In chapter 05 two of the first
   draft's claims were false
 - write `<<name>>` on its own line for a function or test, `<<header>>`, `<<run>>` and `<<output>>`, then run
