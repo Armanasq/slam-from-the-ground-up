@@ -261,13 +261,50 @@ def gravity_rotation(g):
 
 # ---------------------------------------------------------------- IMU between keyframes
 
+_ON = 1e-6                    # s: a stamp this close to a sample is that sample's (EuRoC's float stamps)
+
+
+def _check_cover(t_imu, t0, t1):
+    if t1 <= t0:
+        raise ValueError(f"interval ends at {t1:.6f} s, before or at its start {t0:.6f} s")
+    if min(t1, t_imu[-1]) - max(t0, t_imu[0]) < 0.5 * (t1 - t0):
+        raise ValueError(f"the IMU log covers less than half of the interval {t0:.6f} to {t1:.6f} s")
+
+
+def imu_steps(t_imu, gyro, acc, t0, t1):
+    """The IMU between two stamps as steps (w0, a0, w1, a1, dt) that add up to exactly t1 - t0: the samples in between, and
+    at a stamp that falls between two samples their linear interpolation (outside the log, its nearest sample). On the
+    samples it is the samples themselves. A camera without hardware sync always needs this. eq-imu-steps"""
+    _check_cover(t_imu, t0, t1)
+    i0, i1 = np.searchsorted(t_imu, [t0 - _ON, t1 + _ON])
+    t, w, a = t_imu[i0:i1], gyro[i0:i1], acc[i0:i1]
+
+    def at(s):
+        return [np.array([np.interp(s, t_imu, x[:, c]) for c in range(3)]) for x in (gyro, acc)]
+    if i1 == i0 or t[0] > t0 + _ON:
+        wa = at(t0); t, w, a = np.r_[t0, t], np.vstack([wa[0], w]), np.vstack([wa[1], a])
+    if t[-1] < t1 - _ON:
+        wa = at(t1); t, w, a = np.r_[t, t1], np.vstack([w, wa[0]]), np.vstack([a, wa[1]])
+    for k in range(len(t) - 1):
+        yield w[k], a[k], w[k + 1], a[k + 1], t[k + 1] - t[k]
+
+
 def imu_between(t_imu, gyro, acc, t0, t1, bg, ba, noise, dt=None):
-    """Preintegrate the samples with t0 <= t <= t1, both keyframe stamps included (slamkit.preint, eq-preint; each
-    sample held over the interval centred on its stamp), with covariance at the noise densities. dt defaults to the
-    median sample spacing."""
-    i0, i1 = np.searchsorted(t_imu, [t0 - 1e-6, t1 + 1e-6])
+    """Preintegrate the IMU from t0 to t1 (slamkit.preint, eq-preint; each sample held over the interval centred on its
+    stamp), with covariance at the noise densities. dt defaults to the median sample spacing. If both stamps are
+    samples and none is missing between them, those samples are used as they are. Otherwise the log is interpolated linearly
+    at round((t1 - t0) / dt) equal steps from t0 to t1: the integral of the noise keeps its variance to first order, because
+    the interpolation weights of each sample add up to one."""
+    i0, i1 = np.searchsorted(t_imu, [t0 - _ON, t1 + _ON])
     dt = float(np.median(np.diff(t_imu[:50]))) if dt is None else dt
-    return pre.preintegrate(gyro[i0:i1], acc[i0:i1], dt, bg, ba, noise=(noise.g, noise.a))
+    n = max(1, int(round((t1 - t0) / dt)))
+    if i1 - i0 == n + 1 and abs(t_imu[i0] - t0) <= _ON and abs(t_imu[i1 - 1] - t1) <= _ON:
+        w, a = gyro[i0:i1], acc[i0:i1]
+    else:
+        _check_cover(t_imu, t0, t1)
+        s, dt = np.linspace(t0, t1, n + 1), (t1 - t0) / n
+        w, a = (np.stack([np.interp(s, t_imu, x[:, c]) for c in range(3)], -1) for x in (gyro, acc))
+    return pre.preintegrate(w, a, dt, bg, ba, noise=(noise.g, noise.a))
 
 
 # ---------------------------------------------------------------- sliding window (eq-window-cost)
@@ -852,12 +889,10 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
     covariance at every frame, and the filter (with its records when record_until, in seconds, is given)."""
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise, cam, n_clones, fej, record=record_until is not None)
-    k = np.searchsorted(t_imu, frames[0][0] - 1e-6)
     ts, xs, Ps = [], [], []
     for n_, (t, ids, z) in enumerate(frames):
-        while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
-            f.propagate_interval(gyro[k], acc[k], gyro[k + 1], acc[k + 1], t_imu[k + 1] - t_imu[k])
-            k += 1
+        for s in imu_steps(t_imu, gyro, acc, ts[-1], t) if ts else ():
+            f.propagate_interval(*s)
         keep = record_until is not None and t - frames[0][0] <= record_until
         f.camera(n_, ids, z, keep_meas=keep)
         if record_until is not None and not keep:
@@ -870,12 +905,10 @@ def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02):
     """Loosely coupled EKF: IMU propagation, updated by visual-odometry body poses [(t, R, p)] in the same world."""
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise)
-    k = np.searchsorted(t_imu, poses[0][0] - 1e-6)
     ts, xs = [], []
     for t, R, p in poses:
-        while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
-            f.propagate_interval(gyro[k], acc[k], gyro[k + 1], acc[k + 1], t_imu[k + 1] - t_imu[k])
-            k += 1
+        for s in imu_steps(t_imu, gyro, acc, ts[-1], t) if ts else ():
+            f.propagate_interval(*s)
         f.update_pose(R, p, sig_th, sig_p)
         ts.append(t); xs.append(f.state())
     return np.array(ts), xs

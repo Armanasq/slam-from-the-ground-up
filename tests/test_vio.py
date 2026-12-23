@@ -1,6 +1,7 @@
 """Tests of slamkit.vio against independent answers: finite differences, slamkit.lie and slamkit.preint, hand
 calculations, and the exact truth of the simulator."""
 import numpy as np
+import pytest
 from scipy.linalg import subspace_angles
 from slamkit import vio, preint as pre
 from slamkit.lie import exp_so3, log_so3
@@ -165,3 +166,52 @@ def test_filter_interval_jacobian_against_central_differences():
         fp, fm = run(e), run(-e)
         J[:, i] = np.r_[log_so3(fp.R @ fm.R.T), fp.p - fm.p, fp.v - fm.v, fp.bg - fm.bg, fp.ba - fm.ba] / (2 * eps)
     assert np.abs(J - f0.Phi[-1]).max() < 1e-6
+
+
+def _off_grid(offset):
+    """A noise-free 400 Hz log of the simulator's analytic trajectory, and frame stamps `offset` s off its samples."""
+    sim = vio.simulate(2.0, imu_hz=400.0, noise=None, sigma_px=0.0, walk=False, n_landmarks=10)
+    x = vio.sim_state(sim, 0)
+    return (sim.t, sim.gyro, sim.acc), sim.t[40] + offset + 0.1 * np.arange(15), x.bg, x.ba             # constant biases
+
+
+def _truth(t, bg, ba):
+    p, v, _, R, _ = vio.trajectory(np.array([t]))
+    return vio.State(R[0], p[0], v[0], bg, ba)
+
+
+@pytest.mark.parametrize("offset", [0.0, 1e-5, 0.0004, 0.00125, 0.0021, 0.00249])
+def test_imu_factor_covers_the_whole_interval_between_stamps_off_the_sample_grid(offset):
+    """Until 2026-12-23 only the samples between the stamps counted: off the grid, each interval lost one sample period
+    (5 ms of 100 at 200 Hz). EuRoC's images fall on IMU samples, which hid it. Oracle: the analytic trajectory."""
+    imu, ts, *b0 = _off_grid(offset)
+    for a, b in zip(ts[:-1], ts[1:]):
+        xi, xj = _truth(a, *b0), _truth(b, *b0)
+        pim = vio.imu_between(*imu, a, b, xi.bg, xi.ba, vio.Noise())
+        assert abs(pim.dt - (b - a)) < 1e-9
+        r = pre.residual(xi.R, xi.v, xi.p, xj.R, xj.v, xj.p, pim, xi.bg, xi.ba)
+        assert np.abs(r).max() < 2e-5, r
+
+
+def test_imu_steps_reach_the_frame_stamp_off_the_sample_grid():
+    """The filters' propagation: at every stamp the state is the trajectory's at that stamp, not at the last sample."""
+    imu, ts, *b0 = _off_grid(0.0011)
+    x = _truth(ts[0], *b0)
+    f = vio.Filter(x, np.eye(15) * 1e-6, vio.Noise())
+    for a, b in zip(ts[:-1], ts[1:]):
+        for s in vio.imu_steps(*imu, a, b):
+            f.propagate_interval(*s)
+    x = _truth(ts[-1], *b0)
+    assert np.linalg.norm(log_so3(f.R.T @ x.R)) < 5e-5 and np.abs(f.p - x.p).max() < 1e-4 and np.abs(f.v - x.v).max() < 1e-4
+
+
+def test_imu_steps_on_the_grid_are_the_samples_and_a_gap_is_bridged():
+    t = np.arange(21) * 0.005
+    g, a = np.c_[t, 2 * t, 0 * t], np.c_[1 + t, 0 * t, 0 * t]
+    s = list(vio.imu_steps(t, g, a, t[3], t[7]))
+    assert len(s) == 4 and all(np.array_equal(s[k][0], g[3 + k]) and s[k][4] == t[4 + k] - t[3 + k] for k in range(4))
+    keep = np.r_[0:8, 12:21]                                                       # four samples lost inside the interval
+    pim = vio.imu_between(t[keep], g[keep], a[keep], t[2], t[18], np.zeros(3), np.zeros(3), vio.Noise())
+    assert abs(pim.dt - (t[18] - t[2])) < 1e-9
+    with pytest.raises(ValueError):                                                # no IMU data for most of the interval
+        vio.imu_between(t, g, a, 0.09, 0.19, np.zeros(3), np.zeros(3), vio.Noise())

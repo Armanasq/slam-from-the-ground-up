@@ -303,6 +303,12 @@ def run(cfg, sig_odo=(2e-3, 5e-3), cache=True):
     return {**o, "cfg": cfg, "loops": loop_stage(o["t"], Tw, (tg, Tg), cfg, sig_odo)}
 
 
+def gyro_at(t_imu, gyro, t, half=0.0051):
+    """Mean gyro sample within `half` s of t; the nearest sample if there is none (an image stamped outside the log)."""
+    d = np.abs(t_imu - t)
+    return gyro[d <= half].mean(0) if d.min() <= half else gyro[d.argmin()]
+
+
 def _run_vio(cfg):
     fe = frontend(cfg["seq"])
     imu0 = datasets.euroc_imu(cfg["seq"])
@@ -331,8 +337,7 @@ def _run_vio(cfg):
     R_CB = fe["T_BC"][:3, :3].T
     t_imu, gyro, _ = imu
     for k, tt in enumerate(t):
-        sel = np.abs(t_imu - tt) <= 0.0051
-        wc.append(R_CB @ (gyro[sel].mean(0) - o["bg"][k]))
+        wc.append(R_CB @ (gyro_at(t_imu, gyro, tt) - o["bg"][k]))
     o["imu_chi2"], o["w_cam"] = np.array(chi), np.array(wc)
     Tw = np.tile(np.eye(4), (len(t), 1, 1)); Tw[:, :3, :3] = o["R"]; Tw[:, :3, 3] = o["p"]
     sc = repro.score(tg, Tg, t, Tw, "se3", 0.01)

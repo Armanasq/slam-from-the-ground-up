@@ -117,3 +117,11 @@ def test_loop_chi2_has_six_degrees_of_freedom_when_the_noise_is_the_stated_one()
     assert abs(np.mean(x) - 6) < 4 * se, np.mean(x)
     assert np.sum(faults.loop_test(x)) <= 5                                  # binomial(100, 0.01): P(> 5) = 5e-4
     assert np.mean(post) < 0.7 * np.mean(x)
+
+
+def test_gyro_at_holds_the_nearest_sample_where_the_log_has_none():
+    """An image stamped before the first IMU sample (a time offset at the start of a log) gave NaN, and the high pass's
+    running sum carried it to every keyframe: the offset feature was NaN and no rule could fire."""
+    t, g = np.arange(5) * 0.005, np.arange(15.0).reshape(5, 3)
+    assert np.allclose(faults.gyro_at(t, g, 0.010), g[2])                          # samples 1, 2, 3, whose mean is sample 2
+    assert np.allclose(faults.gyro_at(t, g, -0.010), g[0]) and np.allclose(faults.gyro_at(t, g, 1.0), g[-1])

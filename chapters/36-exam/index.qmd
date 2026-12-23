@@ -7,8 +7,8 @@ description: "Six tasks on a flight, a graph, a paper and a robot the course nev
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch36.status >}}. What they are, which ones fail and why is on the examiner's page
-(@sec-examiner), because the reasons describe the tasks from the inside.
+Checks: {{< var ch36.status >}}. What they are, which ones fail and why is on
+[the examiner's page](examiner.qmd), because the reasons describe the tasks from the inside.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -31,14 +31,14 @@ out why. An exam is the only place that claim meets evidence, so this one is bui
 answer that does not come from the reader's code: the EuRoC ground truth, a second solver, injected labels, or a
 paper's own pages. Each tolerance was written into `tolerances.json` before the secret parts were drawn and before
 any answer was graded, with a reason. One of them, for task 1's hidden time, was changed afterwards
-(@sec-examiner). For each, `validate.py` checks that it sits above the reference's own spread
+([examiner's page](examiner.qmd)). For each, `validate.py` checks that it sits above the reference's own spread
 and below the error of a typical wrong answer. Where that check failed, the chapter says so.
 
 ## How to take it {#sec-exam-rules}
 
 Allowed: this course, its code (`slamkit`), the papers and books it cites, library documentation, and your own
 notes. Not allowed: another person's help, searching for solutions to these particular data, and four public files that
-describe the tasks from the inside: the examiner's page (@sec-examiner), and `ledger.md`, `validate.py` and `results.json` in
+describe the tasks from the inside: [the examiner's page](examiner.qmd), and `ledger.md`, `validate.py` and `results.json` in
 this chapter's folder. Read them after you hand in. They hold no answer, but they do say how the author looked for one. There are no hints:
 this chapter states each task and how it is graded, never the method. Worked solutions exist, but they live with the
 answer key outside the repository.
@@ -121,14 +121,14 @@ produce: a hand calculation, a finite difference, another library, or a long sim
 trajectory has to come from the pipeline with your module in it. Add `task3.md` with the exact command, the seed and the
 commit, so that the grader can run it again.
 
-### Task 4: three faults {#sec-exam-task4}
+### Task 4: four faults {#sec-exam-task4}
 
-`exam-data/task4/` holds the logged outputs of six runs of chapter 34's instrumented window on 30 s segments of
-V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a`, `run_b`, `run_c` have one each. The faults come from
-chapter 34's seven without the bias step, which its outputs hide (@tbl-atlas-summary): time offset, intrinsics (focal length),
-moving object, texture loss, dropped stream, false loop. `slamkit.exam.load_run(path)` returns the dict
+`exam-data/task4/` holds the logged outputs of seven runs of chapter 34's instrumented window on 30 s segments of
+V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a` to `run_d` have one each. The four faults are a moving object, texture
+loss, a dropped stream and a false loop, each used once, in a secret order. Chapter 34's other three are left out: its outputs
+hide the focal-length error and the bias step (@tbl-atlas-summary), and the time offset is kept for the next exam. `slamkit.exam.load_run(path)` returns the dict
 `slamkit.faults.signature` reads; ground truth and the configuration are not in the files. Hand in `task4.json`,
-`{"run_a": label, "run_b": label, "run_c": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
+`{"run_a": label, "run_b": label, "run_c": label, "run_d": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
 output that decided each one.
 
 ### Task 5: a paper you have not read {#sec-exam-task5}
@@ -173,7 +173,7 @@ rounded up to one significant digit, never below the instrument floor, and at mo
 wrong answer. The reference's spread is whichever applies: the error of a correct method on 20 practice draws that
 are not the exam's (task 1), the disagreement of two independent solvers (task 2), or the movement of the reference
 when an allowed choice changes, such as the pairing window. The hidden time is set by measured pass rates
-(@sec-examiner), task 3 by a factor over a reference system, and tasks 4 and 5 by a count.
+([examiner's page](examiner.qmd)), task 3 by a factor over a reference system, and tasks 4 and 5 by a count.
 @fig-exam-tolerances puts each tolerance between the
 two.
 
@@ -189,7 +189,7 @@ two.
 | 2 | cost | $10^{-6}$ relative | the same; room for a reader's stopping rule | {{< var ch36.t2_cost_spread >}} | {{< var ch36.t2_cost_gtsam >}} |
 | 3 | ATE (SE(3), 10 ms) | {{< var ch36.t3_bound_mm >}} mm | 4 times the median of five ORB-SLAM3 runs (chapter 20's rule M3) | floor {{< var ch36.t3_floor_mm >}} mm | {{< var ch36.t3_wrong_mm >}} mm |
 | 3 | flight covered | 85 % | the reference system's worst run covers 90 % | | |
-| 4 | runs named | 2 of 3 | guessing passes {{< var ch36.t4_guess_pct >}} % of the time | | |
+| 4 | runs named | 3 of 4 (2 of 3 until 2026-12-23) | the pilot's script passes {{< var ch36.t4_pilot_pct >}} % of practice exams, the best blind guess {{< var ch36.t4_guess_pct >}} % (T4) | | |
 | 5 | rubric items | 4 of 4 | each item is a separate step of reading a paper | | |
 
 : Tolerances as written in `tolerances.json` on 2026-12-19; the hidden time changed on 2026-12-20 (A1r), 2026-12-21 (A1r2) and 2026-12-22 (A1r4, now in metres flown). Spread (95th percentile) and wrong answer (median) are measured by `validate.py` on A1r2's 300 judging draws, the hidden time's on A1r4's:
@@ -201,7 +201,7 @@ the minimum of chapter 13's Lie-log residual; task 3's is the pilot's trajectory
 ![Each tolerance against the reference's own spread (circles) and a typical wrong answer (crosses), as multiples of
 the tolerance, task 1 on A1r2's 300 judging draws. The dotted lines are the rule's limits, a third and three times.
 Task 1's hidden time, in metres flown on A1r4's judging draws, is judged by rates instead of these limits
-(@sec-examiner): its 95th percentile spread is close to the tolerance, by design of the 98 % rate. Task 3's
+([examiner's page](examiner.qmd)): its 95th percentile spread is close to the tolerance, by design of the 98 % rate. Task 3's
 wrong answer fails the bound but is not three times it.](figures/exam-tolerances.png){#fig-exam-tolerances}
 
 ### Task 2's residual by hand {#sec-exam-hand}
@@ -294,7 +294,7 @@ write into their answers are the most useful data the exam will produce.
 
 The pilot so far is one person, the author, who also wrote the key: it shows that the course's code can pass, not
 that a reader can. The pilot covers tasks 1 to 5; nobody has taken task 6 or built task 3's module under exam rules. One flight,
-one graph, one paper, and three faulted runs make a small sample of each skill; a
+one graph, one paper, and four faulted runs make a small sample of each skill; a
 reader who passes has shown each skill once. And the data stop being unseen once the first readers have them: the
 next exam needs another flight, another graph and another paper, drawn the same way and committed before anyone
 starts.

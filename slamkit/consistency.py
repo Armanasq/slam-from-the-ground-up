@@ -177,15 +177,13 @@ def run_msckf_cov(frames, cam, x0, P0, imu, noise, n_clones=10, fej=True):
     """slamkit.vio.run_msckf, keeping the 15 x 15 IMU-state covariance (theta, p, v, b_g, b_a) at every frame instead
     of the 6 x 6 pose block, so the velocity NEES can be computed. ponytail: a copy of run_msckf's loop because that
     function returns P[:6, :6] only; fold into vio when that module may change."""
-    from .vio import Filter
+    from .vio import Filter, imu_steps
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise, cam, n_clones, fej)
-    k = np.searchsorted(t_imu, frames[0][0] - 1e-6)
     ts, xs, Ps = [], [], []
     for n_, (t, ids, z) in enumerate(frames):
-        while k < len(t_imu) - 1 and t_imu[k + 1] <= t + 1e-6:
-            f.propagate_interval(gyro[k], acc[k], gyro[k + 1], acc[k + 1], t_imu[k + 1] - t_imu[k])
-            k += 1
+        for s in imu_steps(t_imu, gyro, acc, ts[-1], t) if ts else ():
+            f.propagate_interval(*s)
         f.camera(n_, ids, z)
         ts.append(t); xs.append(f.state()); Ps.append(f.P[:15, :15].copy())
     return np.array(ts), xs, np.array(Ps)

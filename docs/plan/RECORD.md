@@ -80,3 +80,8 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - 2026-12-23 Chapter 14 rerun after the convergence flag changed: 547 of 575 values identical, the other 28 are timings; old file kept
 - 2026-12-23 Chapter 06, X2r2 on fresh seeds: the gate alone makes 13 of 15 median duplicates; misplaced landmarks come with wrong pairings
 - 2026-12-23 Chapter 28: H1 retired, H1r passes on unused frames (obstacle hits 75.8 %, crossed 95.4 %); the reference's own floor stands beside the ranking
+- 2026-12-23 Library: `vio.imu_between` and the filters lost up to one IMU sample period per interval when image stamps fall between samples (V2_01: 45.5 -> 272 mm
+  for a shift of 1 us). Fixed and tested against an analytic trajectory; on-grid results bit-identical, so no published number changes. Taught in chapter 21
+- 2026-12-23 Library: `faults` returned a NaN offset feature when an image is stamped before the first IMU sample. Fixed with a test
+- 2026-12-23 Chapter 36: tasks 1 and 4 drawn again; task 4 is four runs, three to name, with a measured pass rate (T4: pilot 92.8 %, best guess 5.1 %)
+- 2026-12-23 Back-end defects merged: chapter 34's loop gate, chapter 15's image verifier, claims in chapters 10, 12, 14, 16, 17, 35

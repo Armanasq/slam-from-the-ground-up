@@ -238,6 +238,47 @@ the camera rotations; noise on one camera rotation enters two neighbouring inter
 residuals of real data are correlated, and the reported covariance is a lower bound for that reason, by an amount this
 chapter did not measure.
 
+### When a stamp falls between two samples {#sec-calib-between}
+
+A camera and an IMU on their own clocks do not take their samples at the same instants. With the IMU at 200 Hz an image stamp lies, in general, somewhere
+inside a 5 ms gap, and an estimated $\hat t_d$ moves it there even when the hardware is synchronised. The IMU factor
+between two images then has two partial pieces: from the first stamp to the next sample, and from the last sample to the second stamp. Together they
+last one sample period. An implementation that takes "the samples between the stamps" leaves them out.
+
+By hand: images 100 ms apart, samples 5 ms apart, both stamps off the samples. Twenty samples lie inside and span 19 periods, 95 ms.
+Every factor says that the body moved for 95 ms while the images say 100. At 1 m/s that is 5 mm missing from each interval, always in the same direction. In the
+velocity it is $9.81 \times 0.005 = 0.05$ m/s of gravity that no longer cancels.
+
+This was a bug in this course's own library until 23 December 2026. The window of chapter 20 had passed every check, because EuRoC's images fall
+exactly on IMU samples and every offset injected in this chapter is a multiple of 5 ms. @tbl-calib-between moves V2_01's stamps by amounts that are
+not.
+
+| Stamps moved by | ATE, whole interval | ATE, samples only |
+|--:|--:|--:|
+| 0 | {{< var ch21.st_zero >}} mm | {{< var ch21.st_zero >}} mm |
+| 0.001 ms | {{< var ch21.st_us >}} mm | {{< var ch21.st_us_old >}} mm |
+| 2.5 ms | {{< var ch21.st_25 >}} mm | {{< var ch21.st_25_old >}} mm |
+| 5 ms | {{< var ch21.st_5 >}} mm | {{< var ch21.st_5 >}} mm |
+| 6 ms | {{< var ch21.st_6 >}} mm | {{< var ch21.st_6_old >}} mm |
+| 10 ms | {{< var ch21.st_10 >}} mm | {{< var ch21.st_10 >}} mm |
+
+: The stereo-inertial window on V2_01, scored at the true image times (`stamps.py`). {#tbl-calib-between}
+
+One microsecond is enough. The error does not grow with the offset: it is there or it is not, which is the mark of a missing piece and not of
+a wrong clock. The remedy is the one Li and Mourikis describe, to interpolate the IMU sample at the image's instant
+[@li2014online, pdf p. 5]. A filter does it with one shorter step at each end:
+
+```{.python filename="slamkit/vio.py"}
+    if i1 == i0 or t[0] > t0 + _ON:
+        wa = at(t0); t, w, a = np.r_[t0, t], np.vstack([wa[0], w]), np.vstack([wa[1], a])
+    if t[-1] < t1 - _ON:
+        wa = at(t1); t, w, a = np.r_[t, t1], np.vstack([w, wa[0]]), np.vstack([a, wa[1]])
+```
+
+The preintegrated factor wants equal steps, so `vio.imu_between` reads the log at equal steps from stamp to stamp instead. Its test compares the
+factor with the analytic trajectory of the simulator at five offsets from the samples. That test is the lesson for your own system: a synchronised
+dataset cannot find this error, so shift its stamps by a millisecond and see whether the result moves by more than a millisecond should.
+
 ### On V2_01, and on the Vicon {#sec-calib-euroc}
 
 The camera rotations come from chapter 20's stereo-only window, which never sees the IMU. A call with the real data:
@@ -560,3 +601,5 @@ that does not estimate them, including an integration convention that put half a
 4. Repeat the 10 ms injection on V2_02, whose rate changes faster. Predict the ratio of check F1 first
 5. Replace the window's fixed $T_{BC}$ by the estimate of @sec-calib-euroc and rerun the injected 2° case. Does the
    ATE return to the baseline, and does the accelerometer bias?
+6. Move the stamps of your own estimator's input by 1 ms and by one microsecond (@sec-calib-between). Predict both changes in ATE first. If the
+   second is not zero to the digits you print, find the piece of the interval that is missing

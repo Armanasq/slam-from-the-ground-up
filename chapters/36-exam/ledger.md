@@ -310,3 +310,80 @@ middle guess 5.0 % of k*. `exercise.py --reference`: all agree (task 1's time ro
   `slamkit.faults` (chapter 34) is merged, because task 4's runs are made with it. A1r4's tolerance is a property of the
   generator, not of one draw, and stays.
 - Still open: how far the pilot's task 3 result (0.93 of the bound, one run) moves between runs.
+
+## 2026-12-23 T4 registered before its first run: can task 4 be answered on this flight?
+
+Why. Task 4 is to be drawn again, and two of its premises no longer hold. (1) It draws from "the faults chapter 34 found visible, between
+m* and 2 m*". By chapter 34's current results that is five faults, not six: the focal-length error is never visible on its ladder, the moving object
+needs 80 points and not 20, and with the corrected gate the false loop is visible from 0.1 m. (2) With five labels, blind guessing names 2 of 3 runs in 10.4 %
+of cases, above A4's 10 %. And no one had measured whether a solver can name these faults on V1_02_medium; the pilot's 2 of 3 is one draw.
+
+Design (`$SLAM_EXTRA/exam_key/t4_study.py`, kept with the key because it runs the pilot's script).
+- Candidates: time offset 5 ms, moving object 80 points, texture 0.3, dropped stream 0.3 s, false loop 0.1 m; each magnitude uniform in m* to 2 m*,
+  segment, onset and direction drawn as `make_exam.py` draws them.
+- Named by the pilot's script of 2026-12-19, unchanged. Chapter 34's own rule is reported beside it, not judged.
+- Derivation, 24 draws per fault (seeds 50000 to 50423): a fault stays in the pool if the pilot names at least half of its draws. Fewer than four
+  left: stop, task 4 needs another design.
+- The new task: four runs with four different faults from the pool, three named correctly to pass.
+- Judging, 24 other draws per fault (seeds 51000 to 51423). PASS if the pilot passes at least 80 % of exams (mean over the equally
+  likely fault sets, from its rate per fault) and the better of two blind guessers (independent labels, distinct labels) at most 10 %.
+
+Answerability. If every fault is named at rate p, the exam is passed at 95 % for p = 0.9, 82 % for p = 0.8 and 74 % for p = 0.75. With 120 judging
+runs the rate per run has a standard error of 0.03 to 0.04, so p = 0.9 is told from p = 0.75 at about four standard errors. Rates near 0.8 are not
+resolved, and a result there is reported as marginal. The guesser: 4.2 % for five faults, 5.1 % for four.
+
+Smoke (one draw per fault, seeds 59000 to 59400), criteria from outside the code: S1 the gap in the dropped run lies between the drawn gap and one
+keyframe interval more; S2 the time offset is recovered to 1 ms; S3 `pass_rate` and `guess` equal hand counts (5/16 at p = 1/2; 5 of 120
+arrangements).
+
+T4 smoke, first run: FAIL at S2 (0.66 ms read for 8.90 ms injected). Cause found by a test (offsets of 0, 5, 10, 20 ms on five segments of the flight, and
+the failing draw beside its clean twin), before anything else was run:
+- The criterion was wrong. The feature is not a calibration: chapter 34's P1 measured about half of an offset, and on this flight it is a quarter
+  (1.2 to 1.5 ms for 5 ms). In the failing draw the offset also drives the estimator off (ATE 0.55 m against 0.05 m), and what shows is the IMU factor's
+  chi^2, 19.5 against 2.0. S2 becomes: every image in the run is stamped earlier by exactly the drawn offset (1 us).
+- A code bug: at the start of the flight a 10 ms offset stamps the first image before the first IMU sample; its gyro rate was NaN, the high pass spread it to
+  every keyframe, and the offset feature was NaN, which no threshold catches. Fixed in `faults.gyro_at` (nearest sample), with a test. Chapter 34's
+  runs gave no such warning, so its numbers do not depend on it. The study now stops on any signature that is not finite.
+The design, seeds and pass criterion of T4 are unchanged.
+
+T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 ms for 8.8987; hand counts). Each stage run once.
+
+| fault | named, derivation | named, judging | chapter 34's rule, judging | the pilot's misses, judging |
+|---|---:|---:|---:|---|
+| time offset | 0.17 | 0.21 | 0.00 | 19 of 19 as a moving object |
+| moving object | 0.58 | 0.67 | 0.00 | 5 time offset, 3 false loop |
+| texture | 0.96 | 0.96 | 0.96 | 1 false loop |
+| dropped stream | 1.00 | 1.00 | 1.00 | |
+| false loop | 0.71 | 0.83 | 0.92 | 3 time offset, 1 dropped |
+
+- The time offset leaves the pool (0.17 is below one half). PASS: with the other four the pilot passes 92.8 % of exams (85.9 % on the derivation draws; at
+  least 80 % needed), the best blind guess 5.1 % (at most 10 %). Chapter 34's own rule passes 87.8 %.
+- What it does not show: how a reader does. And the old task 4, which included the time offset and the focal-length error, asked for labels that its own
+  pilot could rarely have given: "2 of 3" was partly luck.
+- `tolerances.json`: need 3 of 4, written before the draw. Then tasks 1 and 4 are drawn (`make_exam.py --redraw-tasks-1-and-4`).
+
+## 2026-12-23 Tasks 1 and 4 drawn again; the pilot's task 3 result measured from ten starts
+
+- Drawn once with new secret seeds (`make_exam.py --redraw-tasks-1-and-4`; a second call refuses). The earlier draws stay in the key and their digests in
+  `key_digest.json`. The pilot's scripts of 2026-12-19 and 2026-12-21, unchanged, answered both tasks before any label was looked at: task 1 passes on
+  every row, task 4 with 3 of 4. Full `validate.py`: the three recorded failures (A1, A1r, A1r2) and no other; no key value appears in `results.json`.
+- Task 3: 0.93 of the bound was one run of older code (67.0 mm). Present code, ten starts from 0 to 2.7 s (`t3_spread.py`): 61.1 to 62.6 mm, all within
+  72 mm. The window is deterministic, so this is the spread of the start only, not of front-end seeds or of another reader's module.
+- Tested the same day and then removed: the examiner page's suggestion that the duration of the outliers separates a time offset from a moving object (below).
+
+## 2026-12-23 A library bug behind T4's time offsets; the study is repeated (registered before the repeat)
+
+- Seen while testing the open sentence above on the practice runs: offsets of 5 to 10 ms gave an IMU chi^2 of 14 to 29, where offsets of exactly 5 and 10 ms gave
+  4 and 9. A sweep on one segment: 0 ms, ATE 35 mm; 0.001 ms, 283 mm; 5.0 ms, 59 mm; 5.1 ms, 321 mm. `vio.imu_between` integrated only the samples between the
+  two stamps, so a stamp that is not a sample's lost one sample period in every interval, 5 % of the motion. Fixed in `slamkit/vio.py` (commit before this entry).
+- Published numbers: EuRoC's images fall on IMU samples and every offset injected in chapters 21 and 34 is a multiple of 5 ms. Window, MSCKF and its covariance on V2_01
+  (250 frames, offsets 0, 5, 10 ms) are bit-identical before and after. Only T4's time-offset draws were off the grid.
+- So the time offset was dropped from the exam on runs made with a bug. Repeat: the same script, seeds and stages. Expected: the other four faults unchanged
+  to the draw (they do not shift stamps). Decided now: the exam as drawn keeps its four faults and T4 is judged on them. If the time offset is now named in at least half of
+  its draws, the pages give design and not detectability as the reason it is left out.
+- The hint for a reader (outliers away from their peak, or the IMU chi^2, separate the two faults) was perfect on the first runs; it is measured again on the repeat.
+
+Repeat, result. As expected the other four faults are the same to the draw in both stages. The time offset is named in 24 of 24 draws in each stage (0.17 and 0.21 with the
+bug). T4 PASS unchanged: the pilot passes 92.8 % of exams, the best guess 5.1 %. The earlier statement that this flight hides a time offset from the pilot's
+script was wrong and is withdrawn; both pages are corrected and the draw stands. The sentence on separating offset and moving object by the
+duration of their outliers was removed with it, since the script needs no such help.
