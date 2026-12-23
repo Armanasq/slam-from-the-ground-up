@@ -19,7 +19,7 @@ besides the gauge: points seen only once, without a right image. The post hoc ch
 Nothing in the solver was changed to pass a check. On 20 December 2026 the course owner retired all four. Each has a
 replacement, K2r to K5r, written before its first run and run on scenes, a BAL problem and a KITTI window that no
 earlier check had used; the four replacements pass. T1, a timing check, failed in the full run of 20 December 2026
-on a heavily loaded machine and is open (@sec-ba-disagree).
+on a heavily loaded machine and passes on an idle one (@sec-ba-disagree).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -635,7 +635,7 @@ adjustment has a median of {{< var ch12.kb_ba_cams >}} keyframes, {{< var ch12.k
 | S2 | $S^{-1}$ | camera block of $H^{-1}$ | $10^{-8}$ | pass |
 | S3 | $\kappa(S)$ | $\kappa(H)$ | $\le$ | pass |
 | S4 | Schur LM, cost per iteration | `slamkit.opt.solve` | $10^{-9}$, $\pm 1$ iteration | pass |
-| T1 | time against points | slopes 1 and 3 | Schur $\le 1.3$, dense $\ge 2$, ratio $\ge 10$ | fail, open (full run of 20 December 2026, under load) |
+| T1 | time against points | slopes 1 and 3 | Schur $\le 1.3$, dense $\ge 2$, ratio $\ge 10$ | pass (failed on 20 December 2026, under load) |
 | G1 | final cost, poses, points | GTSAM projection factors | $10^{-6}$, $10^{-6}$, $10^{-5}$ m | pass |
 | C1 | mean $2F$ over 50 draws | $\chi^2$ degrees of freedom | 3 standard errors | pass |
 | C2 | mean NEES over 50 draws | number of free parameters | 3 standard errors | pass |
@@ -724,7 +724,7 @@ BAL camera were, and the cause was one sign in the derivative of $-P_{xy}/P_z$ (
 A timing slope misses its bound once. Repeat the timing alone on the machine before reading anything into it: T1's
 Schur slope missed its bound in one smoke run that shared the machine with a second copy of the job, and three repeats
 alone were well inside it (`ledger.md`). The full run of 20 December 2026 missed it again, at 1.31, with a load average
-between 100 and 800 from other jobs on 32 cores; it stays open. Single-shot timings at the largest sizes carry the load
+between 100 and 800 from other jobs on 32 cores. On 23 December, with no other job, the slope was {{< var ch12.t1_slope_schur >}} and T1 passed. Single-shot timings at the largest sizes carry the load
 of whatever else runs, which is why rule 9 of the course's check design asks for the best of several runs and the load
 recorded beside them.
 

@@ -113,8 +113,8 @@ print(round(out["truth"]["ate_m"] * 1e3, 1), "mm")
 
 `loop_max` is the largest loop chi² over its bound: 2.0 on a run whose loops are all true, because the offset adds
 drift. Keep that in mind for @sec-atlas-blind. `ms_p95` is the 95th percentile of keyframe time, and here it says
-nothing about the estimator: other jobs kept the one-minute load near 100 on 32 threads. Over all of V2_01 the same
-load gave a median of {{< var ch34.ms_median >}} ms per keyframe; on a quiet machine it was 72 ms (`ledger.md`). The
+nothing about the estimator: other jobs kept the one-minute load near 100 on 32 threads. Over all of V2_01 that
+load gave a median of 632 ms per keyframe; on a quiet machine it is {{< var ch34.ms_median >}} ms (`ledger.md`). The
 instrumented window is a subclass of chapter 20's, `faults.LoggedWindow`, that records the residuals of each keyframe
 just before it is marginalised. Check R1 confirms that the instrumentation changes nothing: on the whole of V2_01 it
 gives {{< var ch34.r1_mm >}} mm, chapter 20's {{< var ch20.v201_tight_mm >}} mm. Check R2 confirms the injection: with
@@ -366,8 +366,8 @@ the clean runs' 3 s bias change spans {{< var ch34.a1_clean_ba_step >}} m/s² an
 has already settled, which in this set-up means segments longer than 30 s or a bias carried over from a previous run.
 The error against the ground truth does show it: the held-out bias-step runs have a median ATE of
 {{< var ch34.ate_bias_step_mm >}} mm against {{< var ch34.ate_clean_mm >}} mm clean. The moving object
-({{< var ch34.ate_dynamic_mm >}} mm) and the time offset ({{< var ch34.ate_time_offset_mm >}} mm) cost more, but both cross
-their thresholds. The bias step multiplies the error and crosses nothing, which makes it the one to worry about. Chapter 32's NEES test is the check
+({{< var ch34.ate_dynamic_mm >}} mm) costs more and the time offset ({{< var ch34.ate_time_offset_mm >}} mm) less, and both cross
+their thresholds on the training segments. The bias step multiplies the error and crosses nothing, which makes it the one to worry about. Chapter 32's NEES test is the check
 that sees it with ground truth: an overconfident bias model is what made its EuRoC velocity NEES fail (E2).
 
 ### Moving object {#sec-atlas-dynamic}

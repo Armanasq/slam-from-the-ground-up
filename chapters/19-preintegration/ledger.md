@@ -132,3 +132,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   gives 2.6 to 5.3. As predicted. No verdict changed. The smoke (10 intervals, sizes from 5) gave 16 to 18 for the three inputs: five
   intervals of one second each are too few to set three sizes. Timings were measured at a load above 100 and are slower (t_re_ms 79.6 to 104.4,
   t_corr_us 183 to 218, ratio 436 to 479). `exercise.py --reference`: all agree.
+
+## 2026-12-23 full run on an idle machine
+
+Correction 33 us, re-integration 15.2 ms, ratio 455 (218 us, 104 ms and 479 on the loaded machine). Only these three values changed.

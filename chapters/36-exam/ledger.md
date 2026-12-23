@@ -377,7 +377,8 @@ T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 m
   4 and 9. A sweep on one segment: 0 ms, ATE 35 mm; 0.001 ms, 283 mm; 5.0 ms, 59 mm; 5.1 ms, 321 mm. `vio.imu_between` integrated only the samples between the
   two stamps, so a stamp that is not a sample's lost one sample period in every interval, 5 % of the motion. Fixed in `slamkit/vio.py` (commit before this entry).
 - Published numbers: EuRoC's images fall on IMU samples and every offset injected in chapters 21 and 34 is a multiple of 5 ms. Window, MSCKF and its covariance on V2_01
-  (250 frames, offsets 0, 5, 10 ms) are bit-identical before and after. Only T4's time-offset draws were off the grid.
+  (250 frames, offsets 0, 5, 10 ms) are bit-identical before and after. Only T4's time-offset draws were off the grid. (Corrected later the same day: chapter 34's
+  six held-out time-offset runs were off the grid too; see its ledger.)
 - So the time offset was dropped from the exam on runs made with a bug. Repeat: the same script, seeds and stages. Expected: the other four faults unchanged
   to the draw (they do not shift stamps). Decided now: the exam as drawn keeps its four faults and T4 is judged on them. If the time offset is now named in at least half of
   its draws, the pages give design and not detectability as the reason it is left out.

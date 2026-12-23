@@ -27,9 +27,9 @@ def test_surface_size_is_the_design_count():
 # Optional settings added since the freeze, last and with a default, so that every old call still means the same. Each is
 # named here with its exact text; any other change of a signature still fails.
 ADDED = {
-    "system.Settings": ", descriptor_policy: str = 'representative'",        # 2026-12-22, chapter 16's B0r
-    "system.KeyframeSLAM": ", descriptor_policy='representative'",
-    "system.run": ", descriptor_policy='representative'",
+    "system.Settings": ", descriptor_policy: str = 'representative', keep_velocity: bool = False",   # 2026-12-22 (B0r), 2026-12-23 (ch 17)
+    "system.KeyframeSLAM": ", descriptor_policy='representative', keep_velocity=False",
+    "system.run": ", descriptor_policy='representative', keep_velocity=False",
     "graph.read_g2o": ", rot_info='log'",                                    # 2026-12-22, g2o's own convention
 }
 

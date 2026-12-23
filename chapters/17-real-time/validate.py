@@ -568,4 +568,6 @@ R["ex_drop_s3"] = int(dre.sum())
 _, _, dre = profile.simulate_queue(arr / 3, svc, 2, "drop_newest")
 R["ex_drop_s3_newest2"] = int(dre.sum())
 log(f"done in {(time.time() - t_start) / 60:.1f} min")
+if (HERE / "diag_spread.json").exists():
+    R.add_diagnostic("diag_spread")
 R.write()

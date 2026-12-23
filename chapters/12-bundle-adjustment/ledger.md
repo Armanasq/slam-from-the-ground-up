@@ -129,3 +129,8 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - Changing it would also remove the reference of chapter 16's check B0r, which asks the system to reproduce chapter 12's
   odometry to 1e-9 m
 - The text now tells the reader where the rule is met and where it stops being harmless
+
+## 2026-12-23 full run on an idle machine: T1 passes
+
+Load 2.4 before, 1.9 after, 5.9 min (63.9 min on the loaded machine). Slopes: Schur 0.95 (at most 1.3), dense 2.63 (at least 2), dense over Schur 57. The criterion is unchanged. Only timings
+and T1's verdict differ from the run of 2026-12-20.

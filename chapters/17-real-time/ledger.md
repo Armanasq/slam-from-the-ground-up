@@ -160,3 +160,15 @@ are wall-clock.
   improve, and on the other two stretches together no more patterns get worse by over 0.5 m than get better by over 0.5 m. Without drops the two must agree wherever no frame is
   lost. Otherwise the default stays and the cause remains open.
 - D3's criterion is not changed.
+
+Result (2026-12-23, `data/velocity.json`; the smoke run repeated the recorded 0.97 m exactly and the two versions agree without drops).
+
+| frames | median ATE, reset | median ATE, kept | improved | better by > 0.5 m | worse by > 0.5 m |
+|---|---:|---:|---:|---:|---:|
+| 0 to 599 | 9.53 m | 2.86 m | 11 of 16 | 11 | 1 |
+| 600 to 1199 | 1.36 m | 1.25 m | 11 of 16 | 4 | 0 |
+| 1200 to 1799 | 2.19 m | 1.73 m | 12 of 16 | 5 | 0 |
+
+- The rule is not met (median 2.86 m, not below 2 m; 11 improve, not 12), so the default stays. The unseen stretches meet their part.
+- The frames lost in the turn are the same with both: the reset makes a loss cost more and does not cause it. Why the first frame after a gap is lost in the turn is open.
+- D3 stays FAIL and open. The rest of the full run: idle machine, 22 min, mean 74.3 ms per frame; at speed 1 one frame is dropped (33 on the loaded run).

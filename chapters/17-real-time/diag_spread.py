@@ -4,7 +4,7 @@ tracked is the newest that has arrived by then. KITTI 00, frames 0 to 599, speed
 Known answer: factor 0 drops nothing and gives the ATE of the run without drops (r_s3u_ate, every frame tracked).
 Expected, written before running: if D3's 8.13 m (2026-12-23) against 0.79 m (2026-12-22) is the pattern of drops and not a changed
 program, both sizes appear among the runs, and the large ones have a lost frame that the small ones do not.
-Run: python chapters/17-real-time/diag_spread.py [--smoke]"""
+Run: python chapters/17-real-time/diag_spread.py [--velocity] [--smoke]; then --values"""
 import json
 import os
 import sys
@@ -63,7 +63,23 @@ def run(factor):
             "maxgap": int(np.diff(ix).max() - 1)}
 
 
+def values():
+    """The numbers the text quotes, from the two raw files."""
+    from _common import diagnostic
+    a = np.array([o["ate"] for o in json.loads((HERE / "data" / "spread.json").read_text()) if o["factor"] > 0])
+    v = {"sp_n": len(a), "sp_min": f"{a.min():.2f}", "sp_max": f"{a.max():.1f}", "sp_med": f"{np.median(a):.1f}", "sp_bad": int((a > 6).sum())}
+    o = [x for x in json.loads((HERE / "data" / "velocity.json").read_text()) if x["factor"] > 0]
+    for f0 in (0, 600, 1200):
+        r, k = (np.array([x["ate"] for x in o if x["f0"] == f0 and x["keep"] == kv]) for kv in (False, True))
+        v |= {f"kv_reset_{f0}": f"{np.median(r):.1f}", f"kv_kept_{f0}": f"{np.median(k):.1f}", f"kv_better_{f0}": int((k < r).sum())}
+    diagnostic(__file__, v)
+    print(v)
+
+
 if __name__ == "__main__":
+    sys.path.insert(0, str(HERE.parent))
+    if "--values" in sys.argv:
+        values(); sys.exit()
     if "--velocity" in sys.argv:                                  # ledger 2026-12-23: the paired test of Settings.keep_velocity
         pat = [(o["factor"], o["seq"]) for o in json.loads((HERE / "data" / "spread.json").read_text())]
         pat = pat[:2] if SMOKE else pat

@@ -34,7 +34,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 
 - Descriptor overwrite during tracking, fixed in `system.py`, still in `vo.py`, `ba.py` and `dynamic.py`
 - Chapter 25, C6r: NEES is 18.8 in frames 2300 to 3499 and 1.97 outside; cause unknown
-- Timings to repeat on an idle machine: ch05, ch13, ch19 (loaded runs of 2026-12-23), all of ch17 (last run at load 4 to 27), 12 T1, 06 Q1a, ch19, `m2_baseline`
+- Timings to repeat on an idle machine: `m2_baseline` only; ch05, 06, 12, 13, 17, 19 and 34 were repeated on 2026-12-23 at load 2
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
 - `learnedvo2026` (chapter 31) is an unpublished report: a reader cannot check the three claims that rest on it
@@ -81,7 +81,9 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - 2026-12-23 Chapter 06, X2r2 on fresh seeds: the gate alone makes 13 of 15 median duplicates; misplaced landmarks come with wrong pairings
 - 2026-12-23 Chapter 28: H1 retired, H1r passes on unused frames (obstacle hits 75.8 %, crossed 95.4 %); the reference's own floor stands beside the ranking
 - 2026-12-23 Library: `vio.imu_between` and the filters lost up to one IMU sample period per interval when image stamps fall between samples (V2_01: 45.5 -> 272 mm
-  for a shift of 1 us). Fixed and tested against an analytic trajectory; on-grid results bit-identical, so no published number changes. Taught in chapter 21
+  for a shift of 1 us). Fixed and tested against an analytic trajectory; on-grid results bit-identical. Chapter 34's six held-out time-offset runs were off the grid and changed (185 -> 102 mm, B1 20 -> 21 of 48). Taught in chapter 21
 - 2026-12-23 Library: `faults` returned a NaN offset feature when an image is stamped before the first IMU sample. Fixed with a test
 - 2026-12-23 Chapter 36: tasks 1 and 4 drawn again; task 4 is four runs, three to name, with a measured pass rate (T4: pilot 92.8 %, best guess 5.1 %)
 - 2026-12-23 Back-end defects merged: chapter 34's loop gate, chapter 15's image verifier, claims in chapters 10, 12, 14, 16, 17, 35
+- 2026-12-23 Chapter 14: Phi = 1 caused DCS's rejections; PCM needs an odometry covariance that is not understated; of four planned comparisons one separates (DCS over PCM, intel, grouped)
+- 2026-12-23 Idle timings: chapter 12's T1 passes; chapter 6's Q1a fails and is retired as the owner ruled; chapter 17's D3 fails and is open: at 3x speed the ATE is 1 to 19 m depending on which frames drop

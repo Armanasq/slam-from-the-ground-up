@@ -278,3 +278,11 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 - Same defect elsewhere: `slamkit/exam.py` stores each run's loop chi2 from `loop_stage`, so chapter 36's stored files hold the old
   statistic. Not touched here (chapter 36 belongs to no group)
 - Proposal for the noise model, not run: `docs/plan/proposals/34-P5r.md`
+
+## 2026-12-23 full run after the IMU interval fix (`vio.imu_between`, chapter 21's ledger)
+
+- The training ladder injects 5, 10 and 20 ms, on the 5 ms grid of the IMU, and does not change. The held-out runs draw their offset between m* and 2 m*, off the grid, and every one
+  of them had lost one IMU sample per interval. Their median ATE falls from 185.0 to 101.8 mm, one of six is now named (none before), five of six go to "false loop" (six before);
+  B1 goes from 20 to 21 of 48 and still fails. No verdict changed.
+- The statement in chapter 36's ledger and in RECORD.md that no published number depended on the bug was wrong: the comparison behind it used on-grid offsets only.
+- Text: the time offset no longer costs more than the bias step. Time per keyframe on the whole of V2_01: 51 ms on an idle machine.

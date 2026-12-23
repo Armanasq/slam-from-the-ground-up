@@ -14,8 +14,7 @@ in a true local minimum, a limit of that starting point (@sec-slam2d-batch). E1b
 poses after the loop closes, fails because its control, the ideal EKF, is itself above the band there
 ({{< var ch06.e1br_ideal >}}, @sec-ekfslam-loop). On 2026-12-20 the owner retired nine checks that could not pass as
 written, and each was replaced by a check registered after the ruling, on fresh seeds; every replacement but E1br
-passes. One of the nine, the wall-clock check Q1a, passed in the run this page shows, so only its replacement Q1ar is
-recorded beside it. @sec-slam2d-disagree says briefly why each was retired.
+passes. One of the nine, the wall-clock check Q1a, sometimes passes: it depends on the machine. @sec-slam2d-disagree says briefly why each was retired.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -332,15 +331,15 @@ here: slope {{< var ch06.q_slope_joseph >}} (Q1c), and {{< var ch06.q_t_joseph_s
 Joseph form's guarantee of a positive semi-definite result; the lab symmetrises $P$ after each update and none of its
 runs lost definiteness.
 
-Q1a asked for a slope between 1.7 and 2.3, and the timing has failed it twice, 2.54 in
-the first smoke run on maps of 100 to 400 landmarks and 2.30 in a full run, and passed three times, 1.98, 2.26 and
-{{< var ch06.q_slope_update >}} in the full run whose numbers this page shows. The update reads and writes all of $P$ a few times and does
+Q1a asked for a slope between 1.7 and 2.3, and the timing has failed it three times, 2.54 in
+the first smoke run on maps of 100 to 400 landmarks, 2.30 in a full run and {{< var ch06.q_slope_update >}} in the run whose numbers this page shows, on a machine
+with no other job, and passed three times, 1.98, 2.26 and 2.06. The update reads and writes all of $P$ a few times and does
 little arithmetic per entry, so its speed is the speed of memory. The test that found why timed a plain copy of $P$ at
 the same sizes, with the machine shared with other jobs as it was during the run: per entry, the copy costs about
 0.25 ns from 200 to 800 landmarks and 1.5 ns at 1600, where $P$ (82 MB) no longer fits in the 36 MB last-level
 cache. The update's own cost per entry rises from 3.7 ns at 400 landmarks to 6.3 ns at 1600, and ten repeats of the full run's
-timing gave slopes from 2.6 to 2.9 under that load. The largest map crosses a cache boundary, and how much it costs
-depends on what else the machine is running. The quadratic growth is there, but a wall-clock check cannot isolate it on a shared
+timing gave slopes from 2.6 to 2.9 under that load. The largest map crosses a cache boundary. From the last loaded run to the idle one the
+update at {{< var ch06.q_nj_max >}} landmarks fell from 34.5 to {{< var ch06.q_t_update_nj_ms >}} ms and at {{< var ch06.q_n_max >}} only from 82.4 to {{< var ch06.q_t_update_ms >}} ms, so the idle machine shows the steeper slope. The quadratic growth is there, but a wall-clock check cannot isolate it on a shared
 machine: whether Q1a passes depends on the other jobs (`ledger.md`). Q1ar, registered after the owner's ruling of
 2026-12-20, counts bytes instead of seconds: the peak memory one update allocates grows with slope
 {{< var ch06.q1r_slope >}} in the size of the state, within the {{< var ch06.q1r_tol >}} of 2 that its lower-order
@@ -851,7 +850,7 @@ seeds.
 | C1a | correlations deleted, 0.1° | pose and map bands | above both | pass |
 | C1b | full EKF map NEES, 0.1° | map band | inside | pass |
 | C1c | map RMS with and without correlations | paired runs | larger in 40 of 50 | pass |
-| Q1a | update time against map size | operation count | slope in [1.7, 2.3] | pass this run (failed at 2.30 before) |
+| Q1a | update time against map size | operation count | slope in [1.7, 2.3] | fail, retired |
 | Q1b, Q1c | prediction and dense Joseph update | operation counts | slope at most 1.3; at least 2.5 | pass |
 | F1a | FastSLAM ancestors at pose 0 | ancestry tracer checked on a hand-traced example | at most 10 | pass |
 | F1b | FastSLAM NEES of the first landmarks | map band | above | pass |

@@ -10,9 +10,9 @@ description: "Chapter 16's system on a clock: per-stage profiling, frame and key
 
 Checks: {{< var ch17.status >}}. See the lab section (@sec-rt-lab) and `ledger.md`. D3 expects frames dropped by a
 keep-last queue to be hidden from everything downstream, so that poses read one per frame are five times worse than
-the same poses placed at their own frames. It failed in the first full run because chapter 16's motion prediction
-assumed one frame had passed whatever the gap; with the frame index passed to `step` the ATE placed correctly is
-{{< var ch17.r_s3_ate >}} m, against {{< var ch17.r_ref_ate >}} m without drops, and D3 passes (@sec-rt-drops).
+the same poses placed at their own frames. It fails in the run this page shows: the drops damage the trajectory itself, {{< var ch17.r_s3_ate >}} m when placed
+correctly. It passed in the run before. Which of the two happens depends on which frames are dropped, and repeated runs give both
+(@sec-rt-drops).
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -189,9 +189,8 @@ utilisation is {{< var ch17.p_util >}}: on average the system keeps up with KITT
 {{< var ch17.p_over_period >}} frames, about one for every keyframe, took longer than one period,
 {{< var ch17.p_over_2period >}} longer than two. The hand formula of @sec-rt-budget gives the same mean from the two
 kinds of frame, since that is how the mean is made; what it could not give is the spread. These times were measured
-while other jobs loaded the machine (load average {{< var ch17.load_profile >}} at the end of the run); the same code
-took 61 ms per frame on frames 0 to 59 in a probe at a load near 3, so read every millisecond in this section as
-"under this load", and the shares between stages as the more stable result.
+with no other job on the machine (load average {{< var ch17.load_profile >}} at the end of the run). An earlier run beside other jobs gave 79.6 ms per frame, so read every millisecond in this section as
+"on this machine", and the shares between stages as the more stable result.
 
 ![Exclusive time per stage, mean over KITTI 00, separately for frames that only track (solid) and frames that make a
 keyframe (hatched). A tracking frame is ORB extraction and tracking; a keyframe frame adds stereo matching, the bag of
@@ -369,7 +368,7 @@ and the reason is not the queue: the mean service time in the replays was {{< va
 {{< var ch17.r_s3_svc_ms >}} ms against {{< var ch17.p_mean_ms >}} ms in the profile. Why the service times differ
 was not separated by a test; the load averages are stored with each run, and the replay also reads images in a second
 thread of the same process. Fed the replays' own send times and
-service times, the model reproduces the threads' dropped frames exactly in both replays (check D2), and in both the
+service times, the model reproduces the threads' dropped frames exactly at speed 1 and differs in one frame of 600 at speed 3 (check D2, at most 1 %), and in both the
 tracked and dropped frames add up to the 600 sent, with the gaps in the tracked frame numbers counting exactly the
 frames the producer dropped (check D1).
 
@@ -381,9 +380,10 @@ lost {{< var ch17.r_s3_drop >}} frames with up to {{< var ch17.r_s3_maxgap >}} i
 field that marks a gap. Check D3 expected the damage to be in the bookkeeping: poses read one per frame should be far
 worse than the same poses placed at the frames they came from. Read one per frame, the ATE is
 {{< var ch17.r_s3_ate_naive >}} m. Placed correctly, it is {{< var ch17.r_s3_ate >}} m, against
-{{< var ch17.r_ref_ate >}} m for the profile's run over the same frames with none dropped, and D3 passes.
+{{< var ch17.r_ref_ate >}} m for the profile's run over the same frames with none dropped. The bookkeeping matters, and here the
+trajectory is damaged as well, so D3's factor of five is missed.
 
-It did not pass at first. The first full run placed correctly gave 16.9 m, and the drops had damaged the trajectory
+The first full run placed correctly gave 16.9 m, and the drops had damaged the trajectory
 itself. The cause was in chapter 16's tracker. It predicted each pose with the motion of the last call to `step`, and
 `step` was not told which frame it got, so after a gap of $g$ frames the prediction was one frame of motion, short by
 $g - 1$ frames. A test on frames 0 to 299, tracking blocks of 10 frames with $g - 1$ skipped between them, measured
@@ -404,10 +404,22 @@ prediction does not bridge every gap: handed the ground truth's motion instead o
 lost frames 204 and 208, each the first frame after a gap, with 0 and 6 matches. The cause of those two losses was
 not isolated.
 
-D3 is also sensitive to the machine. A full run with other jobs raising the load average to 49 made each tracked
-frame take 233 ms at speed 3, dropped 85 % of the frames with gaps of up to 30, and failed D3; `ledger.md` keeps both
-runs. A keep-last queue does two kinds of damage: it hides the gaps from everything downstream, and the gaps it makes
-grow with the load, which is when the tracker is least able to bridge them.
+One replay says little about the next. The day before, D3 had passed with 0.79 m. `diag_spread.py` runs the same queue in virtual time and scales the
+processing time by 0.70 to 1.30, which changes the frames that are dropped and nothing else. The {{< var ch17.sp_n >}} runs give ATEs from {{< var ch17.sp_min >}}
+to {{< var ch17.sp_max >}} m with a median of {{< var ch17.sp_med >}} m, and {{< var ch17.sp_bad >}} of them exceed 6 m. The bad ones have one thing in common: tracking is lost two or
+three times in a row in the sharp turn at frames 202 to 217. A single replay of a real-time system is one draw, so report the spread over
+several.
+
+Part of the damage is the tracker's answer to a loss. It sets the velocity to zero, and the next frame is then predicted as if the car had stopped in the
+middle of the turn. Keeping the last tracked motion instead (`Settings.keep_velocity`), on the same drop patterns, lowers the median from
+{{< var ch17.kv_reset_0 >}} to {{< var ch17.kv_kept_0 >}} m. On the next two stretches of 600 frames, not used to find this, it goes from
+{{< var ch17.kv_reset_600 >}} to {{< var ch17.kv_kept_600 >}} m and from {{< var ch17.kv_reset_1200 >}} to {{< var ch17.kv_kept_1200 >}} m. The rule written before the test asked for a median below 2 m
+and 12 of 16 patterns improved on the first stretch; the result was {{< var ch17.kv_kept_0 >}} m and {{< var ch17.kv_better_0 >}}, so the option stays off by default. In the turn, tracking is still
+lost at the same frames. The reset makes a loss cost more; why the frame after a gap is lost there is open.
+
+The load decides how large the gaps are. With other jobs raising the load average to 49, each tracked frame took 233 ms at speed 3 and 85 % of
+the frames were dropped, with gaps of up to 30 (`ledger.md`). A keep-last queue hides the gaps from everything downstream, and the gaps grow
+with the load, which is when the tracker is least able to bridge them.
 
 An unbounded queue shows the other choice. At speed 3 with no bound, every frame was tracked, the ATE was
 {{< var ch17.r_s3u_ate >}} m, and the last frame came out {{< var ch17.r_s3u_lat_end_s >}} s after it arrived; the
@@ -506,7 +518,7 @@ $$ {#eq-rt-nodrop}
 
 For depth 1 a lone slow frame may take two periods, not one. Two in a row may not: 1.6 periods twice gives
 $\ell = 1.6$, then $0.6 + 1.6 = 2.2$, and a frame is lost. In the profile {{< var ch17.p_over_period >}} frames ran longer
-than one period and {{< var ch17.p_over_2period >}} longer than two, so a limit of one period counts about four times as
+than one period and {{< var ch17.p_over_2period >}} longer than two, so a limit of one period counts about eight times as
 many frames as can cost a drop on their own. The budget was fixed before the runs and is kept: it is a budget for latency,
 met by a system whose frames are nearly all done before the next one arrives. A budget for drops alone would
 bound the 99th percentile of $\ell_k$ by two periods. Each
@@ -536,7 +548,8 @@ of KITTI 00, changes against the base configuration. {#tbl-rt-sweep}
 One change met the whole budget: 500 features, at {{< var ch17.sw_n500_ms >}} ms on average and
 {{< var ch17.sw_n500_p99 >}} ms at the 99th percentile. 1000 features ({{< var ch17.sw_n1000_ms >}} ms) and the
 keyframe ratio 0.5 ({{< var ch17.sw_rule05_ms >}} ms) also cut the mean below 50 ms but left the 99th percentile
-above the period. Fewer features cost accuracy that one run resolves: 1000 and 500 features changed the ATE by
+above the period. For drops alone every change is enough: by @eq-rt-nodrop on the measured times the base configuration loses
+{{< var ch17.sw_base_drop >}} frame of 600 and each of the five changes none. Fewer features cost accuracy that one run resolves: 1000 and 500 features changed the ATE by
 {{< var ch17.sw_n1000_date >}} m and {{< var ch17.sw_n500_date >}} m, beyond the floor of {{< var ch17.floor_ate >}} m.
 The two differ from each other by less than the floor, so this run does not order them. The ratio 0.5 changed
 the ATE by {{< var ch17.sw_rule05_date >}} m, which one run does not resolve, although it closed
@@ -673,14 +686,14 @@ solve is the right tool; the slopes there are why.
 `validate.py` runs, in order and alone on the machine: the clock checks, the profile over all of KITTI 00, three
 real-time replays of frames 0 to 599, the timing of each configuration on the same frames, and the three
 virtual-time runs; then the seven configurations over all of KITTI 00 in parallel for their accuracy only, and the
-pose-graph timing. The whole run took {{< var ch17.run_min >}} min at load averages between 3 and 7. The first full
+pose-graph timing. The whole run took {{< var ch17.run_min >}} min on a machine with no other job. The first full
 run after the fix of @sec-rt-drops ran while other jobs held the load average between 49 and 86; it took 37 min and
-failed P1 and D3, and both passed when the load fell (`ledger.md`). Every timing is stored with the load average at
+failed P1 and D3 (`ledger.md`). Every timing is stored with the load average at
 the time (`loads` in `results.json`). The smoke run (`--smoke`) uses the same code on frames 0 to 199 and 0 to 149;
 after the fix it failed P1 twice under that load and passed at a load near 4. After the first smoke run, which passed, the timing of the sweep moved out of the parallel
 batch because the base configuration ran 1.66 times slower per frame there than alone; nothing else changed (see
-`ledger.md`). Checks: {{< var ch17.status >}}. D3 failed in the first full run; @sec-rt-drops shows the test that
-found its cause and the fix, after which it passes.
+`ledger.md`). Checks: {{< var ch17.status >}}. D3 fails, and @sec-rt-drops shows why its outcome
+changes from run to run.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -692,7 +705,7 @@ found its cause and the fix, after which it passes.
 | Q2 | queue model, bounded | M/M/1/K blocking probability | 0.01 | pass |
 | D1 | replay counts | sequence-number gaps | exact | pass |
 | D2 | replay drops | queue model on the replay's times | 1 % of frames | pass |
-| D3 | silent drops | ground truth at the true frames | 5 % dropped, ATE 5 times | pass |
+| D3 | silent drops | ground truth at the true frames | 5 % dropped, ATE 5 times | fail, open (passed on 2026-12-22) |
 | T1 | keyframe schedule | Lindley's recursion, @eq-rt-bound | exact, bound | pass |
 | S1 | pose-graph $H$ | @eq-rt-nnz; slopes 3 and 1 | exact; $\ge 2$, $\le 1.5$, ratio 10 | pass |
 | W1 | warnings | none | 0 | pass |
@@ -724,7 +737,7 @@ machine, at that load, the cause is not isolated (`ledger.md`). What the test do
 timing comparison here has to beat.
 
 A queue model's prediction misses the real replay. Feed the model the replay's own measured send and service times.
-If it then reproduces the drops exactly, as it did here (check D2), the model is right and the service times changed:
+If it then reproduces the drops, as it did here to one frame of 600 (check D2), the model is right and the service times changed:
 here the mean went from {{< var ch17.p_mean_ms >}} ms in the profile to {{< var ch17.r_s1_svc_ms >}} ms in the
 replay, for reasons this chapter did not separate. If it still misses, the queue rule in the model and in
 the code differ; test the two on a hand case such as @sec-rt-queue's seven frames.

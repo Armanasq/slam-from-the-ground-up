@@ -27,7 +27,6 @@ class Settings(NamedTuple):
     loops: bool = True          # loop closing on
     cull: bool = True           # keyframe and map-point culling on
     reloc: bool = True          # relocalisation on a tracking loss (chapter 15)
-    keep_velocity: bool = False # after a loss or a relocalisation, predict on with the last tracked motion instead of standing still
     theta: float = 100          # essential graph: covisibility edges with at least theta shared points; inf = tree only
     theta_conn: int = 15        # covisibility graph edge: at least 15 shared points
     theta_score: int = 30       # loop detection: s_min over keyframes with at least 30 shared points
@@ -43,6 +42,7 @@ class Settings(NamedTuple):
     sweep: tuple = ()           # extra theta values solved (not applied) at every loop, for the chapter's figure
     descriptor_policy: str = "representative"  # map-point descriptor: "representative" (ORB-SLAM3, set at keyframes)
     #                               or "newest" (before ad23fb7: tracking overwrites it; chapter 12's policy)
+    keep_velocity: bool = False # after a loss or a relocalisation, predict on with the last tracked motion instead of standing still
 
 
 # ---------------------------------------------------------------- covisibility and the spanning tree

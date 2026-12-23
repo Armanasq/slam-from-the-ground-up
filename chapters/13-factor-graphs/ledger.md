@@ -106,3 +106,7 @@
 - Expected from the run: the same numbers, and every check's outcome as on 2026-12-21.
 - Full run (2026-12-23): `q_*` as expected; no verdict and no other value changed except rounding residuals and timings. The timings were taken at
   load 12 to 17 with other jobs running and are 2 to 3 times slower than on 2026-12-21. To repeat on an idle machine.
+
+## 2026-12-23 full run on an idle machine
+
+Load 2 before and after. Timings are 1.5 to 3.5 times shorter; every verdict is the same. Four rounding-level differences (1e-11 to 1e-15) moved as well.

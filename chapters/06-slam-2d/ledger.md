@@ -222,3 +222,8 @@ and removes the ambiguity, or with a separate, looser threshold for new landmark
 - Side effects of the full `validate.py` (6 processes, load about 20 from other jobs): no old verdict and no value changed except timings, which are
   faster than the recorded ones (largest update 577.9 ms to 82.4 ms, slope 2.26 to 2.06, total 846 s to 726 s), so the earlier file held the more loaded ones. The new ones were
   not taken on an idle machine either.
+
+## 2026-12-23 full run on an idle machine: Q1a fails, and the owner's ruling is now recorded
+
+Slope 2.45, outside [1.7, 2.3]. At 800 landmarks the update fell from 34.5 to 13.0 ms, at 1600 from 82.4 to 69.2 ms, against the last loaded run: the largest map is bound by
+memory. The owner retired Q1a on 2026-12-20 (first entry); `decisions.json` could not hold the ruling while the check passed. No other verdict changed.

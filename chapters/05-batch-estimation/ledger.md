@@ -192,3 +192,7 @@ t_r2b.py); their findings are copied here.
   run was repeated at a load of about 45 and every other value came out the same. `results.json` holds the second run as it was written:
   dense 92.9 s, sparse 168.6 ms, ratio 551 (before: 14.56 s, 14.9 ms, 976). These timings, and only these, describe the load and not
   the solver. Open: rerun `validate.py` on an idle machine.
+
+## 2026-12-23 full run on an idle machine
+
+The dense solve takes 14.4 s (92.9 on the loaded machine), the sparse one 11.6 ms, speed-up 1239 (551). Only timings changed.
