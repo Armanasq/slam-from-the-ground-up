@@ -709,6 +709,426 @@ read against them, gives this:
 
 : Questions for a learned SLAM result, applied to DPVO [@teed2023dpvo]. {#tbl-learned-reading}
 
+## Write it yourself {#sec-learned-write}
+
+`slamkit.learned` asks PyTorch for its derivatives. Here you write the part PyTorch does, in numpy, and then learn six
+range weights through a Gauss-Newton solve. We choose the noise of the ranges, so the right weights are known. Work as in
+@sec-batch-write. Six beacons stand on a circle of 4 m, and every second one is six times noisier than its neighbours:
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+"""Chapter 31 from scratch: automatic differentiation, and range weights
+learned through a Gauss-Newton solve. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+from scipy.optimize import minimize
+
+SIGMA = np.array([0.05, 0.3] * 3)[:, None]  # noise of the six beacons, m
+ANGLE = np.arange(6) * np.pi / 3
+BEACONS = 4 * np.c_[np.cos(ANGLE), np.sin(ANGLE)]
+```
+
+### Step 1: an array that remembers where it came from
+
+Every operation returns its value and, for each input, a function that
+turns "gradient with respect to my output" into "gradient with respect to this input". Going back is then a walk over the
+recorded operations in reverse order, which adds up what arrives at every array. First write the referee, central differences:
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def slope(f, x, h=1e-5):
+    """Central differences of f in every entry of x. f returns a Var."""
+    steps = h * np.eye(x.size).reshape(-1, *x.shape)
+    rise = [(f(x + d) - f(x - d)).value.item() for d in steps]
+    return np.reshape(rise, x.shape) / (2 * h)
+```
+
+Then write a class `Var` with `+`, `-`, `*`, `/`, `**`, `@` and `sum`, the functions `mT` (transpose of the last two axes), `exp` and `solve`,
+and `backward(out, seed)`. Leave `solve` until the others pass. Its rule follows from $x = A^{-1} b$: if $g$ is the gradient
+with respect to $x$, then $A^{-\top} g$ is the one with respect to $b$, and $-A^{-\top} g\, x^\top$ the one with respect to $A$.
+
+The first test has an answer you can do in your head, and it uses `x` three times on purpose. The second mixes the shapes `(5, 2, 2)`,
+`(2, 1)` and `(2,)`, so that numpy has to stretch all of them:
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def test_used_twice():
+    x = Var([[3.0]])  # y = x / 2 + x x, so dy/dx = 1 / 2 + 2 x
+    backward(x / 2 + x * x)
+    assert x.grad == 6.5
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def test_every_operation():
+    rng = np.random.default_rng(0)
+    A, b, c = rng.normal(size=(5, 2, 2)), rng.random((2, 1)), rng.random(2)
+
+    def f(*args):
+        A, b, c = map(as_var, args)
+        y = solve(mT(A) + 4 * np.eye(2), b * c - A) @ b
+        return (exp(y) / (np.ones(2) - b) ** 2 * c).sum()
+
+    v = Var(A), Var(b), Var(c)
+    backward(f(*v))
+    for k in range(3):
+        num = slope(lambda x: f(*v[:k], x, *v[k + 1 :]), v[k].value)
+        np.testing.assert_allclose(v[k].grad, num, rtol=1e-6, atol=1e-7)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def fit_shape(g, shape):
+    """Undo broadcasting: sum g over the axes numpy had stretched."""
+    g = g.sum(tuple(range(g.ndim - len(shape))))
+    axes = tuple(k for k, n in enumerate(shape) if n == 1)
+    return g.sum(axes, keepdims=True)
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+class Var:
+    """An array that remembers which arrays it was computed from. back
+    holds one function per parent: gradient here -> gradient there."""
+
+    __array_ufunc__ = None  # let array - Var reach Var.__rsub__
+
+    def __init__(self, value, parents=(), back=()):
+        self.value = np.asarray(value, float)
+        self.parents, self.back = parents, back
+
+    def __add__(a, b):
+        b = as_var(b)
+        return Var(a.value + b.value, (a, b), (lambda g: g, lambda g: g))
+
+    def __mul__(a, b):
+        b = as_var(b)
+        back = (lambda g: g * b.value, lambda g: g * a.value)
+        return Var(a.value * b.value, (a, b), back)
+
+    def __pow__(a, n):
+        back = (lambda g: g * n * a.value ** (n - 1),)
+        return Var(a.value**n, (a,), back)
+
+    def __matmul__(a, b):
+        b = as_var(b)
+        back = (lambda g: g @ mT(b.value), lambda g: mT(a.value) @ g)
+        return Var(a.value @ b.value, (a, b), back)
+
+    def __sub__(a, b):
+        return a + as_var(b) * -1.0
+
+    def __rsub__(a, b):
+        return as_var(b) - a
+
+    def __truediv__(a, b):
+        return a * as_var(b) ** -1.0
+
+    def sum(a, axis=None):
+        s = a.value.sum(axis, keepdims=True)
+        return Var(s, (a,), (lambda g: g * np.ones_like(a.value),))
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def as_var(x):
+    return x if isinstance(x, Var) else Var(x)
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def mT(a):
+    """Transpose the last two axes of an array or a Var."""
+    if isinstance(a, Var):
+        return Var(mT(a.value), (a,), (mT,))
+    return a.swapaxes(-1, -2)
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def exp(a):
+    e = np.exp(a.value)
+    return Var(e, (a,), (lambda g: g * e,))
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def solve(A, b):
+    """x = A^-1 b for (..., n, n) and (..., n, 1)."""
+    x, B = np.linalg.solve(A.value, b.value), np.linalg.inv(mT(A.value))
+    return Var(x, (A, b), (lambda g: -B @ g @ mT(x), lambda g: B @ g))
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def backward(out, seed=1.0):
+    """Put d(sum(seed * out)) / dv into v.grad for every v behind out."""
+    order, seen = [], set()
+
+    def visit(v):
+        if id(v) not in seen:
+            seen.add(id(v))
+            for p in v.parents:
+                visit(p)
+            order.append(v)
+
+    visit(out)
+    for v in order:
+        v.grad = np.zeros_like(v.value)
+    out.grad = out.grad + seed
+    for v in reversed(order):
+        for p, back in zip(v.parents, v.back):
+            p.grad = p.grad + fit_shape(back(v.grad), p.value.shape)
+```
+
+- `p.grad = p.grad + ...` adds. With `p.grad = ...` the last use of an array wins, and all four tests of this file fail. An
+  example that uses every array once does not show this bug
+- `order` holds an array only after everything it was computed from. If it is appended before its parents are visited, an
+  array can hand its gradient on before all of it has arrived
+- `fit_shape` undoes broadcasting: a value that numpy copied five times on the way out gets the sum of five gradients back
+- in `test_every_operation` the matrix for `solve` is not symmetric. The usual bug here is to forget the transpose, and in a
+  Gauss-Newton solve nothing shows it, because $J^\top W J$ is symmetric
+- `__array_ufunc__ = None` is for `array - Var`. Without it numpy subtracts element by element, and you get an array of
+  `Var` objects instead of one `Var`
+:::
+
+### Step 2: the hand example, through your solver
+
+The weighted mean of @sec-learned-hand is one call of `solve`:
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def test_weighted_mean_by_hand():
+    y, w = Var([[1.0], [3.0]]), Var([[1.0], [3.0]])
+    x = solve(w.sum(0), (w * y).sum(0))
+    backward(x)
+    np.testing.assert_allclose(x.value, [[2.5]])
+    np.testing.assert_allclose(w.grad, [[-0.375], [0.125]])
+    np.testing.assert_allclose(y.grad, [[0.25], [0.75]])
+```
+
+### Step 3: the two gradients of a range solve
+
+Now the problem of @sec-learned-range, for `T` positions at once. Write `gradient(x, z, w)`, which returns $J^\top W r$ and $J^\top W J$ with
+shapes `(T, 2, 1)` and `(T, 2, 2)`, and `positions(z, w, steps)`, a Gauss-Newton loop from the centre. With your own
+operations inside, the unrolled gradient is there for free.
+
+Then write `implicit`, @eq-learned-ift. It gets the solution as plain numbers. The full Hessian needs no second derivatives by hand:
+it is the derivative of the gradient $g$, and `backward` can take that, one row at a time.
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def test_two_ways_agree_with_differences():
+    num, (unrolled, ift, _), w, _ = ways(12)
+    top = np.abs(num).max()
+    np.testing.assert_allclose(unrolled / top, num / top, atol=1e-7)
+    np.testing.assert_allclose(ift, unrolled, rtol=1e-9)
+    # twice every weight is the same problem, so along w nothing changes
+    assert abs((w * ift).sum()) < 1e-12 * top
+```
+
+Doubling all the weights leaves the minimum where it is, so the gradient along $w$ itself must be zero. The last line
+checks that. This helper runs everything on one position:
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def ways(steps):
+    """dU/dw after K steps for one position: differences, unrolled,
+    implicit, implicit with J' W J. Also the distance still to go."""
+    truth, z = flight(1, 3)
+    w = Var(np.linspace(0.5, 1.5, 6)[:, None])
+    x, U = upper(z, w, truth, steps)
+    backward(U)
+    num = slope(lambda w: upper(z, w, truth, steps)[1], w.value)
+    args = x.value, z, w.value, 2 * (x.value - truth)
+    grads = [w.grad, implicit(*args), implicit(*args, drop=True)]
+    left = positions(Var(z), w, 20).value - x.value
+    return num, grads, w.value, np.linalg.norm(left)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def gradient(x, z, w):
+    """g = J' W r and J' W J of the ranges, for positions x (T, 1, 2),
+    ranges z (T, 6, 1) and weights w (6, 1)."""
+    e = x - BEACONS
+    d = (e**2).sum(-1) ** 0.5
+    J = e / d
+    return mT(J) @ (w * (d - z)), mT(J) @ (w * J)
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def positions(z, w, steps):
+    """Gauss-Newton from the centre, for all T positions at once."""
+    x = Var(np.zeros((len(z.value), 1, 2)))
+    for _ in range(steps):
+        g, H = gradient(x, z, w)
+        x = x - mT(solve(H, g))
+    return x
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def implicit(x_star, z, w, dU_dx, drop=False):
+    """dU/dw at a solution, from one linearisation and no history. drop
+    uses J' W J for the Hessian, without the second derivatives."""
+    x, w = Var(x_star), Var(w)
+    g, H_gn = gradient(x, Var(z), w)
+    rows = []
+    for k in range(2):  # the full H is the derivative of g
+        backward(g, np.eye(2)[k][:, None])
+        rows.append(x.grad[:, 0])
+    H = H_gn.value if drop else np.stack(rows, 1)
+    backward(g, -np.linalg.solve(mT(H), mT(dU_dx)))
+    return w.grad
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def upper(z, w, truth, steps=8):
+    """The solution, and U, its mean squared distance from the truth."""
+    x = positions(as_var(z), as_var(w), steps)
+    return x, ((x - truth) ** 2).sum() * (1 / len(truth))
+```
+
+- positions `(T, 1, 2)` minus beacons `(6, 2)` give `(T, 6, 2)`, and that divided by the distances is $J$ for all positions at once
+- `implicit` starts from a new `Var(x_star)`, which has no parents. The solver's history is not used, which saves the
+  memory measured in @sec-learned-cost
+- `backward` sets the gradients to zero before it starts. `implicit` calls it three times on the same arrays, and without
+  the reset the rows of the Hessian add up
+:::
+
+### Step 4: learn the weights
+
+The network of this chapter is reduced to its last layer: six numbers $s_i$ with $w_i = e^{s_i}$, which keeps every weight
+positive. Write the loss for `scipy.optimize.minimize`, a generator of flights, and the training call:
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def loss(s, z, truth, steps=8):
+    """U with weights exp(s), and dU/ds."""
+    s = Var(np.reshape(s, (6, 1)))
+    U = upper(z, exp(s), truth, steps)[1]
+    backward(U)
+    return U.value.item(), s.grad.ravel()
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def flight(n, seed):
+    """n true positions near the centre and their noisy ranges."""
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(-2, 2, (n, 1, 2))
+    z = np.linalg.norm(x - BEACONS, axis=-1, keepdims=True)
+    return x, z + SIGMA * rng.normal(size=z.shape)
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def learn(x, z, steps=8, kinds=np.eye(6)):
+    """Log weights that minimise U, and the root of that U. kinds (6, k):
+    s = kinds @ a, so that beacons can share one of k numbers."""
+
+    def shared(a):
+        U, g = loss(kinds @ a, z, x, steps)
+        return U, kinds.T @ g
+
+    start = np.zeros(kinds.shape[1])
+    out = minimize(shared, start, method="BFGS", jac=True)
+    return kinds @ out.x, out.fun**0.5
+```
+
+`kinds` lets several beacons share one number. Leave it at the identity for now. Step 6 needs it.
+:::
+
+Theory gives the target. For small errors the best weights are $1/\sigma_i^2$, so a good beacon should weigh 36 times as much as a noisy one.
+Only this ratio can be learned, for the reason in the last test of step 3.
+
+### Step 5: break it
+
+Train on 5, 20, 100 and 500 positions and measure each result on 4000 new ones. Then train through a solver that takes one
+step only. Before you run it, guess which training set gives the smallest training error.
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+def main():
+    print("steps  distance left  unrolled  implicit  with J'WJ")
+    for K in [1, 2, 3, 4, 6, 8]:
+        num, grads, _, left = ways(K)
+        err = [np.abs(g - num).max() / np.abs(num).max() for g in grads]
+        print(f"{K:5d}  {left:11.0e} m", *(f"{e:9.0e}" for e in err))
+    truth, z = flight(4000, 100)
+
+    def report(name, s, own="   -   "):
+        ratio = np.exp(s[::2].mean() - s[1::2].mean())
+        new = loss(s, z, truth)[0] ** 0.5
+        print(f"{name:21s} {ratio:9.0f}   {own}  {new:.3f} m")
+
+    print("weights             good : bad  training  4000 new positions")
+    report("all equal", np.zeros(6))
+    report("1 / sigma^2", -2 * np.log(SIGMA.ravel()))
+    for n, steps in [(5, 8), (20, 8), (100, 8), (500, 8), (500, 1)]:
+        s, own = learn(*flight(n, 0), steps)
+        report(f"{n} positions, K = {steps}", s, f"{own:.3f} m")
+    s, own = learn(*flight(5, 0), kinds=np.tile(np.eye(2), (3, 1)))
+    report("5, one per kind", s, f"{own:.3f} m")
+```
+
+```{.python filename="chapters/31-learned-slam/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_used_twice
+ok test_every_operation
+ok test_weighted_mean_by_hand
+ok test_two_ways_agree_with_differences
+steps  distance left  unrolled  implicit  with J'WJ
+    1        1e-01 m     2e-10     7e-01     7e-01
+    2        2e-03 m     9e-10     1e-01     9e-02
+    3        6e-05 m     1e-09     2e-03     4e-02
+    4        2e-06 m     1e-09     6e-05     4e-02
+    6        2e-09 m     7e-10     9e-08     4e-02
+    8        2e-12 m     9e-10     9e-10     4e-02
+weights             good : bad  training  4000 new positions
+all equal                     1      -     0.176 m
+1 / sigma^2                  36      -     0.059 m
+5 positions, K = 8          603   0.034 m  0.072 m
+20 positions, K = 8         985   0.054 m  0.062 m
+100 positions, K = 8         49   0.061 m  0.059 m
+500 positions, K = 8         33   0.061 m  0.059 m
+500 positions, K = 1          3   0.142 m  0.108 m
+5, one per kind              21   0.050 m  0.059 m
+```
+
+In the upper table the unrolled gradient is right in every row, because it differentiates what the program does,
+finished or not. The implicit one assumes a minimum. After one step $x$ is not there yet, and the gradient is wrong by 70 %. It gets as good as the
+other as the distance left shrinks. The last column stops at 4 %, the term Gauss-Newton drops, and more steps do not help.
+
+In the lower table, five positions give the smallest training error and the worst weights of the four converged runs. Six free weights fit the noise of thirty ranges. With 500 positions the ratio is 33, and
+new positions are as accurate as with $1/\sigma^2$. The training error cannot tell you which case you are in. New positions can.
+
+The row with $K = 1$ has enough data and a correct gradient, and the weights are still wrong. One step from the centre does not reach the
+minimum, so the training loss contains the error of the solver too. Set the noise to zero and
+the one-step error is more than three times larger with $1/\sigma^2$ than with equal weights. Training finds weights that hide
+the unfinished solve, and they are the wrong noise model for a solver that converges. Check the distance left before you
+trust learned weights.
+
+### Step 6: what a mature system does
+
+The overfit has a cause that can be removed: there were more free weights than the data can support. The six beacons are of two kinds, so two numbers are
+enough. That is `kinds`, and its gradient is one product, $K^\top\, dU/ds$ for $s = K a$. With the same five positions the last row of the output
+gives a ratio of 21 instead of 603, and new positions are as accurate as with five hundred. We tried four more flights of five positions: every one improved, but on two of
+them the ratio came out near 7 and the error stayed near 0.07 m. Fewer numbers reduce the need for data, they do not
+remove it. Someone also has to know which sensors are alike. If you do not, start from the weights of the data sheet and stop training when the error
+on held-out flights rises.
+
+The unfinished solve needs a check, and the check is cheap. Take one more step before you use a gradient, and look at its length. In the upper table
+the implicit gradient has an error of $9 \times 10^{-8}$ when $2 \times 10^{-9}$ m are left. The row "500 positions, K = 8" is the repair of the last failure: same data, same gradient code, a finished solve. If you
+cannot afford to finish, use the unrolled gradient, which is right for the steps you did take, and then also run the solver with that number of steps in the field.
+
+Neither repair tells you that the training flights resemble the ones to come. @sec-learned-reading has the questions for that.
+
+To go on, replace `gradient` by the reprojection error of @sec-bundle-adjustment and the six numbers by the output of a network. `Var` and
+`backward` stay as they are.
+
 ## When your numbers disagree {#sec-learned-disagree}
 
 A learned system adds two layers in which a disagreement can hide, the software stack and the training distribution,

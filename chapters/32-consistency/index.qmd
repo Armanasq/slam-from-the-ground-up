@@ -527,6 +527,434 @@ The legged robot of @sec-consistency-claim and this filter fail in opposite dire
 noise model and its data; both were detectable with the samples at hand, which is what @tbl-cons-mde was computed to
 know before either was looked at.
 
+## Write it yourself {#sec-consistency-write}
+
+You write a consistency test, then an EKF-SLAM that fails it, then the repair. The filter runs in 200 simulated worlds at once, so every array
+has the world as its first axis. The robot drives a circle of 2 m among five landmarks that it always sees. Its start is uncertain
+by 5° in heading, and no sensor can ever reduce that number: range and bearing are measured from the robot, so they say
+nothing about how the whole world is turned.
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+"""Chapter 32 from scratch: a consistency test and what it can detect, then
+an EKF-SLAM that learns its heading from nothing, and the repair.
+Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+from scipy.stats import chi2
+
+PRIOR = np.array([0.2, 0.2, np.radians(5)])  # start: x, y (m), heading
+ODOMETRY = np.array([0.05, 0.05, np.radians(1)])  # per step
+SENSOR = np.array([0.1, np.radians(1)])  # range (m), bearing
+STEP = np.array([0.5, 0, 0.25])  # drives a circle of 2 m radius
+MARKS = np.array([[6.0, 1], [2, 7], [-5, 4], [-3, -5], [4, -4]])
+```
+
+### Step 1: the test, and what it can see
+
+Write `nees(E, P)` for `n` errors at once, `band(n, d)` from @eq-cons-band and `detectable(n, d)` from @eq-cons-mde. The numbers
+of @sec-consistency-hand are the first test, with the closed-form distribution as judge of the band. The second one draws
+100,000 experiments and counts how often they leave the band:
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def test_nees_and_band_by_hand():
+    P = np.array([[[0.04, 0.02], [0.02, 0.09]]])
+    E = np.array([[0.3, -0.15], [-0.1, -0.2], [0.1, 0.1]])
+    np.testing.assert_allclose(nees(E, P), [3.375, 0.53125, 0.28125])
+    x = 3 * band(3, 2)  # chi-square with 6 degrees, in closed form
+    F = 1 - np.exp(-x / 2) * (1 + x / 2 + x**2 / 8)
+    np.testing.assert_allclose(F, [0.025, 0.975])
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def test_detectable_by_drawing():
+    rng = np.random.default_rng(0)
+    for factor in detectable(8, 3):
+        draws = factor * rng.chisquare(3, (100000, 8)).mean(1)
+        lo, hi = band(8, 3)
+        assert abs(np.mean((draws < lo) | (draws > hi)) - 0.8) < 0.006
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def nees(E, P):
+    """Squared length of errors E (n, d) under covariances P (n, d, d)."""
+    return (E * np.linalg.solve(P, E[..., None])[..., 0]).sum(-1)
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def band(n, d, p=0.95):
+    """Where the mean of n independent values lies with probability p."""
+    return chi2.ppf([(1 - p) / 2, (1 + p) / 2], n * d) / n
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def detectable(n, d, p=0.95, power=0.8):
+    """The errors in variance that leave the band with this probability:
+    true over reported at least the first, or at most the second."""
+    lo, hi = chi2.ppf([(1 - p) / 2, (1 + p) / 2], n * d)
+    return hi / chi2.ppf(1 - power, n * d), lo / chi2.ppf(power, n * d)
+```
+
+`solve(P, E[..., None])` avoids an inverse, and the added axis makes each error a column. The usual slip is in `band`: $n$
+values of $d$ degrees of freedom add up to a $\chi^2_{nd}$, and the mean is that divided by $n$, not by $nd$.
+:::
+
+### Step 2: the models, with the place of the derivative as an argument
+
+The models are @eq-slam2d-motion and @eq-slam2d-obs. One thing is new. A usual filter calculates a Jacobian where it calculates the
+prediction. Here the two must be separate, because the experiment is about where the Jacobian is taken. So
+`move_jacobians(a, b, size)` gets both ends of the motion. Its heading column is $(a_y - b_y,\ b_x - a_x)$, the motion turned by 90°.
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def test_jacobians():
+    x, l = np.array([[0.3, -0.2, 0.4]]), MARKS[None]
+    v, u = np.c_[x, l.reshape(1, -1)], STEP[None]
+
+    def slope(f, v):
+        d = 1e-6 * np.eye(v.size)
+        return (f(v + d) - f(v - d)).T / 2e-6
+
+    H = observe_jacobian(x, l)[0]
+    np.testing.assert_allclose(H, slope(look, v), atol=1e-8)
+    F, G = move_jacobians(x, move(x, u), 3)
+    Fn = slope(lambda x: move(x, np.tile(u, (3, 1))), x)
+    Gn = slope(lambda u: move(np.tile(x, (3, 1)), u), u)
+    np.testing.assert_allclose(F[0], Fn, atol=1e-8)
+    np.testing.assert_allclose(G[0], Gn, atol=1e-8)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def wrap(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def move(x, u):
+    """Poses x (n, 3) followed by odometry u (n, 3)."""
+    c, s = np.cos(x[:, 2]), np.sin(x[:, 2])
+    dx, dy = c * u[:, 0] - s * u[:, 1], s * u[:, 0] + c * u[:, 1]
+    return np.c_[x[:, 0] + dx, x[:, 1] + dy, wrap(x[:, 2] + u[:, 2])]
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def move_jacobians(a, b, size):
+    """Derivatives of the move from a to b in the state and in u."""
+    F = np.tile(np.eye(size), (len(a), 1, 1))
+    F[:, 0, 2], F[:, 1, 2] = a[:, 1] - b[:, 1], b[:, 0] - a[:, 0]
+    G = np.zeros((len(a), size, 3))
+    c, s = np.cos(a[:, 2]), np.sin(a[:, 2])
+    G[:, 0, 0], G[:, 0, 1], G[:, 1, 0], G[:, 1, 1] = c, -s, s, c
+    G[:, 2, 2] = 1
+    return F, G
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def observe(x, l):
+    """Ranges and bearings (n, 2 m) of landmarks l (n, m, 2)."""
+    d = l - x[:, None, :2]
+    bearing = wrap(np.arctan2(d[..., 1], d[..., 0]) - x[:, 2:])
+    return np.stack([np.hypot(*d.T).T, bearing], -1).reshape(len(x), -1)
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def look(state):
+    """The same from whole states: a pose, then the landmarks."""
+    n = len(state)
+    return observe(state[:, :3], state[:, 3:].reshape(n, -1, 2))
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def observe_jacobian(x, l):
+    """(n, 2 m, 3 + 2 m) derivatives in the pose and all landmarks."""
+    n, m, _ = l.shape
+    H = np.zeros((n, 2 * m, 3 + 2 * m))
+    for j in range(m):
+        dx, dy = (l[:, j] - x[:, :2]).T
+        r = np.hypot(dx, dy)
+        D = np.stack([dx / r, dy / r, -dy / r**2, dx / r**2], -1)
+        D = D.reshape(n, 2, 2)
+        H[:, 2 * j : 2 * j + 2, :2] = -D
+        H[:, 2 * j : 2 * j + 2, 3 + 2 * j : 5 + 2 * j] = D
+        H[:, 2 * j + 1, 2] = -1
+    return H
+```
+
+The noise enters through `G` at the heading before the step. `observe` interleaves range and bearing, so `[:, ::2]` are the
+ranges and `[:, 1::2]` the bearings.
+:::
+
+### Step 3: the filter, with three choices of linearisation point
+
+`slam(points)` is the EKF-SLAM of @sec-ekfslam with one switch. `"latest"` takes each Jacobian at the newest estimate, which is the
+standard filter. `"true"` takes it at the true state, which only a simulator can do. `"first"` takes it at the first estimate each quantity
+ever had: the predicted pose, before its update, and the landmark as it was placed.
+
+While it runs, stack $H_k F_k \cdots F_1$ for the first world. This is the observability matrix of @eq-obs-matrix. A direction it maps to
+zero is one no measurement can see. In the plane there are three: two shifts of everything, and one turn.
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def test_directions_nobody_sees():
+    shift, turn = np.zeros((2, 3 + MARKS.size)), np.zeros(3 + MARKS.size)
+    shift[0, 0] = shift[0, 3::2] = shift[1, 1] = shift[1, 4::2] = 1
+    turn[2], turn[3::2], turn[4::2] = 1, -MARKS[:, 1], MARKS[:, 0]
+    for points, free in [("true", 3), ("latest", 2), ("first", 3)]:
+        M = slam(points, 1, 20, noise=1e-5)[4]
+        np.testing.assert_allclose(M @ np.c_[shift.T, turn], 0, atol=1e-3)
+        s = np.linalg.svd(slam(points, 1, 20)[4], compute_uv=False)
+        assert np.sum(s < 1e-12 * s[0]) == free
+```
+
+The second test uses a twentieth of the noise. The models are then nearly linear, theory says that every version must be consistent, and the
+joint NEES of all 13 numbers checks every line that touches `P`:
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def test_small_noise_is_consistent():
+    # with a twentieth of the noise the models are straight lines
+    for points in ("latest", "first", "true"):
+        truth, mu, P, *_ = slam(points, 400, 20, noise=0.05)
+        lo, hi = band(400, truth.shape[1], 0.999)
+        assert lo < nees(mu - truth, P).mean() < hi
+        # no sensor here measures the heading of the whole world
+        assert np.all(P[:, 2, 2] > (0.05 * PRIOR[2]) ** 2)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def start(x, l, z, P0, R):
+    """Covariance of pose and landmarks after the first look z: each
+    landmark is solved for, l = H_l^-1 (z - H_x x)."""
+    H = observe_jacobian(x, l)
+    A = -np.linalg.solve(H[:, :, 3:], H[:, :, :3])
+    B = np.linalg.inv(H[:, :, 3:])
+    AT, BT = A.swapaxes(1, 2), B.swapaxes(1, 2)
+    P = np.empty((len(x), H.shape[2], H.shape[2]))
+    P[:, :3, :3], P[:, 3:, :3], P[:, :3, 3:] = P0, A @ P0, P0 @ AT
+    P[:, 3:, 3:] = A @ P0 @ AT + B @ R @ BT
+    return P
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def slam(points, runs=200, steps=100, seed=0, noise=1.0, uses=1):
+    """EKF-SLAM in `runs` worlds at once, all landmarks always in sight.
+    points: where the derivatives are taken, "latest", "first" or "true".
+    uses: how often each measurement is used. Returns the true states, the
+    estimates, P, the last H, the observability matrix of the first world,
+    and the mean NIS of each use."""
+    rng = np.random.default_rng(seed)
+    n, size = runs, 3 + MARKS.size
+    P0, Q = (np.diag((noise * s) ** 2) for s in (PRIOR, ODOMETRY))
+    s = noise * np.tile(SENSOR, len(MARKS))
+    R = np.diag(s**2)
+    marks = np.tile(MARKS, (n, 1, 1))
+    x = noise * PRIOR * rng.normal(size=(n, 3))
+    z = observe(x, marks) + s * rng.normal(size=(n, len(s)))
+    mu = np.zeros((n, size))
+    r, b = z[:, ::2], z[:, 1::2]
+    first = np.stack([r * np.cos(b), r * np.sin(b)], -1)
+    mu[:, 3:] = first.reshape(n, -1)
+    at = (x, marks) if points == "true" else (mu[:, :3], first)
+    P = start(*at, z, P0, R)
+    before, Phi, M, nis = mu[:, :3].copy(), np.eye(size), [], []
+    for _ in range(steps):
+        u = STEP + noise * ODOMETRY * rng.normal(size=(n, 3))
+        x_old, x = x, move(x, np.tile(STEP, (n, 1)))
+        old = mu[:, :3].copy()
+        mu[:, :3] = move(old, u)
+        new = mu[:, :3].copy()
+        a, b = {"true": (x_old, x), "latest": (old, new),
+                "first": (before, new)}[points]
+        before = new
+        F, G = move_jacobians(a, b, size)
+        P = F @ P @ F.swapaxes(1, 2) + G @ Q @ G.swapaxes(1, 2)
+        z = observe(x, marks) + s * rng.normal(size=(n, len(s)))
+        l = {"true": marks, "latest": mu[:, 3:].reshape(n, -1, 2),
+             "first": first}[points]
+        H = observe_jacobian(b, l)
+        HT = H.swapaxes(1, 2)
+        for _ in range(uses):
+            nu = z - look(mu)
+            nu[:, 1::2] = wrap(nu[:, 1::2])
+            nis.append(nees(nu, H @ P @ HT + R).mean())
+            K = np.linalg.solve(H @ P @ HT + R, H @ P).swapaxes(1, 2)
+            mu = mu + (K @ nu[..., None])[..., 0]
+            P = P - K @ H @ P
+            P = (P + P.swapaxes(1, 2)) / 2
+        mu[:, 2] = wrap(mu[:, 2])
+        Phi = F[0] @ Phi
+        M.append(H[0] @ Phi)
+    nis = np.reshape(nis, (steps, uses)).mean(0)
+    return np.c_[x, marks.reshape(n, -1)], mu, P, H, np.concatenate(M), nis
+```
+
+- `start` gives a new landmark the error of the pose it was seen from. With zeros in the off-diagonal blocks the small-noise test fails
+- keep the `.copy()` after `mu[:, :3]`. A slice of a numpy array is a view, and the filter changes `mu` in place. We forgot the
+  copy in the line with `before`. Nothing crashed, the three free directions were still there, and the NEES was 3.4 where 3 was right. What gave
+  it away was a heading $\sigma$ of 4.4°, below the 5° of the start. That is now the last line of the small-noise test
+- `"first"` needs `before`, the previous predicted pose, and not `old`, the updated one. With `old` the turn is no longer free
+:::
+
+### Step 4: two questions for one covariance
+
+A covariance can be right about one thing and wrong about another. Ask it twice: for the last pose in the world, and for
+the ranges and bearings of all landmarks from that pose, which do not change when the world is turned.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def pose_nees(truth, mu, P):
+    """NEES (runs,) of the last pose, in the world frame."""
+    e = (mu - truth)[:, :3]
+    e[:, 2] = wrap(e[:, 2])
+    return nees(e, P[:, :3, :3])
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def view_nees(truth, mu, P, H):
+    """The same for what the robot sees: the ranges and bearings of all
+    landmarks from its last pose, whose derivatives are H."""
+    e = look(mu) - look(truth)
+    e[:, 1::2] = wrap(e[:, 1::2])
+    return nees(e, H @ P @ H.swapaxes(1, 2))
+```
+
+`view_nees` uses the Jacobian the filter itself used last. We first took it at the final estimate for every version. For `"true"` the
+NEES then came out below the band, because the Jacobian did not fit the points `P` was built from.
+:::
+
+### Step 5: break it
+
+Three failures are in `main()`: the standard Jacobians, a filter that uses every measurement twice, and a test with too few runs.
+Predict for the first two which of the two questions will notice.
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def main():
+    print("200 worlds, 100 steps   free  heading sigma  NEES pose  view")
+    kept = {}
+    for points in ("true", "latest", "first"):
+        truth, mu, P, H, M, nis = slam(points)
+        s = np.linalg.svd(M, compute_uv=False)
+        sigma = np.degrees(np.sqrt(np.median(P[:, 2, 2])))
+        kept[points] = pose_nees(truth, mu, P)
+        once = nis
+        print(f"derivatives at {points:6s}   {np.sum(s < 1e-12 * s[0])}",
+              f"{sigma:11.1f} deg {kept[points].mean():10.1f}",
+              f"{view_nees(truth, mu, P, H).mean():6.1f}")
+    truth, mu, P, H, _, twice = slam("first", uses=2)
+    print("every measurement twice           ",
+          f"{pose_nees(truth, mu, P).mean():12.1f}",
+          f"{view_nees(truth, mu, P, H).mean():6.1f}")
+    (a, b), (c, d) = band(200, 3), band(200, 10)
+    print(f"95 % band: pose {a:.1f} to {b:.1f}, view {c:.1f} to {d:.1f}")
+    for n in (3, 10, 20):
+        means = kept["latest"][: 200 // n * n].reshape(-1, n).mean(1)
+        lo, hi = band(n, 3)
+        miss = np.mean((means > lo) & (means < hi))
+        print(f"{n:3d} runs see a factor of {detectable(n, 3)[0]:.1f};",
+              f"the EKF passes in {100 * miss:.0f} % of {len(means)} tries")
+    print("NIS, no truth needed, 10 expected:",
+          f"once {once[0]:.1f}, twice {twice[0]:.1f}, {twice[1]:.1f}")
+    for factor in (3, 1.5, 1.2):
+        n = runs_needed(factor, 3)
+        print(f"a factor of {factor} in the pose needs {n} runs")
+```
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_nees_and_band_by_hand
+ok test_detectable_by_drawing
+ok test_runs_needed_from_the_text
+ok test_jacobians
+ok test_small_noise_is_consistent
+ok test_directions_nobody_sees
+200 worlds, 100 steps   free  heading sigma  NEES pose  view
+derivatives at true     3         5.0 deg        3.0    9.9
+derivatives at latest   2         2.3 deg        8.6    9.8
+derivatives at first    3         5.0 deg        3.0    9.8
+every measurement twice                     3.0   19.2
+95 % band: pose 2.7 to 3.3, view 9.4 to 10.6
+  3 runs see a factor of 3.5; the EKF passes in 42 % of 66 tries
+ 10 runs see a factor of 2.0; the EKF passes in 5 % of 20 tries
+ 20 runs see a factor of 1.6; the EKF passes in 0 % of 10 tries
+NIS, no truth needed, 10 expected: once 10.0, twice 10.5, 7.4
+a factor of 3 in the pose needs 4 runs
+a factor of 1.5 in the pose needs 31 runs
+a factor of 1.2 in the pose needs 154 runs
+```
+
+The standard filter ends with a heading $\sigma$ of 2.3° after a start at 5°. Nothing measured the heading. Its Jacobians, taken at a different
+place every step, do not agree on what a turn of the world is, and only two free directions are left. The third
+is where the false information comes from. The pose NEES is 8.6 instead of 3. The view NEES is inside its band: seen from the robot this map is fine, and an
+experiment without the world frame would have passed it. First-estimates Jacobians repair the pose without costing anything in the view.
+
+We expected them to suffer when the first estimates are poor, and tried a start uncertain by 20° instead of 5°. The pose NEES
+stayed at 3.0, and that of the standard filter rose above 100. A wrong first heading turns pose and landmarks together, and
+the relative geometry the Jacobians need stays right.
+
+Using each measurement twice does the opposite. The view NEES doubles, as it must when a covariance is half of what it should be. The pose NEES is still 3.0,
+because the pose error is mostly the 5° of the start, which no measurement touches. A NEES of the
+absolute pose would not have found this bug. Choose the error so that the suspected information enters it.
+
+The lines about 3, 10 and 20 runs are the same test with fewer worlds. Three runs of the wrong filter pass in 42 % of the tries, and step 1 said why
+before any run: at three runs only a factor of 3.5 is found reliably, and the excess here is 2.9.
+
+### Step 6: what a mature system does
+
+The repair of the first failure is already in the table: first-estimates Jacobians. They
+cost one stored pose and one stored position per landmark. @sec-vio-obs does the same for a visual-inertial filter.
+
+Double use should not be repaired by a larger covariance. It is a bookkeeping error, so give every measurement a stamp, and refuse a stamp that was used before. To find out that it
+happens, you do not need the truth. We expected the NIS to give it away and it does, but only in the right place:
+
+- the first use of each measurement has a mean NIS of 10.5 where 10 is right, which is easy to overlook
+- the second use has 7.4. The filter has just moved towards this measurement, so it agrees too well
+
+A NIS that is too small is as much an alarm as one that is too large. For the standard filter the NIS does not help. The false heading changes nothing the robot sees, so only the
+counting of free directions, or a simulator, finds it.
+
+For the number of runs, turn `detectable` round and decide before you start:
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def test_runs_needed_from_the_text():
+    # 32 runs of three numbers find a factor of 1.48, and 31 do not
+    assert runs_needed(detectable(32, 3)[0] + 1e-9, 3) == 32
+    assert abs(detectable(32, 3)[0] - 1.48) < 0.005
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/32-consistency/scratch.py"}
+def runs_needed(factor, d):
+    """The fewest runs that find this factor in four of five tries."""
+    n = 1
+    while detectable(n, d)[0] > factor:
+        n += 1
+    return n
+```
+:::
+
+Four runs are enough for a factor of 3, and 154 for a factor of 1.2. Small errors are expensive to find, so first decide which size would change what you do.
+
 ## When your numbers disagree {#sec-consistency-disagree}
 
 A consistency test compares three things: the estimator's covariance, its error, and the reference that defines

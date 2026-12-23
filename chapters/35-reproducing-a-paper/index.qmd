@@ -547,6 +547,376 @@ shows its ten runs only as colours on a 0 to 0.5 m scale, in Fig. 4 [@campos2021
 protocol can resolve: the alignment choice alone moves the V2_02 keyframes from {{< var ch35.kf_v202_se3_mm >}}
 to {{< var ch35.kf_v202_yaw_mm >}} mm, and the ground-truth choice moves V2_01 by {{< var ch35.v1_shift_mm >}} mm.
 
+## Write it yourself {#sec-repro-write}
+
+This chapter compared a system with a paper. The next thing you will do is compare your system with an older version of itself, and claim it is better. Here you
+write the harness for that claim, and test it on two estimators whose difference is known by calculation. A harness that cannot find a known difference, or finds one
+that is not there, must not judge an unknown one.
+
+The estimators are deliberately small. A robot has two gyros, the second 1.5 times noisier than the first. The old estimator averages them. The new one weights them
+by $1/\sigma^2$. Both integrate the result to a trajectory:
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+"""Chapter 35 from scratch: a harness that compares two estimators. A
+metric with its own check, runs that can be repeated, the smallest
+difference the experiment can see, known before it runs, and a paired
+interval. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+from scipy import stats
+
+GYRO = np.array([1.0, 1.5])  # relative noise of the two gyros on board
+OLD = 0.5  # the old estimator averages them
+NEW = 1.5**2 / (1 + 1.5**2)  # the new one weights by 1 / variance
+```
+
+### Step 1: the metric, checked first
+
+Write `ate(truth, estimate)` with alignment by shift and turn. In the plane, write positions as complex numbers $x + iy$. A turn is then one
+multiplication, and the best one is the direction of $\sum p\,\bar q$ with $p$ and $q$ centred. The checks are a motion that must cost nothing, a square whose
+error you know, and a mirror image that must not be aligned away:
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def test_ate_by_hand():
+    square = np.array([1 + 1j, -1 + 1j, -1 - 1j, 1 - 1j])
+    moved = (5 - 2j) + square * np.exp(0.7j)
+    assert ate(square, moved) < 1e-12
+    # 10 % too large: each corner is off by a tenth of its radius sqrt(2)
+    np.testing.assert_allclose(ate(square, 1.1 * moved), 0.1 * 2**0.5)
+    # a mirror image is not a motion
+    kite = np.array([0, 2, 3 + 1j])
+    assert ate(kite, kite.conj()) > 0.1
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def ate(truth, estimate):
+    """RMS distance after the best shift and turn. Positions in the plane
+    are complex numbers x + iy, (..., steps)."""
+    p = truth - truth.mean(-1, keepdims=True)
+    q = estimate - estimate.mean(-1, keepdims=True)
+    turn = (p * q.conj()).sum(-1, keepdims=True)
+    e = p - turn / np.abs(turn) * q
+    return np.sqrt((np.abs(e) ** 2).mean(-1))
+```
+
+Divide `turn` by its length. If you divide by $\sum |q|^2$ instead, you have the alignment with scale, and the square that is 10 % too large gets a
+perfect score.
+:::
+
+### Step 2: runs you can repeat
+
+Write `sequence(number)` for the data sets, `one_run(weight, number, seed)` for one run and `table` for all of them. The sequences differ a lot: their gyro noise spans a factor of
+ten. A run is fixed by its arguments, and two estimators with the same seed see the same noise.
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def test_runs_repeat():
+    assert one_run(OLD, 3, 1) == one_run(OLD, 3, 1)
+    assert one_run(OLD, 3, 1) != one_run(OLD, 3, 2)
+    assert one_run(OLD, 3, 1) != one_run(OLD, 4, 1)
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def true_difference(old, new):
+    """For small errors the ATE is proportional to the noise of the rate
+    it was made from, and that is known: the log of the ratio."""
+    old, new = (np.hypot(w, (1 - w) * 1.5) for w in (old, new))
+    return np.log(new / old)
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def test_harness_finds_known_differences():
+    for old, new in [(OLD, NEW), (1.0, OLD)]:  # 1.0: the first gyro alone
+        a, b = (table(w, range(100), range(5)).mean(1) for w in (old, new))
+        se = (b - a).std(ddof=1) / 10
+        assert abs((b - a).mean() - true_difference(old, new)) < 3 * se
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def test_claimed_error_is_the_real_one():
+    # repeat a small experiment with new seeds: do its answers scatter as
+    # much as each one says they do?
+    means, claims = [], []
+    for k in range(30):
+        seeds = range(3 * k, 3 * k + 3)
+        a, b = (table(w, range(10), seeds).mean(1) for w in (OLD, NEW))
+        means.append((b - a).mean())
+        claims.append((b - a).std(ddof=1) / 10**0.5)
+    assert 0.6 < np.std(means) / np.mean(claims) < 1.5
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def sequence(number, steps=300):
+    """Data set `number`: its turn rates, and how bad its gyros are."""
+    rng = np.random.default_rng([35, number])
+    size, slow = rng.uniform(0, 0.05, 3), rng.uniform(5, 40, 3)
+    t = np.arange(steps)[:, None] / slow + rng.uniform(0, 7, 3)
+    return (size * np.sin(t)).sum(1), 10 ** rng.uniform(-3, -2)
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def drive(rate):
+    """Positions of a robot that moves 0.1 m a step and turns by rate."""
+    return np.cumsum(0.1 * np.exp(1j * np.cumsum(rate, -1)), -1)
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def one_run(weight, number, seed):
+    """One run: the ATE of the estimator that trusts the first gyro with
+    `weight` and the second with the rest. The same arguments give the
+    same number, and two estimators with one seed get the same noise."""
+    rate, sigma = sequence(number)
+    rng = np.random.default_rng([number, seed])
+    noise = rng.normal(size=(2, len(rate)))
+    gyros = rate + sigma * GYRO[:, None] * noise
+    return ate(drive(rate), drive(np.array([weight, 1 - weight]) @ gyros))
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def table(weight, numbers, seeds):
+    """log ATE, one row per sequence and one column per seed."""
+    return np.log([[one_run(weight, n, s) for s in seeds] for n in numbers])
+```
+
+The generator is seeded with `[number, seed]`. Our first tests also passed with `seed` alone, and that is a serious bug: every sequence then gets the same noise, and fifteen
+sequences count as fifteen independent results when they are not. The true scatter of the answer was twelve times what the harness claimed. The last test exists since then.
+`table` returns logarithms, because an improvement is a ratio, and otherwise the worst sequence decides the mean.
+:::
+
+### Step 3: what can it see?
+
+Before the comparison, calculate the smallest difference it would find in four of five attempts. You need the standard deviation of the per-sequence
+differences, from a pilot on sequences you will not use again. Then turn it round and ask how many sequences you `needed`.
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def test_detectable_by_drawing():
+    rng = np.random.default_rng(0)
+    d = detectable(1.0, 10) + rng.normal(size=(20000, 10))
+    p = stats.ttest_1samp(d, 0, axis=1).pvalue
+    assert abs(np.mean(p < 0.05) - 0.8) < 0.015
+    shift = detectable(1.0, 10, groups=2)
+    a, b = rng.normal(size=(2, 20000, 10))
+    p = stats.ttest_ind(a + shift, b, axis=1).pvalue
+    assert abs(np.mean(p < 0.05) - 0.8) < 0.015
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def detectable(sd, n, groups=1, power=0.8):
+    """Smallest difference of means that n sequences find with this
+    probability, at 95 %. groups=1: sd is that of the paired differences.
+    groups=2: sd is that of each estimator's own column of results."""
+    dof = groups * (n - 1)
+    t = stats.t.ppf(0.975, dof) + stats.t.ppf(power, dof)
+    return t * sd * np.sqrt(groups / n)
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def needed(sd, difference, groups=1):
+    """The fewest sequences for which `difference` is detectable."""
+    n = 2
+    while detectable(sd, n, groups) > difference:
+        n += 1
+    return n
+```
+
+Two quantiles are added. The first keeps false alarms at 5 %. The second is the power. Without it, you calculate the difference that is found every second time, which is a common
+mistake.
+:::
+
+### Step 4: the interval
+
+Write three: `interval` for pairs, `unpaired` for people who forgot that the sequences are the same, and `bootstrap`, which needs no formula.
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def test_intervals_against_scipy():
+    rng = np.random.default_rng(1)
+    a, b = rng.normal(size=(2, 500)) + [[0], [0.3]]
+    ref = stats.ttest_rel(b, a).confidence_interval()
+    np.testing.assert_allclose(interval(a, b), ref)
+    np.testing.assert_allclose(bootstrap(b - a), ref, atol=0.015)
+    ref = stats.ttest_ind(b, a).confidence_interval()
+    np.testing.assert_allclose(unpaired(a, b), ref)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def interval(a, b):
+    """95 % interval of mean(b - a), one pair per sequence."""
+    d = b - a
+    half = stats.t.ppf(0.975, len(d) - 1) * d.std(ddof=1) / len(d) ** 0.5
+    return d.mean() - half, d.mean() + half
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def unpaired(a, b):
+    """The same if nobody noticed that the sequences were the same."""
+    n = len(a)
+    se = np.sqrt((a.var(ddof=1) + b.var(ddof=1)) / n)
+    half = stats.t.ppf(0.975, 2 * n - 2) * se
+    return (b - a).mean() - half, (b - a).mean() + half
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def bootstrap(d, draws=1000, seed=0):
+    """95 % interval of the mean of d, by drawing sequences again."""
+    rng = np.random.default_rng(seed)
+    means = d[rng.integers(len(d), size=(draws, len(d)))].mean(1)
+    return np.percentile(means, [2.5, 97.5])
+```
+
+The unit is the sequence. Average over the seeds first. Ten seeds on one sequence tell you about that sequence, ten times.
+:::
+
+### Step 5: break it
+
+First use the harness as intended. Then leave out the pairing. Then let the old estimator win against itself, by reporting its best seed.
+Predict how much better "best of ten" looks.
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def main():
+    seeds, want = range(10), 0.08
+    pilot = range(1000, 1020)
+    a, b = (table(w, pilot, seeds).mean(1) for w in (OLD, NEW))
+    sd, own = (b - a).std(ddof=1), a.std(ddof=1)
+    n = needed(sd, want)
+    print(f"pilot: sd of the difference {sd:.2f}, of one method {own:.2f}")
+    print(f"to see a change of 8 %: {n} sequences in pairs,",
+          f"{needed(own, want, 2)} without")
+
+    def show(name, a, b, f=interval):
+        lo, hi = f(a, b)
+        print(f"{name:32s} {(b - a).mean():+.2f}  [{lo:+.2f}, {hi:+.2f}]")
+
+    print(f"log ATE, new - old, {n} new sequences; truth",
+          f"{true_difference(OLD, NEW):+.2f}")
+    old, new = (table(w, range(n), seeds) for w in (OLD, NEW))
+    show("paired", old.mean(1), new.mean(1))
+    show("the same numbers, not paired", old.mean(1), new.mean(1), unpaired)
+    other = table(NEW, range(n), range(10, 20))
+    show("other seeds for the new one", old.mean(1), other.mean(1))
+    print("the old estimator against itself")
+    again = table(OLD, range(n), range(10, 20))
+    show("fresh seeds", old.mean(1), again.mean(1))
+    show("best of 10 seeds, per sequence", old.mean(1), again.min(1))
+    lucky = again[:, again.mean(0).argmin()]
+    show("best of 10 seeds, one for all", old.mean(1), lucky)
+    show("best of 10 against best of 10", old.min(1), again.min(1))
+    found = np.zeros(2)
+    for k in range(1, 41):
+        fresh = range(n * k, n * k + n)
+        a, b = (table(w, fresh, seeds).mean(1) for w in (OLD, NEW))
+        found += interval(a, b)[1] < 0, unpaired(a, b)[1] < 0
+    print(f"40 times all of it: found in {found[0]:.0f} with pairs,",
+          f"in {found[1]:.0f} without")
+    rng = np.random.default_rng(0)
+    for m in (5, n):
+        x = rng.normal(size=(2000, m))
+        t = np.array([np.prod(interval(0 * v, v)) > 0 for v in x])
+        boot = np.array([np.prod(bootstrap(v)) > 0 for v in x])
+        flip = np.array([flip_test(v) < 0.05 for v in x])
+        print(f"false alarms with {m:2d}: t {100 * t.mean():.1f} %,",
+              f"bootstrap {100 * boot.mean():.1f} %,",
+              f"sign flips {100 * flip.mean():.1f} %")
+```
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_ate_by_hand
+ok test_runs_repeat
+ok test_harness_finds_known_differences
+ok test_claimed_error_is_the_real_one
+ok test_detectable_by_drawing
+ok test_intervals_against_scipy
+ok test_flip_test_by_hand
+pilot: sd of the difference 0.10, of one method 0.63
+to see a change of 8 %: 15 sequences in pairs, 986 without
+log ATE, new - old, 15 new sequences; truth -0.08
+paired                           -0.09  [-0.13, -0.05]
+the same numbers, not paired     -0.09  [-0.58, +0.40]
+other seeds for the new one      -0.19  [-0.33, -0.06]
+the old estimator against itself
+fresh seeds                      -0.07  [-0.22, +0.07]
+best of 10 seeds, per sequence   -0.96  [-1.14, -0.77]
+best of 10 seeds, one for all    -0.24  [-0.49, +0.02]
+best of 10 against best of 10    -0.18  [-0.42, +0.06]
+40 times all of it: found in 30 with pairs, in 0 without
+false alarms with  5: t 5.8 %, bootstrap 16.4 %, sign flips 0.0 %
+false alarms with 15: t 4.2 %, bootstrap 7.5 %, sign flips 4.0 %
+```
+
+The values are logarithms: −0.08 is 8 % less error. The paired experiment finds the difference with 15 sequences. With the same 300 numbers and no pairing, the interval is
+twelve times wider and contains everything from half the error to 1.5 times. The sequences differ much more from each other than the
+estimators do, and pairing removes exactly that. The power calculation had said so: 986 sequences. In 40 repetitions the paired experiment found the difference 30 times, close to the
+four in five it was planned for, and the unpaired one never.
+
+Pair the seeds too. With other noise for the new estimator the interval is three times wider, and its centre is off by more than the effect.
+
+The best of ten seeds per sequence "improves" the old estimator by 62 % over itself, twelve times the real effect in logarithms, with an interval far from zero. No statistic applied
+afterwards can notice this. Choosing one lucky seed for all sequences looks more honest and still gives 21 %. So fix the seeds and the number of runs in writing before you start, and report all of them.
+
+The false alarms at the end are about the bootstrap. With five sequences it calls equal estimators different in 16 % of the cases, instead of 5 %. Five values contain too little of
+the spread to be drawn from again. Use the $t$ interval for few sequences.
+
+### Step 6: what a mature system does
+
+Pairing is the repair of the second failure, and the first row shows it. For the lucky seed there is no repair after the fact, only a rule before it. What a reader can do is ask that both sides
+had the same luck. The row "best of 10 against best of 10" does this. The 62 % shrink to 16 %, and the interval contains zero, as it should for one estimator against itself. It is also wider by two thirds than with the means, because a
+minimum uses one run of ten. Report the mean or the median of all runs, as the
+ORB-SLAM3 paper does with the median of ten [@campos2021orbslam3, pdf p. 11].
+
+For few sequences there are two remedies. The $t$ interval stays near 5 % at five sequences, because the differences here are drawn from a normal distribution. If you
+do not want to assume that, flip signs. If two estimators are equal, each difference could as well have had the other sign, so count how many
+sign patterns give a mean at least as large as yours:
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def test_flip_test_by_hand():
+    # five differences of one sign: 2 of the 32 sign patterns are as extreme
+    p = flip_test(np.array([1.0, 2, 3, 4, 5]), 100000)
+    assert abs(p - 2 / 32) < 0.003
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/35-reproducing-a-paper/scratch.py"}
+def flip_test(d, draws=1000, seed=0):
+    """p-value of "the mean of d is zero". If the two estimators are equal,
+    each difference could as well have had the other sign."""
+    signs = np.random.default_rng(seed).choice([-1, 1], (draws, len(d)))
+    chance = np.abs(signs @ d) >= abs(d.sum()) * (1 - 1e-12)
+    return (1 + chance.sum()) / (1 + draws)
+```
+:::
+
+It gives 4.0 % with 15 sequences and 0.0 % with five. The zero is not a success. With five sequences the smallest possible value is $2/32 = 0.06$, so this test can never find anything there. That is the honest answer to
+"which is better on five sequences?", and the remedy is a sixth one, or better, the number from step 3.
+
+A complete harness therefore does these things in order: pilot, number of sequences, list of seeds, all in a file with a date, then the runs, then one paired test.
+
+For your own system, replace `one_run` by a call that starts it and scores the file. Test steps 2 to 4 again with a fault of known size, for example an odometry that you made worse on purpose.
+
 ## When your numbers disagree {#sec-repro-disagree}
 
 In a reproduction a disagreement is the normal outcome, and the method this chapter used for it has three parts: fix
