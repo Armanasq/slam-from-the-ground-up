@@ -274,7 +274,7 @@ def grade_task3(t, T, mode, t_gt, T_gt, tol):
             row("flight covered", float(span), tol["min_cover"], f">= {tol['min_cover']:.0%}", span >= tol["min_cover"])]
 
 
-# ---------------------------------------------------------------- task 4: three faults
+# ---------------------------------------------------------------- task 4: faulted runs
 
 def grade_task4(ans, labels, tol):
     rows = [row(run, ans.get(run, ""), lab, "same label", ans.get(run, "") == lab) for run, lab in sorted(labels.items())]
