@@ -1,27 +1,120 @@
 # SLAM from the Ground Up
 
-Read the book online at <https://armanasq.github.io/slam-from-the-ground-up/> (PDF: [SLAM-from-the-Ground-Up.pdf](https://armanasq.github.io/slam-from-the-ground-up/SLAM-from-the-Ground-Up.pdf)). Every push to `main` rebuilds the site and the PDF and publishes them through `.github/workflows/publish.yml`; run `tools/check_all.sh` before pushing. New [Coursebook](https://github.com/Armanasq/coursebook) releases matching `.github/coursebook.yml` are committed to `main` by the Update Coursebook workflow and published the same way.
+[![Publish](https://github.com/Armanasq/slam-from-the-ground-up/actions/workflows/publish.yml/badge.svg)](https://github.com/Armanasq/slam-from-the-ground-up/actions/workflows/publish.yml)
 
-A course that teaches simultaneous localization and mapping by building it. Most chapters add a module to the Python
-library `slamkit`, run it on recorded data (chapter 06 uses a simulator), and check the result against an independent
-answer. The chapter list is in `roadmap.qmd`; failed checks, with their causes where a test has found one, are in
-`LEDGER.md`.
+A course in simultaneous localization and mapping that you follow by building the system. In 37 chapters it goes from
+coordinate frames to visual-inertial and LiDAR odometry, maps, and the question of when to believe an estimate. Most
+chapters add a module to one Python library, `slamkit`, run it on recorded data, and compare the result with an answer
+that `slamkit` did not produce.
 
-## Set up
+**[Read the book online](https://armanasq.github.io/slam-from-the-ground-up/)** ·
+[PDF](https://armanasq.github.io/slam-from-the-ground-up/SLAM-from-the-Ground-Up.pdf) ·
+[Road map](https://armanasq.github.io/slam-from-the-ground-up/roadmap.html) ·
+[Ledger of failures](LEDGER.md) ·
+[How to cite](#how-to-cite)
+
+![Ground truth of KITTI sequence 00, and the trajectory rebuilt from its relative poses after adding noise](chapters/00-slam-problem/figures/drift-topview.png)
+
+*KITTI 00 as driven, and the same drive rebuilt from relative poses with 2 cm and 0.057° of noise per frame (chapter 0).
+The course is about closing that gap, and about knowing how much of it is left.*
+
+## Who it is for
+
+You program in Python and know linear algebra and basic probability. No robotics is assumed: rotations, Lie groups,
+filtering and least squares are taught where they are first needed. If you already work on SLAM, the parts you are least
+likely to find elsewhere are the measured failures, the comparisons with GTSAM, ORB-SLAM3 and DPVO, and chapters 32 to 35.
+
+By the end you should be able to
+
+- write a stereo SLAM system, a visual-inertial estimator and a LiDAR odometry, and say what each assumes
+- derive the residuals and Jacobians they use, and test them before trusting them
+- score a trajectory without fooling yourself, and tell a wrong estimate from a wrong covariance
+- find the cause of a failure with the smallest experiment that separates the candidates
+- read a SLAM paper, reproduce its number, and say what would count as a match before running it
+
+## What the course covers
+
+| Part | Chapters | What you build |
+|---|---|---|
+| Foundations | 00–06 | frames, trajectory scoring, Lie groups, Kalman filtering, least squares on manifolds, 2D SLAM in a simulator |
+| Visual front end | 07–11 | camera models, features and matching, two-view geometry, stereo visual odometry, direct alignment |
+| Back end and full SLAM | 12–17 | bundle adjustment, factor graphs, robust loop closing, place recognition, a keyframe SLAM system, real-time operation |
+| Inertial and proprioceptive sensors | 18–23 | IMU models, preintegration, visual-inertial estimation, time and extrinsic calibration, splines, wheels, legs and GNSS |
+| Range sensors | 24–27 | ICP, GICP and NDT, 2D LiDAR SLAM, 3D LiDAR-inertial odometry, radar and event cameras |
+| Maps and the world in them | 28–31 | occupancy and semantic maps, dynamic scenes, learned front ends |
+| Trust and independence | 32–36 | consistency tests, certified optimality, a failure atlas, a reproduced paper, a final exam with graders |
+
+Each chapter starts with the tasks you can do after it and the sections it builds on. It ends with a lab, exercises, a
+section on what to do when your numbers disagree, and the point where the method stops working.
+
+## Quick start
+
+You need Python 3.10 and [uv](https://docs.astral.sh/uv/) (or any other way to make a virtual environment).
 
 ```bash
-uv venv --python 3.10 .venv
-uv pip install --python .venv/bin/python -e ".[check]"
+git clone https://github.com/Armanasq/slam-from-the-ground-up.git
+cd slam-from-the-ground-up
+uv venv --python 3.10 .venv && source .venv/bin/activate
+uv pip install -e ".[check,labs]"
+python tools/smoke_install.py        # GTSAM and evo against answers worked out by hand
 ```
 
-GTSAM 4.2 and evo 1.38.0 are used only to check `slamkit`, never by it. Quarto (1.11 or later) builds the book; a
-LaTeX installation is needed only for the PDF.
+This example needs no dataset. A robot drives one lap and its odometry drifts; one loop closure pulls the path back.
+
+```python
+import numpy as np
+from slamkit import eval as ev, lie, opt
+from slamkit.graph import PoseGraph, odometry_chain
+from slamkit.pose import inv_T
+
+rng = np.random.default_rng(0)
+n = 100                                                        # one lap of a circle, 100 poses
+step = lie.exp_se3([1.0, 0, 0, 0, 0, 2 * np.pi / n])           # 1 m forward and 3.6 degrees left
+truth = np.array([np.linalg.matrix_power(step, k) for k in range(n)])
+sigma = np.array([0.02] * 3 + [0.01] * 3)                      # 2 cm and 0.01 rad of noise per step
+L = np.diag(1 / sigma)                                         # whitens a residual ordered (translation, rotation)
+
+def measure(i, j):
+    return inv_T(truth[i]) @ truth[j] @ lie.exp_se3(sigma * rng.normal(size=6))
+
+odometry = [(k, k + 1, measure(k, k + 1), L) for k in range(n - 1)]
+loop = [(n - 1, 0, measure(n - 1, 0), L)]                      # the last pose sees the first again
+
+start = odometry_chain(lie.SE3, n, odometry)
+graph = PoseGraph(lie.SE3, n, odometry + loop, fixed=[0])
+solved, history = opt.solve(graph, start)
+
+for name, T in [("odometry", start), ("with loop closure", solved)]:
+    print(f"{name:18s} ATE {ev.ate(truth, ev.align(truth, T)[0])[1]:.3f} m")
+print("at a minimum:", history["converged"])
+```
+
+```text
+odometry           ATE 0.754 m
+with loop closure  ATE 0.271 m
+at a minimum: True
+```
+
+Chapter 13 builds this solver, and chapter 14 shows what one false loop closure does to it.
+
+### Optional dependencies
+
+| Extra | Adds | Needed for |
+|---|---|---|
+| `check` | GTSAM 4.2, evo 1.38.0, pytest, mpmath | the tests and labs; used to check `slamkit`, and by the few chapters that solve a graph in GTSAM |
+| `labs` | OpenCV, Open3D | chapters 07 onward |
+| `fast` | Numba | compiled LiDAR kernels (chapter 26) |
+| `learned` | PyTorch | chapter 31 |
+
+Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which you build yourself.
 
 ## Data
 
-KITTI odometry 00 and EuRoC V2_01 to V2_03 serve most chapters. Chapters 12, 13, 14, 16, 18, 29, 30, 31, 33 and 36 need more; the
-table under "Data" in `index.qmd` lists what each one reads and where to get it. `tools/fetch_data.py --list` shows what
-can be fetched by script. Datasets are read where they are. Create `.env.local` (it is git-ignored):
+KITTI odometry 00 and the EuRoC Vicon room 2 flights carry most chapters. The
+[data table](https://armanasq.github.io/slam-from-the-ground-up/#tbl-front-data) says what each chapter reads and where to get
+it, and `python tools/fetch_data.py --list` shows what a script can download for you. The repository contains no dataset.
+
+Datasets are read from where you keep them. Put the paths in `.env.local`, which git ignores:
 
 ```bash
 export SLAM_KITTI=/path/to/kitti/odometry/sequences     # holds 00/poses.txt, 00/times.txt, 00/calib.txt, ...
@@ -30,34 +123,137 @@ export SLAM_EXTRA=/path/to/extra                        # g2o/, bal/, tum/, sema
 export KITTI_DEVKIT=/path/to/devkit/cpp                 # the KITTI odometry devkit, for the chapter 2 check
 ```
 
-## Run and build
+## Running a lab
 
 ```bash
 source .env.local
-python tools/smoke_install.py                            # GTSAM and evo against independent answers
-python -m pytest                                         # slamkit against scipy, Umeyama's example and evo
-python chapters/00-slam-problem/validate.py --smoke      # each chapter: smoke first, then the full run
-python chapters/00-slam-problem/validate.py
-python tools/collect_results.py                          # results.json -> _variables.yml for the text
-quarto render                                            # HTML in _book/; add --to pdf for the PDF
+python chapters/00-slam-problem/validate.py --smoke     # same code and data, fewer frames
+python chapters/00-slam-problem/validate.py             # the full run; writes results.json and the figures
+python chapters/00-slam-problem/exercise.py             # your functions against the reference
 ```
 
-## Layout
+`validate.py` prints each check with its threshold, the measured value and the outcome. Timings depend on your machine;
+other values should agree with the book, and the chapter says how closely.
 
-- `chapters/NN-slug/index.qmd` the text; `validate.py` the lab and its checks (those added after a result are marked post hoc); `results.json` and
-  `figures/` its output
-- `slamkit/` the library the chapters build; `tests/` its checks against independent implementations
-- `tools/` the install smoke test, the KITTI devkit driver, the results collector
-- `references.bib` every entry checked against the source's title page or a publisher record
+## How the results are checked
 
-## Data licences and attribution
+A lab compares `slamkit` with something independent of it: a second library, a hand calculation, a number printed in a
+paper, or another sensor. A threshold is written down before the run it judges, and a check added after a result was seen
+is marked "post hoc".
 
-- All figures and videos derived from KITTI (its images, scans, and trajectories from its ground-truth poses) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and
-  Urtasun, published under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). Those figures are
-  shared under the same licence and for non-commercial use only.
-- EuRoC MAV data (Burri et al., 2016; [DOI 10.3929/ethz-b-000690084](https://doi.org/10.3929/ethz-b-000690084)) is
-  registered as [In Copyright, Non-Commercial Use Permitted](http://rightsstatements.org/page/InC-NC/1.0/). Two figures
-  reproduce images from it: the raw and undistorted frame of V2_01 in chapter 07, and the cropped V2_01 frame beside its
-  events in chapter 27. Both are for non-commercial use only. The other EuRoC figures plot numbers computed from the data.
-- No datasets are redistributed here; the readers load them from your own copies
-- The repository's own code and text carry no licence yet; that choice is the owner's
+Checks that fail stay in the book. On 23 December 2026 the labs held 639 checks:
+
+| Outcome | Checks | Meaning |
+|---|---|---|
+| open failure | 45 | failed and not resolved; the chapter names it at the top |
+| finding | 25 | failed because of a fact about the outside reference, shown by a separate test |
+| retired | 63 | could not answer its question as written; a replacement was fixed before it ran |
+| withdrawn | 1 | removed, with the reason |
+| pass | the rest | |
+
+The [preface](https://armanasq.github.io/slam-from-the-ground-up/) carries the current numbers, and [LEDGER.md](LEDGER.md)
+records each failure with the test that found its cause, where one has been found.
+
+## The library
+
+`slamkit` depends on NumPy, SciPy and Matplotlib; the heavier packages are imported only by the functions that use
+them. It is written to be read beside the chapters. It is not a production SLAM system, and names can still change
+between versions.
+
+| Area | Modules |
+|---|---|
+| Geometry and estimation | `pose`, `lie`, `opt`, `filters`, `factors`, `solve`, `spline` |
+| Cameras and visual odometry | `camera`, `features`, `twoview`, `vo`, `direct`, `ba` |
+| Graphs, loops and full systems | `graph`, `robust`, `place`, `certify`, `system`, `profile`, `assoc` |
+| Inertial sensors and fusion | `imu`, `preint`, `vio`, `calib`, `fusion` |
+| Range sensors | `registration`, `grid`, `lio`, `exotic` |
+| Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
+| Evaluation and diagnosis | `eval`, `consistency`, `faults`, `repro`, `exam` |
+| Readers | `datasets`, `io` (KITTI, EuRoC, TUM) |
+
+$T_{AB}$ maps coordinates in frame B to frame A, quaternions are Hamilton and scalar first, and SE(3) tangent vectors
+are ordered translation first, with perturbations on the right.
+
+## Repository layout
+
+```text
+chapters/NN-slug/   index.qmd (text), validate.py (lab), exercise.py, results.json, figures/, ledger.md
+slamkit/            the library
+tests/              slamkit against SciPy, GTSAM, evo, hand values and finite differences
+tools/              data download, result collection, citation, snippet and prose checks
+docs/plan/          design notes, proposals for new checks, chapter reviews
+AUTHORING.md        the standard a chapter is written to
+LEDGER.md           every failure and what was learned from it
+```
+
+## Building the book
+
+[Quarto](https://quarto.org) 1.11 or later builds the site; the PDF also needs a LaTeX installation.
+
+```bash
+python -m pytest                      # some tests need the datasets
+python tools/collect_results.py       # results.json -> _variables.yml, which the text reads
+quarto render                         # HTML in _book/; add --to pdf for the PDF
+```
+
+`tools/check_all.sh` runs every lab and then builds the book. A push to `main` publishes the site and the PDF. The
+layout and theme come from [Coursebook](https://github.com/Armanasq/coursebook).
+
+## Questions and corrections
+
+[Open an issue](https://github.com/Armanasq/slam-from-the-ground-up/issues). For a number that does not match, include the
+chapter, the check's name, the line `validate.py` printed and your package versions. For an error in the text, name the
+section and, if you have one, the source and page. `AUTHORING.md` describes how chapters and checks are written.
+
+## How to cite
+
+GitHub's "Cite this repository" button reads [CITATION.cff](CITATION.cff). In BibTeX:
+
+```bibtex
+@book{asgharpoor2026slam,
+  author = {Asgharpoor Golroudbari, Arman},
+  title  = {{SLAM} from the Ground Up: Localization and Mapping, Built and Checked One Piece at a Time},
+  year   = {2026},
+  url    = {https://armanasq.github.io/slam-from-the-ground-up/},
+  note   = {Online book and the slamkit Python library}
+}
+```
+
+If you use a number from a chapter, please add the commit you read, because results are updated when an error is found.
+
+### Related work by the author
+
+The course cites these where they bear on a chapter.
+
+- A. Asgharpoor Golroudbari and M. H. Sabour, "Generalizable end-to-end deep learning frameworks for real-time attitude
+  estimation using 6DoF inertial measurement units", *Measurement* 217, 113105, 2023.
+  [doi:10.1016/j.measurement.2023.113105](https://doi.org/10.1016/j.measurement.2023.113105),
+  [arXiv:2302.06037](https://arxiv.org/abs/2302.06037) (chapter 31)
+- A. Asgharpoor Golroudbari and M. H. Sabour, "Recent Advancements in Deep Learning Applications and Methods for Autonomous
+  Navigation: A Comprehensive Review", 2023. [arXiv:2302.11089](https://arxiv.org/abs/2302.11089) (chapter 31)
+- A. Asgharpoor Golroudbari, "TE-PINN: Quaternion-Based Orientation Estimation using Transformer-Enhanced Physics-Informed
+  Neural Networks", 2024. [arXiv:2409.16214](https://arxiv.org/abs/2409.16214) (chapter 31)
+- [Learned VO uncertainty](https://github.com/Armanasq/learned-vo-uncertainty) and
+  [learned attitude uncertainty](https://github.com/Armanasq/learned-attitude-uncertainty), two studies of whether a
+  network's covariance matches its error (chapter 31)
+- [Covariance consistency of visual-inertial filters](https://github.com/Armanasq/vi-filter-consistency) (chapter 32)
+- [Auditing map-registered LiDAR ground truth](https://github.com/Armanasq/lidar-ground-truth-audit) (chapter 02)
+- [3D Map Reconstruction from Real Sensor Data](https://armanasq.github.io/map-reconstruction/), a companion course on
+  building maps (chapters 26 and 28)
+- [go2-nav-sim](https://github.com/Armanasq/go2-nav-sim) and
+  [go2-estimator-policy](https://armanasq.github.io/go2-estimator-policy/), state estimation for a simulated legged robot
+  (chapters 23, 32 and 34)
+
+## Licences
+
+**Code and text.** No licence has been chosen yet, so the usual copyright rules apply. Open an issue if you want to reuse
+something.
+
+**KITTI.** Figures and videos derived from KITTI are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and
+Urtasun, published under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). They are shared under the
+same licence, for non-commercial use only.
+
+**EuRoC MAV.** The data (Burri et al., 2016; [doi:10.3929/ethz-b-000690084](https://doi.org/10.3929/ethz-b-000690084)) is
+registered as [In Copyright, Non-Commercial Use Permitted](http://rightsstatements.org/page/InC-NC/1.0/). Two figures
+reproduce images from it, for non-commercial use only: a frame of V2_01 in chapter 07, raw and undistorted, and a cropped
+frame of V2_01 in chapter 27. The other EuRoC figures plot numbers computed from the data.
