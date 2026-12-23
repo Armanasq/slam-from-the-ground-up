@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Arman Asgharpoor">
-<meta name="dcterms.date" content="2026-12-20">
+<meta name="dcterms.date" content="2026-12-23">
 
 <title>SLAM from the Ground Up</title>
 <style>
@@ -71,9 +71,9 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -646,6 +646,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/36-exam/examiner.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The exam from the examiner’s side</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -699,7 +705,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">20 December 2026</p>
+      <p class="date">23 December 2026</p>
     </div>
   </div>
   
@@ -718,16 +724,16 @@ window.Quarto = {
 <p>Build a SLAM system, and check every piece of it against something you did not write</p>
 </div>
 <div class="cb-lede">
-<p>A course in simultaneous localization and mapping, from frames and Lie groups to visual-inertial and LiDAR odometry. Every chapter adds code to one small library, runs it on real KITTI and EuRoC data, and prints a check you can compare with ours.</p>
+<p>A course in simultaneous localization and mapping, from frames and Lie groups to visual-inertial and LiDAR odometry. The chapters add code to one small library, run it on recorded data (mostly KITTI and EuRoC), and print checks you can compare with ours.</p>
 </div>
 <div class="cb-actions">
 <p><a href="./chapters/00-slam-problem/index.html" class="cb-start">Start with the first chapter</a> <a href="./roadmap.html">Road map</a> <a href="https://github.com/Armanasq/slam-from-the-ground-up">Source on GitHub</a> <a href="SLAM-from-the-Ground-Up.pdf">PDF edition</a></p>
 </div>
 <div class="cb-facts">
 <ul>
-<li><strong>37</strong> chapters in 7 parts, each with a lab on real data</li>
-<li><strong>569</strong> checks written before the code first ran</li>
-<li><strong>118</strong> of them failed, and stay on the page with the reason</li>
+<li><strong>38</strong> chapters in 7 parts, each with a lab; every lab but chapter 06’s uses recorded data</li>
+<li><strong>639</strong> checks, each with its threshold in the script; those written after a result was seen are marked</li>
+<li><strong>45</strong> failures still open, <strong>63</strong> checks retired and replaced, all still on the page</li>
 <li><strong>3724 m</strong> of KITTI 00 driving, the first dataset you load</li>
 </ul>
 </div>
@@ -738,38 +744,105 @@ window.Quarto = {
 <figcaption>Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about.</figcaption>
 </figure>
 </div>
-<p>This course teaches simultaneous localization and mapping (SLAM) by building it. Each chapter adds one piece to a small Python library, <code>slamkit</code>, runs that piece on real data, and checks the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. When a check fails, the chapter says so and shows what the failure taught.</p>
+<p>This course teaches simultaneous localization and mapping (SLAM) by building it. Most chapters add a module to a small Python library, <code>slamkit</code>, run it on recorded data, and check the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. Chapter 06 works in a simulator, because its questions need a truth that is exact. When a check fails, the chapter names it and says what is known about the cause.</p>
 <p>The reader I have in mind programs in Python and knows linear algebra and basic probability. No robotics is assumed. Rotations, Lie groups, filtering and least squares are taught where they are first needed.</p>
 <section id="how-a-chapter-is-organised" class="level2">
 <h2 class="anchored" data-anchor-id="how-a-chapter-is-organised">How a chapter is organised</h2>
-<p>Every chapter has the same few parts, in this order:</p>
+<p>The chapters before the exam contain these parts:</p>
 <div class="cb-anatomy">
 <ul>
 <li>what you can do after the chapter, stated as tasks</li>
 <li>the text, with the equations you will implement and the sources they come from, cited beside the paragraph</li>
-<li>a lab: a script, <code>validate.py</code>, that runs the chapter’s code on real data and writes <code>results.json</code></li>
-<li>the checks that script makes, each written down before its first run, and their outcome</li>
+<li>a lab: a script, <code>validate.py</code>, that runs the chapter’s code and writes <code>results.json</code></li>
+<li>the checks that script makes, with their thresholds and their outcome</li>
 <li>exercises; most ask you to predict a number before you run the code that measures it</li>
 </ul>
 </div>
-<p>The numbers quoted in the text are read from <code>results.json</code> when the book is built, so the text cannot quote a number the code did not produce. A chapter with a failed check shows a notice at its top naming the check, and the file <code>LEDGER.md</code> in the repository explains each one.</p>
+<p>Most checks were written before the run they judge. The others are marked. “Post hoc” means the check was added after a result had been seen, usually to record what caused a failure, so its pass is weaker evidence. “Registered after the owner’s ruling” means the check replaced one that could not pass as written: its threshold was fixed after that failure and before its own first run. The course has 639 checks. 45 have failed and are open, 25 failed because of a fact about the outside reference, 63 were retired and replaced, and 1 was withdrawn.</p>
+<p>Measured numbers in the text are read from <code>results.json</code> when the book is built. Printed output blocks and worked examples are typed, so if one disagrees with what you run, trust your run and look for the cause. A chapter with a failed check shows a notice at its top naming the check, and <code>LEDGER.md</code> in the repository records each failure.</p>
 </section>
 <section id="data" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="data">Data</h2>
-<p>The course uses two public datasets, read where you keep them:</p>
-<ul>
-<li>KITTI odometry sequence 00: a car driving 3.7 km on public roads, with stereo images, Velodyne scans and ground-truth poses <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[50]</a></span></li>
-<li>EuRoC V2_01 to V2_03: a micro aerial vehicle in a room with a Vicon motion-capture system, with stereo images, an IMU and ground truth <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[14]</a></span></li>
-</ul>
-<div class="no-row-height column-margin column-container"></div><p>Point the environment variables <code>SLAM_KITTI</code> and <code>SLAM_EUROC</code> at the folders that hold them, as the README describes.</p>
+<p>Two datasets carry most of the course, KITTI odometry sequence 00 and the EuRoC Vicon room 2 flights. Ten chapters need others as well. Nothing is downloaded with the repository; <a href="#tbl-front-data" class="quarto-xref">Table&nbsp;<span>1</span></a> says which chapter reads what.</p>
+<div id="tbl-front-data" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
+<figure class="quarto-float quarto-float-tbl figure page-columns page-full">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-front-data-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: The recorded data each lab reads. <code>fetch_data.py</code> is <code>tools/fetch_data.py</code> unless the row says otherwise.
+</figcaption>
+<div aria-describedby="tbl-front-data-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca" class="page-columns page-full">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Data</th>
+<th>Chapters</th>
+<th>How to get it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>KITTI odometry 00: a car driving 3.7 km, stereo images, Velodyne scans, ground-truth poses <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[77]</a></span></td>
+<td>00 to 03, 05, 07 to 17, 23 to 28, 30 to 32</td>
+<td>KITTI site, by hand</td>
+</tr>
+<tr class="even">
+<td>KITTI odometry 05, 06</td>
+<td>16 (one held-out check)</td>
+<td><code>fetch_data.py kitti_05 kitti_06 kitti_calib kitti_poses</code></td>
+</tr>
+<tr class="odd">
+<td>EuRoC V2_01 to V2_03: a micro aerial vehicle in a Vicon room, stereo images, IMU, ground truth <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[27]</a></span></td>
+<td>01, 02, 04, 07 to 12, 15, 16, 18 to 22, 27, 31, 32, 34, 35</td>
+<td><code>fetch_data.py V2_01_easy V2_02_medium V2_03_difficult</code></td>
+</tr>
+<tr class="even">
+<td>EuRoC V1_01, V1_03</td>
+<td>18</td>
+<td><code>fetch_data.py V1_01_easy V1_03_difficult</code></td>
+</tr>
+<tr class="odd">
+<td>EuRoC MH_01, MH_03</td>
+<td>31</td>
+<td><code>fetch_data.py MH_01_easy MH_03_medium</code></td>
+</tr>
+<tr class="even">
+<td>EuRoC V1_02 and the CSAIL pose graph</td>
+<td>36</td>
+<td><code>chapters/36-exam/fetch_data.py</code></td>
+</tr>
+<tr class="odd">
+<td>Bundle Adjustment in the Large, three problems</td>
+<td>12</td>
+<td><a href="https://grail.cs.washington.edu/projects/bal/">project page</a></td>
+</tr>
+<tr class="even">
+<td>Pose graphs intel, manhattan, sphere2500, parking-garage</td>
+<td>13, 14, 33</td>
+<td><a href="https://github.com/david-m-rosen/SE-Sync">SE-Sync repository</a>, <code>data/</code></td>
+</tr>
+<tr class="odd">
+<td>TUM RGB-D freiburg3, walking and sitting</td>
+<td>29</td>
+<td>links and checksums in chapter 29</td>
+</tr>
+<tr class="even">
+<td>SemanticKITTI labels of sequence 00</td>
+<td>30</td>
+<td>fetched by its lab</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"></div></div>
+</figure>
+</div>
+<p>Point <code>SLAM_KITTI</code> and <code>SLAM_EUROC</code> at the folders that hold the first two, and <code>SLAM_EXTRA</code> at a folder for the rest, as the README describes. Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which you build yourself.</p>
 </section>
 <section id="licences" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="licences">Licences</h2>
-<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[50]</a></span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. Figures computed from EuRoC <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[14]</a></span> show numbers derived from it, not its images; its licence had not been confirmed when this book was published. No dataset is redistributed here.</p>
+<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[77]</a></span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. The EuRoC data <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[27]</a></span> is registered as “In Copyright, Non-Commercial Use Permitted” (<a href="https://doi.org/10.3929/ethz-b-000690084">dataset record</a>). Chapter 07 reproduces one of its images and chapter 27 part of another, for non-commercial use only; the other EuRoC figures plot numbers computed from the data. No dataset is redistributed here.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[50] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
+<div class="csl-left-margin">[77] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
 </div><div id="ref-burri2016euroc" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[14] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
+<div class="csl-left-margin">[27] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
 </div></div></section>
 <section id="conventions-used-throughout" class="level2">
 <h2 class="anchored" data-anchor-id="conventions-used-throughout">Conventions used throughout</h2>

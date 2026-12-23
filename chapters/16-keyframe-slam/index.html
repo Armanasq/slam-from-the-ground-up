@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
@@ -689,6 +689,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/examiner.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The exam from the examiner’s side</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -760,7 +766,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Checks: open failed checks: A3, F1. See the lab section (<a href="#sec-sys-lab" class="quarto-xref"><span>Section 16.13</span></a>) and <code>ledger.md</code>; each failure has a test that found its cause. A3 expected keyframe culling to remove at least 10 % of the keyframes, and it removed none: in this map a close point is seen by a median of one other keyframe, and the rule asks for four (<a href="#sec-sys-ablations" class="quarto-xref"><span>Section 16.11</span></a>). F1 asked for the pose across an induced tracking loss to be within 1° after relocalisation, and it was 1.04°; the tracker’s own error over the same frames without the loss is about half that, so the threshold was set without measuring that floor (<a href="#sec-sys-loss" class="quarto-xref"><span>Section 16.12</span></a>). M2 is reached.</p>
+<p>Checks: open failed checks: A3, F1r; retired by the owner and replaced: B0 by B0r, F1 by F1r (passes now). See the lab section (<a href="#sec-sys-lab" class="quarto-xref"><span>Section 16.13</span></a>) and <code>ledger.md</code>; each failure has a test that found its cause. A3 expected keyframe culling to remove at least 10 % of the keyframes, and it removed none: in this map a close point is seen by a median of one other keyframe, and the rule asks for four (<a href="#sec-sys-ablations" class="quarto-xref"><span>Section 16.11</span></a>). F1 asked for the pose across an induced tracking loss to be within 1° after relocalisation. It first missed, at 1.04°, while the tracker’s own error over the same frames without the loss was 0.58°: the threshold was set without measuring that floor (<a href="#sec-sys-loss" class="quarto-xref"><span>Section 16.12</span></a>). On 20 December 2026 the course owner retired F1. It passes now, at 0.63°, after a later fix to the map points’ descriptors, and stays retired. Its replacement F1r, written before its run, dropped frames at 4 other sharp turns where tracking is lost, and the system relocalised at 0 of them: none of those places had been seen before, and F1’s turn is a revisit. F1r2 repeated the test at 8 real revisits in KITTI 05 and 06: 6 were relocalised within 0.33 m, and 2 failed at descriptor matching (<a href="#sec-sys-reloc-fail" class="quarto-xref"><span>Section 16.12.1</span></a>). F1r and F1r2 stay open with A3. M2 is reached.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -783,12 +789,14 @@ window.Quarto = {
 </ul>
 </div>
 </div>
-<p>Prerequisites: keyframes and tracking against a local map (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>, <a href="../10-visual-odometry/index.html#sec-vo-keyframes" class="quarto-xref"><span>Section 10.4</span></a>), local bundle adjustment (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a>), the pose graph and its between factor (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>, <a href="../13-factor-graphs/index.html#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a>), the Sim(3) exponential (<a href="../03-lie-groups/index.html#eq-exp-sim3" class="quarto-xref">Equation&nbsp;<span>3.4</span></a>), and the bag of words, geometric verification and relocalisation of chapter 15 (<a href="../15-loop-closure/index.html#sec-place-bow" class="quarto-xref"><span>Section 15.2</span></a>, <a href="../15-loop-closure/index.html#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a>, <a href="../15-loop-closure/index.html#sec-place-reloc" class="quarto-xref"><span>Section 15.9</span></a>). If the pose graph is shaky, redo the hand example of <a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a> first, because the loop correction here is the same problem with one more edge.</p>
+<p>Prerequisites: keyframes and tracking against a local map (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>, <a href="../10-visual-odometry/index.html#sec-vo-keyframes" class="quarto-xref"><span>Section 10.4</span></a>), local bundle adjustment (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a>), the pose graph and its between factor (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>, <a href="../13-factor-graphs/index.html#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a>), the Sim(3) exponential (<a href="../03-lie-groups/index.html#eq-exp-sim3" class="quarto-xref">Equation&nbsp;<span>3.6</span></a>), and the bag of words, geometric verification and relocalisation of chapter 15 (<a href="../15-loop-closure/index.html#sec-place-bow" class="quarto-xref"><span>Section 15.2</span></a>, <a href="../15-loop-closure/index.html#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a>, <a href="../15-loop-closure/index.html#sec-place-reloc" class="quarto-xref"><span>Section 15.9</span></a>). If the pose graph is shaky, redo the hand example of <a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a> first, because the loop correction here is the same problem with one more edge.</p>
 <p>Milestone M2 is the course’s first complete visual SLAM system. Its definition was written into <code>validate.py</code> before the first run: on KITTI 00 stereo, an ATE at most three times ORB-SLAM3’s and a mean segment error at most twice ORB-SLAM3’s; on EuRoC V2_01 stereo, an ATE at most three times ORB-SLAM3’s. ORB-SLAM3 runs with loop closing on, in the same configuration as chapter 10, three times per sequence, and the median counts. The system is <code>slamkit/system.py</code>. It reuses chapter 10’s tracker and keyframe rule, chapter 12’s local bundle adjustment, chapter 15’s vocabulary, verification and relocalisation, and chapter 13’s pose graph solver. What is new is the bookkeeping that lets a map be revisited: the covisibility graph, culling, loop detection against the map rather than against images, and the correction that moves a whole map when a loop closes.</p>
 <section id="sec-sys-loops" class="level2 page-columns page-full" data-number="16.1">
 <h2 data-number="16.1" class="anchored" data-anchor-id="sec-sys-loops"><span class="header-section-number">16.1</span> Three loops, run one after the other</h2>
-<p>ORB-SLAM runs three threads: tracking, local mapping and loop closing <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 4]</a></span>. ORB-SLAM2 adds a fourth for a full bundle adjustment after each loop <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[88, p. 5]</a></span>, and ORB-SLAM3 keeps that structure (<code>System.cc</code> lines 197 and 214 start the local mapping and loop closing threads). This chapter runs the same three loops in one Python loop, in a fixed order, for every frame:</p>
-<div class="no-row-height column-margin column-container"></div><div class="cell" data-layout-align="default">
+<p>ORB-SLAM runs three threads: tracking, local mapping and loop closing <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;4</span>. ORB-SLAM2 adds a fourth for a full bundle adjustment after each loop <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[141]</a>, pdf pp.&nbsp;4 to 5</span>, and ORB-SLAM3 keeps that structure (commit 4452a3c <span class="citation" data-cites="orbslam3code"><a href="../../references.html#ref-orbslam3code" role="doc-biblioref">[30]</a></span>; <code>System.cc</code> lines 197 and 214 start the local mapping and loop closing threads). This chapter runs the same three loops in one Python loop, in a fixed order, for every frame:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-orbslam3code" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[30] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span> V1.0 source code, commit 4452a3c’</span>. 2021. Available: <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a></div>
+</div></div><div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
 <p></p><figure class="figure"><p></p>
@@ -814,18 +822,18 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p>Tracking (chapter 10) predicts the pose with constant velocity, matches the points of the last 30 keyframes and solves PnP. When it has fewer than 30 inliers, the frame is lost, and relocalisation (chapter 15) looks for the three keyframes with the most similar bag of words and accepts the first that gives 50 PnP inliers; ORB-SLAM3 uses the same count (<code>Tracking.cc</code> line 3757). The keyframe rule is chapter 10’s: a new keyframe when the inliers fall below 0.7 of those of the frame after the last keyframe. Local mapping (chapter 12) triangulates the new keyframe’s stereo points, updates the covisibility graph, culls points and keyframes, and runs five Levenberg-Marquardt iterations of local bundle adjustment over the last ten keyframes. Loop closing looks for an earlier keyframe that sees the same place and, when it finds one three times in a row, corrects the map.</p>
-<p>Threads change three things, and each is a reason the numbers of this chapter differ from ORB-SLAM3’s in more than the algorithms. First, tracking stops waiting. ORB-SLAM’s keyframe rule asks whether local mapping is idle <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 8]</a></span>; in ORB-SLAM3 a busy local mapper either takes the keyframe anyway, with a signal that interrupts its bundle adjustment, or refuses it (<code>Tracking.cc</code> lines 3103, 3158 and 3191 to 3197). Which keyframes exist then depends on how fast the computer is, and two runs on the same images differ: the three ORB-SLAM3 runs below give ATEs of 1.19, 1.23, 1.16 m on KITTI 00. Here every keyframe is processed completely before the next frame, so the system is deterministic, and it is slow: 271 ms per frame on KITTI 00, of which tracking takes 50 ms, local mapping 178 ms and loop closing 32 ms. Second, a loop correction runs while tracking continues on the uncorrected map, so ORB-SLAM stops local mapping during the correction and has to merge the keyframes made meanwhile; here nothing moves while the correction runs. Third, ORB-SLAM2’s full bundle adjustment after each loop runs in its own thread, is aborted when a new loop arrives, and its result is merged by propagating each keyframe’s correction through the spanning tree <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[88, p. 5]</a></span>. This system does not run a full bundle adjustment at all; the loop correction ends with the pose graph.</p>
+<p>Tracking (chapter 10) predicts the pose with constant velocity, matches the points of the last 30 keyframes and solves PnP. The velocity is the motion between the last two tracked frames. When <code>step</code> is given each frame’s index and frames were skipped, that motion is scaled on SE(3) to the number of frames elapsed; chapter 17 needs this. Every run in this chapter gives no index, so each call counts as one frame, which is also what the dropped frames of <a href="#sec-sys-loss" class="quarto-xref"><span>Section 16.12</span></a> do. When it has fewer than 30 inliers, the frame is lost, and relocalisation (chapter 15) looks for the three keyframes with the most similar bag of words and accepts the first that gives 50 PnP inliers; ORB-SLAM3 uses the same count (<code>Tracking.cc</code> line 3757). The keyframe rule is chapter 10’s: a new keyframe when the inliers fall below 0.7 of those of the frame after the last keyframe. Local mapping (chapter 12) triangulates the new keyframe’s stereo points, updates the covisibility graph, culls points and keyframes, and runs five Levenberg-Marquardt iterations of local bundle adjustment over the last ten keyframes. Loop closing looks for an earlier keyframe that sees the same place and, when it finds one three times in a row, corrects the map.</p>
+<p>Threads change three things, and each is a reason the numbers of this chapter differ from ORB-SLAM3’s in more than the algorithms. First, tracking stops waiting. ORB-SLAM’s keyframe rule asks whether local mapping is idle <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;8</span>; in ORB-SLAM3 a busy local mapper either takes the keyframe anyway, with a signal that interrupts its bundle adjustment, or refuses it (<code>Tracking.cc</code> lines 3103, 3158 and 3191 to 3197). Which keyframes exist then depends on how fast the computer is, and two runs on the same images differ: the three ORB-SLAM3 runs below give ATEs of 1.19, 1.23, 1.16 m on KITTI 00. Here every keyframe is processed completely before the next frame, so the system is deterministic, and it is slow: 210 ms per frame on KITTI 00, of which tracking takes 60 ms, local mapping 95 ms and loop closing 41 ms. Second, a loop correction runs while tracking continues on the uncorrected map, so ORB-SLAM stops local mapping during the correction and has to merge the keyframes made meanwhile; here nothing moves while the correction runs. Third, ORB-SLAM2’s full bundle adjustment after each loop runs in its own thread, is aborted when a new loop arrives, and its result is merged by propagating each keyframe’s correction through the spanning tree <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[141]</a>, pdf p.&nbsp;5</span>. This system does not run a full bundle adjustment at all; the loop correction ends with the pose graph.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-sys-covis" class="level2 page-columns page-full" data-number="16.2">
 <h2 data-number="16.2" class="anchored" data-anchor-id="sec-sys-covis"><span class="header-section-number">16.2</span> Covisibility and the essential graph</h2>
-<p>Two keyframes are covisible when they observe the same map points. ORB-SLAM keeps a graph with one node per keyframe and an edge weighted by the number of shared points, kept when there are at least 15 <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 5]</a></span> (<code>KeyFrame.cc</code> line 421). The graph decides which keyframes local mapping and loop correction touch, so it has to be right. With the observation rows of chapter 12 (keyframe <span class="math inline">\(a\)</span> sees point <span class="math inline">\(p\)</span>) as an incidence matrix <span class="math inline">\(A_{ap} \in \{0, 1\}\)</span>, the weights are one sparse product:</p>
+<p>Two keyframes are covisible when they observe the same map points. ORB-SLAM keeps a graph with one node per keyframe and an edge weighted by the number of shared points, kept when there are at least 15 <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;5</span> (<code>KeyFrame.cc</code> line 421). The graph decides which keyframes local mapping and loop correction touch, so it has to be right. With the observation rows of chapter 12 (keyframe <span class="math inline">\(a\)</span> sees point <span class="math inline">\(p\)</span>) as an incidence matrix <span class="math inline">\(A_{ap} \in \{0, 1\}\)</span>, the weights are one sparse product:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-sys-covis"><span class="math display">\[
 W = A A^\top, \qquad W_{ab} = \sum_p A_{ap} A_{bp} = \left|\,\mathcal{P}_a \cap \mathcal{P}_b\,\right|, \qquad W_{aa} := 0.
 \tag{16.1}\]</span></span></p>
 <section id="sec-sys-covis-hand" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-sys-covis-hand">Three keyframes by hand</h3>
-<p>Keyframe 0 sees points 1 to 6, keyframe 1 sees points 4 to 9, keyframe 2 sees points 6 to 10. Keyframes 0 and 1 share 4, 5 and 6, so <span class="math inline">\(W_{01} = 3\)</span>; keyframes 0 and 2 share only point 6, <span class="math inline">\(W_{02} = 1\)</span>; keyframes 1 and 2 share 6 to 9, <span class="math inline">\(W_{12} = 4\)</span>. Each new keyframe’s parent in the spanning tree is the earlier keyframe it shares most points with <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 6]</a></span>, so keyframe 1’s parent is 0 and keyframe 2’s is 1, not 0. <code>system.covisibility</code> gives 3, 1 and 4 (check H1).</p>
+<p>Keyframe 0 sees points 1 to 6, keyframe 1 sees points 4 to 9, keyframe 2 sees points 6 to 10. Keyframes 0 and 1 share 4, 5 and 6, so <span class="math inline">\(W_{01} = 3\)</span>; keyframes 0 and 2 share only point 6, <span class="math inline">\(W_{02} = 1\)</span>; keyframes 1 and 2 share 6 to 9, <span class="math inline">\(W_{12} = 4\)</span>. Each new keyframe’s parent in the spanning tree is the earlier keyframe it shares most points with <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;6</span>, so keyframe 1’s parent is 0 and keyframe 2’s is 1, not 0. <code>system.covisibility</code> gives 3, 1 and 4 (check H1).</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>slamkit/system.py</strong></pre>
@@ -840,7 +848,7 @@ W = A A^\top, \qquad W_{ab} = \sum_p A_{ap} A_{bp} = \left|\,\mathcal{P}_a \cap 
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> W.tocsr()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The line <code>A.data[:] = 1.0</code> matters: a stereo observation of one point by one keyframe can appear twice in the rows, and <code>csr_matrix</code> sums duplicates, which would count that point twice. Check C1 compares <span class="math inline">\(W\)</span> with Python set intersections on 200 pairs of the full run’s keyframes.</p>
-<p>On the full KITTI 00 run the map ends with 1243 keyframes and 11917 covisibility edges of weight 15 or more. A loop correction over all of them would be slow and would be dominated by the strong local edges. ORB-SLAM therefore optimises the essential graph: the spanning tree, the covisibility edges of weight at least <span class="math inline">\(\theta_{\min} = 100\)</span>, and the loop edges <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 6]</a></span> (<code>Optimizer.cc</code> line 1530). On the same map that is 1242 tree edges and 2896 covisibility edges of weight 100 or more; at weight 200 there are 947 and at 50 there are 5683.</p>
+<p>On the full KITTI 00 run the map ends with 1452 keyframes and 9519 covisibility edges of weight 15 or more. A loop correction over all of them would be slow and would be dominated by the strong local edges. ORB-SLAM therefore optimises the essential graph: the spanning tree, the covisibility edges of weight at least <span class="math inline">\(\theta_{\min} = 100\)</span>, and the loop edges <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;6</span> (<code>Optimizer.cc</code> line 1530). On the same map that is 1451 tree edges and 2293 covisibility edges of weight 100 or more; at weight 200 there are 579 and at 50 there are 4376.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-sys-covis" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-sys-covis-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -855,9 +863,9 @@ Figure&nbsp;16.1: The covisibility graph (left, every edge of weight 15 or more)
 </section>
 <section id="sec-sys-culling" class="level2 page-columns page-full" data-number="16.3">
 <h2 data-number="16.3" class="anchored" data-anchor-id="sec-sys-culling"><span class="header-section-number">16.3</span> Which keyframes and points leave the map</h2>
-<p>ORB-SLAM inserts keyframes generously and removes redundant ones later, because a keyframe inserted too late cannot be added afterwards and a redundant one costs only time <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 8]</a></span>. Two rules do the removing.</p>
-<div class="no-row-height column-margin column-container"></div><p>A new map point has to prove itself during the three keyframes after its creation: the tracker must find it in more than 25 % of the frames where it should be visible, and once more than one keyframe has passed it must be seen from at least three keyframes <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 8]</a></span>. ORB-SLAM3’s code is close to the text, with one detail the text does not give: a stereo observation counts twice (<code>MapPoint.cc</code> line 163), so a point seen by one stereo keyframe and one monocular one has three observations and survives (<code>LocalMapping.cc</code> lines 356 and 367). <code>system.cull_points</code> follows the code.</p>
-<p>A keyframe is redundant when 90 % of its map points have been seen in at least three other keyframes at the same or a finer scale <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 9]</a></span>. ORB-SLAM3 differs from that sentence in three ways. It counts only close stereo points, those nearer than <code>ThDepth</code> baselines (35 in the KITTI settings, 60 in the EuRoC ones). It asks for more than three other keyframes, <code>nObs &gt; thObs</code> with <code>thObs = 3</code> (<code>LocalMapping.cc</code> line 997), so four. And it accepts a level one coarser than the point’s own, <code>scaleLeveli &lt;= scaleLevel + 1</code> (line 994). With <span class="math inline">\(l_p\)</span> the level at which the keyframe sees point <span class="math inline">\(p\)</span>, <span class="math inline">\(\mathcal{C}\)</span> its close points and <span class="math inline">\(l_p^{(j)}\)</span> the level in keyframe <span class="math inline">\(j\)</span>:</p>
+<p>ORB-SLAM inserts keyframes generously and removes redundant ones later, because a keyframe inserted too late cannot be added afterwards and a redundant one costs only time <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;8</span>. Two rules do the removing.</p>
+<div class="no-row-height column-margin column-container"></div><p>A new map point has to prove itself during the three keyframes after its creation: the tracker must find it in more than 25 % of the frames where it should be visible, and once more than one keyframe has passed it must be seen from at least three keyframes <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;8</span>. ORB-SLAM3’s code is close to the text, with one detail the text does not give: a stereo observation counts twice (<code>MapPoint.cc</code> line 163), and with stereo a point is removed when it has three observations or fewer (<code>LocalMapping.cc</code> lines 356 and 367). Two keyframes that both see it in stereo make four, and it survives; one that sees it in stereo and one that sees it only in the left image make three, and it goes. <code>system.cull_points</code> follows the code.</p>
+<p>A keyframe is redundant when 90 % of its map points have been seen in at least three other keyframes at the same or a finer scale <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;9</span>. ORB-SLAM3 differs from that sentence in three ways. It counts only close stereo points, those nearer than <code>ThDepth</code> baselines (35 in the settings for KITTI 00 to 02, 40 for the other KITTI sequences, 60 for EuRoC). It asks for more than three other keyframes, <code>nObs &gt; thObs</code> with <code>thObs = 3</code> (<code>LocalMapping.cc</code> line 997), so four. And it accepts a level one coarser than the point’s own, <code>scaleLeveli &lt;= scaleLevel + 1</code> (line 994). With <span class="math inline">\(l_p\)</span> the level at which the keyframe sees point <span class="math inline">\(p\)</span>, <span class="math inline">\(\mathcal{C}\)</span> its close points and <span class="math inline">\(l_p^{(j)}\)</span> the level in keyframe <span class="math inline">\(j\)</span>:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-sys-cull"><span class="math display">\[
 \text{redundant} \iff \#\Big\{ p \in \mathcal{C} : \#\{ j \ne i : l_p^{(j)} \le l_p + 1 \} &gt; 3 \Big\} &gt; 0.9\,|\mathcal{C}|.
 \tag{16.2}\]</span></span></p>
@@ -870,10 +878,10 @@ T_c = T_p\, T_{pc},
 </section>
 <section id="sec-sys-detect" class="level2 page-columns page-full" data-number="16.4">
 <h2 data-number="16.4" class="anchored" data-anchor-id="sec-sys-detect"><span class="header-section-number">16.4</span> Detecting a loop</h2>
-<p>Chapter 15 detected loops by comparing images. Here the query is the new keyframe and the database is the map’s other keyframes, and the map supplies two things the images alone do not. ORB-SLAM first computes the lowest bag-of-words score <span class="math inline">\(s_{\min}\)</span> between the new keyframe and its covisible neighbours of weight 30 or more, and discards every keyframe scoring lower, so the threshold adapts to how distinctive the place is <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 9]</a></span>. It then discards keyframes connected to the new one, since those are the current pass, not a revisit. ORB-SLAM3 keeps the three best remaining candidates (<code>LoopClosing.cc</code> line 491), verifies each against the new keyframe and, to accept a loop, wants the same place confirmed by three keyframes, restarting after two failures <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[17, p. 9]</a></span> (<code>LoopClosing.cc</code> line 396). This system uses <span class="math inline">\(s_{\min}\)</span>, excludes covisible keyframes and the tracker’s last 30, takes the three best, verifies by PnP with 50 inliers as in relocalisation, and closes when three keyframes in a row point at the same place. After a closure, the next ten keyframes do not look for loops.</p>
+<p>Chapter 15 detected loops by comparing images. Here the query is the new keyframe and the database is the map’s other keyframes, and the map supplies two things the images alone do not. ORB-SLAM first computes the lowest bag-of-words score <span class="math inline">\(s_{\min}\)</span> between the new keyframe and its covisible neighbours of weight 30 or more, and discards every keyframe scoring lower, so the threshold adapts to how distinctive the place is <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;9</span>. It then discards keyframes connected to the new one, since those are the current pass, not a revisit. ORB-SLAM3 keeps the three best remaining candidates (<code>LoopClosing.cc</code> line 491), verifies each against the new keyframe and, to accept a loop, wants the same place confirmed by three keyframes, looking first among those the map already holds next to the new one, and restarting after two failures <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[31]</a>, pdf p.&nbsp;9</span> (<code>LoopClosing.cc</code> line 396). This system uses <span class="math inline">\(s_{\min}\)</span>, excludes covisible keyframes and the tracker’s last 30, takes the three best, verifies by PnP with 50 inliers as in relocalisation, and closes when three keyframes in a row point at the same place. After a closure, the next ten keyframes do not look for loops.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-campos2021orbslam3" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[17] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
-</div></div><p>Geometric verification here is chapter 15’s PnP between the new keyframe’s features and the candidate keyframe’s map points, in the candidate’s world frame. It yields the new keyframe’s pose as the old map sees it, <span class="math inline">\(T_k^{\text{new}}\)</span>, which is the loop measurement. ORB-SLAM3 instead aligns the two sets of 3D points with Horn’s method and refines the SE(3) or Sim(3) by guided matching <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[17, p. 9]</a></span>; for stereo the two give the same quantity.</p>
+<div class="csl-left-margin">[31] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
+</div></div><p>Geometric verification here is chapter 15’s PnP between the new keyframe’s features and the candidate keyframe’s map points, in the candidate’s world frame. It yields the new keyframe’s pose as the old map sees it, <span class="math inline">\(T_k^{\text{new}}\)</span>, which is the loop measurement. ORB-SLAM3 instead aligns the two sets of 3D points with Horn’s method and refines the SE(3) or Sim(3) by guided matching <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[31]</a>, pdf p.&nbsp;9</span>; for stereo the two give the same quantity.</p>
 </section>
 <section id="sec-sys-correct" class="level2 page-columns page-full" data-number="16.5">
 <h2 data-number="16.5" class="anchored" data-anchor-id="sec-sys-correct"><span class="header-section-number">16.5</span> Correcting a loop</h2>
@@ -883,7 +891,7 @@ T_c = T_p\, T_{pc},
 T_i' = D\, T_i = T_k^{\text{new}}\, T_k^{-1}\, T_i, \qquad i \in \mathcal{N}_k \cup \{k\}.
 \tag{16.4}\]</span></span></p>
 <p>Applied on the right, <span class="math inline">\(T_i D\)</span>, the correction would be expressed in each keyframe’s own frame and would rotate the neighbours about themselves instead of about <span class="math inline">\(k\)</span>. ORB-SLAM3 computes the same corrected poses for the connected keyframes (<code>LoopClosing.cc</code> line 1054), there as Sim(3) and world-to-camera.</p>
-<p>Second, the rest of the map takes up the error through the essential graph. Every edge <span class="math inline">\((i, j)\)</span> of the essential graph keeps the relative pose it had before the correction, <span class="math inline">\(Z_{ij} = T_i^{-1} T_j\)</span>, and the loop edge measures <span class="math inline">\(Z_{lk} = T_l^{-1} T_k^{\text{new}}\)</span>. The poses then minimise the sum over all edges of the residual of <a href="../13-factor-graphs/index.html#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a> with identity information and the loop keyframe <span class="math inline">\(l\)</span> held fixed <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 17]</a></span>, by twenty Levenberg-Marquardt iterations starting from <a href="#eq-sys-propagate" class="quarto-xref">Equation&nbsp;<span>16.4</span></a> (<code>Optimizer.cc</code> lines 1558, 1573 and 1731):</p>
+<p>Second, the rest of the map takes up the error through the essential graph. Every edge <span class="math inline">\((i, j)\)</span> of the essential graph keeps the relative pose it had before the correction, <span class="math inline">\(Z_{ij} = T_i^{-1} T_j\)</span>, and the loop edge measures <span class="math inline">\(Z_{lk} = T_l^{-1} T_k^{\text{new}}\)</span>. The poses then minimise the sum over all edges of the residual of <a href="../13-factor-graphs/index.html#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a> with identity information and the loop keyframe <span class="math inline">\(l\)</span> held fixed <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;17</span>, by twenty Levenberg-Marquardt iterations starting from <a href="#eq-sys-propagate" class="quarto-xref">Equation&nbsp;<span>16.4</span></a>. ORB-SLAM3 uses the same information and iteration count and holds the map’s first keyframe instead (<code>Optimizer.cc</code> lines 1558, 1573 and 1731). The residuals do not change when every pose is multiplied on the left by one transform, so the choice moves the whole map and not its shape:</p>
 <div class="no-row-height column-margin column-container"></div><p><span id="eq-sys-graph"><span class="math display">\[
 \{T_i\} = \arg\min \sum_{(i,j)} \left\| \operatorname{Log}\!\left(Z_{ij}^{-1}\, T_i^{-1}\, T_j\right) \right\|^2,
 \qquad T_l \text{ fixed}.
@@ -897,17 +905,25 @@ T_i' = D\, T_i = T_k^{\text{new}}\, T_k^{-1}\, T_i, \qquad i \in \mathcal{N}_k \
 <p><span class="math display">\[
 (x_1 - 10)^2 + (x_2 - x_1 - 10)^2 + (x_3 - x_2 - 10)^2 + (x_3 - 28)^2 .
 \]</span></p>
-<p>The three odometry edges say <span class="math inline">\(x_3 = 30\)</span> and the loop says 28. Equal weights share the 2 m equally among the four edges of the cycle, <span class="math inline">\(-0.5\)</span> m each: <span class="math inline">\(x_1 = 9.5\)</span>, <span class="math inline">\(x_2 = 19\)</span>, <span class="math inline">\(x_3 = 28.5\)</span> m. Setting the three derivatives to zero gives the same. A point created by keyframe 3, 1 m in front of it at 31 m, moves with keyframe 3’s correction of <span class="math inline">\(-1.5\)</span> m to 29.5 m. <code>system.correct_loop</code> returns 9.5, 19 and 28.5 m and the point at 29.5 m after 4 iterations (check H1). Notice that keyframe 3 does not end at 28 m, where the loop measured it: the loop edge is one measurement among four with the same weight, and the system believes it no more than any odometry edge. ORB-SLAM makes the same choice with its identity information.</p>
+<p>The three odometry edges say <span class="math inline">\(x_3 = 30\)</span> and the loop says 28. Equal weights share the 2 m equally among the four edges of the cycle, <span class="math inline">\(-0.5\)</span> m each: <span class="math inline">\(x_1 = 9.5\)</span>, <span class="math inline">\(x_2 = 19\)</span>, <span class="math inline">\(x_3 = 28.5\)</span> m. Setting the three derivatives to zero gives the same. A point created by keyframe 3, 1 m in front of it at 31 m, moves with keyframe 3’s correction of <span class="math inline">\(-1.5\)</span> m to 29.5 m. <code>system.correct_loop</code> returns 9.5, 19 and 28.5 m and the point at 29.5 m after 4 iterations (check H1). Notice that keyframe 3 does not end at 28 m, where the loop measured it: the loop edge is one measurement among four with the same weight, and the system believes it no more than any odometry edge. ORB-SLAM gives every edge identity information too, but it does not give the loop one vote. It first fuses the map points the two passes share, which makes the keyframes on both sides covisible, and then adds an edge for every new pair with at least 100 shared points, beside the pair that closed the loop (<code>LoopClosing.cc</code> lines 1141 to 1164, <code>Optimizer.cc</code> lines 1573 to 1600). A real loop there is worth as many votes as there are such pairs. This system does not fuse, so its loop has one.</p>
+<p>Identity information also adds metres to radians: an error of 1 rad costs as much as one of 1 m. That is a choice of units, not a noise model, and nothing in the derivation supports it. <a href="#sec-sys-answer" class="quarto-xref"><span>Section 16.9</span></a> changes both weights at the closure where it should matter most.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>slamkit/system.py</strong></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/system.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    X0 <span class="op">=</span> Twc.copy()</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> T_k_new <span class="op">@</span> inv_T(Twc[k])</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">list</span>(neighbours) <span class="op">+</span> [k]:</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        X0[i] <span class="op">=</span> D <span class="op">@</span> Twc[i]</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    meas <span class="op">=</span> [(i, j, inv_T(Twc_meas[i]) <span class="op">@</span> Twc_meas[j]) <span class="cf">for</span> i, j <span class="kw">in</span> edges]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(Twc)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    move <span class="op">=</span> <span class="bu">set</span>(neighbours) <span class="op">|</span> {k}</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    old <span class="op">=</span> np.array([(i, j) <span class="cf">for</span> i, j <span class="kw">in</span> edges] <span class="op">+</span> [(i, j) <span class="cf">for</span> i, j, _ <span class="kw">in</span> loops[:<span class="op">-</span><span class="dv">1</span>]]).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    _, lab0 <span class="op">=</span> connected_components(sp.csr_matrix((np.ones(<span class="bu">len</span>(old)), (old[:, <span class="dv">0</span>], old[:, <span class="dv">1</span>])), shape<span class="op">=</span>(n, n)), directed<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> lab0[k] <span class="op">!=</span> lab0[loop_kf]:</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        move <span class="op">|=</span> <span class="bu">set</span>(np.flatnonzero(lab0 <span class="op">==</span> lab0[k]).tolist())</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> move:</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        X0[i] <span class="op">=</span> D <span class="op">@</span> Twc[i]</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    meas <span class="op">=</span> [(i, j, inv_T(Twc_meas[i]) <span class="op">@</span> Twc_meas[j]) <span class="cf">for</span> i, j <span class="kw">in</span> edges]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<p>When <span class="math inline">\(k\)</span>’s part of the graph reaches the loop keyframe only through the new loop edge, a merge of two maps (<a href="#sec-sys-reloc-fail" class="quarto-xref"><span>Section 16.12.1</span></a>), the whole part moves with <span class="math inline">\(k\)</span>.</p>
 </section>
 </section>
 <section id="sec-sys-callsite" class="level2" data-number="16.6">
@@ -942,22 +958,23 @@ T_i' = D\, T_i = T_k^{\text{new}}\, T_k^{-1}\, T_i, \qquad i \in \mathcal{N}_k \
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(st[<span class="st">'kf_frame'</span>])<span class="sc">}</span><span class="ss"> keyframes, </span><span class="sc">{</span><span class="bu">int</span>(st[<span class="st">'lost'</span>].<span class="bu">sum</span>())<span class="sc">}</span><span class="ss"> lost, "</span></span>
 <span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(st[<span class="st">'closures'</span>])<span class="sc">}</span><span class="ss"> loops, ATE </span><span class="sc">{</span>ate<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <pre><code>frame 0: 0 inliers, 1 keyframes, 0 lost, 0 loops
-loop closed: keyframe 66 (frame 266) to 5 (frame 19), 62 inliers, jump 120.10 m, 174 edges, 0.1 s
-loop closed: keyframe 78 (frame 304) to 17 (frame 59), 110 inliers, jump 0.16 m, 205 edges, 0.1 s
-90 keyframes, 1 lost, 2 loops, ATE 0.42 m</code></pre>
-<p>The log counts frames from the start of the run, so frame 266 is KITTI frame 4466. The first closure moved the second map by 120 m: that is not drift, it is where the second map’s arbitrary origin lay relative to the first. The second closure, forty frames later, found the map already in place and moved keyframe <span class="math inline">\(k\)</span> by 16 cm. The smoke run of the lab is this run, with the same output. Its check SM1 also runs the same frames without loop closing, where the two maps never meet, and asked for an ATE above 20 m there; it got one.</p>
+loop closed: keyframe 78 (frame 258) to 3 (frame 8), 126 inliers, jump 119.14 m, 156 edges, 0.0 s
+loop closed: keyframe 90 (frame 293) to 17 (frame 48), 236 inliers, jump 0.15 m, 173 edges, 0.1 s
+...
+107 keyframes, 1 lost, 3 loops, ATE 0.40 m</code></pre>
+<p>The log counts frames from the start of the run, so frame 258 is KITTI frame 4458. The first closure moved the second map by 119 m: that is not drift, it is where the second map’s arbitrary origin lay relative to the first. The second closure, 35 frames later, found the map already in place and moved keyframe <span class="math inline">\(k\)</span> by 15 cm. The lab runs the same frames twice more: in the full run (job <code>k_jump</code>, the numbers above) and as the smoke run. Without loop closing the two maps never meet, and the ATE is 58.09 m; the smoke’s check SM1 asked for more than 20 m there.</p>
 </section>
 <section id="sec-sys-sim3" class="level2 page-columns page-full" data-number="16.7">
 <h2 data-number="16.7" class="anchored" data-anchor-id="sec-sys-sim3"><span class="header-section-number">16.7</span> Stereo needs SE(3), monocular needs Sim(3)</h2>
-<p>A stereo rig measures depth in metres from its baseline, so every keyframe’s map has the true scale and a loop correction only has to fix position and orientation. ORB-SLAM2 says exactly this: with stereo, scale is observable and verification and pose graph work with rigid-body transformations instead of similarities <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[88, p. 5]</a></span>. A single camera does not observe scale, and its map has seven gauge freedoms, not six <span class="citation" data-cites="strasdat2010scaledrift"><a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">[112, p. 2]</a></span>. Worse, the scale is not even constant: each new triangulation inherits the scale of the points it was tracked against, small errors accumulate, and after a long loop the map’s scale at the end differs from that at the start.</p>
+<p>A stereo rig measures depth in metres from its baseline, so every keyframe’s map has the true scale and a loop correction only has to fix position and orientation. ORB-SLAM2 says exactly this: with stereo, scale is observable and verification and pose graph work with rigid-body transformations instead of similarities <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[141]</a>, pdf p.&nbsp;5</span>. A single camera does not observe scale, and its map has seven gauge freedoms, not six <span class="citation" data-cites="strasdat2010scaledrift"><a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">[180]</a>, pdf p.&nbsp;2</span>. Worse, the scale is not even constant: each new triangulation inherits the scale of the points it was tracked against, small errors accumulate, and after a long loop the map’s scale at the end differs from that at the start.</p>
 <div class="no-row-height column-margin column-container"></div><p>The drift has a form the SE(3) graph cannot express. Write the estimate of keyframe <span class="math inline">\(k\)</span> as the truth with its translation scaled by <span class="math inline">\(\sigma_k\)</span>, the map’s scale there. The odometry edge from <span class="math inline">\(k\)</span> to <span class="math inline">\(k+1\)</span> then carries a translation scaled by <span class="math inline">\(\sigma_{k+1}\)</span>, while the loop edge, measured against keyframe 0’s map, carries one scaled by <span class="math inline">\(\sigma_0\)</span>. In SE(3) every edge has only a rotation and a translation, and the graph can only bend the chain to make those lengths meet. Strasdat and co-authors put each keyframe in Sim(3), <span class="math inline">\(S = \begin{bmatrix} sR &amp; t \\ 0 &amp; 1
-\end{bmatrix}\)</span>, and write the same between-residual with the Sim(3) logarithm, which has a seventh coordinate for the log of the scale <span class="citation" data-cites="strasdat2010scaledrift"><a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">[112, p. 6]</a>, eqs. 21 and 23</span>:</p>
+\end{bmatrix}\)</span>, and write the same between-residual with the Sim(3) logarithm, which has a seventh coordinate for the log of the scale <span class="citation" data-cites="strasdat2010scaledrift"><a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">[180]</a>, pdf p.&nbsp;6, eqs. 21 and 23</span>; their <span class="math inline">\(S\)</span> maps world to camera, so their product reads <span class="math inline">\(\Delta S_{ij}\, S_i\, S_j^{-1}\)</span> and is the same matrix:</p>
 <p><span id="eq-sys-sim3"><span class="math display">\[
 r_{ij} = \operatorname{Log}_{\mathrm{Sim}(3)}\!\left(Z_{ij}^{-1}\, S_i^{-1}\, S_j\right) \in \mathbb{R}^7 .
 \tag{16.6}\]</span></span></p>
-<p>The loop edge now carries a scale ratio <span class="math inline">\(\sigma_0 / \sigma_k\)</span> as well, and the optimum shares that ratio among the edges as small scale changes, which is what the drift was. ORB-SLAM’s essential-graph optimisation is this graph <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 17]</a>, eq. 8</span>, and the map points are corrected with the Sim(3) of their keyframe, which rescales them <span class="citation" data-cites="strasdat2010scaledrift"><a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">[112, p. 6]</a></span>. ORB-SLAM3 runs the same code for stereo with the scale held at 1 (<code>bFixedScale</code>, <code>LoopClosing.cc</code> line 1183).</p>
+<p>The loop edge now carries a scale ratio <span class="math inline">\(\sigma_0 / \sigma_k\)</span> as well, and the optimum shares that ratio among the edges as small scale changes, which is what the drift was. ORB-SLAM’s essential-graph optimisation is this graph <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;17, eq. 8</span>, and the map points are corrected with the Sim(3) of their keyframe, which rescales them <span class="citation" data-cites="strasdat2010scaledrift"><a href="../../references.html#ref-strasdat2010scaledrift" role="doc-biblioref">[180]</a>, pdf p.&nbsp;6</span>. ORB-SLAM3 runs the same code for stereo with the scale held at 1 (<code>bFixedScale</code>, <code>LoopClosing.cc</code> line 1183).</p>
 <div class="no-row-height column-margin column-container"><div id="ref-strasdat2010scaledrift" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[112] </div><div class="csl-right-inline">H. Strasdat, J. M. M. Montiel, and A. J. Davison, <span>‘Scale drift-aware large scale monocular <span>SLAM</span>’</span>, in <em>Robotics: Science and systems VI</em>, 2010.</div>
+<div class="csl-left-margin">[180] </div><div class="csl-right-inline">H. Strasdat, J. M. M. Montiel, and A. J. Davison, <span>‘Scale drift-aware large scale monocular <span>SLAM</span>’</span>, in <em>Robotics: Science and systems VI</em>, 2010. doi: <a href="https://doi.org/10.15607/rss.2010.vi.010">10.15607/rss.2010.vi.010</a>.</div>
 </div></div><p><code>system.Sim3Graph</code> implements <a href="#eq-sys-sim3" class="quarto-xref">Equation&nbsp;<span>16.6</span></a> with the Jacobians of <code>slamkit.graph.between</code> on <code>lie.Sim3</code>. Check S1 builds a monocular loop: 40 keyframes on a circle of 30 m radius, the scale shrinking by 1 % per keyframe so that it ends at 0.68, and a loop edge from the last keyframe to the first. Before correction the keyframe ATE after a Sim(3) alignment is 2.89 m. The SE(3) graph leaves 2.22 m; the Sim(3) graph leaves 0.04 m (<a href="#fig-sys-sim3" class="quarto-xref">Figure&nbsp;<span>16.2</span></a>).</p>
 <div id="fig-sys-sim3" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1068,12 +1085,12 @@ Table&nbsp;16.1: Each piece of the system and where ORB-SLAM3 implements it.
 </div>
 </figure>
 </div>
-<p>Two of this system’s choices are not ORB-SLAM3’s. The loop threshold <span class="math inline">\(s_{\min}\)</span> is ORB-SLAM’s <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 9]</a></span>; ORB-SLAM3’s <code>DetectNBestCandidates</code> ranks candidates by accumulated score over covisible groups without it. And the keyframe rule, <code>th_depth</code> and the feature count stay those of chapters 10 and 12, so that the base configuration of this system reproduces chapter 12 exactly (check B0).</p>
+<p>Two of this system’s choices are not ORB-SLAM3’s. The loop threshold <span class="math inline">\(s_{\min}\)</span> is ORB-SLAM’s <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;9</span>; ORB-SLAM3’s <code>DetectNBestCandidates</code> ranks candidates by accumulated score over covisible groups without it. And the keyframe rule, <code>th_depth</code> and the feature count stay those of chapters 10 and 12, so that the base configuration of this system, with chapter 12’s descriptor policy (<code>descriptor_policy="newest"</code>), reproduces chapter 12 exactly (check B0r).</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-sys-answer" class="level2" data-number="16.9">
 <h2 data-number="16.9" class="anchored" data-anchor-id="sec-sys-answer"><span class="header-section-number">16.9</span> What one run per configuration can resolve</h2>
 <p>Before any run of the system, <code>validate.py</code> counts what KITTI 00 can show. By chapter 15’s labels (a frame within 4 m of one at least 100 frames earlier) it has 4 stretches of revisits, frames 1562 to 1640, 2434 to 2469, 3276 to 3850, 4440 to 4540, so at most four distinct places to close a loop. ORB-SLAM3’s logs report 4, 4, 4 loop detections in its three runs. The ground truth itself disagrees with itself by up to 2.25 m at revisits (median 0.71 m; chapter 25 measured it with the Velodyne), so an ATE difference below about 1 m between two loop-closed runs is not evidence about either.</p>
-<p>Each configuration runs once. The system is deterministic, but a small change of input changes later keyframe decisions, and through them every loop. The run “jitter”, the full system started at frame 1 instead of frame 0, measures that spread: its ATE differs from the full run’s by 0.07 m and its segment error by 0.01 points. The rule written before the runs counts a difference between two configurations as resolved only when it exceeds the larger of 1 m and twice the jitter difference in ATE, here 1.00 m, and the larger of 0.2 points and twice the jitter difference in segment error, here 0.20 points. Anything smaller is reported as unresolved, whatever its sign.</p>
+<p>Each configuration runs once. The system is deterministic, but a small change of input changes later keyframe decisions, and through them every loop. The run “jitter”, the full system started at frame 1 instead of frame 0, measures that spread: its ATE differs from the full run’s by 0.30 m and its segment error by 0.08 points. The rule written before the runs counts a difference between two configurations as resolved only when it exceeds the larger of 1 m and twice the jitter difference in ATE, here 1.00 m, and the larger of 0.2 points and twice the jitter difference in segment error, here 0.20 points. Anything smaller is reported as unresolved, whatever its sign.</p>
 </section>
 <section id="sec-sys-m2" class="level2 page-columns page-full" data-number="16.10">
 <h2 data-number="16.10" class="anchored" data-anchor-id="sec-sys-m2"><span class="header-section-number">16.10</span> M2 on KITTI 00 and EuRoC V2_01</h2>
@@ -1119,22 +1136,22 @@ Table&nbsp;16.2: Milestone M2. ATE after an SE(3) alignment, segment error as in
 <td><p>0.026, 0.102, 0.078</p></td>
 </tr>
 <tr class="even">
-<td>ORB-SLAM2 as published <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[88, p. 6]</a></span></td>
+<td>ORB-SLAM2 as published <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[141]</a>, pdf p.&nbsp;6</span></td>
 <td>1.3</td>
 <td>0.70</td>
 <td></td>
 </tr>
 <tr class="odd">
 <td>this system</td>
-<td><p>1.77</p></td>
-<td><p>0.90</p></td>
-<td><p>0.050</p></td>
+<td><p>1.74</p></td>
+<td><p>0.93</p></td>
+<td><p>0.030</p></td>
 </tr>
 <tr class="even">
 <td>ratio to ORB-SLAM3’s median</td>
 <td><p>1.5</p></td>
-<td><p>1.3</p></td>
-<td><p>0.6</p></td>
+<td><p>1.4</p></td>
+<td><p>0.4</p></td>
 </tr>
 <tr class="odd">
 <td>M2 bound</td>
@@ -1143,18 +1160,18 @@ Table&nbsp;16.2: Milestone M2. ATE after an SE(3) alignment, segment error as in
 <td>3</td>
 </tr>
 <tr class="even">
-<td>chapter 12 (no loops, no culling)</td>
-<td><p>8.74</p></td>
-<td><p>1.12</p></td>
-<td><p>0.049</p></td>
+<td>this system without loops, culling or relocalisation</td>
+<td><p>7.04</p></td>
+<td><p>1.14</p></td>
+<td><p>0.064</p></td>
 </tr>
 </tbody>
 </table>
 <div class="no-row-height column-margin column-container"></div></div>
 </figure>
 </div>
-<p>M2 is reached. On KITTI 00 the system closes 18 loops, at frames 1582, 1629, 2449, 3301, 3343, 3395, 3443, 3490, 3555, 3592, 3628, 3674, 3715, 3764, 3802, 3840, 4466, 4504, in all 4 revisit stretches, and every one is real: the worst disagrees with the ground truth’s relative pose by 1.11 m and 1.42° (check L1), inside the ground truth’s own inconsistency at revisits. The ATE falls from 8.74 m to 1.77 m, and the segment error, which measures drift over 100 to 800 m, from 1.12 % to 0.90 %. ORB-SLAM3 remains better on both, by the factors in the table. Part of the gap is what this system leaves out after a loop, point fusion and the full bundle adjustment; the ablations below do not separate those from the differences in tracking.</p>
-<p>EuRoC V2_01 says less. The system closes no loop there, and its ATE of 0.050 m is chapter 12’s. ORB-SLAM3’s three runs spread from 0.026, 0.102, 0.078 m, so the ratio of 0.6 compares with a median of three numbers that differ by a factor of four. Every configuration here loses tracking for 109 frames near the end of the sequence, as chapters 10 and 12 did, and relocalisation never succeeds there; the frames carry the constant-velocity prediction.</p>
+<p>M2 is reached. On KITTI 00 the system closes 21 loops, at frames 1572, 1614, 2443, 3295, 3330, 3379, 3424, 3464, 3501, 3555, 3589, 3622, 3655, 3693, 3730, 3769, 3805, 3838, 4457, 4489, 4525, in all 4 revisit stretches, and every one is real: the worst disagrees with the ground truth’s relative pose by 1.18 m and 1.75° (check L1), inside the ground truth’s own inconsistency at revisits. The ATE falls from 7.04 m to 1.74 m, and the segment error, which measures drift over 100 to 800 m, from 1.14 % to 0.93 %. ORB-SLAM3 remains better on both, by the factors in the table. Part of the gap is what this system leaves out after a loop, point fusion and the full bundle adjustment; the ablations below do not separate those from the differences in tracking.</p>
+<p>EuRoC V2_01 says less. The system closes 2 loops there, both real, and its ATE is 0.030 m against 0.042 m without loop closing. Do not read a ranking into that. The configurations of <a href="#sec-sys-ablations" class="quarto-xref"><span>Section 16.11</span></a> run once each on this sequence and spread from 0.030 to 0.128 m; removing only the culling, which removes no keyframe, gives 0.118 m. A change that small in the map moves the result by a factor of about four, so one run cannot separate these configurations. ORB-SLAM3’s three runs spread from 0.026, 0.102, 0.078 m, so the ratio of 0.4 compares with a median of three numbers that differ by a factor of four. Every configuration here loses tracking for 109 frames near the end of the sequence, as chapters 10 and 12 did, and relocalisation never succeeds there; the frames carry the constant-velocity prediction.</p>
 <div id="fig-sys-traj" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-sys-traj-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1175,7 +1192,7 @@ Figure&nbsp;16.4: Position error along KITTI 00 after SE(3) alignment, with and 
 </figcaption>
 </figure>
 </div>
-<p>Each closure moves the map. The largest correction of a keyframe at a closure was 9.2 m, and the largest essential-graph solve took 0.9 s. <a href="#fig-sys-moves" class="quarto-xref">Figure&nbsp;<span>16.5</span></a> shows, for the last closure, how far each keyframe moved: the correction is spread along the cycle, not applied at its end.</p>
+<p>Each closure moves the map. The largest correction of a keyframe at a closure was 9.6 m, and the largest essential-graph solve took 1.1 s. <a href="#fig-sys-moves" class="quarto-xref">Figure&nbsp;<span>16.5</span></a> shows, for the last closure, how far each keyframe moved: the correction is spread along the cycle, not applied at its end.</p>
 <div id="fig-sys-moves" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-sys-moves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1236,60 +1253,60 @@ Table&nbsp;16.3: Ablations on KITTI 00, one run each. “Resolved” means the c
 <tr class="odd">
 <td>nothing (full system)</td>
 <td></td>
-<td><p>1.77</p></td>
+<td><p>1.74</p></td>
 <td></td>
-<td><p>0.90</p></td>
+<td><p>0.93</p></td>
 <td></td>
-<td><p>1243</p></td>
+<td><p>1452</p></td>
 </tr>
 <tr class="even">
 <td>full system from frame 1 (jitter)</td>
 <td>no change</td>
-<td><p>1.70</p></td>
+<td><p>2.04</p></td>
 <td></td>
-<td><p>0.91</p></td>
+<td><p>1.01</p></td>
 <td></td>
-<td><p>1247</p></td>
+<td><p>1451</p></td>
 </tr>
 <tr class="odd">
 <td>local BA (A1)</td>
 <td>segment error +0.2 or more</td>
-<td><p>2.50</p></td>
-<td>+0.72, unresolved</td>
-<td><p>1.24</p></td>
-<td>+0.34, resolved</td>
-<td><p>1280</p></td>
+<td><p>2.33</p></td>
+<td>+0.60, unresolved</td>
+<td><p>1.19</p></td>
+<td>+0.26, resolved</td>
+<td><p>1460</p></td>
 </tr>
 <tr class="even">
 <td>loop closing (A2)</td>
 <td>ATE +3 m or more</td>
-<td><p>7.28</p></td>
-<td>+5.51, resolved</td>
+<td><p>8.08</p></td>
+<td>+6.35, resolved</td>
 <td><p>1.13</p></td>
-<td>+0.22, resolved</td>
-<td><p>1241</p></td>
+<td>+0.19, unresolved</td>
+<td><p>1447</p></td>
 </tr>
 <tr class="odd">
 <td>culling (A3)</td>
 <td>10 % more keyframes, accuracy unresolved</td>
-<td><p>1.77</p></td>
-<td>-0.01, unresolved</td>
-<td><p>0.96</p></td>
-<td>+0.05, unresolved</td>
-<td><p>1220</p></td>
+<td><p>1.92</p></td>
+<td>+0.18, unresolved</td>
+<td><p>0.97</p></td>
+<td>+0.04, unresolved</td>
+<td><p>1424</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>The jitter run differs from the full one by 0.07 m and 0.01 points, so the floors stay at their minimums of 1 m and 0.2 points, set by the ground truth rather than by the system. Loop closing is the piece that matters most for the ATE, as expected (A2 passes). Local bundle adjustment still matters with loops closed: its removal raises the segment error by +0.34 points, resolved (A1 passes), while its ATE change is not resolved. On EuRoC V2_01, where no loop closes, removing local bundle adjustment raises the ATE from 0.050 m to 0.111 m.</p>
-<p>Culling did not do what A3 expected: the run without it has 1220 keyframes against the full system’s 1243, -2 %, and the full system culled no keyframe at all. A probe of the culling test on the first 300 frames (<code>ledger.md</code>, A3) found why: a close point of a keyframe is seen by a median of one other keyframe, and the most redundant keyframe had 37 % of its close points seen by more than three others, against the 90 % the rule asks. In ORB-SLAM, local mapping searches every new keyframe’s neighbours for the points they share and fuses duplicates, so a point collects observations from many keyframes. This system matches points only while tracking, through chapter 10’s descriptor matching, so points stay thinly observed and no keyframe looks redundant. The difference that remains between the two runs comes from map-point culling, which did run: points failing the 25 % test leave the tracking map, tracking finds fewer inliers, and the keyframe rule fires a little more often.</p>
-<p>The essential graph’s threshold was swept at every one of the 18 closures, solving the same loop from the same state with each graph and keeping only the <span class="math inline">\(\theta = 100\)</span> result. At the last closure (1232 keyframes):</p>
+<p>The jitter run differs from the full one by 0.30 m and 0.08 points, so the floors stay at their minimums of 1 m and 0.2 points, set by the ground truth rather than by the system. Loop closing is the piece that matters most for the ATE, as expected (A2 passes). Local bundle adjustment still matters with loops closed: its removal raises the segment error by +0.26 points, resolved (A1 passes), while its ATE change is not resolved. On EuRoC V2_01 the same removal gives 0.128 m against 0.030 m, no more than the spread between single runs there.</p>
+<p>Culling did not do what A3 expected: the run without it has 1424 keyframes against the full system’s 1452, -2 %, and the full system culled no keyframe at all. A probe of the culling test on the first 300 frames (<code>ledger.md</code>, A3) found why: a close point of a keyframe is seen by a median of one other keyframe, and the most redundant keyframe had 37 % of its close points seen by more than three others, against the 90 % the rule asks. In ORB-SLAM, local mapping searches every new keyframe’s neighbours for the points they share and fuses duplicates, so a point collects observations from many keyframes. This system matches points only while tracking, through chapter 10’s descriptor matching, so points stay thinly observed and no keyframe looks redundant. The difference that remains between the two runs comes from map-point culling, which did run: points failing the 25 % test leave the tracking map, tracking finds fewer inliers, and the keyframe rule fires a little more often.</p>
+<p>The essential graph’s threshold was swept at every one of the 21 closures, solving the same loop from the same state with each graph and keeping only the <span class="math inline">\(\theta = 100\)</span> result. Most closures have little to correct, because an earlier one on the same stretch did the work: 4 of them move the current keyframe by more than 1 m. A graph can only show its worth where there is something to spread, so the table is taken at the closure with the largest measured correction, 9.6 m, closure 19 (1423 keyframes):</p>
 <div id="tbl-sys-theta" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sys-theta-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;16.4: The essential graph at the last loop closure of KITTI 00 (frame 4504); before the correction the keyframe ATE was 1.81 m.
+Table&nbsp;16.4: The essential graph at the loop closure of KITTI 00 with the largest correction (frame 4457); before the correction the keyframe ATE was 2.79 m.
 </figcaption>
 <div aria-describedby="tbl-sys-theta-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -1310,44 +1327,46 @@ Table&nbsp;16.4: The essential graph at the last loop closure of KITTI 00 (frame
 <tbody>
 <tr class="odd">
 <td>spanning tree and loops only</td>
-<td><p>1231</p></td>
-<td><p>1.83</p></td>
-<td><p>316</p></td>
+<td><p>1422</p></td>
+<td><p>1.81</p></td>
+<td><p>536</p></td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\theta_{\min} = 200\)</span></td>
-<td><p>1425</p></td>
-<td><p>1.83</p></td>
-<td><p>355</p></td>
+<td><p>1481</p></td>
+<td><p>1.80</p></td>
+<td><p>570</p></td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\theta_{\min} = 100\)</span> (used)</td>
-<td><p>2914</p></td>
-<td><p>1.80</p></td>
-<td><p>614</p></td>
+<td><p>2371</p></td>
+<td><p>1.76</p></td>
+<td><p>829</p></td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\theta_{\min} = 50\)</span></td>
-<td><p>5640</p></td>
-<td><p>1.81</p></td>
-<td><p>1092</p></td>
+<td><p>4310</p></td>
+<td><p>1.75</p></td>
+<td><p>1362</p></td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\theta_{\min} = 15\)</span> (whole covisibility graph)</td>
-<td><p>11813</p></td>
-<td><p>1.81</p></td>
-<td><p>2004</p></td>
+<td><p>9377</p></td>
+<td><p>1.78</p></td>
+<td><p>2651</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>Over all closures the largest difference from <span class="math inline">\(\theta = 100\)</span> was 0.24 m, inside the 1 m of A4. The edge count grows tenfold from the tree to the whole graph and the solve time with it, while the result does not move. ORB-SLAM’s own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for <span class="math inline">\(\theta_{\min}\)</span> from 200 to 15, with edges from 890 to 6663 <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 15]</a></span>. In the smoke run the tree alone did differ, by 30 m, at a loop that joined a second map 120 m away; there the sparse graphs had not converged in twenty iterations, and with two hundred they reached the same answer (<code>ledger.md</code>).</p>
+<p>Over all closures the largest difference from <span class="math inline">\(\theta = 100\)</span> was 0.08 m, inside the 1 m of A4. At the last closure of the run every graph agrees and shows nothing, because the keyframe ATE was 1.77 m before it and 1.78 m after.</p>
+<p>The same closure tests the identity information. With the rotation residuals weighted 100 times more the keyframe ATE after it is 1.77 m, with 100 times less 2.43 m, and with every loop edge weighted 100 times more 1.76 m, against 1.76 m with the identity. The choice is safe in one direction only. More weight on rotation or on the loop changes nothing that matters, probably because over a kilometre of road a small rotation error already moves the far end by metres and the solver avoids it. Trusting the rotations a hundred times less costs more than half a metre. Whether identity is also safe in a room, where lever arms are short, was not measured.</p>
+<p>From the tree to the whole graph the edges and the solve time both grow about five- to sevenfold. ORB-SLAM’s own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for <span class="math inline">\(\theta_{\min}\)</span> from 200 to 15, with edges from 890 to 6663 <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;15</span>. In an earlier smoke run, before the merge case of <a href="#sec-sys-reloc-fail" class="quarto-xref"><span>Section 16.12.1</span></a> was added, the tree alone did differ by tens of metres at a loop that joined a second map; there the sparse graphs had not converged in twenty iterations, and with two hundred they reached the same answer (<code>ledger.md</code>).</p>
 <div class="no-row-height column-margin column-container"></div><p>The interactive figure overlays any of the runs on the ground truth.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="532" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 531;"><span id="cb5-532"><a href="#cb5-532" aria-hidden="true" tabindex="-1"></a>abl <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/ablation.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
-<span id="cb5-533"><a href="#cb5-533" aria-hidden="true" tabindex="-1"></a>viewof which <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(<span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(abl<span class="op">.</span><span class="at">runs</span>)<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"full system"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"configuration"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="584" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 583;"><span id="cb5-584"><a href="#cb5-584" aria-hidden="true" tabindex="-1"></a>abl <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/ablation.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb5-585"><a href="#cb5-585" aria-hidden="true" tabindex="-1"></a>viewof which <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(<span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(abl<span class="op">.</span><span class="at">runs</span>)<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"full system"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"configuration"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-1" data-nodetype="declaration">
@@ -1364,19 +1383,19 @@ Table&nbsp;16.4: The essential graph at the last loop closure of KITTI 00 (frame
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="538" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 537;"><span id="cb6-538"><a href="#cb6-538" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> abl<span class="op">.</span><span class="at">runs</span>[which]</span>
-<span id="cb6-539"><a href="#cb6-539" aria-hidden="true" tabindex="-1"></a>gt <span class="op">=</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">z</span>[i]}))</span>
-<span id="cb6-540"><a href="#cb6-540" aria-hidden="true" tabindex="-1"></a>est <span class="op">=</span> run<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> run<span class="op">.</span><span class="at">z</span>[i]}))</span>
-<span id="cb6-541"><a href="#cb6-541" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb6-542"><a href="#cb6-542" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">560</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
-<span id="cb6-543"><a href="#cb6-543" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>which<span class="sc">}</span><span class="vs">: ATE </span><span class="sc">${</span>run<span class="op">.</span><span class="at">ate</span><span class="sc">}</span><span class="vs"> m, segment error </span><span class="sc">${</span>run<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> %, </span><span class="sc">${</span>run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> loop closures (circles)`</span><span class="op">,</span></span>
-<span id="cb6-544"><a href="#cb6-544" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
-<span id="cb6-545"><a href="#cb6-545" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(gt<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
-<span id="cb6-546"><a href="#cb6-546" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(est<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span>})<span class="op">,</span></span>
-<span id="cb6-547"><a href="#cb6-547" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="fu">map</span>(q <span class="kw">=&gt;</span> ({<span class="dt">x</span><span class="op">:</span> q[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> q[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">f</span><span class="op">:</span> q[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">l</span><span class="op">:</span> q[<span class="dv">3</span>]}))<span class="op">,</span></span>
-<span id="cb6-548"><a href="#cb6-548" aria-hidden="true" tabindex="-1"></a>             {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"white"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`frame </span><span class="sc">${</span>d<span class="op">.</span><span class="at">f</span><span class="sc">}</span><span class="vs"> to </span><span class="sc">${</span>d<span class="op">.</span><span class="at">l</span><span class="sc">}</span><span class="vs">`</span>})</span>
-<span id="cb6-549"><a href="#cb6-549" aria-hidden="true" tabindex="-1"></a>  ]</span>
-<span id="cb6-550"><a href="#cb6-550" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="590" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 589;"><span id="cb6-590"><a href="#cb6-590" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> abl<span class="op">.</span><span class="at">runs</span>[which]</span>
+<span id="cb6-591"><a href="#cb6-591" aria-hidden="true" tabindex="-1"></a>gt <span class="op">=</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">z</span>[i]}))</span>
+<span id="cb6-592"><a href="#cb6-592" aria-hidden="true" tabindex="-1"></a>est <span class="op">=</span> run<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> run<span class="op">.</span><span class="at">z</span>[i]}))</span>
+<span id="cb6-593"><a href="#cb6-593" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-594"><a href="#cb6-594" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">560</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
+<span id="cb6-595"><a href="#cb6-595" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>which<span class="sc">}</span><span class="vs">: ATE </span><span class="sc">${</span>run<span class="op">.</span><span class="at">ate</span><span class="sc">}</span><span class="vs"> m, segment error </span><span class="sc">${</span>run<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> %, </span><span class="sc">${</span>run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> loop closures (circles)`</span><span class="op">,</span></span>
+<span id="cb6-596"><a href="#cb6-596" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb6-597"><a href="#cb6-597" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(gt<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
+<span id="cb6-598"><a href="#cb6-598" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(est<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span>})<span class="op">,</span></span>
+<span id="cb6-599"><a href="#cb6-599" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="fu">map</span>(q <span class="kw">=&gt;</span> ({<span class="dt">x</span><span class="op">:</span> q[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> q[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">f</span><span class="op">:</span> q[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">l</span><span class="op">:</span> q[<span class="dv">3</span>]}))<span class="op">,</span></span>
+<span id="cb6-600"><a href="#cb6-600" aria-hidden="true" tabindex="-1"></a>             {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"white"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`frame </span><span class="sc">${</span>d<span class="op">.</span><span class="at">f</span><span class="sc">}</span><span class="vs"> to </span><span class="sc">${</span>d<span class="op">.</span><span class="at">l</span><span class="sc">}</span><span class="vs">`</span>})</span>
+<span id="cb6-601"><a href="#cb6-601" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb6-602"><a href="#cb6-602" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-2-1" data-nodetype="declaration">
@@ -1410,8 +1429,15 @@ Table&nbsp;16.4: The essential graph at the last loop closure of KITTI 00 (frame
 <section id="sec-sys-loss" class="level2" data-number="16.12">
 <h2 data-number="16.12" class="anchored" data-anchor-id="sec-sys-loss"><span class="header-section-number">16.12</span> A tracking loss on a fast turn</h2>
 <p>The failure here is induced, and chosen. On the full run the tracker never lost KITTI 00, so <code>validate.py</code> drops frames 3545 to 3559, 1.5 s in the turn at frame 3542, to make it. The gap was chosen on development runs before any relocalisation had run: ten dropped frames left 32 inliers, still tracked, and fifteen lost the track. Both runs use frames 0 to 3699 without the gap; one has relocalisation, the other keeps chapter 12’s behaviour, the constant-velocity prediction.</p>
-<p>Without relocalisation, frame 3560 is predicted from the velocity before the turn, the prediction is wrong, tracking fails, and the system continues from a pose 8.02 m and 34.96° from where it should be relative to frame 3544. With relocalisation, frame 3560 finds the map in an earlier keyframe and its pose relative to 3544 is off by 0.25 m and 1.04°. The check asked for 0.5 m and 1°, and fails on the angle. A test on frames 3400 to 3699 without the gap found that the tracker’s own error over the same pair of frames is 0.58°, so the 1° bound left less than a factor of two over what the tracker does with every frame present; the bound was written without measuring that (<code>ledger.md</code>, F1). The same short run with the gap did not relocalise at all: its map held only the keyframes made since frame 3400, and none of them matched frame 3560 with 50 inliers. Relocalisation succeeds only when the map already holds a keyframe that saw the place, which is also why the 109 lost frames of EuRoC stayed lost.</p>
-<p>Loop closing later hides most of the difference: the gap runs end with ATEs of 1.43 m with relocalisation and 1.83 m without, because the loops after frame 3560 pull the wrong segment back. A system without loops would carry the 34.96° heading error to the end.</p>
+<p>Without relocalisation, frame 3560 is predicted from the velocity before the turn, the prediction is wrong, tracking fails, and the system continues from a pose 6.45 m and 38.73° from where it should be relative to frame 3544. With relocalisation, frame 3560 finds the map in an earlier keyframe and its pose relative to 3544 is off by 0.15 m and 0.63°. The check asked for 0.5 m and 1°. In the first full run it failed on the angle, at 1.04°. A test on frames 3400 to 3699 without the gap found that the tracker’s own error over the same pair of frames was 0.58°, so the 1° bound left less than a factor of two over what the tracker does with every frame present; the bound was written without measuring that (<code>ledger.md</code>, F1). The run above comes after the descriptor fix of <a href="#sec-sys-reloc-fail" class="quarto-xref"><span>Section 16.12.1</span></a> and is inside the bound. That does not repair the check: a bound this close to the floor passes or fails by chance. The same short run with the gap did not relocalise at all: its map held only the keyframes made since frame 3400, and none of them matched frame 3560 with 50 inliers. Relocalisation succeeds only when the map already holds a keyframe that saw the place, which is also why the 109 lost frames of EuRoC stayed lost.</p>
+<p>After the owner retired F1, F1r asked the question again on gaps the author had not looked at: the five 15-frame windows of KITTI 00 with the largest rotation across them, picked from the ground truth alone, frames 579 to 593, 946 to 960, 2115 to 2129, 2981 to 2995, 3959 to 3973. Its bound was the pose error over the same pair of frames in the run with every frame, plus twice the largest difference between that run and the jitter run, 0.50°. Without relocalisation, 4 of the five gaps lost tracking; with it, 0 were relocalised, and no pose across a gap was within its bound. A test on the ground truth alone predicted this after the smoke run: frame 3560 lies within 10 m and 20° of view of frames 592 to 614, the first pass through that crossing, while no frame after these five gaps has an earlier frame that close. F1r measured where relocalisation works, not how well, and it stays open; a bound on the recovered pose needs gaps at revisits, of which KITTI 00 has four stretches (<code>ledger.md</code>).</p>
+<section id="sec-sys-reloc-fail" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sys-reloc-fail">How relocalisation fails, and how to tell the causes apart</h3>
+<p>Relocalisation is a chain of four links, and a failure breaks one of them. The bag of words must rank a keyframe of the place among its three candidates (place recognition). The candidate’s map points must share at least 50 descriptor matches with the frame (verification). PnP inside RANSAC must find a pose that 50 of them agree with. And the points must still be in the map, not culled. To find the broken link, change one thing at a time. Hand the system the right keyframe yourself, an oracle. If it then succeeds, place recognition failed. If it still fails, read the counts at each step: fewer than 50 matches means verification, a pose with too few inliers means PnP, and missing points mean culling.</p>
+<p>F1r2 tested this on KITTI 05 and 06, which the chapter had not used. The test frames are eight frames where the car comes back to a place it has seen, picked from the ground truth alone, and 30 frames are dropped before each. A probe at 6 places that are not revisits (<code>gapL.py</code>) fixed the gap beforehand. After 15 dropped frames tracking held on at 4 of them, re-found from the keyframes just before the gap. That is correct behaviour, but it says nothing about the earlier pass. After 30, tracking was lost at every probe place, and no keyframe from before the gap had more than 36 matches with the frame after it. So in F1r2 only the earlier pass could give a success. 8 of the 8 gaps lost tracking. 6 were relocalised against the earlier pass, 0.03 to 0.33 m and 0.06° to 0.35° from the ground truth. The bound was 2.45 m and 1.94°, mostly the ground truth’s own error between passes.</p>
+<p>The two failures broke the same link. In both, the right keyframe was among the three candidates, and at 06’s frame 833 it had bag-of-words rank 1. Matching stopped them, at 45 and 20 matches against the 50 needed, and PnP never ran. No point had been culled. The images themselves still matched: raw ORB features of frame 0 and frame 833 share 512 matches. The map had lost them. Each time tracking matches a map point, it replaces the point’s descriptor with the newest one, so a point ends up looking like the last frame that saw it, not like the keyframe that made it. <code>diag_reloc.py</code> rebuilds the two maps from the frames around the earlier pass and changes only that. With the newest descriptors they give 52 and 21 matches; with each point’s first descriptor kept, 107 and 96. In two successful cases the count rises from 137 to 200 and from 149 to 179. ORB-SLAM keeps instead the descriptor most like all of a point’s observations. F1r2 stays a failure as measured. Its oracle failed at the same two gaps, so the control also fails there (<code>ledger.md</code>).</p>
+<p><code>slamkit/system.py</code> now does what ORB-SLAM does. Tracking leaves descriptors alone. Each map point keeps the descriptor of every keyframe that observed it, and when a keyframe is added, the point takes the descriptor whose median Hamming distance to the others is smallest (<code>distinctive</code> in <code>system.py</code>, ORB-SLAM3’s <code>MapPoint::ComputeDistinctiveDescriptors</code>). The two failed maps then give 112 and 62 matches. F1r3 was registered before it ran, on revisits the chapter had never been judged on: KITTI 00, with the same rules, bound and controls as F1r2. A probe at 10 places of 00 that are not revisits set the gap to 60 frames. 8 of the 8 gaps lost tracking without relocalisation, and 8 were relocalised against the earlier pass, 0.15 to 1.10 m and 0.04° to 1.83° from the ground truth, inside the bound of 2.50 m and 2.28°. The controls held. Eight gaps can tell “relocalises” from “does not”, not a rate. The fix also costs something. Tracking now matches against a keyframe’s view of each point rather than the previous frame’s, so inliers fall faster and more keyframes are made: 17 % more over KITTI 00 in the base configuration than chapter 12’s, which is why B0 now fails. On 21 December 2026, under the owner’s delegation, B0 was retired and re-baselined as B0r: the old policy stays in <code>system.py</code> as <code>descriptor_policy="newest"</code>, and with it the base configuration equals chapter 12’s <code>stereo_vo_ba</code> to 1.3e-12 m on KITTI 00 and 6.7e-15 m on EuRoC V2_01. With the old policy the base configuration makes 1217 keyframes and reaches an ATE of 8.74 m; with the new, 1423 and 7.04 m. The sparser graph exposed a missing case. When tracking is lost and relocalisation fails, the system starts a new piece of map, and a later loop that joins it to the old one is a merge. Moving only the current keyframe’s neighbours left the pose graph far from the answer when the solver reached its iteration cap. Moving the whole new piece gives the answer before the first iteration (<code>ledger.md</code>). ORB-SLAM3 does that when it merges monocular maps (<code>LoopClosing.cc</code> lines 1641 to 1695); with stereo it moves a window of keyframes and gives the rest to the pose graph (line 1717).</p>
+<p>Loop closing later hides most of the difference: the gap runs end with ATEs of 1.29 m with relocalisation and 7.17 m without, because the loops after frame 3560 pull the wrong segment back. A system without loops would carry the 38.73° heading error to the end.</p>
 <div id="fig-sys-gap" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-sys-gap-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1423,9 +1449,10 @@ Figure&nbsp;16.6: The induced loss: frames 3545 to 3559 dropped (crosses), both 
 </figure>
 </div>
 </section>
+</section>
 <section id="sec-sys-lab" class="level2 page-columns page-full" data-number="16.13">
 <h2 data-number="16.13" class="anchored" data-anchor-id="sec-sys-lab"><span class="header-section-number">16.13</span> Lab</h2>
-<p><code>validate.py</code> runs thirteen configurations in parallel, eight on all of KITTI 00 or its first 3700 frames and five on EuRoC V2_01, each once; the longest took 22 min and the whole script 21.8 min, over the course’s budget of about ten, because the system runs at 271 ms per frame. It raised 0 warnings. ORB-SLAM3 runs separately through <code>run_orbslam3.py</code>, three times per sequence, from the chapter 35 build without changes. The smoke run uses the jump of <a href="#sec-sys-callsite" class="quarto-xref"><span>Section 16.6</span></a>, EuRoC frames 0 to 299 and 300-frame ORB-SLAM3 runs. Checks: open failed checks: A3, F1. The checks were written in <code>validate.py</code> before the first run; after the first smoke run one line of L1 changed to read the ground truth at the right frame (<code>ledger.md</code>), and nothing else.</p>
+<p><code>validate.py</code> runs 21 configurations in parallel, 14 on all or part of KITTI 00 and 7 on EuRoC V2_01, each once; the longest took 18 min and the whole script 29.7 min, over the course’s budget of about ten, because the system runs at 210 ms per frame. It raised 0 warnings. ORB-SLAM3 runs separately through <code>run_orbslam3.py</code>, three times per sequence, from the chapter 35 build without changes. The smoke run uses the jump of <a href="#sec-sys-callsite" class="quarto-xref"><span>Section 16.6</span></a>, EuRoC frames 0 to 299 and 300-frame ORB-SLAM3 runs. Checks: open failed checks: A3, F1r; retired by the owner and replaced: B0 by B0r, F1 by F1r (passes now). The checks were written in <code>validate.py</code> before the first run, F1r’s on 20 December 2026, after the owner retired F1 and before F1r’s first run; after the first smoke run one line of L1 changed to read the ground truth at the right frame (<code>ledger.md</code>), and nothing else. The F1r run shared the machine with other jobs, load averages 3, 7, 17 at its end, which slows it but changes no number.</p>
 <div id="tbl-sys-checks" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
 <figure class="quarto-float quarto-float-tbl figure page-columns page-full">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sys-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1455,107 +1482,128 @@ Table&nbsp;16.5: Checks of the chapter 16 lab, outcomes of the full run.
 <td>base configuration</td>
 <td>chapter 12’s <code>results.json</code></td>
 <td>equal keyframes, 0.005 points, 0.5 mm</td>
-<td>pass</td>
+<td>fail, retired, replaced by B0r</td>
 </tr>
 <tr class="even">
+<td>B0r</td>
+<td>base configuration, <code>descriptor_policy="newest"</code></td>
+<td>chapter 12’s <code>stereo_vo_ba</code>, same run; its <code>results.json</code></td>
+<td>1e-9 m, equal keyframes</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
 <td>H1</td>
 <td>four-keyframe correction, covisibility</td>
 <td>hand calculation</td>
 <td><span class="math inline">\(10^{-9}\)</span></td>
 <td>pass</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>C1</td>
 <td><span class="math inline">\(W = AA^\top\)</span></td>
 <td>Python set intersections</td>
 <td>exact</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>O1</td>
 <td>ORB-SLAM3 on KITTI 00</td>
-<td>ORB-SLAM2’s Table I <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[88, p. 6]</a></span></td>
+<td>ORB-SLAM2’s Table I <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[141]</a>, pdf p.&nbsp;6</span></td>
 <td>0.15 points, factor 1.5</td>
 <td>pass</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>L1</td>
 <td>every closed loop</td>
 <td>ground-truth relative pose</td>
 <td>2 m, 2° (KITTI)</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>L2</td>
 <td>loops per revisit stretch</td>
 <td>ground-truth revisit labels</td>
 <td>3 of 4</td>
 <td>pass</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>M2a</td>
 <td>KITTI ATE</td>
 <td>ORB-SLAM3, loops on</td>
 <td>3 times</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>M2b</td>
 <td>KITTI segment error</td>
 <td>ORB-SLAM3, loops on</td>
 <td>2 times</td>
 <td>pass</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>M2c</td>
 <td>EuRoC ATE</td>
 <td>ORB-SLAM3, loops on</td>
 <td>3 times</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>A1</td>
 <td>no local BA</td>
 <td>ground truth</td>
 <td>+0.2 points</td>
 <td>pass</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>A2</td>
 <td>no loop closing</td>
 <td>ground truth</td>
 <td>+3 m</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>A3</td>
 <td>no culling</td>
 <td>ground truth</td>
 <td>10 % more keyframes</td>
 <td>fail</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>A4</td>
 <td>essential graph <span class="math inline">\(\theta\)</span></td>
-<td>ORB-SLAM’s Table VI <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 15]</a></span></td>
+<td>ORB-SLAM’s Table VI <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf p.&nbsp;15</span></td>
 <td>1 m</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>F1</td>
 <td>induced loss</td>
 <td>ground-truth relative pose</td>
 <td>0.5 m, 1°</td>
+<td>failed at first, retired, replaced by F1r; passes since the descriptor fix</td>
+</tr>
+<tr class="even">
+<td>F1r</td>
+<td>five held-out gaps in turns</td>
+<td>ground-truth relative pose</td>
+<td>no-gap error plus twice the jitter spread</td>
 <td>fail</td>
 </tr>
 <tr class="odd">
+<td>F1r2</td>
+<td>eight held-out revisit gaps, KITTI 05 and 06 (<code>f1r2.py</code>)</td>
+<td>ground-truth pose relative to the earlier pass</td>
+<td>no-gap 95th percentile plus ground-truth error</td>
+<td>fail, 6 of 8</td>
+</tr>
+<tr class="even">
 <td>S1</td>
 <td>Sim(3) against SE(3)</td>
 <td>synthetic truth</td>
 <td>a third</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>W1</td>
 <td>warnings</td>
 <td>none</td>
@@ -1565,26 +1613,27 @@ Table&nbsp;16.5: Checks of the chapter 16 lab, outcomes of the full run.
 </tbody>
 </table>
 <div class="no-row-height column-margin column-container"><div id="ref-murartal2017orbslam2" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[88] </div><div class="csl-right-inline">R. Mur-Artal and J. D. Tardós, <span>‘<span>ORB-SLAM2</span>: An open-source <span>SLAM</span> system for monocular, stereo, and <span>RGB-D</span> cameras’</span>, <em>IEEE Transactions on Robotics</em>, vol. 33, no. 5, pp. 1255–1262, 2017, doi: <a href="https://doi.org/10.1109/TRO.2017.2705103">10.1109/TRO.2017.2705103</a>.</div>
+<div class="csl-left-margin">[141] </div><div class="csl-right-inline">R. Mur-Artal and J. D. Tardós, <span>‘<span>ORB-SLAM2</span>: An open-source <span>SLAM</span> system for monocular, stereo, and <span>RGB-D</span> cameras’</span>, <em>IEEE Transactions on Robotics</em>, vol. 33, no. 5, pp. 1255–1262, 2017, doi: <a href="https://doi.org/10.1109/TRO.2017.2705103">10.1109/TRO.2017.2705103</a>.</div>
 </div></div></div>
 </figure>
 </div>
-<p><code>exercise.py</code> holds two functions with their bodies removed: <code>redundant_keyframe</code> (<a href="#eq-sys-cull" class="quarto-xref">Equation&nbsp;<span>16.2</span></a>) and <code>propagate</code> (<a href="#eq-sys-propagate" class="quarto-xref">Equation&nbsp;<span>16.4</span></a>). It runs your culling rule on the four cases of <a href="#sec-sys-culling" class="quarto-xref"><span>Section 16.3</span></a> (the book’s answer: two redundant), then corrects the four-keyframe loop of <a href="#sec-sys-correct-hand" class="quarto-xref"><span>Section 16.5.1</span></a> and the last loop of the KITTI 00 run, from <code>data/ex_loop.json</code>, using your propagation as the start of the essential-graph solve. It prints your keyframes at 9.5000 and 28.5000 m, your point at 29.5000 m and your keyframe ATE after the real loop, 1.801 m in the book, beside the book’s. With <code>--reference</code> it prints “all agree”. If the hand loop is right and the real one is not, the correction is probably applied on the right of each pose instead of the left: in the hand example all orientations are equal and both orders give the same answer.</p>
+<p><code>exercise.py</code> holds two functions with their bodies removed: <code>redundant_keyframe</code> (<a href="#eq-sys-cull" class="quarto-xref">Equation&nbsp;<span>16.2</span></a>) and <code>propagate</code> (<a href="#eq-sys-propagate" class="quarto-xref">Equation&nbsp;<span>16.4</span></a>). It runs your culling rule on the four cases of <a href="#sec-sys-culling" class="quarto-xref"><span>Section 16.3</span></a> (the book’s answer: two redundant), then corrects the four-keyframe loop of <a href="#sec-sys-correct-hand" class="quarto-xref"><span>Section 16.5.1</span></a> and the last loop of the KITTI 00 run, from <code>data/ex_loop.json</code>, using your propagation as the start of the essential-graph solve. It prints your keyframes at 9.5000 and 28.5000 m, your point at 29.5000 m and your keyframe ATE after the real loop, 1.776 m in the book, beside the book’s. With <code>--reference</code> it prints “all agree”.</p>
+<p>The trajectory after the solve cannot tell you whether <code>propagate</code> is right. It only sets the start, and on this loop the solver reaches the same ATE from a correction applied on the right, from its inverse, or from none. So the script first tests the propagated poses by themselves. A keyframe at (10, 0, 0) turns 90° to the left and moves to (10, 1, 0), and its neighbour, which was 2 m ahead of it, must still be 2 m ahead, now at (10, 3, 0). Applied on the right, the same correction puts the neighbour at (12, 1, 0). The invariant behind the test works on any data: <span class="math inline">\(T_k^{-1} T_i\)</span> is the same before and after the propagation for every neighbour <span class="math inline">\(i\)</span>.</p>
 </section>
 <section id="sec-sys-disagree" class="level2" data-number="16.14">
 <h2 data-number="16.14" class="anchored" data-anchor-id="sec-sys-disagree"><span class="header-section-number">16.14</span> When your numbers disagree</h2>
 <p>The failures of this chapter were not in the system’s arithmetic. Each time, the test that found the cause printed the quantity the check rests on, next to an independent value of it, before anything was changed.</p>
-<p>A loop that should be real comes out 100 m wrong while the trajectory is good. Print the ground-truth distance between the two frames the loop names, using the run’s frame index and the dataset’s: they are not the same when a run skips frames. L1 read the ground truth at the run’s row index; on the jump run, rows 19 and 266 are 133 m apart and KITTI frames 19 and 4466 are 1.9 m apart. A check that is only ever run where rows and frames coincide cannot find this.</p>
+<p>A loop that should be real comes out 100 m wrong while the trajectory is good. Print the ground-truth distance between the two frames the loop names, using the run’s frame index and the dataset’s: they are not the same when a run skips frames. L1 read the ground truth at the run’s row index; on the jump run, rows 8 and 258 of its first loop are 134 m apart and KITTI frames 8 and 4458 are 0.9 m apart. A check that is only ever run where rows and frames coincide cannot find this.</p>
 <p>A rule that should fire never does. Count, on the real map, the quantity the rule thresholds, and look at its distribution. Keyframe culling wants close points seen by more than three other keyframes; here the median was one, and no keyframe came within half of the 90 % share. The rule is ORB-SLAM’s, but the observation counts it was written for come from a local mapping that fuses points across neighbours, which this system does not have. When a rule from one system is moved into another, measure the input it assumes first.</p>
-<p>A pose after a recovery is just outside its bound. Run the same frames without the failure and measure the same quantity; that is the floor of the check. Across frames 3544 to 3560 of the turn the tracker alone is 0.58° off, so a 1° bound after a recovery was never far from failing. Set bounds from such a run before using them.</p>
-<p>Two graphs that should agree differ by tens of metres. Rerun the solve with ten times the iterations. The tree-only graph, sparse and with no shortcuts, needs many more iterations to carry a large correction along a chain; at the smoke run’s merge of two maps it stopped at twenty with a cost of 82 and reached the dense graphs’ answer at two hundred. Before blaming a graph, check that its solver finished.</p>
-<p>A configuration seems to beat another by a little. Compare the difference with the jitter run, which changes nothing but the first frame. Here that spread was 0.07 m, smaller than the ground truth’s own inconsistency at revisits, so the floor of 1 m came from the reference, not from the system.</p>
+<p>A pose after a recovery is just outside its bound. Run the same frames without the failure and measure the same quantity; that is the floor of the check. Across frames 3544 to 3560 of the turn the tracker alone is 0.58° off, so a 1° bound after a recovery was never far from failing. Set bounds from such a run before using them. Check the premise too: a recovery that needs the map to have seen the place can only be tested where it has, and the ground truth says where that is before any run. F1r skipped that test and failed at every gap.</p>
+<p>Two graphs that should agree differ by tens of metres. Rerun the solve with ten times the iterations. The tree-only graph, sparse and with no shortcuts, needs many more iterations to carry a large correction along a chain; at the merge of two maps in an earlier smoke run (before the merge case) it stopped at twenty far from the answer and reached the dense graphs’ answer at two hundred. Before blaming a graph, check that its solver finished.</p>
+<p>A configuration seems to beat another by a little. Compare the difference with the jitter run, which changes nothing but the first frame. Here that spread was 0.30 m, smaller than the ground truth’s own inconsistency at revisits, so the floor of 1 m came from the reference, not from the system.</p>
 </section>
 <section id="sec-sys-stops" class="level2 page-columns page-full" data-number="16.15">
 <h2 data-number="16.15" class="anchored" data-anchor-id="sec-sys-stops"><span class="header-section-number">16.15</span> Where this stops</h2>
-<p>The first assumption to break is time. This system takes 271 ms per KITTI frame, and the camera delivers one every 100 ms; it gives each frame all the time it needs because nothing runs beside it. Chapter 17 runs the same loops at camera rate, where the keyframe decision starts to depend on whether local mapping is busy and the results on the machine. The second is the map’s density: without point fusion and a full bundle adjustment after each loop, points stay thinly observed, culling does not fire, and the map carries duplicates of every revisited place. The closest source read for this chapter is ORB-SLAM <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[87, p. 4]</a> to 9 and 17</span>, which builds the covisibility graph, culling, loop detection and the essential graph and evaluates them as one threaded system. This chapter runs the same pieces one after the other, removes them one at a time against a resolution floor measured before the runs, and finds that ORB-SLAM’s keyframe culling rule depends on point observations that its own local mapping, not the rule, provides.</p>
+<p>The first assumption to break is time. This system takes 210 ms per KITTI frame, and the camera delivers one every 100 ms; it gives each frame all the time it needs because nothing runs beside it. Chapter 17 runs the same loops at camera rate, where the keyframe decision starts to depend on whether local mapping is busy and the results on the machine. The second is the map’s density: without point fusion and a full bundle adjustment after each loop, points stay thinly observed, culling does not fire, and the map carries duplicates of every revisited place. The closest source read for this chapter is ORB-SLAM <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[140]</a>, pdf pp.&nbsp;4 to 9 and 17</span>, which builds the covisibility graph, culling, loop detection and the essential graph and evaluates them as one threaded system. This chapter runs the same pieces one after the other, removes them one at a time against a resolution floor measured before the runs, and finds that ORB-SLAM’s keyframe culling rule depends on point observations that its own local mapping, not the rule, provides.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[87] </div><div class="csl-right-inline">R. Mur-Artal, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM</span>: A versatile and accurate monocular <span>SLAM</span> system’</span>, <em>IEEE Transactions on Robotics</em>, vol. 31, no. 5, 2015.</div>
+<div class="csl-left-margin">[140] </div><div class="csl-right-inline">R. Mur-Artal, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM</span>: A versatile and accurate monocular <span>SLAM</span> system’</span>, <em>IEEE Transactions on Robotics</em>, vol. 31, no. 5, 2015, Available: <a href="https://arxiv.org/abs/1502.00956">https://arxiv.org/abs/1502.00956</a></div>
 </div></div></section>
 <section id="exercises" class="level2" data-number="16.16">
 <h2 data-number="16.16" class="anchored" data-anchor-id="exercises"><span class="header-section-number">16.16</span> Exercises</h2>

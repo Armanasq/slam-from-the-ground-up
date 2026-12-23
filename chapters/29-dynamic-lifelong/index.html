@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -683,6 +683,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/examiner.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The exam from the examiner’s side</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -750,7 +756,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status: open failed checks: D2, E1, F2, A1b, R1b, M1b, P1, X1, X2. Most failures are of the instrument, not of the method: a depth statistic with its floor at its bound (D2), a median that cannot see an episode (F2), a recall bound the label cannot reach (P1), two definitions of RPE (E1), and two sessions whose references are offset by about a degree (X1). One changes how the chapter’s comparisons read: the RANSAC seeds gave identical runs, so the pre-registered answerability floor rested on a spread of zero (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). Each cause was found by a further test and is in <code>ledger.md</code>.</p>
+<p>Status: open failed checks: F2r, A1b, R1b, M1b, P1, X2, R3; findings about a reference: E1, X1; retired by the owner and replaced: D2 by D2r, F2 by F2r. On 20 December 2026 the course owner ruled on the failed checks. D2, a depth statistic with its floor at its bound, was retired; its replacement D2r, a z-buffer depth difference on 40 new frame pairs against a bound derived for each pair, passed. F2, a median that cannot see an episode, was retired; its replacement F2r, the 90th percentile on two runs started one and two frames late, failed, because in those runs the person never won the consensus and there was no episode to see. E1 (TUM’s script and its paper define RPE differently) and X1 (the two recordings’ ground truths are offset by about a degree) are findings about the references. Still open: P1, a recall bound the label cannot reach; X2, differencing that invents change on surfaces; and A1b, R1b, M1b, which say that with three start frames per method the floor on walking_xyz is 176.0 cm against an effect of about 7 cm, so whether either rejection lowers the error cannot be answered with these data (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). More starts would not settle it: with every person masked out this odometry still errs by 25.4 cm on walking_xyz, so its own drift is larger than what it was built to measure. R3, a score without drift, was registered on 23 December 2026 and failed: masks did not measurably lower the two-frame error where people walk past an almost still camera, and they raised it where people sit still (<a href="#sec-dyn-pairs" class="quarto-xref"><span>Section 29.5.1</span></a>). Each cause was found by a further test and is in <code>ledger.md</code>.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -775,7 +781,7 @@ window.Quarto = {
 <p>Prerequisites: the RANSAC-plus-Gauss-Newton tracking of chapter 10 (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>), which this chapter’s odometry reuses with depth in place of stereo; the chi-square gate of <a href="../06-slam-2d/index.html#sec-assoc" class="quarto-xref"><span>Section 6.4</span></a>; robust kernels (<a href="../14-robust-backends/index.html#sec-robust-mest" class="quarto-xref"><span>Section 14.3</span></a>); ATE and RPE by hand (<a href="../02-scoring/index.html#sec-ate-rpe-by-hand" class="quarto-xref"><span>Section 2.4.1</span></a>); and the log-odds update (<a href="../25-lidar-2d/index.html#sec-logodds-by-hand" class="quarto-xref"><span>Section 25.2.1</span></a>). If the chi-square gate is shaky, redo its two-dimensional case: the test in this chapter is the same gate on a pixel residual.</p>
 <section id="what-a-moving-person-does-to-slam" class="level2 page-columns page-full" data-number="29.1">
 <h2 data-number="29.1" class="anchored" data-anchor-id="what-a-moving-person-does-to-slam"><span class="header-section-number">29.1</span> What a moving person does to SLAM</h2>
-<p>The odometry of chapter 10 and the keyframe SLAM of chapter 16 estimate the camera’s motion from points they take to be fixed in the world. A person who walks through the view breaks that assumption at three places, and the TUM RGB-D benchmark lets each be measured <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a></span>. Its freiburg3 “walking” sequences show two people walking around a desk in an office while the camera stays almost still (<code>walking_static</code>), translates along its axes (<code>walking_xyz</code>) or moves over a half sphere (<code>walking_halfsphere</code>); in <code>sitting_static</code> the same two people sit and talk, and the camera hardly moves. That last sequence is the control: people in view, little motion.</p>
+<p>The odometry of chapter 10 and the keyframe SLAM of chapter 16 estimate the camera’s motion from points they take to be fixed in the world. A person who walks through the view breaks that assumption at three places, and the TUM RGB-D benchmark lets each be measured <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a></span>. In its freiburg3 “walking” sequences two people walk in front of and behind a desk in an office and at times sit down at it, while the camera stays almost still (<code>walking_static</code>), translates along its axes (<code>walking_xyz</code>) or moves over a half sphere (<code>walking_halfsphere</code>); in <code>sitting_static</code> two people sit and talk, and the camera hardly moves <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;5</span>. That last sequence is the control: people in view, little motion. The sensor is an Asus Xtion, by the <a href="https://cvg.cit.tum.de/data/datasets/rgbd-dataset/download">sequence descriptions</a> on the benchmark’s site.</p>
 <div class="no-row-height column-margin column-container"></div><div id="tbl-dyn-seqs" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-seqs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -827,8 +833,9 @@ Table&nbsp;29.1: The four sequences. Frames are colour images paired with a dept
 </div>
 </figure>
 </div>
-<p>Tracking is hit first. The odometry here, chapter 10’s with depth, picks the pose that the largest consistent set of keypoints agrees on. RANSAC is built to ignore a minority that disagrees, but when a person fills enough of the view, the largest consistent set can be the person’s, and the camera is then tracked against them <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;441</span>. A robust kernel only reduces the weight of large residuals; a person walking slowly gives small ones.</p>
-<div class="no-row-height column-margin column-container"></div><p>Mapping is hit next. A keypoint on a person that passes tracking becomes a map point at a position the person will leave. In the static method’s runs, 31.6 % of the map points of walking_static and 24.1 % of walking_xyz were created inside the person mask. Those points are then matched in later frames, so one bad frame keeps pulling.</p>
+<p>Tracking is hit first. The odometry here, chapter 10’s with depth, picks the pose that the largest consistent set of keypoints agrees on. RANSAC is built to ignore a minority that disagrees, but when a person fills enough of the view, the largest consistent set can be the person’s, and the camera is then tracked against them <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf p.&nbsp;441</span>. A robust kernel only reduces the weight of large residuals; a person walking slowly gives small ones.</p>
+<div class="no-row-height column-margin column-container"></div><p>One property of chapter 10’s tracker matters more here than there. A map point takes the descriptor of the last keypoint that matched it (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>). A single wrong match to a person therefore changes what the point looks for in the next frame. Is that why the static method drifts here? <code>diag_descriptor.py</code> ran it with the rule and with each point keeping its first descriptor, from three starting frames on each sequence. The median error was lower without the rule on all four sequences. The gap was larger than the spread between starts on sitting_static only, where both errors are below 2 cm, and on the walking sequences the starts of one method differ by more than the two methods do (<code>ledger.md</code>). So the rule may cost something, three starts cannot show how much, and it is not what makes the static method fail. It is kept, for every method compared.</p>
+<p>Mapping is hit next. A keypoint on a person that passes tracking becomes a map point at a position the person will leave. In the static method’s runs, 31.6 % of the map points of walking_static and 24.1 % of walking_xyz were created inside the person mask. Those points are then matched in later frames, so one bad frame keeps pulling.</p>
 <p>Loop closure is hit last and least. 9 pairs of walking_static frames ten seconds apart were matched as a loop detector would match them, then checked with PnP in RANSAC: 2 % of the matches touched a person, and of those only 7 % survived as inliers against 80 % for background matches. Over ten seconds people move far enough that RANSAC rejects them; the danger for loop closure is a scene whose static part changed between visits, which is the second half of this chapter.</p>
 <p>The data: four archives from the TUM benchmark site, fetched on 2026-12-18 and 2026-12-19.</p>
 <table class="caption-top table">
@@ -862,7 +869,7 @@ Table&nbsp;29.1: The four sequences. Frames are colour images paired with a dept
 </tr>
 </tbody>
 </table>
-<p>Three facts from the benchmark paper matter below. Depth values are stored as 16-bit PNGs, metres times 5000 <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;4</span>. Depth noise grows with range, about 1 cm at 2 m and 5 cm at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span>. The ground-truth pose is that of the colour camera, and the depth image arrives about 20 ms after the colour image with the time stamps left as recorded <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;6</span>.</p>
+<p>Three facts from the benchmark paper matter below. Depth values are stored as 16-bit PNGs, metres times 5000 <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a>, pdf p.&nbsp;4</span>. Depth noise grows with range, about 1 cm at 2 m and 5 cm at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a>, pdf p.&nbsp;5</span>. The ground-truth pose is that of the colour camera, and the depth image arrives about 20 ms after the colour image with the time stamps left as recorded <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a>, pdf p.&nbsp;6</span>.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-dyn-failure" class="level2 page-columns page-full" data-number="29.2">
 <h2 data-number="29.2" class="anchored" data-anchor-id="sec-dyn-failure"><span class="header-section-number">29.2</span> The failure, measured</h2>
@@ -879,8 +886,11 @@ Table&nbsp;29.1: The four sequences. Frames are colour images paired with a dept
 <p>On walking_static the camera is nearly still. Will the static method’s position error grow steadily over the 25 s, or jump when a person is close to the camera and stay wrong until they leave? Sketch the error over time before looking at <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>.</p>
 </div>
 </div>
-<p>The static method (<code>dynamic.rgbd_vo</code> with no rejection) reaches an ATE of 13.9 cm on walking_xyz and 1.8 cm on sitting_static, a factor of 8. ORB-SLAM3’s RGB-D mode, run three times from the authors’ code with their TUM3 settings, fails the same way: 0.9 cm on sitting_static against 39.8 cm on walking_xyz (median of three). Its three runs on walking_xyz span 25.4 cm; the multi-threaded system does not repeat itself. Bescos et al.&nbsp;report ORB-SLAM2 RGB-D at 0.459 m on walking_xyz and 0.090 m on walking_static, median of ten runs, against 0.015 m and 0.006 m for DynaSLAM, which removes people with Mask R-CNN and a multi-view depth test <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;6</span>.</p>
-<div class="no-row-height column-margin column-container"></div><div id="fig-dyn-pull" class="quarto-float quarto-figure quarto-figure-center anchored">
+<p>The static method (<code>dynamic.rgbd_vo</code> with no rejection) reaches an ATE of 13.9 cm on walking_xyz and 1.8 cm on sitting_static, a factor of 8. ORB-SLAM3’s RGB-D mode <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[31]</a>, pdf p.&nbsp;2</span>, run three times from the authors’ code with their TUM3 settings, fails the same way: 0.9 cm on sitting_static against 39.8 cm on walking_xyz (median of three). Its three runs on walking_xyz span 25.4 cm; the multi-threaded system does not repeat itself. Bescos et al.&nbsp;report ORB-SLAM2 RGB-D at 0.459 m on walking_xyz and 0.090 m on walking_static, median of ten runs, against 0.015 m and 0.006 m for DynaSLAM, which removes people with Mask R-CNN and a multi-view depth test <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;6</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-campos2021orbslam3" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[31] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
+</div></div><p>Do not read the whole factor as the people’s doing. walking_xyz also moves the camera along a path of several metres and sitting_static does not, so part of the difference is ordinary drift. The clean comparison holds the camera motion fixed: sitting_xyz against walking_xyz, where Bescos et al.&nbsp;measure ORB-SLAM2 at 0.009 m and 0.459 m <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;6</span>. This lab did not run sitting_xyz. Its own evidence for people is the time course below.</p>
+<div id="fig-dyn-pull" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-dyn-pull-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <a href="figures/dyn-pull.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.1: Position error after SE(3) alignment for the static method (solid) and with motion-consistency rejection (dashed), over time, with the share of the image covered by people shaded. On walking_static the static method’s error is flat at a few centimetres except for one plateau near 15 s, when a person is close to the camera. Look at walking_xyz too: there the rejection is worse than no rejection for two stretches."><img src="figures/dyn-pull.png" class="img-fluid figure-img"></a>
@@ -890,11 +900,11 @@ Figure&nbsp;29.1: Position error after SE(3) alignment for the static method (so
 </figcaption>
 </figure>
 </div>
-<p><a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> answers the prediction. The error is an episode, not a level. On walking_static it peaks at 37 cm at 15.6 s and returns to a few centimetres once the person moves away. In the 58 frames whose error exceeds three times the sequence median, up to 55 % of the tracking inliers lie on the person; in 95 % of the other frames fewer than 18 % do. The RANSAC consensus switched to the person. The pre-registered check F2 compared the median 30-frame RPE of windows with at least 20 % person and windows with under 5 % and expected a factor of two; it found 2.42 against 2.45 cm and failed, because a median of windows is blind to an episode that covers a tenth of them. The 90th percentiles of the same two groups are 21.1 and 4.1 cm. A person in view does not make the odometry worse on average; a person who wins the vote does, for as long as they win it.</p>
+<p><a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> answers the prediction. The error is an episode, not a level. On walking_static it peaks at 37 cm at 15.6 s and returns to a few centimetres once the person moves away. In the 58 frames whose error exceeds three times the sequence median, up to 55 % of the tracking inliers lie on the person; in 95 % of the other frames fewer than 18 % do. The RANSAC consensus switched to the person. The pre-registered check F2 compared the median 30-frame RPE of windows with at least 20 % person and windows with under 5 % and expected a factor of two; it found 2.42 against 2.45 cm and failed, because a median of windows is blind to an episode that covers a tenth of them. The 90th percentiles of the same two groups are 21.1 and 4.1 cm. A person in view does not make the odometry worse on average; a person who wins the vote does, for as long as they win it. Whether they win is itself chance: the same run started one or two frames later never lost the vote, and its 90th percentiles of the two groups differ by a factor of 1.0 and 1.2 (F2r, below).</p>
 </section>
 <section id="sec-dyn-mc" class="level2 page-columns page-full" data-number="29.3">
 <h2 data-number="29.3" class="anchored" data-anchor-id="sec-dyn-mc"><span class="header-section-number">29.3</span> Testing a point against the ego-motion</h2>
-<p>If the camera’s motion between two frames is known, a static point’s position in the second frame is predicted by the first frame’s pixel and depth. A point that lands far from its prediction moved, or its match is wrong. The Handbook groups this with other multi-view motion cues: a point is removed once enough high-residual measurements have accumulated <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;441</span>.</p>
+<p>If the camera’s motion between two frames is known, a static point’s position in the second frame is predicted by the first frame’s pixel and depth. A point that lands far from its prediction moved, or its match is wrong. The Handbook groups this with other multi-view motion cues: a point is removed once enough high-residual measurements have accumulated <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf p.&nbsp;441</span>.</p>
 <div class="no-row-height column-margin column-container"></div><p>Take a keypoint at pixel <span class="math inline">\(\mathbf{u}_0\)</span> of frame 0 with depth <span class="math inline">\(z_0\)</span>, and the ego-motion <span class="math inline">\((R, \mathbf{t})\)</span> that maps frame-0 coordinates into frame 1. Back-project, move and project:</p>
 <p><span id="eq-dyn-pred"><span class="math display">\[
 \hat{\mathbf{u}}_1 = \pi\!\left(K\,\big(R\, z_0 K^{-1}\tilde{\mathbf{u}}_0 + \mathbf{t}\big)\right),
@@ -906,8 +916,10 @@ Figure&nbsp;29.1: Position error after SE(3) alignment for the static method (so
 \Sigma = (s_0^2 + s_1^2)\,I_2 + \sigma_z^2\,\mathbf{j}\mathbf{j}^\top, \qquad
 d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
 \tag{29.2}\]</span></span></p>
-<p>The constant <span class="math inline">\(c\)</span> = 0.0028 m⁻¹ is the geometric mean of the two values Sturm et al.&nbsp;give, 0.01 m at 2 m and 0.05 m at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span>. The ego-motion’s error is left out of <span class="math inline">\(\Sigma\)</span>; the calibration check below shows whether that is acceptable.</p>
-<div class="no-row-height column-margin column-container"></div><p>If <span class="math inline">\(\mathbf{r}\)</span> is Gaussian with covariance <span class="math inline">\(\Sigma\)</span>, <span class="math inline">\(d^2\)</span> is chi-square with two degrees of freedom, whose tail is <span class="math inline">\(P(d^2 &gt; x) = e^{-x/2}\)</span>. A threshold that flags a static point with probability <span class="math inline">\(\alpha\)</span> is therefore</p>
+<p>The square comes from triangulation: a structured-light sensor measures a disparity, and a fixed disparity error becomes a depth error that grows as <span class="math inline">\(z^2\)</span> <span class="citation" data-cites="khoshelham2012kinect"><a href="../../references.html#ref-khoshelham2012kinect" role="doc-biblioref">[111]</a>, pdf p.&nbsp;7</span>. The constant <span class="math inline">\(c\)</span> = 0.0028 m⁻¹ is the geometric mean of the two values Sturm et al.&nbsp;give, 0.01 m at 2 m and 0.05 m at 4 m <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a>, pdf p.&nbsp;5</span>. Both were measured on the benchmark’s Kinects, not on the Xtion used here, and Khoshelham and Elberink measured about half as much on theirs, 4 cm at 5 m <span class="citation" data-cites="khoshelham2012kinect"><a href="../../references.html#ref-khoshelham2012kinect" role="doc-biblioref">[111]</a>, pdf p.&nbsp;14</span>. Between consecutive frames the choice hardly matters, as the hand example shows: the depth term is a few thousandths of a square pixel beside two for the keypoints. The ego-motion’s error is left out of <span class="math inline">\(\Sigma\)</span>; the calibration check below shows whether that is acceptable.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-khoshelham2012kinect" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[111] </div><div class="csl-right-inline">K. Khoshelham and S. O. Elberink, <span>‘Accuracy and resolution of <span>Kinect</span> depth data for indoor mapping applications’</span>, <em>Sensors</em>, vol. 12, no. 2, pp. 1437–1454, 2012, doi: <a href="https://doi.org/10.3390/s120201437">10.3390/s120201437</a>.</div>
+</div></div><p>If <span class="math inline">\(\mathbf{r}\)</span> is Gaussian with covariance <span class="math inline">\(\Sigma\)</span>, <span class="math inline">\(d^2\)</span> is chi-square with two degrees of freedom, whose tail is <span class="math inline">\(P(d^2 &gt; x) = e^{-x/2}\)</span>. A threshold that flags a static point with probability <span class="math inline">\(\alpha\)</span> is therefore</p>
 <p><span id="eq-dyn-chi2"><span class="math display">\[
 \chi^2_2(\alpha) = -2\ln\alpha, \qquad \chi^2_2(0.01) = 9.21,\quad \chi^2_2(0.05) = 5.99.
 \tag{29.3}\]</span></span></p>
@@ -952,10 +964,11 @@ d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
 </section>
 <section id="what-the-test-cannot-see" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="what-the-test-cannot-see">What the test cannot see</h3>
-<p>A point that moves along the frame-0 viewing ray changes only its depth. The prediction moves along <span class="math inline">\(\mathbf{j}\)</span>, the same direction a depth error moves it, so the motion is absorbed by the <span class="math inline">\(\sigma_z^2\mathbf{j}\mathbf{j}^\top\)</span> term and by any depth error the sensor makes. A person walking straight at the camera is the worst case.</p>
-<p>With a monocular camera there is no <span class="math inline">\(z_0\)</span>, and the test that remains is the distance of <span class="math inline">\(\mathbf{u}_1\)</span> from the epipolar line of <span class="math inline">\(\mathbf{u}_0\)</span>. DS-SLAM uses it, combined with a segmentation network <span class="citation" data-cites="yu2018dsslam"><a href="../../references.html#ref-yu2018dsslam" role="doc-biblioref">[128]</a>, pdf pp.&nbsp;3–4</span>. Its residual is one-dimensional, so the threshold is <span class="math inline">\(\chi^2_1\)</span>, and it is blind to any motion along the epipolar line, not only along the ray. <code>tests/test_dynamic.py</code> builds that case: points moved 10 cm parallel to the baseline pass the epipolar test and are flagged by the reprojection test in more than half of the trials. On the walking sequences with the ground-truth ego-motion, the epipolar test’s recall is 0.09 against 0.14 for <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a>.</p>
+<p>A point that moves by <span class="math inline">\(\Delta z\)</span> along the frame-0 viewing ray gives the residual <span class="math inline">\(\mathbf{j}\,\Delta z\)</span>, in the direction a depth error moves the prediction, and <span class="math inline">\(\mathbf{j}\)</span> is small when the camera has moved little. In the hand example, a person walking at 1 m/s along the ray covers 3.3 cm in one frame and moves the pixel by <span class="math inline">\(6.69 \times 0.033 = 0.22\)</span> px, far inside the keypoint noise; even 30 cm gives <span class="math inline">\(d^2 = 2.8\)</span> and passes. With no camera translation the residual is exactly zero. A person walking straight at the camera is the worst case. The blindness belongs to this test, not to the sensor: an RGB-D camera measures the depth in frame 1 too, and <a href="#eq-dyn-pred" class="quarto-xref">Equation&nbsp;<span>29.1</span></a> predicts it. The 3.3 cm is about twice the noise of the difference of two depth readings at 2 m, and the 30 cm nearly twenty times. Adding that third residual, with <span class="math inline">\(\chi^2_3\)</span> as the threshold, is the obvious improvement, and the lab does not have it.</p>
+<p>The second blind case is worse, because it is the failure the test was meant to repair. The odometry tests points against the ego-motion it has just estimated. When a person has won the consensus, that ego-motion is relative to the person: their keypoints have small residuals and pass, and the background is flagged and removed. The test cleans up after a vote the static scene has won. It cannot overturn one it has lost; that takes a source of motion the person does not influence, such as an IMU, a mask, or a prediction from the frames before.</p>
+<p>With a monocular camera there is no <span class="math inline">\(z_0\)</span>, and the test that remains is the distance of <span class="math inline">\(\mathbf{u}_1\)</span> from the epipolar line of <span class="math inline">\(\mathbf{u}_0\)</span>. DS-SLAM uses it, combined with a segmentation network <span class="citation" data-cites="yu2018dsslam"><a href="../../references.html#ref-yu2018dsslam" role="doc-biblioref">[203]</a>, pdf pp.&nbsp;3–4</span>. Its residual is one-dimensional, so the threshold is <span class="math inline">\(\chi^2_1\)</span>, and it is blind to any motion along the epipolar line, not only along the ray. <code>tests/test_dynamic.py</code> builds that case: points moved 10 cm parallel to the baseline pass the epipolar test and are flagged by the reprojection test in more than half of the trials. On the walking sequences with the ground-truth ego-motion, the epipolar test’s recall is 0.09 against 0.14 for <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-yu2018dsslam" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[128] </div><div class="csl-right-inline">C. Yu <em>et al.</em>, <span>‘<span>DS-SLAM</span>: A semantic visual <span>SLAM</span> towards dynamic environments’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018.</div>
+<div class="csl-left-margin">[203] </div><div class="csl-right-inline">C. Yu <em>et al.</em>, <span>‘<span>DS-SLAM</span>: A semantic visual <span>SLAM</span> towards dynamic environments’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018. Available: <a href="https://arxiv.org/abs/1809.08379">https://arxiv.org/abs/1809.08379</a></div>
 </div></div></section>
 <section id="is-the-threshold-calibrated" class="level3">
 <h3 class="anchored" data-anchor-id="is-the-threshold-calibrated">Is the threshold calibrated?</h3>
@@ -1026,8 +1039,10 @@ Table&nbsp;29.2: Recall of the motion-consistency test against frame gap, with t
 </section>
 <section id="sec-dyn-masks" class="level2 page-columns page-full" data-number="29.4">
 <h2 data-number="29.4" class="anchored" data-anchor-id="sec-dyn-masks"><span class="header-section-number">29.4</span> Masks instead of geometry</h2>
-<p>The second approach does not look at motion at all. A segmentation network marks every pixel of a class that might move, and keypoints inside the mask are dropped before tracking. The Handbook names the two weaknesses: a closed set of classes misses objects it was not trained on, and an object that can move is not necessarily moving <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;441–442</span>. DynaSLAM therefore combines Mask R-CNN with a multi-view depth test whose threshold, 0.4 m, was chosen on 30 hand-tagged images <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;4</span>.</p>
-<div class="no-row-height column-margin column-container"></div><p>The lab uses torchvision’s DeepLabV3 with a ResNet-101 backbone and the weights <code>COCO_WITH_VOC_LABELS_V1</code> (<code>deeplabv3_resnet101_coco-586e9e4e.pth</code>, published at <code>download.pytorch.org</code> with torchvision, whose code is BSD-3-Clause), trained on a subset of COCO with the 20 Pascal VOC classes; class 15 is person. The weights were already in the local cache and the lab refuses to download them. It runs once per frame at full resolution and the masks are cached. The <code>mask</code> method drops keypoints inside the mask grown by 5 px. The same masks are the label of <a href="#sec-dyn-pr" class="quarto-xref"><span>Section 29.3.4</span></a>, so the mask method is scored against its own input there and its precision would be meaningless; only its ATE is compared. With masks, no map point is created on a person; with the static method and with motion consistency between a quarter and two fifths of the map points are (in the lab’s results, <code>map_person_*</code>).</p>
+<p>The second approach does not look at motion at all. A segmentation network marks every pixel of a class that might move, and keypoints inside the mask are dropped before tracking. The Handbook names the two weaknesses: a closed set of classes misses objects it was not trained on, and an object that can move is not necessarily moving <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf pp.&nbsp;441–442</span>. DynaSLAM therefore combines Mask R-CNN with a multi-view depth test whose threshold, 0.4 m, was chosen on 30 hand-tagged images of the TUM dataset, the one it is then scored on <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;4</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-chen2017deeplabv3" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[37] </div><div class="csl-right-inline">L.-C. Chen, G. Papandreou, F. Schroff, and H. Adam, <span>‘Rethinking atrous convolution for semantic image segmentation’</span>. 2017. Available: <a href="https://arxiv.org/abs/1706.05587">https://arxiv.org/abs/1706.05587</a></div>
+</div></div><p>The lab uses torchvision’s DeepLabV3 <span class="citation" data-cites="chen2017deeplabv3"><a href="../../references.html#ref-chen2017deeplabv3" role="doc-biblioref">[37]</a>, pdf p.&nbsp;1</span> with a ResNet-101 backbone and the weights <code>COCO_WITH_VOC_LABELS_V1</code> (<code>deeplabv3_resnet101_coco-586e9e4e.pth</code>, published at <code>download.pytorch.org</code> with torchvision, whose code is BSD-3-Clause), trained on a subset of COCO with the 20 Pascal VOC classes; class 15 is person. The weights were already in the local cache and the lab refuses to download them. It runs once per frame at full resolution and the masks are cached. The <code>mask</code> method drops keypoints inside the mask grown by 5 px. The same masks are the label of <a href="#sec-dyn-pr" class="quarto-xref"><span>Section 29.3.4</span></a>, so the mask method is scored against its own input there and its precision would be meaningless; only its ATE is compared. With masks, no map point is created on a person; with the static method and with motion consistency between a quarter and two fifths of the map points are (in the lab’s results, <code>map_person_*</code>).</p>
 </section>
 <section id="sec-dyn-answerable" class="level2 page-columns page-full" data-number="29.5">
 <h2 data-number="29.5" class="anchored" data-anchor-id="sec-dyn-answerable"><span class="header-section-number">29.5</span> Does rejection help?</h2>
@@ -1044,7 +1059,7 @@ Table&nbsp;29.2: Recall of the motion-consistency test against frame gap, with t
 <p>The masks remove every keypoint on a person; motion consistency removes only the ones that moved more than about four pixels since the last frame. On walking_xyz, which method should give the lower ATE, and by how much would two runs of the same method have to differ before you stopped trusting the comparison?</p>
 </div>
 </div>
-<p>Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion capture, whose rod length has a standard deviation of 1.96 mm <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span>. The three seeds gave identical trajectories, so that floor was 5 mm everywhere and meant nothing (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). The floor reported here is the post hoc one: the same run started 0, 1 and 2 frames late.</p>
+<p>Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion capture, whose rod length has a standard deviation of 1.96 mm <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a>, pdf p.&nbsp;5</span>. The three seeds gave identical trajectories, so that floor was 5 mm everywhere and meant nothing (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). The floor reported here is the post hoc one: the same run started 0, 1 and 2 frames late.</p>
 <div class="no-row-height column-margin column-container"></div><div id="tbl-dyn-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1102,8 +1117,10 @@ Table&nbsp;29.3: ATE RMSE of the three methods (seed runs) and the range over st
 </div>
 </figure>
 </div>
-<p>Every verdict is unresolved. The medians from the seed runs suggest that both kinds of rejection lower the ATE on walking_static and walking_halfsphere and raise it on walking_xyz, but a start one or two frames later moves the same method’s ATE by more than those differences. The extreme case is motion consistency on walking_xyz: one of its three starts ends at 105.8 cm, a range of 88.0 cm. Even the static method on walking_static spans 4.5 cm, because one start avoids the episode of <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> and the others do not. Only sitting_static, with ranges of a few millimetres, could have resolved a difference, and there was none to resolve. With one odometry run per start and three starts, this lab cannot say whether either rejection helps; DynaSLAM’s ten runs per sequence, with their minimum and maximum, are the kind of evidence that could <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;6</span>.</p>
-<div class="no-row-height column-margin column-container"></div><div id="fig-dyn-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
+<p>Every verdict is unresolved. The verdicts compare medians over the three starts. The seed runs in the table suggest that both kinds of rejection lower the ATE on walking_static and walking_halfsphere and raise it on walking_xyz; the start-frame medians do not even agree on the direction (mask lowers it on walking_xyz, both raise it slightly on walking_static). A start one or two frames later moves the same method’s ATE by more than those differences. The extreme case is motion consistency on walking_xyz: one of its three starts ends at 105.8 cm, a range of 88.0 cm. Even the static method on walking_static spans 4.5 cm, because one start meets the episode of <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> and the other two do not. Only sitting_static, with ranges of a few millimetres, could have resolved a difference, and there was none to resolve. With one odometry run per start and three starts, this lab cannot say whether either rejection helps; DynaSLAM’s ten runs per sequence, with their minimum and maximum, are the kind of evidence that could <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;6</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>One row can be read without a floor. With every person masked out, the odometry still errs by 25.4 cm on walking_xyz, where DynaSLAM with its masks alone reaches 1.5 cm <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;6, Table I</span>. People cannot cause what remains after they are removed, unless the masks miss them, so most of the error on that sequence is likely the odometry’s own: no loop closure, no local bundle adjustment. On the same sequence the static method errs by 13.9 cm, less than with the masks. A difference between those two numbers is a difference between two draws of the drift. This odometry cannot measure what rejecting movers does, in either direction, and more start frames would only state that more precisely.</p>
+<p>An instrument for the question has to leave the drift out. One way is a system that removes it, a keyframe SLAM with local bundle adjustment and loop closure, shown first to reach a few centimetres with the masks on. The other is a score with nothing to accumulate: the relative pose of two frames a fraction of a second apart, estimated from the same matches with and without the points on people, against the motion capture. That gives hundreds of paired trials per sequence instead of three trajectories. The first has not been built here. The second is <a href="#sec-dyn-pairs" class="quarto-xref"><span>Section 29.5.1</span></a>.</p>
+<div id="fig-dyn-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <a href="figures/dyn-ate.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.3: ATE RMSE per sequence and method on a log scale, with ORB-SLAM3 RGB-D’s three runs. The static method, motion consistency and masks are offset left to right within each sequence; the crosses are ORB-SLAM3."><img src="figures/dyn-ate.png" class="img-fluid figure-img"></a>
@@ -1116,30 +1133,30 @@ Figure&nbsp;29.3: ATE RMSE per sequence and method on a log scale, with ORB-SLAM
 <div id="fig-dyn-traj" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-dyn-traj-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="figures/dyn-traj.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On walking_static the static method’s excursion of 20 to 30 cm is the episode of Figure&nbsp;fig-dyn-pull; on walking_xyz all three methods scatter by tens of centimetres around a path less than a metre long."><img src="figures/dyn-traj.png" class="img-fluid figure-img"></a>
+<a href="figures/dyn-traj.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On walking_static the static method’s excursion of 20 to 30 cm is the episode of Figure&nbsp;fig-dyn-pull; on walking_xyz all three methods scatter by tens of centimetres around a path that stays within about a metre."><img src="figures/dyn-traj.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dyn-traj-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On walking_static the static method’s excursion of 20 to 30 cm is the episode of <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>; on walking_xyz all three methods scatter by tens of centimetres around a path less than a metre long.
+Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequences against the ground truth (black). On walking_static the static method’s excursion of 20 to 30 cm is the episode of <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>; on walking_xyz all three methods scatter by tens of centimetres around a path that stays within about a metre.
 </figcaption>
 </figure>
 </div>
 <p>The frame viewer below shows walking_xyz with the keypoints the motion-consistency run tested, flagged ones in orange, and the two methods’ position errors. Move to 6 s and to 23 s, where the rejection is worse than none, and look at where the flags fall.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="341" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 340;"><span id="cb3-341"><a href="#cb3-341" aria-hidden="true" tabindex="-1"></a>dynf <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/dyn-frames.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
-<span id="cb3-342"><a href="#cb3-342" aria-hidden="true" tabindex="-1"></a>viewof dynIdx <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">frames</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"frame (every 4th)"</span>})</span>
-<span id="cb3-343"><a href="#cb3-343" aria-hidden="true" tabindex="-1"></a>dynFr <span class="op">=</span> dynf<span class="op">.</span><span class="at">frames</span>[dynIdx]</span>
-<span id="cb3-344"><a href="#cb3-344" aria-hidden="true" tabindex="-1"></a>{</span>
-<span id="cb3-345"><a href="#cb3-345" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> dynSprite <span class="op">=</span> <span class="cf">await</span> <span class="fu">FileAttachment</span>(<span class="st">"data/dyn-sprite.jpg"</span>)<span class="op">.</span><span class="fu">image</span>()<span class="op">;</span>   <span class="co">// cached by the browser after the first load</span></span>
-<span id="cb3-346"><a href="#cb3-346" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> s <span class="op">=</span> <span class="dv">3</span><span class="op">,</span> c <span class="op">=</span> DOM<span class="op">.</span><span class="fu">canvas</span>(dynf<span class="op">.</span><span class="at">w</span> <span class="op">*</span> s<span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span> <span class="op">*</span> s)<span class="op">,</span> g <span class="op">=</span> c<span class="op">.</span><span class="fu">getContext</span>(<span class="st">"2d"</span>)<span class="op">;</span></span>
-<span id="cb3-347"><a href="#cb3-347" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> col <span class="op">=</span> dynIdx <span class="op">%</span> dynf<span class="op">.</span><span class="at">cols</span><span class="op">,</span> row <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">floor</span>(dynIdx <span class="op">/</span> dynf<span class="op">.</span><span class="at">cols</span>)<span class="op">;</span></span>
-<span id="cb3-348"><a href="#cb3-348" aria-hidden="true" tabindex="-1"></a>  g<span class="op">.</span><span class="fu">drawImage</span>(dynSprite<span class="op">,</span> col <span class="op">*</span> dynf<span class="op">.</span><span class="at">w</span><span class="op">,</span> row <span class="op">*</span> dynf<span class="op">.</span><span class="at">h</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">w</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">w</span> <span class="op">*</span> s<span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span> <span class="op">*</span> s)<span class="op">;</span></span>
-<span id="cb3-349"><a href="#cb3-349" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> [u<span class="op">,</span> v<span class="op">,</span> f] <span class="kw">of</span> dynFr<span class="op">.</span><span class="at">pts</span>) {</span>
-<span id="cb3-350"><a href="#cb3-350" aria-hidden="true" tabindex="-1"></a>    g<span class="op">.</span><span class="fu">beginPath</span>()<span class="op">;</span> g<span class="op">.</span><span class="fu">arc</span>(u <span class="op">*</span> s<span class="op">,</span> v <span class="op">*</span> s<span class="op">,</span> f <span class="op">?</span> <span class="dv">4</span> <span class="op">:</span> <span class="fl">2.5</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">2</span> <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="cn">PI</span>)<span class="op">;</span></span>
-<span id="cb3-351"><a href="#cb3-351" aria-hidden="true" tabindex="-1"></a>    g<span class="op">.</span><span class="at">fillStyle</span> <span class="op">=</span> f <span class="op">?</span> <span class="st">"#f47230"</span> <span class="op">:</span> <span class="st">"rgba(37, 125, 224, 0.85)"</span><span class="op">;</span> g<span class="op">.</span><span class="fu">fill</span>()<span class="op">;</span></span>
-<span id="cb3-352"><a href="#cb3-352" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb3-353"><a href="#cb3-353" aria-hidden="true" tabindex="-1"></a>  c<span class="op">.</span><span class="at">style</span><span class="op">.</span><span class="at">maxWidth</span> <span class="op">=</span> <span class="st">"100%"</span><span class="op">;</span></span>
-<span id="cb3-354"><a href="#cb3-354" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> c<span class="op">;</span></span>
-<span id="cb3-355"><a href="#cb3-355" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="399" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 398;"><span id="cb3-399"><a href="#cb3-399" aria-hidden="true" tabindex="-1"></a>dynf <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/dyn-frames.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb3-400"><a href="#cb3-400" aria-hidden="true" tabindex="-1"></a>viewof dynIdx <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">frames</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">step</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"frame (every 4th)"</span>})</span>
+<span id="cb3-401"><a href="#cb3-401" aria-hidden="true" tabindex="-1"></a>dynFr <span class="op">=</span> dynf<span class="op">.</span><span class="at">frames</span>[dynIdx]</span>
+<span id="cb3-402"><a href="#cb3-402" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb3-403"><a href="#cb3-403" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> dynSprite <span class="op">=</span> <span class="cf">await</span> <span class="fu">FileAttachment</span>(<span class="st">"data/dyn-sprite.jpg"</span>)<span class="op">.</span><span class="fu">image</span>()<span class="op">;</span>   <span class="co">// cached by the browser after the first load</span></span>
+<span id="cb3-404"><a href="#cb3-404" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> s <span class="op">=</span> <span class="dv">3</span><span class="op">,</span> c <span class="op">=</span> DOM<span class="op">.</span><span class="fu">canvas</span>(dynf<span class="op">.</span><span class="at">w</span> <span class="op">*</span> s<span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span> <span class="op">*</span> s)<span class="op">,</span> g <span class="op">=</span> c<span class="op">.</span><span class="fu">getContext</span>(<span class="st">"2d"</span>)<span class="op">;</span></span>
+<span id="cb3-405"><a href="#cb3-405" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> col <span class="op">=</span> dynIdx <span class="op">%</span> dynf<span class="op">.</span><span class="at">cols</span><span class="op">,</span> row <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">floor</span>(dynIdx <span class="op">/</span> dynf<span class="op">.</span><span class="at">cols</span>)<span class="op">;</span></span>
+<span id="cb3-406"><a href="#cb3-406" aria-hidden="true" tabindex="-1"></a>  g<span class="op">.</span><span class="fu">drawImage</span>(dynSprite<span class="op">,</span> col <span class="op">*</span> dynf<span class="op">.</span><span class="at">w</span><span class="op">,</span> row <span class="op">*</span> dynf<span class="op">.</span><span class="at">h</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">w</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> dynf<span class="op">.</span><span class="at">w</span> <span class="op">*</span> s<span class="op">,</span> dynf<span class="op">.</span><span class="at">h</span> <span class="op">*</span> s)<span class="op">;</span></span>
+<span id="cb3-407"><a href="#cb3-407" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (<span class="kw">const</span> [u<span class="op">,</span> v<span class="op">,</span> f] <span class="kw">of</span> dynFr<span class="op">.</span><span class="at">pts</span>) {</span>
+<span id="cb3-408"><a href="#cb3-408" aria-hidden="true" tabindex="-1"></a>    g<span class="op">.</span><span class="fu">beginPath</span>()<span class="op">;</span> g<span class="op">.</span><span class="fu">arc</span>(u <span class="op">*</span> s<span class="op">,</span> v <span class="op">*</span> s<span class="op">,</span> f <span class="op">?</span> <span class="dv">4</span> <span class="op">:</span> <span class="fl">2.5</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">2</span> <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="cn">PI</span>)<span class="op">;</span></span>
+<span id="cb3-409"><a href="#cb3-409" aria-hidden="true" tabindex="-1"></a>    g<span class="op">.</span><span class="at">fillStyle</span> <span class="op">=</span> f <span class="op">?</span> <span class="st">"#f47230"</span> <span class="op">:</span> <span class="st">"rgba(37, 125, 224, 0.85)"</span><span class="op">;</span> g<span class="op">.</span><span class="fu">fill</span>()<span class="op">;</span></span>
+<span id="cb3-410"><a href="#cb3-410" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-411"><a href="#cb3-411" aria-hidden="true" tabindex="-1"></a>  c<span class="op">.</span><span class="at">style</span><span class="op">.</span><span class="at">maxWidth</span> <span class="op">=</span> <span class="st">"100%"</span><span class="op">;</span></span>
+<span id="cb3-412"><a href="#cb3-412" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> c<span class="op">;</span></span>
+<span id="cb3-413"><a href="#cb3-413" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-1" data-nodetype="declaration">
@@ -1168,10 +1185,10 @@ Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequ
 </div>
 </div>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="356" data-source-offset="-790"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 355;"><span id="cb4-356"><a href="#cb4-356" aria-hidden="true" tabindex="-1"></a><span class="fu">html</span><span class="vs">`&lt;p&gt;t = </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">t</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> s, person </span><span class="sc">${</span>(<span class="dv">100</span> <span class="op">*</span> dynFr<span class="op">.</span><span class="at">cover</span>)<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">0</span>)<span class="sc">}</span><span class="vs"> % of the image,</span></span>
-<span id="cb4-357"><a href="#cb4-357" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">pts</span><span class="op">.</span><span class="fu">filter</span>(p <span class="kw">=&gt;</span> p[<span class="dv">2</span>])<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> of </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">pts</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> tested keypoints flagged (orange, larger; at most 140 drawn);</span></span>
-<span id="cb4-358"><a href="#cb4-358" aria-hidden="true" tabindex="-1"></a><span class="vs">position error: static </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">e_static</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> cm (solid orange below), motion consistency</span></span>
-<span id="cb4-359"><a href="#cb4-359" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">e_mc</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> cm (dashed blue); the black line marks this frame&lt;/p&gt;`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="414" data-source-offset="-790"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 413;"><span id="cb4-414"><a href="#cb4-414" aria-hidden="true" tabindex="-1"></a><span class="fu">html</span><span class="vs">`&lt;p&gt;t = </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">t</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> s, person </span><span class="sc">${</span>(<span class="dv">100</span> <span class="op">*</span> dynFr<span class="op">.</span><span class="at">cover</span>)<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">0</span>)<span class="sc">}</span><span class="vs"> % of the image,</span></span>
+<span id="cb4-415"><a href="#cb4-415" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">pts</span><span class="op">.</span><span class="fu">filter</span>(p <span class="kw">=&gt;</span> p[<span class="dv">2</span>])<span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> of </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">pts</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> tested keypoints flagged (orange, larger; at most 140 drawn);</span></span>
+<span id="cb4-416"><a href="#cb4-416" aria-hidden="true" tabindex="-1"></a><span class="vs">position error: static </span><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">e_static</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> cm (solid orange below), motion consistency</span></span>
+<span id="cb4-417"><a href="#cb4-417" aria-hidden="true" tabindex="-1"></a><span class="sc">${</span>dynFr<span class="op">.</span><span class="at">e_mc</span><span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> cm (dashed blue); the black line marks this frame&lt;/p&gt;`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-5" data-nodetype="expression">
@@ -1179,14 +1196,14 @@ Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequ
 </div>
 </div>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="360" data-source-offset="-1183"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 359;"><span id="cb5-360"><a href="#cb5-360" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb5-361"><a href="#cb5-361" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">200</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"time (s)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"position error (cm)"</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
-<span id="cb5-362"><a href="#cb5-362" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
-<span id="cb5-363"><a href="#cb5-363" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(dynf<span class="op">.</span><span class="at">trace</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">===</span> <span class="st">"static"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span>})<span class="op">,</span></span>
-<span id="cb5-364"><a href="#cb5-364" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(dynf<span class="op">.</span><span class="at">trace</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">!==</span> <span class="st">"static"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"5,3"</span>})<span class="op">,</span></span>
-<span id="cb5-365"><a href="#cb5-365" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([dynFr<span class="op">.</span><span class="at">t</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"black"</span>})</span>
-<span id="cb5-366"><a href="#cb5-366" aria-hidden="true" tabindex="-1"></a>  ]</span>
-<span id="cb5-367"><a href="#cb5-367" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="418" data-source-offset="-1183"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 417;"><span id="cb5-418"><a href="#cb5-418" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-419"><a href="#cb5-419" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">200</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"time (s)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"position error (cm)"</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb5-420"><a href="#cb5-420" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-421"><a href="#cb5-421" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(dynf<span class="op">.</span><span class="at">trace</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">===</span> <span class="st">"static"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f47230"</span>})<span class="op">,</span></span>
+<span id="cb5-422"><a href="#cb5-422" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(dynf<span class="op">.</span><span class="at">trace</span><span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">!==</span> <span class="st">"static"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"5,3"</span>})<span class="op">,</span></span>
+<span id="cb5-423"><a href="#cb5-423" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([dynFr<span class="op">.</span><span class="at">t</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"black"</span>})</span>
+<span id="cb5-424"><a href="#cb5-424" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb5-425"><a href="#cb5-425" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-6" data-nodetype="expression">
@@ -1195,14 +1212,109 @@ Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequ
 </div>
 </div>
 </div>
+<section id="sec-dyn-pairs" class="level3">
+<h3 class="anchored" data-anchor-id="sec-dyn-pairs">The same question, two frames at a time</h3>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you read on
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Take two frames 0.17 s apart and drop every match on a person before estimating the motion. On which sequence should the error fall most: people sitting, people walking past a camera that stands almost still, or people walking while the camera moves? Could it rise?</p>
+</div>
+</div>
+<p>Check R3 takes every pair of frames five apart, matches ORB features, and estimates the relative pose with PnP in RANSAC, three times. Arm A keeps all matches. Arm B drops the ones on people, by the same masks as before. Arm N drops as many matches at random, so B minus N is what it is worth to know where the people are, with the cost of having fewer points taken out. The error is the translation against the motion capture. The rule was written before arm B was run: people removed must lower the error on walking_static, and must cost less than 1 mm on sitting_static.</p>
+<div id="tbl-dyn-pairs" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-pairs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;29.4: Mean translation error over frame pairs 0.17 s apart. Intervals resample blocks of 60 frames, 2 s, because errors come in episodes. The last column is the smallest effect that this many blocks would show four times in five.
+</figcaption>
+<div aria-describedby="tbl-dyn-pairs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sequence</th>
+<th style="text-align: right;">pairs</th>
+<th style="text-align: right;">matches on people (%)</th>
+<th style="text-align: right;">A, all (mm)</th>
+<th style="text-align: right;">N, random (mm)</th>
+<th style="text-align: right;">B, no people (mm)</th>
+<th style="text-align: right;">B − N, 95 % interval (mm)</th>
+<th style="text-align: right;">detectable (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>sitting_static (control)</td>
+<td style="text-align: right;"><p>671</p></td>
+<td style="text-align: right;"><p>46</p></td>
+<td style="text-align: right;"><p>6.3</p></td>
+<td style="text-align: right;"><p>6.5</p></td>
+<td style="text-align: right;"><p>9.0</p></td>
+<td style="text-align: right;">+2.55 (+1.77 to +3.29)</td>
+<td style="text-align: right;"><p>1.1</p></td>
+</tr>
+<tr class="even">
+<td>walking_static (tested)</td>
+<td style="text-align: right;"><p>709</p></td>
+<td style="text-align: right;"><p>17</p></td>
+<td style="text-align: right;"><p>12.3</p></td>
+<td style="text-align: right;"><p>12.0</p></td>
+<td style="text-align: right;"><p>10.3</p></td>
+<td style="text-align: right;">-1.67 (-4.27 to +0.65)</td>
+<td style="text-align: right;"><p>3.5</p></td>
+</tr>
+<tr class="odd">
+<td>walking_xyz</td>
+<td style="text-align: right;"><p>759</p></td>
+<td style="text-align: right;"><p>14</p></td>
+<td style="text-align: right;"><p>32.9</p></td>
+<td style="text-align: right;"><p>34.0</p></td>
+<td style="text-align: right;"><p>30.0</p></td>
+<td style="text-align: right;">-4.00 (-6.25 to -1.83)</td>
+<td style="text-align: right;"><p>3.1</p></td>
+</tr>
+<tr class="even">
+<td>walking_halfsphere</td>
+<td style="text-align: right;"><p>928</p></td>
+<td style="text-align: right;"><p>21</p></td>
+<td style="text-align: right;"><p>30.9</p></td>
+<td style="text-align: right;"><p>32.3</p></td>
+<td style="text-align: right;"><p>36.4</p></td>
+<td style="text-align: right;">+4.07 (-8.86 to +24.34)</td>
+<td style="text-align: right;"><p>24.5</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>R3 fails on both of its parts. On walking_static the masks lower the mean error by about a seventh, and the interval still includes zero. The data could have shown 3.5 mm. So an improvement as large as the whole share of the people, 4.6 mm, is unlikely, and one of a millimetre or two is neither shown nor excluded.</p>
+<p>The control is the clearer result. Where people sit still, removing them raises the error from 6.5 to 9.0 mm, and the interval is far from zero. Dropping as many matches at random costs almost nothing, so it matters which points go. People who sit still are part of the static scene, and in this recording they carry nearly half of the matches. A likely reason is that they are also near the camera, where depth is accurate and a small motion moves a point most; that was not tested. A mask by class cannot tell a sitting person from a walking one, and here that costs more than it gains.</p>
+<p>The last two rows were reported and not tested. On walking_xyz the masks help by -4.00 mm, against the expectation written before the run, which was no effect. An unexpected result in an untested row is a question for new data and not a finding. On walking_halfsphere the interval is tens of millimetres wide: a few pairs with very large errors decide the mean. None of these numbers is an ATE. They say what happens to one step of an odometry, on one recording each.</p>
+</section>
 </section>
 <section id="sec-dyn-mot" class="level2 page-columns page-full" data-number="29.6">
 <h2 data-number="29.6" class="anchored" data-anchor-id="sec-dyn-mot"><span class="header-section-number">29.6</span> Tracking the movers instead [P]</h2>
-<p>Rejection treats people as noise. A robot that has to avoid them needs their motion, and the Handbook’s formulation keeps each moving object as a rigid body with its own pose <span class="math inline">\(T^w_{k,i}\)</span> at time <span class="math inline">\(i\)</span> and its points fixed in the object’s frame <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;442–444</span>. Each observation of an object point then gives a reprojection residual through both the camera pose and the object pose (its eq. 15.1), consecutive object velocities are tied by a constant-velocity residual (15.2), and a third term ties each point’s world position to the pose predicted by that velocity (15.3, with the increment of 15.4). The camera’s own factor graph is unchanged; the objects add a chain of poses and velocities each. This chapter does not build it: a walking person is not rigid, and the Handbook notes the generalisation to articulated bodies made of several rigid parts <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;444</span>.</p>
+<p>Rejection treats people as noise. A robot that has to avoid them needs their motion, and the Handbook’s formulation keeps each moving object as a rigid body with its own pose <span class="math inline">\(T^w_{k,i}\)</span> at time <span class="math inline">\(i\)</span> and its points fixed in the object’s frame <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf pp.&nbsp;442–444</span>. Each observation of an object point then gives a reprojection residual through both the camera pose and the object pose (its eq. 15.1), consecutive object velocities are tied by a constant-velocity residual (15.2), and a third term ties each point’s world position to the pose predicted by that velocity (15.3, with the increment of 15.4). The camera’s own factor graph is unchanged; the objects add a chain of poses and velocities each. This chapter does not build it: a walking person is not rigid, and the Handbook notes the generalisation to articulated bodies made of several rigid parts <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf p.&nbsp;444</span>.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="sec-dyn-lifelong" class="level2 page-columns page-full" data-number="29.7">
 <h2 data-number="29.7" class="anchored" data-anchor-id="sec-dyn-lifelong"><span class="header-section-number">29.7</span> Lifelong maps: what changed between two visits</h2>
-<p>A person crossing the room is short-term dynamics. A chair moved overnight is long-term: in each session the chair is static, and only a second visit shows the change. The Handbook frames the core difficulty as absence of evidence against evidence of absence: not seeing the chair on a second visit means it is gone only if the robot looked where it was <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;451</span>. Occupancy maps carry exactly that distinction, which surface maps do not: a voxel crossed by beams was seen to be free, a voxel no beam crossed is unknown <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;453</span>.</p>
+<p>A person crossing the room is short-term dynamics. A chair moved overnight is long-term: in each session the chair is static, and only a second visit shows the change. The Handbook frames the core difficulty as absence of evidence against evidence of absence: not seeing the chair on a second visit means it is gone only if the robot looked where it was <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf p.&nbsp;451</span>. Occupancy maps carry exactly that distinction, which surface maps do not: a voxel crossed by beams was seen to be free, a voxel no beam crossed is unknown <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf p.&nbsp;453</span>.</p>
 <div class="no-row-height column-margin column-container"></div><p>Differencing two sessions’ maps gives each voxel occupied in either map one of four states:</p>
 <table class="caption-top table">
 <thead>
@@ -1235,9 +1347,9 @@ Figure&nbsp;29.4: Top view of the aligned trajectories of the three walking sequ
 </tr>
 </tbody>
 </table>
-<p><code>dynamic.difference</code> implements the table on two <code>maps.build</code> occupancy maps. Panoptic Multi-TSDFs keeps the same three outcomes per submap, persistent, absent and unobserved, and lets an unobserved submap stay until evidence arrives <span class="citation" data-cites="schmid2022panoptic"><a href="../../references.html#ref-schmid2022panoptic" role="doc-biblioref">[106]</a>, pdf p.&nbsp;4</span>.</p>
+<p><code>dynamic.difference</code> implements the table on two <code>maps.build</code> occupancy maps. Panoptic Multi-TSDFs keeps the same three outcomes per submap, persistent, absent and unobserved, and lets an unobserved submap stay until evidence arrives <span class="citation" data-cites="schmid2022panoptic"><a href="../../references.html#ref-schmid2022panoptic" role="doc-biblioref">[170]</a>, pdf p.&nbsp;4</span>.</p>
 <div class="no-row-height column-margin column-container"></div><p>The lab’s two sessions are sitting_static and walking_static, the same office on the same day, each placed by its own ground truth with person pixels left out, every tenth frame, 5 cm voxels. Two checks came first, and both failed.</p>
-<p>X1 asked whether the two recordings share the motion-capture frame. Open3D’s point-to-plane ICP moved the second session by 2.2 cm and 1.24° to fit the first; the same ICP between the two halves of sitting_static moves one by 0.8 cm and 0.18°. The sessions are offset, and at 2 m a degree moves a surface by 3.5 cm, most of a voxel. The Handbook’s advice is to register sessions before comparing them <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;454</span>; the demonstration applies the ICP correction.</p>
+<p>X1 asked whether the two recordings share the motion-capture frame, and the answer is a finding about the dataset. Open3D’s point-to-plane ICP moved the second session by 2.2 cm and 1.24° to fit the first; the same ICP between the two halves of sitting_static moves one by 0.8 cm and 0.18°. The sessions are offset, and at 2 m a degree moves a surface by 3.5 cm, most of a voxel. The Handbook’s advice is to register sessions before comparing them <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf p.&nbsp;454</span>; the demonstration applies the ICP correction.</p>
 <div class="no-row-height column-margin column-container"></div><p>X2 asked whether differencing an unchanged scene, sitting_static’s first half against its second, finds no change. With one crossing beam taken as evidence of absence it found 309 clustered changed voxels against 2970 persistent, 100 % of them within two voxels of a persistent surface. A grazing beam carves the voxel a surface half occupies, and depth noise of 1 to 2.5 cm thickens and thins surfaces by a voxel between sessions. Asking for three crossing beams (<span class="math inline">\(l \le 3\,l_{\text{free}} = -1.2\)</span>) leaves 62, still more than the 1 % the check allowed.</p>
 <div id="fig-dyn-change" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1252,18 +1364,18 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <p>With the corrected registration and three beams, the comparison of sitting_static (A) with walking_static (B) gives 2083 persistent voxels, 487 appeared and 253 disappeared, of which 493 form 15 clusters of at least ten voxels (<a href="#fig-dyn-change" class="quarto-xref">Figure&nbsp;<span>29.5</span></a>). Leaving person pixels in raises the appeared voxels to 1725: a map built without rejecting people stores them, and the next visit reports them as change.</p>
 <section id="map-maintenance" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="map-maintenance">Map maintenance</h3>
-<p>What should session A’s map do after the second visit? Of its occupied voxels, 48 % were confirmed, 5.9 % were seen free and can be deleted, and 46 % were not observed at all. Deleting the last group would throw away half the map on the strength of nothing. Panoptic Multi-TSDFs keeps unobserved submaps and re-checks them on the next visit <span class="citation" data-cites="schmid2022panoptic"><a href="../../references.html#ref-schmid2022panoptic" role="doc-biblioref">[106]</a>, pdf p.&nbsp;4</span>; ReFusion, which runs within one session, removes dynamic content by flagging large residuals against the TSDF, flood-filling the flagged region in the image, and carving the free space the depth rays cross <span class="citation" data-cites="palazzolo2019refusion"><a href="../../references.html#ref-palazzolo2019refusion" role="doc-biblioref">[97]</a>, pdf pp.&nbsp;4–5</span>. For pose graphs the corresponding question is which nodes to keep. Marginalising old nodes bounds the graph but freezes their data association, so a loop closure accepted wrongly can no longer be undone <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf p.&nbsp;451</span>.</p>
+<p>What should session A’s map do after the second visit? Of its occupied voxels, 48 % were confirmed, 5.9 % were seen free and can be deleted, and 46 % were not observed at all. Deleting the last group would throw away half the map on the strength of nothing. Panoptic Multi-TSDFs keeps unobserved submaps and re-checks them on the next visit <span class="citation" data-cites="schmid2022panoptic"><a href="../../references.html#ref-schmid2022panoptic" role="doc-biblioref">[170]</a>, pdf p.&nbsp;4</span>; ReFusion, which runs within one session, removes dynamic content by flagging large residuals against the TSDF, flood-filling the flagged region in the image, and carving the free space the depth rays cross <span class="citation" data-cites="palazzolo2019refusion"><a href="../../references.html#ref-palazzolo2019refusion" role="doc-biblioref">[154]</a>, pdf pp.&nbsp;4–5</span>. For pose graphs the corresponding question is which nodes to keep. Marginalising old nodes bounds the graph but freezes their data association, so a loop closure accepted wrongly can no longer be undone <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf p.&nbsp;451</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-schmid2022panoptic" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[106] </div><div class="csl-right-inline">L. Schmid <em>et al.</em>, <span>‘Panoptic multi-<span>TSDFs</span>: A flexible representation for online multi-resolution volumetric mapping and long-term dynamic scene consistency’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2022.</div>
+<div class="csl-left-margin">[170] </div><div class="csl-right-inline">L. Schmid <em>et al.</em>, <span>‘Panoptic multi-<span>TSDFs</span>: A flexible representation for online multi-resolution volumetric mapping and long-term dynamic scene consistency’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2022. Available: <a href="https://arxiv.org/abs/2109.10165">https://arxiv.org/abs/2109.10165</a></div>
 </div><div id="ref-palazzolo2019refusion" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[97] </div><div class="csl-right-inline">E. Palazzolo, J. Behley, P. Lottes, P. Giguère, and C. Stachniss, <span>‘<span>ReFusion</span>: <span>3D</span> reconstruction in dynamic environments for <span>RGB-D</span> cameras exploiting residuals’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2019.</div>
+<div class="csl-left-margin">[154] </div><div class="csl-right-inline">E. Palazzolo, J. Behley, P. Lottes, P. Giguère, and C. Stachniss, <span>‘<span>ReFusion</span>: <span>3D</span> reconstruction in dynamic environments for <span>RGB-D</span> cameras exploiting residuals’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2019. Available: <a href="https://arxiv.org/abs/1905.02082">https://arxiv.org/abs/1905.02082</a></div>
 </div></div></section>
 </section>
 <section id="sec-dyn-deformable" class="level2 page-columns page-full" data-number="29.8">
 <h2 data-number="29.8" class="anchored" data-anchor-id="sec-dyn-deformable"><span class="header-section-number">29.8</span> Deformable scenes [P]</h2>
-<p>When nothing in view is rigid, as in endoscopy, there is no static background to track against. The Handbook separates non-rigid structure from motion, where a still camera watches a deforming object, from deformable SLAM, where a moving camera explores a deforming scene and only the part of the motion a rigid transform can explain is attributed to the camera <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;462–464</span>. With depth, DynamicFusion deforms a canonical shape-at-rest through an embedded deformation graph with an as-rigid-as-possible regulariser; with a monocular camera, DefSLAM tracks against a local template and rebuilds templates at keyframe rate with isometric NRSfM <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;465–466</span>. Neither fits on TUM; the course does not build them.</p>
+<p>When nothing in view is rigid, as in endoscopy, there is no static background to track against. The Handbook separates non-rigid structure from motion, where a still camera watches a deforming object, from deformable SLAM, where a moving camera explores a deforming scene and only the part of the motion a rigid transform can explain is attributed to the camera <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf pp.&nbsp;462–464</span>. With depth, DynamicFusion deforms a canonical shape-at-rest through an embedded deformation graph with an as-rigid-as-possible regulariser; with a monocular camera, DefSLAM tracks against a local template and rebuilds templates at keyframe rate with isometric NRSfM <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[34]</a>, pdf pp.&nbsp;465–466</span>. Neither fits on TUM; the course does not build them.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[20] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
+<div class="csl-left-margin">[34] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div></div></section>
 <section id="sec-dyn-disagree" class="level2 page-columns page-full" data-number="29.9">
 <h2 data-number="29.9" class="anchored" data-anchor-id="sec-dyn-disagree"><span class="header-section-number">29.9</span> When your numbers disagree</h2>
@@ -1274,7 +1386,7 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 </section>
 <section id="a-statistic-that-cannot-see-the-effect" class="level3">
 <h3 class="anchored" data-anchor-id="a-statistic-that-cannot-see-the-effect">A statistic that cannot see the effect</h3>
-<p>F2 expected the median error to double when people cover the image, and it did not move. <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> showed why: the error is one episode. Before concluding that an effect is absent, plot the quantity over time and look at its tail; a median is the right summary only when the effect is spread over the samples.</p>
+<p>F2 expected the median error to double when people cover the image, and it did not move. <a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a> showed why: the error is one episode. Before concluding that an effect is absent, plot the quantity over time and look at its tail; a median is the right summary only when the effect is spread over the samples. The replacement F2r took the 90th percentile and ran it on the two start-frame runs nobody had scored by window. It failed: ratios of 1.0 and 1.2, against 5.1 on the run the diagnosis used. Those two runs end near 2 cm of ATE instead of 6.6 cm, so no person took the consensus and there was nothing for the tail to find. A statistic chosen after seeing one episode needs a second episode to confirm it, and a run one frame late is not guaranteed to contain one.</p>
 </section>
 <section id="a-label-that-is-not-the-quantity" class="level3">
 <h3 class="anchored" data-anchor-id="a-label-that-is-not-the-quantity">A label that is not the quantity</h3>
@@ -1282,11 +1394,11 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 </section>
 <section id="two-tools-two-definitions" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="two-tools-two-definitions">Two tools, two definitions</h3>
-<p>slamkit’s ATE equals TUM’s <code>evaluate_ate.py</code> on every sequence, and its RPE differs from <code>evaluate_rpe.py</code> by up to 2.25 %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the paper defines the error as <span class="math inline">\((Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})\)</span> <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;6</span>, while the script composes the inverse the other way round, which expresses the translation error in the other frame. They agree when the rotation error is small; walking_halfsphere rotates fastest. Quote which definition a number used.</p>
+<p>slamkit’s ATE equals TUM’s <code>evaluate_ate.py</code> on every sequence, and its RPE differs from <code>evaluate_rpe.py</code> by up to 2.25 %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the paper defines the error as <span class="math inline">\((Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})\)</span> <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a>, pdf p.&nbsp;6</span>, while the script builds it from the backward motions, <span class="math inline">\((P_{i+\Delta}^{-1}P_i)^{-1}(Q_{i+\Delta}^{-1}Q_i)\)</span>, whose translation differs from the paper’s by the rotation error acting on the step. They agree when the rotation error is small; walking_halfsphere rotates fastest. The owner ruled E1 a finding about the script. Quote which definition a number used.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="a-reference-that-disagrees-with-itself" class="level3">
 <h3 class="anchored" data-anchor-id="a-reference-that-disagrees-with-itself">A reference that disagrees with itself</h3>
-<p>D2 placed background depth from frames one second apart with the ground-truth poses and found a worst median of 233.0 mm on walking_static. A z-buffer comparison, only where both frames saw background, brought the worst to 40 mm (D2b), and shifting the ground truth by the 20 ms depth delay lowered the worst pairs during fast rotation (<code>ledger.md</code>). The data were consistent; the statistic compared content that only one frame saw. Between sessions (X1), the reference itself is offset by a degree. When a reference fails a check, compare it with itself on two halves of one recording before blaming either recording.</p>
+<p>D2 placed background depth from frames one second apart with the ground-truth poses and found a worst median of 233.0 mm on walking_static. A z-buffer comparison, only where both frames saw background, brought the worst to 40 mm (D2b), and shifting the ground truth by the 20 ms depth delay lowered the worst pairs during fast rotation (<code>ledger.md</code>). The data were consistent; the statistic compared content that only one frame saw. D2r, registered after the owner retired D2, scored 40 pairs no diagnostic had touched, each against its own bound: the depth noise of two readings, plus how far each camera moves during the 20 ms delay at each point’s range, plus 5 mm for the motion capture. The medians reached 50 mm against bounds of 22 to 112 mm, worst ratio 0.87; the same pose pushed three bounds along the optical axis failed every pair, as it must. In the smoke run two pairs in the first 200 frames, during fast rotation, exceeded their bounds by up to 20 %, which a -20 ms shift of the ground truth removed: a time offset is part of the reference’s error, so put it in the bound. Between sessions (X1), the reference itself is offset by a degree. When a reference fails a check, compare it with itself on two halves of one recording before blaming either recording.</p>
 </section>
 </section>
 <section id="lab" class="level2 page-columns page-full" data-number="29.10">
@@ -1296,8 +1408,8 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/run_orbslam3.py</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py <span class="at">--smoke</span></span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The tests check the chi-square threshold against its closed form, the residual against OpenCV’s <code>projectPoints</code>, the depth Jacobian by finite differences, the false-flag rate of the test on synthetic static points (it equals α), the epipolar test’s blind direction, the reader’s pairs against TUM’s <code>associate.py</code>, and the differencing by hand. The full lab takes about 500 s on 14 processes; the odometry runs at about 89 ms a frame. TUM’s <code>associate.py</code>, <code>evaluate_ate.py</code> and <code>evaluate_rpe.py</code>, ported to Python 3 by changing only print statements and <code>.keys()</code> calls, are the independent scorer.</p>
-<p>Checks, written before the first run unless marked post hoc:</p>
+<p>The tests check the chi-square threshold against its closed form, the residual against OpenCV’s <code>projectPoints</code>, the depth Jacobian by finite differences, the false-flag rate of the test on synthetic static points (it equals α), the epipolar test’s blind direction, the reader’s pairs against TUM’s <code>associate.py</code>, and the differencing by hand. The full lab takes about 877 s on 14 processes; the odometry runs at about 67 ms a frame. TUM’s <code>associate.py</code>, <code>evaluate_ate.py</code> and <code>evaluate_rpe.py</code>, ported to Python 3 by changing only print statements and <code>.keys()</code> calls, are the independent scorer.</p>
+<p>Checks, written before the first run unless marked post hoc; D2r and F2r were registered after the owner’s ruling of 20 December 2026 and R3 on 23 December, all before their first run:</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 20%">
@@ -1328,7 +1440,7 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <td>background depth 1 s apart, placed by ground truth</td>
 <td>the motion capture</td>
 <td>median NN distance ≤ 2 cm</td>
-<td>fail (statistic’s floor)</td>
+<td>fail (statistic’s floor), retired, replaced by D2r</td>
 </tr>
 <tr class="odd">
 <td>D2b (post hoc)</td>
@@ -1338,37 +1450,51 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <td>pass</td>
 </tr>
 <tr class="even">
+<td>D2r</td>
+<td>D2b’s statistic on 40 held-out pairs</td>
+<td>depth noise, 20 ms delay, motion capture</td>
+<td>the bound derived per pair</td>
+<td>pass</td>
+</tr>
+<tr class="odd">
 <td>E1</td>
 <td>ATE and RPE of slamkit</td>
 <td>TUM <code>evaluate_ate.py</code>, <code>evaluate_rpe.py</code></td>
 <td>0.5 mm, 2 %</td>
-<td>fail (RPE definition)</td>
+<td>fail, finding (RPE definition)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>O1</td>
 <td>ORB-SLAM3 RGB-D, 3 runs</td>
-<td>ORB-SLAM2 0.090 to 0.459 m <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a>, pdf p.&nbsp;6</span></td>
+<td>ORB-SLAM2 0.090 to 0.459 m <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;6</span></td>
 <td>&gt; 5 cm walking, &lt; 3 cm sitting</td>
 <td>pass</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>F1</td>
 <td>static method, walking_xyz against sitting_static</td>
 <td></td>
 <td>≥ 5 cm and ≥ 3 ×</td>
 <td>pass</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>F2</td>
 <td>30-frame RPE with ≥ 20 % person against &lt; 5 %</td>
 <td></td>
 <td>median ≥ 2 ×</td>
-<td>fail (episode)</td>
+<td>fail (episode), retired, replaced by F2r</td>
+</tr>
+<tr class="odd">
+<td>F2r</td>
+<td>the same, runs started 1 and 2 frames late</td>
+<td>coverage shifted by half the run</td>
+<td>90th percentile ≥ 2 ×</td>
+<td>fail (no episode in these runs)</td>
 </tr>
 <tr class="even">
 <td>A1</td>
 <td>floor on walking_xyz</td>
-<td>1.96 mm motion-capture std <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[114]</a>, pdf p.&nbsp;5</span></td>
+<td>1.96 mm motion-capture std <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[182]</a>, pdf p.&nbsp;5</span></td>
 <td>&lt; half the static ATE</td>
 <td>pass, void (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>)</td>
 </tr>
@@ -1401,34 +1527,41 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <td>fail: all unresolved</td>
 </tr>
 <tr class="odd">
+<td>R3</td>
+<td>two-frame error without the matches on people against as many dropped at random</td>
+<td>the motion capture</td>
+<td>95 % interval below 0 on walking_static, upper end &lt; 1 mm on sitting_static</td>
+<td>fail on both (<a href="#tbl-dyn-pairs" class="quarto-xref">Table&nbsp;<span>29.4</span></a>)</td>
+</tr>
+<tr class="even">
 <td>P1</td>
 <td>flags against the person label</td>
 <td>the DeepLab mask</td>
 <td>precision ≥ 2 × base, recall ≥ 0.2</td>
 <td>fail (label, <a href="#tbl-dyn-gap" class="quarto-xref">Table&nbsp;<span>29.2</span></a>)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>C1</td>
 <td>background flags on sitting_static</td>
 <td>the chi-square tail α = 1 %</td>
 <td>0.2 α to 5 α</td>
 <td>pass</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>X1</td>
 <td>ICP between the two sessions</td>
 <td>the shared motion capture</td>
 <td>&lt; 2 cm, &lt; 1°</td>
-<td>fail (offset)</td>
+<td>fail, finding (offset)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>X2</td>
 <td>an unchanged scene differenced</td>
 <td>no change</td>
 <td>≤ 1 % of persistent</td>
 <td>fail (one beam)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>N1, W1</td>
 <td>NaN, warnings</td>
 <td></td>
@@ -1438,7 +1571,7 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 </tbody>
 </table>
 <div class="no-row-height column-margin column-container"><div id="ref-sturm2012benchmark" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[114] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
+<div class="csl-left-margin">[182] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
 </div></div><p>The failure shown is the static method pulled by a person (<a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>). The one nobody planted is the zero spread of <a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>, which made the pre-registered comparisons look settled.</p>
 <section id="the-readers-lab" class="level3">
 <h3 class="anchored" data-anchor-id="the-readers-lab">The reader’s lab</h3>
@@ -1451,18 +1584,18 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <li>Before running anything: at α = 0.05 instead of 0.01, by what factor should C1’s false-flag rate grow if the noise model holds? Change <code>ALPHA</code> and compare</li>
 <li>Redo the hand example with the keypoint at depth 4 m and the same 6.38 px residual. Predict <span class="math inline">\(d^2\)</span> first. Does the depth term matter now?</li>
 <li>A person walks straight towards the camera at 1 m/s, 2 m away, on the optical axis. How many pixels does a keypoint on their chest move in one frame, and what <span class="math inline">\(d^2\)</span> does <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> give it?</li>
-<li>Run the epipolar test and the reprojection test on the hand example with the point moved 2.4 cm along the camera’s own direction of motion instead of across it. Which one flags it?</li>
+<li>In the hand example the point moves along the camera’s own direction of motion. Run the epipolar test and the reprojection test on it, then on the same point moved 2.4 cm straight up instead. Which test flags which?</li>
 <li>In <code>validate.py</code>, set the number of flags before a map point is removed to 1 and to 4. Predict which of the walking sequences changes most, then run the three walking sequences only</li>
 <li>Repeat X2 with every 30th frame instead of every 10th. Should the number of invented changes go up or down, and why?</li>
 </ol>
 </section>
 <section id="where-this-stops" class="level2 page-columns page-full" data-number="29.12">
 <h2 data-number="29.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">29.12</span> Where this stops</h2>
-<p>The assumption that breaks first is that the people move fast enough between two frames to be seen moving. A person who stands, or walks slowly, passes every one-frame test and still pulls the odometry when they win the RANSAC vote; the episode on walking_static happened while a person was close to the camera. Masks remove them regardless, at the price of trusting a closed class list. Combining the two, a semantic prior with a multi-frame geometric check, is what DynaSLAM does and what this chapter did not build. The second limit is the evaluation: one trajectory per method, and a spread taken from three start frames, cannot rank methods whose differences are a few centimetres on sequences where a start one frame later moves the ATE by as much. <a href="../../chapters/30-semantic-maps/index.html">The semantic-maps chapter</a> adds semantics to the map itself. The closest source read for this chapter is DynaSLAM <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[11]</a></span>, which reports 1.5 cm on walking_xyz from ten runs of its full system; this chapter derives and calibrates the geometric test on its own, measures what it can and cannot detect against a label, and finds that most of the walking sequences’ person keypoints are not detectably moving between consecutive frames.</p>
+<p>The assumption that breaks first is that the people move fast enough between two frames to be seen moving. A person who stands, or walks slowly, passes every one-frame test and still pulls the odometry when they win the RANSAC vote; the episode on walking_static happened while a person was close to the camera. Masks remove them regardless, at the price of trusting a closed class list. Combining the two, a semantic prior with a multi-frame geometric check, is what DynaSLAM does and what this chapter did not build. The second limit is the evaluation: an odometry whose own drift is tens of centimetres cannot rank methods whose differences are a few, whatever the number of runs, and a start one frame later moves its ATE by as much. <a href="../../chapters/30-semantic-maps/index.html">The semantic-maps chapter</a> adds semantics to the map itself. The closest source read for this chapter is DynaSLAM <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[16]</a>, pdf p.&nbsp;6</span>, which reports 1.5 cm on walking_xyz from ten runs of its full system; this chapter derives and calibrates the geometric test on its own, measures what it can and cannot detect against a label, and finds that most of the walking sequences’ person keypoints are not detectably moving between consecutive frames.</p>
 
 
 <div class="no-row-height column-margin column-container"><div id="ref-bescos2018dynaslam" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[11] </div><div class="csl-right-inline">B. Bescos, J. M. Fácil, J. Civera, and J. Neira, <span>‘<span>DynaSLAM</span>: Tracking, mapping and inpainting in dynamic scenes’</span>, <em>IEEE Robotics and Automation Letters</em>, vol. 3, no. 4, pp. 4076–4083, 2018.</div>
+<div class="csl-left-margin">[16] </div><div class="csl-right-inline">B. Bescos, J. M. Fácil, J. Civera, and J. Neira, <span>‘<span>DynaSLAM</span>: Tracking, mapping and inpainting in dynamic scenes’</span>, <em>IEEE Robotics and Automation Letters</em>, vol. 3, no. 4, pp. 4076–4083, 2018, Available: <a href="https://arxiv.org/abs/1806.05620">https://arxiv.org/abs/1806.05620</a></div>
 </div></div>
 </section>
 

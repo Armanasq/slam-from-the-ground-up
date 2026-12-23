@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Five tasks on a flight, a graph and a paper the course never used, graded by scripts against tolerances written before anyone tried them">
+<meta name="description" content="Six tasks on a flight, a graph, a paper and a robot the course never used, graded by scripts and by a person against rules written down first">
 
 <title>36&nbsp; Exam – SLAM from the Ground Up</title>
 <style>
@@ -92,7 +92,7 @@ div.csl-indent {
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../references.html" rel="next">
+<link href="../../chapters/36-exam/examiner.html" rel="next">
 <link href="../../chapters/35-reproducing-a-paper/index.html" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -681,6 +681,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/examiner.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The exam from the examiner’s side</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -698,15 +704,12 @@ window.Quarto = {
   <li><a href="#sec-exam-why" id="toc-sec-exam-why" class="nav-link active" data-scroll-target="#sec-exam-why"><span class="header-section-number">36.1</span> What “independent” means here</a></li>
   <li><a href="#sec-exam-rules" id="toc-sec-exam-rules" class="nav-link" data-scroll-target="#sec-exam-rules"><span class="header-section-number">36.2</span> How to take it</a></li>
   <li><a href="#sec-exam-data" id="toc-sec-exam-data" class="nav-link" data-scroll-target="#sec-exam-data"><span class="header-section-number">36.3</span> The data</a></li>
-  <li><a href="#sec-exam-tasks" id="toc-sec-exam-tasks" class="nav-link" data-scroll-target="#sec-exam-tasks"><span class="header-section-number">36.4</span> The five tasks</a></li>
+  <li><a href="#sec-exam-tasks" id="toc-sec-exam-tasks" class="nav-link" data-scroll-target="#sec-exam-tasks"><span class="header-section-number">36.4</span> The six tasks</a></li>
   <li><a href="#sec-exam-handin" id="toc-sec-exam-handin" class="nav-link" data-scroll-target="#sec-exam-handin"><span class="header-section-number">36.5</span> What you hand in</a></li>
   <li><a href="#sec-exam-tolerances" id="toc-sec-exam-tolerances" class="nav-link" data-scroll-target="#sec-exam-tolerances"><span class="header-section-number">36.6</span> The tolerances</a></li>
   <li><a href="#sec-exam-grading" id="toc-sec-exam-grading" class="nav-link" data-scroll-target="#sec-exam-grading"><span class="header-section-number">36.7</span> How grading works</a></li>
-  <li><a href="#sec-exam-pilot" id="toc-sec-exam-pilot" class="nav-link" data-scroll-target="#sec-exam-pilot"><span class="header-section-number">36.8</span> The pilot</a></li>
-  <li><a href="#sec-exam-lab" id="toc-sec-exam-lab" class="nav-link" data-scroll-target="#sec-exam-lab"><span class="header-section-number">36.9</span> Lab</a></li>
-  <li><a href="#sec-exam-disagree" id="toc-sec-exam-disagree" class="nav-link" data-scroll-target="#sec-exam-disagree"><span class="header-section-number">36.10</span> When your numbers disagree</a></li>
-  <li><a href="#sec-exam-cannot" id="toc-sec-exam-cannot" class="nav-link" data-scroll-target="#sec-exam-cannot"><span class="header-section-number">36.11</span> What the exam cannot show</a></li>
-  <li><a href="#sec-exam-stops" id="toc-sec-exam-stops" class="nav-link" data-scroll-target="#sec-exam-stops"><span class="header-section-number">36.12</span> Where this stops</a></li>
+  <li><a href="#sec-exam-cannot" id="toc-sec-exam-cannot" class="nav-link" data-scroll-target="#sec-exam-cannot"><span class="header-section-number">36.8</span> What the exam cannot show</a></li>
+  <li><a href="#sec-exam-stops" id="toc-sec-exam-stops" class="nav-link" data-scroll-target="#sec-exam-stops"><span class="header-section-number">36.9</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/36-exam/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/36-exam/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -748,7 +751,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Checks: open failed checks: A1. See the lab section and <code>ledger.md</code>. A1 says that one of task 1’s tolerances, the time of the hidden defect, is looser than the course’s own rule allows: a blind guess lands inside it on 20 % of practice draws. It stays as written, because it was written before the run.</p>
+<p>Checks: open failed checks: A1r, A1r2; retired by the owner and replaced: A1 by A1r. What they are, which ones fail and why is on <a href="../../chapters/36-exam/examiner.html">the examiner’s page</a>, because the reasons describe the tasks from the inside.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -762,31 +765,31 @@ window.Quarto = {
 </div>
 <div class="callout-body-container callout-body">
 <ul>
-<li>show, on data you never saw and without hints, that you can do the five things the course was built to teach</li>
+<li>show, on data you never saw and without hints, that you can score, solve, build, diagnose, read and design without help</li>
 <li>grade your own answers to tasks 2 and 3 with the same scripts a teacher uses, and know what the scripts cannot see</li>
 <li>say what a pass shows and what it does not</li>
 </ul>
 </div>
 </div>
-<p>Prerequisites: everything, but five places carry the weight: scoring and alignment (<a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a>), pose graphs (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>) and the GTSAM Jacobian it warns about, the sliding window of <a href="../20-visual-inertial/index.html#sec-vio-window" class="quarto-xref"><span>Section 20.3</span></a>, the failure atlas (<a href="../34-failure-atlas/index.html" class="quarto-xref"><span>Chapter 34</span></a>) and the protocol for reading a paper (<a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 35.2</span></a>). If one of them is shaky, reread it before you start the clock, not during the exam.</p>
+<p>Prerequisites: everything, but five places carry the weight: scoring and alignment (<a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a>), pose graphs (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>), the sliding window of <a href="../20-visual-inertial/index.html#sec-vio-window" class="quarto-xref"><span>Section 20.3</span></a>, the failure atlas (<a href="../34-failure-atlas/index.html" class="quarto-xref"><span>Chapter 34</span></a>) and the protocol for reading a paper (<a href="../35-reproducing-a-paper/index.html#sec-orbslam3-protocol" class="quarto-xref"><span>Section 35.2</span></a>). If one of them is shaky, reread it before you start the clock, not during the exam.</p>
 <section id="sec-exam-why" class="level2" data-number="36.1">
 <h2 data-number="36.1" class="anchored" data-anchor-id="sec-exam-why"><span class="header-section-number">36.1</span> What “independent” means here</h2>
-<p>The course claims that a reader who finishes it can work alone: build an estimator, tell when it is wrong, and find out why. An exam is the only place that claim meets evidence, so this one is built like the labs. Each task has an answer that does not come from the reader’s code: the EuRoC ground truth, a second solver, injected labels, or a paper’s own pages. Each tolerance was written into <code>tolerances.json</code> before the secret parts were drawn and before any answer was graded, with a reason, and <code>validate.py</code> checks that each one sits above the reference’s own spread and below the error of a typical wrong answer. Where that check failed, the chapter says so.</p>
+<p>The course claims that a reader who finishes it can work alone: build an estimator, tell when it is wrong, and find out why. An exam is the only place that claim meets evidence, so this one is built like the labs. Each task has an answer that does not come from the reader’s code: the EuRoC ground truth, a second solver, injected labels, or a paper’s own pages. Each tolerance was written into <code>tolerances.json</code> before the secret parts were drawn and before any answer was graded, with a reason. One of them, for task 1’s hidden time, was changed afterwards (<a href="../../chapters/36-exam/examiner.html">examiner’s page</a>). For each, <code>validate.py</code> checks that it sits above the reference’s own spread and below the error of a typical wrong answer. Where that check failed, the chapter says so.</p>
 </section>
 <section id="sec-exam-rules" class="level2" data-number="36.2">
 <h2 data-number="36.2" class="anchored" data-anchor-id="sec-exam-rules"><span class="header-section-number">36.2</span> How to take it</h2>
-<p>Allowed: this course, its code (<code>slamkit</code>), the papers and books it cites, library documentation, and your own notes. Not allowed: another person’s help, and searching for solutions to these particular data. There are no hints: this chapter states each task and how it is graded, never the method. Worked solutions exist, but they live with the answer key outside the repository.</p>
-<p>Plan on five working days, one per task, and write the hours you spent into each answer file; a task that takes much longer is a finding about the course, and the owner wants to know it. Do the tasks in any order. Tasks 2 and 3 you can grade yourself at once; tasks 1 and 4 need the key (<a href="#sec-exam-grading" class="quarto-xref"><span>Section 36.7</span></a>); task 5 needs a person.</p>
+<p>Allowed: this course, its code (<code>slamkit</code>), the papers and books it cites, library documentation, and your own notes. Not allowed: another person’s help, searching for solutions to these particular data, and four public files that describe the tasks from the inside: <a href="../../chapters/36-exam/examiner.html">the examiner’s page</a>, and <code>ledger.md</code>, <code>validate.py</code> and <code>results.json</code> in this chapter’s folder. Read them after you hand in. They hold no answer, but they do say how the author looked for one. There are no hints: this chapter states each task and how it is graded, never the method. Worked solutions exist, but they live with the answer key outside the repository.</p>
+<p>The author’s guess is one working day per task, and it is only a guess: nobody has timed a reader. Write the hours you spent into each answer file; a task that takes much longer than that is a finding about the course, and the owner wants to know it. Do the tasks in any order. Tasks 2 and 3 you can grade yourself at once; tasks 1 and 4 need the key (<a href="#sec-exam-grading" class="quarto-xref"><span>Section 36.7</span></a>); tasks 5 and 6, and the module you build in task 3, need a person.</p>
 </section>
 <section id="sec-exam-data" class="level2" data-number="36.3">
 <h2 data-number="36.3" class="anchored" data-anchor-id="sec-exam-data"><span class="header-section-number">36.3</span> The data</h2>
-<p>The table of contents planned the exam on EuRoC V2_03 and a held-out KITTI sequence. Neither works. Chapter 31 ran DPVO on V2_03, so it is not unseen, and the only KITTI odometry sequence on disk is 00, which half the course uses; another one needs the 22 GB odometry archive. The exam uses instead a flight no chapter touches: EuRoC V1_02_medium, 1710 stereo frames and 84 s of ground truth in Vicon room 1, where every earlier chapter flew in room 2. ETH’s research collection serves room 1 only as one 6.0 GB archive; <code>fetch_data.py</code> reads the archive’s index and then only the 668 MB member it needs, with HTTP range requests, and checks its sha256.</p>
+<p>The table of contents planned the exam on EuRoC V2_03 and a held-out KITTI sequence. Neither works. Chapter 31 ran DPVO on V2_03, so it is not unseen, and the only KITTI odometry sequence on disk is 00, which half the course uses; another one needs the 22 GB odometry archive. The exam uses instead a flight no chapter touches: EuRoC V1_02_medium, 1710 stereo frames and 84 s of ground truth in Vicon room 1, a room that earlier chapters entered only for the easy flight V1_01. ETH’s research collection serves room 1 only as one 6.0 GB archive; <code>fetch_data.py</code> reads the archive’s index and then only the 668 MB member it needs, with HTTP range requests, and checks its sha256.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a<span class="kw">;</span> <span class="bu">source</span> .venv/bin/activate</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/36-exam/fetch_data.py     <span class="co"># V1_02_medium into $SLAM_EXTRA/euroc_heldout, CSAIL.g2o into $SLAM_EXTRA/exam</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Task 2 uses CSAIL.g2o from the SE-Sync repository, a 2D pose graph of 1045 poses and 1172 relative-pose measurements that chapters 12, 13, 14 and 33 never loaded. Task 1’s estimate and task 4’s runs are in the repository under <code>chapters/36-exam/exam-data/</code>. Task 5’s paper is on arXiv (below).</p>
 </section>
 <section id="sec-exam-tasks" class="level2 page-columns page-full" data-number="36.4">
-<h2 data-number="36.4" class="anchored" data-anchor-id="sec-exam-tasks"><span class="header-section-number">36.4</span> The five tasks</h2>
+<h2 data-number="36.4" class="anchored" data-anchor-id="sec-exam-tasks"><span class="header-section-number">36.4</span> The six tasks</h2>
 <p>These are the statements as the reader gets them.</p>
 <section id="sec-exam-task1" class="level3">
 <h3 class="anchored" data-anchor-id="sec-exam-task1">Task 1: two clocks, two scales</h3>
@@ -795,8 +798,9 @@ window.Quarto = {
 <li><code>epoch_s</code>: the ground-truth time (EuRoC nanoseconds over <span class="math inline">\(10^9\)</span>) of the estimate’s time zero</li>
 <li><code>scale</code>: the metres per estimate unit of a single Sim(3) alignment of the whole trajectory at your epoch, with pairs within 10 ms</li>
 <li><code>ate_m</code>: the ATE RMSE after that alignment</li>
-<li>what the alignment hid: <code>hidden_kind</code>, one of <code>none</code>, <code>scale change</code>, <code>position jump</code>, <code>time offset change</code>, <code>heading drift</code>, <code>missing segment</code>; <code>hidden_time_s</code>, when it happens on the estimate’s clock; <code>hidden_size</code>, its size (a scale change: metres per unit after over before; a jump: metres; a time offset change: seconds; a heading drift: degrees per minute; a missing segment: seconds); and <code>note</code>, one sentence a colleague could act on</li>
+<li>what the alignment hid. The odometry’s scale changed once during the flight, by a constant factor, and the single alignment above spreads that over the whole trajectory. Give <code>hidden_time_s</code>, when it happened on the estimate’s clock; <code>hidden_size</code>, metres per unit after it over metres per unit before; and <code>note</code>, one sentence a colleague could act on</li>
 </ul>
+<p>Your <code>hidden_time_s</code> is graded by the ground-truth distance flown between it and the true time, not in seconds, because a change of scale shows only in proportion to how far the drone flies after it.</p>
 </section>
 <section id="sec-exam-task2" class="level3">
 <h3 class="anchored" data-anchor-id="sec-exam-task2">Task 2: a pose graph solver from a specification</h3>
@@ -811,16 +815,22 @@ e_{ij} = \operatorname{xy\theta}\!\left(T(Z_{ij})^{-1} T(X_i)^{-1} T(X_j)\right)
 </section>
 <section id="sec-exam-task3" class="level3">
 <h3 class="anchored" data-anchor-id="sec-exam-task3">Task 3: your odometry on a flight you never saw</h3>
-<p>Run your own visual, visual-inertial or stereo odometry over the whole of V1_02_medium, without loop closure and without the ground truth, and hand in the body (IMU) frame trajectory in TUM format with EuRoC timestamps in seconds (<code>task3_traj.txt</code>), and <code>task3.json</code> with <code>"mode": "se3"</code>, or <code>"sim3"</code> only if your odometry is monocular and visual-only. Code from the course is allowed; it is your system once you run it.</p>
+<p>Run your own visual, visual-inertial or stereo odometry over the whole of V1_02_medium, without loop closure and without the ground truth, and hand in the body (IMU) frame trajectory in TUM format with EuRoC timestamps in seconds (<code>task3_traj.txt</code>), and <code>task3.json</code> with <code>"mode": "se3"</code>, or <code>"sim3"</code> only if your odometry is monocular and visual-only.</p>
+<p>Code from the course is allowed for all of it but one module. Pick one of these three and write it yourself, without importing it from <code>slamkit</code> or from any other library: the tracker with its outlier rejection, the IMU preintegration with its bias Jacobians and covariance, or the marginalisation that turns old states into a prior. Hand it in as <code>task3_module.py</code> with <code>test_task3_module.py</code>, a test that compares it with an answer your code did not produce: a hand calculation, a finite difference, another library, or a long simulation. The submitted trajectory has to come from the pipeline with your module in it. Add <code>task3.md</code> with the exact command, the seed and the commit, so that the grader can run it again.</p>
 </section>
 <section id="sec-exam-task4" class="level3">
-<h3 class="anchored" data-anchor-id="sec-exam-task4">Task 4: three faults</h3>
-<p><code>exam-data/task4/</code> holds the logged outputs of six runs of chapter 34’s instrumented window on 30 s segments of V1_02_medium: <code>clean_1</code> to <code>clean_3</code> have no fault, and <code>run_a</code>, <code>run_b</code>, <code>run_c</code> have one each. The faults come from the six that chapter 34 found visible above clean runs (<a href="../34-failure-atlas/index.html#tbl-atlas-summary" class="quarto-xref">Table&nbsp;<span>34.1</span></a>): time offset, intrinsics (focal length), moving object, texture loss, dropped stream, false loop. <code>slamkit.exam.load_run(path)</code> returns the dict <code>slamkit.faults.signature</code> reads; ground truth and the configuration are not in the files. Hand in <code>task4.json</code>, <code>{"run_a": label, "run_b": label, "run_c": label}</code> with labels as in <code>slamkit.faults.FAULTS</code>, and in <code>task4.md</code> the output that decided each one.</p>
+<h3 class="anchored" data-anchor-id="sec-exam-task4">Task 4: four faults</h3>
+<p><code>exam-data/task4/</code> holds the logged outputs of seven runs of chapter 34’s instrumented window on 30 s segments of V1_02_medium: <code>clean_1</code> to <code>clean_3</code> have no fault, and <code>run_a</code> to <code>run_d</code> have one each. The four faults are a moving object, texture loss, a dropped stream and a false loop, each used once, in a secret order. Chapter 34’s other three are left out: its outputs hide the focal-length error and the bias step (<a href="../34-failure-atlas/index.html#tbl-atlas-summary" class="quarto-xref">Table&nbsp;<span>34.1</span></a>), and the time offset is kept for the next exam. <code>slamkit.exam.load_run(path)</code> returns the dict <code>slamkit.faults.signature</code> reads; ground truth and the configuration are not in the files. Hand in <code>task4.json</code>, <code>{"run_a": label, "run_b": label, "run_c": label, "run_d": label}</code> with labels as in <code>slamkit.faults.FAULTS</code>, and in <code>task4.md</code> the output that decided each one.</p>
 </section>
 <section id="sec-exam-task5" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-exam-task5">Task 5: a paper you have not read</h3>
-<p>Read von Stumberg and Cremers, “DM-VIO: Delayed Marginalization Visual-Inertial Odometry” (RA-L 2022, arXiv:2201.04114v1) <span class="citation" data-cites="vonstumberg2022dmvio"><a href="../../references.html#ref-vonstumberg2022dmvio" role="doc-biblioref">[113]</a></span> in full. Hand in <code>task5.md</code> with four parts, each claim with the PDF page it rests on (page 1 of the arXiv PDF is a cover page): the assumptions the method needs, stated or not; the data and protocol behind its numbers; one claimed number with its page; and one condition under which it fails, with the mechanism.</p>
+<p>Read von Stumberg and Cremers, “DM-VIO: Delayed Marginalization Visual-Inertial Odometry” (RA-L 2022, arXiv:2201.04114v1) <span class="citation" data-cites="vonstumberg2022dmvio"><a href="../../references.html#ref-vonstumberg2022dmvio" role="doc-biblioref">[181]</a></span> in full. Hand in <code>task5.md</code> with four parts, each claim with the PDF page it rests on (page 1 of the arXiv PDF is a cover page): the assumptions the method needs, stated or not; the data and protocol behind its numbers; one claimed number with its page; and one condition under which it fails, with the mechanism.</p>
 <div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-exam-task6" class="level3">
+<h3 class="anchored" data-anchor-id="sec-exam-task6">Task 6: choose a system you will have to defend</h3>
+<p>A four-legged robot of about 4 kg inspects a corridor 80 m long, badly lit, with smooth walls. It carries a stereo camera at 20 Hz and an IMU at 200 Hz, and 10 W are left for all computing. The robot walks to the far end and back. Its planner needs the walls in the map to be within 5 cm of where they are, relative to the robot, and within 30 cm relative to the door it started from.</p>
+<p>Hand in <code>task6.md</code>, two pages at most. Choose the pipeline from sensor to map. Work out the position error you expect at the far end and back at the door. Split the compute and the latency among the parts. Name three ways this system will fail in this corridor, and for each the signal inside the running system that shows it. Describe the one experiment whose result would change your design, and say what result would do so. Every number needs a source: a page of a paper, a result of a chapter, or a calculation you show.</p>
+</section>
 </section>
 <section id="sec-exam-handin" class="level2" data-number="36.5">
 <h2 data-number="36.5" class="anchored" data-anchor-id="sec-exam-handin"><span class="header-section-number">36.5</span> What you hand in</h2>
@@ -831,6 +841,11 @@ Table&nbsp;36.1: The submission folder. Put it in <code>chapters/36-exam/submiss
 </figcaption>
 <div aria-describedby="tbl-exam-handin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: left;">File</th>
@@ -855,13 +870,23 @@ Table&nbsp;36.1: The submission folder. Put it in <code>chapters/36-exam/submiss
 <td style="text-align: left;">script, no key</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;"><code>task3_module.py</code>, <code>test_task3_module.py</code>, <code>task3.md</code></td>
+<td style="text-align: left;">3</td>
+<td style="text-align: left;">a person, with the rubric below</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;"><code>task4.json</code>, <code>task4.md</code></td>
 <td style="text-align: left;">4</td>
 <td style="text-align: left;">script on the labels, needs the key</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>task5.md</code></td>
 <td style="text-align: left;">5</td>
+<td style="text-align: left;">a person, with the rubric below</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>task6.md</code></td>
+<td style="text-align: left;">6</td>
 <td style="text-align: left;">a person, with the rubric below</td>
 </tr>
 </tbody>
@@ -870,13 +895,13 @@ Table&nbsp;36.1: The submission folder. Put it in <code>chapters/36-exam/submiss
 </figure>
 </div>
 </section>
-<section id="sec-exam-tolerances" class="level2 page-columns page-full" data-number="36.6">
+<section id="sec-exam-tolerances" class="level2" data-number="36.6">
 <h2 data-number="36.6" class="anchored" data-anchor-id="sec-exam-tolerances"><span class="header-section-number">36.6</span> The tolerances</h2>
-<p>One rule made every number below, and it was written first: a tolerance is three times the reference’s own spread, rounded up to one significant digit, never below the instrument floor, and at most a third of the error of a typical wrong answer. The reference’s spread is whichever applies: the error of a correct method on 20 practice draws that are not the exam’s (task 1), the disagreement of two independent solvers (task 2), or the movement of the reference when an allowed choice changes, such as the pairing window. <a href="#fig-exam-tolerances" class="quarto-xref">Figure&nbsp;<span>36.1</span></a> puts each tolerance between the two.</p>
+<p>One rule made the numbers of tasks 1 and 2, except the hidden time, and it was written first: a tolerance is three times the reference’s own spread, rounded up to one significant digit, never below the instrument floor, and at most a third of the error of a typical wrong answer. The reference’s spread is whichever applies: the error of a correct method on 20 practice draws that are not the exam’s (task 1), the disagreement of two independent solvers (task 2), or the movement of the reference when an allowed choice changes, such as the pairing window. The hidden time is set by measured pass rates (<a href="../../chapters/36-exam/examiner.html">examiner’s page</a>), task 3 by a factor over a reference system, and tasks 4 and 5 by a count. <a href="#fig-exam-tolerances" class="quarto-xref">Figure&nbsp;<span>36.1</span></a> puts each tolerance between the two.</p>
 <div id="tbl-exam-tolerances" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-exam-tolerances-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;36.2: Tolerances as written in <code>tolerances.json</code> on 2026-12-19. Spread and wrong answer are measured by <code>validate.py</code>: task 1’s wrong answer is the naive epoch (the estimate’s first pose at the first ground-truth sample), a guess at the middle of the flight for the time and “no change” for the size; task 2’s is the nearer of GTSAM’s own answer and the minimum of chapter 13’s Lie-log residual; task 3’s is the pilot’s trajectory with its scale 5 % off.
+Table&nbsp;36.2: Tolerances as written in <code>tolerances.json</code> on 2026-12-19; the hidden time changed on 2026-12-20 (A1r), 2026-12-21 (A1r2) and 2026-12-22 (A1r4, now in metres flown). Spread (95th percentile) and wrong answer (median) are measured by <code>validate.py</code> on A1r2’s 300 judging draws, the hidden time’s on A1r4’s: task 1’s wrong answer is the naive epoch (the estimate’s first pose at the first ground-truth sample), a guess at the middle of the flight for the time and “no change” for the size; task 2’s is the nearer of GTSAM’s own answer and the minimum of chapter 13’s Lie-log residual; task 3’s is the pilot’s trajectory with its scale 5 % off.
 </figcaption>
 <div aria-describedby="tbl-exam-tolerances-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -904,7 +929,7 @@ Table&nbsp;36.2: Tolerances as written in <code>tolerances.json</code> on 2026-1
 <td style="text-align: left;">epoch</td>
 <td style="text-align: right;">10 ms</td>
 <td style="text-align: left;">floor: an offset scan at 10 ms pairing resolves about 10 ms (chapter 02, S4)</td>
-<td style="text-align: right;">0.0011 s</td>
+<td style="text-align: right;">0.0013 s</td>
 <td style="text-align: right;">1 s</td>
 </tr>
 <tr class="even">
@@ -912,7 +937,7 @@ Table&nbsp;36.2: Tolerances as written in <code>tolerances.json</code> on 2026-1
 <td style="text-align: left;">Sim(3) scale</td>
 <td style="text-align: right;">0.02 %</td>
 <td style="text-align: left;">its change for 10 ms of epoch or a 5 to 20 ms pairing window</td>
-<td style="text-align: right;"><p>1.7e-08</p></td>
+<td style="text-align: right;"><p>2.4e-08</p></td>
 <td style="text-align: right;"><p>0.14</p></td>
 </tr>
 <tr class="odd">
@@ -920,24 +945,24 @@ Table&nbsp;36.2: Tolerances as written in <code>tolerances.json</code> on 2026-1
 <td style="text-align: left;">ATE</td>
 <td style="text-align: right;">2 %</td>
 <td style="text-align: left;">the same, for the ATE</td>
-<td style="text-align: right;"><p>2.2e-07</p></td>
-<td style="text-align: right;"><p>3.2</p></td>
+<td style="text-align: right;"><p>1.8e-07</p></td>
+<td style="text-align: right;"><p>3.1</p></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">1</td>
 <td style="text-align: left;">hidden time</td>
-<td style="text-align: right;">3 s</td>
-<td style="text-align: left;">the pilot method’s error, limited by the estimator’s own errors</td>
-<td style="text-align: right;">0.7 s</td>
-<td style="text-align: right;">6.7 s</td>
+<td style="text-align: right;">1.2 m flown (3 s until 2026-12-20, 2.2 s until 2026-12-21, 2.0 s until 2026-12-22)</td>
+<td style="text-align: left;">the pilot passes 98.0 % of draws, a blind guess 5.0 % (rates, as distance flown: A1r4)</td>
+<td style="text-align: right;">0.91 m</td>
+<td style="text-align: right;">14 m</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">1</td>
 <td style="text-align: left;">hidden size</td>
 <td style="text-align: right;">3 %</td>
 <td style="text-align: left;">the same method</td>
-<td style="text-align: right;"><p>0.0069</p></td>
-<td style="text-align: right;"><p>0.19</p></td>
+<td style="text-align: right;"><p>0.015</p></td>
+<td style="text-align: right;"><p>0.2</p></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">2</td>
@@ -982,8 +1007,8 @@ Table&nbsp;36.2: Tolerances as written in <code>tolerances.json</code> on 2026-1
 <tr class="odd">
 <td style="text-align: left;">4</td>
 <td style="text-align: left;">runs named</td>
-<td style="text-align: right;">2 of 3</td>
-<td style="text-align: left;">guessing passes 7.4 % of the time</td>
+<td style="text-align: right;">3 of 4 (2 of 3 until 2026-12-23)</td>
+<td style="text-align: left;">the pilot’s script passes 92.8 % of practice exams, the best blind guess 5.1 % (T4)</td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
 </tr>
@@ -1003,61 +1028,28 @@ Table&nbsp;36.2: Tolerances as written in <code>tolerances.json</code> on 2026-1
 <div id="fig-exam-tolerances" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-exam-tolerances-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="figures/exam-tolerances.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;36.1: Each tolerance against the reference’s own spread (circles) and a typical wrong answer (crosses), as multiples of the tolerance. The dotted lines are the rule’s limits, a third and three times. The hidden time of task 1 sits inside the right-hand limit (check A1 fails); task 3’s wrong answer fails the bound but is not three times it."><img src="figures/exam-tolerances.png" class="img-fluid figure-img"></a>
+<a href="figures/exam-tolerances.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;36.1: Each tolerance against the reference’s own spread (circles) and a typical wrong answer (crosses), as multiples of the tolerance, task 1 on A1r2’s 300 judging draws. The dotted lines are the rule’s limits, a third and three times. Task 1’s hidden time, in metres flown on A1r4’s judging draws, is judged by rates instead of these limits (examiner’s page): its 95th percentile spread is close to the tolerance, by design of the 98 % rate. Task 3’s wrong answer fails the bound but is not three times it."><img src="figures/exam-tolerances.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-exam-tolerances-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;36.1: Each tolerance against the reference’s own spread (circles) and a typical wrong answer (crosses), as multiples of the tolerance. The dotted lines are the rule’s limits, a third and three times. The hidden time of task 1 sits inside the right-hand limit (check A1 fails); task 3’s wrong answer fails the bound but is not three times it.
+Figure&nbsp;36.1: Each tolerance against the reference’s own spread (circles) and a typical wrong answer (crosses), as multiples of the tolerance, task 1 on A1r2’s 300 judging draws. The dotted lines are the rule’s limits, a third and three times. Task 1’s hidden time, in metres flown on A1r4’s judging draws, is judged by rates instead of these limits (<a href="../../chapters/36-exam/examiner.html">examiner’s page</a>): its 95th percentile spread is close to the tolerance, by design of the 98 % rate. Task 3’s wrong answer fails the bound but is not three times it.
 </figcaption>
 </figure>
 </div>
-<p>Two of these deserve a second look. Task 3’s bound is not a property of the flight: it is chapter 20’s rule M3, fixed before chapter 20’s first run, applied to five runs of ORB-SLAM3 v1.0 stereo-inertial on V1_02_medium (18.3, 14.7, 19.0, 18.0, 17.4 mm, median 18.0 mm). The reference floor, the Vicon lever arm times chapter 22’s extrinsic error, is 9.3 mm, under a third of the bound, so the bound is not inside the ground truth’s own error. And the 5 % scale error that fails it does so by a factor of 105.2 over 72, not three: a bound four times a good system’s error cannot also reject every answer that is merely mediocre.</p>
-<p>Task 2’s second minimiser had to be found the hard way, and the reason is worth a worked example.</p>
-<section id="sec-exam-hand" class="level3 page-columns page-full">
-<h3 class="anchored" data-anchor-id="sec-exam-hand">One residual by hand</h3>
+<section id="sec-exam-hand" class="level3">
+<h3 class="anchored" data-anchor-id="sec-exam-hand">Task 2’s residual by hand</h3>
 <p>Take <span class="math inline">\(X_i = (1, 2, 0.3)\)</span>, <span class="math inline">\(X_j = (1.8, 2.9, 1.4)\)</span> and <span class="math inline">\(Z_{ij} = (0.5, 0.7, 0.9)\)</span>. The motion <span class="math inline">\(T(X_i)^{-1}T(X_j)\)</span> has translation <span class="math inline">\(R(-0.3)\,(0.8, 0.9)^\top\)</span>. With <span class="math inline">\(\cos 0.3 = 0.955336\)</span> and <span class="math inline">\(\sin 0.3 = 0.295520\)</span> that is <span class="math inline">\((0.764269 + 0.265968, -0.236416 + 0.859803) = (1.030237, 0.623387)\)</span> and angle <span class="math inline">\(1.1\)</span>. Removing <span class="math inline">\(Z_{ij}\)</span> means subtracting <span class="math inline">\((0.5, 0.7)\)</span> and rotating by <span class="math inline">\(-0.9\)</span> (<span class="math inline">\(\cos 0.9 = 0.621610\)</span>, <span class="math inline">\(\sin 0.9 = 0.783327\)</span>):</p>
 <p><span class="math display">\[
 e_{xy} = \begin{bmatrix} 0.621610 &amp; 0.783327 \\ -0.783327 &amp; 0.621610 \end{bmatrix}
 \begin{bmatrix} 0.530237 \\ -0.076613 \end{bmatrix} = \begin{bmatrix} 0.269588 \\ -0.462972 \end{bmatrix},
 \qquad e_\theta = 1.1 - 0.9 = 0.2 .
 \]</span></p>
-<p><code>exam.spec_residual</code> prints <code>[0.26958756 -0.46297281 0.2]</code> for these poses, and <code>tests/test_exam.py</code> checks it against GTSAM’s <code>BetweenFactorPose2</code> on random poses to <span class="math inline">\(10^{-12}\)</span>:</p>
-<div class="code-with-filename">
-<div class="code-with-filename-file">
-<pre><strong>slamkit/exam.py</strong></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/exam.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spec_residual(x, e):</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The specification's residual of every edge, e_ij = (dx, dy, wrap(dtheta)) of Z_ij^-1 X_i^-1 X_j, where X is a</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">    pose (x, y, theta). It is the error g2o's EDGE_SE2 and GTSAM's BetweenFactorPose2 compute."""</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    xi, xj, z <span class="op">=</span> x[e[<span class="st">"i"</span>]], x[e[<span class="st">"j"</span>]], e[<span class="st">"z"</span>]</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(xi[:, <span class="dv">2</span>]), np.sin(xi[:, <span class="dv">2</span>])</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    dx, dy <span class="op">=</span> xj[:, <span class="dv">0</span>] <span class="op">-</span> xi[:, <span class="dv">0</span>], xj[:, <span class="dv">1</span>] <span class="op">-</span> xi[:, <span class="dv">1</span>]</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    lx, ly <span class="op">=</span> c <span class="op">*</span> dx <span class="op">+</span> s <span class="op">*</span> dy <span class="op">-</span> z[:, <span class="dv">0</span>], <span class="op">-</span>s <span class="op">*</span> dx <span class="op">+</span> c <span class="op">*</span> dy <span class="op">-</span> z[:, <span class="dv">1</span>]</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    cz, sz <span class="op">=</span> np.cos(z[:, <span class="dv">2</span>]), np.sin(z[:, <span class="dv">2</span>])</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([cz <span class="op">*</span> lx <span class="op">+</span> sz <span class="op">*</span> ly, <span class="op">-</span>sz <span class="op">*</span> lx <span class="op">+</span> cz <span class="op">*</span> ly, wrap(xj[:, <span class="dv">2</span>] <span class="op">-</span> xi[:, <span class="dv">2</span>] <span class="op">-</span> z[:, <span class="dv">2</span>])], <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p>The SE(2) logarithm of the same motion, which chapter 13’s <code>graph.PoseGraph</code> uses, is <span class="math inline">\((0.222391, -0.488387, 0.2)\)</span>: same angle, different translation, because the log divides the translation by <span class="math inline">\(V(\theta)\)</span>. A solver built on it minimises another function. Its minimum on CSAIL lies 2.5e-03 m from the specification’s, which is why that is one of task 2’s wrong answers.</p>
-<div class="callout callout-style-simple callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Tip</span>Predict before you run
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>GTSAM computes exactly <a href="#eq-exam-cost" class="quarto-xref">Equation&nbsp;<span>36.1</span></a> (chapter 13 read its Pose2 chart). Will its Levenberg-Marquardt, run to <span class="math inline">\(10^{-12}\)</span> relative change from the specification’s start, end at the minimum? If not, how far off, in millimetres?</p>
-</div>
-</div>
-<p>It does not. GTSAM stops at <span class="math inline">\(F\)</span> = 40.5612 against 40.5551, with poses up to 5.5 mm away. Its <code>BetweenFactor</code> linearises without the Jacobian of the chart <span class="citation" data-cites="gtsam42between"><a href="../../references.html#ref-gtsam42between" role="doc-biblioref">[27]</a>, BetweenFactor.h lines 108 to 121</span>, so the point where its step vanishes is not where the gradient of <span class="math inline">\(F\)</span> vanishes. The test that settles it needs no Jacobian at all: the central-difference gradient of <span class="math inline">\(F\)</span> is 0.2 at GTSAM’s answer and 2e-07 at the grader’s (check G2). The grader therefore starts from GTSAM and finishes with Gauss-Newton on the exact Jacobian, and the independent second minimiser is scipy’s <code>least_squares</code> with finite differences, which agrees to 6.5e-06 m.</p>
-<div class="no-row-height column-margin column-container"><div id="ref-gtsam42between" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[27] </div><div class="csl-right-inline">F. Dellaert and GTSAM contributors, <span>‘<span>GTSAM</span> 4.2 source: Gtsam/slam/BetweenFactor.h and gtsam/slam/dataset.cpp’</span>. 2023. Available: <a href="https://github.com/borglab/gtsam/tree/4.2/gtsam/slam">https://github.com/borglab/gtsam/tree/4.2/gtsam/slam</a></div>
-</div></div></section>
+<p><code>exam.spec_residual</code> prints <code>[0.26958756 -0.46297281 0.2]</code> for these poses, and <code>tests/test_exam.py</code> checks it against an independent library on random poses to <span class="math inline">\(10^{-12}\)</span>. Use the numbers to test your own residual before you build a solver on it.</p>
+</section>
 </section>
 <section id="sec-exam-grading" class="level2 page-columns page-full" data-number="36.7">
 <h2 data-number="36.7" class="anchored" data-anchor-id="sec-exam-grading"><span class="header-section-number">36.7</span> How grading works</h2>
 <p>The graders are <code>slamkit/exam.py</code>, and <code>exercise.py</code> runs them on a submission folder:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/36-exam/exercise.py <span class="at">--task</span> 2 <span class="at">--dir</span> submission/</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/36-exam/exercise.py <span class="at">--task</span> 2 <span class="at">--dir</span> submission/</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <pre><code>quantity                                 yours       reference  tolerance             ok
 cost F                                 40.5551         40.5551  +-1e-06 relative      yes
 max position diff (m)              4.85585e-11               0  &lt;= 2e-05 m            yes
@@ -1107,34 +1099,18 @@ Table&nbsp;36.3: Task 5’s rubric. A page that does not hold the claim makes th
 </div>
 <p>A graded sample, on a paper the course has read (ORB-SLAM3, chapter 35), so it gives nothing of DM-VIO away:</p>
 <div class="page-columns page-full"><blockquote class="blockquote">
-<p>Assumptions: the body-to-camera transform is known from calibration, and IMU biases are constant during initialisation <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[17]</a>, pdf p.&nbsp;7</span>. Data: all 11 EuRoC sequences, median of 10 runs, RMS ATE after SE(3) alignment (pdf p.&nbsp;11). Claimed number: 0.014 m on V2_02, stereo-inertial (pdf p.&nbsp;12). Failure condition: it fails in fast motion.</p>
+<p>Assumptions: the body-to-camera transform is known from calibration, and IMU biases are constant during initialisation <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[31]</a>, pdf p.&nbsp;7</span>. Data: all 11 EuRoC sequences, median of 10 runs, RMS ATE after SE(3) alignment (pdf p.&nbsp;11). Claimed number: 0.014 m on V2_02, stereo-inertial (pdf p.&nbsp;12). Failure condition: it fails in fast motion.</p>
 </blockquote><div class="no-row-height column-margin column-container"></div></div>
-<p>Assumptions 1, data 1, claimed number 1, failure condition 0: “fast motion” has no mechanism and no page, where the paper itself names low-texture scenes as the main failure and a new map after 5 s without visual tracking <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[17]</a>, pdf pp.&nbsp;15 and 8</span>. Three of four: not a pass.</p>
+<p>Assumptions 1, data 1, claimed number 1, failure condition 0: “fast motion” has no mechanism and no page, where the paper itself names low-texture scenes as the main failure and a new map after 5 s without visual tracking <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[31]</a>, pdf pp.&nbsp;15 and 8</span>. Three of four: not a pass.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-campos2021orbslam3" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[17] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
-</div></div></section>
-<section id="sec-exam-pilot" class="level2" data-number="36.8">
-<h2 data-number="36.8" class="anchored" data-anchor-id="sec-exam-pilot"><span class="header-section-number">36.8</span> The pilot</h2>
-<p>The exam’s author took it with the course’s own code, to show that each task can be solved and graded. Before the secret draw, the methods for tasks 1 and 4 were written and saved with the key; the draw then came from <code>os.urandom</code>, and the two scripts ran on its output unchanged.</p>
-<div class="callout callout-style-simple callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Tip</span>Predict before you run
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Chapter 20’s window scored 72.3 mm on V2_02 against ORB-SLAM3’s 17.9. On a flight it was never tuned on, with a bound of four times ORB-SLAM3, will it pass task 3, and by how much?</p>
-</div>
-</div>
-<div id="tbl-exam-pilot" class="quarto-float quarto-figure quarto-figure-center anchored">
+<div class="csl-left-margin">[31] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
+</div></div><p>The module of task 3 and the design of task 6 are graded the same way: each item 0 or 1, all needed.</p>
+<div id="tbl-exam-rubric-build" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-exam-pilot-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;36.4: The pilot, graded by the graders.
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-exam-rubric-build-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;36.4: The rubric for the parts a script cannot grade. Any architecture can pass; a list of methods without numbers cannot.
 </figcaption>
-<div aria-describedby="tbl-exam-pilot-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div aria-describedby="tbl-exam-rubric-build-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -1144,166 +1120,63 @@ Table&nbsp;36.4: The pilot, graded by the graders.
 <thead>
 <tr class="header">
 <th style="text-align: left;">Task</th>
-<th style="text-align: left;">Pilot</th>
-<th style="text-align: left;">Result</th>
+<th style="text-align: left;">Item</th>
+<th style="text-align: left;">Scores 1 when</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;">1</td>
-<td style="text-align: left;">a script written before the draw, kept with the key</td>
-<td style="text-align: left;">pass: epoch off by 0.7 ms, time by 0.4 s, size by 0.74 %</td>
+<td style="text-align: left;">3</td>
+<td style="text-align: left;">Own code</td>
+<td style="text-align: left;">the module imports nothing that does its job, and the submitted pipeline calls it</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">2</td>
-<td style="text-align: left;"><code>slamkit.opt.solve</code> (chapter 05’s LM) on a problem object with a hand-derived Jacobian</td>
-<td style="text-align: left;">pass: poses within 5e-11 m</td>
+<td style="text-align: left;">3</td>
+<td style="text-align: left;">Test</td>
+<td style="text-align: left;">the test compares it with an answer that does not come from the module or from <code>slamkit</code>, and fails when the grader flips one sign in the module</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">3</td>
-<td style="text-align: left;">chapter 20’s stereo-inertial window, whole flight</td>
-<td style="text-align: left;">pass: 66.8 mm against 72 mm (0.93 of the bound), 100 % covered</td>
+<td style="text-align: left;">Rerun</td>
+<td style="text-align: left;">the command in <code>task3.md</code> gives a trajectory that passes the script again</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">4</td>
-<td style="text-align: left;">a script written before the draw, kept with the key</td>
-<td style="text-align: left;">pass: 2 of 3; one drift fault named as another</td>
+<td style="text-align: left;">6</td>
+<td style="text-align: left;">Error budget</td>
+<td style="text-align: left;">the drift over 80 m and over 160 m follows from a stated rate with its source, is compared with both limits, and the design does something about each limit it exceeds</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">5</td>
-<td style="text-align: left;">read in full, answered, graded against the key by the same person</td>
-<td style="text-align: left;">4 of 4</td>
+<td style="text-align: left;">6</td>
+<td style="text-align: left;">Resources</td>
+<td style="text-align: left;">the time per frame and the power add up, part by part, and fit</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">6</td>
+<td style="text-align: left;">Failures</td>
+<td style="text-align: left;">three failure modes that belong to this corridor, each with a signal the running system has without ground truth</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">6</td>
+<td style="text-align: left;">Experiment</td>
+<td style="text-align: left;">a measurement, the result that would change the design, and the change</td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>Task 3 passed at 0.93 of the bound, so chapter 20’s window is close to the edge of what the exam accepts, which is where an exam for a course built on it should put it. Task 4 named two of three, and the miss was the confusion chapter 34 measured: a fault that adds drift also raises the offset feature, and the rule that fires first takes it. Task 5’s pilot is not blind (the grader wrote the key), and task 2’s and 3’s answers were computed before the tolerance file was written; the rules that set their tolerances had no free parameter left, but that is a statement about the author, not something a script verified.</p>
 </section>
-<section id="sec-exam-lab" class="level2" data-number="36.9">
-<h2 data-number="36.9" class="anchored" data-anchor-id="sec-exam-lab"><span class="header-section-number">36.9</span> Lab</h2>
-<p><code>validate.py</code> needs the key, because the pilot’s answers and the practice draws of task 1 live with it; without it the script stops and says so. It checks the key against the digests, the graders against independent answers, every tolerance against the rule, and grades the pilot. <code>--smoke</code> thins the trajectories of tasks 1 and 3 to every fifth pose and runs the rest in full; it takes under a minute, the full run about the same. No run raised a warning under <code>python -W error</code>. Checks: open failed checks: A1.</p>
-<div id="tbl-exam-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-exam-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;36.5: The checks of <code>validate.py</code>, in its order.
-</figcaption>
-<div aria-describedby="tbl-exam-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table class="caption-top table">
-<colgroup>
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">Check</th>
-<th style="text-align: left;">What is compared</th>
-<th style="text-align: left;">Independent answer</th>
-<th style="text-align: left;">Threshold (written before the run)</th>
-<th style="text-align: left;">Outcome</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">K1</td>
-<td style="text-align: left;">key on disk</td>
-<td style="text-align: left;">committed salted SHA-256</td>
-<td style="text-align: left;">equal</td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">G1</td>
-<td style="text-align: left;">task 1 scale and ATE</td>
-<td style="text-align: left;">evo</td>
-<td style="text-align: left;"><span class="math inline">\(10^{-6}\)</span>, same pairs</td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">G2</td>
-<td style="text-align: left;">task 2 minimum</td>
-<td style="text-align: left;">finite-difference gradient</td>
-<td style="text-align: left;">below <span class="math inline">\(10^{-4}\)</span>; GTSAM’s above <span class="math inline">\(10^{-2}\)</span></td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">G3</td>
-<td style="text-align: left;">task 3 ATE on ORB-SLAM3 runs</td>
-<td style="text-align: left;">evo</td>
-<td style="text-align: left;"><span class="math inline">\(10^{-6}\)</span> m, same pairs</td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">G4</td>
-<td style="text-align: left;">task 4 grader</td>
-<td style="text-align: left;">the injected labels and their reorderings</td>
-<td style="text-align: left;">3 of 3; reorderings fail</td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">A1</td>
-<td style="text-align: left;">task 1 tolerances</td>
-<td style="text-align: left;">20 practice draws</td>
-<td style="text-align: left;">3 spread <span class="math inline">\(\le\)</span> tol <span class="math inline">\(\le\)</span> wrong / 3</td>
-<td style="text-align: left;">fail</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">A2</td>
-<td style="text-align: left;">task 2 tolerances</td>
-<td style="text-align: left;">scipy, GTSAM, chapter 13’s log residual</td>
-<td style="text-align: left;">the same</td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">A3</td>
-<td style="text-align: left;">task 3 bound</td>
-<td style="text-align: left;">floor, ORB-SLAM3 runs, a 5 % scale error</td>
-<td style="text-align: left;">floor <span class="math inline">\(\le\)</span> bound / 3; runs pass; error fails</td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">A4</td>
-<td style="text-align: left;">task 4 pass mark</td>
-<td style="text-align: left;">binomial, 1 in 6</td>
-<td style="text-align: left;">at most 10 % by guessing</td>
-<td style="text-align: left;">pass</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">P1 to P5</td>
-<td style="text-align: left;">the pilot</td>
-<td style="text-align: left;">the graders, the rubric</td>
-<td style="text-align: left;">each passes</td>
-<td style="text-align: left;">pass</td>
-</tr>
-</tbody>
-</table>
-</div>
-</figure>
-</div>
-<p><code>exercise.py --reference</code> grades the pilot’s answers through the same graders and prints “all agree” when every one passes. It needs the key, so it cannot run in the published repository’s CI; there it prints that it needs the key.</p>
-</section>
-<section id="sec-exam-disagree" class="level2" data-number="36.10">
-<h2 data-number="36.10" class="anchored" data-anchor-id="sec-exam-disagree"><span class="header-section-number">36.10</span> When your numbers disagree</h2>
-<p>These are the disagreements met while building the exam. Each is a pattern you will meet on your own answers.</p>
-<p>Your solver and a library disagree by millimetres and both say they converged. Before deciding which is right, ask which function each one minimises and whether its stopping point is a stationary point of that function. The smallest test needs neither code’s Jacobian: a central difference of the cost, a few hundred coordinates, at each answer. GTSAM’s answer had a gradient of 0.2; the minimum’s was 2e-07. A second implementation agreeing with the first proves less than one derivative taken by brute force.</p>
-<p>A tolerance looks reasonable but a wrong answer passes it. Put the tolerance between two measured numbers, the spread of correct answers and the error of a typical wrong one, before trusting it. A1 failed because the window between them for the hidden time is narrower than the rounding step, and the rule stepped over it; the measurement, not the intuition, showed it.</p>
-<p>An answer leaks. The first version of the task 1 generator sat in the repository and named what it hid, and so did the grader’s field names. Read your public files as the person you are hiding something from. The fix was to move the generator to the key, give the answer neutral names, and discard the first draw unseen.</p>
-<p>A score depends on an unstated choice. Task 1’s scale moved by 1.7e-08 when the pairing window moved from 5 to 20 ms; your own scorer should state its pairing window and epoch, and you should check that your number does not move more than the tolerance when you change them.</p>
-</section>
-<section id="sec-exam-cannot" class="level2" data-number="36.11">
-<h2 data-number="36.11" class="anchored" data-anchor-id="sec-exam-cannot"><span class="header-section-number">36.11</span> What the exam cannot show</h2>
+<section id="sec-exam-cannot" class="level2" data-number="36.8">
+<h2 data-number="36.8" class="anchored" data-anchor-id="sec-exam-cannot"><span class="header-section-number">36.8</span> What the exam cannot show</h2>
 <p>With a handful of pilot readers, only very large effects on learning are detectable. The exam shows that the tasks are solvable and gradable; it does not show that the course makes better engineers than slambook or the SLAM Handbook, and nothing here compares them. Pilot readers are for finding where people get stuck, and the hours they write into their answers are the most useful data the exam will produce.</p>
-<p>The pilot so far is one person, the author, who also wrote the key: it shows that the course’s code can pass, not that a reader can. One flight, one graph, one paper, and three faulted runs make a small sample of each skill; a reader who passes has shown each skill once. And the data stop being unseen once the first readers have them: the next exam needs another flight, another graph and another paper, drawn the same way and committed before anyone starts.</p>
+<p>The pilot so far is one person, the author, who also wrote the key: it shows that the course’s code can pass, not that a reader can. The pilot covers tasks 1 to 5; nobody has taken task 6 or built task 3’s module under exam rules. One flight, one graph, one paper, and four faulted runs make a small sample of each skill; a reader who passes has shown each skill once. And the data stop being unseen once the first readers have them: the next exam needs another flight, another graph and another paper, drawn the same way and committed before anyone starts.</p>
 </section>
-<section id="sec-exam-stops" class="level2 page-columns page-full" data-number="36.12">
-<h2 data-number="36.12" class="anchored" data-anchor-id="sec-exam-stops"><span class="header-section-number">36.12</span> Where this stops</h2>
-<p>The assumption that breaks first is that one score per task measures a skill. A reader who passes task 3 at 0.93 of the bound and one at 0.2 both pass, and the exam cannot say which of them will be right on the next robot. The closest source read for this chapter, chapter 35’s reading of ORB-SLAM3 and the DM-VIO paper it is graded against, both report a median of several runs per sequence <span class="citation" data-cites="vonstumberg2022dmvio"><a href="../../references.html#ref-vonstumberg2022dmvio" role="doc-biblioref">[113]</a>, pdf p.&nbsp;7</span>; this exam grades one run, because a reader’s time is the scarce resource, and says so.</p>
+<section id="sec-exam-stops" class="level2 page-columns page-full" data-number="36.9">
+<h2 data-number="36.9" class="anchored" data-anchor-id="sec-exam-stops"><span class="header-section-number">36.9</span> Where this stops</h2>
+<p>The assumption that breaks first is that one score per task measures a skill. A reader who passes task 3 just under the bound and one at a fifth of it both pass, and the exam cannot say which of them will be right on the next robot. The closest source read for this chapter, chapter 35’s reading of ORB-SLAM3 and the DM-VIO paper it is graded against, both report a median of several runs per sequence <span class="citation" data-cites="vonstumberg2022dmvio"><a href="../../references.html#ref-vonstumberg2022dmvio" role="doc-biblioref">[181]</a>, pdf p.&nbsp;7</span>; this exam grades one run, because a reader’s time is the scarce resource, and says so.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-vonstumberg2022dmvio" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[113] </div><div class="csl-right-inline">L. von Stumberg and D. Cremers, <span>‘<span>DM-VIO</span>: Delayed marginalization visual-inertial odometry’</span>, <em>IEEE Robotics and Automation Letters</em>, vol. 7, no. 2, 2022, doi: <a href="https://doi.org/10.1109/LRA.2021.3140129">10.1109/LRA.2021.3140129</a>.</div>
-</div></div><p>Passing means you can do, alone and on data you did not choose, the five things the course set out to teach: score honestly, solve to a specification, run an estimator and bound its error, diagnose from outputs, and read a paper for what it does not say. It does not mean your methods are the best ones, that they would survive a different sensor, or that you would catch a fault the atlas never listed.</p>
+<div class="csl-left-margin">[181] </div><div class="csl-right-inline">L. von Stumberg and D. Cremers, <span>‘<span>DM-VIO</span>: Delayed marginalization visual-inertial odometry’</span>, <em>IEEE Robotics and Automation Letters</em>, vol. 7, no. 2, 2022, doi: <a href="https://doi.org/10.1109/LRA.2021.3140129">10.1109/LRA.2021.3140129</a>.</div>
+</div></div><p>Passing means you have done six things once, alone and on data you did not choose: scored honestly, solved to a specification, run an estimator with a module of your own in it, diagnosed faults from outputs, read a paper for what it does not say, and defended a design with numbers. It says nothing about calibration, dense mapping, loop closing among false loops or planning on a map, which no task touches, and nothing about whether your covariances can be trusted, which task 3 does not ask. It does not mean your methods are the best ones, that they would survive a different sensor, or that you would catch a fault the atlas never listed.</p>
 
 
 
@@ -1936,8 +1809,8 @@ Table&nbsp;36.5: The checks of <code>validate.py</code>, in its order.
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../references.html" class="pagination-link" aria-label="References">
-        <span class="nav-page-text">References</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../../chapters/36-exam/examiner.html" class="pagination-link" aria-label="The exam from the examiner's side">
+        <span class="nav-page-text">The exam from the examiner’s side</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

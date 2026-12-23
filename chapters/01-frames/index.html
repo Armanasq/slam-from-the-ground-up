@@ -106,9 +106,9 @@ div.csl-indent {
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -681,6 +681,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Exam</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-exam/examiner.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The exam from the examiner’s side</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item">
@@ -734,17 +740,17 @@ window.Quarto = {
 </header>
 
 
-<div class="callout callout-style-simple callout-warning callout-titled">
+<div class="callout callout-style-simple callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Open check in this chapter
+<span class="screen-reader-only">Note</span>Checks in this chapter
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status of this chapter’s lab: open failed checks: K4. The failed check is described in <a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>; it was caused by how the check chose its data, not by the frames it tests, and it stays open until the course owner decides on it.</p>
+<p>Status of this chapter’s lab: no open failed checks; retired by the owner and replaced: K4 by K4r. The gravity check K4 chose its still window badly; the course owner retired it on 20 December 2026, and its replacement K4r, run on two sequences the chapter had not read, passes (<a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>).</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -763,7 +769,7 @@ window.Quarto = {
 <li>convert between rotation matrices, rotation vectors, Euler angles and quaternions, and know where each breaks</li>
 <li>read the pose and calibration files of KITTI and EuRoC into named transforms</li>
 <li>tell a transposed rotation, an inverted transform, a step composed on the wrong side and a misread quaternion apart by the symptom each leaves in real data</li>
-<li>prove a frame convention with a second, independent measurement</li>
+<li>test a frame convention against a second sensor, and say what that test cannot see</li>
 </ul>
 </div>
 </div>
@@ -780,13 +786,13 @@ T_{AB} = \begin{bmatrix} R_{AB} &amp; t_{AB} \\ 0 &amp; 1 \end{bmatrix}.
 T_{AC} = T_{AB}\, T_{BC}, \qquad T_{BA} = T_{AB}^{-1} = \begin{bmatrix} R_{AB}^\top &amp; -R_{AB}^\top t_{AB} \\ 0 &amp; 1 \end{bmatrix}.
 \tag{1.2}\]</span></span></p>
 <p>In a product the inner subscripts must match and cancel. <code>T_WB @ T_BC</code> is a camera pose in the world; <code>T_WB @ T_CB</code> is a bug you can see without running anything. The pose of a robot is <span class="math inline">\(T_{WB}\)</span>: body to world. A relative motion between two times is <span class="math inline">\(T_{B_i B_j} = T_{WB_i}^{-1} T_{WB_j}\)</span>, expressed in the earlier body frame; the <a href="../../chapters/00-slam-problem/index.html">introduction</a> built its odometry from exactly these.</p>
-<p><code>slamkit.pose.inv_T</code> implements the closed form in <a href="#eq-compose" class="quarto-xref">Equation&nbsp;<span>1.2</span></a> rather than a general matrix inverse, for one matrix or a stack of them:</p>
+<p><code>slamkit.pose.inv_T</code> implements the closed form in <a href="#eq-compose" class="quarto-xref">Equation&nbsp;<span>1.2</span></a> rather than a general matrix inverse, for one matrix or a stack of them. The body lives in <code>slamkit.core.lie</code>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/pose.py</strong></pre>
+<pre><strong>slamkit/core/lie.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/pose.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> inv_T(T):</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Inverse of a rigid transform without a general matrix inverse: (R, t) -&gt; (R^T, -R^T t). Works on (..., 4, 4)."""</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/core/lie.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> inv_se3(T):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(R, t) -&gt; (R^T, -R^T t), without a general matrix inverse [@sola2018micro, p. 16, eq. 170]. Works on (..., 4, 4)."""</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    R, t <span class="op">=</span> T[..., :<span class="dv">3</span>, :<span class="dv">3</span>], T[..., :<span class="dv">3</span>, <span class="dv">3</span>]</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    Ti <span class="op">=</span> np.zeros_like(T)</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    Ti[..., :<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> np.swapaxes(R, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span>
@@ -798,27 +804,31 @@ T_{AC} = T_{AB}\, T_{BC}, \qquad T_{BA} = T_{AB}^{-1} = \begin{bmatrix} R_{AB}^\
 </section>
 <section id="four-ways-to-write-a-rotation" class="level2 page-columns page-full" data-number="1.2">
 <h2 data-number="1.2" class="anchored" data-anchor-id="four-ways-to-write-a-rotation"><span class="header-section-number">1.2</span> Four ways to write a rotation</h2>
-<section id="rotation-matrices" class="level3">
+<section id="rotation-matrices" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="rotation-matrices">Rotation matrices</h3>
-<p>Rotation matrices are the reference: nine numbers, orthonormal, determinant one. They compose by multiplication and never have a singular case, but nine numbers for three degrees of freedom means stored matrices drift away from orthonormality. KITTI stores its poses with seven significant digits, so <code>slamkit.datasets.kitti_poses</code> projects each rotation back to the nearest rotation matrix with an SVD.</p>
-</section>
+<p>Rotation matrices are the reference: nine numbers, orthonormal, determinant one. They compose by multiplication and never have a singular case, but nine numbers for three degrees of freedom means stored matrices drift away from orthonormality. KITTI stores its poses with seven significant digits, so <code>slamkit.datasets.kitti_poses</code> projects each rotation back to the nearest rotation matrix, in the Frobenius norm, with an SVD <span class="citation" data-cites="hartley2013rotation"><a href="../../references.html#ref-hartley2013rotation" role="doc-biblioref">[91]</a>, pdf p.&nbsp;20</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-hartley2013rotation" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[91] </div><div class="csl-right-inline">R. Hartley, J. Trumpf, Y. Dai, and H. Li, <span>‘Rotation averaging’</span>, <em>International Journal of Computer Vision</em>, vol. 103, no. 3, pp. 267–305, 2013, doi: <a href="https://doi.org/10.1007/s11263-012-0601-0">10.1007/s11263-012-0601-0</a>.</div>
+</div></div></section>
 <section id="rotation-vectors" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="rotation-vectors">Rotation vectors</h3>
 <p>Rotation vectors write a rotation as an axis <span class="math inline">\(a\)</span> times an angle <span class="math inline">\(\theta\)</span>. Rodrigues’ formula turns one into a matrix:</p>
 <p><span id="eq-rodrigues"><span class="math display">\[
 R = I + \frac{\sin\theta}{\theta}\,[\omega]_\times + \frac{1-\cos\theta}{\theta^2}\,[\omega]_\times^2, \qquad \omega = \theta a,
 \tag{1.3}\]</span></span></p>
-<p>where <span class="math inline">\([\omega]_\times\)</span> is the skew-symmetric matrix of <span class="math inline">\(\omega\)</span> <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[49]</a>, pdf p.&nbsp;60</span>. Two cases need care in code. Near <span class="math inline">\(\theta = 0\)</span> the coefficients are <span class="math inline">\(0/0\)</span>, and <code>slamkit</code> switches to the series <span class="math inline">\(I + [\omega]_\times + \tfrac12[\omega]_\times^2\)</span>. Near <span class="math inline">\(\theta = \pi\)</span> the inverse map loses the axis, because the antisymmetric part of <span class="math inline">\(R\)</span> that carries it goes to zero. <code>R_to_rotvec</code> hands the inverse to <code>slamkit.lie.log_so3</code>, which takes the angle from atan2 of the antisymmetric and symmetric parts and, beyond 90°, reads the axis from the symmetric part. An earlier version of <code>R_to_rotvec</code> computed the angle with arccos of the trace and was up to 1e-04 rad wrong just below <span class="math inline">\(\pi\)</span>; <a href="../03-lie-groups/index.html#sec-log-pi" class="quarto-xref"><span>Section 3.6.1</span></a> measured it, and <code>tests/test_pose.py</code> now checks the inverse at <span class="math inline">\(\pi - 10^{-9}\)</span> and at <span class="math inline">\(\pi\)</span>. None of this chapter’s checks calls <code>R_to_rotvec</code>: the gravity check (<a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>) uses <code>quat_to_R</code> only.</p>
-<div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[49] </div><div class="csl-right-inline">X. Gao and T. Zhang, <em>Introduction to visual <span>SLAM</span>: From theory to practice</em>. Springer Nature Singapore, 2021.</div>
-</div></div></section>
-<section id="euler-angles" class="level3">
+<p>where <span class="math inline">\([\omega]_\times\)</span> is the skew-symmetric matrix of <span class="math inline">\(\omega\)</span> (<span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[75]</a>, pdf p.&nbsp;60</span> writes the same formula with the unit axis and <span class="math inline">\(\cos\theta\, I\)</span> in place of <span class="math inline">\(I\)</span>). Two cases need care in code. Near <span class="math inline">\(\theta = 0\)</span> the coefficients are <span class="math inline">\(0/0\)</span>, and <code>slamkit</code> switches to the series <span class="math inline">\(I + [\omega]_\times + \tfrac12[\omega]_\times^2\)</span>. Near <span class="math inline">\(\theta = \pi\)</span> the inverse map loses the axis, because the antisymmetric part of <span class="math inline">\(R\)</span> that carries it goes to zero. <code>R_to_rotvec</code> hands the inverse to <code>slamkit.lie.log_so3</code>, which takes the angle from atan2 of the antisymmetric and symmetric parts and, beyond 90°, reads the axis from the symmetric part. An earlier version of <code>R_to_rotvec</code> computed the angle with arccos of the trace and was up to 1e-04 rad wrong just below <span class="math inline">\(\pi\)</span>; <a href="../03-lie-groups/index.html#sec-log-pi" class="quarto-xref"><span>Section 3.6.1</span></a> measured it, and <code>tests/test_pose.py</code> now checks the inverse at <span class="math inline">\(\pi - 10^{-9}\)</span> and at <span class="math inline">\(\pi\)</span>. None of this chapter’s checks calls <code>R_to_rotvec</code>: the gravity check (<a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>) uses <code>quat_to_R</code> only.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="euler-angles" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="euler-angles">Euler angles</h3>
-<p>Euler angles describe a rotation as three turns about fixed axes. This course uses the yaw-pitch-roll order <span class="math inline">\(R = R_z(\psi)R_y(\theta)R_x(\phi)\)</span>. They are easy to read and bad to compute with: at pitch <span class="math inline">\(\pm 90^\circ\)</span> yaw and roll turn about the same axis and only their sum or difference is defined. <code>R_to_euler_zyx</code> returns roll <span class="math inline">\(= 0\)</span> there, and the test suite checks that the returned angles still rebuild the same matrix.</p>
-</section>
+<p>Euler angles describe a rotation as three turns about fixed axes. This course uses the yaw-pitch-roll order <span class="math inline">\(R = R_z(\psi)R_y(\theta)R_x(\phi)\)</span>. They are easy to read and bad to compute with: at pitch <span class="math inline">\(\pm 90^\circ\)</span> yaw and roll turn about the same axis and only their sum or difference is defined <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[75]</a>, pdf p.&nbsp;62</span>. Changing the order of the turns moves the problem and does not remove it: no representation with exactly three parameters is free of singularities <span class="citation" data-cites="barfoot2026state"><a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">[13]</a>, pdf p.&nbsp;262</span>, which is why <a href="../03-lie-groups/index.html" class="quarto-xref"><span>Chapter 3</span></a> updates a rotation with three numbers but never stores it that way. <code>R_to_euler_zyx</code> returns roll <span class="math inline">\(= 0\)</span> there, and the test suite checks that the returned angles still rebuild the same matrix.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[75] </div><div class="csl-right-inline">X. Gao and T. Zhang, <em>Introduction to visual <span>SLAM</span>: From theory to practice</em>. Springer Nature Singapore, 2021.</div>
+</div><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[13] </div><div class="csl-right-inline">T. D. Barfoot, <em>State estimation for robotics</em>, 2nd edn. Cambridge University Press, 2026.</div>
+</div></div></section>
 <section id="quaternions" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="quaternions">Quaternions</h3>
-<p>Quaternions use four numbers with unit norm. They compose cheaply and interpolate well, and they carry more hidden conventions than the other three. Solà lists four independent binary choices behind any quaternion formula: the order of the components, the algebra (<span class="math inline">\(ij = k\)</span> or <span class="math inline">\(ij = -k\)</span>, which fixes the handedness), whether the quaternion acts passively on frames or actively on vectors, and whether it maps local to global or the reverse <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[109]</a>, pdf pp.&nbsp;33 to 34</span>. The two common sets are:</p>
+<p>Quaternions use four numbers with unit norm. They compose cheaply and interpolate well, and they carry more hidden conventions than the other three. Solà lists four independent binary choices behind any quaternion formula: the order of the components, the algebra (<span class="math inline">\(ij = k\)</span> or <span class="math inline">\(ij = -k\)</span>, which fixes the handedness), whether the quaternion acts passively on frames or actively on vectors, and whether it maps local to global or the reverse <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[176]</a>, pdf pp.&nbsp;33 to 34</span>. The two common sets are:</p>
 <div class="no-row-height column-margin column-container"></div><table class="caption-top table">
 <thead>
 <tr class="header">
@@ -845,14 +855,15 @@ R = I + \frac{\sin\theta}{\theta}\,[\omega]_\times + \frac{1-\cos\theta}{\theta^
 </tr>
 </tbody>
 </table>
-<p>Solà adds that many works do not describe their quaternion well enough to tell <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[109]</a>, pdf p.&nbsp;34</span>. This course uses Hamilton, scalar first, because EuRoC does; a column header such as <code>q_RS_w, q_RS_x, q_RS_y, q_RS_z</code> is the evidence for the order, but not for the other three choices. <a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a> tests them with a second sensor.</p>
-<div class="no-row-height column-margin column-container"></div></section>
+<p>Both act on frames, not on vectors <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[176]</a>, pdf p.&nbsp;34</span>. The two sets are closer than the table looks: the JPL global-to-local quaternion of an attitude has the same four numbers as the Hamilton local-to-global one, stored in another order. Expanding both formulas gives <span class="math inline">\(R = I + 2q_w[q_v]_\times + 2[q_v]_\times^2\)</span> for local to global in either case. What differs is the order in which two quaternions multiply, so a mix-up can pass every test on single poses and fail at the first composition.</p>
+<div class="no-row-height column-margin column-container"></div><p>Solà adds that many works do not describe their quaternion well enough to tell <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[176]</a>, pdf p.&nbsp;34</span>. This course uses Hamilton, scalar first, because EuRoC does; a column header such as <code>q_RS_w, q_RS_x, q_RS_y, q_RS_z</code> is the evidence for the order, but not for the rest. <a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a> tests the rotation matrix that comes out.</p>
+</section>
 </section>
 <section id="reading-kitti" class="level2 page-columns page-full" data-number="1.3">
 <h2 data-number="1.3" class="anchored" data-anchor-id="reading-kitti"><span class="header-section-number">1.3</span> Reading KITTI</h2>
-<p>The KITTI devkit defines the files precisely <span class="citation" data-cites="kittidevkit"><a href="../../references.html#ref-kittidevkit" role="doc-biblioref">[51]</a></span>:</p>
+<p>The KITTI devkit defines the files precisely <span class="citation" data-cites="kittidevkit"><a href="../../references.html#ref-kittidevkit" role="doc-biblioref">[78]</a>,<code>readme.txt</code></span>, and the dataset paper gives the axes: camera <span class="math inline">\(x\)</span> right, <span class="math inline">\(y\)</span> down, <span class="math inline">\(z\)</span> forward; Velodyne <span class="math inline">\(x\)</span> forward, <span class="math inline">\(y\)</span> left, <span class="math inline">\(z\)</span> up <span class="citation" data-cites="geiger2013vision"><a href="../../references.html#ref-geiger2013vision" role="doc-biblioref">[76]</a>, pdf p.&nbsp;3</span>:</p>
 <div class="no-row-height column-margin column-container"><div id="ref-kittidevkit" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[51] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘<span>KITTI</span> visual odometry / <span>SLAM</span> benchmark development kit’</span>. readme.txt and cpp/evaluate_odometry.cpp in devkit_odometry.zip, cvlibs.net.</div>
+<div class="csl-left-margin">[78] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘<span>KITTI</span> visual odometry / <span>SLAM</span> benchmark development kit’</span>. readme.txt and cpp/evaluate_odometry.cpp in devkit_odometry.zip, cvlibs.net. Available: <a href="https://www.cvlibs.net/datasets/kitti/eval_odometry.php">https://www.cvlibs.net/datasets/kitti/eval_odometry.php</a></div>
 </div></div><ul>
 <li><code>poses/00.txt</code> row <span class="math inline">\(i\)</span> is a 3×4 matrix that “takes a point in the i’th coordinate system and projects it into the first (=0th) coordinate system”. In this course’s notation it is <span class="math inline">\(T_{C_0 C_i}\)</span>, the left camera at frame <span class="math inline">\(i\)</span> in the left camera at frame 0, with <span class="math inline">\(z\)</span> pointing forward</li>
 <li><code>calib.txt</code> gives <code>P0</code> to <code>P3</code>, the 3×4 projection matrices after rectification, and <code>Tr</code>, which “transforms a point from velodyne coordinates into the left rectified camera coordinate system”: <span class="math inline">\(T_{C_0 V}\)</span></li>
@@ -882,11 +893,11 @@ R = I + \frac{\sin\theta}{\theta}\,[\omega]_\times + \frac{1-\cos\theta}{\theta^
 </section>
 <section id="the-stereo-baseline" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="the-stereo-baseline">The stereo baseline</h3>
-<p>For rectified cameras, <code>P1</code> differs from <code>P0</code> only in its last column, which holds <span class="math inline">\(-f_x b\)</span>, where <span class="math inline">\(b\)</span> is the baseline. From the file, <span class="math inline">\(f_x =\)</span> 718.9 px and <span class="math inline">\(b =\)</span> 0.5372 m. Geiger et al.&nbsp;describe a baseline of “roughly 54 cm” <span class="citation" data-cites="geiger2012kitti"><a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">[50]</a>, pdf p.&nbsp;2</span>, and the images are 1241 × 376 pixels against the 1240 × 376 they report after rectification <span class="citation" data-cites="geiger2012kitti"><a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">[50]</a>, pdf p.&nbsp;1</span>.</p>
+<p>For rectified cameras, <code>P1</code> differs from <code>P0</code> only in its last column, which holds <span class="math inline">\(-f_x b\)</span>, where <span class="math inline">\(b\)</span> is the baseline. From the file, <span class="math inline">\(f_x =\)</span> 718.9 px and <span class="math inline">\(b =\)</span> 0.5372 m. Geiger et al.&nbsp;describe a baseline of “roughly 54 cm” <span class="citation" data-cites="geiger2012kitti"><a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">[77]</a>, pdf p.&nbsp;2</span>, and the images are 1241 × 376 pixels against the 1240 × 376 they report after rectification <span class="citation" data-cites="geiger2012kitti"><a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">[77]</a>, pdf p.&nbsp;1</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[50] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
+<div class="csl-left-margin">[77] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
 </div></div></section>
-<section id="sec-frames-chain" class="level3">
+<section id="sec-frames-chain" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-frames-chain">A point from the camera to the world, by hand</h3>
 <p>Take a point 10 m straight ahead of camera 0 at frame 170, <span class="math inline">\(p_C = (0, 0, 10)\)</span>, and carry it to the world through the car’s LiDAR, which here plays the part of the body frame. KITTI’s world is camera 0 at frame 0. The chain is</p>
 <p><span class="math display">\[
@@ -898,8 +909,10 @@ T_{CV} \approx \begin{bmatrix} 0 &amp; -1 &amp; 0 &amp; -0.012 \\ 0 &amp; 0 &amp
 \]</span></p>
 <p>Read its columns, as <a href="#eq-transform" class="quarto-xref">Equation&nbsp;<span>1.1</span></a> says: the Velodyne’s <span class="math inline">\(x\)</span> axis (forward) is the camera’s <span class="math inline">\(z\)</span>, its <span class="math inline">\(y\)</span> axis (left) is the camera’s <span class="math inline">\(-x\)</span>, and its <span class="math inline">\(z\)</span> axis (up) is the camera’s <span class="math inline">\(-y\)</span>. <a href="#eq-compose" class="quarto-xref">Equation&nbsp;<span>1.2</span></a> gives the inverse. <span class="math inline">\(R_{VC} =
 R_{CV}^\top\)</span> has rows <span class="math inline">\((0, 0, 1)\)</span>, <span class="math inline">\((-1, 0, 0)\)</span>, <span class="math inline">\((0, -1, 0)\)</span>, so <span class="math inline">\(R_{CV}^\top t_{CV} = (t_z, -t_x, -t_y) = (-0.292,
-0.012, 0.054)\)</span> and the camera’s origin in the Velodyne frame is <span class="math inline">\(t_{VC} = (0.292, -0.012, -0.054)\)</span>: 29 cm ahead of the LiDAR, 1 cm to its right, 5 cm below it. The point is then</p>
-<p><span class="math display">\[
+0.012, 0.054)\)</span> and the camera’s origin in the Velodyne frame is <span class="math inline">\(t_{VC} = (0.292, -0.012, -0.054)\)</span>: 29 cm ahead of the LiDAR, 1 cm to its right, 5 cm below it. The drawing of the car in the dataset paper puts the camera 27 cm ahead of the LiDAR and 8 cm below it (1.65 m against 1.73 m above the road) <span class="citation" data-cites="geiger2013vision"><a href="../../references.html#ref-geiger2013vision" role="doc-biblioref">[76]</a>, pdf p.&nbsp;2</span>, so the direction of the transform is right and its size agrees to about 3 cm. The point is then</p>
+<div class="no-row-height column-margin column-container"><div id="ref-geiger2013vision" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[76] </div><div class="csl-right-inline">A. Geiger, P. Lenz, C. Stiller, and R. Urtasun, <span>‘Vision meets robotics: The <span>KITTI</span> dataset’</span>, <em>The International Journal of Robotics Research</em>, vol. 32, no. 11, pp. 1231–1237, 2013, doi: <a href="https://doi.org/10.1177/0278364913491297">10.1177/0278364913491297</a>.</div>
+</div></div><p><span class="math display">\[
 p_V = R_{VC}\,p_C + t_{VC} = (10, 0, 0) + (0.292, -0.012, -0.054) = (10.292, -0.012, -0.054).
 \]</span></p>
 <p>Row 170 of the pose file, rounded, is</p>
@@ -960,9 +973,9 @@ Figure&nbsp;1.1: The first Velodyne scan of KITTI 00 projected into the left cam
 </section>
 <section id="reading-euroc" class="level2 page-columns page-full" data-number="1.4">
 <h2 data-number="1.4" class="anchored" data-anchor-id="reading-euroc"><span class="header-section-number">1.4</span> Reading EuRoC</h2>
-<p>EuRoC writes each sensor to its own folder with a <code>data.csv</code> and a <code>sensor.yaml</code> <span class="citation" data-cites="burri2016euroc"><a href="../../references.html#ref-burri2016euroc" role="doc-biblioref">[14]</a></span>. In <code>state_groundtruth_estimate0</code> each row holds a timestamp in nanoseconds, the position <span class="math inline">\(p_{RS}\)</span> and quaternion <span class="math inline">\(q_{RS}\)</span> of the body in the Vicon world frame <span class="math inline">\(R\)</span>, then velocity, gyroscope bias and accelerometer bias. The IMU defines the body frame: its <code>T_BS</code> is the identity. The Vicon system tracks a marker body <span class="math inline">\(S\)</span> whose pose relative to the IMU is given in <code>vicon0/sensor.yaml</code> as <span class="math inline">\(T_{BS}\)</span>, “the transformation of the vicon body origin to the body frame”. <a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a> uses that transform and finds that it is not the only thing separating the two records.</p>
+<p>EuRoC writes each sensor to its own folder with a <code>data.csv</code> and a <code>sensor.yaml</code> <span class="citation" data-cites="burri2016euroc"><a href="../../references.html#ref-burri2016euroc" role="doc-biblioref">[27]</a></span>. In <code>state_groundtruth_estimate0</code> each row holds a timestamp in nanoseconds, the position <span class="math inline">\(p_{RS}\)</span> and quaternion <span class="math inline">\(q_{RS}\)</span> of the body in the Vicon world frame <span class="math inline">\(R\)</span>, then velocity, gyroscope bias and accelerometer bias. The IMU defines the body frame: its <code>T_BS</code> is the identity. The folder’s <code>sensor.yaml</code> says where the rows come from: a “nonlinear least-squares batch solution over the Vicon pose and IMU measurements”. The Vicon system tracks a marker body <span class="math inline">\(S\)</span> whose pose relative to the IMU is given in <code>vicon0/sensor.yaml</code> as <span class="math inline">\(T_{BS}\)</span>, “the transformation of the vicon body origin to the body frame”. <a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a> uses that transform and finds that it is not the only thing separating the two records.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-burri2016euroc" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[14] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
+<div class="csl-left-margin">[27] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
 </div></div><p>The reader turns each row into <span class="math inline">\(T_{RB}\)</span>, reading the quaternion scalar first:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -1029,13 +1042,13 @@ conjugate            up in the body frame [-0.9644 -0.0069 -0.2645]
 read as x, y, z, w   up in the body frame [-0.9642  0.0198 -0.2645]</code></pre>
 <p>The documented reading reproduces the hand result. The bias-corrected accelerometer, averaged over the first still samples, reads (9.50, -0.01, -2.80) m/s², which points the same way to within a degree or two. Both wrong readings put the body’s <span class="math inline">\(x\)</span> axis pointing down, so they predict a negative reading on <span class="math inline">\(x\)</span> where the accelerometer reads a positive one. That is the test the next section makes over many samples.</p>
 </section>
-<section id="sec-gravity-check" class="level3">
+<section id="sec-gravity-check" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-gravity-check">Testing the quaternion convention with gravity</h3>
-<p>An accelerometer at rest measures the reaction to gravity: a specific force of <span class="math inline">\(+g\)</span> along the world’s up axis, written in the sensor frame. If the ground-truth quaternion is read correctly,</p>
-<p><span id="eq-gravity"><span class="math display">\[
+<p>An accelerometer at rest measures the reaction to gravity: a specific force of <span class="math inline">\(+g\)</span> along the world’s up axis, written in the sensor frame. (It measures <span class="math inline">\(R^\top(a - g_W)\)</span> with the gravity vector <span class="math inline">\(g_W\)</span> pointing down <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[176]</a>, pdf p.&nbsp;55</span>.) If the ground-truth quaternion is read correctly,</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-gravity"><span class="math display">\[
 f_B \approx R_{RB}^\top \begin{bmatrix} 0 \\ 0 \\ g \end{bmatrix}, \qquad g \approx 9.81~\text{m/s}^2,
 \tag{1.4}\]</span></span></p>
-<p>after subtracting the accelerometer bias. The IMU never sees the Vicon system, so agreement here is evidence from a second sensor, not from the same data read twice. The lab also reads the quaternion in two wrong ways, as its conjugate and as <span class="math inline">\((x, y, z, w)\)</span>, to make sure the test can tell conventions apart.</p>
+<p>after subtracting the accelerometer bias. This tests how the file is read, not how accurate it is. The ground truth is a batch solution over Vicon and IMU data, and the bias comes from the same solution, so the accelerometer has already helped to set the orientation it is compared with; a small angle here is no measure of the Vicon system’s error. A misread quaternion still misses by more than 140°, which no shared data can hide. The test is also blind to heading, because a rotation about the world’s vertical leaves <span class="math inline">\(R_{RB}^\top e_z\)</span> unchanged. The lab also reads the quaternion in two wrong ways, as its conjugate and as <span class="math inline">\((x, y, z, w)\)</span>, to make sure the test can tell conventions apart.</p>
 <p>The check written before the first run was: over the first second in which the vehicle is still (ground-truth speed below 0.02 m/s and gyroscope norm below 0.05 rad/s), the measured direction must be within 1.0° of <a href="#eq-gravity" class="quarto-xref">Equation&nbsp;<span>1.4</span></a> and its norm within 0.1 m/s² of 9.81. It failed: 1.59° and 9.904 m/s², from only 3 samples.</p>
 <p>The cause was found by a further test, not by argument. The vehicle is not moving at the start, but it vibrates: the gyroscope norm in the first second ranges from 0.04 to 0.19 rad/s, so the 0.05 rad/s threshold kept only the few samples that happened to dip below it, and single samples are too noisy for a 1° bound. Comparing the predicted specific force <span class="math inline">\(R_{RB}^\top(a_R + g\,e_z)\)</span>, with the acceleration <span class="math inline">\(a_R\)</span> taken from the ground-truth velocity, against the accelerometer in 0.5 s blocks over the whole flight gives a median angle of 0.54° (95th percentile 1.08°, 224 blocks), and shifting the timestamps by ±20 ms changes the median by little (0.54 to 0.56°). The wrong conventions miss by 148° and 148° (<a href="#fig-gravity" class="quarto-xref">Figure&nbsp;<span>1.2</span></a>).</p>
 <div id="fig-gravity" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1048,7 +1061,7 @@ Figure&nbsp;1.2: Angle between measured and predicted gravity in the first still
 </figcaption>
 </figure>
 </div>
-<p>So the convention is right and the check was badly specified. The check has not been rewritten to pass; a check changed after it fails is no longer a test. A “still” window on a vehicle with spinning rotors needs more than a threshold on single samples.</p>
+<p>So the convention is right and the check was badly specified. K4 was not rewritten to pass; a check changed after it fails is no longer a test. The course owner retired it on 20 December 2026, and its replacement K4r was written down before it ran, on EuRoC V2_02 and V2_03, which the chapter had not read. K4r keeps only the ground-truth speed gate, takes the first 2 s of still rows (at least 200 samples, so the vibration averages down), and takes its bound from the sequence’s own floor: the 95th percentile of the 0.5 s block angles above. On V2_02 the still window holds 397 samples and misses by 0.79° against a floor of 1.26°, with <span class="math inline">\(|f_B|\)</span> = 9.826 m/s²; on V2_03, 400 samples, 0.64° against 1.28° and 9.820 m/s². The conjugate misses by 144° and 148°, so the test can still fail. A “still” window on a vehicle with spinning rotors needs many samples and a bound measured on the same flight, not a threshold on single samples.</p>
 </section>
 </section>
 <section id="sec-frames-disagree" class="level2" data-number="1.5">
@@ -1056,7 +1069,7 @@ Figure&nbsp;1.2: Angle between measured and predicted gravity in the first still
 <p>Frame mistakes have few causes and recognisable symptoms, so the method is to name the symptom, run the smallest test that separates the candidate causes, and only then change code. The five symptoms below are the ones this chapter’s lab met or produced on purpose.</p>
 <section id="close-but-outside-the-bound-from-very-few-samples" class="level3">
 <h3 class="anchored" data-anchor-id="close-but-outside-the-bound-from-very-few-samples">Close, but outside the bound, from very few samples</h3>
-<p>This is K4 above. Before suspecting the frames, count the samples the check used and plot the selection variable (here the gyroscope norm) over the window. Three samples from a vibrating vehicle cannot hold a 1° bound; a comparison over the whole flight, with the motion predicted, separates a convention error (tens of degrees) from noise (under a degree).</p>
+<p>This is K4 above. Before suspecting the frames, count the samples the check used and plot the selection variable (here the gyroscope norm) over the window. Three samples from a vibrating vehicle cannot hold a 1° bound; a comparison over the whole flight, with the motion predicted, separates a convention error (tens of degrees) from noise (under a degree). K4 was retired because its gate and its bound were wrong, not the frames; K4r gates on speed alone and takes its bound from that floor.</p>
 </section>
 <section id="four-mistakes-made-on-purpose" class="level3">
 <h3 class="anchored" data-anchor-id="four-mistakes-made-on-purpose">Four mistakes, made on purpose</h3>
@@ -1120,7 +1133,7 @@ inverse of Tr   11069 points in the image; behind the car 0.53, right of it 1.00
 </section>
 <section id="gravity-points-the-wrong-way" class="level3">
 <h3 class="anchored" data-anchor-id="gravity-points-the-wrong-way">Gravity points the wrong way</h3>
-<p>A quaternion read in the wrong order, or as its conjugate, is still a unit quaternion and still a valid rotation, so nothing downstream complains. On EuRoC both mistakes miss gravity by 148°, and <a href="#sec-euroc-first-row" class="quarto-xref"><span>Section 1.4.1</span></a> shows why with one row: they flip the up axis from the body’s <span class="math inline">\(+x\)</span> to its <span class="math inline">\(-x\)</span>. The test is the one in <a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>. The column header settles the order; only a second sensor settles the rest.</p>
+<p>A quaternion read in the wrong order, or as its conjugate, is still a unit quaternion and still a valid rotation, so nothing downstream complains. On EuRoC both mistakes miss gravity by 148°, and <a href="#sec-euroc-first-row" class="quarto-xref"><span>Section 1.4.1</span></a> shows why with one row: they flip the up axis from the body’s <span class="math inline">\(+x\)</span> to its <span class="math inline">\(-x\)</span>. The test is the one in <a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>. The column header settles the order; the second sensor settles whether the matrix or its transpose comes out, and neither says how the producer of the file multiplies two quaternions.</p>
 </section>
 <section id="two-routes-through-a-chain-differ-by-a-hair" class="level3">
 <h3 class="anchored" data-anchor-id="two-routes-through-a-chain-differ-by-a-hair">Two routes through a chain differ by a hair</h3>
@@ -1129,9 +1142,9 @@ inverse of Tr   11069 points in the image; behind the car 0.53, right of it 1.00
 </section>
 <section id="where-this-stops" class="level2 page-columns page-full" data-number="1.6">
 <h2 data-number="1.6" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">1.6</span> Where this stops</h2>
-<p>Every transform in this chapter is rigid, constant and instantaneous: <code>Tr</code> does not change while the car drives, and a pose and a sensor reading on the same row belong to the same instant. The assumption that breaks first is the instant. EuRoC’s raw Vicon poses and its ground truth are about 0.2 s apart (<a href="../02-scoring/index.html#sec-euroc-clock" class="quarto-xref"><span>Section 2.6</span></a>), and a spinning LiDAR sweeps while the car moves (<a href="../24-registration/index.html#sec-skew" class="quarto-xref"><span>Section 24.8</span></a>). <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> estimates a clock offset and a frame rotation between two sensors from the data. Solà’s quaternion notes set out the four binary choices and the two common conventions <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[109]</a>, pdf p.&nbsp;34</span>; this chapter tests which one a dataset uses with a second sensor, and measures the error each wrong choice leaves in real data.</p>
+<p>Every transform in this chapter is rigid, constant and instantaneous: <code>Tr</code> does not change while the car drives, and a pose and a sensor reading on the same row belong to the same instant. The assumption that breaks first is the instant. EuRoC’s raw Vicon poses and its ground truth are about 0.2 s apart (<a href="../02-scoring/index.html#sec-euroc-clock" class="quarto-xref"><span>Section 2.6</span></a>), and a spinning LiDAR sweeps while the car moves (<a href="../24-registration/index.html#sec-skew" class="quarto-xref"><span>Section 24.8</span></a>). <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> estimates a clock offset and a frame rotation between two sensors from the data. Solà’s quaternion notes set out the four binary choices and the two common conventions <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[176]</a>, pdf p.&nbsp;34</span>; this chapter tests a dataset’s quaternion against a second sensor, and measures the error each wrong choice leaves in real data.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-sola2017quaternion" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[109] </div><div class="csl-right-inline">J. Solà, <span>‘Quaternion kinematics for the error-state <span>K</span>alman filter’</span>. 2017. Available: <a href="https://arxiv.org/abs/1711.02508">https://arxiv.org/abs/1711.02508</a></div>
+<div class="csl-left-margin">[176] </div><div class="csl-right-inline">J. Solà, <span>‘Quaternion kinematics for the error-state <span>K</span>alman filter’</span>. 2017. Available: <a href="https://arxiv.org/abs/1711.02508">https://arxiv.org/abs/1711.02508</a></div>
 </div></div></section>
 <section id="lab" class="level2" data-number="1.7">
 <h2 data-number="1.7" class="anchored" data-anchor-id="lab"><span class="header-section-number">1.7</span> Lab</h2>
