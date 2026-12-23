@@ -17,6 +17,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 | 2026-12-21 | No GPU backend | profiling: the hot spots are Python overhead on 3x3 to 6x6 blocks |
 | 2026-12-22 | A citation is accepted when `tools/check_citations.py` finds its quote on the page it names | "the passage was read" was a rule nobody could test |
 | 2026-12-22 | Phase 2 rows 2.2 and 2.4 are findings about GTSAM; their FAILs stay on record | owner's ruling; cause tests in `2026-12-22-phase2-log.md` |
+| 2026-12-23 | Proposed, not decided: slamkit tests declared assumptions; no new estimators until the deciding experiment | `2026-12-23-slamkit-vision.md` |
 | 2026-12-22 | UI changes are issues in Armanasq/coursebook, not edits here | owner's rule |
 
 ## State
