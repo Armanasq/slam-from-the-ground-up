@@ -1,6 +1,6 @@
 # What slamkit is for
 
-Status: proposal, 2026-12-23. It changes the aim of `2026-12-21-slamkit2-design.md` and keeps its phases 0 to 2.
+Status: pause and step 1 agreed by the owner, 2026-12-23; the rest is a proposal. It changes the aim of `2026-12-21-slamkit2-design.md` and keeps its phases 0 to 2.
 
 ## The aim in one sentence
 
