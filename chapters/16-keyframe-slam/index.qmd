@@ -763,6 +763,469 @@ and its neighbour, which was 2 m ahead of it, must still be 2 m ahead, now at (1
 correction puts the neighbour at (12, 1, 0). The invariant behind the test works on any data: $T_k^{-1} T_i$ is the same
 before and after the propagation for every neighbour $i$.
 
+## Write it yourself {#sec-sys-write}
+
+[Session 7](../../workshop/7-system.qmd) joins finished parts into a system. Here you write what lies between the parts, the map as a data
+structure: what a keyframe stores, which points the tracker searches, what is forgotten, and how a lost robot finds itself again.
+
+The world is flat to keep the geometry down to one closed-form fit. A robot drives down a winding alley and reverses out of
+it. In every frame it sees landmarks within 8 m on all sides, each as a 2-D position in its own frame and a descriptor of 64 bits, plus ten
+false detections. There is no bundle adjustment and no loop closing. Work in the file `scratch.py`:
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+"""Chapter 16 from scratch: the map of a keyframe SLAM system in the plane,
+what it keeps, what it forgets, and how a lost robot finds itself in it.
+Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+
+# range of the sensor (m), bits of a descriptor, fewest inliers to believe
+RANGE, BITS, FEWEST = 8.0, 64, 10
+```
+
+### Step 1: a pose from matched points
+
+Write `pose(x, y, a)`, which returns the 3×3 matrix $T^{WC}$, `act(T, z)` for points `(n, 2)`, and `fit(z, X)`, the pose that maps `z` best onto
+`X`. In the plane it needs no SVD: after subtracting the means, the angle is the `arctan2` of the summed cross products and the summed dot products.
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def test_pose_by_hand():
+    # from (1, 0) looking along +y: 2 m ahead and 1 m left is (0, 2)
+    z, X = np.array([[2.0, 1], [0, 0], [1, 0]]), [[0, 2.0], [1, 0], [1, 1]]
+    np.testing.assert_allclose(act(pose(1, 0, np.pi / 2), z), X,
+                               atol=1e-12)
+    np.testing.assert_allclose(fit(z, np.array(X)), pose(1, 0, np.pi / 2),
+                               atol=1e-12)
+```
+
+Then write `match(da, db, allowed)`, which returns the pairs that are each other's nearest descriptor. `allowed` is an `(n, m)` mask, so the tracker can
+restrict the search to the surroundings of the predicted position.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def pose(x, y, a):
+    """T_WC of a robot at (x, y) that looks along the angle a."""
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, -s, x], [s, c, y], [0, 0, 1]])
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def act(T, z):
+    return z @ T[:2, :2].T + T[:2, 2]
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def fit(z, X):
+    """The pose that best maps the points z (n, 2) onto X (n, 2)."""
+    a, b = z - z.mean(0), X - X.mean(0)
+    cross = a[:, 0] @ b[:, 1] - a[:, 1] @ b[:, 0]
+    T = pose(0, 0, np.arctan2(cross, (a * b).sum()))
+    T[:2, 2] = X.mean(0) - act(T, z.mean(0))
+    return T
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def match(da, db, allowed=True):
+    """Pairs of rows that are each other's nearest descriptor."""
+    if len(da) == 0:
+        return np.zeros((2, 0), int)
+    a, b = 2.0 * da - 1, 2.0 * db - 1
+    D = np.where(allowed, (BITS - a @ b.T) / 2, np.inf)
+    j = D.argmin(1)
+    i = np.arange(len(da))
+    good = (D.argmin(0)[j] == i) & (D[i, j] <= BITS / 4)
+    return i[good], j[good]
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def distance(T, z, X):
+    return np.linalg.norm(act(T, z) - X, axis=1)
+```
+
+With bits written as ±1, one matrix product gives all Hamming distances.
+:::
+
+### Step 2: who sees what
+
+Start the class `Map` with two lists, `T[k]` and `obs[k]`, where `obs[k]` maps a point's number to its measured position in keyframe `k`. Everything about
+covisibility follows from `obs`. Write `incidence()`, the matrix $A$ of @eq-sys-covis, and `local_points(tracked, size)`: take the keyframe that
+shares most points with the current frame, then its best neighbours in $W$, and return all their points. `hand_map` builds
+a map from rows of point numbers, and the first three rows are the example of @sec-sys-covis-hand:
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def hand_map(rows, poses=None):
+    """A map with given keyframe rows, without positions."""
+    m = Map()
+    m.obs = [dict.fromkeys(r, 0) for r in rows]
+    m.T = poses or [np.eye(3)] * len(rows)
+    n = 1 + max(max(r) for r in rows)
+    m.X, m.life = np.zeros((n, 2)), np.tile([0, 1, 1], (n, 1))
+    return m
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def test_covisibility_by_hand():
+    m = hand_map([range(1, 7), range(4, 10), range(6, 11), [30]])
+    W = m.incidence() @ m.incidence().T
+    assert (W[0, 1], W[0, 2], W[1, 2]) == (3, 1, 4)
+    # keyframe 2 owns point 10, and its best neighbour is keyframe 1
+    assert list(m.local_points([10], size=2)) == list(range(4, 11))
+    # keyframe 3 shares nothing, so it is nobody's neighbour
+    assert list(m.local_points([10], size=9)) == list(range(1, 11))
+```
+
+The last assertion is about neighbours of weight zero, which sorting by weight returns too.
+
+### Step 3: forgetting
+
+`cull_points` removes points on trial, in the version for a sensor that measures positions: found in less than a quarter of the
+frames that should have seen them, or still seen by one keyframe only when two more have passed.
+`cull_keyframes` is @eq-sys-cull without the levels. Three of the four cases of @sec-sys-culling are left:
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def test_which_points_go():
+    m = hand_map([[0, 1, 2], [1, 2], [2]])
+    m.life[1] = 0, 9, 2  # found in 2 of 9 frames
+    m.cull_points()
+    assert [list(r) for r in m.obs] == [[2], [2], [2]]
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def test_which_keyframes_go():
+    own = [range(20 + 9 * k, 29 + 9 * k) for k in range(5)]
+
+    def goes(n_points, n_others):
+        rows = [[*range(n_points), *own[k]] for k in range(n_others)]
+        m = hand_map([rows[0], range(10), *rows[1:], own[4]])
+        m.cull_keyframes()
+        return list(m.parent) == [1]
+
+    assert goes(10, 4) and not goes(9, 4) and not goes(10, 3)
+```
+
+Now the case that the four do not cover. Six keyframes see the same ten points. Each has five others, more than three, so each is redundant. How many may go?
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def test_culled_keyframes_one_by_one():
+    # six that see the same: when two are gone, the rest have only three
+    T = [pose(0, 2 * k, np.pi / 2) for k in range(6)]
+    m = hand_map([range(10)] * 6, T)
+    m.cull_keyframes()
+    assert list(m.parent) == [1, 2]
+    # keyframe 0 turns left and moves to (1, 0): number 1, which was 2 m
+    # ahead of it, is still 2 m ahead of it
+    m.T[0] = pose(1, 0, np.pi)
+    np.testing.assert_allclose(m.pose(1), pose(-1, 0, np.pi), atol=1e-12)
+```
+
+Two. After that every remaining keyframe has only three others. If you compute all counts first and then delete, keyframes
+vouch for each other and disappear together. The second half of the test is @eq-sys-cull-pose: a culled keyframe
+must follow its parent when the parent moves.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+class Map:
+    """Keyframe k: its pose T[k] and obs[k] = {point: where it was seen}.
+    Point p: position X[p], descriptor d[p], and in life[p] the keyframe
+    that made it, the frames that should have seen it, and those that did.
+    It is alive while a keyframe observes it. Numbers are never reused."""
+
+    def __init__(self):
+        self.T, self.obs, self.parent = [], [], {}
+        self.X, self.d = np.zeros((0, 2)), np.zeros((0, BITS), bool)
+        self.life = np.zeros((0, 3), int)
+
+    def incidence(self):
+        """A[k, p] = 1 when keyframe k observes point p."""
+        A = np.zeros((len(self.obs), len(self.X)))
+        for k, seen in enumerate(self.obs):
+            A[k, list(seen)] = 1
+        return A
+
+    def add_keyframe(self, T, z, d, ids):
+        """ids[i] is the point of detection i. Where it is -1, the
+        detection becomes a new point."""
+        k, new, n = len(self.T), ids < 0, len(self.X)
+        ids = np.where(new, n + np.cumsum(new) - 1, ids)
+        life = np.tile([k, 1, 1], (new.sum(), 1))
+        self.X = np.r_[self.X, np.zeros((new.sum(), 2))]
+        self.d = np.r_[self.d, d[new]]
+        self.life = np.r_[self.life, life]
+        self.T.append(T)
+        self.obs.append(dict(zip(ids.tolist(), z)))
+        # a running mean over the keyframes that see the point: the first
+        # one replaces the zeros above
+        count = self.incidence()[:, ids].sum(0)[:, None]
+        self.X[ids] += (act(T, z) - self.X[ids]) / count
+
+    def local_points(self, tracked, size=10):
+        """Points of the keyframe that shares most with the tracked ones,
+        and of the keyframes most covisible with that one."""
+        A = self.incidence()
+        w = A @ A[A[:, tracked].sum(1).argmax()]
+        near = np.argsort(-w, kind="stable")[:size]
+        return np.flatnonzero(A[near[w[near] > 0]].any(0))
+
+    def cull_points(self):
+        """Forget points on trial that the tracker rarely finds, or that
+        only one keyframe has seen."""
+        born, visible, found = self.life.T
+        age = len(self.T) - 1 - born
+        alone = (age >= 2) & (self.incidence().sum(0) < 2)
+        bad = (age <= 3) & (alone | (found < 0.25 * visible))
+        for k, seen in enumerate(self.obs):
+            self.obs[k] = {p: z for p, z in seen.items() if not bad[p]}
+
+    def cull_keyframes(self):
+        """Drop keyframes with more than 90 % of their points seen by more
+        than three others. The first and the newest stay."""
+        A = self.incidence()
+        for k in range(1, len(self.T) - 1):
+            others = A[:, A[k] > 0].sum(0) - 1
+            if len(others) == 0 or (others > 3).mean() <= 0.9:
+                continue
+            w = A @ A[k]
+            w[k] = 0
+            p = int(w.argmax())
+            rel = np.linalg.inv(self.pose(p)) @ self.T[k]
+            self.parent[k], self.obs[k] = (p, rel), {}
+            A[k] = 0  # it no longer vouches for the next one
+
+    def pose(self, k):
+        """T_WC of any keyframe, also of a culled one."""
+        if k not in self.parent:
+            return self.T[k]
+        p, rel = self.parent[k]
+        return self.pose(p) @ rel
+
+    def relocalise(self, z, d, rng, need=15):
+        """The pose of a frame from its descriptors alone, or None."""
+        A = self.incidence()
+        i, p = match(d, self.d, A.any(0))
+        for k in np.argsort(-A[:, p].sum(1))[:3]:
+            a, b = z[i[A[k, p] > 0]], self.X[p[A[k, p] > 0]]
+            for _ in range(50 if len(a) >= need else 0):
+                two = rng.choice(len(a), 2, replace=False)
+                ok = distance(fit(a[two], b[two]), a, b) < 0.3
+                if ok.sum() >= need:
+                    return fit(a[ok], b[ok])
+        return None
+```
+
+- point numbers are never reused, and a point is alive while some keyframe observes it. Removing a point is therefore
+  removing it from `obs`, and no index anywhere becomes wrong
+- `incidence` is rebuilt at every call, which is slow for a large map but cannot be out of date
+- `A[k] = 0` in `cull_keyframes` is the line that makes the six keyframes come out right
+- a parent may be culled later, so `pose` walks up until it meets a living keyframe. It ends, because a parent is alive when it is chosen and
+  the first keyframe is never culled
+:::
+
+### Step 4: the tracker's side, and getting found
+
+The class `Slam` predicts the pose with the last motion, matches the local points near the prediction, fits, and counts. If fewer than ten matches remain it calls
+`relocalise`, which ignores the prediction. It matches against the whole map, lets the matches vote for keyframes, and tries
+to fit a pose with each of the best three. In a large map the inverted index of @sec-place-bow replaces that first matching.
+
+Write the data generator first. With perfect detections the whole run must return the truth, and the false detections stay in:
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def alley(n=400, length=80.0, noise=0.05, flips=0.05, seed=0):
+    """A robot drives down a winding alley and reverses out of it. A frame
+    holds landmarks, each seen 8 times in 10, and 10 false detections."""
+    rng = np.random.default_rng(seed)
+    x = length / 2 * (1 - np.cos(2 * np.pi * np.arange(n) / n))
+    truth = [pose(s, 5 * np.sin(s / 8), np.cos(s / 8) / 2) for s in x]
+    L = rng.uniform([-8, -10], [length + 8, 10], (500, 2))
+    D = rng.random((500, BITS)) < 0.5
+    frames = []
+    for T in truth:
+        z = act(np.linalg.inv(T), L)
+        see = np.linalg.norm(z, axis=1) < RANGE
+        see &= rng.random(500) < 0.8
+        z = z[see] + rng.normal(0, noise, (see.sum(), 2))
+        d = D[see] ^ (rng.random((len(z), BITS)) < flips)
+        z = np.r_[z, rng.uniform(-6, 6, (10, 2))]
+        frames.append((z, np.r_[d, rng.random((10, BITS)) < 0.5]))
+    return truth, frames
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def test_perfect_detections_give_the_truth():
+    truth, frames = alley(noise=0, flips=0)
+    s, e = drive(truth, frames)
+    assert e.max() < 1e-9 and s.lost == 0
+    # a landmark is detected 8 times in 10, and the map has noticed
+    _, visible, found = s.m.life[s.m.incidence().sum(0) > 2].T
+    assert abs(found.sum() / visible.sum() - 0.8) < 0.05
+    T = s.m.relocalise(*frames[150], s.rng)
+    np.testing.assert_allclose(T, truth[150], atol=1e-9)
+    motion = np.linalg.inv(truth[-2]) @ truth[-1]
+    np.testing.assert_allclose(s.V, motion, atol=1e-9)
+    # the right descriptors in the wrong places are no place at all
+    z, d = frames[150]
+    assert s.m.relocalise(s.rng.permutation(z), d, s.rng) is None
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+class Slam:
+    def __init__(self, T, ratio=0.7, off=()):
+        self.m, self.T, self.V, self.off = Map(), T, np.eye(3), off
+        self.ratio, self.n_ref, self.lost = ratio, 0, 0
+        self.ids, self.log, self.searched = [], [], []
+        self.rng = np.random.default_rng(1)
+
+    def local(self):
+        """The points to look for in the next frame."""
+        if "covisibility" in self.off:  # those of the last ten keyframes
+            return np.flatnonzero(self.m.incidence()[-10:].any(0))
+        return self.m.local_points(self.ids)
+
+    def track(self, T, z, d):
+        """The pose near T that agrees with the local map, and the point
+        of every detection, -1 for none."""
+        m, out, ids = self.m, np.full(len(z), -1), self.local()
+        self.searched.append(len(ids))
+        P = m.X[ids]
+        near = np.linalg.norm(act(T, z)[:, None] - P, axis=2) < 1
+        i, j = match(d, m.d[ids], near)
+        ok = np.ones(len(i), bool)
+        for _ in range(3):
+            if ok.sum() < FEWEST:
+                return T, out
+            T = fit(z[i[ok]], P[j[ok]])
+            ok = distance(T, z[i], P[j]) < 0.3
+        out[i[ok]] = ids[j[ok]]
+        inside = np.linalg.norm(P - T[:2, 2], axis=1) < 0.9 * RANGE
+        m.life[ids[inside], 1] += 1
+        m.life[ids[inside & np.isin(ids, out)], 2] += 1
+        return T, out
+
+    def step(self, z, d):
+        m, T, out = self.m, self.T @ self.V, np.full(len(z), -1)
+        if m.T:
+            T, out = self.track(T, z, d)
+            if sum(out >= 0) < FEWEST and "relocalisation" not in self.off:
+                T_map = m.relocalise(z, d, self.rng)
+                if T_map is not None:
+                    self.ids = match(d, m.d, m.incidence().any(0))[1]
+                    T, out = self.track(T_map, z, d)
+        n = sum(out >= 0)
+        if m.T and n < FEWEST:
+            self.lost += 1  # coast, and write nothing into the map
+        else:
+            self.ids, self.n_ref = out[out >= 0], self.n_ref or n
+            if not m.T or n < self.ratio * self.n_ref:
+                m.add_keyframe(T, z, d, out)
+                self.ids, self.n_ref = list(m.obs[-1]), 0
+                if "point culling" not in self.off:
+                    m.cull_points()
+                if "keyframe culling" not in self.off:
+                    m.cull_keyframes()
+        self.V, self.T = np.linalg.inv(self.T) @ T, T
+        self.log.append((len(m.T) - 1, np.linalg.inv(m.T[-1]) @ T))
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def drive(truth, frames, **options):
+    s = Slam(truth[0], **options)
+    for z, d in frames:
+        s.step(z, d)
+    T = np.array([s.m.pose(k) @ rel for k, rel in s.log])
+    return s, np.linalg.norm((T - truth)[:, :2, 2], axis=1)
+```
+
+The assertion on `found / visible` caught a bug of ours. A landmark is detected 8 times in 10, so the ratio must be near 0.8, and
+we got 0.91. We counted a point as visible within 0.9 of the range, and as found at any distance. The poses were exact all the same.
+:::
+
+### Step 5: take pieces away
+
+Each row of the table changes one thing. Guess first which change makes the robot lose track, and which only makes the map larger:
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+def main():
+    truth, frames = alley()
+    dark = list(frames)
+    dark[280:310] = [(np.zeros((0, 2)), np.zeros((0, BITS), bool))] * 30
+    print(f"{'':25} keyframes points searched lost  off   end")
+    for name, data, options in (
+        ("full system", frames, {}),
+        ("window, not covisibility", frames, {"off": ["covisibility"]}),
+        ("no point culling", frames, {"off": ["point culling"]}),
+        ("ratio 0.9", frames, {"ratio": 0.9}),
+        ("  no keyframe culling", frames,
+         {"ratio": 0.9, "off": ["keyframe culling"]}),
+        ("ratio 0.4", frames, {"ratio": 0.4}),
+        ("30 dark frames", dark, {}),
+        ("  no relocalisation", dark, {"off": ["relocalisation"]}),
+    ):
+        s, e = drive(truth, data, **options)
+        kept = len(s.m.T) - len(s.m.parent)
+        points = int(s.m.incidence().any(0).sum())
+        print(f"{name:25} {kept:3} of {len(s.m.T):2} {points:6} "
+              f"{np.mean(s.searched):8.0f} {s.lost:4} {(e > 1).sum():4} "
+              f"{e[-1]:5.2f}")
+```
+
+```{.python filename="chapters/16-keyframe-slam/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_pose_by_hand
+ok test_covisibility_by_hand
+ok test_which_keyframes_go
+ok test_culled_keyframes_one_by_one
+ok test_which_points_go
+ok test_perfect_detections_give_the_truth
+                          keyframes points searched lost  off   end
+full system                23 of 23    277       97    0    0  0.01
+window, not covisibility   31 of 31    389      158    0    0  0.18
+no point culling           21 of 21    566      147    0    0  0.00
+ratio 0.9                  49 of 58    392      108    0    0  0.02
+  no keyframe culling      59 of 59    392      106    0    0  0.02
+ratio 0.4                   1 of  1     42       42  322  308  0.01
+30 dark frames             22 of 22    279       96   30   17  0.01
+  no relocalisation        20 of 20    297      101  120  107 83.76
+```
+
+`searched` is the number of map points the tracker looks at per frame, `off` counts frames more than 1 m from the
+truth, and `end` is the error of the last frame in metres.
+
+- the second row replaces covisibility by the last ten keyframes. On the way back the robot no longer recognises the alley, because the points it made there belong to old
+  keyframes. It maps them again: in this run 98 landmarks are in the map twice. With covisibility there
+  is none, and the error at the end, back at the start, is 1 cm instead of 18 cm
+- without point culling 210 of the 566 points are false detections, against 11 of 277 with it
+- at a ratio of 0.7 keyframe culling has nothing to remove, as in @sec-sys-ablations. At 0.9 there are more keyframes, and nine of them go
+  without a change in the end error
+- the ratio of 0.4 fails completely. The first frame after the first keyframe matches 26 points, so the rule asks for a new
+  keyframe below 10.4, and the tracker gives up below 10. The request comes when it can hardly be served any more. We added a
+  second condition, a new keyframe whenever fewer than 20 points are tracked, and the same ratio then loses no frame. The end error is
+  small because the robot comes home to its only keyframe and relocalises there
+- 30 frames without any detection cost 30 frames, and 17 of them are more than 1 m off. Without relocalisation the prediction runs on with the last motion, and the robot
+  ends 84 m from where it is
+
+One decision is hidden in `step`: while the robot is lost, it writes nothing into the map. We also ran it without that rule. In the last
+row the tracker then builds a new map at the wrong place and follows it, so it reports 0 lost frames and is still 84 m
+off. ORB-SLAM3 does start a new map in this situation, but as a separate one that has to
+be merged later (@sec-sys-reloc-fail).
+
 ## When your numbers disagree {#sec-sys-disagree}
 
 The failures of this chapter were not in the system's arithmetic. Each time, the test that found the cause printed the

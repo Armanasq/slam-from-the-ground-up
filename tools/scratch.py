@@ -34,11 +34,11 @@ def pieces(text):
 
 
 def run(path):
-    """What the file prints, alone in an empty folder."""
+    """What the file prints, alone in an empty folder, started as a reader would start it."""
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "scratch.py").write_text(path.read_text())
         r = subprocess.run([sys.executable, "-W", "error", "scratch.py"], cwd=tmp, capture_output=True, text=True, timeout=120,
-                           env={**os.environ, "PYTHONPATH": "", "OPENBLAS_NUM_THREADS": "1"})
+                           env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "OPENBLAS_NUM_THREADS")})
     assert r.returncode == 0, f"{path}:\n{r.stdout[-500:]}{r.stderr[-1500:]}"
     return r.stdout.strip()
 

@@ -125,6 +125,8 @@ Each chapter has a section "Write it yourself" (`{#sec-<topic>-write}`), placed 
 reader writes the chapter's method from an empty file. `scratch.py` beside `index.qmd` is our version: numpy, scipy and cv2 only,
 never `slamkit`, 120 to 250 lines, at most 76 columns, a few seconds to run. Chapter 05 is the model to follow.
 
+- time the file with `OPENBLAS_NUM_THREADS` unset, as a reader runs it. numpy with 32 threads made chapter 00's small matrices take 40 s
+  instead of one; the files that suffer set `os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")` before they import numpy
 - the section goes in steps. A step says what to write, the shapes that go in and out, and shows the test; our version
   is in a folded `callout-note` titled "Our version", followed by the reasons for its choices
 - say what only someone who has written it knows: the usual bug and what it looks like, the order to build things in,

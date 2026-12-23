@@ -1,6 +1,10 @@
 """Chapter 00 from scratch: the smallest SLAM. A robot on a line, two
 landmarks, one linear least-squares problem. Run it: python scratch.py"""
 
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np
 
 # standard deviations in metres: first pose, one step, one sighting
