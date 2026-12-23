@@ -680,6 +680,413 @@ book's. With `--reference` it prints "all agree". If the hand score is right and
 normalisation: the vector must sum to 1 before the score. If the Scan Context recall is close but lower, look at empty
 columns, whose cosine is 0 here, and at the direction of the roll.
 
+## Write it yourself {#sec-place-write}
+
+Session 6 of the workshop took random descriptors as words, compared each keyframe with all earlier ones by a matrix product, and used a threshold you were given. You
+now write a trained vocabulary, an inverted index and the precision-recall curve. Then you choose the threshold yourself, and see how easy it is to choose it wrongly.
+
+The world is a street of 60 houses, 600 m long. A camera looks sideways at the fronts from 9 to 11 m and takes an image every 5 m. After the end of the street it drives the first
+200 m again. An image is a list of pixels and a list of 256-bit descriptors, 55 on average. Of these, 20 come from cars that were not there before. In every view 8 % of the
+bits change and 30 % of the corners are missed.
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+
+BITS = 256
+KINDS = 1000      # kinds of corner that exist in all towns
+FLIP = 0.08       # share of bits that change between two views
+WORDS = 400
+LAP = 118         # frames in the first lap
+GAP = 20          # the last frames are never loop candidates
+NEAR = 10.0       # m, closer than this two views overlap
+ENOUGH = 8        # matches that must agree on one motion
+DRIFT = 12.0      # m, odometry after the first lap, one sigma
+F, W, H = 500.0, 640, 480
+```
+
+### Step 1: words
+
+Write `hamming(A, B)` for boolean arrays `(n, 256)` and `(m, 256)`, then `vocabulary(D, k, rng)`. It is k-means with two changes for bits: the
+distance counts different bits, and the centre is a majority vote per bit. Test it with noisy copies of nine known descriptors. The vote must give back
+the nine without a single wrong bit:
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def test_words_are_majorities():
+    rng = np.random.default_rng(0)
+    A, B = rng.random((2, 9, BITS)) < 0.5
+    np.testing.assert_array_equal(
+        hamming(A, B), (A[:, None] != B[None]).sum(2))
+    D = np.zeros((3, BITS), bool)
+    D[0, :3], D[1, :2], D[2, :1] = True, True, True
+    word = vocabulary(D, 1, rng)[0]
+    assert word[:2].all() and not word[2:].any()    # 3, 2, 1 of 3 votes
+    noisy = np.repeat(A, 200, 0) ^ (rng.random((1800, BITS)) < FLIP)
+    words = vocabulary(noisy, 60, rng)
+    assert (hamming(A, words).min(1) == 0).all()
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def hamming(A, B):
+    """Distances (n, m) between descriptors (n, BITS) and (m, BITS)."""
+    a, b = 1 - 2 * A.astype(np.float32), 1 - 2 * B.astype(np.float32)
+    return (BITS - a @ b.T) / 2
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def vocabulary(D, k, rng, rounds=8):
+    words = D[rng.choice(len(D), k, replace=False)]
+    for _ in range(rounds):
+        w = hamming(D, words).argmin(1)
+        for i in np.unique(w):
+            words[i] = D[w == i].mean(0) > 0.5
+    return words
+```
+
+With bits written as 1 and −1, equal bits add 1 to the dot product and different bits subtract 1, so the product is $256 - 2d$. That turns the whole distance table
+into one matrix product. The vocabulary is flat. @sec-place-bow builds a tree over the words, which you need when there are a million of them and not for 400.
+:::
+
+### Step 2: vectors and an inverted index
+
+Write `rarity(w, k)` and `bow(w, idf)` from @eq-bow-tfidf, and a class `Index` with `add(v)` and `scores(v)`. For every word the index keeps the
+images that contain it, and `scores` sums @eq-bow-min over the words of the query. You have two answers to compare with, the example of @sec-bow-by-hand and the
+L1 distance of @eq-bow-l1:
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def test_two_documents_by_hand():
+    train = np.repeat(np.arange(5), (40, 20, 20, 10, 10))
+    idf, index = rarity(train, 5), Index(5)
+    index.add(bow(np.array([0, 0, 1, 3]), idf))
+    s = index.scores(bow(np.array([0, 1, 2, 4]), idf))
+    np.testing.assert_allclose(s, 0.3923, atol=1e-4)
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def test_index_equals_l1_distance():
+    rng = np.random.default_rng(0)
+    idf, index = rng.uniform(1, 5, 50), Index(50)
+    V = [bow(rng.integers(50, size=30), idf) for _ in range(20)]
+    for v in V:
+        index.add(v)
+    want = [1 - abs(v - V[3]).sum() / 2 for v in V]
+    np.testing.assert_allclose(index.scores(V[3]), want, atol=1e-12)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def rarity(w, k):
+    n = np.bincount(w, minlength=k)
+    return np.log(len(w) / np.maximum(n, 1))
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def bow(w, idf):
+    v = np.bincount(w, minlength=len(idf)) / len(w) * idf
+    return v / v.sum()
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+class Index:
+    def __init__(self, k):
+        self.rows = [[] for _ in range(k)]
+        self.n = self.touched = 0
+
+    def add(self, v):
+        for i in np.flatnonzero(v):
+            self.rows[i].append((self.n, v[i]))
+        self.n += 1
+
+    def scores(self, v):
+        s = np.zeros(self.n)
+        for i in np.flatnonzero(v):
+            for image, value in self.rows[i]:
+                s[image] += min(value, v[i])
+            self.touched += len(self.rows[i])
+        return s
+```
+
+The index reads 2 % of the numbers that a comparison with full vectors reads, and the result is the same, because a word that only one of the
+two images has adds zero. We also tried all weights equal to 1. Over ten streets that was as good as the idf, since no word in this world is in every image.
+:::
+
+### Step 3: the precision-recall curve
+
+Write `precision_recall(score, right, n_pos)`. Sort by falling score, accept one more at a time, and count. Queries with equal scores pass a threshold together,
+so they give one point and not two:
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def test_precision_recall_by_hand():
+    score = np.array([0.5, 0.8, 0.9, 0.8])
+    right = np.array([True, False, True, True])
+    t, p, r = precision_recall(score, right, n_pos=4)
+    np.testing.assert_allclose(t, [0.9, 0.8, 0.5])
+    np.testing.assert_allclose(p, [1, 2 / 3, 3 / 4])
+    np.testing.assert_allclose(r, [1 / 4, 2 / 4, 3 / 4])
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def precision_recall(score, right, n_pos):
+    order = np.argsort(-score)
+    s, tp = score[order], np.cumsum(right[order])
+    last = np.append(s[1:] != s[:-1], True)
+    return s[last], (tp / np.arange(1, len(s) + 1))[last], tp[last] / n_pos
+```
+
+Divide by the number of queries that have something to find, not by the number of right answers in the list. Otherwise every detector ends at recall 1.
+:::
+
+### Step 4: do the matches agree?
+
+Write `match(a, b)`, which keeps pairs that choose each other and differ in fewer than 64 bits. Then write `agreeing(p, q, rng)`: RANSAC for the motion between
+the two images. A house front is flat and parallel to the image, so a shift, a turn and one scale explain the motion, and two matches fix it. For a
+scene with depth, put the essential matrix of @sec-ransac here and keep the rest.
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def test_matches_and_motion():
+    rng = np.random.default_rng(0)
+    a = rng.random((40, BITS)) < 0.5
+    order = rng.permutation(40)
+    b = a[order] ^ (rng.random(a.shape) < FLIP)
+    c, d = rng.random((2, *a.shape)) < 0.5          # without a partner
+    i, j = match(np.r_[a, a[:5], c], np.r_[b, d])
+    assert len(i) == 40                             # copies: only once
+    np.testing.assert_array_equal(order[j], i)
+    p, q = rng.uniform(-300, 300, (2, 40, 2))
+    c, z = 1.1 * np.cos(0.3), 1.1 * np.sin(0.3)
+    q[:12] = p[:12] @ [[c, z], [-z, c]] + (40, -20)
+    assert agreeing(p, q, rng) == 12
+    assert agreeing(p[12:], q[12:], rng) < ENOUGH
+    q[:12, 0] *= -1                                 # a mirror is no motion
+    assert agreeing(p, q, rng) < ENOUGH
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def match(a, b):
+    d = hamming(a, b)
+    i, j = np.arange(len(a)), d.argmin(1)
+    ok = (d.argmin(0)[j] == i) & (d[i, j] < BITS / 4)
+    return i[ok], j[ok]
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def agreeing(p, q, rng, tries=300, tol=5.0):
+    """Most matches (n, 2) that one shift, turn and scale explains."""
+    p, q, n = p @ [1, 1j], q @ [1, 1j], len(p)
+    if n < 2:
+        return n
+    i = rng.integers(n, size=(tries, 1))
+    j = (i + rng.integers(1, n, size=(tries, 1))) % n    # never i again
+    a = (q[i] - q[j]) / (p[i] - p[j])
+    return int((abs(a * (p - p[i]) + q[i] - q) < tol).sum(1).max())
+```
+
+- a pixel as a complex number makes the motion $q = a p + b$, where $a$ holds the turn and the scale. All 300 tries are one array
+- we ask for 8 matches that agree. This number comes from a calculation and not from the results. A random point lies within 5 px of its predicted place with
+  probability $\pi 5^2 / (640 \cdot 480) = 2.6 \times 10^{-4}$. With 32 matches there are 496 pairs, and six more must fit one of them by chance. The
+  expected number of such sets is about $10^{-13}$
+:::
+
+### Step 5: the whole detector
+
+Now the world, a loop over the images, and a temporal check in the manner of @sec-place-temporal: three queries in a row must point to neighbouring frames.
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def test_steady_by_hand():
+    best = np.array([4, 5, 6, 90, 7, 8, 6])
+    np.testing.assert_array_equal(
+        steady(best), [False, False, True, False, False, False, True])
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def test_known_position_finds_the_right_copy():
+    rng = np.random.default_rng(0)
+    s, images = drive(rng, *street(rng, "houses"))
+    D = np.vstack([d for _, d in images])
+    words = vocabulary(D, WORDS, rng)
+    idf = rarity(hamming(D, words).argmin(1), WORDS)
+    _, _, right, n, there, _ = recognise(
+        s, images, words, idf, rng, odo=s)
+    np.testing.assert_array_equal(n >= ENOUGH, there)
+    assert right[there].all() and there.sum() == len(s) - LAP
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def steady(best, k=3, near=3):
+    """True where the last k queries point to neighbouring frames."""
+    ok = np.zeros(len(best), bool)
+    for q in range(k - 1, len(best)):
+        ok[q] = np.ptp(best[q - k + 1:q + 1]) <= near
+    return ok
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def street(rng, copied=None, n=60):
+    """n houses of 10 m: kinds (n, 40) and places (n, 40, 2) in m."""
+    p = 1 / (np.arange(KINDS) + 20)
+    kind = np.array([rng.choice(KINDS, 40, p=p / p.sum())
+                     for _ in range(n)])
+    xy = rng.uniform((0, -4), (10, 4), (n, 40, 2))
+    if copied:
+        kind[n // 2:] = kind[:n // 2]
+    if copied == "houses":
+        xy[n // 2:] = xy[:n // 2]
+    xy[..., 0] += 10 * np.arange(n)[:, None]
+    return kind.ravel(), xy.reshape(-1, 2)
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def drive(rng, kind, xy):
+    """Down the street, then the first 200 m again. Places (m,), images."""
+    s = np.r_[np.arange(5, 595, 5.0), np.arange(5, 200, 5.0)]
+    s = s + rng.uniform(-1, 1, len(s))
+    looks = np.random.default_rng(0).random((KINDS, BITS)) < 0.5
+    images = []
+    for x in s:
+        t = rng.normal(0, 0.03)
+        p = (xy - (x, 0)) @ [1, 1j] * np.exp(1j * t)
+        p = F * p / rng.uniform(9, 11)
+        see = (abs(p.real) < W / 2) & (abs(p.imag) < H / 2)
+        see &= rng.random(len(p)) < 0.7
+        uv = np.c_[p.real, p.imag][see] + rng.normal(size=(see.sum(), 2))
+        cars = rng.uniform((-W / 2, -H / 2), (W / 2, H / 2), (20, 2))
+        k = np.r_[kind[see], rng.integers(KINDS, size=20)]
+        flip = rng.random((len(k), BITS)) < FLIP
+        images.append((np.r_[uv, cars], looks[k] ^ flip))
+    return s, images
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def recognise(s, images, words, idf, rng, top=1, odo=None):
+    """For each query: best score, its frame, is it right, how many
+    matches agree, was there anything to find."""
+    index, out = Index(len(words)), []
+    for q, (uv, d) in enumerate(images):
+        v = bow(hamming(d, words).argmin(1), idf)
+        if q > GAP:
+            r = index.scores(v)[:q - GAP]
+            if odo is not None:
+                r[abs(odo[:q - GAP] - odo[q]) > 3 * DRIFT] = 0
+            j, n = int(r.argmax()), 0
+            for c in np.argsort(-r)[:top]:
+                a, b = match(d, images[c][1])
+                m = agreeing(uv[a], images[c][0][b], rng)
+                if r[c] > 0 and m > n:
+                    j, n = c, m
+            away = abs(s[:q - GAP] - s[q])
+            out.append((r[j], j, away[j] < NEAR, n, away.min() < NEAR))
+        index.add(v)
+    return [np.array(c) for c in zip(*out)] + [index]
+```
+
+- the last 20 frames are never candidates. The frame before this one is always the best match, and it is no loop
+- "the same place" means within 10 m here, because then the two views overlap. Our first label was 5 m. It called pairs false in which 22 matches agreed, the
+  same trouble with labels as in @sec-place-gv
+- the last test found a mistake of ours. When no candidate is left, all scores are 0, and `argmax` then returns frame 0. Three
+  images of the copy of the first house were matched to it
+:::
+
+### Step 6: choose a threshold, and be wrong
+
+On one street, take the lowest threshold that accepts no false loop. Its precision is 1, and its recall is near 1 too. How often does the same threshold make a false loop in
+the next street of the same kind? Write down your guess, then run it. In two more streets, the second half repeats the first: once with the same parts in other
+places on the fronts, once with the same houses.
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+def main():
+    rng = np.random.default_rng(1)
+    s, images = drive(rng, *street(rng))
+    D = np.vstack([d for _, d in images])
+    words = vocabulary(D, WORDS, rng)
+    idf = rarity(hamming(D, words).argmin(1), WORDS)
+
+    seen = [recognise(*drive(rng, *street(rng)), words, idf, rng)
+            for _ in range(21)]
+    limit = [score[~right].max() for score, _, right, *_ in seen]
+    fooled = sum((score[~right] > t).any()
+                 for t, (score, _, right, *_) in zip(limit, seen[1:]))
+    index = seen[0][-1]
+    print(f"the index reads {2 * index.touched / WORDS / index.n**2:.1%}"
+          " of all entries")
+    print(f"best threshold of one street, {min(limit):.2f} to "
+          f"{max(limit):.2f}, used in the next: false loops in "
+          f"{fooled} of 20")
+    print("39 to find: right/false  best   score  in a row  geometry"
+          "  5 tried  odometry")
+    for name, copied in (("ordinary", None), ("same parts", "parts"),
+                         ("same houses", "houses")):
+        s, images = drive(rng, *street(rng, copied))
+        odo = s + (np.arange(len(s)) >= LAP) * rng.normal(0, DRIFT)
+        score, best, right, n, there, _ = recognise(
+            s, images, words, idf, rng)
+        high = score > max(limit)
+        pick = [(right, high), (right, high & steady(best)),
+                (right, n >= ENOUGH)]
+        for top, near in ((5, None), (1, odo)):
+            _, _, ok, m, *_ = recognise(
+                s, images, words, idf, rng, top, near)
+            pick.append((ok, m >= ENOUGH))
+        _, p, r = precision_recall(score, right, there.sum())
+        print(f"  {name:20}{r[p == 1].max(initial=0):7.2f}", *(
+            f"{f'{(ok & y).sum()}/{(~ok & y).sum()}':>8}"
+            for ok, y in pick))
+```
+
+```{.python filename="chapters/15-loop-closure/scratch.py"}
+if __name__ == "__main__":
+    main()
+```
+
+```{.text filename="python scratch.py"}
+the index reads 2.0% of all entries
+best threshold of one street, 0.29 to 0.35, used in the next: false loops in 9 of 20
+39 to find: right/false  best   score  in a row  geometry  5 tried  odometry
+  ordinary               1.00     34/0     32/0     39/0     39/0     39/0
+  same parts             0.10    27/54    15/41     28/0     39/0     38/0
+  same houses            0.00    21/70     6/56    22/76    17/81     39/0
+```
+
+The threshold fails in 9 of 20 streets. About half is what you should expect. It lies at the highest wrong score of one street, and in a second street of the
+same kind the highest wrong score is higher in one case of two. So "precision 1" described the street where the threshold was chosen, and nothing else.
+
+The highest threshold of all 21 streets does better. The table uses it. In a new ordinary street it makes no false loop and loses 5 of 39. But it fails as soon as the
+street is of another kind. In the column "best" the threshold may even look at the answers, and still the recall without a false loop is 0.10 with the same parts and
+0.00 with the same houses. No threshold separates scores that overlap.
+
+### Step 7: what a mature system does {#sec-place-write-mature}
+
+Choose the threshold on data that you do not report, and use many places for it. DBoW2 was tuned on separate data for this reason [@galvezlopez2012dbow, pdf pp. 2 to 7]. Then
+do not trust the score alone. Predict what each of the last four columns repairs.
+
+- three in a row removes single accidents. It does little here, because the repeated houses come in the same order. It also loses true loops when the best match
+  jumps between a place and its copy
+- geometry removes all false loops with the same parts. Over ten such streets no wrong best match had more than 3 agreeing
+  matches, and no true one fewer than 9. A threshold is safe when nothing lies near it
+- geometry alone also lost 11 true loops, because the wrong house had the best score and was then rejected. Try the best five candidates and keep the one with the most
+  agreement. That finds all 39. It costs five times the matching
+
+The same houses defeat all of this, since the images are the same. What is missing is where you are. Odometry with an error of 12 m after the first
+lap (one sigma) is enough here: search only within three sigma, 36 m, and the copy 300 m away is never looked at. This has two limits, and we ran both. With copies every 30 m,
+and odometry that is 8 m off, 19 false loops came back next to 20 true ones. With odometry that is 60 m off, five times its stated error, no true loop was found in ten streets. The gate is
+only as good as the covariance you give it. @sec-robust-write shows what the back end can do about the false loops that still pass, and what it cannot.
+
 ## When your numbers disagree {#sec-place-disagree}
 
 Most failures in this lab looked like broken code and were a number used out of its context. The test that

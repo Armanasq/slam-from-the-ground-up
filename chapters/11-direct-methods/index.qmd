@@ -619,6 +619,489 @@ and ruled out, selecting corners instead of gradient maxima and adding SVO's aff
 setting is large: SVO was designed for a downward-looking camera on a small aircraft at high frame rate
 [@forster2014svo, p. 1], while KITTI moves about 0.9 m between frames.
 
+## Write it yourself {#sec-direct-write}
+
+You now write a tracker and a camera pose estimator that use grey levels only, from an empty file, `scratch.py`. The images are
+made by a formula, so every motion is known exactly. Put each test in your file before the function it tests, and open our
+version when yours passes or you have been stuck for twenty minutes.
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+"""Chapter 11 from scratch: a pyramidal Lucas-Kanade tracker, then the
+camera pose from grey levels and depth. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+from scipy.linalg import expm
+from scipy.ndimage import correlate1d
+
+K = np.array([[240.0, 0, 127.5], [0, 240, 127.5], [0, 0, 1]])
+```
+
+### Step 1: read an image between its pixels
+
+Write `sample(img, uv)`. It takes an image and `(n, 2)` positions, and returns `n` grey levels and `n` booleans that say which positions
+lie inside. Then write `gradient(img, uv)`, `(n, 2)`, by central differences. The test image
+$2u + 3v + uv$ is one that bilinear interpolation reproduces exactly, so you can work the answers out on paper:
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_sample_and_gradient_by_hand():
+    v, u = np.mgrid[0:5, 0:6].astype(float)
+    img = 2 * u + 3 * v + u * v
+    grey, ok = sample(img, np.array([[2.5, 1.25], [5, 4], [5.1, 0]]))
+    np.testing.assert_allclose(grey[:2], [11.875, 42])
+    assert ok.tolist() == [True, True, False]
+    np.testing.assert_allclose(gradient(img, np.array([[2.5, 1.25]])),
+                               [[3.25, 5.5]])
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def sample(img, uv):
+    """Grey levels at (n, 2) points (u to the right, v down), bilinear,
+    and a mask of the points that lie inside the image."""
+    h, w = img.shape
+    ok = ((uv >= 0) & (uv <= [w - 1, h - 1])).all(1)
+    uv = np.where(ok[:, None], uv, 0.0)
+    j, i = np.minimum(uv.astype(int), [w - 2, h - 2]).T
+    a, b = uv[:, 0] - j, uv[:, 1] - i
+    top = (1 - a) * img[i, j] + a * img[i, j + 1]
+    low = (1 - a) * img[i + 1, j] + a * img[i + 1, j + 1]
+    return (1 - b) * top + b * low, ok
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def gradient(img, uv):
+    """(n, 2) central differences along u and v."""
+    d = [sample(img, uv + e)[0] - sample(img, uv - e)[0] for e in np.eye(2)]
+    return np.stack(d, 1) / 2
+```
+
+An image is indexed `[row, column]` and a position is `(u, v)`, which is the opposite order. That is why the test image is not
+symmetric in $u$ and $v$. The last pixel needs `np.minimum`: at
+$u = 5$ in an image six pixels wide there is no pixel to its right.
+:::
+
+### Step 2: one step, and how to undo it
+
+Write `ic_step(J, r)`, @eq-lk-ic, and `compose(A, dp)`, @eq-lk-ic-update, with the warp as a 3 × 3 matrix. The numbers of the first test are from @sec-direct-ic-by-hand:
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_step_by_hand():
+    row = np.array([35, 41, 45, 55, 67, 72, 77, 88, 105.0])
+    img, x = np.tile(row, (3, 1)), np.c_[np.arange(5.0), np.ones(5)]
+    J, T = gradient(img, x + [2, 0])[:, :1], sample(img, x + [2, 0])[0]
+    A = np.eye(3)
+    for want in (0.9208, 0.9937, 0.9995):
+        r = sample(img, x + A[:2, 2] + [1, 0])[0] - T
+        A = compose(A, np.r_[0, 0, 0, 0, ic_step(J, r), 0])
+        assert abs(A[0, 2] - want) < 5e-5
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_compose_by_hand():
+    # undo x -> 2 x + 1, then move by 3: x -> x / 2 + 2.5
+    A = compose(matrix([0, 0, 0, 0, 3, 0]), [1, 0, 0, 1, 1, 0])
+    np.testing.assert_allclose(A, [[0.5, 0, 2.5], [0, 0.5, 0], [0, 0, 1]])
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def matrix(p):
+    """The affine warp of six numbers as a 3 x 3 matrix."""
+    return np.array([[1 + p[0], p[2], p[4]], [p[1], 1 + p[3], p[5]],
+                     [0, 0, 1.0]])
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def compose(A, dp):
+    """Undo the step dp of the template, then apply the old warp."""
+    return A @ np.linalg.inv(matrix(dp))
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def ic_step(J, r):
+    return np.linalg.solve(J.T @ J, J.T @ r)
+```
+
+The second test is there because the tracker cannot find an error in `compose`. We replaced the inverse by $W(\mathbf{x}; -\Delta\mathbf{p})$. The tracker
+of step 3 still converged, to a warp that differs by $3 \times 10^{-9}$, because near the end $\Delta\mathbf{p}$ is
+almost zero and the two agree. Only a large step tells them apart.
+:::
+
+### Step 3: the pyramid and the tracker
+
+Write `pyramid(img)`, a list of images, each half as large as the one before. Then write `track(P1, P2, c)`. It takes two pyramids
+and a pixel `c` of image 1 and returns the warp of the patch around `c`. Work from the top level down and carry the warp
+along. Before you write it, decide which of its six numbers change between levels.
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def texture(seed, waves=40):
+    """A pattern as a function of position, so that any camera can see it
+    without resampling an image. Equal contrast in every octave of size,
+    from 8 to 120 pixels, as natural images have roughly."""
+    rng = np.random.default_rng(seed)
+    length = np.exp(rng.uniform(np.log(8), np.log(120), waves))
+    turn, phase = rng.uniform(0, 2 * np.pi, (2, waves))
+    k = 2 * np.pi / length * np.stack([np.cos(turn), np.sin(turn)])
+    return lambda uv: 128 + 4 * np.sin(uv @ k + phase).sum(-1)
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def pixels(n, step=1, edge=0):
+    s = np.arange(edge, n - edge, step, dtype=float)
+    return np.stack(np.meshgrid(s, s), -1).reshape(-1, 2)
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_pyramid_keeps_positions():
+    v, u = np.mgrid[0:64, 0:64].astype(float)
+    top = pyramid(2 * u + 3 * v, 3)[2]
+    # pixel (8, 5) two levels up is pixel (32, 20)
+    assert top.shape == (16, 16) and abs(top[5, 8] - 124) < 1e-9
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_track_finds_a_known_warp():
+    f, c, uv = texture(0), np.array([120.0, 130]), pixels(256)
+    W = matrix([0.05, -0.04, 0.06, -0.03, 15.3, -9.6])
+    back = np.linalg.inv(W)
+    warped = f(c + (uv - c) @ back[:2, :2].T + back[:2, 2])
+    P1, P2 = (pyramid(i.reshape(256, 256)) for i in (f(uv), warped))
+    corner = np.array([[12, 12, 1], [-12, 12, 1], [12, -12, 1.0]])
+    assert np.abs(corner @ (track(P1, P2, c) - W).T).max() < 0.05
+```
+
+The next test has an answer in closed form. If the image is a sine and the patch covers one period, the residual and the template's gradient sum
+to a step of $\sin(\omega e)/\omega$ for an error $e$. It points the right way as long as
+$|e|$ is less than half a wavelength. With a wavelength of 25 pixels, a start 11.5 pixels away must arrive, and a start 13.5
+pixels away must land on the next period:
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_basin_of_a_sine_is_half_its_wavelength():
+    def image(shift):
+        uv = pixels(128) - [shift, 0]
+        return [np.sin(uv * 2 * np.pi / 25).sum(1).reshape(128, 128)]
+
+    for shift, ends in ((11.5, 11.5), (13.5, 13.5 - 25)):
+        A = track(image(0), image(shift), np.array([64, 64]), free=[4, 5])
+        assert np.abs(A[:2, 2] - [ends, 0]).max() < 0.02
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def pyramid(img, levels=4):
+    """Smooth, then keep every second pixel: u becomes u / 2."""
+    out, k = [img], np.array([1, 4, 6, 4, 1]) / 16
+    for _ in range(levels - 1):
+        img = correlate1d(correlate1d(img, k, 0), k, 1)[::2, ::2]
+        out.append(img)
+    return out
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def track(P1, P2, c, A=np.eye(3), half=12, free=range(6), iters=60):
+    """Follow the patch around pixel c of image 1 into image 2, from the
+    top of the pyramids down. Returns the warp of offsets from c; A is
+    where to start, free lists the parameters to estimate."""
+    s, free, A = np.arange(-half, half + 1.0), list(free), A.copy()
+    x = np.stack(np.meshgrid(s, s), -1).reshape(-1, 2)
+    x1 = np.column_stack([x, np.ones(len(x))])
+    for L in reversed(range(len(P1))):
+        u = c / 2**L + x
+        T, g = sample(P1[L], u)[0], gradient(P1[L], u)
+        # columns gu x, gv x, gu y, gv y, gu, gv
+        J = np.einsum("nk,ng->nkg", x1, g).reshape(-1, 6)[:, free]
+        A[:2, 2] /= 2**L
+        for _ in range(iters):
+            I, ok = sample(P2[L], c / 2**L + x1 @ A[:2].T)
+            if ok.mean() < 0.5:
+                break
+            dp = np.zeros(6)
+            dp[free] = ic_step(J[ok], (I - T)[ok])
+            A = compose(A, dp)
+            if np.abs(dp).max() < 1e-5:
+                break
+        A[:2, 2] *= 2**L
+    return A
+```
+
+- only the shift changes with the level. The other four numbers of the warp have no unit, so they stay
+- the shift in the known warp is 18 pixels. With 5 pixels, a tracker that forgot to scale the shift between levels passed, because
+  level 0 alone could repair it. A test of a pyramid must need the pyramid
+- `[::2, ::2]` after a symmetric filter puts pixel $(u, v)$ at $(u/2, v/2)$. The mean of 2 × 2 pixels puts it a quarter of a coarse pixel
+  away from there. Both images move together, so the tracker's answer does not change, and only the ramp test sees it
+- `J` is built once per level. That is the gain of the inverse form
+:::
+
+### Step 4: how a grey level changes with the camera
+
+Write `project`, `lift`, `exp` and `pose_rows(g, X, K)`, which turns image gradients `(n, 2)` and points `(n, 3)` into the `(n, 6)`
+rows of @eq-direct-jac-ic, without the factor $e^a$. On an image that is a ramp, the gradient is the same everywhere, and the derivative can be checked without
+any image:
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_pose_rows_numerically():
+    uv, g = pixels(256, 50, 20), np.array([2.0, 3.0])
+    X = lift(uv, 3 + uv[:, 0] / 100)
+    J = pose_rows(np.tile(g, (len(X), 1)), X, K)
+    # on a ramp of slope g the grey level is g . pixel, without an image
+    for k, d in enumerate(1e-6 * np.eye(6)):
+        up, down = (project(X @ E[:3, :3].T + E[:3, 3], K) @ g
+                    for E in (exp(d), exp(-d)))
+        np.testing.assert_allclose(J[:, k], (up - down) / 2e-6, atol=1e-5)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def project(X, K):
+    return X[:, :2] / X[:, 2:] * [K[0, 0], K[1, 1]] + K[:2, 2]
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def lift(uv, z):
+    """Points of camera 1 from pixels and depths."""
+    x = (uv - K[:2, 2]) / [K[0, 0], K[1, 1]]
+    return np.column_stack([x, np.ones(len(x))]) * z[:, None]
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def exp(xi):
+    """A 4 x 4 pose from (translation, rotation vector)."""
+    x, y, z, a, b, c = xi
+    return expm(np.array([[0, -c, b, x], [c, 0, -a, y], [-b, a, 0, z],
+                          [0, 0, 0, 0.0]]))
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def pose_rows(g, X, K):
+    """(n, 6): how the grey level at the pixel of Exp(xi) X changes with
+    xi, from the image gradients g."""
+    x, y, z = X.T
+    gx, gy = g[:, 0] * K[0, 0] / z, g[:, 1] * K[1, 1] / z
+    G = np.stack([gx, gy, -(gx * x + gy * y) / z], 1)
+    return np.hstack([G, np.cross(X, G)])
+```
+
+`G` is the gradient seen from the point: how the grey level changes when the point moves 1 m along each axis. The columns for the rotation are
+$\mathbf{X} \times \mathbf{g}$, in that order. Swapped, the sign is wrong.
+:::
+
+### Step 5: the pose and the light
+
+Write `align(P1, P2, uv, z)`. It returns the pose $T_{21}$, the brightness $(a, b)$ of @eq-direct-affine and the root mean square
+of the residual. The data are two views of a flat textured wall that stands at an angle. A ray meets a plane at a
+known place, so the second image is exact:
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def scene(xi, seed=0, n=256, normal=np.array([0.3, 0.1, 1]), h=4.0):
+    """Two cameras see the textured wall normal . X = h (in camera 1).
+    Returns both images, chosen pixels of image 1, their depth, T."""
+    T, f, uv = exp(xi), texture(seed), pixels(n)
+    Ti = np.linalg.inv(T)
+    d = lift(uv, np.ones(len(uv))) @ Ti[:3, :3].T
+    s = (h - normal @ Ti[:3, 3]) / (d @ normal)
+    seen = project(s[:, None] * d + Ti[:3, 3], K)
+    at = pixels(n, 4, 16)
+    z = h / (lift(at, np.ones(len(at))) @ normal)
+    return f(uv).reshape(n, n), f(seen).reshape(n, n), at, z, T
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def error(T, truth):
+    return 1e3 * np.linalg.norm((np.linalg.inv(truth) @ T)[:3, 3])
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_align_finds_pose_and_light():
+    I1, I2, uv, z, T = scene([0.3, -0.05, 0.1, 0.02, 0.06, -0.03])
+    out, (a, b), _ = align(pyramid(I1), pyramid(0.6 * I2 + 15), uv, z)
+    assert error(out, T) < 2 and np.abs((out - T)[:3, :3]).max() < 5e-4
+    # reading between pixels costs about 1 % of the contrast
+    assert abs(np.exp(a) / 0.6 - 1) < 0.02
+    assert abs(np.exp(a) * 128 + b - (0.6 * 128 + 15)) < 0.3
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def align(P1, P2, uv, z, light=True, iters=60):
+    """Pose T of camera 1 in camera 2 from the grey levels at pixels uv
+    of image 1 with depth z. Returns T, (a, b) and the RMS residual."""
+    X, T, ab = lift(uv, z), np.eye(4), np.zeros(2)
+    for L in reversed(range(len(P1))):
+        KL = np.diag([1 / 2**L, 1 / 2**L, 1]) @ K
+        I1 = sample(P1[L], uv / 2**L)[0]
+        Jp = pose_rows(gradient(P1[L], uv / 2**L), X, KL)
+
+        def residual(T, ab):
+            Y = X @ T[:3, :3].T + T[:3, 3]
+            I2, ok = sample(P2[L], project(Y, KL))
+            ok &= Y[:, 2] > 0
+            r = (I2 - np.exp(ab[0]) * I1 - ab[1])[ok]
+            # a pose that shows half of the points or fewer is no answer
+            return r, ok, r @ r / len(r) if ok.mean() > 0.5 else np.inf
+
+        (r, ok, cost), mu = residual(T, ab), 1e-3
+        for _ in range(iters):
+            s = np.exp(ab[0]) * np.column_stack([Jp, -I1])
+            J = np.column_stack([s, -np.ones(len(s))])[ok]
+            J = J if light else J[:, :6]
+            H, d = J.T @ J, np.zeros(8)
+            H += mu * np.diag(np.diag(H))
+            d[: J.shape[1]] = np.linalg.solve(H, -J.T @ r)
+            new = T @ exp(d[:6]), ab + d[6:]
+            trial = residual(*new)
+            mu = mu / 10 if trial[2] < cost else mu * 10
+            if trial[2] < cost:
+                (T, ab), (r, ok, cost) = new, trial
+            if np.abs(d[:6]).max() < 1e-6 or mu > 1e8:
+                break
+    return T, ab, np.sqrt(cost)
+```
+
+- the intrinsics are divided by $2^L$ at level $L$, but the depth and the pose are not
+- this loop is `levenberg` from @sec-batch-write. Our first version stopped a level as soon as a step raised the cost, and
+  on 12 walls with a move of 0.4 m it found no pose, against 12 for this one. On the first wall the first step was
+  $a = -0.86$, $b = 110$. On a straight line that is a gain of 0.14, but $e^{-0.86}$ is 0.42, so every pixel became about 36 grey levels too bright and the cost rose.
+  Damping tries a shorter step instead of giving up
+- the estimated gain is about 1 % too small even when nothing is wrong. Reading between pixels averages neighbours, which takes contrast out of
+  image 2, and $a$ explains it. For this texture the expected loss is $\frac{\pi^2}{3}$ times the mean of $1/\lambda^2$ over its
+  wavelengths $\lambda$, or 0.9 %. That is where the 2 % in the test comes from
+:::
+
+### Step 6: break it
+
+Two assumptions carry the method: the start lies in the basin, and the light does not change. Break both. Before you run
+it, guess the error in millimetres when image 2 is 5 % darker and the program does not know:
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def main():
+    f, uv, turn = texture(1), pixels(256), np.arange(8) * np.pi / 4
+    P1 = pyramid(f(uv).reshape(256, 256))
+    print("patches within 0.1 px     1 level   4 levels   search first")
+    for size in (8, 16, 32, 40):
+        ok = np.zeros(3, int)
+        for shift in size * np.stack([np.cos(turn), np.sin(turn)], 1):
+            P2 = pyramid(f(uv - shift).reshape(256, 256))
+            for c in pixels(256, 35, 110):
+                for k, n in enumerate((1, 4, 4)):
+                    A = search(P1, P2, c) if k == 2 else np.eye(3)
+                    A = track(P1[:n], P2[:n], c, A, free=[4, 5])
+                    ok[k] += np.hypot(*(A[:2, 2] - shift)) < 0.1
+        print(f"  shift {size:2d} px {ok[0]:15d}/32{ok[1]:8d}/32"
+              f"{ok[2]:12d}/32")
+
+    scenes = [scene([0.4, 0, 0, 0, 0, 0], seed) for seed in range(6)]
+    print("camera moved 0.4 m, 6 walls  within 2 mm   median  residual")
+    for what, levels, gain, bias, light in (
+            ("4 levels", 4, 1, 0, True), ("1 level", 1, 1, 0, True),
+            ("4 levels, 0.95 I", 4, 0.95, 0, True),
+            ("  without a and b", 4, 0.95, 0, False),
+            ("4 levels, 0.6 I + 15", 4, 0.6, 15, True),
+            ("  without a and b", 4, 0.6, 15, False)):
+        out = []
+        for I1, I2, uv, z, T in scenes:
+            P2 = pyramid(gain * I2 + bias, levels)
+            Te, _, rms = align(pyramid(I1, levels), P2, uv, z, light)
+            out.append((error(Te, T), rms))
+        mm, rms = np.median(out, 0)
+        found = sum(e < 2 for e, _ in out)
+        print(f"  {what:22}{found:12d}/6{mm:9.1f} mm{rms:7.1f}")
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_sample_and_gradient_by_hand
+ok test_step_by_hand
+ok test_compose_by_hand
+ok test_pyramid_keeps_positions
+ok test_basin_of_a_sine_is_half_its_wavelength
+ok test_track_finds_a_known_warp
+ok test_search_finds_a_far_patch
+ok test_pose_rows_numerically
+ok test_align_finds_pose_and_light
+patches within 0.1 px     1 level   4 levels   search first
+  shift  8 px              25/32      32/32          32/32
+  shift 16 px              10/32      32/32          32/32
+  shift 32 px               3/32      20/32          32/32
+  shift 40 px               1/32      16/32          32/32
+camera moved 0.4 m, 6 walls  within 2 mm   median  residual
+  4 levels                         6/6      0.1 mm    0.1
+  1 level                          1/6    219.5 mm   17.1
+  4 levels, 0.95 I                 6/6      0.1 mm    0.1
+    without a and b                0/6      5.2 mm    6.5
+  4 levels, 0.6 I + 15             6/6      0.1 mm    0.1
+    without a and b                0/6   1246.0 mm   38.5
+```
+
+One level begins to lose patches at 8 pixels, and at 16 it loses most. Four
+levels hold to 16 pixels and begin to fail at 32, which is 4 pixels at the top level. The last column belongs to step 7.
+
+A light change of 5 % costs 5 mm on a move of 400 mm, and nothing looks wrong: the pose is close. With 60 % of the
+light and an offset of 15, the answer is more than a metre away. The residual tells you in both cases. It is
+6.5 grey levels where a good alignment leaves 0.1, so print it next to every pose. These images have no noise. On a real camera,
+compare the residual with the noise of the sensor.
+
+### Step 7: what a mature system does
+
+The first failure is a bad start, and more iterations do not cure it. The remedies are a better start or a wider search. A better start comes
+from a prediction: the motion of the last frame, or the IMU of @sec-preint. A wider search needs no prediction. Try every whole-pixel shift at the top
+level, where 13 × 13 shifts cover ±48 pixels, and begin at the best one:
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def search(P1, P2, c, half=12, reach=6):
+    """The whole-pixel shift at the top of the pyramids, up to reach in u
+    and v, where the patch looks most alike, as a warp to start from."""
+    s = 2 ** (len(P1) - 1)
+    x, best, A = pixels(2 * half + 1) - half, np.inf, np.eye(3)
+    T = sample(P1[-1], c / s + x)[0]
+    for shift in pixels(2 * reach + 1) - reach:
+        I, ok = sample(P2[-1], c / s + x + shift)
+        # the variance ignores a change of the mean brightness
+        if ok.mean() > 0.5 and np.var((I - T)[ok]) < best:
+            best, A[:2, 2] = np.var((I - T)[ok]), s * shift
+    return A
+```
+
+```{.python filename="chapters/11-direct-methods/scratch.py"}
+def test_search_finds_a_far_patch():
+    f, uv, c = texture(2), pixels(256), np.array([128.0, 128])
+    P1, P2 = (pyramid(f(uv - d).reshape(256, 256))
+              for d in ([0, 0], [40, -24]))
+    np.testing.assert_allclose(search(P1, P2, c)[:2, 2], [40, -24])
+```
+
+We expected this to work as long as the shift stays inside the search, and it does: 32 of 32 at 40 pixels. It took about five times as long as the
+whole tracker after it, so use it when a track is lost and not in every frame. It also finds only what looks
+alike: on a repeated pattern the best shift can be a wrong one, and nothing in this method will notice.
+
+The second failure is a missing part of the model, and $(a, b)$ is that part. The table shows the repair working at both changes. It covers one gain and one offset for
+the whole image. We made only the right half of image 2 darker, by 30 %. On a move of 100 mm the error was 20 mm with $(a, b)$ and 15 mm without. A shadow
+needs a pair for each patch, or an error that ignores the brightness.
+
+Every pixel here belongs to one rigid wall. For real images add the Huber weights of @eq-direct-cost and choose pixels
+with a gradient, as @sec-direct-se3 does.
+
 ## When your numbers disagree {#sec-direct-disagree}
 
 A direct method returns a pose whether or not it found the right minimum, and the instruments that test it, a

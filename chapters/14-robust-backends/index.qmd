@@ -846,6 +846,451 @@ With `--reference` it uses `slamkit` and prints "all agree". If DCS is close but
 factor 2. If GNC-TLS differs, check the two band edges of @eq-robust-gnc-tls: a weight that is 1 or 0 on the wrong side
 of an edge changes which closures survive the first iterations, and the run diverges from there.
 
+## Write it yourself {#sec-robust-write}
+
+The kernel you wrote in @sec-batch-write failed in one case: with odometry that turns 2° too far at every step, it threw away every true loop
+closure and the error rose from 1.35 m to 14.22 m. You now write two methods that do not start by judging closures one by one at a bad
+start, in the same world. Then you look for the cases that defeat them.
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+"""Chapter 14 from scratch: two ways to find false loop closures in a
+pose graph, and the cases that defeat both. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+from itertools import combinations
+
+import numpy as np
+from scipy.stats import chi2
+
+GATE = chi2.ppf(0.99, 3)  # 11.34
+# wrong closures (i, j, z): one, and 22 that agree with each other, because
+# they take every place for one ten poses further on
+LIE = [(0, 30, (0, 0, 0))]
+CROWD = [(i, i + 70, (0, 0, 0)) for i in range(0, 44, 2)]
+```
+
+### Step 1: a solver with a weight on every edge
+
+Write `solve(X, g, w)`. The graph `g` is a dictionary with the edges `I`, `J`, the measurements `Z` `(m, 3)` and the noise. The weight `w` `(m,)` multiplies the squared
+residual. You have all of it from @sec-batch-write. With 120 poses a dense matrix is fast enough. Test it with random weights, so that a weight in the wrong place shows:
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def circle(false=(), bias=0.0, n=60, seed=0):
+    """The world of chapter 05: a circle driven twice, a loop closure at
+    every fifth pose. false lists wrong closures (i, j, z). Returns the
+    truth, dead reckoning, the graph and which edges are closures."""
+    rng, sigma = np.random.default_rng(seed), np.array([0.05, 0.05, 0.01])
+    a = np.arange(2 * n) * 2 * np.pi / n
+    X = np.c_[10 * np.sin(a), 10 - 10 * np.cos(a), wrap(a)]
+    I = np.r_[np.arange(2 * n - 1), np.arange(0, n, 5)]
+    J = np.r_[np.arange(1, 2 * n), np.arange(0, n, 5) + n]
+    Z = between(X[I], X[J]) + rng.normal(size=(len(I), 3)) * sigma
+    Z[: 2 * n - 1, 2] += bias
+    for i, j, z in false:
+        z = z + rng.normal(size=3) * sigma
+        I, J, Z = np.r_[I, i], np.r_[J, j], np.r_[Z, [z]]
+    g = {"I": I, "J": J, "Z": Z, "sigma": sigma}
+    loops = np.arange(len(I)) >= 2 * n - 1
+    return X, chain(X[:1], Z[~loops]), g, loops
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def chain(x, Z):
+    """Dead reckoning from pose x (1, 3)."""
+    for z in Z:
+        x = np.r_[x, compose(x[-1:], z[None])]
+    return x
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def test_solver_against_scipy():
+    from scipy.optimize import least_squares
+
+    _, x, g, _ = circle(n=10)
+    w = np.random.default_rng(1).uniform(0.1, 1, len(g["I"]))
+
+    def r(d):
+        Y = x + np.r_[np.zeros(3), d].reshape(-1, 3)
+        e = between(Y[g["I"]], Y[g["J"]]) - g["Z"]
+        e[:, 2] = wrap(e[:, 2])
+        return (e / g["sigma"] * np.sqrt(w)[:, None]).ravel()
+
+    ref = least_squares(r, np.zeros(3 * len(x) - 3), xtol=1e-12)
+    ours = solve(x, g, w)
+    np.testing.assert_allclose(w @ chi_square(ours, g), 2 * ref.cost)
+    np.testing.assert_allclose((ours - x).ravel()[3:], ref.x, atol=1e-5)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def wrap(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def rot(a):
+    """(n,) angles to (n, 2, 2) rotations."""
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, -s], [s, c]]).transpose(2, 0, 1)
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def between(Xi, Xj):
+    """Pose j seen from pose i, for (n, 3) arrays of (x, y, heading)."""
+    t = (rot(-Xi[:, 2]) @ (Xj - Xi)[:, :2, None])[..., 0]
+    return np.column_stack([t, wrap(Xj[:, 2] - Xi[:, 2])])
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def compose(Xi, Z):
+    """The poses that lie at Z as seen from the poses Xi."""
+    t = (rot(Xi[:, 2]) @ Z[:, :2, None])[..., 0]
+    return np.column_stack([Xi[:, :2] + t, wrap(Xi[:, 2] + Z[:, 2])])
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def chi_square(X, g):
+    """The squared, whitened residual of every edge."""
+    r = between(X[g["I"]], X[g["J"]]) - g["Z"]
+    r[:, 2] = wrap(r[:, 2])
+    return ((r / g["sigma"]) ** 2).sum(1)
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def solve(X, g, w, iters=100):
+    """Levenberg-Marquardt over all poses but the first. g holds edges
+    I -> J, measurements Z and noise sigma; w weighs each edge."""
+    n, (I, J) = len(X), (g["I"], g["J"])
+    cost, mu = w @ chi_square(X, g), 1e-3
+    for _ in range(iters):
+        r = between(X[I], X[J]) - g["Z"]
+        p, r[:, 2] = r[:, :2] + g["Z"][:, :2], wrap(r[:, 2])
+        A, B = np.zeros((len(I), 3, 3)), np.zeros((len(I), 3, 3))
+        B[:, :2, :2], B[:, 2, 2] = rot(-X[I, 2]), 1
+        A[:] = -B
+        A[:, 0, 2], A[:, 1, 2] = p[:, 1], -p[:, 0]
+        W = w[:, None] / g["sigma"] ** 2
+        H, b = np.zeros((n, n, 3, 3)), np.zeros((n, 3))
+        for P, a in ((A, I), (B, J)):
+            Pt = np.swapaxes(P * W[..., None], 1, 2)
+            np.add.at(b, a, (Pt @ r[..., None])[..., 0])
+            for Q, c in ((A, I), (B, J)):
+                np.add.at(H, (a, c), Pt @ Q)
+        H = H.transpose(0, 2, 1, 3).reshape(3 * n, 3 * n)[3:, 3:]
+        H += mu * np.diag(np.diag(H))
+        d = np.linalg.solve(H, -b.ravel()[3:]).reshape(-1, 3)
+        new = X + np.r_[np.zeros((1, 3)), d]
+        c_new = w @ chi_square(new, g)
+        if c_new < cost:
+            X, cost, mu = new, c_new, mu / 10
+        else:
+            mu *= 10
+        if np.abs(d).max() < 1e-9 or mu > 1e9:
+            break
+    return X
+```
+:::
+
+### Step 2: graduated non-convexity
+
+Write `tls_weight(c, mu)`, @eq-robust-gnc-tls, and then `gnc(X, g, loops)`. Solve once with all weights at 1, set $\mu$ from the worst closure, and
+repeat: weights, solve, raise $\mu$ by 1.4. Only the closures get weights. The first test is the example of @sec-robust-hand. The second has a strong
+answer: when the lie has weight 0 and all others have 1, the result must equal the graph without the lie.
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def test_weight_by_hand():
+    w = tls_weight(np.array([5.6, 6.41, 22.7]), 1.0)
+    np.testing.assert_allclose(w, [1, 0.8814, 0], atol=1e-4)
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def test_gnc_ends_as_if_the_lie_were_never_told():
+    _, x, g, loops = circle(LIE)
+    clean = {k: v if k == "sigma" else v[:-1] for k, v in g.items()}
+    want = solve(x, clean, np.ones(len(loops) - 1))
+    out, w = gnc(x, g, loops)
+    assert w[-1] == 0 and w[:-1].min() == 1
+    np.testing.assert_allclose(out, want, atol=1e-6)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def tls_weight(c, mu):
+    """The weight of an edge with chi-square c: eq-robust-gnc-tls."""
+    w = np.sqrt(GATE * mu * (mu + 1) / np.maximum(c, 1e-12)) - mu
+    return np.clip(w, 0, 1)
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def gnc(X, g, loops):
+    """Graduated non-convexity. loops marks the edges that may be false.
+    Returns the poses and the final weights."""
+    w = np.ones(len(loops))
+    X = solve(X, g, w)
+    worst = chi_square(X, g)[loops].max(initial=0)
+    if worst <= GATE:
+        return X, w
+    mu = GATE / (2 * worst - GATE)
+    while True:
+        w[loops] = tls_weight(chi_square(X, g)[loops], mu)
+        X = solve(X, g, w)
+        if np.all((w == 0) | (w == 1)) or mu > 1e6:
+            return X, w
+        mu *= 1.4
+```
+
+- `np.clip` replaces the three cases of the formula, because the middle one is above 1 where the first applies and below 0 where the last does
+- start $\mu$ where the formula says. We tried $\mu = 1$. One lie was still found, but with twelve closures that agree on a wrong
+  place the error was 1.66 m instead of 0.19 m
+- when odometry gets a weight too, all edges of a pose can end at zero. In three of six runs with false closures the matrix became singular
+:::
+
+### Step 3: do two closures agree?
+
+A closure from $i$ to $j$ asks for a motion of the plane: the one that carries the dead-reckoned pose $j$ to where it was seen from $i$. Two true closures ask for
+the same motion, up to noise. Write `pair_statistic(X, g, loops)`, an `(m, m)` array of the $q_{ab}$ of @eq-robust-pcm. The work is in the
+covariance, and a mistake there gives no error, only wrong decisions. So test its distribution. For true closures the mean must be 3:
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def test_statistic_is_chi_square():
+    # true closures must have a mean of 3: four between any two poses,
+    # and four side by side, where the closures' own noise counts most
+    rng, means = np.random.default_rng(0), []
+    for seed in range(60):
+        X, _, _, _ = circle(seed=seed)
+        ij = [np.sort(rng.choice(120, 2, replace=False)) for _ in range(4)]
+        ij += [(k, k + 60) for k in range(20, 24)]
+        more = [(i, j, between(X[[i]], X[[j]])[0]) for i, j in ij]
+        _, x, g, loops = circle(more, seed=seed)
+        loops[:-8] = False
+        q = pair_statistic(x, g, loops)
+        u = np.triu_indices(4, 1)
+        means.append([np.diag(q).mean(), q[:4, :4][u].mean(),
+                      q[4:, 4:][u].mean()])
+    m, s = np.mean(means, 0), np.std(means, 0) / np.sqrt(60)
+    assert np.all(np.abs(m - 3) < 3 * s)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def adjoint(X):
+    """(n, 3, 3): a small motion of a pose in its own axes, as a motion of
+    the whole plane."""
+    A = np.zeros((len(X), 3, 3))
+    A[:, :2, :2], A[:, 2, 2] = rot(X[:, 2]), 1
+    A[:, 0, 2], A[:, 1, 2] = X[:, 1], -X[:, 0]
+    return A
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def pair_statistic(X, g, loops):
+    """(m, m) chi-square values. A closure asks for a motion D of the
+    plane that takes the dead-reckoned pose J to where it was seen from
+    pose I. Two true closures ask for the same D, up to noise."""
+    def spread(A):
+        return (A * g["sigma"] ** 2) @ np.swapaxes(A, 1, 2)
+
+    I, J, Z = g["I"][loops], g["J"][loops], g["Z"][loops]
+    seen, k = compose(X[I], Z), np.arange(len(X))
+    turn = seen[:, 2] - X[J, 2]
+    D = np.column_stack(
+        [seen[:, :2] - (rot(turn) @ X[J, :2, None])[..., 0], turn])
+    A, own, step = adjoint(D), spread(adjoint(seen)), spread(adjoint(X))
+    # one closure against the odometry alone, on the diagonal
+    q = np.zeros((len(I), len(I)))
+    for a in range(len(I)):
+        S = step[I[a] + 1 : J[a] + 1].sum(0) + own[a]
+        e = np.r_[D[a, :2], wrap(turn[a])]
+        q[a, a] = e @ np.linalg.solve(S, e)
+    for a, b in combinations(range(len(I)), 2):
+        t = turn[a] - turn[b]
+        e = D[a, :2] - rot(np.array([t]))[0] @ D[b, :2]
+        e = np.r_[e, wrap(t)]
+        # the odometry between the starts, and between the ends
+        s = 1.0 * ((k > I[a]) & (k <= I[b])) - ((k > I[b]) & (k <= I[a]))
+        f = 1.0 * ((k > J[a]) & (k <= J[b])) - ((k > J[b]) & (k <= J[a]))
+        S, F, both = (np.tensordot(c, step, 1)
+                      for c in (s * s, f * f, s * f))
+        cross = A[a] @ both
+        S = S + A[a] @ F @ A[a].T - cross - cross.T + own[a] + own[b]
+        q[a, b] = q[b, a] = e @ np.linalg.solve(S, e)
+    return q
+```
+
+With every motion written in the frame of the map, @eq-robust-pcm-cov becomes short: each odometry step between the two starts or between the two ends adds
+its covariance, and a step in both adds the cross term. The diagonal holds another number, one closure judged against the odometry alone. You need it
+in step 6. The four neighbours in the test are there because the first version of it did not notice when we left out the noise of the closures: over long
+stretches the odometry hides it.
+:::
+
+### Step 4: the largest set that agrees
+
+Write `largest_clique(ok)` for a boolean `(m, m)` array. Try every set, but leave a branch when it cannot beat the best one so far. For nine closures you can
+compare with all 511 subsets:
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def test_clique_against_all_subsets():
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        ok = rng.random((9, 9)) < 0.6
+        ok = np.triu(ok, 1) | np.triu(ok, 1).T
+        best = max(k for k in range(1, 10)
+                   for c in combinations(range(9), k)
+                   if all(ok[a, b] for a, b in combinations(c, 2)))
+        found = largest_clique(ok)
+        assert len(found) == best
+        assert all(ok[a, b] for a, b in combinations(found, 2))
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def largest_clique(ok):
+    """The largest set in which every pair is ok, by trying all, but
+    leaving a branch when it cannot beat the best."""
+    near = [set(np.flatnonzero(row)) - {k} for k, row in enumerate(ok)]
+    best = []
+
+    def grow(chosen, left):
+        nonlocal best
+        if len(chosen) > len(best):
+            best = chosen
+        for v in sorted(left, key=lambda v: -len(near[v] & left)):
+            if len(chosen) + len(left) <= len(best):
+                return
+            grow(chosen + [v], left & near[v])
+            left = left - {v}
+
+    grow([], set(range(len(ok))))
+    return sorted(best)
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def pcm(X, g, loops):
+    """Pairwise consistency maximisation, then plain least squares."""
+    keep = largest_clique(pair_statistic(X, g, loops) < GATE)
+    w = np.ones(len(loops))
+    w[loops] = 0
+    w[np.flatnonzero(loops)[keep]] = 1
+    return solve(X, g, w), w
+```
+
+This is exact and fine for some dozens of closures. The time can grow exponentially, so for hundreds use a heuristic, as @sec-robust-pcm does.
+:::
+
+### Step 5: break both
+
+Six cases: no lie, one lie, 22 lies that agree, and the same three with biased odometry. Before you run them, write down which method fails where. Look at the first three
+columns now. The last two are the subject of step 6.
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def main():
+    bias = np.radians(2)
+    print("error (m), and true/false closures kept")
+    print(" " * 18 + "least squares     GNC          PCM       "
+          "gate, GNC    PCM, bias")
+    for name, false, b in (
+            ("no lie", [], 0), ("one lie", LIE, 0), ("22 agree", CROWD, 0),
+            ("bias", [], bias), ("bias, one lie", LIE, bias),
+            ("bias, 22 agree", CROWD, bias)):
+        X, x, g, loops = circle(false, b)
+        n = len(loops) - len(false)
+        results = [(solve(x, g, np.ones(len(loops))), np.ones(len(loops)))]
+        results += [method(x, g, loops) for method in
+                    (gnc, pcm, gate_then_gnc, pcm_then_bias)]
+        line = f"  {name:16}"
+        for Y, w in results:
+            e = np.sqrt(((Y - X)[:, :2] ** 2).sum(1).mean())
+            kept = f"{(w[:n][loops[:n]] > 0).sum()}/{(w[n:] > 0).sum()}"
+            line += f"{e:7.2f}{kept:>6}"
+        print(line)
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_weight_by_hand
+ok test_solver_against_scipy
+ok test_clique_against_all_subsets
+ok test_statistic_is_chi_square
+ok test_gnc_ends_as_if_the_lie_were_never_told
+error (m), and true/false closures kept
+                  least squares     GNC          PCM       gate, GNC    PCM, bias
+  no lie             0.19  12/0   0.19  12/0   0.23   9/0   0.19  12/0   0.23   9/0
+  one lie           16.14  12/1   0.19  12/0   0.23   9/0   0.19  12/0   0.23   9/0
+  22 agree          12.91 12/22   8.13  0/15   9.96  0/14   0.19  12/0  11.06  0/12
+  bias               1.35  12/0   1.35  12/0   1.35  11/0  14.18   0/0   0.23   9/0
+  bias, one lie     16.30  12/1  14.18   0/0   1.35  11/0  14.18   0/0   0.23   9/0
+  bias, 22 agree    14.01 12/22  14.18   0/0  11.28  0/16  14.18   0/0  11.98  0/17
+```
+
+One lie is harmless for both. PCM keeps only 9 of the 12 true closures here. That is an unlucky draw: over 50 seeds it keeps 11.6 on average.
+
+22 lies that agree outvote 12 true closures. PCM looks for the largest group and finds the wrong one. GNC is fooled as well, since dropping the true
+closures is cheaper than dropping the lies. The map is smooth, the weights are 0 and 1, and nothing in the output looks wrong.
+
+With biased odometry alone, GNC does repair the failure of chapter 05: it begins with plain least squares, where all closures fit, and rejects
+none. But the 1.35 m of the bias stay. Add one lie, and it rejects everything and returns dead reckoning. PCM survives this case, for a reason that belongs to this
+world: both laps turn too far by the same amount, so the bias cancels between two closures. With the bias in the second lap only, PCM kept 2 of the 12.
+
+### Step 6: what a mature system does {#sec-robust-write-mature}
+
+The two failures have different causes, so they need different repairs.
+
+The wrong majority agrees with itself but not with the odometry. Over 70 steps the heading of the odometry is good to about 5°, and the lies ask for 60°. So judge each closure alone first, with
+the diagonal of `pair_statistic`, and give GNC only what passes.
+
+The bias is a model error. No weight can remove it, but it can be estimated: after PCM, the mean difference between the turns the odometry reports and the turns of the
+solution is the bias. Subtract it, integrate again, and judge all closures again.
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def gate_then_gnc(X, g, loops):
+    """Remove what the odometry alone calls impossible, then GNC."""
+    keep = np.ones(len(loops), bool)
+    keep[loops] = np.diag(pair_statistic(X, g, loops)) < GATE
+    small = {k: v if k == "sigma" else v[keep] for k, v in g.items()}
+    X, some = gnc(X, small, loops[keep])
+    w = np.zeros(len(loops))
+    w[keep] = some
+    return X, w
+```
+
+```{.python filename="chapters/14-robust-backends/scratch.py"}
+def pcm_then_bias(X, g, loops, rounds=5):
+    """PCM, then the turn that odometry adds at every step is estimated
+    from what is left, taken out, and all closures are judged again."""
+    g, odo = {**g, "Z": g["Z"].copy()}, ~loops
+    Y, w = pcm(X, g, loops)
+    for _ in range(rounds):
+        turned = between(Y[g["I"][odo]], Y[g["J"][odo]])[:, 2]
+        g["Z"][odo, 2] -= np.mean(wrap(g["Z"][odo, 2] - turned))
+        Y, w = pcm(chain(X[:1], g["Z"][odo]), g, loops)
+    return Y, w
+```
+
+We expected each to repair its own case and to fail on the other, and the last two columns say so. The gate believes the stated noise of the odometry, so with a bias it rejects every
+true closure. The bias estimate believes the closures it has, so the wrong majority teaches it a wrong bias. When both happen at once, neither
+helps, and we know no repair inside the graph. The missing information has to come from outside: look at the places again. @sec-place-gv checks
+the geometry of the images before a closure enters, and that is where a system should spend its effort. Whatever you use, compare the number of closures that you
+keep with the number you were offered. "0 of 12" is the clearest sign in this table, and least squares would not have told you.
+
 ## When your numbers disagree {#sec-robust-disagree}
 
 Every failure in this lab looked at first like a broken method, and none was. The test that separated the causes was

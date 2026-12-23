@@ -726,6 +726,493 @@ graph A, and prints the three numbers beside the book's ({{< var ch13.ex_gn_cost
 iteration converges to a different point, as GTSAM's does. If the fill is close but not equal, look at ties: the book breaks them towards
 the lowest index.
 
+## Write it yourself {#sec-graph-write}
+
+In @sec-batch-write you gave a sparse matrix to `spsolve`, and in [session 6](../../workshop/6-loops.qmd) of the workshop you do it again. Now you write
+the part inside. The library below never builds the big matrix: it removes one variable at a time from a list of factors. The same
+function then gives you the fill, the covariance of a pose and the start of an incremental solver.
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+"""Chapter 13 from scratch: a small factor-graph library that solves by
+eliminating one variable at a time. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+```
+
+### Step 1: a factor is a function
+
+Let `prior(k, z, sigma)` and `between(i, j, z, sigma)` return a function. Given all poses `(n, 3)`, it returns a dictionary with one `(3, 3)`
+derivative for each pose it touches, and `(3,)` residuals, both divided by the noise. The derivatives are those of @sec-batch-write, for one
+edge at a time. The rest of the library sees only variables and blocks, so a new sensor is a new function and nothing else.
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def test_derivatives_numerically():
+    rng, h = np.random.default_rng(0), 1e-6
+    x, s = rng.normal(size=(2, 3)), np.array([0.1, 0.2, 0.3])
+    for f in (between(0, 1, rng.normal(size=3), s), prior(1, x[0], s)):
+        for k, B in f(x)[0].items():
+            for c in range(3):
+                d = np.zeros((2, 3))
+                d[k, c] = h
+                N = (f(x + d)[1] - f(x - d)[1]) / (2 * h)
+                np.testing.assert_allclose(B[:, c], N, atol=1e-7)
+    # from a heading of 3 to one of -3 rad is a turn of 0.28 to the left
+    x = np.array([[0, 0, 3.0], [0, 0, -3]])
+    r = between(0, 1, np.array([0, 0, 2 * np.pi - 6]), s)(x)[1]
+    np.testing.assert_allclose(r, 0, atol=1e-12)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def wrap(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def turn(a):
+    return np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def prior(k, z, sigma):
+    """A factor is a function of the poses x (n, 3). It returns its
+    derivative by each pose it touches, {k: (3, 3)}, and its residual,
+    both divided by the noise."""
+    def factor(x):
+        r = x[k] - z
+        return {k: np.diag(1 / sigma)}, np.r_[r[:2], wrap(r[2])] / sigma
+    return factor
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def between(i, j, z, sigma):
+    """Pose j was measured from pose i as z = (x, y, heading)."""
+    def factor(x):
+        Rt = turn(-x[i, 2])
+        p = Rt @ (x[j] - x[i])[:2]
+        r = np.r_[p - z[:2], wrap(x[j, 2] - x[i, 2] - z[2])]
+        A, B = np.zeros((3, 3)), np.eye(3)
+        A[:2], A[2, 2] = np.c_[-Rt, [p[1], -p[0]]], -1
+        B[:2, :2] = Rt
+        w = 1 / sigma[:, None]
+        return {i: w * A, j: w * B}, r / sigma
+    return factor
+```
+
+The last lines of the test are there because no other test noticed when we took `wrap` out. In this data
+a lane never crosses from $\pi$ to $-\pi$, and the solver repaired the rest by itself.
+:::
+
+### Step 2: remove one variable
+
+Write `eliminate(rows, order)`. To remove `v`, take the factors that touch it, stack their blocks with `v` first and the right side last, and
+do a QR decomposition. The first rows are what is known about `v` given its neighbours. The rows below no longer contain `v`: they are a new factor on the
+neighbours, and it goes back into the list. This is @eq-graph-elim without forming $H$. The test is the example of @sec-graph-hand-elim, in both orders:
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def scalar_graph(pairs):
+    """Numbers instead of poses, with a prior on the first."""
+    one = np.ones((1, 1))
+    return [({0: one}, np.zeros(1))] + [
+        ({i: -one, j: one}, np.zeros(1)) for i, j in pairs]
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def test_four_poses_by_hand():
+    rows = scalar_graph([(0, 1), (1, 2), (2, 3), (3, 1)])
+    a, b = eliminate(rows, [0, 1, 2, 3]), eliminate(rows, [1, 0, 2, 3])
+    assert fill(a) == 4 and fill(b) == 6
+    # order B: a block between 0 and 2 that no factor put there
+    np.testing.assert_allclose(b[1][1][2] / b[1][1][0], -0.2, atol=1e-12)
+    for net in (a, b):
+        R = np.array([[net[2][1][2][0, 0], net[2][1][3][0, 0]],
+                      [0, net[3][1][3][0, 0]]])
+        np.testing.assert_allclose(R.T @ R, [[1.6, -1.4], [-1.4, 1.6]])
+    assert by_degree(rows) == [0, 1, 2, 3] and by_degree(rows, max)[0] == 1
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def eliminate(rows, order):
+    """Least squares |J d + r|^2 one variable at a time. rows is a list
+    of ({variable: block}, r). Returns, in the order of elimination,
+    (v, blocks, y): R_vv d_v + sum of R_vs d_s = y."""
+    net = []
+    for v in order:
+        mine = [f for f in rows if v in f[0]]
+        rows = [f for f in rows if v not in f[0]]
+        size = {k: B.shape[1] for J, _ in mine for k, B in J.items()}
+        keys = [v] + sorted(set(size) - {v})
+        M = np.vstack([np.column_stack(
+            [J.get(k, np.zeros((len(r), size[k]))) for k in keys] + [-r])
+            for J, r in mine])
+        R, at = np.linalg.qr(M, "r"), size[v]
+        cols = np.split(R[:, :-1], np.cumsum([size[k] for k in keys])[:-1],
+                        axis=1)
+        net.append((v, {k: C[:at] for k, C in zip(keys, cols)}, R[:at, -1]))
+        if len(keys) > 1:
+            # what the rows of v say about its neighbours: a new factor
+            rest = {k: C[at:] for k, C in zip(keys[1:], cols[1:])}
+            rows.append((rest, -R[at:, -1]))
+    return net
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def fill(net):
+    return sum(len(R) - 1 for _, R, _ in net)  # blocks off the diagonal
+```
+
+- the blocks have any size, so the numbers of the hand example and the poses go through the same code
+- the signs of a QR decomposition are not unique. The test therefore compares $R^\top R$, or a ratio inside one row, and never `R` itself
+- the sign of the right side changes twice, because a factor stores $r$ and the system stores $-r$. Get one of them
+  wrong and the hand test still passes, as it has no residuals. The next test fails
+:::
+
+### Step 3: solve, in any order
+
+Write `back_substitute(net)`, from the last variable to the first, and `by_degree(rows)`, which chooses the order by the fewest neighbours. You
+need a graph with some width for this. A robot mows a lawn in eight lanes and recognises every second place of the lane beside it:
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def lawn(heading=0.03, seed=0, noise=1, lanes=8, n=12):
+    """A robot mows a lawn, lane beside lane, and in every lane it
+    recognises the places beside it. Returns the true poses, odometry
+    factors, loop factors and dead reckoning."""
+    rng = np.random.default_rng(seed)
+    lane, u = np.divmod(np.arange(lanes * n), n)
+    back = lane % 2 == 1
+    X = np.c_[np.where(back, n - 1 - u, u), lane, np.pi * back]
+    sigma = np.array([0.05, 0.05, heading])
+
+    def measure(i, j):
+        p = turn(-X[i, 2]) @ (X[j] - X[i])[:2]
+        error = noise * rng.normal(size=3) * sigma
+        return np.r_[p, X[j, 2] - X[i, 2]] + error
+
+    zs = [measure(k, k + 1) for k in range(len(X) - 1)]
+    x = [X[0]]
+    for z in zs:
+        x.append(x[-1] + np.r_[turn(x[-1][2]) @ z[:2], z[2]])
+    odo = [between(k, k + 1, z, sigma) for k, z in enumerate(zs)]
+    loops = []
+    for k in range(n, len(X), 2):
+        i = 2 * n * (k // n) - 1 - k  # the same column one lane back
+        if k - i > 1:
+            loops.append(between(i, k, measure(i, k), sigma))
+    start = prior(0, X[0], np.array([0.01, 0.01, 0.01]))
+    return X, [start] + odo, loops, np.array(x)
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def dense(rows, n):
+    """The whole Jacobian (m, 3 n) and residual, to check against."""
+    J = np.zeros((3 * len(rows), 3 * n))
+    for m, (blocks, _) in enumerate(rows):
+        for k, B in blocks.items():
+            J[3 * m : 3 * m + 3, 3 * k : 3 * k + 3] = B
+    return J, np.concatenate([r for _, r in rows])
+```
+
+The answer must not depend on the order, and `numpy` can count the fill without knowing about graphs:
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def test_every_order_gives_the_same_step():
+    X, odo, loops, x = lawn()
+    rows, n = [f(x) for f in odo + loops], len(X)
+    J, r = dense(rows, n)
+    want = np.linalg.lstsq(J, -r, rcond=None)[0].reshape(n, 3)
+    for order in (range(n), by_degree(rows),
+                  np.random.default_rng(0).permutation(n)):
+        d = back_substitute(net := eliminate(rows, order))
+        d = np.array([d[k] for k in range(n)])
+        np.testing.assert_allclose(d, want, atol=1e-8)
+        # numpy's factor of the reordered H has the same blocks
+        P = (3 * np.array(order)[:, None] + np.arange(3)).ravel()
+        L = np.linalg.cholesky((J.T @ J)[np.ix_(P, P)]).reshape(n, 3, n, 3)
+        assert fill(net) == (np.abs(L).max((1, 3)) > 1e-9).sum() - n
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def test_order_of_a_ring_by_hand():
+    # without 0 its neighbours 2 and 3 are joined, so they still have two
+    ring = scalar_graph([(0, 3), (3, 1), (1, 4), (4, 2), (2, 0)])
+    assert by_degree(ring) == [0, 1, 2, 3, 4]
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def back_substitute(net):
+    """The last variable depends on nothing, so begin there."""
+    d = {}
+    for v, R, y in reversed(net):
+        y = y - sum(R[k] @ d[k] for k in R if k != v)
+        d[v] = np.linalg.solve(R[v], y)
+    return d
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def by_degree(rows, pick=min):
+    """An elimination order: next the variable with the fewest
+    neighbours that are left, or with pick=max the most."""
+    near = {k: set() for J, _ in rows for k in J}
+    for J, _ in rows:
+        for k in J:
+            near[k] |= set(J) - {k}
+    order = []
+    while near:
+        v = pick(near, key=lambda k: (len(near[k]), k))
+        order.append(v)
+        nb = near.pop(v)
+        for k in nb:
+            near[k] = (near[k] | nb) - {k, v}
+    return order
+```
+
+If you forget to join the neighbours in `by_degree`, you still get a valid order and the right answer, with other fill than you think. Only the ring shows it.
+:::
+
+### Step 4: how well do you know one pose?
+
+The variable that is eliminated last has no neighbours left, so its block of the factor is all the information about it. Write
+`marginal(rows, v)` in three lines and compare it with the inverse of the whole matrix:
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def test_marginal_is_a_block_of_the_inverse():
+    X, odo, loops, x = lawn()
+    rows = [f(x) for f in odo + loops]
+    J = dense(rows, len(X))[0]
+    C = np.linalg.inv(J.T @ J)
+    for v in (0, 40, 95):
+        at = slice(3 * v, 3 * v + 3)
+        np.testing.assert_allclose(marginal(rows, v), C[at, at], atol=1e-11)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def marginal(rows, v):
+    """Covariance of v: eliminate it last, and its R is all there is."""
+    order = [k for k in by_degree(rows) if k != v] + [v]
+    R = np.linalg.inv(eliminate(rows, order)[-1][1][v])
+    return R @ R.T
+```
+
+The covariance is $R^{-1}R^{-\top}$, not $R^{-\top}R^{-1}$. Both are symmetric and positive, and both have a
+believable size. Only the comparison tells you.
+:::
+
+### Step 5: add one factor to a finished factorisation
+
+When a new measurement arrives, most of the factor stays valid. Write `add_row(R, y, a, b)`. It adds one equation to a triangular system: each Givens rotation mixes the new row with one row of
+`R` so that one entry of the new row becomes zero. What is left at the end is zero everywhere.
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def test_one_factor_at_a_time_equals_all_at_once():
+    X, odo, loops, x = lawn()
+    rows, n = [f(x) for f in odo + loops], len(X)
+    R, y = np.zeros((3 * n, 3 * n)), np.zeros(3 * n)
+    for blocks, r in rows:
+        add_factor(R, y, blocks, r)
+    (J, r), tol = dense(rows, n), 1e-8 * R.max() ** 2
+    np.testing.assert_allclose(R.T @ R, J.T @ J, atol=tol)
+    np.testing.assert_allclose(R.T @ y, -J.T @ r, atol=tol)
+    assert np.abs(np.tril(R, -1)).max() < 1e-12
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def add_row(R, y, a, b):
+    """Add one equation a d = b to the triangular system R d = y, in
+    place, by Givens rotations. Returns how many it took."""
+    a, count = a.copy(), 0
+    for k in range(len(a)):
+        if a[k] == 0:
+            continue
+        h = np.hypot(R[k, k], a[k])
+        c, s = R[k, k] / h, a[k] / h
+        R[k], a = c * R[k] + s * a, c * a - s * R[k]
+        y[k], b = c * y[k] + s * b, c * b - s * y[k]
+        a[k] = 0
+        count += 1
+    return count
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def add_factor(R, y, blocks, r):
+    count = 0
+    for m in range(len(r)):
+        a = np.zeros(len(y))
+        for k, B in blocks.items():
+            a[3 * k : 3 * k + 3] = B[m]
+        count += add_row(R, y, a, -r[m])
+    return count
+```
+
+The two new values of a rotation must both come from the old ones. If you assign `R[k]` first and then use it for `a`, the result is wrong and nothing complains. A
+tuple assignment avoids it.
+:::
+
+### Step 6: the whole solver, and two ways to break it
+
+Gauss-Newton is now a few lines. Perfect measurements must give the truth:
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def optimise(x, factors, order, iters=20, tol=1e-9):
+    """Gauss-Newton: linearise all, eliminate, step."""
+    for _ in range(iters):
+        d = back_substitute(eliminate([f(x) for f in factors], order))
+        x = x + np.array([d[k] for k in range(len(x))])
+        if max(np.abs(v).max() for v in d.values()) < tol:
+            break
+    return x
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def cost(x, factors):
+    return 0.5 * sum(r @ r for _, r in (f(x) for f in factors))
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def test_perfect_measurements_give_the_truth():
+    X, odo, loops, x = lawn(noise=0)
+    x[1:] += np.random.default_rng(1).normal(0, 0.1, (len(X) - 1, 3))
+    for out in (optimise(x, odo + loops, range(len(X))),
+                fluid(x, odo + loops, range(len(X)), limit=1e-9)[0]):
+        out[:, 2] = wrap(out[:, 2] - X[:, 2])
+        np.testing.assert_allclose(out, X * [1, 1, 0], atol=1e-9)
+```
+
+Then choose the worst order instead of the best, and stop relinearising. Before you run it, guess the minimum of the cost:
+there are 131 factors with three rows each and 96 poses.
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def main():
+    X, odo, loops, x = lawn()
+    n, rows = len(X), [f(x) for f in odo + loops]
+    print(f"{n} poses, {len(loops)} loop closures, blocks in the factor")
+    for name, order in (("pose order", range(n)),
+                        ("fewest neighbours", by_degree(rows)),
+                        ("most neighbours", by_degree(rows, max))):
+        print(f"  {name:20}{fill(eliminate(rows, order)):5d}")
+    print(f"  {'all there could be':20}{n * (n - 1) // 2:5d}")
+    for name, use in (("odometry", rows[:n]), ("and loops", rows)):
+        s = np.sqrt(np.diag(marginal(use, n - 1)))
+        print(f"last pose, {name:9}: x {s[0]:.2f} m, y {s[1]:.2f} m, "
+              f"heading {np.degrees(s[2]):.1f} deg")
+
+    R, y, count = np.zeros((3 * n, 3 * n)), np.zeros(3 * n), ([], [])
+    for J, r in sorted(rows, key=lambda f: max(f[0])):
+        count[max(J) - min(J) > 1].append(add_factor(R, y, J, r))
+    print(f"rotations for an odometry factor: {np.median(count[0]):.0f}, "
+          f"for a loop: {min(count[1])} to {max(count[1])}")
+
+    print("cost by noise per turn   linearised once, if moved, always")
+    for heading in (0.003, 0.03, 0.1):
+        c = []
+        for seed in range(8):
+            X, odo, loops, x = lawn(heading, seed)
+            f = odo + loops
+            order = by_degree([g(x) for g in f])
+            y, count = fluid(x, f, order)
+            c.append([cost(optimise(x, f, order, 1), f), cost(y, f),
+                      cost(optimise(x, f, order), f), count / len(f)])
+        m = np.median(c, 0)
+        print(f"  {heading:5} rad{m[0]:29.1f}{m[1]:10.1f}{m[2]:8.1f}   "
+              f"(if moved: {m[3]:.1f} times per factor)")
+```
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_four_poses_by_hand
+ok test_order_of_a_ring_by_hand
+ok test_derivatives_numerically
+ok test_every_order_gives_the_same_step
+ok test_marginal_is_a_block_of_the_inverse
+ok test_one_factor_at_a_time_equals_all_at_once
+ok test_perfect_measurements_give_the_truth
+96 poses, 35 loop closures, blocks in the factor
+  pose order            515
+  fewest neighbours     330
+  most neighbours      2374
+  all there could be   4560
+last pose, odometry : x 1.11 m, y 2.24 m, heading 16.8 deg
+last pose, and loops: x 0.28 m, y 0.22 m, heading 3.7 deg
+rotations for an odometry factor: 13, for a loop: 52 to 196
+cost by noise per turn   linearised once, if moved, always
+  0.003 rad                         49.8      49.8    49.8   (if moved: 1.9 times per factor)
+   0.03 rad                        181.6      47.5    47.5   (if moved: 2.7 times per factor)
+    0.1 rad                       7853.0      47.2    47.1   (if moved: 3.8 times per factor)
+```
+
+The worst order fills seven times as many blocks as the best, for the same answer. It takes the variable with the most
+neighbours first, and each time ties all of them together.
+
+An odometry factor costs 13 rotations, because it touches only the newest poses. A loop closure to a pose further back must go through every column in between, so
+its cost grows with the length of the loop. That is the difference iSAM2 shows in @sec-graph-isam2.
+
+You can predict the last column. The expected cost is half of the rows minus the unknowns, $(393 - 288)/2 = 52.5$, and the
+relinearised solver is close to that at every noise. In the first column every factor is linearised once, at the dead-reckoned poses.
+Adding the factors one by one with Givens rotations gives exactly this result. With 0.003 rad of noise per step it loses nothing. With 0.1 rad dead reckoning
+is up to 90° wrong in the first of the eight runs, the derivatives belong to another map, and the cost is 7853. Compare your cost with the number you can count, and you will see it
+without knowing the truth.
+
+### Step 7: what a mature system does
+
+For the bad order, `by_degree` is already the repair in small. Finding the best order is too hard, so real libraries use fast versions of the same rule or cut the graph
+along small separators (@sec-graph-elimination). Order whole poses, count the fill before you factorise, and never number the variables by hand.
+
+For the old derivatives, the repair is to linearise again, but only where it matters. Most poses hardly move when a factor arrives. Keep for each pose the
+value at which it was linearised, and when the solution has moved away from it by more than a limit, compute the factors of that pose again:
+
+```{.python filename="chapters/13-factor-graphs/scratch.py"}
+def fluid(x, factors, order, limit=0.1, rounds=20):
+    """Gauss-Newton that linearises again only the factors of poses that
+    have moved by more than limit since they were last linearised.
+    Returns the poses and how many factors were linearised."""
+    x, rows, count = x.copy(), [f(x) for f in factors], len(factors)
+    for _ in range(rounds):
+        d = back_substitute(eliminate(rows, order))
+        d = np.array([d[k] for k in range(len(x))])
+        moved = np.abs(d).max(1) > limit
+        if not moved.any():
+            break
+        x[moved] += d[moved]
+        for m, (J, _) in enumerate(rows):
+            if any(moved[k] for k in J):
+                rows[m] = factors[m](x)
+                count += 1
+    return x + d, count
+```
+
+This is the fluid relinearisation of iSAM2 [@kaess2012isam2, pdf pp. 9 to 10]. We expected it to reach the full cost with less work, and the middle column says it does: within 0.2 % at every noise, with each factor
+linearised 1.9 to 3.8 times. The limit is 0.1 m and 0.1 rad. It is a promise about the size of the error you accept, so choose it from what your map
+is for, and check it once against the solver that relinearises everything.
+
+Two things are missing. `fluid` still eliminates all variables in every round. iSAM2 also keeps the parts of the factor that did not change, which needs the tree of
+@sec-graph-isam2, and that is where the time is saved in a long run. And no relinearisation helps when the start is in the wrong valley or a loop closure is false. For the first see
+@sec-certify, for the second @sec-robust-backends.
+
 ## When your numbers disagree {#sec-graph-disagree}
 
 Three checks of this lab failed, and none of the failures was a bug in slamkit or GTSAM. Each time the first question
