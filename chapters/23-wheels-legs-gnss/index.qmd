@@ -928,6 +928,447 @@ frames and at the middle of the outage beside the book's, {{< var ch23.ex_steady
 {{< var ch23.ex_gapmid_m >}} m. Agreement means within 2 mm and 5 mm. `--reference` runs slamkit's functions through
 the same harness and must print "all agree".
 
+## Write it yourself {#sec-wlg-write}
+
+You calibrate the wheels of a small robot and then fuse them with GNSS fixes from an antenna that is not at the centre of the robot. The robot lives in the plane, and
+the solver is yours. The lab left both the calibration and the lever arm out.
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+"""Chapter 23 from scratch: calibrate a differential-drive robot, then
+fuse its wheels with GNSS fixes. Run it: python scratch.py"""
+
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import spsolve
+
+# what the robot really is, and what its software believes
+TRUE = np.array([1.002, 0.999, 0.405])  # scale right, scale left, base (m)
+BOOK = np.array([1.0, 1.0, 0.40])
+SLIP = 0.001  # m per square root of a metre, random, each wheel
+TAPE = 0.01  # m, reading the end position on the floor
+ARM = np.array([0.8, 0.3])  # antenna in the body frame, m
+FIX = 0.5  # m per axis
+GYRO = 1e-4  # rad per step
+```
+
+### Step 1: wheels to poses
+
+Write `steps`, which turns the metres of both encoders into forward motion and turn of every step, @eq-diff-drive, and `drive`, which chains steps
+into `(n + 1, 3)` poses. Keep them apart: calibration changes the first, fusion replaces the second. The test is the step of @sec-wlg-hand:
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def test_step_by_hand():
+    # the step of the chapter: 1.000 m and 0.960 m, base 1.6 m
+    end = drive(steps(np.array([[1, 0.96]]), np.array([1, 1, 1.6])))[-1]
+    np.testing.assert_allclose(end, [0.979898, 0.012249, 0.025], atol=1e-6)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def rot(a):
+    c, s = np.cos(a), np.sin(a)
+    return np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def steps(ticks, p):
+    """(n, 3) chord and turn of every step: forward, left (zero) and
+    turn, in the frame at the middle of the step. ticks (n, 2) are the
+    metres that the right and the left encoder report."""
+    right, left = ticks[:, 0] * p[0], ticks[:, 1] * p[1]
+    turn = (right - left) / p[2]
+    chord = (right + left) / 2 * np.sinc(turn / (2 * np.pi))
+    return np.c_[chord, 0 * chord, turn]
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def drive(d, start=(0, 0, 0)):
+    """Poses (n + 1, 3) from the steps d (n, 3)."""
+    a = start[2] + np.r_[0, np.cumsum(d[:, 2])]
+    mid = a[:-1] + d[:, 2] / 2
+    xy = np.cumsum((rot(mid) @ d[:, :2, None])[..., 0], 0)
+    return np.c_[np.r_[[start[:2]], start[:2] + xy], a]
+```
+
+The usual bug is `np.sinc(turn / 2)`. numpy's `sinc` already contains a factor $\pi$, so the chord is wrong, and in a step of 0.025 rad by only a quarter of a millimetre. The
+hand example has six digits for that reason.
+:::
+
+### Step 2: a robot to calibrate
+
+Borenstein and Feng find that unequal wheels and a wrong base dominate the systematic error [@borenstein1996odometry, pdf p. 5]. Drive a square of 4 m to the left and to the right, five times each, and measure
+with a tape where the robot stopped. Our robot also drives 8 m straight. You will see why.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def encoders(motion, rng, noise=1.0):
+    """What the encoders report while the robot makes the true steps
+    motion (n, 2): metres forward and radians."""
+    half = motion[:, 1] * TRUE[2] / 2
+    s = np.c_[motion[:, 0] + half, motion[:, 0] - half]
+    s = s + noise * SLIP * np.sqrt(np.abs(s)) * rng.normal(size=s.shape)
+    return s / TRUE[:2]
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def square(side, sign):
+    """Four sides, with a turn on the spot after each: sign 1 is left."""
+    line = np.tile([0.1, 0], (int(side / 0.1), 1))
+    corner = np.tile([0, sign * np.pi / 40], (20, 1))
+    return np.vstack([line, corner] * 4)
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def tape(rng, noise=1.0, signs=(1, -1), line=True):
+    """Five squares per sign and one straight line; at the end somebody
+    measures with a tape where the robot stands."""
+    runs = [square(4, s) for s in signs for _ in range(5)]
+    runs += [np.tile([0.1, 0], (80, 1))] * line
+    out = []
+    for m in runs:
+        end = drive(np.insert(m, 1, 0, 1))[-1, :2]
+        out.append((encoders(m, rng, noise),
+                    end + noise * rng.normal(0, TAPE, 2)))
+    return out
+```
+
+The random slip has a variance that grows with distance. Then the result does not depend on how finely you cut the path into steps.
+:::
+
+### Step 3: three numbers from eleven parking positions
+
+Before the fit, compute how uncertain an end position is. A small slip early in a square swings all the rest of the path around, so
+the covariance is not round and not the same for the square and the line. Write it down by propagation, and check it against 2000 simulated runs:
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def test_end_covariance_against_runs():
+    rng, m = np.random.default_rng(0), square(4, 1)[:100]
+    ends = [drive(steps(encoders(m, rng), TRUE))[-1, :2]
+            for _ in range(2000)]
+    C = end_cov(encoders(m, rng, 0), TRUE) - TAPE**2 * np.eye(2)
+    np.testing.assert_allclose(np.cov(np.array(ends).T), C,
+                               atol=0.1 * C.max())
+```
+
+Then fit both wheel scales and the base by Gauss-Newton:
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def test_calibration_without_noise():
+    runs = tape(np.random.default_rng(0), 0)
+    np.testing.assert_allclose(calibrate(runs)[0], TRUE, atol=1e-9)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def end_cov(ticks, p):
+    """Covariance (2, 2) of the end position, from the random slip of
+    every step and the reading of the tape."""
+    X, d = drive(steps(ticks, p)), np.abs(ticks)
+    mid = (X[1:, 2] + X[:-1, 2]) / 2
+    ahead = np.c_[np.cos(mid), np.sin(mid)] / 2
+    # a turn at this step swings all the way that is left sideways
+    rest = X[-1, :2] - (X[1:, :2] + X[:-1, :2]) / 2
+    swing = np.c_[-rest[:, 1], rest[:, 0]] / p[2]
+    C = TAPE**2 * np.eye(2)
+    for wheel, G in ((0, ahead + swing), (1, ahead - swing)):
+        C += SLIP**2 * (G * d[:, wheel, None]).T @ G
+    return C
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def calibrate(runs, p=BOOK):
+    """runs is a list of (ticks, measured end position from the start).
+    Returns the three parameters and their covariance."""
+    p, h = p.copy(), 1e-6
+    W = [np.linalg.inv(np.linalg.cholesky(end_cov(t, p))) for t, _ in runs]
+
+    def res(q):
+        return np.concatenate([w @ (drive(steps(t, q))[-1, :2] - z)
+                               for w, (t, z) in zip(W, runs)])
+
+    for _ in range(10):
+        J = [(res(p + h * e) - res(p - h * e)) / (2 * h) for e in np.eye(3)]
+        J = np.array(J).T
+        p = p - np.linalg.pinv(J, rcond=1e-9) @ res(p)
+    return p, np.linalg.pinv(J.T @ J, rcond=1e-14)
+```
+
+Use half a square in the test of the covariance. On a full square the way to the end and the way to the start are the same line, and we could compute `rest` from
+the wrong end without the test noticing. The weights `W` hardly change the estimate here. They are what makes the reported deviations true: over 100
+simulated calibrations the spread of the base was 0.6 mm, and 0.6 mm is what the function reports.
+:::
+
+### Step 4: the graph
+
+One residual per step and one per fix. The step compares the motion between two poses, seen from the mean heading, with the wheels. The fix is
+@eq-gnss-factor with the lever arm, $t_k + R_k l - z_k$. The rotation column of its Jacobian is no longer zero: it is the lever arm turned by 90°. Check all of it by differences:
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def test_graph():
+    rng = np.random.default_rng(0)
+    X, d = rng.normal(size=(6, 3)), rng.normal(size=(5, 3))
+    sd, at, z = np.full((5, 3), 0.7), np.array([1, 4]), np.ones((2, 2))
+
+    def f(x):
+        r1, r2, _ = graph(x.reshape(6, 3), d, sd, at, z, ARM)
+        return np.r_[r1.ravel(), r2.ravel()]
+
+    x, h = X.ravel(), 1e-6
+    N = [(f(x + h * e) - f(x - h * e)) / (2 * h) for e in np.eye(18)]
+    J = graph(X, d, sd, at, z, ARM)[2].toarray()
+    np.testing.assert_allclose(J, np.array(N).T, atol=1e-7)
+```
+
+A Jacobian test cannot see a residual that is wrong in itself. If the lever arm has the wrong sign in both, it passes. So build one case by hand, with the antenna on the left, start badly, and ask for the truth. The second half belongs to the last step:
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def test_fusion_without_noise():
+    # start 5 m away and turned by a radian; the antenna is on the left
+    X = drive(np.insert(square(4, 1), 1, 0, 1), (3, 2, 1))
+    at, arm = np.arange(0, len(X), 10), np.array([0, 0.5])
+    z = X[at, :2] + 0.5 * np.c_[-np.sin(X[at, 2]), np.cos(X[at, 2])]
+    d = np.insert(square(4, 1), 1, 0, 1)
+    out = fuse(d, np.full(d.shape, 0.01), at, z, arm, (8, 2, 2))[0]
+    np.testing.assert_allclose(out, X, atol=1e-8)
+    # arm and gyro bias unknown: they come out of the same data
+    out, _, s = fuse(d + [0, 0, 0.002], np.full(d.shape, 0.01), at, z,
+                     0 * arm, (8, 2, 2), free=(0, 1, 2))
+    np.testing.assert_allclose(out, X, atol=1e-8)
+    np.testing.assert_allclose(s, [*arm, 0.002], atol=1e-8)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def graph(X, d, sd, at, z, arm):
+    """Whitened residuals and Jacobian of all poses X (n, 3): the steps
+    d (n - 1, 3) between them and the fixes z on the poses `at`."""
+    n, m, mid = len(X), len(at), (X[1:, 2] + X[:-1, 2]) / 2
+    RT, dX = rot(-mid), np.diff(X, axis=0)
+    move = (RT @ dX[:, :2, None])[..., 0]
+    r1 = (np.c_[move, dX[:, 2]] - d) / sd
+    A = np.zeros((n - 1, 3, 6))  # pose k, then pose k + 1
+    A[:, :2, :2], A[:, :2, 3:5] = -RT, RT
+    A[:, :2, 2] = A[:, :2, 5] = 0.5 * np.c_[move[:, 1], -move[:, 0]]
+    A[:, 2, 2], A[:, 2, 5] = -1, 1
+    lever = (rot(X[at, 2]) @ arm[:, None])[..., 0]
+    r2 = (X[at, :2] + lever - z) / FIX
+    B = np.zeros((m, 2, 3))
+    B[:, 0, 0] = B[:, 1, 1] = 1
+    B[:, :, 2] = np.c_[-lever[:, 1], lever[:, 0]]
+    J = sp.vstack([blocks(A / sd[:, :, None], np.arange(n - 1), 3 * n),
+                   blocks(B / FIX, at, 3 * n)])
+    return r1, r2, J
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def blocks(A, first, width):
+    """Sparse matrix from the blocks A (m, a, b); block i begins in the
+    column of pose first[i]."""
+    m, a, b = A.shape
+    row = np.arange(m * a).reshape(m, a, 1) + np.zeros(b, int)
+    col = 3 * first[:, None, None] + np.arange(b) + np.zeros((a, 1), int)
+    at = row.ravel(), col.ravel()
+    return sp.csr_matrix((A.ravel(), at), (m * a, width))
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def shared(X, sd, at):
+    """Jacobian of the same residuals in what all of them share: the two
+    numbers of the lever arm and the bias of the gyro, rad per step."""
+    A, B = np.zeros((*sd.shape, 3)), np.zeros((len(at), 2, 3))
+    A[:, 2, 2], B[:, :, :2] = 1 / sd[:, 2], rot(X[at, 2]) / FIX
+    return np.vstack([A.reshape(-1, 3), B.reshape(-1, 3)])
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def fuse(d, sd, at, z, arm, start, doubt="", free=(), rounds=20):
+    """All poses from the steps and the fixes. doubt names the sensors
+    under a Cauchy kernel: "fixes", "wheels". free are the columns of
+    `shared` to estimate too. Returns poses, residuals, (arm, bias)."""
+    X, w1, w2 = drive(d, start), np.ones(len(d)), np.ones(len(at))
+    s, free = np.r_[arm, 0.0], list(free)
+    for k in range(rounds):
+        r1, r2, J = graph(X, d - [0, 0, s[2]], sd, at, z, s[:2])
+        J = sp.hstack([J, shared(X, sd, at)[:, free]]).tocsr()
+        if k > 2 and "wheels" in doubt:
+            w1 = 1 / (1 + (r1**2).sum(1) / 2.8**2)
+        if k > 2 and "fixes" in doubt:
+            w2 = 1 / (1 + (r2**2).sum(1) / 2.4**2)
+        W = np.r_[np.repeat(w1, 3), np.repeat(w2, 2)]
+        g = J.T @ (W * np.r_[r1.ravel(), r2.ravel()])
+        e = spsolve((J.T @ sp.diags(W) @ J).tocsc(), g)
+        X, s[free] = X - e[: X.size].reshape(-1, 3), s[free] - e[X.size :]
+    return X, r2, s
+```
+
+`shared` and `free` are for the last step. Leave them out until then.
+
+There is no prior on the first pose. The fixes hold the graph (@sec-wlg-gauge), and `spsolve` warns about a singular matrix if they do not. The kernel waits three rounds, because at
+dead reckoning every fix looks like an outlier.
+:::
+
+### Step 5: break it
+
+Predict three things. What will the calibration say if it sees squares only? How large is the position error when a lever arm of 0.85 m is ignored? And if a
+wheel spins for 3 m, does a robust kernel on the fixes help?
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def main():
+    rng = np.random.default_rng(1)
+    print("calibration          right    left     base     sd of each")
+    for name, kw in (("squares only", dict(line=False)),
+                     ("left, and line", dict(signs=(1,))),
+                     ("both, and line", {})):
+        p, C = calibrate(tape(rng, **kw))
+        print(f"{name:14s}" + "%9.4f" * 3 % tuple(p) + "   "
+              + "%8.4f" * 3 % tuple(np.sqrt(np.diag(C))))
+    # 300 m on a road that bends both ways, a step every 0.1 m
+    s = np.arange(3000) * 0.1
+    motion = np.c_[0 * s + 0.1, 0.03 * np.sin(s / 9) + 0.001]
+    X = drive(np.insert(motion, 1, 0, 1))
+    ticks = encoders(motion, rng)
+    for name, q in ("book", BOOK), ("calibrated", p):
+        e = drive(steps(ticks, q))[-1] - X[-1]
+        print(f"wheels, {name}: end {np.hypot(*e[:2]):.1f} m off, "
+              f"heading {np.degrees(e[2]):.1f} deg")
+    at = np.arange(0, 3001, 10)
+    z = X[at, :2] + (rot(X[at, 2]) @ ARM[:, None])[..., 0]
+    z = z + rng.normal(0, FIX, z.shape)
+
+    d = steps(ticks, p)
+    sd = np.tile([SLIP * np.sqrt(0.05), 1e-4, SLIP * np.sqrt(0.2) / p[2]],
+                 (len(d), 1))
+
+    def error(d, z, arm=ARM, doubt="", sd=sd, free=()):
+        Y, r, s = fuse(d, sd, at, z, arm, X[0], doubt, free)
+        e = np.sqrt(((Y - X)[:, :2] ** 2).sum(1).mean())
+        return e, np.sqrt((r**2).mean()), *s[:2]
+
+    text = "lever arm %-8s %.2f m, fix residual %.2f, arm (%.2f, %.2f)"
+    print(text % ("known:", *error(d, z)))
+    print(text % ("ignored:", *error(d, z, 0 * ARM)))
+    print(text % ("found:", *error(d, z, 0 * ARM, free=(0, 1))))
+    burst, slow, slip = z.copy(), z.copy(), ticks.copy()
+    burst[140:160, 0] += 6
+    slow[100:200, 0] += 6 * np.sin(np.arange(100) * np.pi / 100)
+    slip[1500:1530, 0] *= 1.3
+    doubts = "nobody", "fixes", "wheels", "fixes and wheels"
+    print("rms error in m; doubt:" + "%9s" * 5
+          % (*doubts[:3], "both", "gyro"))
+    turn = motion[:, 1] + 0.001 + rng.normal(0, GYRO, len(d))
+    for name, a, b in (("no fault", d, z), ("20 fixes 6 m off", d, burst),
+                       ("slow bias to 6 m", d, slow),
+                       ("wheel spins for 3 m", steps(slip, p), z)):
+        e = [error(a, b, ARM, x)[0] for x in doubts]
+        a, better, _ = with_gyro(a, sd, turn)
+        e.append(error(a, b, ARM, "fixes", better, (2,))[0])
+        print(f"{name:22s}" + "%9.2f" * 5 % tuple(e))
+```
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_step_by_hand
+ok test_calibration_without_noise
+ok test_end_covariance_against_runs
+ok test_graph
+ok test_fusion_without_noise
+ok test_gyro_finds_the_slip
+calibration          right    left     base     sd of each
+squares only    -0.0296  -0.0295  -0.0119     0.2762  0.2754  0.1115
+left, and line   1.0009   0.9980   0.4041     0.0014  0.0013  0.0018
+both, and line   1.0022   0.9991   0.4048     0.0013  0.0013  0.0006
+wheels, book: end 28.8 m off, heading -123.8 deg
+wheels, calibrated: end 1.5 m off, heading 6.6 deg
+lever arm known:   0.11 m, fix residual 0.93, arm (0.80, 0.30)
+lever arm ignored: 0.17 m, fix residual 1.46, arm (0.00, 0.00)
+lever arm found:   0.11 m, fix residual 0.93, arm (0.84, 0.27)
+rms error in m; doubt:   nobody    fixes   wheels     both     gyro
+no fault                   0.11     0.11     0.11     0.11     0.04
+20 fixes 6 m off           0.64     0.11     0.64     0.11     0.03
+slow bias to 6 m           1.89     0.88     1.91     0.89     0.28
+wheel spins for 3 m        1.81    17.69     0.49     7.74     0.04
+```
+
+With squares only, the answer is a robot that does not move: three numbers near zero. It is a perfect solution. A robot with wheels of size zero also ends every square where it started, and so does one of any other
+size. A closed path says nothing about scale, and the deviations of 0.28 are the only sign. One straight line repairs it. With left squares alone the base is known three times less well, because
+unequal wheels and a wrong base then bend the path in the same way.
+
+The wheels of the book differ from the real ones by 0.3 %. By @eq-slip-unequal that is $0.003 \times 300 / 0.4 = 2.25$ rad or 129° after 300 m, and the wrong base takes back 5° of it on this road. The run has
+124°, and random slip alone scatters by 3°.
+
+The ignored lever arm costs 0.17 m and not 0.85, because this road bends. The error turns with the robot, the solution averages over many headings, and most of it ends in the residuals of the fixes, which rise from 0.93 to
+1.46. Take the bends away, with zeros in `motion`, and it is the other way round: the position is 0.86 m off, and the residual is the same as with the right arm. So look for a lever arm on a road
+with turns, by averaging the fix residuals in the body frame. In our run that average was (0.72, 0.33) m for a true arm of (0.8, 0.3).
+
+The last table is the reason to know your sensors. Doubt on the fixes removes a burst of 20 bad ones completely, and removes only half of the harm of a bias that comes and goes slowly, because the path can follow it (@sec-wlg-coloured). When the wheel
+spins, the heading is wrong by about 120° from one moment to the next, all later fixes disagree with it, and the kernel throws away the fixes: 18 m, ten times worse than no
+kernel. Put the doubt on the wheels, which are the ones that lie, and it is 0.5 m. It was 27 m in one of four further runs with other noise. Doubt on both is no safe choice either. Here it gave 7.7 m, and 0.3 to 0.5 m in those four:
+two groups of measurements contradict each other, and the start decides which one wins. A gyroscope would decide it with evidence.
+
+### Step 6: what a mature system does
+
+The squares had too little motion, and the straight line has repaired that. The deviations are what a program should check: refuse a calibration that is not known to 1 %.
+
+An unknown lever arm is best treated as an unknown. All fixes share its two numbers, so they are two more columns of the Jacobian. `shared` has them, and a third one for the bias of a gyro. The second half of
+`test_fusion_without_noise` starts with no lever arm and has to find it. With noise `main()` finds (0.84, 0.27) m, and the position is as good as with the true arm. On a straight road
+these columns would depend on the others, so keep the result from a road with bends.
+
+A wheel that spins is found by comparing it with a sensor that cannot spin, before the graph sees it. Over one step the gyro is good to 0.1 mrad and the wheels to about one. Whatever differs by more than
+four deviations has slipped:
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def test_gyro_finds_the_slip():
+    m = np.insert(square(4, 1), 1, 0, 1) + [0, 0, 0.01]
+    bad, sd = m.copy(), np.full(m.shape, 0.01)
+    bad[50:53, 2] += 0.2
+    d, sd, slipped = with_gyro(bad, sd, m[:, 2] + 0.03)
+    np.testing.assert_array_equal(np.flatnonzero(slipped), [50, 51, 52])
+    np.testing.assert_allclose(d, m, atol=1e-9)
+    # two readings of one angle: the weights add
+    np.testing.assert_allclose(sd[0, 2] ** -2, 0.01**-2 + GYRO**-2)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/23-wheels-legs-gnss/scratch.py"}
+def with_gyro(d, sd, turn):
+    """Check the turn of the wheels against a gyro before it is used.
+    turn (n,) are the turns of the gyro, with an unknown constant bias.
+    Returns better steps, their deviations, and which steps slipped."""
+    d, sd, turn = d.copy(), sd.copy(), turn - np.median(turn - d[:, 2])
+    slipped = np.abs(turn - d[:, 2]) > 4 * np.hypot(sd[:, 2], GYRO)
+    w = np.where(slipped, 0, GYRO**2 / (GYRO**2 + sd[:, 2] ** 2))
+    d[:, 2] = (1 - w) * turn + w * d[:, 2]
+    sd[:, 2] = GYRO * np.sqrt(1 - w)
+    sd[slipped, 0] = 0.1  # the way is unknown too, up to a whole step
+    return d, sd, slipped
+```
+
+- the median gives a first bias, because most steps do not slip. It is good enough to find the slips and not to steer by. When we stopped there, the row without a fault became
+  worse, 0.25 m in place of 0.11. With the bias as an unknown of the graph it is 0.04 m
+- where a wheel slipped, the way is as uncertain as the turn. That step gets a deviation of 0.1 m, its whole length
+:::
+
+The column "gyro" also keeps the doubt on the fixes. The spinning wheel now costs nothing, 0.04 m, because the heading stays right and the kernel has no reason to throw away a good fix. The slow bias of the
+fixes falls from 0.88 to 0.28 m and stays the largest error in the column. No check on the wheels can remove it. It needs its own state in the graph, with a correlation time as in @sec-wlg-coloured, or a second kind of position.
+
 ## When your numbers disagree {#sec-wlg-disagree}
 
 Every disagreement in this lab was between a number from the graph and a number from paper. The question that

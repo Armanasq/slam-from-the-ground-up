@@ -596,6 +596,444 @@ Agreement looks like $\lambda(0.3) = ($ {{< var ch22.ex_lam0 >}}, {{< var ch22.e
 {{< var ch22.ex_lam2 >}}, {{< var ch22.ex_lam3 >}} $)$ to $10^{-6}$, and a residual of
 {{< var ch22.ex_rms_x >}}, {{< var ch22.ex_rms_y >}}, {{< var ch22.ex_rms_z >}} mrad/s to 0.02 mrad/s.
 
+## Write it yourself {#sec-ct-write}
+
+You write a trajectory that can be asked for its pose, its rates and its accelerations at any time, and then fit it to samples that come at irregular times. The
+sensors are synthetic, so the true rate is known, and the two sides of @fig-knee can be measured one at a time.
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+"""Chapter 22 from scratch: a cubic B-spline for rotations and positions,
+fitted to samples at any times. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import spsolve
+from scipy.spatial.transform import Rotation as Rot
+```
+
+### Step 1: four weights
+
+Write `basis(u)` for the cubic weights and their two derivatives in $u$, and `cumulative`, the sums of @eq-cumulative. Write the four polynomials out, as in the
+text before @eq-cumulative. Every other function here is built on them.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def basis(u):
+    """The four cubic weights at u in [0, 1): (3, n, 4), the value and
+    the first and second derivative with respect to u."""
+    one, zero = np.ones_like(u), np.zeros_like(u)
+    B = [(1 - u) ** 3, 4 - 6 * u**2 + 3 * u**3,
+         1 + 3 * u + 3 * u**2 - 3 * u**3, u**3]
+    d = [-3 * (1 - u) ** 2, 9 * u**2 - 12 * u,
+         3 + 6 * u - 9 * u**2, 3 * u**2]
+    dd = [6 * (1 - u), 18 * u - 12 * one, 6 * one - 18 * u, zero + 6 * u]
+    return np.moveaxis(np.array([B, d, dd]), 1, 2) / 6
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def cumulative(B):
+    """lambda_j is the sum of the weights from j to the last."""
+    return B[..., ::-1].cumsum(-1)[..., ::-1]
+```
+
+:::
+
+### Step 2: positions, as a matrix
+
+A position spline is linear in its control points. So do not write an evaluation function: write the `(m, n)` matrix that takes `n` control points to the values at
+`m` times. The same matrix evaluates and fits. With the derivative of order `k` it predicts a velocity or an acceleration. scipy has B-splines and is the referee:
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def test_positions_against_scipy():
+    from scipy.interpolate import BSpline
+
+    P = np.random.default_rng(0).normal(size=(9, 3))
+    t0, dt, t = 5.0, 0.2, np.linspace(5, 6.19, 40)
+    ref = BSpline(t0 + dt * np.arange(-3, 10), P, 3)
+    for k in range(3):
+        np.testing.assert_allclose(design(t, t0, dt, 9, k) @ P,
+                                   ref.derivative(k)(t) if k else ref(t),
+                                   atol=1e-10)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def locate(t, t0, dt, n):
+    """Segment i and position u in it, for a spline of n control points
+    with knots every dt from t0."""
+    x = (np.asarray(t) - t0) / dt
+    i = np.floor(x).astype(int)
+    if i.min() < 0 or i.max() > n - 4:
+        raise ValueError("time outside the spline")
+    return i, x - i
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def design(t, t0, dt, n, order=0):
+    """(len(t), n) matrix: times the control points it gives the value,
+    or the derivative of that order in time."""
+    i, u = locate(t, t0, dt, n)
+    A = np.zeros((len(i), n))
+    A[np.arange(len(i))[:, None], i[:, None] + range(4)] = basis(u)[order]
+    return A / dt**order
+```
+
+The check in `locate` is worth its two lines. Without it a time before the first knot gives a negative index, and numpy
+reads from the end of the array: you get a pose from the end of the trajectory and no error.
+:::
+
+### Step 3: rotations
+
+Now @eq-so3-spline with the recursions @eq-omega-rec and @eq-alpha-rec. Begin with the example you did by hand in @sec-ct-hand:
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def test_by_hand():
+    # the example of the chapter: yaw 0, 0.1, 0.3, 0.6, u = 0.3
+    yaw = np.array([0, 0.1, 0.3, 0.6])
+    lam = cumulative(basis(np.array([0.3])))[0, 0]
+    np.testing.assert_allclose(lam, [1, 0.9428333, 0.3526667, 0.0045],
+                               atol=1e-7)
+    C = Rot.from_rotvec(yaw[:, None] * [0, 0, 1])
+    R, w, a = so3_eval(C, [0.03], 0.0, 0.1)
+    np.testing.assert_allclose(
+        [R.as_rotvec()[0, 2], w[0, 2], a[0, 2]], [0.1661667, 1.8, 10],
+        atol=1e-7)
+```
+
+All its rotations are about one axis, so it passes with a recursion that forgets $A_j^\top$. The second test uses control points that turn about ever new axes:
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def random_rotations(n, size, seed=0):
+    """A walk of n rotations about ever new axes."""
+    C = [Rot.identity()]
+    for v in np.random.default_rng(seed).normal(0, size, (n - 1, 3)):
+        C.append(C[-1] * Rot.from_rotvec(v))
+    return Rot.concatenate(C)
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def test_rates_by_differences():
+    C, h = random_rotations(9, 0.5), 1e-5
+    t = np.linspace(0.01, 1.19, 30)
+    (Ra, wa, _), (_, w, a), (Rb, wb, _) = (
+        so3_eval(C, t + s, 0.0, 0.2) for s in (-h, 0, h))
+    np.testing.assert_allclose((Ra.inv() * Rb).as_rotvec() / (2 * h), w,
+                               atol=1e-6)
+    np.testing.assert_allclose((wb - wa) / (2 * h), a, atol=1e-5)
+    # nothing may jump at 0.4, where a segment ends
+    R, w, a = so3_eval(C, [0.4 - 1e-9, 0.4 + 1e-9], 0.0, 0.2)
+    assert (R[0].inv() * R[1]).magnitude() < 1e-6
+    np.testing.assert_allclose([w[0], a[0]], [w[1], a[1]], atol=1e-6)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def so3_eval(C, t, t0, dt):
+    """Rotation, body rate and body angular acceleration at the times t
+    of the spline with control rotations C."""
+    i, u = locate(t, t0, dt, len(C))
+    lam, d1, d2 = cumulative(basis(u))
+    D = (C[:-1].inv() * C[1:]).as_rotvec()
+    R, w, a = C[i], np.zeros((len(i), 3)), np.zeros((len(i), 3))
+    for j in (1, 2, 3):
+        d = D[i + j - 1]
+        A = Rot.from_rotvec(lam[:, j, None] * d)
+        R = R * A
+        w = A.inv().apply(w) + d1[:, j, None] * d
+        a = (A.inv().apply(a) + d2[:, j, None] * d
+             + d1[:, j, None] * np.cross(w, d))
+    return R, w / dt, a / dt**2
+```
+
+The last lines of the test look for something the differences cannot see. If you take $\mathrm{Log}(R_{i+j} R_{i+j-1}^\top)$ in place of
+$\mathrm{Log}(R_{i+j-1}^\top R_{i+j})$, the rates are still the right derivatives inside every segment, and they do not even jump. The attitude does, at each knot. Only a test of the attitude across a knot finds that.
+:::
+
+### Step 4: fit positions from two clocks
+
+`fit_r3` is one call of `lstsq`. Each group of measurements brings its own times, its own order of derivative and its own noise, and gives its own rows. This is the
+whole advantage of continuous time: no pair of measurements needs a common stamp.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def knots(t, dt):
+    """First knot and number of control points that cover the times t."""
+    n = int((t.max() - t.min()) / dt) + 4
+    spare = (n - 3) * dt - (t.max() - t.min())
+    return t.min() - spare / 2, n
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def fit_r3(groups, dt):
+    """Least squares for the control points (n, 3). A group is (times,
+    values (m, 3), order of the derivative that it measures, sigma)."""
+    t0, n = knots(np.concatenate([g[0] for g in groups]), dt)
+    A = [design(t, t0, dt, n, k) / s for t, _, k, s in groups]
+    y = [z / s for _, z, _, s in groups]
+    return np.linalg.lstsq(np.vstack(A), np.vstack(y), rcond=None)[0], t0
+```
+
+`knots` leaves the same spare time at both ends. If the first knot sits on the first sample, the last control point may be seen by a sample at the very start of its segment, where its weight
+$u^3/6$ is zero, as in @sec-ct-disagree.
+:::
+
+### Step 5: fit rotations
+
+The rotations need Gauss-Newton. We first used the scalar weights of step 1 as the Jacobian, which is almost right when neighbouring control points are close. With knots 0.05 s apart it
+converged, with knots 0.4 s apart the steps grew. So take real derivatives, by differences: a control point touches four segments only, so you can turn every fourth
+point at once and read four columns from one evaluation. The test gives samples of a spline and wants its control points back:
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def test_fits_return_the_spline():
+    # samples of a spline, at irregular times: the fit must find it
+    rng = np.random.default_rng(1)
+    t = np.sort(np.r_[0, rng.uniform(0, 4, 200), 4])
+    t0, n = knots(t, 0.25)
+    C, P = random_rotations(n, 0.3), rng.normal(size=(n, 3))
+    out, _, missing = fit_so3(t, so3_eval(C, t, t0, 0.25)[0], 0.25, 1e-3)
+    assert missing == 0 and (out.inv() * C).magnitude().max() < 1e-8
+    a, b = t[::2], t[1::2]  # positions from one sensor, velocity: other
+    out, _ = fit_r3([(a, design(a, t0, 0.25, n) @ P, 0, 1.0),
+                     (b, design(b, t0, 0.25, n, 1) @ P, 1, 1.0)], 0.25)
+    np.testing.assert_allclose(out, P, atol=1e-8)
+```
+
+Then add a prior, the acceleration term of the Gaussian-process section: in the middle of each segment the angular acceleration should be zero, with a variance of `q / dt`. Test it where
+there are no samples at all:
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def test_prior_carries_a_constant_rate_over_a_gap():
+    t, w = np.r_[0:1:0.02, 2:3:0.02], np.array([0.3, -0.5, 0.8])
+    R = Rot.from_rotvec(t[:, None] * w)
+    C, t0, missing = fit_so3(t, R, 0.1, 1e-3, q=1.0)
+    assert missing > 0
+    np.testing.assert_allclose(so3_eval(C, [1.5], t0, 0.1)[1][0], w,
+                               atol=1e-6)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def so3_jacobian(C, t, t0, dt, h=1e-6):
+    """Two sparse (3 m, 3 n) matrices: how the rotation and the angular
+    acceleration at t change with small turns C[c] Exp(e) of C."""
+    n, m, (i, _) = len(C), len(t), locate(t, t0, dt, len(C))
+    R, _, a = so3_eval(C, t, t0, dt)
+    D = np.zeros((m, 2, 3, 4, 3))
+    for c in range(4):  # every fourth point: they never share a sample
+        for k in range(3):
+            E = np.zeros((n, 3))
+            E[c::4, k] = h
+            Re, _, ae = so3_eval(C * Rot.from_rotvec(E), t, t0, dt)
+            d = np.stack([(R.inv() * Re).as_rotvec(), ae - a], 1) / h
+            # in the segment of a sample, the turned point is i + j
+            D[np.arange(m), :, :, (c - i) % 4, k] = d
+    row = np.arange(3 * m).reshape(m, 3, 1, 1)
+    col = 3 * (i[:, None] + range(4))[:, None, :, None] + range(3)
+    row, col = (np.broadcast_to(x, (m, 3, 4, 3)) for x in (row, col))
+    at, size = (row.ravel(), col.ravel()), (3 * m, 3 * n)
+    return [sp.csr_matrix((D[:, k].ravel(), at), size) for k in (0, 1)]
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def fit_so3(t, R, dt, sigma, q=None, rounds=10):
+    """Gauss-Newton for the control rotations. q is the power of the
+    white angular acceleration that a prior expects, None for no prior.
+    Also returns how many control points the samples do not determine."""
+    t0, n = knots(t, dt)
+    C = R[np.abs(t[:, None] - (t0 + dt * (np.arange(n) - 1))).argmin(0)]
+    mid = t0 + dt * (np.arange(n - 3) + 0.5)
+    for _ in range(rounds):
+        r = (so3_eval(C, t, t0, dt)[0].inv() * R).as_rotvec() / sigma
+        J = so3_jacobian(C, t, t0, dt)[0] / sigma
+        # the small number holds a control point that no sample sees
+        H, g = J.T @ J + 1e-3 * sp.eye(3 * n), J.T @ r.ravel()
+        if q:
+            J = so3_jacobian(C, mid, t0, dt)[1]
+            a = so3_eval(C, mid, t0, dt)[2]
+            H, g = H + J.T @ J * dt / q, g - J.T @ a.ravel() * dt / q
+        e = spsolve(H.tocsc(), g).reshape(-1, 3)
+        C = C * Rot.from_rotvec(e)
+        if np.abs(e).max() < 1e-6:
+            break
+    return C, t0, n - np.linalg.matrix_rank(design(t, t0, dt, n))
+```
+
+- `r` is the turn from the curve to the sample, on the right, and `C * Exp(e)` is on the right too. With one of them on the left the test fails
+- the small number on the diagonal only keeps the matrix solvable. It is far too weak to be a prior, as the last step shows
+- the rank of `design` counts the control points that the samples leave free. Print it: a solver with that small number never complains
+:::
+
+### Step 6: break it
+
+Take 1000 noisy attitudes at random times in 10 s, and compare the rate of the spline with the true rate at the times of another sensor. Every column is an error
+in rad/s. By which factor should the noise column fall when the spacing doubles? Decide before you run.
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def truth(t):
+    """Attitude and position of a body that shakes about all axes."""
+    e = np.c_[0.8 * np.sin(1.1 * t), 0.4 * np.sin(2.3 * t + 1),
+              0.3 * np.sin(4.1 * t)]
+    p = np.c_[np.sin(0.9 * t), np.cos(1.7 * t), 0.4 * np.sin(3.1 * t)]
+    return Rot.from_euler("ZYX", e), p
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def rate(t, h=1e-4):
+    """True body rate, by central difference of the true attitude."""
+    a, b = truth(t - h)[0], truth(t + h)[0]
+    return (a.inv() * b).as_rotvec() / (2 * h)
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def main():
+    def rms(x):
+        return np.sqrt((x**2).sum(1).mean())
+
+    rng, sigma = np.random.default_rng(2), 2e-3
+    t = np.sort(np.r_[0, rng.uniform(0, 10, 1000), 10])
+    clean = truth(t)[0]
+    noisy = clean * Rot.from_rotvec(rng.normal(0, sigma, (len(t), 3)))
+    s = np.arange(0.5, 9.5, 0.005)  # another sensor, on its own times
+    w = rate(s)
+    d = np.diff(t)[:, None]
+    naive = (noisy[:-1].inv() * noisy[1:]).as_rotvec() / d
+    print(f"true rate {rms(w):.2f} rad/s, neighbours differenced: median "
+          f"error {np.median(np.abs(naive - rate(t[:-1]))):.2f}")
+    # each column is the rms error of the rate at the times s
+    print("knots  missing   motion    noise     both   with prior")
+    for dt in 0.02, 0.05, 0.1, 0.2, 0.4:
+        a, both, prior = ((so3_eval(C, s, t0, dt)[1], m) for C, t0, m in (
+            fit_so3(t, clean, dt, sigma), fit_so3(t, noisy, dt, sigma),
+            fit_so3(t, noisy, dt, sigma, q=10.0)))
+        e = rms(a[0] - w), rms(both[0] - a[0]), rms(both[0] - w)
+        print(f"{dt:.2f} s  {both[1]:5d}" + "%9.3f" * 3 % e
+              + f"{rms(prior[0] - w):11.3f}")
+    print("knots   residual   held out")
+    for dt in 0.05, 0.1, 0.2, 0.4:
+        e, res = held_out(t, noisy, dt, sigma, q=10.0)
+        print(f"{dt:.2f} s {1e3 * res:7.2f} {1e3 * e:10.2f} mrad")
+    # two sensors that never measure at the same time
+    tp, tv = np.arange(0, 10, 0.25), np.arange(0.013, 9.7, 0.02)
+    pos = tp, truth(tp)[1] + rng.normal(0, 0.01, (len(tp), 3)), 0, 0.01
+    v = (truth(tv + 1e-4)[1] - truth(tv - 1e-4)[1]) / 2e-4
+    vel = tv, v + rng.normal(0, 0.05, v.shape), 1, 0.05
+    for name, groups, dt in (("positions", [pos], 0.2),
+                             ("positions", [pos], 0.5),
+                             ("both", [pos, vel], 0.2)):
+        P, t0 = fit_r3(groups, dt)
+        e = design(s, t0, dt, len(P)) @ P - truth(s)[1]
+        print(f"{name}, knots {dt} s: {100 * rms(e):.1f} cm")
+```
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_by_hand
+ok test_positions_against_scipy
+ok test_rates_by_differences
+ok test_fits_return_the_spline
+ok test_prior_carries_a_constant_rate_over_a_gap
+ok test_held_out_against_the_formula
+true rate 1.27 rad/s, neighbours differenced: median error 0.26
+knots  missing   motion    noise     both   with prior
+0.02 s      1    0.029    5.220    5.220      0.221
+0.05 s      0    0.000    0.062    0.062      0.062
+0.10 s      0    0.001    0.022    0.022      0.022
+0.20 s      0    0.005    0.008    0.009      0.009
+0.40 s      0    0.062    0.003    0.062      0.062
+knots   residual   held out
+0.05 s    1.78       2.26 mrad
+0.10 s    1.88       2.13 mrad
+0.20 s    1.95       2.08 mrad
+0.40 s    3.94       3.98 mrad
+positions, knots 0.2 s: 1.7 cm
+positions, knots 0.5 s: 1.3 cm
+both, knots 0.2 s: 0.7 cm
+```
+
+The noise column falls by 2.8 from line to line between 0.05 and 0.2 s, which is $2^{3/2}$, the law derived above @fig-knee. The motion column rises faster still,
+by a factor of twelve from 0.2 to 0.4 s. The best spacing here is 0.2 s and not the 0.1 s of the Vicon, because the best spacing belongs to the data. The residual of
+the fit does not tell you: per axis it is 1.9 mrad at both 0.1 and 0.2 s, the noise that we put in, while the error of the rate differs by more than two. Check a spline with a sensor that was
+not in the fit.
+
+At 0.02 s it fails in another way. There are more samples than control points, but their times are random and 61 of the 500 segments hold none, so one control
+point is free. The solver does not settle, and the rate is wrong by more than its own size. The prior repairs that. It does not make 0.02 s a good spacing, and `q` matters there: from 0.1 to
+1000 the error goes from 0.06 to 0.60 rad/s. At 0.2 s the same change of `q` leaves the result at 0.009.
+
+The last three lines are the two clocks. With knots 0.2 s apart, positions every 0.25 s cannot determine the spline alone. Wider knots help a little. Velocities from a sensor that never measures
+at the same time as the first one nearly halve the error.
+
+### Step 7: what a mature system does
+
+Two of the three failures are already repaired in the table above. Control points without samples had no information, and the prior supplies some: it says that the angular acceleration
+is small. The positions had too few samples, and the second sensor supplies more. The third failure is the choice of the spacing. The error of the rate chose it, and on a real
+robot you do not have the true rate.
+
+Samples that the fit has not seen can choose. Leave out every fifth, fit the rest, predict what you left out, and repeat until each has been left out once. The size of the result can be
+computed. A fit with $n$ control points and $N$ samples takes a share $n/N$ of the noise into the curve. Its own residual shrinks to $\sigma\sqrt{1 - n/N}$, and the prediction error of unseen
+samples grows to $\sigma\sqrt{1 + n/N}$, with $N$ the samples that were used:
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def test_held_out_against_the_formula():
+    # of N samples, n control points take the share n / N of the noise
+    t, rng = np.linspace(0, 10, 400), np.random.default_rng(0)
+    t0, n = knots(t, 0.2)
+    R = so3_eval(random_rotations(n, 0.3), t, t0, 0.2)[0]
+    R = R * Rot.from_rotvec(rng.normal(0, 1e-3, (400, 3)))
+    want = [(1 + n / 320) ** 0.5, (1 - n / 400) ** 0.5]
+    out = np.array(held_out(t, R, 0.2, 1e-3))
+    np.testing.assert_allclose(out / 1e-3, want, rtol=0.04)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/22-continuous-time/scratch.py"}
+def held_out(t, R, dt, sigma, q=None, parts=5):
+    """Rms error, per axis, with which fits predict the samples that they
+    did not see, and the rms residual of a fit that sees them all."""
+    def off(keep, ask):
+        C, t0, _ = fit_so3(t[keep], R[keep], dt, sigma, q)
+        d = so3_eval(C, t[ask], t0, dt)[0].inv() * R[ask]
+        return d.as_rotvec()
+
+    part, every = np.arange(len(t)) % parts, np.ones(len(t), bool)
+    # the first and the last sample stay in, or the spline gets shorter
+    part[[0, -1]] = -1
+    e = np.concatenate([off(part != k, part == k) for k in range(parts)])
+    return e.std(), off(every, every).std()
+```
+
+:::
+
+We predicted a minimum at 0.2 s, and the second table has it: 2.26, 2.13, 2.08 and 3.98 mrad. The residual is smallest at 0.05 s, where the rate is seven times
+worse than at 0.2 s. Three other draws of the data chose 0.2 s as well.
+
+Look at how flat the curve is. Between 0.1 and 0.2 s the prediction changes by 2 % and the error of the rate by more than half. Samples of the attitude say little about its derivative, so if you
+have a gyro, leave the gyro out and predict that. The price is five more fits for each spacing. And one spacing for the whole recording stays a compromise when the robot stands
+for one minute and shakes in the next. That needs knots that are closer where the motion is fast, which our file does not have.
+
 ## When your numbers disagree {#sec-ct-disagree}
 
 Every failure in this chapter came down to one question: which of the two signals being compared carries the error?
