@@ -28,6 +28,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 /* CSS for citations */
 div.csl-bib-body { }
 div.csl-entry {
@@ -71,9 +106,9 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-5d76235bf47364e4ffb174f7f37951cc.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-a855aa96fcf1376c2966f1b35bd5754c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-dd173a682feee7983c725211eb0e9308.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-f66bfb266fc4a70516721247b68dbfe3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -671,6 +706,7 @@ window.Quarto = {
   <li><a href="#how-a-chapter-is-organised" id="toc-how-a-chapter-is-organised" class="nav-link" data-scroll-target="#how-a-chapter-is-organised">How a chapter is organised</a></li>
   <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data</a></li>
   <li><a href="#licences" id="toc-licences" class="nav-link" data-scroll-target="#licences">Licences</a></li>
+  <li><a href="#how-to-cite" id="toc-how-to-cite" class="nav-link" data-scroll-target="#how-to-cite">How to cite</a></li>
   <li><a href="#conventions-used-throughout" id="toc-conventions-used-throughout" class="nav-link" data-scroll-target="#conventions-used-throughout">Conventions used throughout</a></li>
   </ul></li>
   </ul>
@@ -780,7 +816,7 @@ Table&nbsp;1: The recorded data each lab reads. <code>fetch_data.py</code> is <c
 </thead>
 <tbody>
 <tr class="odd">
-<td>KITTI odometry 00: a car driving 3.7 km, stereo images, Velodyne scans, ground-truth poses <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[77]</a></span></td>
+<td>KITTI odometry 00: a car driving 3.7 km, stereo images, Velodyne scans, ground-truth poses <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[84]</a></span></td>
 <td>00 to 03, 05, 07 to 17, 23 to 28, 30 to 32</td>
 <td>KITTI site, by hand</td>
 </tr>
@@ -790,7 +826,7 @@ Table&nbsp;1: The recorded data each lab reads. <code>fetch_data.py</code> is <c
 <td><code>fetch_data.py kitti_05 kitti_06 kitti_calib kitti_poses</code></td>
 </tr>
 <tr class="odd">
-<td>EuRoC V2_01 to V2_03: a micro aerial vehicle in a Vicon room, stereo images, IMU, ground truth <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[27]</a></span></td>
+<td>EuRoC V2_01 to V2_03: a micro aerial vehicle in a Vicon room, stereo images, IMU, ground truth <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[34]</a></span></td>
 <td>01, 02, 04, 07 to 12, 15, 16, 18 to 22, 27, 31, 32, 34, 35</td>
 <td><code>fetch_data.py V2_01_easy V2_02_medium V2_03_difficult</code></td>
 </tr>
@@ -838,12 +874,24 @@ Table&nbsp;1: The recorded data each lab reads. <code>fetch_data.py</code> is <c
 </section>
 <section id="licences" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="licences">Licences</h2>
-<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[77]</a></span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. The EuRoC data <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[27]</a></span> is registered as “In Copyright, Non-Commercial Use Permitted” (<a href="https://doi.org/10.3929/ethz-b-000690084">dataset record</a>). Chapter 07 reproduces one of its images and chapter 27 part of another, for non-commercial use only; the other EuRoC figures plot numbers computed from the data. No dataset is redistributed here.</p>
+<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[84]</a></span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. The EuRoC data <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[34]</a></span> is registered as “In Copyright, Non-Commercial Use Permitted” (<a href="https://doi.org/10.3929/ethz-b-000690084">dataset record</a>). Chapter 07 reproduces one of its images and chapter 27 part of another, for non-commercial use only; the other EuRoC figures plot numbers computed from the data. No dataset is redistributed here.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[77] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
+<div class="csl-left-margin">[84] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
 </div><div id="ref-burri2016euroc" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[27] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
+<div class="csl-left-margin">[34] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
 </div></div></section>
+<section id="how-to-cite" class="level2">
+<h2 class="anchored" data-anchor-id="how-to-cite">How to cite</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bibtex code-with-copy"><code class="sourceCode bibtex"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">@book</span>{<span class="ot">asgharpoor2026slam</span>,</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">author</span> = {Asgharpoor Golroudbari, Arman},</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">title</span>  = {{SLAM} from the Ground Up: Localization and Mapping,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>            Built and Checked One Piece at a Time},</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">year</span>   = {2026},</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">url</span>    = {https://armanasq.github.io/slam-from-the-ground-up/},</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">note</span>   = {Online book and the slamkit Python library}</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>If you use a number from a chapter, name the commit you read, because results are updated when an error is found. The repository’s <code>CITATION.cff</code> holds the same reference for citation managers.</p>
+</section>
 <section id="conventions-used-throughout" class="level2">
 <h2 class="anchored" data-anchor-id="conventions-used-throughout">Conventions used throughout</h2>
 <table class="caption-top table">
