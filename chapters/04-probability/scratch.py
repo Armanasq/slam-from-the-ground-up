@@ -3,6 +3,7 @@ that sees landmarks, and the two tests that tell whether a filter's
 covariance is honest. Run it: python scratch.py"""
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 from scipy.stats import chi2
 
 # the linear chain of the chapter: position and velocity, 0.1 s apart
@@ -88,14 +89,17 @@ def band(dof, runs):
     return chi2.ppf([0.025, 0.975], dof * runs) / runs
 
 
-def simulate(rng, scale=1.0, wrapped=True, steps=100):
-    """One drive in a circle, one landmark per second. The filter uses
-    MOVE * scale. Returns position error, NEES and NIS of each step."""
+def simulate(rng, scale=1.0, wrapped=True, gate=np.inf, slip=1.0):
+    """100 s in a circle, one landmark per second. The filter uses MOVE *
+    scale and skips a sighting whose NIS is above the gate. The robot
+    really drives slip times as fast as the filter is told. Returns the
+    position error, NEES, NIS and log det S of each step."""
     P = np.diag([0.2, 0.2, 0.05]) ** 2
     x, u = np.zeros(3), np.array([1.0, 0.15])
     true, out = rng.normal(x, np.sqrt(np.diag(P))), []
-    for k in range(steps):
-        true, _, _ = move(true, rng.normal(u, np.sqrt(np.diag(MOVE))))
+    for k in range(100):
+        v = u * [slip, 1]
+        true, _, _ = move(true, rng.normal(v, np.sqrt(np.diag(MOVE))))
         x, Fx, Fu = move(x, u)
         P = Fx @ P @ Fx.T + Fu @ (scale * MOVE) @ Fu.T
         mark = MARKS[k % len(MARKS)]
@@ -104,11 +108,31 @@ def simulate(rng, scale=1.0, wrapped=True, steps=100):
         r = z - predicted
         if wrapped:
             r[1] = wrap(r[1])
-        x, P, nis = update(x, P, r, J, SEE)
+        S = J @ P @ J.T + SEE
+        nis = r @ np.linalg.solve(S, r)
+        if nis < gate:
+            x, P, _ = update(x, P, r, J, SEE)
         e = true - x
         e[2] = wrap(e[2])
-        out.append([np.hypot(*e[:2]), e @ np.linalg.solve(P, e), nis])
+        nees = e @ np.linalg.solve(P, e)
+        out.append([np.hypot(*e[:2]), nees, nis, np.log(np.linalg.det(S))])
     return np.array(out)
+
+
+def learn_scale(drives=5, **options):
+    """The scale of MOVE under which the innovations of some drives are
+    most likely. The true path is not used."""
+
+    def cost(exponent):
+        total = 0
+        for seed in range(100, 100 + drives):
+            rng = np.random.default_rng(seed)
+            out = simulate(rng, 10**exponent, **options)
+            total += out[:, 2:].sum()  # NIS + log det S
+        return total
+
+    best = minimize_scalar(cost, bounds=(-3, 3), method="bounded")
+    return 10**best.x
 
 
 def test_update_is_bayes_rule():
@@ -176,31 +200,53 @@ def test_band_by_hand():
     np.testing.assert_allclose(5 * band(2, 5), [3.247, 20.48], atol=5e-3)
 
 
-def main():
-    runs = 50
+def test_learned_noise_is_the_true_one():
+    # the drives are made with scale 1
+    assert 0.7 < learn_scale() < 1.4
+
+
+def table(rows, runs=50):
+    """Each row is a name and the options of simulate. Returns the numbers
+    of the last row."""
     bands = band(3, runs), band(2, runs)
-    print("50 runs   position   NEES (3)  in band   NIS (2)  in band")
-    print("95 % band         ", end="")
-    text = "   {:.2f}-{:.2f}           {:.2f}-{:.2f}"
-    print(text.format(*np.ravel(bands)))
-    for name, options in (
+    for name, options in rows:
+        rng = np.random.default_rng(0)
+        out = np.array([simulate(rng, **options) for _ in range(runs)])
+        rms = np.sqrt((out[..., 0] ** 2).mean())
+        print(f"{name:14} {rms:6.3f} m", end="")
+        for k, (low, high) in enumerate(bands, 1):
+            mean = out[..., k].mean(0)
+            inside = ((mean > low) & (mean < high)).mean()
+            print(f" {mean.mean():8.2f} {100 * inside:4.0f} %", end="")
+        print()
+    return out
+
+
+def main():
+    print("50 runs        position NEES (3)   in   NIS (2)   in")
+    text = "95 % band               {:.2f}-{:.2f}       {:.2f}-{:.2f}"
+    print(text.format(*band(3, 50), *band(2, 50)))
+    out = table([
         ("right", {}),
         ("Q / 100", {"scale": 0.01}),
         ("Q * 100", {"scale": 100}),
         ("no wrap", {"wrapped": False}),
-    ):
-        rng = np.random.default_rng(0)
-        out = np.array([simulate(rng, **options) for _ in range(runs)])
-        rms = np.sqrt((out[..., 0] ** 2).mean())
-        print(f"{name:8} {rms:7.3f} m", end="")
-        for k, (low, high) in enumerate(bands, 1):
-            mean = out[..., k].mean(0)
-            inside = ((mean > low) & (mean < high)).mean()
-            print(f" {mean.mean():9.2f} {100 * inside:6.0f} %", end="")
-        print()
-    # out is still that of the last filter
-    spike = out[..., 2] > 100
-    print(f"no wrap: NIS above 100 in {spike.any(1).sum()} of {runs} runs")
+    ])
+    spike = (out[..., 2] > 100).any(1)
+    print(f"no wrap: NIS above 100 in {spike.sum()} of 50 runs")
+
+    print("repaired")
+    learned, gate = learn_scale(), chi2.ppf(0.999, 2)
+    print(f"Q learned from innovations: {learned:.2f} of the true one")
+    table([
+        ("Q learned", {"scale": learned}),
+        ("no wrap, gate", {"wrapped": False, "gate": gate}),
+        ("Q / 100, gate", {"scale": 0.01, "gate": gate}),
+    ])
+    slip = {"slip": 1.1}
+    learned = learn_scale(**slip)
+    print(f"wheels slip by 10 %: Q learned is {learned:.1f} of the true")
+    table([("slip", slip), ("slip, learned", {"scale": learned, **slip})])
 
 
 if __name__ == "__main__":

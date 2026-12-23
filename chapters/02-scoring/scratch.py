@@ -55,12 +55,17 @@ def angle(R):
     return np.arctan2(s, (np.trace(R, axis1=1, axis2=2) - 1) / 2)
 
 
+def driven(T):
+    """Metres driven up to each pose."""
+    step = np.linalg.norm(np.diff(T[:, :3, 3], axis=0), axis=1)
+    return np.r_[0, np.cumsum(step)]
+
+
 def rpe(T_ref, T_est, length):
     """Errors of the relative motion over stretches of a given length in
     metres. Returns, for every stretch, the translation error per metre
     driven and the rotation error in radians."""
-    step = np.linalg.norm(np.diff(T_ref[:, :3, 3], axis=0), axis=1)
-    d = np.r_[0, np.cumsum(step)]
+    d = driven(T_ref)
     j = np.searchsorted(d, d + length - 1e-6)
     i = np.nonzero(j < len(d))[0]
     j = j[i]
@@ -79,6 +84,40 @@ def chain(steps, turns):
         M[0, 3] = s
         T.append(T[-1] @ M)
     return np.array(T)
+
+
+def turn_rate(T, t):
+    """Times half way between the poses, and rad per second there."""
+    turn = angle((inv(T[:-1]) @ T[1:])[:, :3, :3])
+    return (t[1:] + t[:-1]) / 2, turn / np.diff(t)
+
+
+def clock_offset(T_ref, t_ref, T_est, t_est, span=1.0, step=0.001):
+    """Seconds to add to t_est so that both turn at the same times. The
+    turn rate needs no alignment, no scale and no common world."""
+    a, ref = turn_rate(T_ref, t_ref)
+    b, est = turn_rate(T_est, t_est)
+    ok = (b > a[0] + span) & (b < a[-1] - span)
+    b, est = b[ok], est[ok]
+    shifts = np.arange(-span, span, step)
+    miss = [np.mean((np.interp(b + s, a, ref) - est) ** 2) for s in shifts]
+    # no shift is clearly better than the others (or all are perfect)
+    if min(miss) + 1e-12 > 0.5 * np.median(miss):
+        raise ValueError("the turns do not tell the time")
+    return shifts[np.argmin(miss)]
+
+
+def segment_scale(T_ref, T_est, length):
+    """How long the estimate makes stretches of `length` metres, against
+    the reference: the mean ratio and its standard error."""
+    d = driven(T_ref)
+    k = np.searchsorted(d, np.arange(0, d[-1] + 1e-6, length) - 1e-6)
+    est, ref = (
+        np.linalg.norm(np.diff(T[k, :3, 3], axis=0), axis=1)
+        for T in (T_est, T_ref)
+    )
+    ratio = est / ref
+    return ratio.mean(), ratio.std(ddof=1) / len(ratio) ** 0.5
 
 
 def test_pairs_by_hand():
@@ -134,6 +173,33 @@ def test_another_world_is_not_an_error():
     np.testing.assert_allclose(turn, 0, atol=1e-12)
 
 
+def test_clock_offset_of_a_known_turn():
+    # heading 0.8 sin(0.7 t), read at 20 Hz and at 9 Hz by two clocks
+    def poses(t):
+        T, a = np.tile(np.eye(4), (len(t), 1, 1)), 0.8 * np.sin(0.7 * t)
+        T[:, 0, 0] = T[:, 1, 1] = np.cos(a)
+        T[:, 1, 0], T[:, 0, 1] = np.sin(a), -np.sin(a)
+        return T
+
+    a, b = np.arange(0, 60, 0.05), np.arange(0, 60, 0.11)
+    found = clock_offset(poses(a), a, poses(b), b - 0.137)
+    np.testing.assert_allclose(found, 0.137, atol=1.1e-3)
+    # someone who never turns gives no answer
+    still = np.tile(np.eye(4), (len(a), 1, 1))
+    try:
+        clock_offset(still, a, still, a)
+    except ValueError:
+        return
+    raise AssertionError("an offset out of nothing")
+
+
+def test_segment_scale_by_hand():
+    # the first stretch has the right length, the second is twice as long
+    T = chain(np.ones(20), np.zeros(20))
+    E = chain(np.repeat([1.0, 2], 10), np.zeros(20))
+    np.testing.assert_allclose(segment_scale(T, E, 10), (1.5, 0.5))
+
+
 def main():
     rng = np.random.default_rng(0)
     # 400 m around a block to the left, then 400 m around one to the
@@ -168,6 +234,17 @@ def main():
     score("one frame late", T, T, i, j)
     first = i <= 400
     score("first loop of it", T, T, i[first], j[first])
+
+    print("repaired")
+    late = clock_offset(T, t, T, t + 0.1)
+    i, j = associate(t, t + 0.1 + late, 0.02)
+    score("one frame late", T, T, i, j)
+    late = clock_offset(T, t, E, t_est + 0.137)
+    print(f"odometer, clock 0.137 s late: offset {late:.3f} s")
+    i, j = associate(t, t_est, 0.02)
+    for name, X in (("odometer", E), ("5 % too long", big)):
+        c, sd = segment_scale(T[i], X[j], 50)
+        print(f"{name}: scale {c:.4f}, standard error {sd:.4f}")
 
 
 if __name__ == "__main__":

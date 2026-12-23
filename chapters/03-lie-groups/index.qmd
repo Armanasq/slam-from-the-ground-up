@@ -1087,16 +1087,15 @@ line of the test looks at that one.
 
 ### Step 5: break both
 
-First the two logs close to $\pi$. Then 100 steps of 1 m, with 1 cm of noise per axis, at three levels of heading noise. For each level, 2000 noisy drives are compared with the rule. Before you run it, predict
+First the two logs close to $\pi$. Then 100 steps of 1 m, with 1 cm of noise per axis, at three levels of heading noise. For each level, 2000 noisy drives are compared with the rule. The rows marked 4 belong to step 6. Before you run it, predict
 which number of the rule fails first: the spread to the side, or the spread along the road?
 
 ```{.python filename="chapters/03-lie-groups/scratch.py"}
 def drive(s, runs=2000):
     """100 steps of 1 m with 1 cm of noise per axis and s rad of heading
-    noise per step. Prints the covariance rule against that many runs."""
+    noise per step. Prints both covariance rules against that many runs."""
     steps = [exp([1, 0, 0, 0, 0, 0])] * 100
     N = np.diag([0.01, 0.01, 0.01, 1e-4, 1e-4, s]) ** 2
-    S = propagate(steps, N)
     rng = np.random.default_rng(0)
     T = np.tile(np.eye(4), (runs, 1, 1))
     for D in steps:
@@ -1104,13 +1103,19 @@ def drive(s, runs=2000):
     end = inv(np.linalg.multi_dot(steps))
     e = np.array([log(end @ X) for X in T])  # in the tangent space
     p = T[:, :3, 3] - [100, 0, 0]  # in metres on the map
-    curved = np.einsum("ni,ij,nj->n", e, np.linalg.inv(S), e)
-    flat = np.einsum("ni,ij,nj->n", p, np.linalg.inv(S[:3, :3]), p)
-    print(f"{np.degrees(s):6.2f} {np.degrees(S[5, 5] ** 0.5):8.1f}", end="")
-    print(f" {S[1, 1] ** 0.5:7.2f} {p[:, 1].std():7.2f} m", end="")
-    print(f" {S[0, 0] ** 0.5:7.2f} {p[:, 0].std():6.2f} m", end="")
-    print(f" {(curved < chi2.ppf(0.95, 6)).mean():8.2f}", end="")
-    print(f" {(flat < chi2.ppf(0.95, 3)).mean():6.2f}")
+
+    def inside(d, S):
+        far = np.einsum("ni,ij,nj->n", d, np.linalg.inv(S), d)
+        return (far < chi2.ppf(0.95, len(S))).mean()
+
+    for order, rule in ((1, propagate), (4, propagate_4)):
+        S = rule(steps, N)
+        sd = np.sqrt(np.diag(S))
+        print(f"{np.degrees(s):4.1f} {np.degrees(sd[5]):8.1f}", end="")
+        print(f" {order:6d}", end="")
+        print(f" {sd[1]:7.2f} {e[:, 1].std():6.2f} m", end="")
+        print(f" {sd[0]:6.2f} {e[:, 0].std():5.2f} m", end="")
+        print(f" {inside(e, S):7.2f} {inside(p, S[:3, :3]):5.2f}")
 ```
 
 ```{.python filename="chapters/03-lie-groups/scratch.py"}
@@ -1125,8 +1130,8 @@ def main():
         size = 10 ** np.floor(np.log10(bad))
         print(f"d = {d:.0e}  textbook {size:.0e}", end="")
         print("  ours below 1e-14" if ours < 1e-14 else f"  ours {ours}")
-    print("heading noise    sideways          along       inside 95 %")
-    print("step   end (deg)  rule    runs     rule   runs    tangent map")
+    print("heading noise  terms    sideways         along     inside 95 %")
+    print("step  end (deg) up to   rule   runs    rule  runs   tangent map")
     for s in (0.1, 0.5, 2.0):
         drive(np.radians(s))
 ```
@@ -1146,29 +1151,112 @@ ok test_log_returns_the_vector_it_was_made_from
 ok test_adjoint_moves_a_perturbation
 ok test_jacobian_and_its_inverse
 ok test_heading_noise_on_a_straight_road
+ok test_fourth_order_by_hand
 error of Log at pi - d, in rad, to the power of ten
 d = 1e-02  textbook 1e-13  ours below 1e-14
 d = 1e-04  textbook 1e-08  ours below 1e-14
 d = 1e-06  textbook 1e-03  ours below 1e-14
 d = 1e-08  textbook 1e+08  ours below 1e-14
 d = 1e-10  textbook 1e+06  ours below 1e-14
-heading noise    sideways          along       inside 95 %
-step   end (deg)  rule    runs     rule   runs    tangent map
-  0.10      1.0    1.01    1.02 m    0.10   0.10 m     0.95   0.95
-  0.50      5.0    5.00    5.05 m    0.10   0.25 m     0.89   0.69
-  2.00     20.0   20.00   19.48 m    0.10   3.42 m     0.21   0.03
+heading noise  terms    sideways         along     inside 95 %
+step  end (deg) up to   rule   runs    rule  runs   tangent map
+ 0.1      1.0      1    1.01   1.02 m   0.10  0.10 m    0.95  0.95
+ 0.1      1.0      4    1.01   1.02 m   0.10  0.10 m    0.95  0.95
+ 0.5      5.0      1    5.00   5.06 m   0.10  0.15 m    0.89  0.69
+ 0.5      5.0      4    5.00   5.06 m   0.15  0.15 m    0.93  0.81
+ 2.0     20.0      1   20.00  20.20 m   0.10  1.80 m    0.21  0.03
+ 2.0     20.0      4   19.95  20.20 m   1.75  1.80 m    0.92  0.76
 ```
 
 The textbook log loses digits as $d$ gets smaller, and at $10^{-8}$ it returns numbers of the size $10^8$. The arccos has rounded the angle to exactly $\pi$, and the formula divides by $\sin\pi$, which is $10^{-16}$ in floating
 point.
 
 The sideways spread is right at every level, even with a heading that is uncertain by 20°. The spread along the road is not. To first order a turn does not shorten the way, so the rule says 0.10 m, which is 1 cm of noise over
-100 steps. The second order does shorten it. By hand, the heading after $k$ steps has variance $k\sigma^2$, each step loses half of that, and 100 steps at 2° lose $100^2\sigma^2/4 = 3.0$ m on average. The
-runs spread by metres, and the rule knows nothing about it.
+100 steps, and at 2° per step the runs have 1.80 m.
 
-The last two columns say how many runs lie inside the region that should hold 95 % of them. The region in the tangent space holds more than the ellipse on the map at 0.5° per step, and at 2° both are useless. The shape
+The last two columns say how many runs lie inside the region that should hold 95 % of them. At 0.5° per step the region in the tangent space holds more than the ellipse on the map, and at 2° both are useless. The shape
 is not the main cause. We replaced one number in the tangent covariance, the variance along the road, by the one found in the runs, and the region held 0.93 again. A filter with this covariance is certain about the length of the road, and
 may reject a loop closure that is true. On real roads with turns the damage is smaller (@sec-banana), so find out what it is on yours: simulate it.
+
+### Step 6: what a mature system does
+
+The first failure is repaired by a better formula, `log_so3`, and you have it already. The second has a cause you can name. The first-order rule adds two small perturbations as if they were vectors. The exact sum of $x$ and $n$ is
+$\operatorname{Log}(\operatorname{Exp}(x)\operatorname{Exp}(n)) = x + n + \tfrac12[x, n] + \dots$, where the bracket is $\operatorname{ad}_x n$ (@sec-q-block). A sideways error and a small turn together give a motion along the
+road, and that is the number the rule missed. Keep the bracket and the next term of the series, take the expectation, and you get the fourth-order rule that Barfoot derives [@barfoot2026state, pdf p. 368].
+
+Before the code, two hand results. For a turn about $x$ and then one about $y$, each with variance $v$, the turn about $z$ gets $v^2/4$ where the first-order rule has zero. On the straight road the variance along the road is
+$\sigma^2/4$ times the sum of the sideways variances of all steps, about $\sigma^4n^4/48$. At 2° and 100 steps that is a standard deviation of 1.76 m:
+
+```{.python filename="chapters/03-lie-groups/scratch.py"}
+def test_fourth_order_by_hand():
+    # a turn about x, then one about y, each N(0, v). [x, y] is a turn
+    # about z, half of it stays: v^2 / 4. x and y lose v^2 / 6.
+    from scipy.spatial.transform import Rotation
+
+    v = 0.3**2
+    S = combine_4(np.diag([0, 0, 0, v, 0, 0]), np.diag([0, 0, 0, 0, v, 0]))
+    by_hand = np.array([v - v**2 / 6, v - v**2 / 6, v**2 / 4])
+    np.testing.assert_allclose(np.diag(S)[3:], by_hand, atol=1e-12)
+    a, b = np.random.default_rng(0).normal(0, v**0.5, (2, 400000))
+    turn = Rotation.from_euler("x", a) * Rotation.from_euler("y", b)
+    drawn = turn.as_rotvec().var(0)
+    np.testing.assert_allclose(by_hand, drawn, atol=6e-4)
+    # on a straight road the sideways variance feeds the one along it
+    n, s = 40, 0.01
+    N = np.diag([0, 0, 0, 0, 0, s**2])
+    S = propagate_4([exp([1, 0, 0, 0, 0, 0])] * n, N)
+    side = [s**2 * k * (k + 1) * (2 * k + 1) / 6 for k in range(1, n)]
+    np.testing.assert_allclose(S[0, 0], sum(side) * s**2 / 4, rtol=1e-3)
+    np.testing.assert_allclose(S[1, 1], side[-1], rtol=1e-2)
+    # a covariance is symmetric, also when nothing is aligned
+    X, Y = np.random.default_rng(1).normal(0, 0.2, (2, 6, 6))
+    S = combine_4(X @ X.T, Y @ Y.T)
+    np.testing.assert_allclose(S, S.T, atol=1e-12)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/03-lie-groups/scratch.py"}
+def ad(d):
+    """The matrix of the bracket: ad(a) @ b = [a, b]."""
+    W, P = hat(d[3:]), hat(d[:3])
+    return np.block([[W, P], [np.zeros((3, 3)), W]])
+```
+
+```{.python filename="chapters/03-lie-groups/scratch.py"}
+def root(M):
+    """Rows x_i with sum x_i x_i^T = M, also when M is singular."""
+    w, V = np.linalg.eigh(M)
+    return (V * np.sqrt(w.clip(0))).T
+```
+
+```{.python filename="chapters/03-lie-groups/scratch.py"}
+def combine_4(S, N):
+    """Covariance of Log(Exp(x) Exp(n)) for x ~ N(0, S), n ~ N(0, N), with
+    all terms up to the fourth power of the noise."""
+    s, n = ([ad(x) for x in root(M)] for M in (S, N))
+    both = sum(a @ N @ a.T for a in s) / 4
+    half = (sum(a @ a for a in s) @ N + sum(a @ a for a in n) @ S) / 12
+    return S + N + both + half + half.T
+```
+
+```{.python filename="chapters/03-lie-groups/scratch.py"}
+def propagate_4(steps, N):
+    S = np.zeros((6, 6))
+    for D in steps:
+        A = adjoint(inv(D))
+        S = combine_4(A @ S @ A.T, N)
+    return S
+```
+
+An expectation such as $E[\operatorname{ad}_x N \operatorname{ad}_x^\top]$ is quadratic in $x$. It is therefore an exact sum over the rows of a root of the covariance, and no sampling is needed.
+:::
+
+The rows marked 4 in the output are the result. At 2° per step the rule now gives 1.75 m along the road, the runs have 1.80 m, and the region in the tangent space holds 0.92 of the runs instead of 0.21. The other rows change little.
+
+It is 0.92 and not 0.95, because the runs are not quite Gaussian in these coordinates either, and a better covariance cannot repair a shape. The ellipse on the map is still wrong, at 0.76: it is centred on the straight
+road, and the runs end 3 m short of it on average. If you need more than this, draw samples, as `drive` does. They have the right shape at any noise, and they cost thousands of drives where the rule costs one.
 
 ## When your numbers disagree {#sec-lie-disagree}
 

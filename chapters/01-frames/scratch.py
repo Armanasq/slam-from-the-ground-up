@@ -105,6 +105,25 @@ def from_rows(rows, order="xyzw"):
     return pose(quat_to_R(q), rows[:, :3])
 
 
+def checked(T, forward, longest):
+    """T, if it looks like the path of a vehicle that drives along its own
+    axis `forward` and never moves more than `longest` metres a step."""
+    d = (inv(T[:-1]) @ T[1:])[:, :3, 3]
+    size = np.linalg.norm(d, axis=1)
+    far = size.max()
+    if far > longest:
+        raise ValueError(f"a step of {far:.1f} m: inverse forgotten?")
+    moving = size > longest / 10  # the direction of a tiny step is noise
+    if not moving.any():
+        raise ValueError("it never moves: nothing can be checked")
+    axis = np.median(d[moving] / size[moving, None], axis=0)
+    if axis[forward] < 0.9:
+        k = np.argmax(np.abs(axis))
+        found = "+-"[int(axis[k] < 0)] + "xyz"[k]
+        raise ValueError(f"drives along {found}, not +{'xyz'[forward]}")
+    return T
+
+
 def drive():
     """Body poses of a car: 40 m, left, 30 m, right, 40 m, 1 m a step."""
     left, right = np.full(10, np.pi / 20), np.full(10, -np.pi / 20)
@@ -182,6 +201,28 @@ def test_camera_on_a_turning_body():
     np.testing.assert_allclose(T_CC[:3, 2], [-1, 0, 0], atol=1e-12)
 
 
+def test_check_by_hand():
+    # facing the world's y and driving along it, 0.5 m a step, one stop
+    y = np.array([0, 0.5, 1, 1, 1.5])
+    left = np.array([[0.0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    T = pose(np.tile(left, (5, 1, 1)), np.outer(y, [0, 1, 0]))
+    assert checked(T, 0, 1) is T
+    back = T.copy()
+    back[:, 1, 3] *= -1
+    for path, forward, longest, words in (
+        (T, 1, 1, "along +x, not +y"),
+        (back, 0, 1, "along -x, not +x"),
+        (T, 0, 0.4, "a step of 0.5 m"),
+        (T[2:4], 0, 1, "never moves"),
+    ):
+        try:
+            checked(path, forward, longest)
+        except ValueError as e:
+            assert words in str(e), e
+        else:
+            raise AssertionError(f"accepted, expected: {words}")
+
+
 def report(name, T, truth, forward):
     """What a trajectory looks like: error, longest step, how much of a
     step points forward, and the mean turn from the world's axes."""
@@ -209,6 +250,23 @@ def main():
     report("no frame change", inv(T[0]) @ T, cam, 2)
     both = seen_by_camera(from_rows(rows, "wxyz"), T_BC)
     report("xyzw read as wxyz", both, cam, 2)
+
+    print("checked when it is read")
+    roll = np.diag([-1.0, -1, 1, 1])  # the camera hangs upside down
+    for name, path, forward in (
+        ("read as written", from_rows(rows), 0),
+        ("xyzw read as wxyz", from_rows(rows, "wxyz"), 0),
+        ("inverse forgotten", inv(T), 0),
+        ("camera, right", cam, 2),
+        ("T_CB given for T_BC", seen_by_camera(T, inv(T_BC)), 2),
+        ("no frame change", inv(T[0]) @ T, 2),
+        ("camera upside down", seen_by_camera(T, T_BC @ roll), 2),
+    ):
+        try:
+            checked(path, forward, longest=2)
+            print(f"{name:21} accepted")
+        except ValueError as e:
+            print(f"{name:21} refused, {e}")
 
 
 if __name__ == "__main__":

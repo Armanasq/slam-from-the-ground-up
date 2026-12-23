@@ -710,6 +710,23 @@ def main():
     report("no frame change", inv(T[0]) @ T, cam, 2)
     both = seen_by_camera(from_rows(rows, "wxyz"), T_BC)
     report("xyzw read as wxyz", both, cam, 2)
+
+    print("checked when it is read")
+    roll = np.diag([-1.0, -1, 1, 1])  # the camera hangs upside down
+    for name, path, forward in (
+        ("read as written", from_rows(rows), 0),
+        ("xyzw read as wxyz", from_rows(rows, "wxyz"), 0),
+        ("inverse forgotten", inv(T), 0),
+        ("camera, right", cam, 2),
+        ("T_CB given for T_BC", seen_by_camera(T, inv(T_BC)), 2),
+        ("no frame change", inv(T[0]) @ T, 2),
+        ("camera upside down", seen_by_camera(T, T_BC @ roll), 2),
+    ):
+        try:
+            checked(path, forward, longest=2)
+            print(f"{name:21} accepted")
+        except ValueError as e:
+            print(f"{name:21} refused, {e}")
 ```
 
 ```{.python filename="chapters/01-frames/scratch.py"}
@@ -728,6 +745,7 @@ ok test_a_row_of_the_file_by_hand
 ok test_inverse_by_hand
 ok test_names_must_cancel
 ok test_camera_on_a_turning_body
+ok test_check_by_hand
 body, forward is x     error  max step  forward  mean angle
 read as written          0.0 m     1.0 m     1.00        27 deg
 xyzw read as wxyz        0.0 m     1.0 m    -1.00       180 deg
@@ -737,6 +755,14 @@ right                    0.0 m     1.0 m     1.00        27 deg
 T_CB given for T_BC    169.6 m     1.1 m     0.00        27 deg
 no frame change        169.6 m     1.0 m     0.00        27 deg
 xyzw read as wxyz      204.1 m     1.0 m    -1.00        27 deg
+checked when it is read
+read as written       accepted
+xyzw read as wxyz     refused, drives along -x, not +x
+inverse forgotten     refused, a step of 10.1 m: inverse forgotten?
+camera, right         accepted
+T_CB given for T_BC   refused, drives along -y, not +z
+no frame change       refused, drives along +x, not +z
+camera upside down    accepted
 ```
 
 - the misread quaternion leaves the body's positions untouched, so the position error is zero. Only the orientations are wrong. For a car the file says $(0, 0, \sin\frac{\psi}{2}, \cos\frac{\psi}{2})$, and read as
@@ -748,6 +774,68 @@ xyzw read as wxyz      204.1 m     1.0 m    -1.00        27 deg
   the same, so with this symptom check both
 
 The forward share finds all of these, and it needs no ground truth. Compute it for every new dataset before you do anything else with the poses.
+
+### Step 7: what a mature system does
+
+All these mistakes have one cause. A pose array carries no evidence of its order, direction or frame, and the reader of the file believes the documentation. The repair has two parts. `Named` keeps the frames
+right after the file has been read, and a check at the door stops a file that was read wrongly. Write `checked(T, forward, longest)`, which returns the poses or raises with the reason:
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def test_check_by_hand():
+    # facing the world's y and driving along it, 0.5 m a step, one stop
+    y = np.array([0, 0.5, 1, 1, 1.5])
+    left = np.array([[0.0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    T = pose(np.tile(left, (5, 1, 1)), np.outer(y, [0, 1, 0]))
+    assert checked(T, 0, 1) is T
+    back = T.copy()
+    back[:, 1, 3] *= -1
+    for path, forward, longest, words in (
+        (T, 1, 1, "along +x, not +y"),
+        (back, 0, 1, "along -x, not +x"),
+        (T, 0, 0.4, "a step of 0.5 m"),
+        (T[2:4], 0, 1, "never moves"),
+    ):
+        try:
+            checked(path, forward, longest)
+        except ValueError as e:
+            assert words in str(e), e
+        else:
+            raise AssertionError(f"accepted, expected: {words}")
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def checked(T, forward, longest):
+    """T, if it looks like the path of a vehicle that drives along its own
+    axis `forward` and never moves more than `longest` metres a step."""
+    d = (inv(T[:-1]) @ T[1:])[:, :3, 3]
+    size = np.linalg.norm(d, axis=1)
+    far = size.max()
+    if far > longest:
+        raise ValueError(f"a step of {far:.1f} m: inverse forgotten?")
+    moving = size > longest / 10  # the direction of a tiny step is noise
+    if not moving.any():
+        raise ValueError("it never moves: nothing can be checked")
+    axis = np.median(d[moving] / size[moving, None], axis=0)
+    if axis[forward] < 0.9:
+        k = np.argmax(np.abs(axis))
+        found = "+-"[int(axis[k] < 0)] + "xyz"[k]
+        raise ValueError(f"drives along {found}, not +{'xyz'[forward]}")
+    return T
+```
+
+- the median ignores a few odd steps. Steps shorter than a tenth of the limit are left out, because a vehicle that stands still has no direction
+- the message names the axis that was found. "Drives along -x" is half of the diagnosis
+- the two limits come from the vehicle and not from the file: 2 m per frame, because this car drives 1 m, and 0.9, because the sharpest turn of this road, 9° per step, leaves a share of 0.99
+:::
+
+The last block of the output shows the check at work. It accepts the two right paths and refuses the four mistakes of step 6, without ground truth.
+
+We added one mistake that it cannot see, a camera mounted upside down. That camera still drives along its own $z$ axis, so the path is accepted. The check knows one direction, and a rotation about that direction is
+invisible to it. You need a second one, and gravity is the usual choice (@sec-gravity-check). The check also has a price: it refuses honest data from a machine that moves sideways, such as a drone. Give such a robot
+another test instead of a lower limit.
 
 ## When your numbers disagree {#sec-frames-disagree}
 

@@ -695,6 +695,7 @@ that sees landmarks, and the two tests that tell whether a filter's
 covariance is honest. Run it: python scratch.py"""
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 from scipy.stats import chi2
 
 # the linear chain of the chapter: position and velocity, 0.1 s apart
@@ -890,20 +891,23 @@ NEES rose from 2.9 to 4.1, which step 5 would notice.
 ### Step 4: one run
 
 Write `simulate(rng, ...)`: the true robot moves with noisy controls, the filter moves with the clean ones, and every second one landmark is seen. The prediction is @eq-kf-predict with $F_x P F_x^\top + F_u M F_u^\top$, because
-the noise enters through the controls. The innovation contains an angle, so it must be wrapped before `update` sees it.
+the noise enters through the controls. The innovation contains an angle, so it must be wrapped before `update` sees it. The arguments `scale`, `gate` and `slip` are for steps 5 and 6.
 
 ::: {.callout-note collapse="true"}
 ## Our version
 
 ```{.python filename="chapters/04-probability/scratch.py"}
-def simulate(rng, scale=1.0, wrapped=True, steps=100):
-    """One drive in a circle, one landmark per second. The filter uses
-    MOVE * scale. Returns position error, NEES and NIS of each step."""
+def simulate(rng, scale=1.0, wrapped=True, gate=np.inf, slip=1.0):
+    """100 s in a circle, one landmark per second. The filter uses MOVE *
+    scale and skips a sighting whose NIS is above the gate. The robot
+    really drives slip times as fast as the filter is told. Returns the
+    position error, NEES, NIS and log det S of each step."""
     P = np.diag([0.2, 0.2, 0.05]) ** 2
     x, u = np.zeros(3), np.array([1.0, 0.15])
     true, out = rng.normal(x, np.sqrt(np.diag(P))), []
-    for k in range(steps):
-        true, _, _ = move(true, rng.normal(u, np.sqrt(np.diag(MOVE))))
+    for k in range(100):
+        v = u * [slip, 1]
+        true, _, _ = move(true, rng.normal(v, np.sqrt(np.diag(MOVE))))
         x, Fx, Fu = move(x, u)
         P = Fx @ P @ Fx.T + Fu @ (scale * MOVE) @ Fu.T
         mark = MARKS[k % len(MARKS)]
@@ -912,10 +916,14 @@ def simulate(rng, scale=1.0, wrapped=True, steps=100):
         r = z - predicted
         if wrapped:
             r[1] = wrap(r[1])
-        x, P, nis = update(x, P, r, J, SEE)
+        S = J @ P @ J.T + SEE
+        nis = r @ np.linalg.solve(S, r)
+        if nis < gate:
+            x, P, _ = update(x, P, r, J, SEE)
         e = true - x
         e[2] = wrap(e[2])
-        out.append([np.hypot(*e[:2]), e @ np.linalg.solve(P, e), nis])
+        nees = e @ np.linalg.solve(P, e)
+        out.append([np.hypot(*e[:2]), nees, nis, np.log(np.linalg.det(S))])
     return np.array(out)
 ```
 
@@ -946,31 +954,49 @@ def band(dof, runs):
 Now run the filter four times: right, with a motion noise that is 100 times too small, with one that is 100 times too large, and with the wrap left out. Which of them will the position error give away?
 
 ```{.python filename="chapters/04-probability/scratch.py"}
-def main():
-    runs = 50
+def table(rows, runs=50):
+    """Each row is a name and the options of simulate. Returns the numbers
+    of the last row."""
     bands = band(3, runs), band(2, runs)
-    print("50 runs   position   NEES (3)  in band   NIS (2)  in band")
-    print("95 % band         ", end="")
-    text = "   {:.2f}-{:.2f}           {:.2f}-{:.2f}"
-    print(text.format(*np.ravel(bands)))
-    for name, options in (
+    for name, options in rows:
+        rng = np.random.default_rng(0)
+        out = np.array([simulate(rng, **options) for _ in range(runs)])
+        rms = np.sqrt((out[..., 0] ** 2).mean())
+        print(f"{name:14} {rms:6.3f} m", end="")
+        for k, (low, high) in enumerate(bands, 1):
+            mean = out[..., k].mean(0)
+            inside = ((mean > low) & (mean < high)).mean()
+            print(f" {mean.mean():8.2f} {100 * inside:4.0f} %", end="")
+        print()
+    return out
+```
+
+```{.python filename="chapters/04-probability/scratch.py"}
+def main():
+    print("50 runs        position NEES (3)   in   NIS (2)   in")
+    text = "95 % band               {:.2f}-{:.2f}       {:.2f}-{:.2f}"
+    print(text.format(*band(3, 50), *band(2, 50)))
+    out = table([
         ("right", {}),
         ("Q / 100", {"scale": 0.01}),
         ("Q * 100", {"scale": 100}),
         ("no wrap", {"wrapped": False}),
-    ):
-        rng = np.random.default_rng(0)
-        out = np.array([simulate(rng, **options) for _ in range(runs)])
-        rms = np.sqrt((out[..., 0] ** 2).mean())
-        print(f"{name:8} {rms:7.3f} m", end="")
-        for k, (low, high) in enumerate(bands, 1):
-            mean = out[..., k].mean(0)
-            inside = ((mean > low) & (mean < high)).mean()
-            print(f" {mean.mean():9.2f} {100 * inside:6.0f} %", end="")
-        print()
-    # out is still that of the last filter
-    spike = out[..., 2] > 100
-    print(f"no wrap: NIS above 100 in {spike.any(1).sum()} of {runs} runs")
+    ])
+    spike = (out[..., 2] > 100).any(1)
+    print(f"no wrap: NIS above 100 in {spike.sum()} of 50 runs")
+
+    print("repaired")
+    learned, gate = learn_scale(), chi2.ppf(0.999, 2)
+    print(f"Q learned from innovations: {learned:.2f} of the true one")
+    table([
+        ("Q learned", {"scale": learned}),
+        ("no wrap, gate", {"wrapped": False, "gate": gate}),
+        ("Q / 100, gate", {"scale": 0.01, "gate": gate}),
+    ])
+    slip = {"slip": 1.1}
+    learned = learn_scale(**slip)
+    print(f"wheels slip by 10 %: Q learned is {learned:.1f} of the true")
+    table([("slip", slip), ("slip, learned", {"scale": learned, **slip})])
 ```
 
 ```{.python filename="chapters/04-probability/scratch.py"}
@@ -989,13 +1015,22 @@ ok test_filter_equals_batch
 ok test_covariance_survives_float32
 ok test_models
 ok test_band_by_hand
-50 runs   position   NEES (3)  in band   NIS (2)  in band
-95 % band            2.36-3.72           1.48-2.59
-right      0.089 m      2.92     94 %      2.03     95 %
-Q / 100    0.219 m    112.38      2 %      7.35      4 %
-Q * 100    0.166 m      2.50     52 %      0.39      0 %
-no wrap    0.554 m    335.74     37 %    215.46     37 %
+ok test_learned_noise_is_the_true_one
+50 runs        position NEES (3)   in   NIS (2)   in
+95 % band               2.36-3.72       1.48-2.59
+right           0.089 m     2.92   94 %     2.03   95 %
+Q / 100         0.219 m   112.38    2 %     7.35    4 %
+Q * 100         0.166 m     2.50   52 %     0.39    0 %
+no wrap         0.554 m   335.74   37 %   215.46   37 %
 no wrap: NIS above 100 in 7 of 50 runs
+repaired
+Q learned from innovations: 0.92 of the true one
+Q learned       0.089 m     3.01   97 %     2.07   95 %
+no wrap, gate   0.090 m     2.94   94 %    86.70   89 %
+Q / 100, gate   0.517 m   180.24    2 %    20.56    4 %
+wheels slip by 10 %: Q learned is 6.8 of the true
+slip            0.235 m    29.07    1 %     5.82    9 %
+slip, learned   0.137 m     6.25   95 %     1.83   84 %
 ```
 
 - the right filter has a mean NEES near 3 and a mean NIS near 2, the numbers of components, and about 95 % of the steps lie in the band
@@ -1005,6 +1040,55 @@ no wrap: NIS above 100 in 7 of 50 runs
   are perfect. In a bad run the position was wrong by 3 to 9 m at its worst, and after the last step by less than half a metre, so the final error does not show it either. A single huge NIS does
 
 Print the largest NIS of every run. For the correct filter it was 19 over all 5000 updates, and in each of the 7 bad runs the first bad update had more than 2000.
+
+### Step 6: what a mature system does
+
+The wrong noise and the missing wrap need different repairs.
+
+Do not guess `Q`. The innovations tell you what it is. If the filter is right, each innovation is drawn from $\mathcal N(0, S)$, so choose the `Q` under which the innovations of a few recorded drives are most likely. That means
+making the sum of $r^\top S^{-1}r + \log\det S$ small. No ground truth is needed. Write `learn_scale`. These drives were made with a scale of 1, which is the answer to compare with:
+
+```{.python filename="chapters/04-probability/scratch.py"}
+def test_learned_noise_is_the_true_one():
+    # the drives are made with scale 1
+    assert 0.7 < learn_scale() < 1.4
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/04-probability/scratch.py"}
+def learn_scale(drives=5, **options):
+    """The scale of MOVE under which the innovations of some drives are
+    most likely. The true path is not used."""
+
+    def cost(exponent):
+        total = 0
+        for seed in range(100, 100 + drives):
+            rng = np.random.default_rng(seed)
+            out = simulate(rng, 10**exponent, **options)
+            total += out[:, 2:].sum()  # NIS + log det S
+        return total
+
+    best = minimize_scalar(cost, bounds=(-3, 3), method="bounded")
+    return 10**best.x
+```
+
+- the $\log\det S$ is needed. Without it, the best `Q` is the largest you allow, because a large $S$ makes every NIS small
+- learn on some drives and judge on others. Ours learns on five drives and is scored on the usual fifty
+:::
+
+The learned `Q` is 0.92 of the true one, and the filter is honest again. The estimate itself is uncertain: from one drive we got 0.77, from twenty 0.96.
+
+The wrap belongs into the code that forms the innovation, and `simulate` has it there. As a second line of defence, a gate skips a sighting whose NIS is above a limit that a correct filter passes once in a thousand. The gate alone repairs
+the missing wrap, 0.090 m, although the NIS still shows the bug.
+
+The same gate makes the wrong `Q` worse, 0.517 m instead of 0.219 m. An overconfident filter takes good sightings for bad ones, and what it rejects can no longer correct it. Repair the covariance first and add the gate
+afterwards.
+
+The last two rows show what learning does not solve. The wheels slip by 10 %, which is an error with a sign and no noise. The learned `Q` grows to 6.8 times the true one to make room for it. The covariance is honest at 95 % of the steps, but the
+error of 0.137 m stays above the 0.089 m of the right model. The remedy is to calibrate the wheels (@sec-wlg-wheels). The mean NEES of 6.25 comes from one step, where the robot passes a landmark at 0.9 m and the
+linearisation is poor. With that landmark moved away the mean was 2.83.
 
 ## When your numbers disagree {#sec-prob-disagree}
 

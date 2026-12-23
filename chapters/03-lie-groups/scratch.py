@@ -103,6 +103,35 @@ def propagate(steps, N):
     return S
 
 
+def ad(d):
+    """The matrix of the bracket: ad(a) @ b = [a, b]."""
+    W, P = hat(d[3:]), hat(d[:3])
+    return np.block([[W, P], [np.zeros((3, 3)), W]])
+
+
+def root(M):
+    """Rows x_i with sum x_i x_i^T = M, also when M is singular."""
+    w, V = np.linalg.eigh(M)
+    return (V * np.sqrt(w.clip(0))).T
+
+
+def combine_4(S, N):
+    """Covariance of Log(Exp(x) Exp(n)) for x ~ N(0, S), n ~ N(0, N), with
+    all terms up to the fourth power of the noise."""
+    s, n = ([ad(x) for x in root(M)] for M in (S, N))
+    both = sum(a @ N @ a.T for a in s) / 4
+    half = (sum(a @ a for a in s) @ N + sum(a @ a for a in n) @ S) / 12
+    return S + N + both + half + half.T
+
+
+def propagate_4(steps, N):
+    S = np.zeros((6, 6))
+    for D in steps:
+        A = adjoint(inv(D))
+        S = combine_4(A @ S @ A.T, N)
+    return S
+
+
 def test_exp_against_scipy():
     from scipy.linalg import expm
 
@@ -162,12 +191,37 @@ def test_heading_noise_on_a_straight_road():
     np.testing.assert_allclose(S[1, 5], v * s**2 * n * (n - 1) / 2)
 
 
+def test_fourth_order_by_hand():
+    # a turn about x, then one about y, each N(0, v). [x, y] is a turn
+    # about z, half of it stays: v^2 / 4. x and y lose v^2 / 6.
+    from scipy.spatial.transform import Rotation
+
+    v = 0.3**2
+    S = combine_4(np.diag([0, 0, 0, v, 0, 0]), np.diag([0, 0, 0, 0, v, 0]))
+    by_hand = np.array([v - v**2 / 6, v - v**2 / 6, v**2 / 4])
+    np.testing.assert_allclose(np.diag(S)[3:], by_hand, atol=1e-12)
+    a, b = np.random.default_rng(0).normal(0, v**0.5, (2, 400000))
+    turn = Rotation.from_euler("x", a) * Rotation.from_euler("y", b)
+    drawn = turn.as_rotvec().var(0)
+    np.testing.assert_allclose(by_hand, drawn, atol=6e-4)
+    # on a straight road the sideways variance feeds the one along it
+    n, s = 40, 0.01
+    N = np.diag([0, 0, 0, 0, 0, s**2])
+    S = propagate_4([exp([1, 0, 0, 0, 0, 0])] * n, N)
+    side = [s**2 * k * (k + 1) * (2 * k + 1) / 6 for k in range(1, n)]
+    np.testing.assert_allclose(S[0, 0], sum(side) * s**2 / 4, rtol=1e-3)
+    np.testing.assert_allclose(S[1, 1], side[-1], rtol=1e-2)
+    # a covariance is symmetric, also when nothing is aligned
+    X, Y = np.random.default_rng(1).normal(0, 0.2, (2, 6, 6))
+    S = combine_4(X @ X.T, Y @ Y.T)
+    np.testing.assert_allclose(S, S.T, atol=1e-12)
+
+
 def drive(s, runs=2000):
     """100 steps of 1 m with 1 cm of noise per axis and s rad of heading
-    noise per step. Prints the covariance rule against that many runs."""
+    noise per step. Prints both covariance rules against that many runs."""
     steps = [exp([1, 0, 0, 0, 0, 0])] * 100
     N = np.diag([0.01, 0.01, 0.01, 1e-4, 1e-4, s]) ** 2
-    S = propagate(steps, N)
     rng = np.random.default_rng(0)
     T = np.tile(np.eye(4), (runs, 1, 1))
     for D in steps:
@@ -175,13 +229,19 @@ def drive(s, runs=2000):
     end = inv(np.linalg.multi_dot(steps))
     e = np.array([log(end @ X) for X in T])  # in the tangent space
     p = T[:, :3, 3] - [100, 0, 0]  # in metres on the map
-    curved = np.einsum("ni,ij,nj->n", e, np.linalg.inv(S), e)
-    flat = np.einsum("ni,ij,nj->n", p, np.linalg.inv(S[:3, :3]), p)
-    print(f"{np.degrees(s):6.2f} {np.degrees(S[5, 5] ** 0.5):8.1f}", end="")
-    print(f" {S[1, 1] ** 0.5:7.2f} {p[:, 1].std():7.2f} m", end="")
-    print(f" {S[0, 0] ** 0.5:7.2f} {p[:, 0].std():6.2f} m", end="")
-    print(f" {(curved < chi2.ppf(0.95, 6)).mean():8.2f}", end="")
-    print(f" {(flat < chi2.ppf(0.95, 3)).mean():6.2f}")
+
+    def inside(d, S):
+        far = np.einsum("ni,ij,nj->n", d, np.linalg.inv(S), d)
+        return (far < chi2.ppf(0.95, len(S))).mean()
+
+    for order, rule in ((1, propagate), (4, propagate_4)):
+        S = rule(steps, N)
+        sd = np.sqrt(np.diag(S))
+        print(f"{np.degrees(s):4.1f} {np.degrees(sd[5]):8.1f}", end="")
+        print(f" {order:6d}", end="")
+        print(f" {sd[1]:7.2f} {e[:, 1].std():6.2f} m", end="")
+        print(f" {sd[0]:6.2f} {e[:, 0].std():5.2f} m", end="")
+        print(f" {inside(e, S):7.2f} {inside(p, S[:3, :3]):5.2f}")
 
 
 def main():
@@ -195,8 +255,8 @@ def main():
         size = 10 ** np.floor(np.log10(bad))
         print(f"d = {d:.0e}  textbook {size:.0e}", end="")
         print("  ours below 1e-14" if ours < 1e-14 else f"  ours {ours}")
-    print("heading noise    sideways          along       inside 95 %")
-    print("step   end (deg)  rule    runs     rule   runs    tangent map")
+    print("heading noise  terms    sideways         along     inside 95 %")
+    print("step  end (deg) up to   rule   runs    rule  runs   tangent map")
     for s in (0.1, 0.5, 2.0):
         drive(np.radians(s))
 
