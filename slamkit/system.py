@@ -27,6 +27,7 @@ class Settings(NamedTuple):
     loops: bool = True          # loop closing on
     cull: bool = True           # keyframe and map-point culling on
     reloc: bool = True          # relocalisation on a tracking loss (chapter 15)
+    keep_velocity: bool = False # after a loss or a relocalisation, predict on with the last tracked motion instead of standing still
     theta: float = 100          # essential graph: covisibility edges with at least theta shared points; inf = tree only
     theta_conn: int = 15        # covisibility graph edge: at least 15 shared points
     theta_score: int = 30       # loop detection: s_min over keyframes with at least 30 shared points
@@ -272,8 +273,11 @@ class KeyframeSLAM:
                     inside = (z > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < imL.shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < imL.shape[0])
                     self.vis[loc[inside]] += 1
                     self.found[loc[im]] += 1
-            self.v, self.T_cw = (np.eye(4) if lost or reloc else T @ inv_T(self.T_cw)), T
-            self.v_gap = gap
+            if not (lost or reloc):
+                self.v, self.v_gap = T @ inv_T(self.T_cw), gap
+            elif not cfg.keep_velocity:
+                self.v, self.v_gap = np.eye(4), gap
+            self.T_cw = T
             self.since += 1
             if self.n_ref is None:
                 self.n_ref = n_inl

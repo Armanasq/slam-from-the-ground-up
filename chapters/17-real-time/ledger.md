@@ -147,3 +147,16 @@ are wall-clock.
   full: the machine was at load 40 to 56 and this chapter's times are waiting for an idle machine anyway
 - Smoke (5 min, load 12 to 26): PASS on every check; the new counts are there for all six timed configurations. The full run waits for
   an idle machine, with the rest of this chapter's times
+
+## 2026-12-23 D3 fails on an idle machine: one replay is one draw (diagnosis; registered before the paired test)
+
+- Full run at load 2: 25.7 % dropped, ATE 8.13 m with sequence numbers against 29.7 m without, ratio 3.7: D3 FAIL. It passed on 2026-12-22 with 0.79 m.
+- `diag_spread.py`, the same queue in virtual time with the processing time scaled by 0.70 to 1.30: nothing dropped gives 0.85 m (the stored value). With
+  drops, 16 runs give 0.97 to 19.4 m, median 9.5 m, 11 of them above 6 m. All runs with one loss are below 2 m; the bad ones lose tracking two
+  or three times in a row in the turn at frames 202 to 217. So D3's pass of 2026-12-22 was one favourable draw, and "D3 passes" said nothing general.
+- Suspected cause: after a loss or a relocalisation `KeyframeSLAM.step` sets the velocity to zero, so the next frame is predicted as if the car stood still.
+- Test, paired: the 16 recorded drop patterns replayed exactly, velocity reset (now) against kept (`Settings.keep_velocity`), on frames 0 to 599 and on two stretches
+  not looked at, from 600 and from 1200. Rule, fixed now: "kept" becomes the default if on 0 to 599 its median ATE is below 2 m and at least 12 of 16 patterns
+  improve, and on the other two stretches together no more patterns get worse by over 0.5 m than get better by over 0.5 m. Without drops the two must agree wherever no frame is
+  lost. Otherwise the default stays and the cause remains open.
+- D3's criterion is not changed.
