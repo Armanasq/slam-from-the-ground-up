@@ -167,3 +167,12 @@ calib.py changed only in its module docstring):
   window by R_WB delta absorbs it too, as long as R_WB delta stays constant (no yaw). Derivation: with
   R' = Exp(e) R Exp(-delta) and a = 0, the predicted specific force is Exp(delta) R^T Exp(-e)(-g), equal to R^T(-g) when
   Exp(e) = R Exp(delta) R^T. SE(3) alignment hides that tilt. The text now names both.
+
+## 2026-12-23 stamps between IMU samples: a library bug this chapter should have caught (`stamps.py`, diagnostic, no check changed)
+
+- `vio.imu_between` integrated only the samples between two stamps; off the 5 ms grid each 100 ms interval lost 5 ms. Found through the exam's practice
+  draws (chapter 36's ledger), fixed in `slamkit/vio.py`. This chapter injects 5, 10, 20, 40 and -10 ms, all on the grid, so its checks could not see it and
+  its numbers do not change (bit-identical on 250 frames of V2_01).
+- `calib.gyro_delta`, written for this chapter, already handled partial intervals; the window did not use it. Two implementations of one idea, one tested.
+- Smoke: first run failed its known answer (equal on the grid) because the copy of the old code used 0.005 s where the library used the median
+  spacing; the copy was corrected, the criterion kept.

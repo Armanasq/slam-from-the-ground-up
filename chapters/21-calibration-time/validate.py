@@ -487,4 +487,6 @@ o_ = ex["obs"][0]
 R["ex_jac0"] = f"{calib.project_td(K, *(np.array(o_[k]) for k in ('R', 'p', 'w', 'v', 'X')), 0.0)[1][0]:.4f}"
 
 R["run_min"] = f"{(time.time() - t_start) / 60:.1f}"
+if (HERE / "stamps.json").exists():
+    R.add_diagnostic("stamps")
 R.write()
