@@ -121,14 +121,15 @@ produce: a hand calculation, a finite difference, another library, or a long sim
 trajectory has to come from the pipeline with your module in it. Add `task3.md` with the exact command, the seed and the
 commit, so that the grader can run it again.
 
-### Task 4: three faults {#sec-exam-task4}
+### Task 4: four faults {#sec-exam-task4}
 
-`exam-data/task4/` holds the logged outputs of six runs of chapter 34's instrumented window on 30 s segments of
-V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a`, `run_b`, `run_c` have one each. The faults come from
-chapter 34's seven without the bias step, which its outputs hide (@tbl-atlas-summary): time offset, intrinsics (focal length),
-moving object, texture loss, dropped stream, false loop. `slamkit.exam.load_run(path)` returns the dict
+`exam-data/task4/` holds the logged outputs of seven runs of chapter 34's instrumented window on 30 s segments of
+V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a` to `run_d` have one each. The four faults are a moving object, texture
+loss, a dropped stream and a false loop, each used once, in a secret order. Chapter 34's other three are left out: a rule written
+before the draw named the time offset in only {{< var ch36.t4_acc_time_offset >}} % of practice runs on this flight, and the outputs hide the focal-length
+error and the bias step (@tbl-atlas-summary). `slamkit.exam.load_run(path)` returns the dict
 `slamkit.faults.signature` reads; ground truth and the configuration are not in the files. Hand in `task4.json`,
-`{"run_a": label, "run_b": label, "run_c": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
+`{"run_a": label, "run_b": label, "run_c": label, "run_d": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
 output that decided each one.
 
 ### Task 5: a paper you have not read {#sec-exam-task5}
@@ -189,7 +190,7 @@ two.
 | 2 | cost | $10^{-6}$ relative | the same; room for a reader's stopping rule | {{< var ch36.t2_cost_spread >}} | {{< var ch36.t2_cost_gtsam >}} |
 | 3 | ATE (SE(3), 10 ms) | {{< var ch36.t3_bound_mm >}} mm | 4 times the median of five ORB-SLAM3 runs (chapter 20's rule M3) | floor {{< var ch36.t3_floor_mm >}} mm | {{< var ch36.t3_wrong_mm >}} mm |
 | 3 | flight covered | 85 % | the reference system's worst run covers 90 % | | |
-| 4 | runs named | 2 of 3 | guessing passes {{< var ch36.t4_guess_pct >}} % of the time | | |
+| 4 | runs named | 3 of 4 (2 of 3 until 2026-12-23) | the pilot's script passes {{< var ch36.t4_pilot_pct >}} % of practice exams, the best blind guess {{< var ch36.t4_guess_pct >}} % (T4) | | |
 | 5 | rubric items | 4 of 4 | each item is a separate step of reading a paper | | |
 
 : Tolerances as written in `tolerances.json` on 2026-12-19; the hidden time changed on 2026-12-20 (A1r), 2026-12-21 (A1r2) and 2026-12-22 (A1r4, now in metres flown). Spread (95th percentile) and wrong answer (median) are measured by `validate.py` on A1r2's 300 judging draws, the hidden time's on A1r4's:
@@ -294,7 +295,7 @@ write into their answers are the most useful data the exam will produce.
 
 The pilot so far is one person, the author, who also wrote the key: it shows that the course's code can pass, not
 that a reader can. The pilot covers tasks 1 to 5; nobody has taken task 6 or built task 3's module under exam rules. One flight,
-one graph, one paper, and three faulted runs make a small sample of each skill; a
+one graph, one paper, and four faulted runs make a small sample of each skill; a
 reader who passes has shown each skill once. And the data stop being unseen once the first readers have them: the
 next exam needs another flight, another graph and another paper, drawn the same way and committed before anyone
 starts.

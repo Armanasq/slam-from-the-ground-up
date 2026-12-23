@@ -175,14 +175,39 @@ On a flight it was never tuned on, with a bound of four times ORB-SLAM3, will it
 | 1 | a script written before the draw, kept with the key | pass: epoch off by {{< var ch36.p1_epoch_err_ms >}} ms, time by {{< var ch36.p1_time_err_s >}} s, size by {{< var ch36.p1_size_err_pct >}} % |
 | 2 | `slamkit.opt.solve` (chapter 05's LM) on a problem object with a hand-derived Jacobian | pass: poses within {{< var ch36.p2_pos_m >}} m |
 | 3 | chapter 20's stereo-inertial window, whole flight | pass: {{< var ch36.p3_ate_mm >}} mm against {{< var ch36.t3_bound_mm >}} mm ({{< var ch36.p3_ratio >}} of the bound), {{< var ch36.p3_cover_pct >}} % covered |
-| 4 | a script written before the draw, kept with the key | pass: {{< var ch36.p4_n >}} of 3; one drift fault named as another |
+| 4 | a script written before the draw, kept with the key | pass: {{< var ch36.p4_n >}} of 4 on the draw of 23 December 2026 |
 | 5 | read in full, answered, graded against the key by the same person | {{< var ch36.p5_n >}} of 4 |
 
 : The pilot, graded by the graders. {#tbl-exam-pilot}
 
-Task 3 passed at {{< var ch36.p3_ratio >}} of the bound, so chapter 20's window is close to the edge of what the exam accepts, which is
-where an exam for a course built on it should put it. Task 4 named two of three, and the miss was the confusion
-chapter 34 measured: a fault that adds drift also raises the offset feature, and the rule that fires first takes it.
+Task 3 passed at {{< var ch36.p3_ratio >}} of the bound with the code of 19 December 2026. With the present code, started at {{< var ch36.p3_spread_n >}} places in the
+first three seconds, the window gives {{< var ch36.p3_spread_lo >}} to {{< var ch36.p3_spread_hi >}} mm against {{< var ch36.t3_bound_mm >}} mm. It is near the edge of what the exam accepts, and it stays
+inside.
+
+### Task 4 was drawn again {#sec-exam-t4}
+
+The first task 4 had three faulted runs, six possible faults and a pass mark of two. The pilot passed it with two of three, which says little: one
+draw, and nobody had asked how often its script is right on this flight. T4 asked, on {{< var ch36.t4_draws >}} fresh practice runs per fault.
+
+| Fault | Named by the pilot's script |
+|:--|--:|
+| dropped stream | {{< var ch36.t4_acc_dropped >}} % |
+| texture loss | {{< var ch36.t4_acc_texture >}} % |
+| false loop | {{< var ch36.t4_acc_false_loop >}} % |
+| moving object | {{< var ch36.t4_acc_dynamic >}} % |
+| time offset | {{< var ch36.t4_acc_time_offset >}} % |
+
+: Practice runs named correctly on V1_02_medium, seeds the exam does not use. {#tbl-exam-t4}
+
+The script calls every missed time offset a moving object. An offset pushes many observations past 3 px, the share of such outliers
+is the moving object's rule, and that rule is asked first. The offset's own feature is weak here: it shows about a quarter of the injected offset
+on this flight, against about half on the flight chapter 34 trained on. The exam therefore leaves the time offset out. A task that its own reference
+solver fails four times in five measures luck.
+
+With the other four faults, one run each and three to name, the script passes {{< var ch36.t4_pilot_pct >}} % of exams and the best blind guess {{< var ch36.t4_guess_pct >}} %. A
+reader who can separate a time offset from a moving object on these outputs has gone further than the script; the answer lies in *when* the outliers
+appear, for three seconds or for the whole run.
+
 Task 5's pilot is not blind (the grader wrote the key), and task 2's and 3's answers were computed before the
 tolerance file was written; the rules that set their tolerances had no free parameter left, but that is a statement
 about the author, not something a script verified.
@@ -201,14 +226,15 @@ pose and runs the rest in full; it takes under a minute, the full run about the 
 | G1 | task 1 scale and ATE | evo | $10^{-6}$, same pairs | pass |
 | G2 | task 2 minimum | finite-difference gradient | below $10^{-4}$; GTSAM's above $10^{-2}$ | pass |
 | G3 | task 3 ATE on ORB-SLAM3 runs | evo | $10^{-6}$ m, same pairs | pass |
-| G4 | task 4 grader | the injected labels and their reorderings | 3 of 3; reorderings fail | pass |
+| G4 | task 4 grader | the injected labels and their reorderings | 4 of 4; reorderings fail | pass |
 | A1 | task 1 tolerances | 20 practice draws | 3 spread $\le$ tol $\le$ wrong / 3 | fail, retired 2026-12-20 |
 | A1r | the same, hidden time re-derived | 20 fresh draws to derive, 20 others to judge | the same | fail |
 | A1r2 | hidden time drawn over 15 to 85 % of the flight | 300 fresh draws to derive, 300 others to judge; exact count of blind guesses | pilot passes $\ge$ 95 %, blind guess $\le$ 10 % | fail ({{< var ch36.a1r2_pilot_pct >}} %) |
 | A1r4 | hidden time scored as distance flown | 300 fresh draws to derive, 300 others to judge; straight line $s = v t$ | pilot passes $\ge$ 95 %, blind guess $\le$ 10 % | pass ({{< var ch36.a1r4_pilot_pct >}} %) |
 | A2 | task 2 tolerances | scipy, GTSAM, chapter 13's log residual | the same | pass |
 | A3 | task 3 bound | floor, ORB-SLAM3 runs, a 5 % scale error | floor $\le$ bound / 3; runs pass; error fails | pass |
-| A4 | task 4 pass mark | binomial, 1 in 6 | at most 10 % by guessing | pass |
+| A4 | task 4 pass mark | counting, independent and distinct labels | at most 10 % by guessing | pass |
+| T4 | the pilot's script on fresh practice runs | injected labels | passes at least 80 % of exams, the best guess at most 10 % | pass |
 | P1 to P5 | the pilot | the graders, the rubric | each passes | pass |
 
 : The checks of `validate.py`, in its order. {#tbl-exam-checks}

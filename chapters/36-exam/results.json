@@ -10,7 +10,7 @@
   {
    "name": "G1 task 1 grader equals evo",
    "pass": true,
-   "detail": "ATE 0.261716 against 0.261716 m, scale 0.31222249 against 0.31222249, pairs 836 and 836"
+   "detail": "ATE differs by 5.6e-17 m, scale by 8.9e-16 relative, pairs 836 and 836"
   },
   {
    "name": "A1 task 1 tolerances between spread and wrong answer",
@@ -35,7 +35,7 @@
   {
    "name": "P1 pilot passes task 1",
    "pass": true,
-   "detail": "epoch_s ok; scale ok; ate_m ok; hidden_kind ok; hidden_time_s ok; hidden_size ok"
+   "detail": "epoch_s ok; scale ok; ate_m ok; hidden_time_s ok; hidden_size ok"
   },
   {
    "name": "G2 task 2 reference is a stationary point, GTSAM's answer is not",
@@ -70,17 +70,22 @@
   {
    "name": "G4 task 4 grader against the injected labels",
    "pass": true,
-   "detail": "the key's labels pass; 5 reorderings fail"
+   "detail": "the key's labels pass; 23 reorderings fail"
   },
   {
    "name": "A4 guessing passes task 4 at most 10 % of the time",
    "pass": true,
-   "detail": "7.4 %"
+   "detail": "5.1 %"
+  },
+  {
+   "name": "T4 (registered 2026-12-23) task 4 can be answered on this flight: the pilot's script passes, a blind guess does not",
+   "pass": true,
+   "detail": "named on 24 fresh draws each: time_offset 0.21, dynamic 0.67, texture 0.96, dropped 1.00, false_loop 0.83; pool of 4; the pilot passes 92.8 % of exams (>= 80 %), the best blind guess 5.1 % (<= 10 %)"
   },
   {
    "name": "P4 pilot passes task 4",
    "pass": true,
-   "detail": "2 of 3"
+   "detail": "3 of 4"
   },
   {
    "name": "P5 pilot's task 5 answer scores 4 of 4 by the rubric",
@@ -207,11 +212,9 @@
   "a1r4_m_p95": "0.91",
   "a1r4_m_max": "2.6",
   "a1r4_guess_med_m": "14",
-  "p1_ate_m": "0.262",
-  "p1_scale": "0.3122",
-  "p1_epoch_err_ms": "1.7",
+  "p1_epoch_err_ms": "0.2",
   "p1_time_err_s": "0.4",
-  "p1_size_err_pct": "0.75",
+  "p1_size_err_pct": "0.62",
   "g2_grad_min": "2e-07",
   "g2_grad_gtsam": "0.2",
   "a2_rows": [
@@ -264,8 +267,18 @@
   "p3_ate_mm": "66.8",
   "p3_cover_pct": "100",
   "p3_ratio": "0.93",
-  "t4_guess_pct": "7.4",
-  "p4_n": 2,
+  "p3_spread_lo": "61.1",
+  "p3_spread_hi": "62.6",
+  "p3_spread_n": 10,
+  "t4_guess_pct": "5.1",
+  "t4_draws": 24,
+  "t4_pilot_pct": "92.8",
+  "t4_acc_time_offset": "21",
+  "t4_acc_dynamic": "67",
+  "t4_acc_texture": "96",
+  "t4_acc_dropped": "100",
+  "t4_acc_false_loop": "83",
+  "p4_n": 3,
   "p5_n": 4
  }
 }

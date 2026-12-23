@@ -88,6 +88,7 @@ Run: python chapters/36-exam/validate.py [--smoke]
 """
 import itertools
 import json
+import re
 import os
 import sys
 import tempfile
@@ -408,20 +409,35 @@ R.check("P3 pilot passes task 3", exam.passed(rows3, 3), f"ATE {rows3[0]['yours'
 R["p3_ate_mm"], R["p3_cover_pct"] = f"{rows3[0]['yours'] * 1e3:.1f}", f"{100 * rows3[1]['yours']:.0f}"
 R["p3_ratio"] = f"{rows3[0]['yours'] / t3['bound_m']:.2f}"
 
-# ---- task 4: G4, A4, P4 ----
+spread3 = re.findall(r"ATE ([\d.]+) mm", (KEYDIR / "t3_spread.log").read_text())          # t3_spread.py: ten starts, current code
+R["p3_spread_lo"], R["p3_spread_hi"], R["p3_spread_n"] = min(spread3, key=float), max(spread3, key=float), len(spread3)
+
+# ---- task 4: G4, A4, T4, P4 ----
 lab = KEY["task4"]["labels"]
 t4 = TOL["task4"]
 own = exam.passed(exam.grade_task4(dict(lab), lab, t4), 4)
 perms = [dict(zip(lab, p)) for p in itertools.permutations(lab.values()) if list(p) != list(lab.values())]
 R.check("G4 task 4 grader against the injected labels", own and not any(exam.passed(exam.grade_task4(p, lab, t4), 4) for p in perms),
         f"the key's labels pass; {len(perms)} reorderings fail")
-p_guess = float(binom.sf(t4["need"] - 1, 3, 1 / 6))
+import t4_study as t4s                                                # noqa: E402  (key folder: T4's design and counting)
+pool4 = json.loads((KEYDIR / "work" / "t4_pool.json").read_text())
+p_guess = t4s.guess(len(pool4), len(lab), t4["need"])                 # the better of independent and distinct labels
 R.check("A4 guessing passes task 4 at most 10 % of the time", p_guess <= 0.10, f"{100 * p_guess:.1f} %")
 R["t4_guess_pct"] = f"{100 * p_guess:.1f}"
+named = json.loads((KEYDIR / "work" / "t4_judge" / "answers.json").read_text())       # run_<fault>_<nn>: the label the pilot gave
+acc4 = {f: np.mean([v == f for k, v in named.items() if k[4:-3] == f]) for f in t4s.MSTAR}
+pass4 = t4s.pass_rate({f: acc4[f] for f in pool4}, len(lab), t4["need"])
+R.check("T4 (registered 2026-12-23) task 4 can be answered on this flight: the pilot's script passes, a blind guess does not",
+        len(pool4) >= 4 and pass4 >= 0.80 and p_guess <= 0.10, "named on 24 fresh draws each: " + ", ".join(f"{f} {v:.2f}" for f, v in acc4.items())
+        + f"; pool of {len(pool4)}; the pilot passes {100 * pass4:.1f} % of exams (>= 80 %), the best blind guess {100 * p_guess:.1f} % (<= 10 %)")
+R["t4_draws"] = t4s.STAGE["judge"][1]
+R["t4_pilot_pct"] = f"{100 * pass4:.1f}"
+for f, v in acc4.items():
+    R[f"t4_acc_{f}"] = f"{100 * v:.0f}"
 ans4 = json.loads((KEYDIR / "pilot" / "task4.json").read_text())
 rows4 = exam.grade_task4(ans4, lab, t4)
 print(exam.table(rows4))
-R.check("P4 pilot passes task 4", exam.passed(rows4, 4), f"{rows4[-1]['yours']} of 3")
+R.check("P4 pilot passes task 4", exam.passed(rows4, 4), f"{rows4[-1]['yours']} of {len(lab)}")
 R["p4_n"] = rows4[-1]["yours"]
 
 # ---- task 5: P5 ----

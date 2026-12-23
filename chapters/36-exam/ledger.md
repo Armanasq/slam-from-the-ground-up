@@ -361,3 +361,24 @@ T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 m
 - What it does not show: how a reader does. And the old task 4, which included the time offset and the focal-length error, asked for labels that its own
   pilot could rarely have given: "2 of 3" was partly luck.
 - `tolerances.json`: need 3 of 4, written before the draw. Then tasks 1 and 4 are drawn (`make_exam.py --redraw-tasks-1-and-4`).
+
+## 2026-12-23 Tasks 1 and 4 drawn again; the pilot's task 3 result measured from ten starts
+
+- Drawn once with new secret seeds (`make_exam.py --redraw-tasks-1-and-4`; a second call refuses). The earlier draws stay in the key and their digests in
+  `key_digest.json`. The pilot's scripts of 2026-12-19 and 2026-12-21, unchanged, answered both tasks before any label was looked at: task 1 passes on
+  every row, task 4 with 3 of 4. Full `validate.py`: the three recorded failures (A1, A1r, A1r2) and no other; no key value appears in `results.json`.
+- Task 3: 0.93 of the bound was one run of older code (67.0 mm). Present code, ten starts from 0 to 2.7 s (`t3_spread.py`): 61.1 to 62.6 mm, all within
+  72 mm. The window is deterministic, so this is the spread of the start only, not of front-end seeds or of another reader's module.
+- Open, not tested: the examiner page's suggestion that the duration of the outliers separates a time offset from a moving object.
+
+## 2026-12-23 A library bug behind T4's time offsets; the study is repeated (registered before the repeat)
+
+- Seen while testing the open sentence above on the practice runs: offsets of 5 to 10 ms gave an IMU chi^2 of 14 to 29, where offsets of exactly 5 and 10 ms gave
+  4 and 9. A sweep on one segment: 0 ms, ATE 35 mm; 0.001 ms, 283 mm; 5.0 ms, 59 mm; 5.1 ms, 321 mm. `vio.imu_between` integrated only the samples between the
+  two stamps, so a stamp that is not a sample's lost one sample period in every interval, 5 % of the motion. Fixed in `slamkit/vio.py` (commit before this entry).
+- Published numbers: EuRoC's images fall on IMU samples and every offset injected in chapters 21 and 34 is a multiple of 5 ms. Window, MSCKF and its covariance on V2_01
+  (250 frames, offsets 0, 5, 10 ms) are bit-identical before and after. Only T4's time-offset draws were off the grid.
+- So the time offset was dropped from the exam on runs made with a bug. Repeat: the same script, seeds and stages. Expected: the other four faults unchanged
+  to the draw (they do not shift stamps). Decided now: the exam as drawn keeps its four faults and T4 is judged on them. If the time offset is now named in at least half of
+  its draws, the pages give design and not detectability as the reason it is left out.
+- The hint for a reader (outliers away from their peak, or the IMU chi^2, separate the two faults) was perfect on the first runs; it is measured again on the repeat.
