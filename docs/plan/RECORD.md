@@ -37,7 +37,6 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Timings to repeat on an idle machine: `m2_baseline` only; ch05, 06, 12, 13, 17, 19 and 34 were repeated on 2026-12-23 at load 2
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
-- `learnedvo2026` (chapter 31) is an unpublished report: a reader cannot check the three claims that rest on it
 - Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
 - Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
 - Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)
@@ -59,7 +58,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 36: page split, own-module and design parts added (2026-12-22). To do before the next push: draw tasks 1 and 4 again
   after the loop gate of `slamkit.faults` is merged. Unknown: how far the pilot's 0.93 on task 3 moves between runs
 - Front page: "checks written before the code first ran" and "two public datasets" are not true
-- The sources of `learnedvo2026` and of the go2 projects cited in chapters 31, 32 and 34 are not on this machine
+- The sources of the go2 projects cited in chapters 32 and 34 are not on this machine
 - Chapter 02: the interactive figure's RPE text is wrong for Sim(3) alignment
 - Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
 - Chapter 06: every filter gets the true noise

@@ -61,6 +61,16 @@ still ranked its own bad windows well (AUROC 0.85 to 0.94 under darkness and ill
 [@learnedvo2026, REPORT_STAGE_A, "Answer" and "Main numbers"]. The confidence learned the order of the errors, not
 their size.
 
+Inertial sensing has the same replacement and the same gap. A network can take the gyroscope and accelerometer samples
+and return the attitude, in place of the filter that finds gravity in them. The course owner's network does this with
+convolutional layers and a bidirectional LSTM [@golroudbari2023attitude, pdf p. 1], and a later preprint adds a
+transformer and a physics term to the loss [@golroudbari2024tepinn, pdf p. 1]. Neither escapes what the sensor
+cannot see: the accelerometer does not measure yaw [@golroudbari2023attitude, pdf p. 2], and the later network sets
+yaw to zero in its last layer [@golroudbari2024tepinn, pdf p. 4]. What both return is an angle without a covariance, and a filter
+that fuses the angle needs one. When the owner added a variance output to the first network, the real tilt error was
+1.9 to 7.5 times the predicted one on four groups of held-out recordings, and one constant fitted on validation data
+had the better likelihood on three of the four [@asgharpoor2026attitudeuq, README, "Claim 1"].
+
 A network can also be trained through the solver that uses its output, so that it learns the weights that make the
 solver's answer right rather than weights that look right on their own. That needs the derivative of a least-squares
 solution with respect to its inputs, which is the subject of the next section.
@@ -743,8 +753,9 @@ drift leaves alone (K2). State what the quantity cannot see as well: here, flow 
 
 ## Where this stops {#sec-learned-stops}
 
-The assumption that breaks first is that the test images resemble the training images, and nothing inside the
-network reports when it stops holding: the confidences DPVO uses as weights are themselves outputs of the same
+The assumption that breaks first is that the test images resemble the training images. A review of learned navigation
+names lighting, camera hardware and texture as what changes between them [@golroudbari2023review, pdf p. 32], and nothing
+inside the network reports when the assumption stops holding: the confidences DPVO uses as weights are themselves outputs of the same
 network, and the owner's study found them overconfident by a factor that grew from about 4 to more than 20 as the
 visual condition moved away from nominal [@learnedvo2026, REPORT_STAGE_A]. Chapter 32 tests a covariance against
 ground truth with NEES, which is the tool for checking a learned weight as much as a hand-set one, and chapter 13's

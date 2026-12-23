@@ -568,7 +568,10 @@ the data, once scanned, says how.
 ATE and RPE treat the ground truth as exact and its clock as the estimate's. On KITTI the first breaks first. The
 reference is a GPS/IMU solution that contains a constant-velocity stretch the car did not drive
 (@sec-registration) and disagrees with itself by up to about a metre at one revisit (@sec-gt-revisit). An estimator
-better than the reference is scored partly against the reference's own error. The clock assumption is relaxed in @sec-continuous-time,
+better than the reference is scored partly against the reference's own error. Survey-grade references have the same
+limit at a smaller scale: on three sequences of Oxford Spires, whose ground truth registers each LiDAR scan to a laser-scanned map,
+an audit by the course's author found the released poses a median of 1.4 to 1.7 cm from the registration optimum that defines them
+[@asgharpoor2026gtaudit, README, "Results on Oxford Spires"]. The clock assumption is relaxed in @sec-continuous-time,
 which estimates an offset between two sensors from the data. Sturm et al. define ATE and RPE, the choice of $\Delta$ and the summary statistics
 [@sturm2012benchmark, pdf pp. 6–7], and Zhang and Scaramuzza derive which alignment each sensor allows, assuming the
 two trajectories are already matched in time [@zhang2018tutorial, pdf p. 1]; this chapter checks its scorer against the KITTI devkit's own C++ and Umeyama's
