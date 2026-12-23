@@ -312,3 +312,29 @@
   so the rule cannot fail them on it. None of the four comparisons uses them there.
 - Smoke: seed 10 on the cut KITTI 00 graph; and the lab's own seeds 0 to 2 at 10 % on the full graphs, whose medians are
   stored and whose times give the cost of the full run.
+
+### B1 outcome: one of four comparisons separated, DCS fails less than PCM on intel with grouped closures (2026-12-23)
+
+- Smoke PASS before the full run: the rule gives the known answers on made-up tables; seed 10 on the cut KITTI 00 graph,
+  GNC-TLS and PCM accept no random false closure at 10 % (that cell holds a single false closure, so this is a weak
+  test); all 54 stored medians at 10 % (seeds 0 to 2, nine methods) are reproduced. No warning.
+- Full run: 4860 solves and 54 clean ones, 2 h 3 min on 12 processes, no warning, 20 solves at the 1000-iteration cap
+  (least squares and Huber on KITTI 00 7, Huber and PCM on intel 4, Geman-McClure and SC on M3500 9). They are scored
+  like the others.
+- Discordant draws at 30 % (only A fails / only B fails), 30 pairs each: DCS against GNC-TLS on intel, random, 0 / 4,
+  p = 0.12, not separated; PCM against GNC-TLS on KITTI 00, random, 0 / 0, not separated; the same grouped, 0 / 0, not
+  separated; DCS against PCM on intel, grouped, 0 / 29, p = 3.7e-9, DCS fails less.
+- The proposal expected a gap near 33 points between GNC-TLS and DCS on intel. Measured 6 and 2 failures of 30, 13
+  points, below what 30 draws can resolve.
+- Correction to the sweep's reading: "DCS holds on intel up to 70 %" came from three draws. On thirty it accepts a
+  false closure in 2 (random) and 1 (grouped) at 30 % and in 2 and 3 at 50 %. The text now says so.
+- A weakness of the rule, visible only in the descriptive table: the floor is up to 221 closures for Geman-McClure, DCS
+  and SC on M3500 and 0 for GNC and PCM, so its rejection half cannot fail the former and fails the latter on one
+  closure. The four tested comparisons are not touched by it (every floor in them is 0). The rule was not changed.
+- Not shown: anything about noise draws on KITTI 00 (one draw), or about DCS at Phi = 10, which B1 did not run.
+
+### `validate.py` run again after the three experiments (2026-12-23)
+
+- Full run, 12 processes, 44 min, no warning. Every check has the same verdict and the same detail line as before
+  the code moved to `bench.py`; of the old values only the solve times and `run_min` changed. The values of B1 to B3
+  recomputed from `data/` equal those the scripts wrote.

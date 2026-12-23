@@ -482,8 +482,8 @@ start. This separates what the false closures do from what a method does to the 
 
 Neither table ranks the methods. An entry is the first of eight ratios at which one of three draws failed, and the first
 failure among so few draws moves by several rows from one set of seeds to the next. What follows describes these
-draws. Two methods whose entries differ by a row or two are not separated by this lab, and only a gap from a few per
-cent to "holds" is large against three draws.
+draws. Two methods whose entries differ by a row or two are not separated by these tables, and only a gap from a few per
+cent to "holds" is large against three draws. @sec-robust-paired compares four pairs of methods on thirty new draws.
 
 On KITTI 00, PCM stays within 0.1 of its own answer up to 70 % with both kinds of false closure (table entries
 {{< var ch14.brk0_kitti_random_pcm >}} and {{< var ch14.brk0_kitti_group_pcm >}}). A group of 20
@@ -501,7 +501,8 @@ Intel turns this round. Its true loop closures are underconfident (mean $\chi^2$
 {{< var ch14.intel_chi2_loop >}} against 3 for a calibrated 3-dof block), so from dead reckoning the true closures
 already look good under $\Phi = 1$, and DCS holds to {{< var ch14.brk0_intel_random_dcs >}} random and
 {{< var ch14.brk0_intel_group_dcs >}} grouped, with median distance {{< var ch14.d50_intel_group_dcs >}} from $X^\star$
-at 50 % grouped. PCM breaks at {{< var ch14.brk0_intel_random_pcm >}} random and
+at 50 % grouped. Three draws flatter it: of thirty new ones at 10 / 30 / 50 %, DCS accepts a false closure
+in {{< var ch14.b1_a_intel_random_dcs >}} (random) and {{< var ch14.b1_a_intel_group_dcs >}} (grouped). PCM breaks at {{< var ch14.brk0_intel_random_pcm >}} random and
 {{< var ch14.brk0_intel_group_pcm >}} grouped, and the lab does not say why. The obvious candidate, that large loop
 covariances make the pairwise gate loose, was tested and fails: at 10 % random PCM accepts
 {{< var ch14.b3_pcm_intel_acc >}} of {{< var ch14.b3_pcm_intel_nfalse >}} false closures on the three draws with the
@@ -602,6 +603,57 @@ through, and this experiment hardly tested it. The grouped false closures at 30 
 {{< var ch14.b2_near_n >}} of the {{< var ch14.b2_n >}} draws has a group within 5 m of the truth (the closest,
 {{< var ch14.b2_near_m >}} m), and PCM rejected it at every $k$; one case is not a rate. False closures a few metres off
 are where a high guess would be paid for. A covariance whose shape is wrong, rather than its size, was not tried either.
+
+### Thirty draws for four comparisons {#sec-robust-paired}
+
+To say that one back end fails less often than another takes more than three draws, and it takes the same draws for
+both. `b1.py` solves {{< var ch14.b1_n >}} new draws of false closures per graph, policy and ratio (10, 30 and 50 %) with all nine
+methods from dead reckoning, at $\Phi = 1$ and the lab's other settings. A run fails if the method accepts a false
+closure, or rejects more true closures than on the clean graph by more than the start alone moves that count. Four
+comparisons at 30 % were fixed before the first solve. Each is a sign test on the draws where exactly one of the two
+methods fails, with Holm's correction over the four at 5 %, which needs at least eight such draws, all in one direction,
+for the first of them to pass.
+
+| graph and policy | A | B | only A fails | only B fails | both fail | $p$ | outcome |
+|---|---|---|---:|---:|---:|---:|---|
+| intel, random | DCS | GNC-TLS | {{< var ch14.b1_c1_a >}} | {{< var ch14.b1_c1_b >}} | {{< var ch14.b1_c1_both >}} | {{< var ch14.b1_c1_p >}} | {{< var ch14.b1_c1_v >}} |
+| KITTI 00, random | PCM | GNC-TLS | {{< var ch14.b1_c2_a >}} | {{< var ch14.b1_c2_b >}} | {{< var ch14.b1_c2_both >}} | {{< var ch14.b1_c2_p >}} | {{< var ch14.b1_c2_v >}} |
+| KITTI 00, grouped | PCM | GNC-TLS | {{< var ch14.b1_c3_a >}} | {{< var ch14.b1_c3_b >}} | {{< var ch14.b1_c3_both >}} | {{< var ch14.b1_c3_p >}} | {{< var ch14.b1_c3_v >}} |
+| intel, grouped | DCS | PCM | {{< var ch14.b1_c4_a >}} | {{< var ch14.b1_c4_b >}} | {{< var ch14.b1_c4_both >}} | {{< var ch14.b1_c4_p >}} | {{< var ch14.b1_c4_v >}} |
+
+: Four comparisons on {{< var ch14.b1_n >}} paired draws at 30 % false closures. {#tbl-robust-compare}
+
+One pair is separated. On intel with grouped closures PCM fails in all {{< var ch14.b1_c4_fb >}} draws and DCS in {{< var ch14.b1_c4_fa >}}. On
+intel with random closures GNC-TLS failed in {{< var ch14.b1_c1_fb >}} draws and DCS in {{< var ch14.b1_c1_fa >}}, and in every discordant draw it was
+GNC-TLS that failed, but there are only {{< var ch14.b1_c1_b >}} of them; the lab's first three draws had suggested a failure rate
+near a third for GNC-TLS, and it is nearer a fifth here. That is not evidence that the two are equal. With {{< var ch14.b1_n >}}
+draws the test finds a difference of about 33 points four times in five, and a smaller one mostly goes unseen. On KITTI 00
+neither PCM nor GNC-TLS failed once at 30 %, random or grouped, so those comparisons cannot tell them apart: each could
+still fail in up to 9.5 % of draws.
+
+| back end | KITTI 00 random | KITTI 00 grouped | intel random | intel grouped | M3500 random | M3500 grouped |
+|---|---:|---:|---:|---:|---:|---:|
+| least squares | {{< var ch14.b1_f_kitti_random_l2 >}} | {{< var ch14.b1_f_kitti_group_l2 >}} | {{< var ch14.b1_f_intel_random_l2 >}} | {{< var ch14.b1_f_intel_group_l2 >}} | {{< var ch14.b1_f_manha_random_l2 >}} | {{< var ch14.b1_f_manha_group_l2 >}} |
+| Huber | {{< var ch14.b1_f_kitti_random_huber >}} | {{< var ch14.b1_f_kitti_group_huber >}} | {{< var ch14.b1_f_intel_random_huber >}} | {{< var ch14.b1_f_intel_group_huber >}} | {{< var ch14.b1_f_manha_random_huber >}} | {{< var ch14.b1_f_manha_group_huber >}} |
+| Cauchy | {{< var ch14.b1_f_kitti_random_cauchy >}} | {{< var ch14.b1_f_kitti_group_cauchy >}} | {{< var ch14.b1_f_intel_random_cauchy >}} | {{< var ch14.b1_f_intel_group_cauchy >}} | {{< var ch14.b1_f_manha_random_cauchy >}} | {{< var ch14.b1_f_manha_group_cauchy >}} |
+| Geman-McClure | {{< var ch14.b1_f_kitti_random_gm >}} | {{< var ch14.b1_f_kitti_group_gm >}} | {{< var ch14.b1_f_intel_random_gm >}} | {{< var ch14.b1_f_intel_group_gm >}} | {{< var ch14.b1_f_manha_random_gm >}} | {{< var ch14.b1_f_manha_group_gm >}} |
+| DCS | {{< var ch14.b1_f_kitti_random_dcs >}} | {{< var ch14.b1_f_kitti_group_dcs >}} | {{< var ch14.b1_f_intel_random_dcs >}} | {{< var ch14.b1_f_intel_group_dcs >}} | {{< var ch14.b1_f_manha_random_dcs >}} | {{< var ch14.b1_f_manha_group_dcs >}} |
+| switchable constraints | {{< var ch14.b1_f_kitti_random_sc >}} | {{< var ch14.b1_f_kitti_group_sc >}} | {{< var ch14.b1_f_intel_random_sc >}} | {{< var ch14.b1_f_intel_group_sc >}} | {{< var ch14.b1_f_manha_random_sc >}} | {{< var ch14.b1_f_manha_group_sc >}} |
+| GNC-GM | {{< var ch14.b1_f_kitti_random_gncgm >}} | {{< var ch14.b1_f_kitti_group_gncgm >}} | {{< var ch14.b1_f_intel_random_gncgm >}} | {{< var ch14.b1_f_intel_group_gncgm >}} | {{< var ch14.b1_f_manha_random_gncgm >}} | {{< var ch14.b1_f_manha_group_gncgm >}} |
+| GNC-TLS | {{< var ch14.b1_f_kitti_random_gnctls >}} | {{< var ch14.b1_f_kitti_group_gnctls >}} | {{< var ch14.b1_f_intel_random_gnctls >}} | {{< var ch14.b1_f_intel_group_gnctls >}} | {{< var ch14.b1_f_manha_random_gnctls >}} | {{< var ch14.b1_f_manha_group_gnctls >}} |
+| PCM | {{< var ch14.b1_f_kitti_random_pcm >}} | {{< var ch14.b1_f_kitti_group_pcm >}} | {{< var ch14.b1_f_intel_random_pcm >}} | {{< var ch14.b1_f_intel_group_pcm >}} | {{< var ch14.b1_f_manha_random_pcm >}} | {{< var ch14.b1_f_manha_group_pcm >}} |
+
+: Failures in {{< var ch14.b1_n >}} draws at 10 / 30 / 50 % false closures, every method from dead reckoning. Descriptive: only the
+four comparisons of @tbl-robust-compare were tested. {#tbl-robust-paired}
+
+A zero in @tbl-robust-paired is not always good news. Geman-McClure, DCS and switchable constraints reject all
+{{< var ch14.kitti_loops >}} true closures of the clean KITTI 00 graph, so they have none left to lose there. On M3500 the
+start alone moves their count of rejected true closures by {{< var ch14.b1_floor_manha_gm >}}, {{< var ch14.b1_floor_manha_dcs >}} and
+{{< var ch14.b1_floor_manha_sc >}}, and the rule forgives that much, while GNC-TLS and PCM have a floor of
+{{< var ch14.b1_floor_manha_gnctls >}} and fail on one extra true closure. GNC-TLS on M3500 with random closures fails every time that
+way, and accepts a false closure in only {{< var ch14.b1_a_manha_random_gnctls >}} draws. The M3500 columns therefore compare a method
+with itself across ratios, not with its neighbours. Within a graph the draws differ only in their false closures: the
+KITTI 00 columns rest on one draw of the measurement noise.
 
 The median time per solve on M3500 was {{< var ch14.t_manha_dcs >}} s for DCS, {{< var ch14.t_manha_sc >}} s for
 switchable constraints, {{< var ch14.t_manha_gnctls >}} s for GNC-TLS and {{< var ch14.t_manha_pcm >}} s for PCM with
@@ -719,7 +771,9 @@ restart" is GTSAM's form of GNC, every inner solve from the initial values.](fig
 
 ## Lab {#sec-robust-lab}
 
-`validate.py` runs everything above. Data: KITTI 00 as in @sec-robust-fold; intel (all {{< var ch14.intel_n >}}
+`validate.py` runs everything above except three later experiments, which have their own scripts, criteria and smoke
+tests: `b3.py` (@sec-robust-phi), `b2.py` (@sec-robust-misstated) and `b1.py` (@sec-robust-paired). It reads their stored
+solves from `data/`. Data: KITTI 00 as in @sec-robust-fold; intel (all {{< var ch14.intel_n >}}
 poses, {{< var ch14.intel_loops >}} loop closures) and the first {{< var ch14.manha_n >}} poses of M3500
 ({{< var ch14.manha_loops >}} loop closures), the files of @sec-graph-factor-graphs with their sha256 checked. M3500 is
 cut to keep the full run near twenty minutes; at full size one sweep point alone took most of that budget. A loop
@@ -861,7 +915,7 @@ chapter on outliers [@carlone2026handbook, pdf pp. 91 to 116], which derives the
 them on a few graphs. The list is not complete: max-mixtures, which gives each closure an explicit outlier component,
 and consistency tests over clusters of closures in time are two families left out here. This chapter runs all nine on the same three graphs with exactly known false closures, so each
 method's bias without outliers and its dependence on the start are measured rather than shown, and its breaking point
-is located to within what three draws allow.
+is located to within what three draws allow, or thirty at the three ratios of @sec-robust-paired.
 
 ## Exercises
 

@@ -116,6 +116,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
 from slamkit import datasets, graph, lie, opt, robust
 from bench import *  # noqa: F403  graphs, methods and scoring, shared with b1.py, b2.py and b3.py
+import b1
 import b2
 import b3
 
@@ -678,7 +679,7 @@ print(f"warnings during the run: {len(WARN)}")
 for w in WARN[:20]:
     print("  WARNING", w)
 # the experiments b1.py, b2.py and b3.py: their values from the raw rows in data/, which only those scripts measure
-for b in (b2, b3):
+for b in (b1, b2, b3):
     R.values.update(b.values())
 R["n_warnings"] = len(WARN)
 R["run_min"] = f"{(time.time() - t_start) / 60:.1f}"
