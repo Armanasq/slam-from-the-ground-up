@@ -1,6 +1,7 @@
 # How many past mistakes can be replayed
 
-Status: rule written 2026-12-23, before the count. Step 1 of `2026-12-23-slamkit-vision.md`.
+Status: counted twice on 2026-12-23, not yet reviewed by an outside reader. The rule below was committed before the
+count (4255635) and is unchanged. Step 1 of `2026-12-23-slamkit-vision.md`.
 
 ## Question
 
@@ -46,3 +47,40 @@ The rule is not changed after the count starts. A flaw found later is written do
 
 The entries had been sorted once by class before this rule was written, so the rule is not blind to them. A second
 count, made from the rule and the ledgers without seeing the first, measures how much depends on the reader.
+
+## Result
+
+| | First count | Second count |
+|---|---|---|
+| yes (low count) | 15 | 13 |
+| unclear | 17 | 16 |
+| invariant | 6 | 5 |
+| high count | 38 | 34 |
+| visual-inertial, yes | 1 | 1 |
+| visual-inertial, yes, unclear and invariant | 6 | 4 |
+
+The lists are `replayable-faults/count_1.tsv` (candidates only) and `count_2.tsv` (rejected entries too).
+
+- Ten faults are a yes in both counts, and 18 in at least one
+- By the letter of the rule the total is undecided: the low count is below 30 and the high count above it
+- The budget is not undecided. It allows one estimator, the visual-inertial one. Seven faults at most fit it, taking
+  every case that either count called yes, unclear or invariant and that either count placed there. The plan needs 30
+- With seven faults the exact test can reach 5 % only if the tool wins at least five and loses none (1/32 = 0.031). In
+  the pilot the baseline did as well as the tool
+
+So the deciding experiment cannot be run as planned. Settling the unclear cases cannot change that, and they were left
+as they are. Whether to stop is the owner's decision.
+
+## Why so few
+
+Most visual-inertial faults in the ledgers are one mistake, the sample hold, which the plan had already used as a design
+case. Most other entries are about our own checks. The 95 "in reach in principle" of the plan came from headings.
+
+## Flaws of the rule, found while counting
+
+- It does not say whether a wrong reference that only scores an estimate counts. Read strictly, the one visual-inertial
+  yes goes too
+- It does not say how exactly the correct value must be known. That decides seven of the second count's unclear cases
+- Settings that belong partly to the algorithm (descriptor policy, correspondence distance) can be read either way
+- The high count includes invariant faults, which can hardly show a gain. Without them it is 32 and 29
+- No fault was replayed. A yes on condition 4 is a judgement
