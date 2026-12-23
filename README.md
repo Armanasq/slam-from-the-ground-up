@@ -246,8 +246,9 @@ The course cites these where they bear on a chapter.
 
 ## Licences
 
-**Code and text.** No licence has been chosen yet, so the usual copyright rules apply. Open an issue if you want to reuse
-something.
+**Code and text.** The code is under the [MIT licence](LICENSE) and the course text under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Material made from a dataset keeps that dataset's terms, as below;
+[LICENSE-docs.md](LICENSE-docs.md) lists every case.
 
 **KITTI.** Figures and videos derived from KITTI are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and
 Urtasun, published under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). They are shared under the
