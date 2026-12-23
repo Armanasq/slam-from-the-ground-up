@@ -241,7 +241,7 @@ python -m pytest -q tests/test_<module>.py
 python tools/collect_results.py
 python tools/lint_prose.py chapters/NN-slug/index.qmd
 python tools/check_snippets.py chapters/NN-slug/index.qmd
-quarto render chapters/NN-slug/index.qmd --to html     # no warnings; then look at the page
+python tools/build.py html --only chapters/NN-slug/index.qmd --out /tmp/page   # no warnings; then look at the page
 ```
 
 A chapter not yet listed in `_quarto.yml` renders without the project's variables ("Unknown var"). To look at the

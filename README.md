@@ -45,7 +45,9 @@ By the end you should be able to
 | Trust and independence | 32–36 | consistency tests, certified optimality, a failure atlas, a reproduced paper, a final exam with graders |
 | Workshop | 7 sessions | a complete stereo SLAM system in under 900 lines, from an empty folder and without `slamkit` |
 
-The chapters explain and test one part at a time. In the
+Every chapter from 00 to 35 has a section "Write it yourself": you write its method from an empty file with NumPy, SciPy and
+OpenCV, test it against an answer you know, watch it fail, and repair it. The result is a `scratch.py` of 190 to 350 lines
+that never imports `slamkit`. In the
 [workshop](https://armanasq.github.io/slam-from-the-ground-up/workshop/) you write the whole system yourself: each function with
 its test first, then the reasons for the code, then ten planted bugs to learn debugging on.
 
@@ -182,7 +184,8 @@ are ordered translation first, with perturbations on the right.
 ## Repository layout
 
 ```text
-chapters/NN-slug/   index.qmd (text), validate.py (lab), exercise.py, results.json, figures/, ledger.md
+chapters/NN-slug/   index.qmd (text), scratch.py (the method from an empty file), validate.py (lab),
+                    exercise.py, results.json, figures/, ledger.md
 workshop/           seven sessions, the system they build (myslam/) and its tests
 slamkit/            the library
 tests/              slamkit against SciPy, GTSAM, evo, hand values and finite differences
@@ -199,7 +202,7 @@ LEDGER.md           every failure and what was learned from it
 ```bash
 python -m pytest                      # some tests need the datasets
 python tools/collect_results.py       # results.json -> _variables.yml, which the text reads
-quarto render                         # HTML in _book/; add --to pdf for the PDF
+python tools/build.py html            # HTML in _book/; pdf writes to _pdf/
 ```
 
 `tools/check_all.sh` runs every lab and then builds the book. A push to `main` publishes the site and the PDF. The
