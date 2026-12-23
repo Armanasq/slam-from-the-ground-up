@@ -26,6 +26,7 @@ def pieces(text):
         if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
             a = min([n.lineno] + [d.lineno for d in n.decorator_list]) - 1
             first, last = a if first is None else first, n.end_lineno
+            assert n.name not in ("header", "run", "output", *out), f"line {n.lineno}: {n.name} is taken, rename it"
             out[n.name] = "\n".join(lines[a:last])
         elif first is not None and not isinstance(n, ast.If):
             raise SystemExit(f"line {n.lineno}: put constants above the first function, so that <<header>> holds them")
@@ -42,6 +43,17 @@ def run(path):
     return r.stdout.strip()
 
 
+NUM = re.compile(r"-?\d+(?:\.(\d+))?(?:e[-+]?\d+)?")
+
+
+def same_output(a, b):
+    """Equal text, and numbers equal up to one unit in the last printed digit: linear algebra libraries round differently."""
+    if re.sub(r"\s+", " ", NUM.sub("#", a)) != re.sub(r"\s+", " ", NUM.sub("#", b)):
+        return False
+    return all(abs(float(x[0]) - float(y[0])) <= 1.001 * 10.0 ** -len(x[1] or "") * ("." in x[0])
+               for x, y in zip(NUM.finditer(a), NUM.finditer(b)))
+
+
 def sync(d, check):
     text, page = (d / "scratch.py").read_text(), (d / "index.qmd").read_text()
     wide = [i for i, l in enumerate(text.splitlines(), 1) if len(l) > 76]
@@ -51,7 +63,8 @@ def sync(d, check):
     assert used - set(sys.stdlib_module_names) <= {"numpy", "scipy", "cv2"}, f"{d.name}: imports {used}"
     code, name = pieces(text), f"chapters/{d.name}/scratch.py"
     blocks = {k: FENCE.format(lang="python", name=name, body=v) for k, v in code.items()}
-    blocks["output"] = FENCE.format(lang="text", name="python scratch.py", body=run(d / "scratch.py"))
+    printed = run(d / "scratch.py")
+    blocks["output"] = FENCE.format(lang="text", name="python scratch.py", body=printed)
     shown = Counter()
 
     def place(m):
@@ -61,6 +74,8 @@ def sync(d, check):
             k = f[1] if f else "run" if m[3].startswith("if ") else "header"
         assert k in blocks, f"{d.name}: the page shows {k}, which is not in scratch.py"
         shown[k] += 1
+        if k == "output" and check and m[3] and same_output(m[3].strip(), printed):
+            return m[0]
         return blocks[k]
 
     old = rf'^```\{{\.(python|text) filename="(?:{re.escape(name)}|python scratch\.py)"\}}\n(.*?)^```$'

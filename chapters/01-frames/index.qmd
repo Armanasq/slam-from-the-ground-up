@@ -402,6 +402,353 @@ and {{< var ch01.k4r_v2_03_norm >}} m/s². The conjugate misses by {{< var ch01.
 {{< var ch01.k4r_v2_03_conj_deg >}}°, so the test can still fail. A "still" window on a vehicle with spinning rotors
 needs many samples and a bound measured on the same flight, not a threshold on single samples.
 
+## Write it yourself {#sec-frames-write}
+
+You now write a small pose library from an empty file, and then feed it two mistakes that raise no error: a quaternion read in the wrong order and a
+forgotten inverse. [Session 1](../../workshop/1-geometry.qmd) of the workshop builds batched transforms with `exp` and `log`. It has no quaternions, no frame names and no
+change of sensor, so those are the subject here.
+
+Copy each test first, see it fail, then write the function. Open ours when yours passes. The file starts with its conventions in words, because
+you will need them in a month, and with one extrinsic that all the later steps use:
+
+```{.python filename="chapters/01-frames/scratch.py"}
+"""Chapter 01 from scratch: quaternions, poses that know their frames,
+and a trajectory moved from the body to a camera. T_ab maps points from
+b to a. Quaternions are Hamilton, stored w, x, y, z.
+Run it: python scratch.py"""
+
+import numpy as np
+
+# body: x forward, y left, z up. Camera: x right, y down, z forward.
+# The camera sits 1 m ahead of the body's origin and 0.5 m above it.
+R_BC = np.array([[0.0, 0, 1], [-1, 0, 0], [0, -1, 0]])
+T_BC = np.block([[R_BC, np.array([[1.0], [0], [0.5]])], [0, 0, 0, 1]])
+```
+
+### Step 1: quaternion to matrix
+
+Write `hat(v)`, `(..., 3)` to `(..., 3, 3)`, and `quat_to_R(q)`, `(..., 4)` to `(..., 3, 3)`, with the formula $R = I + 2q_w[q_v]_\times + 2[q_v]_\times^2$ from
+above. Begin with one rotation you can do with your hand on the table:
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def test_quarter_turn_by_hand():
+    # 90 degrees to the left about z: forward (x) becomes left (y)
+    q = np.array([1, 0, 0, 1]) / np.sqrt(2)
+    left = quat_to_R(q) @ [1, 0, 0]
+    np.testing.assert_allclose(left, [0, 1, 0], atol=1e-15)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def hat(v):
+    """(..., 3) to the (..., 3, 3) matrices with hat(v) @ p = v x p."""
+    x, y, z = np.moveaxis(np.asarray(v, float), -1, 0)
+    o = np.zeros_like(x)
+    rows = [o, -z, y, z, o, -x, -y, x, o]
+    return np.stack(rows, -1).reshape(*x.shape, 3, 3)
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def quat_to_R(q):
+    """(..., 4) quaternions w, x, y, z of any length to (..., 3, 3)."""
+    q = np.asarray(q, float)
+    q = q / np.linalg.norm(q, axis=-1, keepdims=True)
+    V = hat(q[..., 1:])
+    return np.eye(3) + 2 * q[..., :1, None] * V + 2 * V @ V
+```
+
+The formula with `hat` is shorter than nine written-out entries, and there are fewer signs to get wrong. If your quarter turn sends forward to the right
+instead of the left, you have the transpose. Normalise inside the function: numbers read from a text file are not of unit length.
+:::
+
+### Step 2: matrix to quaternion, four ways
+
+Write `R_to_quat(R)`. The diagonal of `R` gives the square of every component, for example $4q_w^2 = 1 + \operatorname{tr}R$. The off-diagonal entries give products
+of two components, such as $4q_wq_x = R_{32} - R_{23}$. So take one component from the diagonal and divide the products by it. Then write `quat_mul`.
+
+Which component? You can take $q_w$ every time, and it works on almost every matrix you try. It fails for a half turn, where $q_w = 0$. The test therefore
+starts with half turns about all three axes, and its `assert` checks that every branch really ran:
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def test_quaternions_against_scipy():
+    from scipy.spatial.transform import Rotation
+
+    q = np.random.default_rng(0).normal(size=(200, 4))
+    q[:4] = np.eye(4) + 1e-9  # no turn, and half turns about x, y, z
+    ref = Rotation.from_quat(np.roll(q, -1, axis=1))  # scipy: x, y, z, w
+    np.testing.assert_allclose(quat_to_R(q), ref.as_matrix(), atol=1e-12)
+    ours = np.array([R_to_quat(R) for R in ref.as_matrix()])
+    theirs = np.roll(ref.as_quat(), 1, axis=1)
+    same = np.abs((ours * theirs).sum(1))  # q and -q are one rotation
+    np.testing.assert_allclose(same, 1, atol=1e-12)
+    # every branch was used
+    assert set(np.abs(ours).argmax(1)) == {0, 1, 2, 3}
+    np.testing.assert_allclose(
+        quat_to_R(quat_mul(ours[5], ours[6])),
+        (ref[5] * ref[6]).as_matrix(),
+        atol=1e-12,
+    )
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def R_to_quat(R):
+    """(3, 3) to w, x, y, z with w >= 0. Divides by the largest of the
+    four numbers, which is never below 1/2."""
+    (a, b, c), (d, e, f), (g, h, i) = R
+    # 4 w^2, 4 x^2, 4 y^2, 4 z^2, read off the diagonal
+    s = [1 + a + e + i, 1 + a - e - i, 1 - a + e - i, 1 - a - e + i]
+    k = int(np.argmax(s))
+    if k == 0:
+        q = [s[0], h - f, c - g, d - b]
+    elif k == 1:
+        q = [h - f, s[1], b + d, c + g]
+    elif k == 2:
+        q = [c - g, b + d, s[2], f + h]
+    else:
+        q = [d - b, c + g, f + h, s[3]]
+    q = np.array(q) / (2 * np.sqrt(s[k]))
+    return q if q[0] >= 0 else -q
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def quat_mul(p, q):
+    """The rotation q first, then p: the order of R(p) @ R(q)."""
+    w = p[0] * q[0] - p[1:] @ q[1:]
+    v = p[0] * q[1:] + q[0] * p[1:] + np.cross(p[1:], q[1:])
+    return np.r_[w, v]
+```
+
+- we expected the version that always divides by $q_w$ to lose accuracy long before the half turn. We measured it, and it does not: $10^{-6}$ rad away, the error is
+  still below $10^{-7}$ degrees. Within about $10^{-8}$ rad it returns `nan`. Exact half turns are common all the same, because people write extrinsics by hand, and
+  a sensor mounted upside down is one
+- compare quaternions with $|p \cdot q| = 1$. `q` and `-q` are the same rotation, so a test of `p == q` fails at random
+- the two arguments of `np.cross` in `quat_mul` decide between Hamilton and JPL. Swapped, every test on single rotations still passes, and only the
+  product fails
+:::
+
+### Step 3: poses that refuse a wrong product
+
+Write `pose(R, t)` and `inv(T)` for stacks of matrices. The numbers of @sec-frames-chain are the test:
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def test_inverse_by_hand():
+    # the KITTI numbers worked out on paper in the chapter
+    R_CV = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]])
+    T_VC = inv(pose(R_CV, np.array([-0.012, -0.054, -0.292])))
+    p_V = T_VC @ [0, 0, 10, 1]
+    np.testing.assert_allclose(p_V, [10.292, -0.012, -0.054, 1])
+```
+
+Then let the computer read the subscripts. `Named("W<-B", T)` holds a pose and the names of its frames. A product compares the two inner names and raises when they differ:
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def test_names_must_cancel():
+    a, b = Named("W<-B", np.eye(4)), Named("B<-C", np.eye(4))
+    assert repr(a @ b) == "W<-C" and repr((a @ b).inv()) == "C<-W"
+    try:
+        a @ b.inv()
+    except ValueError as e:
+        assert str(e) == "W<-B @ C<-B: inner frames differ"
+    else:
+        raise AssertionError("a wrong product went through")
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def pose(R, t):
+    """(..., 3, 3) and (..., 3) to (..., 4, 4)."""
+    T = np.zeros(R.shape[:-2] + (4, 4))
+    T[..., :3, :3], T[..., :3, 3], T[..., 3, 3] = R, t, 1
+    return T
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def inv(T):
+    Rt = np.swapaxes(T[..., :3, :3], -1, -2)
+    return pose(Rt, -(Rt @ T[..., :3, 3, None])[..., 0])
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+class Named:
+    """A pose, or a stack of them, that knows its frames: "W<-B"."""
+
+    def __init__(self, name, T):
+        self.to, self.frm = name.split("<-")
+        self.T = T
+
+    def __matmul__(self, other):
+        if self.frm != other.to:
+            raise ValueError(f"{self} @ {other}: inner frames differ")
+        return Named(f"{self.to}<-{other.frm}", self.T @ other.T)
+
+    def inv(self):
+        return Named(f"{self.frm}<-{self.to}", inv(self.T))
+
+    def __repr__(self):
+        return f"{self.to}<-{self.frm}"
+```
+
+`T[..., :3, 3, None]` turns a stack of vectors into a stack of columns, so that one `@` handles all of them. Use the names at the places where frames change, not inside
+loops. The names only protect what is named correctly: if you write "B<-C" on a matrix that is C<-B, every product passes. The next step tests for that.
+:::
+
+### Step 4: from the body to the camera
+
+A dataset gives you the path of the IMU, and your odometry gives the path of the camera, starting at the identity. Write `seen_by_camera(T_WB, T_BC)`, which returns
+$T_{C_0C_i} = (T_{WB_0}T_{BC})^{-1}\,T_{WB_i}T_{BC}$. For the test, stand up, hold your phone at arm's length and turn 90° to the left on the spot. You did not
+go anywhere. Where did the phone go, seen from where it was?
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def test_camera_on_a_turning_body():
+    # the body turns 90 degrees to the left on the spot. The camera, 1 m
+    # ahead, ends 1 m to its old left and 1 m behind its old place.
+    q = np.array([1, 0, 0, 1]) / np.sqrt(2)
+    T = np.array([np.eye(4), pose(quat_to_R(q), np.zeros(3))])
+    T_CC = seen_by_camera(T, T_BC)[1]
+    np.testing.assert_allclose(T_CC[:3, 3], [-1, 0, -1], atol=1e-12)
+    # its new viewing direction is its old left
+    np.testing.assert_allclose(T_CC[:3, 2], [-1, 0, 0], atol=1e-12)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def seen_by_camera(T_WB, T_BC):
+    """Body poses in the world to camera poses in the first camera."""
+    W_B, B_C = Named("W<-B", T_WB), Named("B<-C", T_BC)
+    W_C = W_B @ B_C
+    C0_W = Named("W<-C0", W_C.T[0]).inv()
+    return (C0_W @ W_C).T
+```
+
+The extrinsic appears twice, once on each side. With one side missing, the result is a correct trajectory of the camera, but in the world's axes and not in those of the first camera.
+:::
+
+### Step 5: a file, and a road
+
+Trajectory files in the TUM format store $x, y, z, q_x, q_y, q_z, q_w$, with the scalar last. Write `to_rows` and `from_rows` with the order as an argument. A round trip through your own
+two functions proves nothing about the order, because two equal mistakes cancel, so one row is written by hand:
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def test_a_row_of_the_file_by_hand():
+    # at (1, 2, 3), turned 90 degrees to the left: qz and qw are sqrt(1/2)
+    row = np.array([[1, 2, 3, 0, 0, 0.5**0.5, 0.5**0.5]])
+    T = from_rows(row)
+    by_hand = [[0, -1, 0, 1], [1, 0, 0, 2], [0, 0, 1, 3], [0, 0, 0, 1]]
+    np.testing.assert_allclose(T[0], by_hand, atol=1e-15)
+    np.testing.assert_allclose(to_rows(T), row, atol=1e-15)
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def to_rows(T):
+    """Poses to rows x, y, z, qx, qy, qz, qw, the order of a TUM file."""
+    q = np.array([R_to_quat(R) for R in T[:, :3, :3]])
+    return np.c_[T[:, :3, 3], q[:, 1:], q[:, 0]]
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def from_rows(rows, order="xyzw"):
+    q = rows[:, 3:]
+    if order == "xyzw":
+        q = np.roll(q, 1, axis=1)
+    return pose(quat_to_R(q), rows[:, :3])
+```
+
+You also need a road with turns, because on a straight one several frame mistakes are invisible (@sec-frames-disagree):
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def drive():
+    """Body poses of a car: 40 m, left, 30 m, right, 40 m, 1 m a step."""
+    left, right = np.full(10, np.pi / 20), np.full(10, -np.pi / 20)
+    turn = np.r_[np.zeros(40), left, np.zeros(30), right, np.zeros(40)]
+    T = [np.eye(4)]
+    for a in turn:
+        q = np.array([np.cos(a / 2), 0, 0, np.sin(a / 2)])
+        T.append(T[-1] @ pose(quat_to_R(q), np.array([1.0, 0, 0])))
+    return np.array(T)
+```
+
+### Step 6: break it
+
+`report` prints four numbers per trajectory: the largest position error, the longest step, how much of a step points along the sensor's forward axis (1 is all of it), and the mean
+angle of the orientations. Before you run it, predict which of them notices a quaternion read in the wrong order.
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def report(name, T, truth, forward):
+    """What a trajectory looks like: error, longest step, how much of a
+    step points forward, and the mean turn from the world's axes."""
+    e = np.linalg.norm((T - truth)[:, :3, 3], axis=1)
+    d = (inv(T[:-1]) @ T[1:])[:, :3, 3]
+    size = np.linalg.norm(d, axis=1)
+    share = np.median(d[:, forward] / size)
+    c = (np.trace(T[:, :3, :3], axis1=1, axis2=2) - 1) / 2
+    angle = np.degrees(np.arccos(np.clip(c, -1, 1))).mean()
+    print(f"{name:21} {e.max():6.1f} m {size.max():7.1f} m", end="")
+    print(f" {share:8.2f} {angle:9.0f} deg")
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+def main():
+    T = drive()
+    rows = to_rows(T)
+    print("body, forward is x     error  max step  forward  mean angle")
+    report("read as written", from_rows(rows), T, 0)
+    report("xyzw read as wxyz", from_rows(rows, "wxyz"), T, 0)
+    report("inverse forgotten", inv(T), T, 0)
+    cam = seen_by_camera(T, T_BC)
+    print("camera, forward is z")
+    report("right", cam, cam, 2)
+    report("T_CB given for T_BC", seen_by_camera(T, inv(T_BC)), cam, 2)
+    report("no frame change", inv(T[0]) @ T, cam, 2)
+    both = seen_by_camera(from_rows(rows, "wxyz"), T_BC)
+    report("xyzw read as wxyz", both, cam, 2)
+```
+
+```{.python filename="chapters/01-frames/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_quarter_turn_by_hand
+ok test_quaternions_against_scipy
+ok test_a_row_of_the_file_by_hand
+ok test_inverse_by_hand
+ok test_names_must_cancel
+ok test_camera_on_a_turning_body
+body, forward is x     error  max step  forward  mean angle
+read as written          0.0 m     1.0 m     1.00        27 deg
+xyzw read as wxyz        0.0 m     1.0 m    -1.00       180 deg
+inverse forgotten      204.1 m    10.1 m    -1.00        27 deg
+camera, forward is z
+right                    0.0 m     1.0 m     1.00        27 deg
+T_CB given for T_BC    169.6 m     1.1 m     0.00        27 deg
+no frame change        169.6 m     1.0 m     0.00        27 deg
+xyzw read as wxyz      204.1 m     1.0 m    -1.00        27 deg
+```
+
+- the misread quaternion leaves the body's positions untouched, so the position error is zero. Only the orientations are wrong. For a car the file says $(0, 0, \sin\frac{\psi}{2}, \cos\frac{\psi}{2})$, and read as
+  $w, x, y, z$ this has $w = 0$: every pose becomes a half turn, and the robot drives backwards. If all your rotations are close to 180°, look at the order first
+- apply the extrinsic to those poses and the position error is 204 m, for one mistake made two functions earlier. Test the poses where they are read
+- a forgotten inverse gives itself away by the longest step. The car moves 1 m per frame, and the inverted path jumps 10 m, because the distance from the origin now multiplies
+  every turn. On the first straight the steps have the right length, and point backwards
+- an extrinsic given the wrong way round leaves the steps nearly right, 1.1 m at most, but none of the motion points forward. Compare that row with the one where no extrinsic was applied. They are almost
+  the same, so with this symptom check both
+
+The forward share finds all of these, and it needs no ground truth. Compute it for every new dataset before you do anything else with the poses.
+
 ## When your numbers disagree {#sec-frames-disagree}
 
 Frame mistakes have few causes and recognisable symptoms, so the method is to name the symptom, run the smallest test

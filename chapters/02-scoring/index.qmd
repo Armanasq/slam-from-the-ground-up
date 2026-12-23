@@ -525,6 +525,289 @@ truth better. A stereo odometer scored this way would be credited for an error i
 - the RPE gap, in frames and in metres or seconds
 - the scorer, and the check that it agrees with an independent one
 
+## Write it yourself {#sec-scoring-write}
+
+You now write a scorer from an empty file and then find two errors that it hides. [Session 2](../../workshop/2-data.qmd) of the workshop writes the smallest useful
+one, a rigid alignment and the ATE. This one adds what that leaves out: pairing by time, the scale, and the relative error over a distance.
+
+Copy each test, see it fail, write the function, and open ours when yours passes:
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+"""Chapter 02 from scratch: a scorer for trajectories. Poses are stacks
+(n, 4, 4) of body-to-world matrices, times are in seconds.
+Run it: python scratch.py"""
+
+import numpy as np
+```
+
+### Step 1: pair by time
+
+Write `associate(t_ref, t_est, max_dt)`. It takes two sorted arrays of times and returns two index arrays of equal length. Give each estimate its nearest reference time, then accept the
+pairs from the closest to the farthest, and use no reference twice. The TUM tools described above do nearly the same, but look at every pair and not only at the nearest. Do the test on paper before you run it:
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def test_pairs_by_hand():
+    # 0.96 and 1.01 both want 1.0, and 1.01 is closer; 3.2 is too far
+    ref, est = np.array([0.0, 1, 2, 3]), np.array([0.96, 1.01, 2.02, 3.2])
+    i, j = associate(ref, est, 0.05)
+    assert list(i) == [1, 2] and list(j) == [1, 2]
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def associate(t_ref, t_est, max_dt):
+    """Pairs of rows (i_ref, i_est) whose times differ by max_dt at most.
+    The closest pairs are taken first, and no row is used twice."""
+    j = np.searchsorted(t_ref, t_est).clip(1, len(t_ref) - 1)
+    j -= t_est - t_ref[j - 1] <= t_ref[j] - t_est
+    gap = np.abs(t_ref[j] - t_est)
+    taken, pairs = set(), []
+    for k in np.argsort(gap, kind="stable"):
+        if gap[k] <= max_dt and j[k] not in taken:
+            taken.add(j[k])
+            pairs.append((j[k], k))
+    return np.array(sorted(pairs), int).reshape(-1, 2).T
+```
+
+- `np.searchsorted` returns the first reference time that is not before the estimate. The nearest one is that or its left neighbour, and forgetting the left one is the usual bug here
+- `clip(1, len - 1)` keeps both neighbours inside the array at the two ends
+- return the pairs and print how many there are. A score from half the frames is a different score
+:::
+
+### Step 2: the alignment, with and without scale
+
+Write `umeyama(X, Y, with_scale)` from @eq-umeyama, where `X` is the estimate and `Y` the reference, both `(n, dim)`. The first test is @sec-umeyama-by-hand, and it also
+scores the four points with `ate`:
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def test_square_by_hand():
+    # the chapter's four points: half size, turned -90 degrees, moved
+    Y = np.array([[1.0, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]])
+    X = np.array([[3, 0.5, 0], [3.5, 1, 0], [3, 1.5, 0], [2.5, 1, 0]])
+    c, R, t = umeyama(X, Y, True)
+    np.testing.assert_allclose(c, 2)
+    left = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+    np.testing.assert_allclose(R, left, atol=1e-15)
+    np.testing.assert_allclose(t, [2, -6, 0], atol=1e-14)
+    T_ref, T_est = np.tile(np.eye(4), (2, 4, 1, 1))
+    T_ref[:, :3, 3], T_est[:, :3, 3] = Y, X
+    np.testing.assert_allclose(ate(T_ref, T_est), (0.5, 1))
+```
+
+The second is the paper's own example, in which the best orthogonal matrix is a mirror image:
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def test_umeyama_printed_example():
+    # Y is the mirror image of X; the paper prints three decimals
+    X = np.array([[0.0, 0], [1, 0], [0, 2]])
+    Y = np.array([[0.0, 0], [-1, 0], [0, 2]])
+    c, R, t = umeyama(X, Y, True)
+    e = c * X @ R.T + t - Y
+    out = [R[0, 0], c, (e**2).sum(1).mean()]
+    np.testing.assert_allclose(out, [0.832, 0.721, 0.533], atol=5e-4)
+    np.testing.assert_allclose(np.linalg.det(R), 1)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def umeyama(X, Y, with_scale):
+    """c, R, t that minimise the mean of |c R x + t - y|^2 over the rows
+    x of X and y of Y, both (n, dim)."""
+    mx, my = X.mean(0), Y.mean(0)
+    U, D, Vt = np.linalg.svd((Y - my).T @ (X - mx) / len(X))
+    S = np.ones(len(D))
+    # the best orthogonal matrix is a mirror: turn the weakest axis back
+    if np.linalg.det(U @ Vt) < 0:
+        S[-1] = -1
+    R = U * S @ Vt
+    c = D @ S / ((X - mx) ** 2).sum(1).mean() if with_scale else 1.0
+    return c, R, my - c * R @ mx
+```
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def ate(T_ref, T_est, with_scale=False):
+    """RMS position error after alignment, and the scale that was used."""
+    X, Y = T_est[:, :3, 3], T_ref[:, :3, 3]
+    c, R, t = umeyama(X, Y, with_scale)
+    e = c * X @ R.T + t - Y
+    return np.sqrt((e**2).sum(1).mean()), c
+```
+
+- the sign `S` belongs in the scale too. With `S` in `R` only, the square passes and the paper's example fails
+- you may think that a mirror is a rare case. A robot on flat ground drives in a plane, and then the mirror through that plane fits as well as the rotation does. We left `S` out on the drive of step 4, with
+  5 cm of noise on both sets of points: 99 of 200 noise draws gave a mirror
+- the ATE cannot show that bug, because the mirrored fit is just as close. Check $\det R = 1$ instead
+- `X` and `Y` cannot be exchanged. The scale divides by the spread of the estimate
+:::
+
+### Step 3: errors over a distance
+
+The RPE of @eq-rpe uses a gap in frames. Frames are a poor unit when the speed changes, so measure the gap in metres driven, as KITTI does. Write `rpe(T_ref, T_est, length)`: for every start, find the
+first pose at least `length` metres further along the reference, compare the two relative motions, and return the translation error per metre and the angle. You need `inv`, `angle` and a way to make
+trajectories, `chain`.
+
+@sec-ate-rpe-by-hand has the numbers for the test:
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def test_heading_drift_by_hand():
+    # 1 m steps, 0.1 rad too much after each: over two steps the error
+    # is the chord 2 sin(0.05) of the second one, over 2 m
+    T = chain(np.ones(9), np.zeros(9))
+    E = chain(np.ones(9), np.full(9, 0.1))
+    shift, turn = rpe(T, E, 2)
+    np.testing.assert_allclose(shift, np.sin(0.05))
+    np.testing.assert_allclose(turn, 0.2)
+    shift, turn = rpe(T, E, 1)
+    np.testing.assert_allclose(shift, 0, atol=1e-12)
+    np.testing.assert_allclose(turn, 0.1)
+```
+
+That test cannot see a relative motion multiplied in the wrong order, $T_jT_i^{-1}$ instead of $T_i^{-1}T_j$. We put this bug in, and it passed. The next test finds it, because only the right order is independent of the world
+frame:
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def test_another_world_is_not_an_error():
+    # the same drive, written in a world that is turned and moved
+    T = chain(np.ones(40), np.tile([0.0, 0, 0.3, -0.1], 10))
+    shift, turn = rpe(T, chain([7], [2.0])[1] @ T, 5)
+    np.testing.assert_allclose(shift, 0, atol=1e-12)
+    np.testing.assert_allclose(turn, 0, atol=1e-12)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def inv(T):
+    Rt = np.swapaxes(T[..., :3, :3], -1, -2)
+    out = np.zeros_like(T)
+    out[..., :3, :3], out[..., 3, 3] = Rt, 1
+    out[..., :3, 3] = -(Rt @ T[..., :3, 3, None])[..., 0]
+    return out
+```
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def angle(R):
+    """The angle in radians of each rotation in a stack (n, 3, 3)."""
+    s = np.linalg.norm(R - np.swapaxes(R, 1, 2), axis=(1, 2)) / 8**0.5
+    return np.arctan2(s, (np.trace(R, axis1=1, axis2=2) - 1) / 2)
+```
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def rpe(T_ref, T_est, length):
+    """Errors of the relative motion over stretches of a given length in
+    metres. Returns, for every stretch, the translation error per metre
+    driven and the rotation error in radians."""
+    step = np.linalg.norm(np.diff(T_ref[:, :3, 3], axis=0), axis=1)
+    d = np.r_[0, np.cumsum(step)]
+    j = np.searchsorted(d, d + length - 1e-6)
+    i = np.nonzero(j < len(d))[0]
+    j = j[i]
+    Q, P = inv(T_ref[i]) @ T_ref[j], inv(T_est[i]) @ T_est[j]
+    E = inv(Q) @ P
+    shift = np.linalg.norm(E[:, :3, 3], axis=1)
+    return shift / (d[j] - d[i]), angle(E[:, :3, :3])
+```
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def chain(steps, turns):
+    """Poses that move steps[k] metres ahead, then turn by turns[k]."""
+    T = [np.eye(4)]
+    for s, a in zip(steps, turns):
+        M = np.eye(4)
+        M[:2, :2] = [[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]
+        M[0, 3] = s
+        T.append(T[-1] @ M)
+    return np.array(T)
+```
+
+- measure the distance along the reference. The estimate's own length contains the error you are looking for
+- `searchsorted` works for all starts at once, because the distance driven never decreases. The `1e-6` is there for rounding: a sum of 100 steps of 1 m can come out just below 100
+- we divide by the distance really driven, and the KITTI devkit divides by the nominal length. With 1 m steps and 100 m the two differ by 1 % at most
+:::
+
+### Step 4: score six trajectories
+
+The drive goes round one block to the left and round one to the right, 800 m in all. The odometer has white noise and loses every tenth frame. The other rows change one thing each. Before you
+run it, write down one number: the ATE of a perfect estimate whose clock is one frame late, at 1 m per frame.
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+def main():
+    rng = np.random.default_rng(0)
+    # 400 m around a block to the left, then 400 m around one to the
+    # right: 1 m per frame, 10 frames per second
+    side = np.r_[np.zeros(80), np.full(20, np.pi / 40)]
+    turns = np.r_[np.tile(side, 4), np.tile(-side, 4)]
+    T, t = chain(np.ones(800), turns), np.arange(801) / 10
+    # an odometer with white noise that also loses every tenth frame
+    E = chain(rng.normal(1, 0.02, 800), turns + rng.normal(0, 1e-3, 800))
+    keep = np.arange(801) % 10 != 5
+    E, t_est = E[keep], t[keep] + rng.normal(0, 0.002, keep.sum())
+
+    def score(name, T_ref, T_est, i, j):
+        A, B = T_ref[i], T_est[j]
+        rigid, (sim, c) = ate(A, B)[0], ate(A, B, True)
+        shift, turn = rpe(A, B, 100)
+        print(f"{name:18}{len(i):5d} {rigid:7.2f} m {sim:6.2f} m", end="")
+        print(f" {c:6.3f} {100 * shift.mean():6.2f} %", end="")
+        print(f" {np.degrees(turn.mean()):5.2f} deg")
+
+    print(f"{'':18}pairs     SE(3)   Sim(3)  scale   RPE over 100 m")
+    i, j = associate(t, t_est, 0.02)
+    score("odometer", T, E, i, j)
+    big = E.copy()
+    big[:, :3, 3] *= 1.05
+    score("5 % too long", T, big, i, j)
+    n = np.arange(len(E))
+    score("paired by row", T, E, n, n)
+    # a perfect estimate whose clock is one frame late
+    i, j = associate(t, t + 0.1, 0.02)
+    score("perfect", T, T, np.arange(801), np.arange(801))
+    score("one frame late", T, T, i, j)
+    first = i <= 400
+    score("first loop of it", T, T, i[first], j[first])
+```
+
+```{.python filename="chapters/02-scoring/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_pairs_by_hand
+ok test_square_by_hand
+ok test_umeyama_printed_example
+ok test_heading_drift_by_hand
+ok test_another_world_is_not_an_error
+                  pairs     SE(3)   Sim(3)  scale   RPE over 100 m
+odometer            721    0.95 m   0.90 m  0.996   0.60 %  0.64 deg
+5 % too long        721    4.41 m   0.90 m  0.949   4.28 %  0.64 deg
+paired by row       721   40.26 m  39.18 m  0.884  52.32 % 21.39 deg
+perfect             801    0.00 m   0.00 m  1.000   0.00 %  0.00 deg
+one frame late      800    1.00 m   1.00 m  1.000   2.42 %  0.26 deg
+first loop of it    400    0.40 m   0.40 m  1.000   2.39 %  0.00 deg
+```
+
+- the second row is an odometer that makes everything 5 % too long. SE(3) alignment reports the damage. Sim(3) alignment reports 0.90 m, exactly the number of
+  the good odometer, and only the scale column says where the error went. If your sensor measures scale, use SE(3). If you must use Sim(3), print the scale next to the error
+- on the first row, Sim(3) is a little better as well, though nothing is wrong with the scale. One more free parameter can only lower the ATE
+- pairing by row number instead of time costs 40 m here, because every lost frame shifts the rest by one more row. The estimate
+  is the one of the first row. When an ATE is that large, check the pairs before you blame the estimator
+- a clock that is one frame late costs 1.00 m, one step, as you would expect. Now look at the first loop alone: 0.40 m, for the same late clock. On a loop that always turns the same way, moving every pose forward along the
+  path is nearly the same as turning the whole path about its centre, and the alignment removes a turn. On a perfect circle the ATE is zero, and on a straight road it is zero as well, because there the alignment
+  removes the shift. We ran both
+
+The alignment removes everything that looks like a rigid motion, whether or not it is one. Test a clock on a route with turns to both sides, and look at the RPE too: it needs no alignment, and here it is 2.4 % for an estimate
+without any error in its poses.
+
 ## When your numbers disagree {#sec-scoring-disagree}
 
 A score that disagrees with what you expected has three suspects: the expectation, the scorer, and the data. Test

@@ -236,6 +236,271 @@ back end estimates the trajectory and the map from those quantities.
 | Back end | bundle adjustment, factor graphs, robust estimation, loop closure | 12 to 16 |
 | Other sensors | IMU, preintegration, visual-inertial estimation, calibration | 18 to 23 |
 
+## Write it yourself {#sec-slam-problem-write}
+
+The chapter showed the drift. You now remove it with the smallest SLAM there is: a robot on a line that counts its steps and measures how far
+ahead two landmarks are. There are no rotations, so the whole problem is one system of linear equations. You need an empty file, `scratch.py`, and numpy.
+
+Each step says what to write and shows its test. Copy the test, see it fail, write the function, and open our version when yours passes or
+when you have been stuck for twenty minutes. Start with this:
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+"""Chapter 00 from scratch: the smallest SLAM. A robot on a line, two
+landmarks, one linear least-squares problem. Run it: python scratch.py"""
+
+import numpy as np
+
+# standard deviations in metres: first pose, one step, one sighting
+PRIOR, STEP, SIGHT = 0.01, 0.1, 0.1
+```
+
+### Step 1: three measurements that disagree, on paper {#sec-slam-problem-triangle}
+
+The robot starts at 0. Odometry says it moved 1.00 m, with a standard deviation of 0.2 m. From the start it saw a landmark 2.00 m ahead, and after
+the step it saw the same landmark 1.06 m ahead, both with a standard deviation of 0.1 m. The step plus the second sighting gives 2.06 m, and the
+first sighting says 2.00 m. Where is the robot?
+
+The 6 cm must be shared out. Least squares gives each measurement a share in proportion to its variance: 0.04, 0.01 and 0.01, so four parts, one
+part and one part. The step is shortened by 4 cm, the second sighting by 1 cm, and the first sighting is lengthened by 1 cm. The robot is at 0.96 m
+and the landmark at 2.01 m.
+
+The landmark was unknown, and seeing it twice still improved the position.
+
+### Step 2: one row per measurement
+
+Every measurement here has the same form: unknown $j$ lies $z$ metres ahead of unknown $i$, so $x_j - x_i = z$. Number the unknowns, poses first
+and landmarks after them. Write `rows(edges, n)`, where `edges` is a list of `(i, j, z, sigma)` and `n` is the number of unknowns. It returns `A`, of shape
+`(m, n)` with one row per measurement, and `b`, of shape `(m,)`. Divide each row by its sigma, so that every row counts errors in the same unit,
+standard deviations. The start of the line is not an unknown, so a measurement from there has `i = None`.
+
+Then write `solve(edges, n)`. The $x$ that makes $\|Ax-b\|^2$ smallest solves $Hx = A^\top b$ with $H = A^\top A$ (@sec-batch-estimation derives this). `H` is called the
+information matrix. The test is the example you just did by hand:
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def test_triangle_by_hand():
+    # one step and one landmark seen twice: 1.00 + 1.06 is not 2.00
+    edges = [(None, 0, 0, 0.1), (0, 1, 1, 0.2)]
+    edges += [(0, 2, 2, 0.1), (1, 2, 1.06, 0.1)]
+    x, H = solve(edges, 3)
+    np.testing.assert_allclose(x, [0, 0.96, 2.01], atol=1e-12)
+    by_hand = [[225, -25, -100], [-25, 125, -100], [-100, -100, 200]]
+    np.testing.assert_allclose(H, by_hand)
+    np.testing.assert_allclose(np.linalg.inv(H)[1, 1], 0.07 / 3)
+```
+
+The last line checks the uncertainty too. The inverse of `H` is the covariance of the solution, with the variances on its diagonal. By hand:
+the direct way to the robot has variance 0.04, the way over the landmark 0.01 + 0.01 = 0.02, and two ways in parallel give
+0.04 · 0.02 / 0.06 = 0.0133. The start adds its own 0.01, which makes 0.0233.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def rows(edges, n):
+    """One row per measurement (i, j, z, sigma), which says that unknown j
+    lies z metres ahead of unknown i. Returns A (m, n) and b (m,)."""
+    A, b = np.zeros((len(edges), n)), np.zeros(len(edges))
+    for k, (i, j, z, sigma) in enumerate(edges):
+        # i is None when j is measured from the origin of the line
+        if i is not None:
+            A[k, i] = -1 / sigma
+        A[k, j] = 1 / sigma
+        b[k] = z / sigma
+    return A, b
+```
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def solve(edges, n):
+    """The x that minimises |A x - b|^2, and the information matrix H."""
+    A, b = rows(edges, n)
+    H = A.T @ A
+    return np.linalg.solve(H, A.T @ b), H
+```
+
+- `np.zeros((m, n))` makes a table of zeros with `m` rows and `n` columns. The shape is one argument, so it has its own brackets
+- `A.T` is the transpose, and `@` is the matrix product. `*` would multiply entry by entry
+- `np.linalg.solve(H, g)` finds `x` with `H @ x = g`, without computing the inverse
+- write `if i is not None`, not `if i`. The first pose has index 0, and Python treats 0 as false, so `if i` drops every link to the first pose. We tried it: the
+  noise-free test below still passes, because that pose is at 0 anyway, and this hand example fails
+- multiplying by sigma instead of dividing also passes the noise-free test. Perfect measurements agree with each other whatever their weights are
+:::
+
+### Step 3: a world whose answer you know
+
+Write `world(n, landmarks, rng)`. The robot makes `n - 1` steps of 1 m and sees every landmark from every pose. Return the true values and three lists of edges:
+the prior on the first pose, the steps, and the sightings. We measure a signed distance, positive ahead. A plain range has no sign, and
+$|x_j - x_i|$ is not linear.
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def test_perfect_measurements_give_the_truth():
+    truth, prior, steps, sights = world(20, [5, 30])
+    x, _ = solve(prior + steps + sights, 22)
+    np.testing.assert_allclose(x, truth, atol=1e-9)
+```
+
+With the steps alone, $H$ must reproduce the drift law of this chapter. There is one direction here instead of three, so @eq-drift-sum gives a variance of
+$k\sigma^2$ after $k$ steps, plus that of the prior:
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def test_steps_alone_grow_with_the_square_root():
+    _, prior, steps, _ = world(50, [])
+    _, H = solve(prior + steps, 50)
+    variance = PRIOR**2 + np.arange(50) * STEP**2
+    np.testing.assert_allclose(np.diag(np.linalg.inv(H)), variance)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def world(n, landmarks, rng=None):
+    """A robot makes n - 1 steps of 1 m and sees every landmark from every
+    pose. Unknowns: n poses, then the landmarks. No rng: no noise."""
+    truth = np.r_[np.arange(n) * 1.0, landmarks]
+
+    def edge(i, j, sigma):
+        noise = 0 if rng is None else rng.normal(0, sigma)
+        return i, j, truth[j] - truth[i] + noise, sigma
+
+    prior = [(None, 0, 0.0, PRIOR)]
+    steps = [edge(k, k + 1, STEP) for k in range(n - 1)]
+    sights = [
+        edge(k, n + m, SIGHT)
+        for k in range(n)
+        for m in range(len(landmarks))
+    ]
+    return truth, prior, steps, sights
+```
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def rms(e, axis=None):
+    return np.sqrt(np.mean(np.square(e), axis=axis))
+```
+
+- `np.arange(n)` counts 0, 1, up to n - 1, and `np.r_[a, b]` joins two arrays end to end
+- `rng.normal(0, sigma)` draws one random number. A generator with a fixed seed gives the same noise in every run, so a bug stays where it is while you look for it
+- landmark `m` is unknown `n + m`. If you are one off there, the last landmark is in no equation, and numpy raises `Singular matrix`
+:::
+
+### Step 4: the prior is not a detail
+
+Every measurement except the first compares two unknowns. Move the robot and both landmarks 5 m to the right, and none of those measurements changes.
+Without the prior the equations have no single answer:
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def test_without_prior_one_direction_is_free():
+    _, _, steps, sights = world(20, [5, 30])
+    A, _ = rows(steps + sights, 22)
+    assert np.linalg.matrix_rank(A) == 21
+    # moving everything by the same amount changes no measurement
+    np.testing.assert_allclose(A @ np.ones(22), 0, atol=1e-12)
+```
+
+`np.linalg.matrix_rank` counts the independent columns: 21, for 22 unknowns. Do not expect numpy to tell you this. When we left out the prior, `solve` raised
+`Singular matrix` for 4 poses. For 101 poses it raised nothing, and returned a map of the right shape, tens of metres from where it should be, because rounding
+had made the zero eigenvalue slightly different from zero. Count the small eigenvalues of `H` instead. @sec-gauge treats this freedom in two and three dimensions.
+
+### Step 5: run it, then break it
+
+Predict two things. The steps alone drift by about 1 m in 100 steps: how large is the error of the solved pose 100? And if one of the 202 sightings is matched to the wrong
+landmark, how far does pose 50 move?
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+def main():
+    _, prior, steps, sights = world(4, [2, 9])
+    A, _ = rows(prior + steps + sights, 6)
+    print("information matrix, 4 poses then 2 landmarks")
+    print((A.T @ A).round().astype(int))
+
+    n, marks, rng = 101, [30, 70], np.random.default_rng(0)
+    alone, joint = [], []
+    for _ in range(200):
+        truth, prior, steps, sights = world(n, marks, rng)
+        alone.append(np.cumsum([0] + [z for _, _, z, _ in steps]))
+        x, H = solve(prior + steps + sights, n + 2)
+        joint.append(x)
+    alone = rms(np.array(alone) - truth[:n], axis=0)
+    joint = rms(np.array(joint) - truth, axis=0)
+    sigma = np.sqrt(np.diag(np.linalg.inv(H)))
+    print("pose   steps alone  sqrt(k) rule   solved  from H")
+    for k in (1, 4, 25, 100):
+        print(f"{k:4d} {alone[k]:11.3f} m {STEP * k**0.5:11.3f} m", end="")
+        print(f" {joint[k]:6.3f} m {sigma[k]:5.3f} m")
+
+    print("eigenvalues of H below 1e-6:")
+    for name, edges in (("with", prior), ("without", [])):
+        A, _ = rows(edges + steps + sights, n + 2)
+        small = (np.linalg.eigvalsh(A.T @ A) < 1e-6).sum()
+        print(f"  {name} the first pose: {small}")
+
+    # one lie: from pose 50, landmark 0 is taken for landmark 1
+    bad = list(sights)
+    i, _, z, sigma = sights[2 * 50]
+    bad[2 * 50] = i, n + 1, z, sigma
+    for name, s in (("all matches right", sights), ("one wrong", bad)):
+        edges = prior + steps + s
+        x, _ = solve(edges, n + 2)
+        A, b = rows(edges, n + 2)
+        r = A @ x - b
+        worst = np.abs(r).argmax()
+        print(f"{name}: poses {rms((x - truth)[:n]):.3f} m,", end=" ")
+        print(f"pose 50 {abs(x[50] - 50):.2f} m,", end=" ")
+        print(f"cost {r @ r:.0f} for {len(r) - n - 2} spare rows")
+    print(f"largest residual: row {worst}, {abs(r[worst]):.0f} sigma")
+    print(f"the wrong match:  row {n + 2 * 50}")
+```
+
+```{.python filename="chapters/00-slam-problem/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_triangle_by_hand
+ok test_perfect_measurements_give_the_truth
+ok test_steps_alone_grow_with_the_square_root
+ok test_without_prior_one_direction_is_free
+information matrix, 4 poses then 2 landmarks
+[[10300  -100     0     0  -100  -100]
+ [ -100   400  -100     0  -100  -100]
+ [    0  -100   400  -100  -100  -100]
+ [    0     0  -100   300  -100  -100]
+ [ -100  -100  -100  -100   400     0]
+ [ -100  -100  -100  -100     0   400]]
+pose   steps alone  sqrt(k) rule   solved  from H
+   1       0.101 m       0.100 m  0.067 m 0.069 m
+   4       0.197 m       0.200 m  0.078 m 0.081 m
+  25       0.503 m       0.500 m  0.077 m 0.082 m
+ 100       1.073 m       1.000 m  0.084 m 0.086 m
+eigenvalues of H below 1e-6:
+  with the first pose: 0
+  without the first pose: 1
+all matches right: poses 0.070 m, pose 50 0.02 m, cost 174 for 200 spare rows
+one wrong: poses 1.236 m, pose 50 11.52 m, cost 113451 for 200 spare rows
+largest residual: row 201, 284 sigma
+the wrong match:  row 201
+```
+
+Read the matrix first. Each step and each sighting adds 100 to two diagonal entries and puts -100 where its two unknowns meet. A zero means that no
+measurement links the two: pose 0 and pose 2, or the two landmarks. In a long run most entries are zero, and fast solvers live from that
+(@sec-graph-factor-graphs).
+
+The steps alone follow the square root. The solved poses stop getting worse, because each one is tied to the same two landmarks, and these do not move. What remains is the
+noise of the sightings and the uncertainty of the landmarks themselves. The last column comes from `np.linalg.inv(H)`, without
+any simulated run, and agrees with the 200 runs. `np.linalg.eigvalsh` gives the eigenvalues of a symmetric matrix, and `np.cumsum` the running sum that is
+dead reckoning on a line.
+
+Then comes the lie. At pose 50 the robot sees the landmark at 30 m and takes it for the one at 70 m. That single row wants the pose 40 m further on. The solution
+gives in by 11.5 m, and the other 28.5 m stay as a residual. The cost shows it at once: it should be near the number of spare rows,
+measurements minus unknowns, and it is hundreds of times larger. Print that comparison in every solver you write. Here the largest residual also points at the guilty row.
+@sec-robust-backends deals with maps in which it is not that easy.
+
+Matching a sighting to its landmark is the front end's work, and solving is the back end's. The solver did nothing wrong here.
+
 ## When your numbers disagree {#sec-slam-problem-disagree}
 
 A Monte Carlo result that misses its hand calculation has three possible causes: the model behind the hand
