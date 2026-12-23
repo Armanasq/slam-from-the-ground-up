@@ -82,7 +82,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   and G3r 2.4e-3, gap / bound 0.34 over 515 held-out intervals, halving ratio 1.99 to 2.00, PASS; every other check as
   on 2026-12-20. Timing values (t_re_ms, t_corr_us) were measured under load above 70 and are not quotable.
 
-## 2026-12-21 review: G2r/G3r registration order established from the work log; rerun after a33a02b
+## 2026-12-21 review: G2r/G3r registration order established from the work log; rerun after 4820856
 
 - Registration integrity. The previous entry could not confirm that the G2r/G3r docstring came before their first
   run. The timestamped work log settles it (times UTC): 07:36:28 g2_like.py written, 07:36:31 and 07:36:45 its smoke and full runs (part B: GTSAM-like
@@ -99,7 +99,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - The retirement of G2 and G3 rests on g2_like.py part A (hand values, relative error 7.2e-16), not on G2r's result;
   g2_like.py's criteria were written before its first run (07:36:28 written, 07:36:31 run) and C4 before its own
   (10:15:43 written, 10:15:55 run). decisions.json unchanged.
-- Reruns after a33a02b (no ch19 script imports slamkit.opt; rerun anyway). g2_like.py smoke and full: identical to
+- Reruns after 4820856 (no ch19 script imports slamkit.opt; rerun anyway). g2_like.py smoke and full: identical to
   g2_like.log, ALL PASS, -W error. validate.py smoke (load 5.0/10.5/25.3 at start, 12.3/11.5/25.0 at end, 32 cores):
   G2, G3 FAIL as recorded, G2r/G3r gap / bound 0.30 on 50 intervals. Full (load 20.4/13.4/25.4 to 30.0/20.6/24.8):
   every verdict and non-timing value as on 2026-12-21; G2 16.80 / G3 16.79 FAIL as recorded; G2r 2.5e-3 and G3r

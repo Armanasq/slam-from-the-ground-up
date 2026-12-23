@@ -3,7 +3,7 @@ kind and call signature, with the same constant values, and every Lie-group func
 some now aliases of slamkit.core.lie) must return what it returned before, bit for bit.
 
 The reference is frozen, not recomputed: tests/surface.json and tests/surface_golden.npz were written by
-tools/freeze_surface.py from a `git archive` copy of commit 1ffe0d8 (slamkit 1; its slamkit/ equals 467a531's), so they cannot drift with the code
+tools/freeze_surface.py from a `git archive` copy of commit 7569351 (slamkit 1; its slamkit/ equals eff743c's), so they cannot drift with the code
 they guard. Known answers: the reference code's own outputs on inputs that cross every branch point of the old code.
 """
 import importlib, importlib.util, inspect, json, pathlib

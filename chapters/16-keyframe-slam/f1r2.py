@@ -14,7 +14,7 @@ Test frames: in every revisit stretch (frames with an earlier frame within d* an
 only), its first frame and then every L + 60 frames (60 frames of tracking rebuild the local map, as in gapL.py);
 for test frame t the gap is t-L..t-1. Known-fail gap, one per sequence: the frame, at least N + 100 frames in and
 300 frames from every test gap, whose nearest earlier frame is farthest away, ties to the largest rotation.
-Every run gives step() the KITTI frame index (9e3ad17) and asserts v_gap = L + 1 after each gap.
+Every run gives step() the KITTI frame index (4b2fcb0) and asserts v_gap = L + 1 after each gap.
 Runs, per sequence, frames 0 to the last gap + L + 60: nogap (every frame), gaps (S(), the gaps dropped), noreloc
 (the same without relocalisation), oracle (relocalisation given only c*, the earlier keyframe nearest t in the
 ground truth: a perfect place match). Threads: OMP, OpenBLAS and MKL at 1.
@@ -30,7 +30,7 @@ earlier frame, S3 finite, S4 the shadow call leaves the state unchanged (asserte
 Answerability: 8 test frames in 4 stretches (05: 1311, 1401, 1491, 2432, 2581; 06: 833, 923, 1013). If all pass, the
 95 % upper bound on the failure rate is 31 % with 8 independent trials and 53 % if only the 4 stretches count: it
 can tell "relocalises at a revisit" from "does not", not estimate a rate. No comparison with F1r's 0 of 4, which ran
-the pre-9e3ad17 prediction.
+the pre-4b2fcb0 prediction.
 Mechanism (shadow, gaps run, at each t before step, reads the map only): c*'s bag-of-words rank among all keyframes
 (as relocalise() queries), the 3 candidates, for c* +- 2 the alive and total points, descriptor matches, RANSAC and
 refined inliers; what relocalise() and the oracle would return. One-factor reading: oracle within and relocalise()
@@ -176,7 +176,7 @@ def run_job(job):
                 shadow[i] = d
             sl.step(*im, k=i)
             if i in firsts and drop:
-                assert sl.v_gap == L + 1, (sl.v_gap, L)        # the 9e3ad17 gap path was taken
+                assert sl.v_gap == L + 1, (sl.v_gap, L)        # the 4b2fcb0 gap path was taken
             online[i] = inv_T(sl.T_cw)
             # pose of a reference keyframe at time i, for the floor (latest keyframe >= d* behind) and for c*
             kf = sl.kff()

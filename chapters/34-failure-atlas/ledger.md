@@ -164,10 +164,10 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 
 - P2 as registered: "clean runs carry chapter 21's zero-order-hold lag", median clean offset_ms in [0.7, 2.9] ms =
   [0.3, 1.2] x chapter 21's 2.41 ms effective offset of a forward-hold gyro integration. Its full-run result stays in
-  results.json: median 0.86 ms PASS before 4b8c1e3, -0.12 ms (range -0.19 to 0.04) FAIL after.
+  results.json: median 0.86 ms PASS before 02608d8, -0.12 ms (range -0.19 to 0.04) FAIL after.
 - Test `p2_cause.py` (criteria in its docstring, written before the run; smoke n = 20, then full n = 20, 100 x
   alpha 0.5, 5 rad/s^2). Known answer by hand: a forward hold integrates a rate ramp w = alpha t short by
-  alpha T dt / 2, a lag of dt / 2 = 2.5 ms; a centred hold is exact. L1 preint at 4b8c1e3^ 2.5000 ms in all four
+  alpha T dt / 2, a lag of dt / 2 = 2.5 ms; a centred hold is exact. L1 preint at 02608d8^ 2.5000 ms in all four
   cases PASS; L2 preint now <= 2.2e-13 ms PASS; M P2's band redone with today's lag is [6.7e-14, 2.7e-13] ms, and the
   clean runs' range is 0.23 ms wide, below the 0.7 ms the band would need to resolve, PASS. Smoke and full identical,
   no warnings (run with -W error). Verdict: the hypothesis is false, not untestable: the lag it predicts no longer
@@ -212,10 +212,10 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 ```
 
   Once applied, the decisions.json entry would be: "P2": {"ruling": "withdrawn", "date": "<ruling date>", "reason":
-  "predicted the 2.41 ms forward-hold lag of the IMU integration, removed in 4b8c1e3; with the centred hold the
+  "predicted the 2.41 ms forward-hold lag of the IMU integration, removed in 02608d8; with the centred hold the
   derivation predicts 0 ms and the statistic resolves 0.7 ms", "evidence": "p2_cause.py; ledger.md 2026-12-21"}.
 
-## 2026-12-21 review of the P2 proposal; rerun after a33a02b
+## 2026-12-21 review of the P2 proposal; rerun after 4820856
 
 - Review: p2_cause.py's L1 and L2 are hand values (forward hold short by alpha T dt / 2, lag dt / 2 = 2.5 ms; centred
   hold exact), and the window's IMU factors do come from slamkit.preint (vio.py, pre.preintegrate), so the test
@@ -224,7 +224,7 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   decides on the collect_results.py change proposed above (tools/ was not touched). The owner's direction of
   2026-12-21 allows retiring P2 without a replacement once the evidence holds; the tool, not the evidence, is what
   blocks it.
-- Rerun after a33a02b (the run cache keys on opt.py and lie.py, so every run used was computed after it; 332 runs
+- Rerun after 4820856 (the run cache keys on opt.py and lie.py, so every run used was computed after it; 332 runs
   recomputed). Smoke (load 5.0/10.5/25.3 to 20.0/19.1/25.6): verdicts as recorded, no warnings. Full (load
   16.2/18.3/25.2 to 12.2/19.5/23.9, 330 s): every verdict and every non-timing value identical to HEAD; P2 -0.12 ms,
   P5, P9, A1, B1 (44 %), P9r, D1 FAIL as recorded. Timings at load 12 to 20 on 32 cores: ms_median 72, ms_p95 82,

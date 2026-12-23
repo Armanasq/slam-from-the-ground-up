@@ -8,7 +8,7 @@ Places: 5 per sequence, evenly spaced over the frames a in [200, n - 100) whose 
 earlier frame (at least 100 frames back) within 20 m and that lie outside every revisit stretch of revisits.json
 widened by 300 frames before and 100 after; at least 150 frames apart. Only these frames' images are read.
 Per place: the full system with relocalisation off (as F1r2's noreloc run) on frames a - 60 .. a - 1, given frame
-indices (9e3ad17); then, on copies of it, frame a + L stepped for L in 15, 30, 45, 60, 90 (lost or not), and on the
+indices (4b2fcb0); then, on copies of it, frame a + L stepped for L in 15, 30, 45, 60, 90 (lost or not), and on the
 pre-gap map the largest number of matches any keyframe's _verify neighbourhood (c - 2 .. c + 2) has with frame a + L.
 L* = the smallest L at which both hold at all 10 places. None: F1r2 cannot be built this way; stop.
 Controls, known answers: L = 0 (frame a itself, no gap) is tracked and has >= 50 matches at every place (positive);

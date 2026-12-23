@@ -159,7 +159,7 @@ def test_coefficients_are_even_in_the_angle():
 
 
 def test_single_vector_hat_is_stacked_hat_bit_for_bit():
-    """lie.hat's one-vector shortcut (fix for the 25x speed regression of ceaa491) must give the stacked branch's exact values."""
+    """lie.hat's one-vector shortcut (fix for the 25x speed regression of 87c2c54) must give the stacked branch's exact values."""
     ws = np.random.default_rng(9).normal(size=(2000, 3)) * np.random.default_rng(9).choice([1e-9, 1e-3, 1.0, 3.0], (2000, 1))
     st = lie.hat(ws)
     assert all(np.array_equal(lie.hat(w), st[k]) for k, w in enumerate(ws))

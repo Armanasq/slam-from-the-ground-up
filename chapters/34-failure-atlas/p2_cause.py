@@ -1,5 +1,5 @@
 # Run: set -a; source .env.local; set +a; python chapters/34-failure-atlas/p2_cause.py [--smoke]   (seconds)
-"""Is P2's hypothesis false or merely untestable after the centred IMU hold (commit 4b8c1e3)?
+"""Is P2's hypothesis false or merely untestable after the centred IMU hold (commit 02608d8)?
 
 P2 (validate.py): "clean runs carry chapter 21's zero-order-hold lag": the median clean offset_ms lies in [0.7, 2.9] ms,
 i.e. 0.3 to 1.2 times the 2.41 ms effective offset a forward (zero-order) hold puts into the gyro integration.
@@ -8,7 +8,7 @@ Test, criteria written before the first run (2026-12-21). Known answer by hand: 
 about z, sampled every dt from 0 to T = n dt, has angle alpha T^2 / 2. A forward hold sums w_k dt over k < n, which is
 alpha dt^2 n (n - 1) / 2, short by alpha T dt / 2: an effective lag (short angle / w(T)) of exactly dt / 2 = 2.5 ms.
 A hold centred on each stamp (end cells dt/2) sums to alpha T^2 / 2 exactly: lag 0.
-  L1 the preintegration before the fix (slamkit/preint.py at 4b8c1e3^) shows a lag within 2.5 +- 0.01 ms
+  L1 the preintegration before the fix (slamkit/preint.py at 02608d8^) shows a lag within 2.5 +- 0.01 ms
   L2 the preintegration now (slamkit.preint) shows |lag| <= 0.01 ms
   M  P2's own derivation redone with today's lag: [0.3, 1.2] x lag_now; P2's statistic resolves its band if the
      clean runs' full range (results.json p2_clean_range_ms) is narrower than the band's lower edge, 0.7 ms
@@ -21,7 +21,7 @@ import numpy as np
 from slamkit import preint, lie
 
 DT = 0.005
-old_src = subprocess.run(["git", "show", "4b8c1e3^:slamkit/preint.py"], capture_output=True, text=True, check=True,
+old_src = subprocess.run(["git", "show", "02608d8^:slamkit/preint.py"], capture_output=True, text=True, check=True,
                          cwd=Path(__file__).resolve().parents[2]).stdout
 ns = {"__name__": "slamkit.preint_old", "__package__": "slamkit"}
 exec(old_src, ns)

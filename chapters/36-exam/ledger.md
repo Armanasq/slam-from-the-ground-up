@@ -88,7 +88,7 @@ every run below was redone from its smoke.
 
 Symptom: rerunning A1r's held-out draws gave the pilot a 95th percentile of 1.21 s where `results.json` (2026-12-20)
 records 0.705 s; the guess medians matched to the digit. Test: `slamkit.faults.run` keys its cache on the estimator's
-source, so after the IMU fix of 2026-12-20 (4b8c1e3) `make_exam.PILOT()` recomputed a run up to 7.5 cm from the one
+source, so after the IMU fix of 2026-12-20 (02608d8) `make_exam.PILOT()` recomputed a run up to 7.5 cm from the one
 the exam was drawn from; the cached 2026-12-19 run rebuilds the committed estimate from the key to 5e-7 m (TUM
 rounding). Fix: that run is frozen as `exam_key/base_run_2026_12_19.pkl` and `PILOT()` loads it. Smoke: A1's 20 draws
 then reproduce the 2026-12-19 record exactly (95th percentiles 0.0011 s, 1.7e-8, 2.2e-7, 0.7 s, 0.0069). Any

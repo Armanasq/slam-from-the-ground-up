@@ -41,7 +41,7 @@ class Settings(NamedTuple):
     found_ratio: float = 0.25   # map point culling: found / visible
     sweep: tuple = ()           # extra theta values solved (not applied) at every loop, for the chapter's figure
     descriptor_policy: str = "representative"  # map-point descriptor: "representative" (ORB-SLAM3, set at keyframes)
-    #                               or "newest" (before ad23fb7: tracking overwrites it; chapter 12's policy)
+    #                               or "newest" (before a9a7953: tracking overwrites it; chapter 12's policy)
     keep_velocity: bool = False # after a loss or a relocalisation, predict on with the last tracked motion instead of standing still
 
 

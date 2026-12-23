@@ -10,7 +10,7 @@ compared all points the last keyframe observes, which include older tracked poin
 Also counted: raw ORB matches between the images of t and c_frame (same matcher), the image-level control.
 Run: OMP_NUM_THREADS=1 python chapters/16-keyframe-slam/diag_reloc.py [name]
 Writes data/<name>.json (default diag_reloc), read by validate.py. data/diag_reloc_overwrite.json is this script run
-against slamkit at a33a02b, before the descriptor fix (tracking overwrote descriptors).
+against slamkit at 4820856, before the descriptor fix (tracking overwrote descriptors).
 """
 import json
 import multiprocessing as mp

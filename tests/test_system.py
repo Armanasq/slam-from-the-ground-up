@@ -245,15 +245,15 @@ np.savez(sys.argv[3], T=sl.trajectory(), D=sl.M.D, kf=np.array(sl.kf_frame))
 
 @pytest.mark.skipif(not (_EXTRA / "kitti/06/image_0/000040.png").exists() or
                     not (_EXTRA / "ch16_cache/voc_euroc.npz").exists(), reason="KITTI 06 or chapter 16's cache missing")
-def test_newest_policy_is_the_code_before_ad23fb7(tmp_path):
-    # descriptor_policy="newest" must be slamkit/system.py at ad23fb7^ (tracking overwrote descriptors, no
+def test_newest_policy_is_the_code_before_a9a7953(tmp_path):
+    # descriptor_policy="newest" must be slamkit/system.py at a9a7953^ (tracking overwrote descriptors, no
     # representative), bit for bit: 40 frames of KITTI 06, default Settings (no loop closes this early, so the merge
-    # case of correct_loop, also new in ad23fb7, is not reached). The old code runs from git archive, PYTHONPATH
+    # case of correct_loop, also new in a9a7953, is not reached). The old code runs from git archive, PYTHONPATH
     import subprocess
     root = Path(__file__).resolve().parents[1]
     old = tmp_path / "old"
     old.mkdir()
-    subprocess.run(f"git -C {root} archive ad23fb7^ slamkit | tar -x -C {old}", shell=True, check=True)
+    subprocess.run(f"git -C {root} archive a9a7953^ slamkit | tar -x -C {old}", shell=True, check=True)
     ch16 = root / "chapters" / "16-keyframe-slam"
     env = dict(os.environ, PYTHONPATH=str(old))
     subprocess.run([sys.executable, "-c", _OLD_RUN, str(ch16), str(old), str(tmp_path / "old.npz")], cwd=tmp_path,

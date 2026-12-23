@@ -20,7 +20,7 @@ Written before its first run. Nothing here reads a held-out sequence's images; o
      frame up to i - 100 (keyframes are ~3.7 frames apart on KITTI 00), query frames i every 5th with an earlier
      frame within d* and yaw*. Hit: one of the 3 best-scoring frames lies within d* and yaw* of i. Reported, used
      for the minimum detectable effect, not to set d* (the oracle control of F1r2 separates the two).
-2. Gap length L (premise of F1r2: a gap must lose tracking). Step is given each frame's index (commit 9e3ad17), so
+2. Gap length L (premise of F1r2: a gap must lose tracking). Step is given each frame's index (commit 4b2fcb0), so
    the prediction spans the gap. L is the shortest of 15, 30, 45 frames that loses tracking (reloc off) at >= 80 %
    of 10 KITTI 00 places (F1's and F1r's six gaps and four straights, the least rotation, >= 300 frames apart).
 3. N, the minimum frames between a revisit and the earlier pass: the frames 30 keyframes (the tracker's local map)

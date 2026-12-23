@@ -116,7 +116,7 @@
   the result does not depend on it (|diff| 0.11). Rotors are on in both windows (gyro std 9-26 mrad/s): still in
   pose, not quiet. Smoke (load 119/88/54) and full (load 121/92/57): B1 FAIL, B1r PASS with the numbers above.
 
-## 2026-12-21 review of B1r; rerun after a33a02b
+## 2026-12-21 review of B1r; rerun after 4820856
 
 - Review against the work log (UTC): b1_premise.py written 07:23:59, first runs 07:24:03 (smoke)
   and 07:24:14 (full, K3 FAIL); cause test 07:24:31; the edits at 07:25:15 and 07:25:19 only wrapped the window search

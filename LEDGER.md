@@ -2113,7 +2113,7 @@ are wall-clock.
 
 - Ruling (Arman, 2026-12-20): F1 retired (`decisions.json`): its 1 deg bound was 1.7 times the tracker's own 0.58 deg
   over the same pair with every frame present, and one gap decided it. A3 stays open. `results.json` keeps F1 as
-  measured. Triage checked against the code before acting: agreed. Commit 9e3ad17 (constant-velocity prediction
+  measured. Triage checked against the code before acting: agreed. Commit 4b2fcb0 (constant-velocity prediction
   across dropped frames) does not touch this chapter's runs: `system.run` calls `step` without a frame index, so every
   call counts as one frame and the gap is bridged by the plain last motion, as before (F1 reproduced 0.25 m, 1.04 deg
   exactly in this run)
@@ -2153,7 +2153,7 @@ are wall-clock.
   yaw* = 10 deg is set by the sample (2 queries in 10 to 20 deg), not by a failure. Place recognition put a correct
   frame in the top 3 for 141 of 141 queries, but in a database that excluded the last 100 frames, which
   relocalise() does not do (rule 3: not like with like; F1r2 records c*'s real rank instead)
-- Gap length L = 15 (lost at 8 of 10 KITTI 00 places with the 9e3ad17 prediction), N = 125 frames. Qualifying
+- Gap length L = 15 (lost at 8 of 10 KITTI 00 places with the 4b2fcb0 prediction), N = 125 frames. Qualifying
   revisits: 05 at 1311, 2432, 2581; 06 at 833; 07 at 1054. Five, the number F1r used; if all pass, the 95 % upper
   bound on the failure rate is 45 %. (A Fisher comparison with F1r's 0 of 4 written here earlier is withdrawn: F1r ran
   another gap prediction, see the finding below)
@@ -2162,17 +2162,17 @@ are wall-clock.
   only, scratch pred_err.py): the constant-velocity prediction's error across the gap does not separate lost from
   tracked places on KITTI 00 (lost at 0.5 m and 3.3 deg on a straight, tracked at 1.8 m and 13 deg in a turn), so
   loss cannot be predicted from the poses; it was not used to change L
-- Tracker code (task 4): f1r2.py gives step() every frame index and asserts v_gap = L + 1 after each gap (9e3ad17's
+- Tracker code (task 4): f1r2.py gives step() every frame index and asserts v_gap = L + 1 after each gap (4b2fcb0's
   path); the smoke's B check shows indices change nothing without a gap (0.0 m). slamkit's working tree has
   uncommitted edits by others (lie.py, vo.py and more): 07 frames 0 to 139 with 60 to 74 dropped give a trajectory
   identical to HEAD's slamkit (git archive) to 0.0 m. validate.py's F1 and F1r ran through system.run, which passes
-  no index: their gaps were bridged by the one-frame velocity, the pre-9e3ad17 behaviour. Their results stand as
+  no index: their gaps were bridged by the one-frame velocity, the pre-4b2fcb0 behaviour. Their results stand as
   measured for that tracker
 
-## Finding: F1 and F1r ran the gap prediction from before commit 9e3ad17
+## Finding: F1 and F1r ran the gap prediction from before commit 4b2fcb0
 
 - validate.py runs every configuration through `system.run`, which calls `step` without a frame index, so a dropped
-  window looks like one frame: the prediction across F1's and F1r's gaps was the plain one-frame motion. Since 9e3ad17
+  window looks like one frame: the prediction across F1's and F1r's gaps was the plain one-frame motion. Since 4b2fcb0
   `step(k=...)` raises the motion to the frames elapsed. F1 (retired) and F1r (failed) are results for the old
   prediction and stand as measured; they are not re-scored, and F1r's 0 of 4 is not used as a comparison arm for F1r2.
   Evidence: `system.run` (slamkit/system.py line 465) passes no `k`. At F1r's gap 579 the same 15 frames dropped, with
@@ -2313,7 +2313,7 @@ are wall-clock.
   components). First result kept as data/f1r3_run1.json (smoke/data/f1r3_run1.json)
 - Hours: about 2 h more; no commits
 
-## Full runs of 16 and 17 on ad23fb7: predictions, written before running (2026-12-21)
+## Full runs of 16 and 17 on a9a7953: predictions, written before running (2026-12-21)
 
 - Against the committed results.json (2026-12-20, before the descriptor fix and the merge case). Check results:
   B0 PASS -> FAIL (k_base keyframes about 1420 against 1217, +10 to +25 %; t_err and EuRoC ATE off chapter 12's by
@@ -2337,25 +2337,25 @@ are wall-clock.
   run of the same code gave. validate.py also reads data/gapL*.json, f1r2.json, f1r3.json and diag_reloc*.json into
   values (no check)
 - diag_reloc.py now writes data/diag_reloc.json and counts raw ORB matches. Known answer: run against slamkit at
-  a33a02b (git archive, PYTHONPATH) it reproduced the recorded counts exactly (overwritten 52, 21, 137, 149; first
-  descriptors 107, 96, 200, 179) -> data/diag_reloc_overwrite.json; on ad23fb7, 112, 62, 257, 236 as recorded. Raw
+  4820856 (git archive, PYTHONPATH) it reproduced the recorded counts exactly (overwritten 52, 21, 137, 149; first
+  descriptors 107, 96, 200, 179) -> data/diag_reloc_overwrite.json; on a9a7953, 112, 62, 257, 236 as recorded. Raw
   ORB gave 512 and 300 against the docstring's 497 and 272. Cause, by test: the one-to-one matcher depends on which
   image is the query; with frame t as query (2000 features, 50 bits, ratio 0.8) it gives 497 and 272 exactly. The
   script keeps the earlier image as query, as the map matches do
 
 ## B0 re-baselined as B0r; predictions added before the full run (2026-12-22)
 
-- Owner's delegation (task A): `Settings.descriptor_policy`, "representative" (default, ad23fb7) or "newest" (the
-  pre-ad23fb7 overwrite: tracking writes the descriptor, no representative update). Default bit-identical: the 14
+- Owner's delegation (task A): `Settings.descriptor_policy`, "representative" (default, a9a7953) or "newest" (the
+  pre-a9a7953 overwrite: tracking writes the descriptor, no representative update). Default bit-identical: the 14
   earlier tests of tests/test_system.py pass, and a smoke run of this script on the edited system.py gave every check
-  line and every non-timing value equal to the smoke run on ad23fb7 (results.smoke.json of 2026-12-21 16:51). Known
-  answer for "newest": test_newest_policy_is_the_code_before_ad23fb7 runs ad23fb7^'s slamkit (git archive,
+  line and every non-timing value equal to the smoke run on a9a7953 (results.smoke.json of 2026-12-21 16:51). Known
+  answer for "newest": test_newest_policy_is_the_code_before_a9a7953 runs a9a7953^'s slamkit (git archive,
   PYTHONPATH) and this one on KITTI 06 frames 0 to 39: trajectory, map descriptors and keyframe frames equal bit for
   bit; "representative" differs on the same run (the test is not vacuous)
 - B0r registered before its first run (docstring): base with "newest" against ba.stereo_vo_ba run in the same script,
   1e-9 m and equal keyframes, KITTI 00 and EuRoC V2_01; full run also chapter 12's 1217 keyframes and 0.049 m.
   Label: re-baselined 2026-12-21 under the owner's delegation; the old B0 asserted equality with ch12's policy, which
-  ad23fb7 changed by design. B0 stays in validate.py; decisions.json: B0 retired, replaced by B0r
+  a9a7953 changed by design. B0 stays in validate.py; decisions.json: B0 retired, replaced by B0r
 - Smoke with B0r: B0 (smoke) FAIL 0.59 m, keyframes 88 against 76 (representative); B0r (smoke) PASS, 2.1e-13 m KITTI
   (76 and 76 keyframes), 1.3e-15 m EuRoC (11 and 11). Every other check line as before
 - Predictions for the full run, in addition to those of 2026-12-21: B0r PASS; k_base_newest 1217 keyframes, ATE
@@ -2624,7 +2624,7 @@ are wall-clock.
   the result does not depend on it (|diff| 0.11). Rotors are on in both windows (gyro std 9-26 mrad/s): still in
   pose, not quiet. Smoke (load 119/88/54) and full (load 121/92/57): B1 FAIL, B1r PASS with the numbers above.
 
-## 2026-12-21 review of B1r; rerun after a33a02b
+## 2026-12-21 review of B1r; rerun after 4820856
 
 - Review against the work log (UTC): b1_premise.py written 07:23:59, first runs 07:24:03 (smoke)
   and 07:24:14 (full, K3 FAIL); cause test 07:24:31; the edits at 07:25:15 and 07:25:19 only wrapped the window search
@@ -2737,7 +2737,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   and G3r 2.4e-3, gap / bound 0.34 over 515 held-out intervals, halving ratio 1.99 to 2.00, PASS; every other check as
   on 2026-12-20. Timing values (t_re_ms, t_corr_us) were measured under load above 70 and are not quotable.
 
-## 2026-12-21 review: G2r/G3r registration order established from the work log; rerun after a33a02b
+## 2026-12-21 review: G2r/G3r registration order established from the work log; rerun after 4820856
 
 - Registration integrity. The previous entry could not confirm that the G2r/G3r docstring came before their first
   run. The timestamped work log settles it (times UTC): 07:36:28 g2_like.py written, 07:36:31 and 07:36:45 its smoke and full runs (part B: GTSAM-like
@@ -2754,7 +2754,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - The retirement of G2 and G3 rests on g2_like.py part A (hand values, relative error 7.2e-16), not on G2r's result;
   g2_like.py's criteria were written before its first run (07:36:28 written, 07:36:31 run) and C4 before its own
   (10:15:43 written, 10:15:55 run). decisions.json unchanged.
-- Reruns after a33a02b (no ch19 script imports slamkit.opt; rerun anyway). g2_like.py smoke and full: identical to
+- Reruns after 4820856 (no ch19 script imports slamkit.opt; rerun anyway). g2_like.py smoke and full: identical to
   g2_like.log, ALL PASS, -W error. validate.py smoke (load 5.0/10.5/25.3 at start, 12.3/11.5/25.0 at end, 32 cores):
   G2, G3 FAIL as recorded, G2r/G3r gap / bound 0.30 on 50 intervals. Full (load 20.4/13.4/25.4 to 30.0/20.6/24.8):
   every verdict and non-timing value as on 2026-12-21; G2 16.80 / G3 16.79 FAIL as recorded; G2r 2.5e-3 and G3r
@@ -4801,10 +4801,10 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 
 - P2 as registered: "clean runs carry chapter 21's zero-order-hold lag", median clean offset_ms in [0.7, 2.9] ms =
   [0.3, 1.2] x chapter 21's 2.41 ms effective offset of a forward-hold gyro integration. Its full-run result stays in
-  results.json: median 0.86 ms PASS before 4b8c1e3, -0.12 ms (range -0.19 to 0.04) FAIL after.
+  results.json: median 0.86 ms PASS before 02608d8, -0.12 ms (range -0.19 to 0.04) FAIL after.
 - Test `p2_cause.py` (criteria in its docstring, written before the run; smoke n = 20, then full n = 20, 100 x
   alpha 0.5, 5 rad/s^2). Known answer by hand: a forward hold integrates a rate ramp w = alpha t short by
-  alpha T dt / 2, a lag of dt / 2 = 2.5 ms; a centred hold is exact. L1 preint at 4b8c1e3^ 2.5000 ms in all four
+  alpha T dt / 2, a lag of dt / 2 = 2.5 ms; a centred hold is exact. L1 preint at 02608d8^ 2.5000 ms in all four
   cases PASS; L2 preint now <= 2.2e-13 ms PASS; M P2's band redone with today's lag is [6.7e-14, 2.7e-13] ms, and the
   clean runs' range is 0.23 ms wide, below the 0.7 ms the band would need to resolve, PASS. Smoke and full identical,
   no warnings (run with -W error). Verdict: the hypothesis is false, not untestable: the lag it predicts no longer
@@ -4849,10 +4849,10 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 ```
 
   Once applied, the decisions.json entry would be: "P2": {"ruling": "withdrawn", "date": "<ruling date>", "reason":
-  "predicted the 2.41 ms forward-hold lag of the IMU integration, removed in 4b8c1e3; with the centred hold the
+  "predicted the 2.41 ms forward-hold lag of the IMU integration, removed in 02608d8; with the centred hold the
   derivation predicts 0 ms and the statistic resolves 0.7 ms", "evidence": "p2_cause.py; ledger.md 2026-12-21"}.
 
-## 2026-12-21 review of the P2 proposal; rerun after a33a02b
+## 2026-12-21 review of the P2 proposal; rerun after 4820856
 
 - Review: p2_cause.py's L1 and L2 are hand values (forward hold short by alpha T dt / 2, lag dt / 2 = 2.5 ms; centred
   hold exact), and the window's IMU factors do come from slamkit.preint (vio.py, pre.preintegrate), so the test
@@ -4861,7 +4861,7 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   decides on the collect_results.py change proposed above (tools/ was not touched). The owner's direction of
   2026-12-21 allows retiring P2 without a replacement once the evidence holds; the tool, not the evidence, is what
   blocks it.
-- Rerun after a33a02b (the run cache keys on opt.py and lie.py, so every run used was computed after it; 332 runs
+- Rerun after 4820856 (the run cache keys on opt.py and lie.py, so every run used was computed after it; 332 runs
   recomputed). Smoke (load 5.0/10.5/25.3 to 20.0/19.1/25.6): verdicts as recorded, no warnings. Full (load
   16.2/18.3/25.2 to 12.2/19.5/23.9, 330 s): every verdict and every non-timing value identical to HEAD; P2 -0.12 ms,
   P5, P9, A1, B1 (44 %), P9r, D1 FAIL as recorded. Timings at load 12 to 20 on 32 cores: ms_median 72, ms_p95 82,
@@ -5160,7 +5160,7 @@ every run below was redone from its smoke.
 
 Symptom: rerunning A1r's held-out draws gave the pilot a 95th percentile of 1.21 s where `results.json` (2026-12-20)
 records 0.705 s; the guess medians matched to the digit. Test: `slamkit.faults.run` keys its cache on the estimator's
-source, so after the IMU fix of 2026-12-20 (4b8c1e3) `make_exam.PILOT()` recomputed a run up to 7.5 cm from the one
+source, so after the IMU fix of 2026-12-20 (02608d8) `make_exam.PILOT()` recomputed a run up to 7.5 cm from the one
 the exam was drawn from; the cached 2026-12-19 run rebuilds the committed estimate from the key to 5e-7 m (TUM
 rounding). Fix: that run is frozen as `exam_key/base_run_2026_12_19.pkl` and `PILOT()` loads it. Smoke: A1's 20 draws
 then reproduce the 2026-12-19 record exactly (95th percentiles 0.0011 s, 1.7e-8, 2.2e-7, 0.7 s, 0.0069). Any

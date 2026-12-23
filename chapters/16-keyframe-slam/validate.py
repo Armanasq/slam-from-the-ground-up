@@ -25,9 +25,9 @@ Checks:
       trajectory as ba.stereo_vo_ba on frames 0 to 299 to 1e-9 m; full, 1217 keyframes and t_err 1.12 % on KITTI 00,
       ATE 0.049 m on EuRoC V2_01 (chapter 12's results.json)
   B0r (re-baselined 2026-12-21 under the owner's delegation; the old B0 asserted equality with chapter 12's descriptor
-      policy, which commit ad23fb7 changed by design: tracking no longer overwrites a map point's descriptor, a
+      policy, which commit a9a7953 changed by design: tracking no longer overwrites a map point's descriptor, a
       representative is chosen at keyframes). Written before its first run. The base configuration with
-      descriptor_policy="newest" (the pre-ad23fb7 overwrite) gives the same trajectory as ba.stereo_vo_ba (window 10,
+      descriptor_policy="newest" (the pre-a9a7953 overwrite) gives the same trajectory as ba.stereo_vo_ba (window 10,
       5 iterations) run in the same script, to 1e-9 m in every position, with the same keyframe count, on KITTI 00 and
       EuRoC V2_01 (n = 1200); full run also: that stereo_vo_ba run has chapter 12's 1217 keyframes on KITTI 00 and its
       EuRoC ATE 0.049 m (chapter 12's results.json; the link to the committed chapter). Smoke form: frames 0 to 299 of
@@ -415,7 +415,7 @@ else:
     R["base_terr"], R["base_ate"], R["base_kf"] = f"{t_b:.2f}", f"{a_b:.2f}", nkb
     R["base_kf_more_pct"] = f"{100 * (nkb / int(CH12['kb_ba_kf']) - 1):.0f}"     # descriptor policy: this base vs chapter 12
 
-# ---------------------------------------------------------------- B0r: the base with the pre-ad23fb7 descriptor policy
+# ---------------------------------------------------------------- B0r: the base with the pre-a9a7953 descriptor policy
 kb_new, kb_12 = ("k_base300_newest", "k_ch12_300") if SMOKE else ("k_base_newest", "k_ch12")
 b0r = {}
 for tag, a_, c_ in (("kitti", kb_new, kb_12), ("euroc", "e_base_newest", "e_ch12")):

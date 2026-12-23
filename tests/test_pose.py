@@ -68,7 +68,7 @@ def test_R_to_rotvec_is_accurate_just_below_pi():
 
 
 def test_single_vector_hat_is_batched_hat_bit_for_bit():
-    """pose.hat builds one 3x3 directly (fix for the 25x speed regression of ceaa491, half of chapter 07's time); chapter
+    """pose.hat builds one 3x3 directly (fix for the 25x speed regression of 87c2c54, half of chapter 07's time); chapter
     numbers need core.lie.hat's exact values."""
     from slamkit.core.lie import hat as hat_b
     ws = rng.normal(size=(2000, 3)) * rng.choice([1e-9, 1e-3, 1.0, 3.0], (2000, 1))
